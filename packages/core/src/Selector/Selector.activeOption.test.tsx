@@ -243,6 +243,60 @@ describe('Selector active option indicator', () => {
     },
   );
 
+  it('keeps the fill alone when the mouse moves from a hovered option onto a disabled one', async () => {
+    const user = userEvent.setup();
+    render(
+      <Selector
+        label="Fruit"
+        options={[...OPTIONS, {value: 'Date', label: 'Date', disabled: true}]}
+        value="Apple"
+        onChange={() => {}}
+      />,
+    );
+    const field = screen.getByRole('combobox', {name: 'Fruit'});
+    field.focus();
+    await user.keyboard('{ArrowDown}');
+    await user.keyboard('{ArrowDown}');
+    expect(hasRing(activeOption(field))).toBe(true);
+
+    await user.hover(option('Cherry'));
+    expect(hasRing(activeOption(field))).toBe(false);
+
+    // A disabled option takes no highlight, so the hovered option stays.
+    await user.hover(option('Date'));
+    const row = activeOption(field);
+    expect(row).toHaveTextContent('Cherry');
+    expect(hasRing(row)).toBe(false);
+  });
+
+  it('draws no ring when a mouse press lands on a disabled option after a hover', async () => {
+    const user = userEvent.setup();
+    render(
+      <Selector
+        label="Fruit"
+        options={[...OPTIONS, {value: 'Date', label: 'Date', disabled: true}]}
+        value="Apple"
+        onChange={() => {}}
+      />,
+    );
+    const field = screen.getByRole('combobox', {name: 'Fruit'});
+    field.focus();
+    await user.keyboard('{ArrowDown}');
+    await user.keyboard('{ArrowDown}');
+    await user.hover(option('Cherry'));
+    expect(hasRing(activeOption(field))).toBe(false);
+
+    // A mouse press is pointer input: no option draws the keyboard ring after
+    // it, whether or not an option stays active.
+    fireEvent.pointerDown(option('Date'), {pointerType: 'mouse'});
+    fireEvent.pointerUp(option('Date'), {pointerType: 'mouse'});
+    fireEvent.click(option('Date'));
+    for (const row of screen.getAllByRole('option', {hidden: true})) {
+      expect(hasRing(row)).toBe(false);
+    }
+    expect(screen.getByRole('listbox', {hidden: true})).toBeInTheDocument();
+  });
+
   it('keeps the fill without a ring after pointer input', async () => {
     const user = userEvent.setup();
     const field = renderSelector();

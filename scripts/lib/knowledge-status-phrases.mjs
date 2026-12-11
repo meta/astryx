@@ -3,7 +3,8 @@
 /**
  * @file Find temporary project status in spec and architecture records.
  * @input A record's Markdown text, or a repository path
- * @output Build-status and sequencing phrases by line; `pnpm check:knowledge`
+ * @output Build-status and sequencing phrases, each at the line where it
+ *         starts, also when it wraps across lines; `pnpm check:knowledge`
  *         prints them as warnings and never fails on them
  * @position Advisory record-writing check beside scripts/check-knowledge.mjs
  */
@@ -97,13 +98,60 @@ function proseLines(paragraph) {
   return text.split('\n');
 }
 
-function matches(text, patterns) {
-  const hits = new Set();
+const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s/;
+const TABLE_ROW = /^\s*\|/;
+// A table's delimiter row, with or without the outer pipes: `--- | :---:`.
+const TABLE_DELIMITER = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
+
+/**
+ * A paragraph's prose lines in runs that a phrase may wrap across. A list item
+ * starts a new run, and a table row is a run of its own, so a phrase never
+ * joins two items or two rows. In a paragraph with a delimiter row, every line
+ * with a pipe is a row, as a table may leave out its outer pipes.
+ */
+function wrapRuns(lines) {
+  const isTable = lines.some(
+    ({text}) =>
+      text.includes('-') && text.includes('|') && TABLE_DELIMITER.test(text),
+  );
+  const runs = [];
+  let run = null;
+  lines.forEach(({line, text}) => {
+    const row = TABLE_ROW.test(text) || (isTable && text.includes('|'));
+    if (!run || row || run.row || LIST_ITEM.test(text)) {
+      run = {row, lines: []};
+      runs.push(run);
+    }
+    run.lines.push({line, text});
+  });
+  return runs;
+}
+
+/**
+ * Status phrases in one run of lines, each at the line where it starts.
+ * @returns {Map<number, Set<string>>}
+ */
+function runMatches(run, patterns) {
+  const starts = [];
+  let offset = 0;
+  for (const {line, text} of run.lines) {
+    starts.push([offset, line]);
+    offset += text.length + 1;
+  }
+  const text = run.lines.map(entry => entry.text).join('\n');
+  const hits = new Map();
   for (const [phrase, pattern] of patterns) {
     pattern.lastIndex = 0;
-    if (pattern.test(text)) hits.add(phrase);
+    for (const match of text.matchAll(pattern)) {
+      let line = starts[0][1];
+      for (const [start, startLine] of starts) {
+        if (start <= match.index) line = startLine;
+      }
+      if (!hits.has(line)) hits.set(line, new Set());
+      hits.get(line).add(phrase);
+    }
   }
-  return [...hits];
+  return hits;
 }
 
 function isStandaloneInProgress(text) {
@@ -130,13 +178,21 @@ export function findStatusPhrases(content) {
 
   // Prose paragraphs: runs of lines outside fences, block quotes, and headings.
   const prose = new Map();
+  const phraseHits = new Map();
   let paragraph = [];
   let paragraphStart = 0;
   const flush = () => {
     if (!paragraph.length) return;
-    proseLines(paragraph).forEach((text, offset) =>
-      prose.set(paragraphStart + offset, text),
-    );
+    const texts = proseLines(paragraph).map((text, offset) => ({
+      line: paragraphStart + offset,
+      text,
+    }));
+    for (const {line, text} of texts) prose.set(line, text);
+    for (const run of wrapRuns(texts)) {
+      for (const [line, found] of runMatches(run, STATUS_PATTERNS)) {
+        phraseHits.set(line, found);
+      }
+    }
     paragraph = [];
   };
   let fence = null;
@@ -166,7 +222,10 @@ export function findStatusPhrases(content) {
   const hits = [];
   let statusLineSeen = false;
   for (const [i, text] of [...prose].sort(([a], [b]) => a - b)) {
-    const found = matches(text, STATUS_PATTERNS);
+    // In phrase-list order, as the patterns ran.
+    const found = STATUS_PHRASES.filter(phrase =>
+      phraseHits.get(i)?.has(phrase),
+    );
     if (STATUS_LINE.test(text) || isStandaloneInProgress(text)) {
       if (statusLineSeen && IN_PROGRESS.test(text)) found.push('in progress');
       IN_PROGRESS.lastIndex = 0;

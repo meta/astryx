@@ -47,6 +47,7 @@ export const calendarStyles = stylex.create({
     textAlign: 'center',
     fontWeight: fontWeightVars['--font-weight-semibold'],
     fontSize: typeScaleVars['--text-label-size'],
+    lineHeight: typeScaleVars['--text-label-leading'],
     color: colorVars['--color-text-primary'],
   },
   // The month is not known yet (server render, hydration): keep the space.
@@ -80,7 +81,9 @@ export const monthGridStyles = stylex.create({
     flex: '1 1 0',
   },
   dayName: {
-    width: sizeVars['--size-element-md'],
+    // A minimum, so a weekday name set larger widens its column instead of
+    // running into the next one.
+    minWidth: sizeVars['--size-element-md'],
     // Restores the small gap the standalone header used to have below it.
     height: `calc(${sizeVars['--size-element-md']} + ${spacingVars['--spacing-1']})`,
     paddingBottom: spacingVars['--spacing-1'],
@@ -89,18 +92,39 @@ export const monthGridStyles = stylex.create({
     alignItems: 'center',
     justifyContent: 'center',
     fontSize: typeScaleVars['--text-supporting-size'],
+    lineHeight: typeScaleVars['--text-supporting-leading'],
     fontWeight: fontWeightVars['--font-weight-normal'],
     color: colorVars['--color-text-secondary'],
   },
   weekNumberHeader: {
     width: sizeVars['--size-element-md'],
   },
+  // The clip block VisuallyHidden uses: the header stays a named column
+  // header for assistive technology, and its host draws the visible row.
+  dayNameHidden: {
+    position: 'absolute',
+    width: 1,
+    height: 1,
+    margin: -1,
+    padding: 0,
+    overflow: 'hidden',
+    clip: 'rect(0, 0, 0, 0)',
+    whiteSpace: 'nowrap',
+    borderStyle: 'none',
+    insetBlockStart: 0,
+    insetInlineStart: 0,
+    pointerEvents: 'none',
+    userSelect: 'none',
+  },
+  // A column is never narrower than its widest cell, the weekday name
+  // included, so columns that share too little width overflow instead of
+  // running one name into the next.
   daysGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(7, 1fr)',
+    gridTemplateColumns: 'repeat(7, minmax(min-content, 1fr))',
   },
   daysGridWithNumbers: {
-    gridTemplateColumns: 'auto repeat(7, 1fr)',
+    gridTemplateColumns: 'auto repeat(7, minmax(min-content, 1fr))',
   },
   weekNumber: {
     width: sizeVars['--size-element-md'],
@@ -109,6 +133,7 @@ export const monthGridStyles = stylex.create({
     alignItems: 'center',
     justifyContent: 'center',
     fontSize: typeScaleVars['--text-supporting-size'],
+    lineHeight: typeScaleVars['--text-supporting-leading'],
     color: colorVars['--color-text-secondary'],
   },
   weekRow: {
@@ -219,6 +244,7 @@ export const dayCellStyles = stylex.create({
     },
     fontFamily: 'inherit',
     fontSize: typeScaleVars['--text-body-size'],
+    lineHeight: typeScaleVars['--text-body-leading'],
     padding: 0,
     position: 'relative',
     zIndex: 1,

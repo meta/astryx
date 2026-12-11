@@ -13,11 +13,13 @@ import {Banner} from '@astryxdesign/core/Banner';
 
 export default function StepperCustomContent() {
   const [active, setActive] = useState(0);
+  const [projectName, setProjectName] = useState('');
+  const [repositoryURL, setRepositoryURL] = useState('');
   // The content slot takes any node, not just form fields — a panel, a summary,
   // a notice. Gating it on `active` is what makes the flow expand a step at a
   // time.
   return (
-    <div style={{width: 680}}>
+    <div style={{width: 680, maxWidth: '100%'}}>
       <Stepper
         activeStep={active}
         orientation="vertical"
@@ -29,19 +31,25 @@ export default function StepperCustomContent() {
           indicator="number">
           {active === 0 && (
             <div style={{display: 'flex', flexDirection: 'column', gap: 12}}>
-              <div style={{display: 'flex', gap: 12}}>
-                <TextInput
-                  label="Project name"
-                  placeholder="My awesome project"
-                  value=""
-                  width="100%"
-                />
-                <TextInput
-                  label="Repository URL"
-                  placeholder="https://github.com/..."
-                  value=""
-                  width="100%"
-                />
+              <div style={{display: 'flex', flexWrap: 'wrap', gap: 12}}>
+                <div style={{flex: '1 1 220px', minWidth: 0}}>
+                  <TextInput
+                    label="Project name"
+                    placeholder="My awesome project"
+                    value={projectName}
+                    onChange={setProjectName}
+                    width="100%"
+                  />
+                </div>
+                <div style={{flex: '1 1 220px', minWidth: 0}}>
+                  <TextInput
+                    label="Repository URL"
+                    placeholder="https://github.com/..."
+                    value={repositoryURL}
+                    onChange={setRepositoryURL}
+                    width="100%"
+                  />
+                </div>
               </div>
               <div>
                 <Button

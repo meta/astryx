@@ -24,6 +24,21 @@ import {createRequire} from 'node:module';
 import path from 'node:path';
 import process from 'node:process';
 import {fileURLToPath} from 'node:url';
+import {
+  MAX_FRAME_BYTES,
+  MARKER,
+  assetsBranch,
+  commitAssets,
+  isPublishableImage,
+} from '../lib/assets-branch.mjs';
+
+export {
+  MAX_FRAME_BYTES,
+  MARKER,
+  assetsBranch,
+  commitAssets,
+  isPublishableImage,
+};
 
 // The report's own shot order and limit (lib/pr-status.js).
 const {visualShots, VISUAL_FRAME_LIMIT} = createRequire(import.meta.url)(
@@ -32,37 +47,6 @@ const {visualShots, VISUAL_FRAME_LIMIT} = createRequire(import.meta.url)(
 const KEY = /^(?!\.+$)[A-Za-z0-9._-]{1,240}$/;
 /** Shots published per head, whatever `--limit` asks for: the report's rows. */
 export const MAX_SHOTS = VISUAL_FRAME_LIMIT;
-export const MAX_FRAME_BYTES = 500 * 1024;
-
-/** A PNG or WebP no larger than MAX_FRAME_BYTES, by its own bytes. */
-export function isPublishableImage(bytes) {
-  if (
-    !Buffer.isBuffer(bytes) ||
-    bytes.length === 0 ||
-    bytes.length > MAX_FRAME_BYTES
-  )
-    return false;
-  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-  if (bytes.subarray(0, 8).equals(png)) return true;
-  return (
-    bytes.subarray(0, 4).toString('latin1') === 'RIFF' &&
-    bytes.subarray(8, 12).toString('latin1') === 'WEBP'
-  );
-}
-
-/**
- * The file that marks an assets branch as created by this script. The daily
- * branch pruner deletes only marked branches, once their PR closes; a branch
- * someone pushed by hand never gets the marker.
- */
-export const MARKER = '.pr-report-frames';
-
-/** The only ref this script writes: PR #<pr>'s assets branch. */
-export function assetsBranch(pr) {
-  if (!Number.isSafeInteger(pr) || pr <= 0) throw new Error('not a PR number');
-  return `assets/pr-${pr}`;
-}
-
 /**
  * The frames to publish: the report's rows (visualShots), the first `limit`
  * of them and at most MAX_SHOTS, and only shots whose key is a safe name.
@@ -72,14 +56,6 @@ export function framesToPublish(verdict, limit) {
     .slice(0, Math.min(Number(limit) || 0, MAX_SHOTS))
     .filter(shot => KEY.test(String(shot.key ?? '')))
     .map(shot => ({key: shot.key, kinds: shot.kinds}));
-}
-
-async function api(request, method, route, body) {
-  const response = await request(method, route, body);
-  if (response.status === 404) return null;
-  if (response.status >= 300)
-    throw new Error(`${method} ${route} failed: ${response.status}`);
-  return response.json();
 }
 
 /**
@@ -115,66 +91,13 @@ export async function publishFrames({
   if (files.length === 0) return null;
   if (!/^[0-9a-f]{40}$/.test(String(headSha)))
     throw new Error('not a head SHA');
-  const branch = assetsBranch(pr);
-  const ref = await api(
+  const branch = await commitAssets({
+    files,
+    pr,
+    repository,
     request,
-    'GET',
-    `/repos/${repository}/git/ref/heads/${branch}`,
-  );
-  const parent = ref?.object?.sha ?? null;
-  const parentCommit = parent
-    ? await api(request, 'GET', `/repos/${repository}/git/commits/${parent}`)
-    : null;
-  const tree = [];
-  if (!parent) {
-    const marker = await api(
-      request,
-      'POST',
-      `/repos/${repository}/git/blobs`,
-      {
-        content: Buffer.from(
-          'Created by the PR report; pruned when the PR closes.\n',
-        ).toString('base64'),
-        encoding: 'base64',
-      },
-    );
-    tree.push({path: MARKER, mode: '100644', type: 'blob', sha: marker.sha});
-  }
-  for (const entry of files) {
-    const blob = await api(request, 'POST', `/repos/${repository}/git/blobs`, {
-      content: entry.bytes.toString('base64'),
-      encoding: 'base64',
-    });
-    tree.push({path: entry.path, mode: '100644', type: 'blob', sha: blob.sha});
-  }
-  const newTree = await api(request, 'POST', `/repos/${repository}/git/trees`, {
-    ...(parentCommit ? {base_tree: parentCommit.tree.sha} : {}),
-    tree,
+    message: `Visual frames for #${pr} at ${headSha.slice(0, 7)}`,
   });
-  const commit = await api(
-    request,
-    'POST',
-    `/repos/${repository}/git/commits`,
-    {
-      message: `Visual frames for #${pr} at ${headSha.slice(0, 7)}`,
-      tree: newTree.sha,
-      parents: parent ? [parent] : [],
-    },
-  );
-  if (parent)
-    await api(
-      request,
-      'PATCH',
-      `/repos/${repository}/git/refs/heads/${branch}`,
-      {
-        sha: commit.sha,
-      },
-    );
-  else
-    await api(request, 'POST', `/repos/${repository}/git/refs`, {
-      ref: `refs/heads/${branch}`,
-      sha: commit.sha,
-    });
   return {
     imageBase: `https://raw.githubusercontent.com/${repository}/${branch}/visual/${headSha}/`,
     published: files.map(entry => entry.frame),

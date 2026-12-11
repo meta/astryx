@@ -13,6 +13,7 @@
 
 import {describe, expect, it} from 'vitest';
 import status from './pr-status.js';
+import a11yBaselineLib from './a11y-baseline.js';
 
 const {
   baseJobName,
@@ -94,7 +95,58 @@ describe('checksCell', () => {
     expect(checksCell({visual: 'pass', a11y: null, rtl: 'fail'})).toBe(
       '✓ · — · ✗',
     );
-    expect(checksCell({visual: 'changed'})).toBe('✗ · — · —');
+    // A changed shot is for review, not a failure: ✗ means only that something needs a fix.
+    expect(checksCell({visual: 'changed'})).toBe('Δ · — · —');
+    // A stale RTL entry is a failure, marked ✗; no other mark stands for it.
+    expect(checksCell({rtl: 'fail'})).toBe('— · — · ✗');
+  });
+});
+
+describe('the A11y mark against the accessibility baseline', () => {
+  const {buildBaseline} = a11yBaselineLib;
+  // A component whose Disabled story keeps a known contrast finding.
+  const known = {
+    id: 'color-contrast',
+    impact: 'serious',
+    stories: ['Disabled'],
+  };
+  const fresh = {id: 'button-name', impact: 'critical', stories: ['Default']};
+  const report = violations => ({components: {A: {violations}}});
+  const baseline = buildBaseline(report([known]));
+  const analysis = {
+    componentSizes: {'core/A': size(1000)},
+    baseComponentSizes: {'core/A': size(1000)},
+  };
+
+  it('marks a row whose only violations are baselined as passing, and says how many', () => {
+    const table = buildComponentTable({
+      analysis,
+      a11yReport: report([known]),
+      a11yBaseline: baseline,
+    });
+    expect(table).toContain('| — · ✓ (1 baselined) · — |');
+  });
+
+  it('still fails a row with one new violation beside a baselined one', () => {
+    const table = buildComponentTable({
+      analysis,
+      a11yReport: report([known, fresh]),
+      a11yBaseline: baseline,
+    });
+    expect(table).toContain('| — · ✗ · — |');
+  });
+
+  it('fails any violation when no baseline is given, as before', () => {
+    const table = buildComponentTable({analysis, a11yReport: report([known])});
+    expect(table).toContain('| — · ✗ · — |');
+  });
+
+  it('names the baselined count only beside a passing mark', () => {
+    expect(checksCell({a11y: 'pass'}, {a11yBaselined: 2})).toBe(
+      '— · ✓ (2 baselined) · —',
+    );
+    expect(checksCell({a11y: 'fail'}, {a11yBaselined: 2})).toBe('— · ✗ · —');
+    expect(checksCell({a11y: 'pass'})).toBe('— · ✓ · —');
   });
 });
 
@@ -181,7 +233,10 @@ describe('buildComponentTable', () => {
         },
       ]),
     });
-    expect(table).toMatch(/^\| \[Chat\][^\n]* \| ✗ · ✓ · ✗ \|$/m);
+    expect(table).toMatch(/^\| \[Chat\][^\n]* \| Δ · ✓ · ✗ \|$/m);
+    expect(table).toContain(
+      '✓ passed · ✗ needs a fix · Δ changed, for review in the shots below · — did not run',
+    );
     expect(table).toMatch(/^\| \[lab\/Chat\][^\n]* \| ✓ · ✓ · ✓ \|$/m);
   });
 
@@ -284,6 +339,25 @@ describe('buildComponentTable', () => {
       visualVerdict: {status: 'failed', changes: []},
     });
     expect(table).toContain('| ✗ · — · — |');
+  });
+
+  it('shows the marks legend only when the table has the checks column', () => {
+    const sizes = {'core/Card': {importGzipBytes: 2048, cssGzipBytes: null}};
+    const input = {
+      analysis: {
+        baseSha: 'a'.repeat(40),
+        componentSizes: sizes,
+        baseComponentSizes: sizes,
+      },
+      origin: '',
+    };
+    expect(buildComponentTable(input)).not.toContain('needs a fix');
+    expect(
+      buildComponentTable({
+        ...input,
+        visualVerdict: {status: 'passed', changes: []},
+      }),
+    ).toContain('✓ passed · ✗ needs a fix · Δ changed');
   });
 
   it('renders nothing when no component changed', () => {

@@ -65,6 +65,10 @@ export const Shades: Story = {
   render: () => (
     <HStack gap={4} vAlign="center">
       <Spinner shade="default" />
+      <Spinner shade="subtle" />
+      <span style={{color: 'var(--color-text-blue)'}}>
+        <Spinner shade="inherit" />
+      </span>
       <div
         style={{
           backgroundColor: '#1a1a2e',
@@ -227,10 +231,9 @@ export const ThemedHairlineStroke: Story = {
 
 /**
  * A flex host narrower than the spinner in it. The box keeps the ring's size
- * and overflows the host visibly; before the fix the host compressed the box
- * and the ring was cut off at its edge, silently — a sliced ring still spins,
- * so nothing reported a problem. The dashed rule is the host, drawn so the
- * overflow is legible.
+ * and overflows the host visibly. A compressed box would cut the ring off at
+ * its edge with no error, because a cut ring still turns. The dashed rule is
+ * the host, drawn so the overflow is legible.
  *
  * All three are ordinary layouts rather than contrived ones: a label beside a
  * spinner in a narrow row, a spinner next to a sibling that will not give up

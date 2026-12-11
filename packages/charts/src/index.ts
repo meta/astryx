@@ -28,9 +28,11 @@ export {
   dot,
   area,
   band,
+  follow,
   candlestick,
   errorBar,
   referenceLine,
+  trendLine,
   dotGL,
   dotGLInteractive,
   heatmapGL,
@@ -42,9 +44,11 @@ export type {
   DotOptions,
   AreaOptions,
   BandOptions,
+  FollowedSeries,
   CandlestickOptions,
   ErrorBarOptions,
   ReferenceLineOptions,
+  TrendLineOptions,
   DotGLOptions,
   DotGLInteractiveOptions,
   HeatmapGLOptions,
@@ -63,6 +67,7 @@ export type {
   ChartScale,
   YBaseline,
   ColorAccessor,
+  ChartValueFormat,
 } from './types';
 
 // Color palette — theme-aware data-visualization colors

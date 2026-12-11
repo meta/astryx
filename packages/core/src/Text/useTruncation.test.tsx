@@ -198,6 +198,283 @@ describe('useTruncation', () => {
     });
   });
 
+  describe('multi-line measurement', () => {
+    function ClampProbe() {
+      const truncation = useTruncation({maxLines: 2});
+      return (
+        <>
+          <span
+            ref={truncation.ref}
+            style={{display: 'block', width: '80px', height: '40px'}}>
+            clamped text
+          </span>
+          <output data-testid="truncated">
+            {String(truncation.isTruncated)}
+          </output>
+        </>
+      );
+    }
+
+    const rect = (top: number, height: number) =>
+      ({
+        top,
+        height,
+        bottom: top + height,
+        left: 0,
+        right: 80,
+        width: 80,
+      }) as DOMRect;
+
+    // Two 20 px lines in a 40 px clamp box, as a browser lays them out. The
+    // padded link's box reaches 4 px past each edge of its line, so the
+    // bounding box of the content is 45 px tall.
+    // The box is 80 by 40 layout px; `screen` is its size on screen.
+    function stubLines(
+      lineRects: DOMRect[],
+      boundingHeight: number,
+      screen = {width: 80, height: 40},
+    ) {
+      const box = vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockReturnValue({
+          top: 0,
+          left: 0,
+          right: screen.width,
+          bottom: screen.height,
+          width: screen.width,
+          height: screen.height,
+        } as DOMRect);
+      const clientHeight = vi
+        .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+        .mockReturnValue(40);
+      const offsetHeight = vi
+        .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+        .mockReturnValue(40);
+      const offsetWidth = vi
+        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+        .mockReturnValue(80);
+      const scrollHeightSpy = vi
+        .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+        .mockReturnValue(40);
+      const proto = Range.prototype as Range & {
+        getClientRects?: () => DOMRectList;
+        getBoundingClientRect?: () => DOMRect;
+      };
+      const originalRects = proto.getClientRects;
+      const originalBox = proto.getBoundingClientRect;
+      proto.getClientRects = () => lineRects as unknown as DOMRectList;
+      proto.getBoundingClientRect = () => rect(-2, boundingHeight);
+      return () => {
+        box.mockRestore();
+        clientHeight.mockRestore();
+        offsetHeight.mockRestore();
+        offsetWidth.mockRestore();
+        scrollHeightSpy.mockRestore();
+        proto.getClientRects = originalRects;
+        proto.getBoundingClientRect = originalBox;
+      };
+    }
+
+    it('does not count the block padding of an inline child as overflow', async () => {
+      const restore = stubLines([rect(3, 14), rect(-2, 22), rect(23, 14)], 45);
+      try {
+        render(<ClampProbe />);
+        await act(async () => {
+          await new Promise(resolve => setTimeout(resolve, 0));
+        });
+        expect(screen.getByTestId('truncated').textContent).toBe('false');
+      } finally {
+        restore();
+      }
+    });
+
+    // A zero-height flex column squeezes the clamp to 0 px on screen too.
+    it('counts clipped text in a box with no height as overflow', async () => {
+      const restore = stubLines([rect(3, 14), rect(23, 14)], 40, {
+        width: 80,
+        height: 0,
+      });
+      const height = vi
+        .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+        .mockReturnValue(0);
+      try {
+        render(<ClampProbe />);
+        await waitFor(() =>
+          expect(screen.getByTestId('truncated').textContent).toBe('true'),
+        );
+      } finally {
+        height.mockRestore();
+        restore();
+      }
+    });
+
+    // An ancestor scaled to 0.75: the rects shrink, the layout sizes do not.
+    it('counts a line below the clamp inside a scaled ancestor', async () => {
+      const restore = stubLines(
+        [rect(2.25, 10.5), rect(17.25, 10.5), rect(32.25, 10.5)],
+        40.5,
+        {width: 60, height: 30},
+      );
+      try {
+        render(<ClampProbe />);
+        await waitFor(() =>
+          expect(screen.getByTestId('truncated').textContent).toBe('true'),
+        );
+      } finally {
+        restore();
+      }
+    });
+
+    // An ancestor rotated 10 degrees: the line rects do not follow the
+    // lines, so the content height decides, as before.
+    it('keeps the content height comparison inside a rotated ancestor', async () => {
+      const restore = stubLines(
+        [rect(10, 14), rect(26, 14), rect(42, 14)],
+        60,
+        {width: 85.7, height: 53.3},
+      );
+      document.body.style.transform = 'rotate(10deg)';
+      try {
+        render(<ClampProbe />);
+        await waitFor(() =>
+          expect(screen.getByTestId('truncated').textContent).toBe('true'),
+        );
+      } finally {
+        document.body.style.transform = '';
+        restore();
+      }
+    });
+
+    // An ancestor turned 180 degrees keeps both ratios at 1, but the lines
+    // past the clamp lie above the box.
+    it('keeps the content height comparison inside a half-turned ancestor', async () => {
+      const restore = stubLines([rect(23, 14), rect(3, 14), rect(-17, 14)], 54);
+      document.body.style.transform = 'matrix(-1, 0, 0, -1, 0, 0)';
+      try {
+        render(<ClampProbe />);
+        await waitFor(() =>
+          expect(screen.getByTestId('truncated').textContent).toBe('true'),
+        );
+      } finally {
+        document.body.style.transform = '';
+        restore();
+      }
+    });
+
+    // The text is slotted into a shadow tree whose box turns 20 degrees, so
+    // its parent element chain never meets the turned box.
+    it('keeps the content height comparison under a turned shadow-tree box', async () => {
+      const restore = stubLines([rect(3, 14), rect(-2, 22), rect(23, 14)], 45);
+      const host = document.createElement('div');
+      host.attachShadow({mode: 'open'}).innerHTML =
+        '<div style="transform: rotate(20deg)"><slot></slot></div>';
+      document.body.append(host);
+      try {
+        render(<ClampProbe />, {container: host});
+        await waitFor(() =>
+          expect(screen.getByTestId('truncated').textContent).toBe('true'),
+        );
+      } finally {
+        host.remove();
+        restore();
+      }
+    });
+
+    // A narrow box with a fractional width: offsetWidth rounds 20.45 px to 20.
+    it('does not count padding in a narrow box with a fractional width', async () => {
+      const restore = stubLines([rect(3, 14), rect(-2, 22), rect(23, 14)], 45, {
+        width: 20.45,
+        height: 40,
+      });
+      const width = vi
+        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+        .mockReturnValue(20);
+      try {
+        render(<ClampProbe />);
+        await act(async () => {
+          await new Promise(resolve => setTimeout(resolve, 0));
+        });
+        expect(screen.getByTestId('truncated').textContent).toBe('false');
+      } finally {
+        width.mockRestore();
+        restore();
+      }
+    });
+
+    // A turn no style walk reaches, such as one inside a closed shadow root:
+    // the box's two axes scale differently on screen.
+    it('keeps the content height comparison when the axes scale unequally', async () => {
+      const restore = stubLines(
+        [rect(10, 14), rect(26, 14), rect(42, 14)],
+        60,
+        {width: 85.7, height: 53.3},
+      );
+      try {
+        render(<ClampProbe />);
+        await waitFor(() =>
+          expect(screen.getByTestId('truncated').textContent).toBe('true'),
+        );
+      } finally {
+        restore();
+      }
+    });
+
+    // A half turn no style walk reaches: the lines run upward.
+    it('keeps the content height comparison when the lines run upward', async () => {
+      const restore = stubLines([rect(23, 14), rect(3, 14), rect(-17, 14)], 54);
+      try {
+        render(<ClampProbe />);
+        await waitFor(() =>
+          expect(screen.getByTestId('truncated').textContent).toBe('true'),
+        );
+      } finally {
+        restore();
+      }
+    });
+
+    // A turning transform with equal screen ratios (a square box turned 90
+    // degrees): only the style walk sees it.
+    it('keeps the content height comparison under a turning matrix with equal ratios', async () => {
+      const restore = stubLines([rect(3, 14), rect(-2, 22), rect(23, 14)], 45);
+      document.body.style.transform = 'matrix(0, 1, -1, 0, 0, 0)';
+      try {
+        render(<ClampProbe />);
+        await waitFor(() =>
+          expect(screen.getByTestId('truncated').textContent).toBe('true'),
+        );
+      } finally {
+        document.body.style.transform = '';
+        restore();
+      }
+    });
+
+    it('keeps the content height comparison under a rotate value', async () => {
+      const restore = stubLines([rect(3, 14), rect(-2, 22), rect(23, 14)], 45);
+      document.body.style.setProperty('rotate', '90deg');
+      try {
+        render(<ClampProbe />);
+        await waitFor(() =>
+          expect(screen.getByTestId('truncated').textContent).toBe('true'),
+        );
+      } finally {
+        document.body.style.removeProperty('rotate');
+        restore();
+      }
+    });
+
+    it('counts a line below the clamp as overflow', async () => {
+      const restore = stubLines([rect(3, 14), rect(23, 14), rect(43, 14)], 54);
+      try {
+        render(<ClampProbe />);
+        await waitFor(() =>
+          expect(screen.getByTestId('truncated').textContent).toBe('true'),
+        );
+      } finally {
+        restore();
+      }
+    });
+  });
+
   describe('isExpanded', () => {
     function ExpandingProbe({
       isExpanded,

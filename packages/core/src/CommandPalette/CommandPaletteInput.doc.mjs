@@ -118,6 +118,12 @@ export const docs = {
         'Called when search value changes. When omitted inside CommandPalette, writes to context.',
     },
     {
+      name: 'onChange',
+      type: '(e: ChangeEvent<HTMLInputElement>) => void',
+      description:
+        'Native change handler for the input element. Runs on every edit, after onValueChange (or the palette\'s own search state) receives the new value.',
+    },
+    {
       name: 'xstyle',
       type: 'StyleXStyles',
       description:
@@ -146,6 +152,7 @@ export const docsZh = {
     endContent: '渲染在输入框末尾的内容，位于加载指示器之后。',
     value: '搜索值。在 CommandPalette 内省略时从上下文读取。',
     onValueChange: '搜索值变化时调用。在 CommandPalette 内省略时写入上下文。',
+    onChange: '查询字段的原生 change 处理器，在 onValueChange（或上下文更新）之后接收 change 事件。',
     xstyle: 'StyleX 布局自定义样式。必须是 stylex.create() 的值。',
   },
 };
@@ -165,6 +172,7 @@ export const docsDense = {
     value: 'search value; reads context when omitted inside palette',
     onValueChange:
       'called on change; writes context when omitted inside palette',
+    onChange: 'native input change handler; runs after onValueChange/context update',
     xstyle: 'StyleX layout styles; must be stylex.create() value',
   },
 };

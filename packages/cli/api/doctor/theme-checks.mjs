@@ -8,10 +8,13 @@
  */
 
 import * as path from 'node:path';
-import {babelParse as parse} from '../../foundation/runtime/lazy-dependencies.mjs';
 import {postcss} from '../../foundation/runtime/lazy-dependencies.mjs';
 import {
   addMatchingCore,
+  APP_ROOT_LAYOUT_FILES,
+  nextFontFix,
+  parseAppModule as parseModule,
+  rootLayoutImportsNextFont,
   collectUnloadedFonts,
   fontPackagesInstallLine,
   discoverDoctorThemes,
@@ -28,6 +31,8 @@ import {
   isLocalThemeOwner,
   listDoctorThemePackages,
   listProjectSourceFiles,
+  projectImportsModule,
+  specifierTargets,
   planThemeAppWrite,
   readPackageJson,
   readTextFile,
@@ -36,27 +41,32 @@ import {
   resolveDoctorThemeImports,
   resolveRecordedTheme,
   resolveThemeModule,
-  SOURCE_EXTENSIONS,
   doctorStylesheetImportFile,
   fileMark,
-  generatedSourceCommand,
+  declaredColorModes,
   isPrivateVarRefusal,
   missingThemePackage,
   dependencyInstallFor,
   coreAddCommand,
   packageInstallCommand,
   packageInstallStep,
+  generatedSource,
   themeBuild,
   themeRecordOwner,
   themeShippedImportFindings,
   validateThemePrivateInputs,
 } from './_adapter.mjs';
-import {settingIssueLocation} from '../theme/build/setting-effects.mjs';
+import {
+  settingIssueLocation,
+  splitGeneratedIssues,
+  generatedNotesByFile,
+} from '../theme/build/setting-effects.mjs';
 import {
   getCliInvocation,
   formatCliCommand,
 } from '../../foundation/env/package-manager.mjs';
 import {logger} from '../logger.mjs';
+import {stylesheetLinkHrefs} from './built-checks.mjs';
 
 /** @typedef {import('./doctor.mjs').DoctorCheck} DoctorCheck */
 /** @typedef {import('../../foundation/discovery/theme-discovery.mjs').DiscoveredTheme} DiscoveredTheme */
@@ -149,23 +159,66 @@ function refreshThemeCommand(projectDir, run, available, slug, owner) {
   const source = theme
     ? relative(projectDir, path.join(theme.sourceDir, theme.entry))
     : projectPath(path.join(owner, slug, `${themeIdentifier(slug)}Theme.ts`));
-  // A source another command generates (its leading comment carries that
-  // command's mark), or a missing one that command writes: the fix is that
-  // command, which writes the source and its outputs together.
-  const by = generatedSourceCommand(path.resolve(projectDir, source));
-  if (by)
-    return /^astryx\s/.test(by)
-      ? `${run} ${by.replace(/^astryx\s+/, '')}; ${run} theme add ${slug}`
-      : `Rebuild ${projectPath(path.dirname(source))}/ with ${by}, then run ${run} theme add ${slug}`;
-  return `${run} theme build ${source}; ${run} theme add ${slug}`;
+  return (
+    editorCopyRebuild(projectDir, run, source, slug) ??
+    `${run} theme build ${source}; ${run} theme add ${slug}`
+  );
 }
 
-/** @param {string} source */
-function parseModule(source) {
-  return parse(source, {
-    sourceType: 'unambiguous',
-    plugins: ['typescript', 'jsx', 'decorators-legacy', 'importAttributes'],
-  });
+/**
+ * The one color mode a one-mode build's declaration file states: the build
+ * writes it as `export declare const colorModes: readonly ["dark"]`.
+ * @param {string} file
+ * @returns {'light' | 'dark' | null}
+ */
+function declaredModeInTypes(file) {
+  const text = readTextFileIfExists(file);
+  const mode = text
+    ? /^export declare const colorModes: readonly \["(light|dark)"\];?$/m.exec(
+        text,
+      )?.[1]
+    : null;
+  return mode === 'light' || mode === 'dark' ? mode : null;
+}
+
+/**
+ * The fix for a local theme copy that an earlier CLI's theme editor wrote:
+ * the working theme in `themes/<slug>/` builds the module the copy
+ * re-exports into the copy's folder, then the copy's own entry builds its
+ * outputs again, so their headers name the entry. A copy with one color mode
+ * re-exports the mode the editor gave its builds, so the fix first asks that
+ * the working theme declare that mode; it names the mode when the copy's
+ * build files, or those the editor built beside the working theme, state it.
+ * Null for any other theme, or when the working theme is gone.
+ * @param {string} projectDir
+ * @param {string} run
+ * @param {string} source the copy's entry, project-relative
+ * @param {string} slug
+ * @returns {string | null}
+ */
+function editorCopyRebuild(projectDir, run, source, slug) {
+  const entry = readTextFileIfExists(path.join(projectDir, source));
+  const working = projectPath(path.join('themes', slug, `${slug}.theme.ts`));
+  if (
+    entry == null ||
+    fileMark(entry)?.kind !== 'editor' ||
+    readTextFileIfExists(path.join(projectDir, working)) == null
+  )
+    return null;
+  const copyDir = path.join(projectDir, path.dirname(source));
+  const out = projectPath(path.join(path.dirname(source), `${slug}.css`));
+  const rebuild = `${run} theme build ${working} --out ${out}; ${run} theme build ${source}; ${run} theme add ${slug}`;
+  if (!/\bcolorModes\b/.test(entry)) return rebuild;
+  const editorBuilt = path.join(projectDir, 'themes', slug, slug);
+  const mode =
+    declaredColorModes(path.join(projectDir, source)) ??
+    declaredColorModes(`${editorBuilt}.js`) ??
+    declaredModeInTypes(path.join(copyDir, `${slug}.d.ts`)) ??
+    declaredModeInTypes(`${editorBuilt}.d.ts`);
+  if (mode === 'both') return rebuild;
+  const modes =
+    mode == null ? "['light'] or ['dark'], the copy's one mode" : `['${mode}']`;
+  return `Make sure ${working} declares export const colorModes = ${modes}, then run ${rebuild}`;
 }
 
 /** @param {unknown} value @param {(node: any) => void} visit */
@@ -247,45 +300,9 @@ export function moduleSpecifiers(source, options = {}) {
   return values;
 }
 
-/** @param {string} specifier @param {string} fromFile @param {string} target */
-function specifierTargets(specifier, fromFile, target) {
-  if (!specifier.startsWith('.')) return false;
-  const base = path.resolve(path.dirname(fromFile), specifier);
-  const candidates = [
-    base,
-    ...[...SOURCE_EXTENSIONS].map(extension => `${base}${extension}`),
-    ...[...SOURCE_EXTENSIONS].map(extension =>
-      path.join(base, `index${extension}`),
-    ),
-  ];
-  return candidates.some(
-    candidate => path.resolve(candidate) === path.resolve(target),
-  );
-}
-
-/** @param {string} root @param {string} generatedModule */
-function sourceImportEvidence(root, generatedModule) {
-  let parseFailures = 0;
-  for (const file of listProjectSourceFiles(root, generatedModule)) {
-    try {
-      const source = readTextFile(file);
-      if (
-        [...moduleSpecifiers(source)].some(specifier =>
-          specifierTargets(specifier, file, generatedModule),
-        )
-      ) {
-        return {found: true, parseFailures};
-      }
-    } catch {
-      parseFailures += 1;
-    }
-  }
-  return {found: false, parseFailures};
-}
-
 /**
  * Whether the file's leading comment says the CLI generated it: a theme
- * build, or a file of the theme editor (its settings module, its app copy).
+ * build's output, or a file an earlier CLI's theme editor wrote.
  * @param {string} source
  */
 function generatedThemeFile(source) {
@@ -415,9 +432,9 @@ function themeImportPairEvidence(root, generatedModule, themes) {
     } catch {
       continue;
     }
-    // A file the CLI generates (a theme build, the editor's files) only
-    // extends another theme's module, never renders it. The app's theme
-    // module stays checked.
+    // A file the CLI generates (a theme build, or the files an earlier
+    // CLI's theme editor wrote) only extends another theme's module, never
+    // renders it. The app's theme module stays checked.
     if (file !== generatedModule && generatedThemeFile(source)) continue;
     const candidates = themes.filter(theme =>
       source.includes(
@@ -461,6 +478,105 @@ function themeImportPairEvidence(root, generatedModule, themes) {
     }
   }
   return {unpaired, unproven};
+}
+
+/**
+ * A known font service's stylesheet URL, whose `family=` names the families
+ * it loads (Google Fonts, and Bunny Fonts, which serves the same API).
+ */
+const FONT_SERVICE_HREF =
+  /^(?:https?:)?\/\/fonts\.(?:googleapis\.com|bunny\.net)\/css2?\?/iu;
+
+/** The app's page files a font `<link>` goes in, in the order frameworks keep them. */
+const PAGE_HEAD_FILES = [
+  'index.html',
+  'public/index.html',
+  'src/index.html',
+  ...APP_ROOT_LAYOUT_FILES,
+  ...['pages/_document', 'src/pages/_document'].flatMap(file =>
+    ['.tsx', '.jsx', '.js', '.mjs', '.ts'].map(ext => `${file}${ext}`),
+  ),
+];
+
+/**
+ * The font families the app's page head loads through a font service
+ * `<link>`, and the page file that holds its head (the first of the page
+ * files that exists), relative to the project.
+ * @param {string} projectDir
+ * @returns {{families: Set<string>, head: string | null}}
+ */
+function pageFontLinks(projectDir) {
+  /** @type {Set<string>} */
+  const families = new Set();
+  /** @type {string | null} */
+  let head = null;
+  for (const name of PAGE_HEAD_FILES) {
+    const file = path.join(projectDir, name);
+    const source = readTextFileIfExists(file);
+    if (source == null) continue;
+    head ??= name;
+    const hrefs = /\.html?$/i.test(name)
+      ? stylesheetLinkHrefs(source)
+      : jsxStylesheetHrefs(source);
+    for (const href of hrefs) {
+      if (!FONT_SERVICE_HREF.test(href)) continue;
+      for (const family of fontServiceFamilies(href)) families.add(family);
+    }
+  }
+  return {families, head};
+}
+
+/**
+ * The `href` of every stylesheet `<link>` a layout module renders, read from
+ * its syntax tree, so a link in any comment never counts. Only string
+ * attribute values are read; a `rel` must be the word `stylesheet`.
+ * @param {string} source
+ * @returns {string[]}
+ */
+function jsxStylesheetHrefs(source) {
+  let ast;
+  try {
+    ast = parseModule(source);
+  } catch {
+    return [];
+  }
+  /** @param {any} attribute @returns {string | null} */
+  const text = attribute => {
+    const v = attribute?.value;
+    if (v?.type === 'StringLiteral') return v.value;
+    const e = v?.type === 'JSXExpressionContainer' ? v.expression : null;
+    if (e?.type === 'StringLiteral') return e.value;
+    if (e?.type === 'TemplateLiteral' && !e.expressions.length)
+      return e.quasis[0]?.value?.cooked ?? null;
+    return null;
+  };
+  /** @type {string[]} */
+  const out = [];
+  walkAst(ast, node => {
+    if (
+      node.type !== 'JSXOpeningElement' ||
+      node.name?.type !== 'JSXIdentifier' ||
+      node.name.name !== 'link'
+    )
+      return;
+    /** @param {string} name */
+    const attr = name =>
+      text(
+        (node.attributes ?? []).find(
+          (/** @type {any} */ a) =>
+            a.type === 'JSXAttribute' && a.name?.name === name,
+        ),
+      );
+    const rel = attr('rel');
+    const href = attr('href');
+    if (
+      href &&
+      rel &&
+      rel.split(/\s+/u).some(word => /^stylesheet$/iu.test(word))
+    )
+      out.push(href);
+  });
+  return out;
 }
 
 /** @param {string} value */
@@ -511,7 +627,8 @@ function namedThemeFonts(files) {
  * local `@import`s (a relative file, or a package's stylesheet such as
  * `@fontsource/inter/index.css`), and the families the `family` parameters
  * of a font service URL it imports name; `external` when it imports a URL
- * (http, https, `//`), which may load families doctor cannot read.
+ * (http, https, `//`) that names no families doctor can read; `serviced`
+ * when it imports a font service URL that names its families.
  * @param {string} css
  * @param {string} [file] the stylesheet's path, to resolve local imports
  * @param {Set<string>} [seen]
@@ -520,17 +637,21 @@ function fontStylesheetEvidence(css, file, seen = new Set()) {
   const loaded = new Set();
   let external = false;
   let unread = false;
+  let serviced = false;
   const root = postcss().parse(css);
   root.walkAtRules(atRule => {
     if (atRule.name.toLowerCase() === 'import') {
       const spec = [...doctorStylesheetImports(`@import ${atRule.params};`)][0];
       if (!spec || /^(?:https?:)?\/\//i.test(spec)) {
         // A family the request names counts as loaded, as an @font-face rule
-        // does: the stylesheet asks the service for it.
-        for (const family of fontServiceFamilies(spec ?? '')) {
-          loaded.add(family);
-        }
-        external = true;
+        // does: the stylesheet asks the service for it. A font service URL
+        // that names its families loads only those, so a family it does not
+        // name has no loader there; any other URL may load families doctor
+        // cannot read.
+        const named = fontServiceFamilies(spec ?? '');
+        for (const family of named) loaded.add(family);
+        if (named.size === 0) external = true;
+        else serviced = true;
         return;
       }
       const target = file ? doctorStylesheetImportFile(spec, file) : null;
@@ -555,6 +676,7 @@ function fontStylesheetEvidence(css, file, seen = new Set()) {
         );
         for (const name of inner.loaded) loaded.add(name);
         external ||= inner.external;
+        serviced ||= inner.serviced;
         unread ||= inner.unread;
       } catch {
         unread = true;
@@ -566,7 +688,7 @@ function fontStylesheetEvidence(css, file, seen = new Set()) {
       loaded.add(normalizeFontName(declaration.value).toLowerCase());
     });
   });
-  return {loaded, external, unread};
+  return {loaded, external, unread, serviced};
 }
 
 /** @param {import('postcss').Rule} rule @param {string} slug */
@@ -851,8 +973,9 @@ export async function themeImportWiring(cwd) {
     } catch {
       continue;
     }
-    // A file the CLI generates (a theme build, the editor's files) imports
-    // its base to extend it, never to render it: it wires nothing.
+    // A file the CLI generates (a theme build, or the files an earlier
+    // CLI's theme editor wrote) imports its base to extend it, never to
+    // render it: it wires nothing.
     if (generatedThemeFile(source)) continue;
     const shown = relative(projectDir, file);
     for (const entry of providers.values()) {
@@ -904,8 +1027,8 @@ export async function themeImportWiring(cwd) {
           path.extname(file) === '.css'
             ? doctorStylesheetImports(source)
             : moduleSpecifiers(source, {runtimeOnly: true});
-        // An import used only as a theme's `extends` (a theme source such
-        // as the editor's) renders nothing.
+        // An import used only as a theme's `extends` (a theme source)
+        // renders nothing.
         if (path.extname(file) !== '.css')
           for (const from of extendOnlySpecifiers(parseModule(source)))
             specifiers.delete(from);
@@ -1475,15 +1598,23 @@ export async function checkAppThemes(cwd) {
         )?.[0];
         if (!named)
           return 'Fix or move what the message names, then run doctor again.';
-        // A theme another command generates: that command writes it again
-        // (its fix is no `theme build`).
+        // A copy an earlier theme editor wrote is rebuilt from its working
+        // theme; any other broken folder is fixed by hand first.
         const owner = String(state.themes[named]);
-        const fix = isLocalThemeOwner(owner)
-          ? refreshThemeCommand(state.projectDir, run, [], named, owner)
+        const rebuild = isLocalThemeOwner(owner)
+          ? editorCopyRebuild(
+              state.projectDir,
+              run,
+              projectPath(
+                path.join(owner, named, `${themeIdentifier(named)}Theme.ts`),
+              ),
+              named,
+            )
           : null;
-        return fix && !fix.includes(' theme build ')
-          ? fix
-          : `Fix or move what the message names, then run ${run} theme add ${named}`;
+        return (
+          rebuild ??
+          `Fix or move what the message names, then run ${run} theme add ${named}`
+        );
       })(),
     });
   } else if (resolutionProblems.length > 0) {
@@ -1495,21 +1626,23 @@ export async function checkAppThemes(cwd) {
       // dependencies, say it once.
       message: [
         ...new Set(
-          resolutionProblems.map(problem =>
-            // A theme another command generates is not rebuilt with `theme
-            // build`: its fix names that command, so its message does not.
-            refreshThemeCommand(
+          resolutionProblems.map(problem => {
+            // The message keeps its build hint only when the fix is that
+            // plain build: a package theme, or a copy an earlier theme editor
+            // wrote (rebuilt from its working theme), is fixed another way.
+            const fix = refreshThemeCommand(
               state.projectDir,
               run,
               available,
               problem.slug,
               problem.owner,
-            ).includes(' theme build ')
+            );
+            return fix.includes(' theme build ') && !fix.includes(' --out ')
               ? problem.message
               : problem.message
                   .replace(/\s*Run `[^`]*theme build[^`]*` and try again\./, '')
-                  .replace(/\s*Rebuild it with `[^`]*theme build[^`]*`\.?/, ''),
-          ),
+                  .replace(/\s*Rebuild it with `[^`]*theme build[^`]*`\.?/, '');
+          }),
         ),
       ].join(' '),
       fix: [
@@ -1569,7 +1702,7 @@ export async function checkAppThemes(cwd) {
     });
   }
 
-  const importEvidence = sourceImportEvidence(
+  const importEvidence = projectImportsModule(
     state.projectDir,
     state.module.file,
   );
@@ -1639,7 +1772,8 @@ export async function checkAppThemes(cwd) {
   /**
    * What each local theme's build check says does not show as written (the
    * `settingIssues` of `theme build --check`), and whether the checks ran.
-   * @type {Array<{slug: string, issues: Array<{message: string, fix: string, line: number | null, file?: string}>}>}
+   * Settings a generated file writes are one note per file instead.
+   * @type {Array<{slug: string, issues: Array<{message: string, fix: string, line: number | null, file?: string}>, notes: Array<{file: string, text: string}>}>}
    */
   const settingIssuesByTheme = [];
   /** The local themes whose build check returned a receipt. @type {Set<string>} */
@@ -1695,8 +1829,8 @@ export async function checkAppThemes(cwd) {
             availableTheme.sourceDir,
             availableTheme.entry,
           );
-          // Every added local theme is compared, a copy another command
-          // generates included; only its fix names that command.
+          // Every added local theme is compared, a copy an earlier theme
+          // editor wrote included; only its fix differs (editorCopyRebuild).
           const receipt = await themeBuild(
             sourceFile,
             {check: true},
@@ -1705,8 +1839,34 @@ export async function checkAppThemes(cwd) {
           if (receipt?.type === 'theme.build.check') {
             settingsChecked.add(theme.slug);
             const issues = /** @type {any} */ (receipt).data.settingIssues;
-            if (Array.isArray(issues) && issues.length > 0)
-              settingIssuesByTheme.push({slug: theme.slug, issues});
+            if (Array.isArray(issues) && issues.length > 0) {
+              // A generated file's settings: one note, as the build says.
+              const own = path.relative(state.projectDir, sourceFile);
+              /** @param {string | undefined} file */
+              const absolute = file =>
+                path.resolve(state.projectDir, file ?? own);
+              const split = splitGeneratedIssues(
+                issues,
+                file => {
+                  const text = readTextFileIfExists(absolute(file));
+                  return text == null
+                    ? null
+                    : generatedSource(text, absolute(file));
+                },
+                file => file ?? own,
+                {
+                  listedBy: formatCliCommand(
+                    `theme build ${own} --check --json`,
+                    state.projectDir,
+                  ),
+                },
+              );
+              settingIssuesByTheme.push({
+                slug: theme.slug,
+                issues: split.listed,
+                notes: split.notes,
+              });
+            }
           }
           if (
             receipt == null ||
@@ -1830,6 +1990,14 @@ export async function checkAppThemes(cwd) {
     unchecked.length > 0
       ? `Not checked, because ${unchecked.length === 1 ? 'its build check' : 'their build checks'} did not run: ${unchecked.join('; ')}.`
       : '';
+  // One note per generated file: a local theme that extends a generated one
+  // reports that file's settings too.
+  const generatedNotes = generatedNotesByFile(
+    settingIssuesByTheme.map(t => ({label: t.slug, notes: t.notes})),
+  ).map(note => `${note.labels.join(', ')}: ${note.text}`);
+  const notesText = generatedNotes.length
+    ? ` ${generatedNotes.join('; ')}.`
+    : '';
   checks.push(
     settingIssueCount > 0
       ? {
@@ -1842,29 +2010,38 @@ export async function checkAppThemes(cwd) {
                 i => `${t.slug}: ${i.message}${settingIssueLocation(i)}`,
               ),
             )
-            .join('; ')}.${uncheckedNote ? ` ${uncheckedNote}` : ''}`,
+            .join(
+              '; ',
+            )}.${notesText}${uncheckedNote ? ` ${uncheckedNote}` : ''}`,
           fix: `${settingIssuesByTheme
             .flatMap(t => t.issues.map(i => `${t.slug}: ${i.fix}`))
             .join('; ')}.`,
         }
-      : incompleteResolution || unchecked.length > 0
+      : generatedNotes.length > 0
         ? {
             id: 'theme-setting-effects',
             label: 'Theme settings that show',
             status: 'info',
-            message: incompleteResolution
-              ? 'Could not check that each local theme setting shows until every local output resolves.'
-              : uncheckedNote,
+            message: `${generatedNotes.join('; ')}.${uncheckedNote ? ` ${uncheckedNote}` : ''}`,
           }
-        : {
-            id: 'theme-setting-effects',
-            label: 'Theme settings that show',
-            status: 'pass',
-            message:
-              localThemes.length > 0
-                ? 'Every setting of the added local themes shows as written.'
-                : 'No added local themes to check.',
-          },
+        : incompleteResolution || unchecked.length > 0
+          ? {
+              id: 'theme-setting-effects',
+              label: 'Theme settings that show',
+              status: 'info',
+              message: incompleteResolution
+                ? 'Could not check that each local theme setting shows until every local output resolves.'
+                : uncheckedNote,
+            }
+          : {
+              id: 'theme-setting-effects',
+              label: 'Theme settings that show',
+              status: 'pass',
+              message:
+                localThemes.length > 0
+                  ? 'Every setting of the added local themes shows as written.'
+                  : 'No added local themes to check.',
+            },
   );
 
   // The inputs load with Core, and doctor reads only the Core the project
@@ -2025,6 +2202,10 @@ export async function checkAppThemes(cwd) {
 
   const fontFailures = [];
   const externalFontWarnings = [];
+  /** @type {string[]} */
+  const unnamedFontWarnings = [];
+  /** @type {string[]} */
+  const unnamedFamilies = [];
   /** Families behind a local font import doctor could not follow. */
   const unreadFontWarnings = [];
   const missingFontWarnings = [];
@@ -2063,6 +2244,16 @@ export async function checkAppThemes(cwd) {
       importedEvidence.set(theme, null);
     }
   }
+  // A font service stylesheet the app links in its page head (the setup a
+  // theme's README gives) loads its families for every added theme.
+  const pageFonts = pageFontLinks(state.projectDir);
+  // In a next/font app, the app's own (local) theme points its family at the
+  // font's CSS variable. A package theme's family is not the app's to change,
+  // so its fixes stay as they are.
+  const nextFontRecipe = rootLayoutImportsNextFont(state.projectDir)
+    ? nextFontFix(`${run} docs font-setup`)
+    : null;
+  for (const family of pageFonts.families) moduleLoaded.add(family);
   for (const theme of resolved) {
     const availableTheme = available.find(
       candidate =>
@@ -2110,6 +2301,11 @@ export async function checkAppThemes(cwd) {
     if (missing.length === 0) continue;
     if (evidence.external) {
       externalFontWarnings.push(`${theme.slug}: ${missing.join(', ')}`);
+    } else if (evidence.serviced) {
+      // (AST-050 FR11 item 9: a font service URL that does not name the
+      // family is a warning that names it, never a failure.)
+      unnamedFontWarnings.push(`${theme.slug}: ${missing.join(', ')}`);
+      unnamedFamilies.push(...missing);
     } else if (evidence.unread) {
       unreadFontWarnings.push(`${theme.slug}: ${missing.join(', ')}`);
     } else {
@@ -2130,7 +2326,9 @@ export async function checkAppThemes(cwd) {
     const packageWarnings = missingFontWarnings.filter(
       problem => problem.theme.source !== 'local',
     );
-    if (localWarnings.length > 0) {
+    if (localWarnings.length > 0 && nextFontRecipe) {
+      fontWarningFixes.push(`${nextFontRecipe}.`);
+    } else if (localWarnings.length > 0) {
       fontWarningFixes.push(
         `Add <slug>.fonts.css beside each built local theme output, then ${localWarnings
           .map(problem => `${run} theme add ${problem.theme.slug}`)
@@ -2139,13 +2337,25 @@ export async function checkAppThemes(cwd) {
     }
     if (packageWarnings.length > 0) {
       fontWarningFixes.push(
-        'Load the named package fonts in app HTML, or install a package version that exports <slug>.fonts.css (or fonts.css for a single-theme package).',
+        `Add the theme's font <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=…"> to the <head> of ${pageFonts.head ?? "the app's HTML page (index.html, or the root layout)"}, as the theme's README gives it, or install a package version that exports <slug>.fonts.css (or fonts.css for a single-theme package).`,
       );
     }
   }
   if (unreadFontWarnings.length > 0) {
     fontWarningMessages.push(
       `Font imports doctor could not follow prevent proof for ${unreadFontWarnings.join('; ')}.`,
+    );
+  }
+  if (unnamedFontWarnings.length > 0) {
+    fontWarningMessages.push(
+      `The font service stylesheet each theme imports does not name ${unnamedFontWarnings.join('; ')}.`,
+    );
+    const install = await fontPackagesInstallLine(
+      state.projectDir,
+      unnamedFamilies,
+    );
+    fontWarningFixes.push(
+      `Add each named family to the font service URL${install.line ? `, or install the packages that load them (${install.line})` : ''}, or load it another way.`,
     );
   }
   if (externalFontWarnings.length > 0) {
@@ -2183,7 +2393,7 @@ export async function checkAppThemes(cwd) {
             message: `Named font families have no proven loader (${fontFailures
               .map(problem => `${problem.theme.slug}: ${problem.message}`)
               .join('; ')}).`,
-            fix: `${
+            fix: `${nextFontRecipe && fontFailures.some(problem => problem.theme.source === 'local') ? `${nextFontRecipe}. Otherwise: ` : ''}${
               fontInstall.line &&
               fontInstall.coversAll &&
               fontFailures.every(f => f.missing)

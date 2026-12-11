@@ -26,7 +26,7 @@ const meta: Meta<typeof Slider> = {
     disabledMessage: {
       control: 'text',
       description:
-        'Explains why the slider is disabled. With isDisabled, shows a tooltip on hover/keyboard focus and keeps the thumb focusable via aria-disabled (value changes stay blocked). Use this instead of wrapping a disabled Slider in Tooltip.',
+        'Explains why the slider is disabled. With isDisabled, shows a tooltip on hover and keyboard focus and describes the thumb. A disabled thumb stays focusable with aria-disabled either way, and value changes stay blocked. Use this instead of wrapping a disabled Slider in Tooltip.',
     },
     min: {
       control: 'number',
@@ -111,6 +111,58 @@ export const CustomStep: Story = {
     max: 100,
     step: 10,
   },
+};
+
+export const TextValueWidths: Story = {
+  render: () => {
+    const [range, setRange] = useState<[number, number]>([20, 80]);
+    const [rating, setRating] = useState(3);
+    const [opacity, setOpacity] = useState(0.5);
+    const [blend, setBlend] = useState(0.4);
+    return (
+      <div style={{display: 'flex', flexDirection: 'column', gap: 24}}>
+        <Slider
+          label="Price range"
+          min={0}
+          max={1000}
+          step={10}
+          value={range}
+          onChange={setRange}
+          valueDisplay="text"
+        />
+        <Slider
+          label="Blend"
+          min={0}
+          max={0.8}
+          step={0.1}
+          value={blend}
+          onChange={setBlend}
+          valueDisplay="text"
+        />
+        <Slider
+          label="Opacity"
+          min={0}
+          max={1}
+          step={0.1}
+          value={opacity}
+          onChange={setOpacity}
+          valueDisplay="text"
+        />
+        <Slider
+          label="Rating"
+          min={1}
+          max={5}
+          value={rating}
+          onChange={setRating}
+          valueDisplay="text"
+          formatValue={value =>
+            ['Bad', 'Not good', 'Okay', 'Good', 'Great'][value - 1] ?? ''
+          }
+        />
+      </div>
+    );
+  },
+  name: 'Text Value Widths',
 };
 
 export const WithFormatValue: Story = {

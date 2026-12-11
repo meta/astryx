@@ -12,9 +12,13 @@ import * as path from 'node:path';
 import {
   extractImportedPackages,
   analyzeTemplateNeeds,
+  installCommandFor,
+  installStepFor,
   parsedSpecifiers,
 } from './template-needs.mjs';
 import {_resetHostedRun, activateHostedRun} from '../runtime/package-root.mjs';
+import {CLI_VERSION} from '../../test-utils/release-fixtures.mjs';
+import {recordDeclaredSettings} from '../env/cli-command.mjs';
 
 // ── extractImportedPackages ─────────────────────────────────────────────────
 
@@ -233,6 +237,55 @@ describe('analyzeTemplateNeeds', () => {
     expect(result.notes[0]).toMatch(/Install missing dependencies/);
   });
 
+  it('names an Astryx package other than Core that the project lacks', () => {
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({
+        dependencies: {react: '^19.0.0', '@astryxdesign/core': '^0.6.0'},
+      }),
+    );
+    const source = `
+      import {Button} from '@astryxdesign/core/Button';
+      import {neutralTheme} from '@astryxdesign/theme-neutral/built';
+      import {DeleteIcon} from '@astryxdesign/template-icons';
+      import {Trash} from 'lucide-react';
+    `;
+    const result = analyzeTemplateNeeds(source, dir);
+    expect(result.missingPackages).toEqual([
+      '@astryxdesign/theme-neutral',
+      'lucide-react',
+    ]);
+    // At the range the CLI declares for it, not the project's Core release.
+    expect(result.installCommand).toMatch(/@astryxdesign\/theme-neutral(?!@)/);
+    expect(result.installCommand).toMatch(/lucide-react/);
+  });
+
+  it('does not name an Astryx package the project declares', () => {
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({
+        dependencies: {
+          '@astryxdesign/core': '^0.6.0',
+          '@astryxdesign/theme-neutral': '^0.6.0',
+        },
+      }),
+    );
+    const source = `import {neutralTheme} from '@astryxdesign/theme-neutral/built';`;
+    expect(analyzeTemplateNeeds(source, dir).missingPackages).toEqual([]);
+  });
+
+  it('leaves Astryx packages out for a caller that installs them itself', () => {
+    fs.writeFileSync(path.join(dir, 'package.json'), '{}');
+    const source = `
+      import {neutralTheme} from '@astryxdesign/theme-neutral/built';
+      import {Trash} from 'lucide-react';
+    `;
+    const result = analyzeTemplateNeeds(source, dir, dir, {
+      astryxPackages: false,
+    });
+    expect(result.missingPackages).toEqual(['lucide-react']);
+  });
+
   it('reports nothing when all packages are installed', () => {
     fs.writeFileSync(
       path.join(dir, 'package.json'),
@@ -252,6 +305,43 @@ describe('analyzeTemplateNeeds', () => {
     expect(result.missingPackages).toEqual([]);
     expect(result.installCommand).toBeNull();
     expect(result.notes).toEqual([]);
+  });
+
+  it('reads all dependency fields from the target up to its workspace root', () => {
+    const workspace = path.join(dir, 'workspace');
+    const app = path.join(workspace, 'apps', 'web');
+    fs.mkdirSync(app, {recursive: true});
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({dependencies: {'above-workspace': '*'}}),
+    );
+    fs.writeFileSync(
+      path.join(workspace, 'package.json'),
+      JSON.stringify({
+        workspaces: ['apps/*'],
+        dependencies: {'shared-runtime': '*'},
+        peerDependencies: {'shared-peer': '*'},
+      }),
+    );
+    fs.writeFileSync(
+      path.join(app, 'package.json'),
+      JSON.stringify({
+        devDependencies: {'app-build': '*'},
+        optionalDependencies: {'app-optional': '*'},
+      }),
+    );
+    const source = `
+      import 'shared-runtime';
+      import 'shared-peer';
+      import 'app-build';
+      import 'app-optional';
+      import 'above-workspace';
+    `;
+    const {missingPackages} = analyzeTemplateNeeds(
+      source,
+      path.join(app, 'src'),
+    );
+    expect(missingPackages).toEqual(['above-workspace']);
   });
 
   it('warns about StyleX compiler when template uses it and project lacks one', () => {
@@ -307,6 +397,176 @@ describe('analyzeTemplateNeeds', () => {
       fs.mkdirSync(path.dirname(path.join(dir, rel)), {recursive: true});
       fs.writeFileSync(path.join(dir, rel), body);
     };
+
+    it.each([
+      ['npm', 'npm --prefix "web app" install'],
+      ['pnpm', 'pnpm --dir "web app" add'],
+      ['yarn', 'yarn --cwd "web app" add'],
+      ['bun', 'bun add --cwd "web app"'],
+    ])('uses %s to select a nested destination package', (pm, verb) => {
+      write('package.json', '{}');
+      write(
+        'web app/package.json',
+        JSON.stringify({packageManager: `${pm}@1.2.3`}),
+      );
+      const receipt = analyzeTemplateNeeds(
+        source,
+        dir,
+        path.join(dir, 'web app', 'src'),
+      );
+      expect(receipt.installCommand).toContain(`${verb} recharts`);
+    });
+
+    it
+      .runIf(process.platform === 'win32')
+      .each(['web! app', 'web% app', 'web 50% off%'])(
+      'double quotes the Windows destination %s',
+      folder => {
+        write('package.json', '{}');
+        write(`${folder}/package.json`, '{}');
+        const receipt = analyzeTemplateNeeds(
+          source,
+          dir,
+          path.join(dir, folder),
+        );
+        expect(receipt.installCommand).toContain(
+          `npm --prefix "${folder}" install recharts`,
+        );
+      },
+    );
+
+    it.runIf(process.platform === 'win32')(
+      'double quotes an npm workspace prefix with paired percent signs',
+      () => {
+        const workspace = 'root 50% off%';
+        write(`${workspace}/package.json`, '{"workspaces":["apps/*"]}');
+        write(`${workspace}/apps/web/package.json`, '{}');
+        const target = path.join(dir, workspace, 'apps', 'web');
+        const {installCommand} = analyzeTemplateNeeds(source, dir, target);
+        expect(installCommand).toContain(
+          `npm --prefix "${workspace}" --workspace ./apps/web install recharts`,
+        );
+      },
+    );
+
+    it.runIf(process.platform === 'win32')(
+      'uses the workspace name when both Windows paths contain a percent sign',
+      () => {
+        write('package.json', '{}');
+        write('root% folder/package.json', '{"workspaces":["apps/*"]}');
+        write(
+          'root% folder/apps/web% app/package.json',
+          '{"name":"@example/web"}',
+        );
+        const target = path.join(dir, 'root% folder', 'apps', 'web% app');
+        const {installCommand} = analyzeTemplateNeeds(source, dir, target);
+        expect(installCommand).toContain(
+          'npm --prefix "root% folder" --workspace @example/web install recharts',
+        );
+      },
+    );
+
+    it.each([
+      ['', 'workspace', './apps/web'],
+      ['workspace/staging', '..', './../apps/web'],
+    ])(
+      'makes npm workspace selection relative when run in %j',
+      (run, prefix, member) => {
+        write('workspace/package.json', '{"workspaces":["apps/web/**"]}');
+        write('workspace/apps/web/package.json', '{}');
+        write('workspace/staging/.keep');
+        const {installCommand} = analyzeTemplateNeeds(
+          source,
+          path.join(dir, run),
+          path.join(dir, 'workspace', 'apps', 'web'),
+        );
+        expect(installCommand).toContain(
+          `npm --prefix ${prefix} --workspace ${member} install recharts`,
+        );
+      },
+    );
+
+    it
+      .runIf(process.platform === 'win32')
+      .each(['web $` app', 'web “app”', 'web %team% app'])(
+      'uses an npm workspace name for the Windows member %s',
+      folder => {
+        write('package.json', '{"workspaces":["apps/*"]}');
+        write(`apps/${folder}/package.json`, '{"name":"@example/web"}');
+        const {installCommand} = analyzeTemplateNeeds(
+          source,
+          dir,
+          path.join(dir, 'apps', folder),
+        );
+        expect(installCommand).toContain(
+          'npm --prefix . --workspace @example/web install recharts',
+        );
+      },
+    );
+
+    it.runIf(process.platform === 'win32').each([
+      ['pnpm', 'pnpm --dir . --filter @example/web add'],
+      ['yarn', 'yarn --cwd . workspace @example/web add'],
+    ])(
+      'uses a %s workspace name for a Windows path that needs shell quoting',
+      (pm, command) => {
+        const folder = 'apps/web $` app';
+        write(
+          'package.json',
+          JSON.stringify({
+            packageManager: `${pm}@1.2.3`,
+            workspaces: [`${folder}/**`],
+          }),
+        );
+        if (pm === 'pnpm')
+          write('pnpm-workspace.yaml', `packages: ['${folder}/**']\n`);
+        write(`${folder}/package.json`, '{"name":"@example/web"}');
+        const {installCommand} = analyzeTemplateNeeds(
+          source,
+          dir,
+          path.join(dir, folder),
+        );
+        expect(installCommand).toContain(`${command} recharts`);
+      },
+    );
+
+    it.runIf(process.platform === 'win32')(
+      'keeps a pnpm directory selector when workspace names are duplicated',
+      () => {
+        write('package.json', '{"packageManager":"pnpm@11.10.0"}');
+        write('pnpm-workspace.yaml', "packages:\n  - '{apps/*,tools/*}'\n");
+        const folder = 'apps/web $` app';
+        write(`${folder}/package.json`, '{"name":"@example/web"}');
+        write('tools/other/package.json', '{"name":"@example/web"}');
+        const {installCommand} = analyzeTemplateNeeds(
+          source,
+          dir,
+          path.join(dir, folder),
+        );
+        expect(installCommand).toContain(`pnpm --dir '${folder}' add recharts`);
+      },
+    );
+
+    it
+      .runIf(process.platform === 'win32')
+      .each(['!apps/legacy', '!apps/legacy/**', '!**/legacy/**'])(
+      'uses a pnpm name selector when %s excludes the duplicate name',
+      exclusion => {
+        write('package.json', '{"packageManager":"pnpm@11.10.0"}');
+        write('pnpm-workspace.yaml', `packages: ['apps/*', '${exclusion}']\n`);
+        const folder = 'apps/web $` app';
+        write(`${folder}/package.json`, '{"name":"@example/web"}');
+        write('apps/legacy/package.json', '{"name":"@example/web"}');
+        const {installCommand} = analyzeTemplateNeeds(
+          source,
+          dir,
+          path.join(dir, folder),
+        );
+        expect(installCommand).toContain(
+          'pnpm --dir . --filter @example/web add recharts',
+        );
+      },
+    );
 
     it('uses npm when no directory up to the workspace root has a field or lockfile, whatever runs the CLI', () => {
       write('package.json', '{}');
@@ -412,6 +672,114 @@ describe('analyzeTemplateNeeds', () => {
     const result = analyzeTemplateNeeds(source, dir);
     expect(result.notes).toEqual([]);
     expect(result.missingPackages).toEqual([]);
+  });
+});
+
+describe('installCommandFor names a package Astryx releases with Core at the project Core release', () => {
+  const theme = '@astryxdesign/theme-neutral';
+  let dir;
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tmpl-needs-core-'));
+  });
+  afterEach(() => {
+    fs.rmSync(dir, {recursive: true, force: true});
+  });
+  /** @param {Record<string, string>} dependencies @param {string} [lockfile] */
+  const app = (dependencies, lockfile = 'package-lock.json') => {
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({name: 'app', dependencies}),
+    );
+    fs.writeFileSync(path.join(dir, lockfile), '{}');
+    return dir;
+  };
+
+  it('adds it at the Core release a project pins, saved exactly, with its package manager', () => {
+    expect(
+      installCommandFor([theme], app({'@astryxdesign/core': '0.7.10'}))
+        .installCommand,
+    ).toBe(`npm install -E ${theme}@0.7.10`);
+    fs.rmSync(path.join(dir, 'package-lock.json'));
+    fs.writeFileSync(
+      path.join(dir, 'pnpm-lock.yaml'),
+      "lockfileVersion: '9.0'\n",
+    );
+    expect(installCommandFor([theme], dir).installCommand).toBe(
+      `pnpm add -E ${theme}@0.7.10`,
+    );
+  });
+
+  it('adds it at the Core range a project declares, quoted for the shell', () => {
+    expect(
+      installCommandFor([theme], app({'@astryxdesign/core': '^0.7.10'}))
+        .installCommand,
+    ).toBe(`npm install "${theme}@^0.7.10"`);
+  });
+
+  it('adds it at the release of the CLI that answers when the project has no Core', () => {
+    expect(installCommandFor([theme], app({})).installCommand).toBe(
+      `npm install ${theme}@${CLI_VERSION}`,
+    );
+  });
+
+  it('takes the release of the CLI that answers when the declared Core is not a plain version range', () => {
+    expect(
+      installCommandFor([theme], app({'@astryxdesign/core': 'workspace:*'}))
+        .installCommand,
+    ).toBe(`npm install ${theme}@${CLI_VERSION}`);
+    const crafted = installCommandFor(
+      [theme],
+      app({'@astryxdesign/core': '^0.7.0"; echo INJECTED; "'}),
+    ).installCommand;
+    expect(crafted).toBe(`npm install ${theme}@${CLI_VERSION}`);
+    expect(crafted).not.toContain('INJECTED');
+  });
+
+  it("quotes a declared Core range in an integration's install guidance", () => {
+    const ranged = app({'@astryxdesign/core': '>=0.7.0 <0.8.0'});
+    recordDeclaredSettings(ranged, [
+      {name: '@acme/a', installGuidance: 'acme add {packages}'},
+    ]);
+    try {
+      expect(installCommandFor([theme], ranged).installGuidance).toBe(
+        `acme add "${theme}@>=0.7.0 <0.8.0"`,
+      );
+    } finally {
+      recordDeclaredSettings(ranged, []);
+    }
+  });
+
+  it('adds Core itself at the same release as a package released with Core', () => {
+    expect(
+      installCommandFor(['@astryxdesign/core'], app({})).installCommand,
+    ).toBe(`npm install @astryxdesign/core@${CLI_VERSION}`);
+    expect(
+      installCommandFor(
+        ['@astryxdesign/core'],
+        app({'@astryxdesign/core': '0.7.10'}),
+      ).installCommand,
+    ).toBe('npm install -E @astryxdesign/core@0.7.10');
+  });
+
+  it('leaves any other package to the package manager, and saves nothing exactly beside it', () => {
+    const pinned = app({'@astryxdesign/core': '0.7.10'});
+    expect(installCommandFor(['left-pad'], pinned).installCommand).toBe(
+      'npm install left-pad',
+    );
+    expect(installCommandFor([theme, 'left-pad'], pinned).installCommand).toBe(
+      `npm install ${theme}@0.7.10 left-pad`,
+    );
+  });
+
+  it('names the release in the line it prints when the lockfiles disagree', () => {
+    const pinned = app({'@astryxdesign/core': '0.7.10'}, 'yarn.lock');
+    fs.writeFileSync(
+      path.join(pinned, 'pnpm-lock.yaml'),
+      "lockfileVersion: '9.0'\n",
+    );
+    expect(installStepFor([theme], pinned).line).toBe(
+      `npm install -E ${theme}@0.7.10`,
+    );
   });
 });
 

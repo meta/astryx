@@ -353,6 +353,19 @@ describe('Overlay', () => {
       });
       afterEach(() => restore());
 
+      it('does not toggle the hover overlay for a tap on a disclosure summary in its media', () => {
+        const {container} = render(
+          <Overlay showOn="hover" content={<span>c</span>} data-testid="hero">
+            <details>
+              <summary>Credits</summary>
+              Photo by Ada
+            </details>
+          </Overlay>,
+        );
+        fireEvent.click(screen.getByText('Credits'));
+        expect(getScrim(container).hasAttribute('inert')).toBe(true);
+      });
+
       it('runs a caller onClick and still toggles the hover overlay on tap', () => {
         const onClick = vi.fn((event: {preventDefault: () => void}) => {
           event.preventDefault();

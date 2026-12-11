@@ -79,7 +79,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Table row hovers. List item highlights. Anything the user does dozens of times per minute. Adding perceptible duration to these interactions makes the interface feel like it\'s catching up to the cursor. Keep these fast enough that the user never notices a delay.',
+          text: '`Table` row hovers. `List` item highlights. Anything the user does dozens of times per minute. Adding perceptible duration to these interactions makes the interface feel like it\'s catching up to the cursor. Keep these fast enough that the user never notices a delay.',
         },
         {
           type: 'prose',
@@ -144,6 +144,52 @@ const styles = stylex.create({
       ],
     },
     {
+      id: 'own-css',
+      title: 'Motion tokens in your CSS',
+      category: 'foundations',
+      content: [
+        {
+          type: 'prose',
+          text: "The motion tokens are CSS custom properties, so plain CSS reads them with `var()`; for the Web Animations API, read a token's value with `getComputedStyle` first. Time an animation with a `--duration-*` token and ease it with an `--ease-*` token, so it follows the theme's motion. Under Reduce Motion, keep the change but drop the travel: nothing moves, scales or clips. With a mouse or trackpad the change happens at once; under a finger it cross-fades, opacity only, in 200 ms or less.",
+        },
+        {
+          type: 'code',
+          lang: 'css',
+          label: 'A panel that slides in, with its Reduce Motion fallback',
+          code: `.panel {
+  transition:
+    transform var(--duration-medium) var(--ease-entrance),
+    opacity var(--duration-medium) var(--ease-entrance);
+}
+.panel[data-hidden] {
+  transform: translateY(16px);
+  opacity: 0;
+  /* Leaving eases on the exit tokens. */
+  transition:
+    transform var(--duration-exit) var(--ease-exit),
+    opacity var(--duration-exit) var(--ease-exit);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* No travel: the panel appears in its final place. */
+  .panel,
+  .panel[data-hidden] {
+    transform: none;
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) and (pointer: coarse) {
+  /* Under a finger, a short cross-fade instead, both ways. */
+  .panel,
+  .panel[data-hidden] {
+    transition: opacity 200ms linear;
+  }
+}`,
+        },
+      ],
+    },
+    {
       id: 'theme-motion',
       title: 'Tune motion from the theme',
       category: 'foundations',
@@ -171,7 +217,7 @@ const styles = stylex.create({
         },
         {
           type: 'prose',
-          text: "Some motion never follows the knobs, because it tracks a finger or the system: finger tracking, momentum and the rubber band, the on-screen keyboard, the press model's onset delay, cancel distance and tap flash (its release fade follows tempo), hover-intent delays, gesture thresholds, the loops of busy indicators such as Spinner and Skeleton, and the 200 ms Reduce Motion cross-fade.",
+          text: "Some motion never follows the knobs, because it tracks a finger or the system: finger tracking, momentum and the rubber band, the on-screen keyboard, the press model's onset delay, cancel distance and tap flash (its release fade follows tempo), hover-intent delays, gesture thresholds, the loops of busy indicators such as `Spinner` and `Skeleton`, and the 200 ms Reduce Motion cross-fade.",
         },
         {
           type: 'prose',

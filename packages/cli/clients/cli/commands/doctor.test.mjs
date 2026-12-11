@@ -20,6 +20,10 @@ import {
 } from '../../../api/doctor/doctor.mjs';
 import {MIN_NODE_VERSION} from '../../../foundation/env/node-version.mjs';
 import {
+  pointUserFolders,
+  restoreUserFolders,
+} from '../../../test-utils/test-home.mjs';
+import {
   CLI_VERSION,
   linkThisCliAsProjectCli,
 } from '../../../test-utils/release-fixtures.mjs';
@@ -468,6 +472,22 @@ describe('doctor — command', () => {
 
 describe('doctor — text output mirrors the JSON', () => {
   const TOKEN = {pass: '[ok]', warn: '[warn]', fail: '[fail]', info: '[info]'};
+
+  // The test compares two doctor runs. The newest-release check reads the
+  // update state in the per-user folders, and every test worker shares the
+  // run's home folder, so another worker can change that state between the
+  // two runs. Each test here reads a home folder of its own.
+  /** @type {Record<string, string | undefined>} */
+  let replaced = {};
+  let ownHome = '';
+  beforeEach(() => {
+    ownHome = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-doctor-home-'));
+    replaced = pointUserFolders(ownHome);
+  });
+  afterEach(() => {
+    restoreUserFolders(replaced);
+    fs.rmSync(ownHome, {recursive: true, force: true});
+  });
 
   it('prints each check on one line, every field in legend order, and the summary on one line', async () => {
     const prevCwd = process.cwd();

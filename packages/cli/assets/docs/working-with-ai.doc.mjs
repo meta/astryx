@@ -40,7 +40,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: "That's it. The `init --features agents` command generates everything your AI needs (component index, behavioral rules, CLI reference, and package guidance from configured integrations) from the installed project. After a dependency bump, `{@command upgrade --from <old version>}` reports a stale block and adding `--apply` refreshes it.",
+          text: "That's it. The `init --features agents` command generates everything your AI needs (component count and workflow, behavioral rules, CLI reference, and package guidance from installed integrations) from the installed project. After a dependency bump, `{@command upgrade --from <old version>}` reports a stale block and adding `--apply` refreshes it.",
         },
         {
           type: 'prose',
@@ -78,14 +78,14 @@ export const docs = {
           type: 'list',
           style: 'ordered',
           items: [
-            '`{@command build "<idea>"}`: get the page template to start from (always one: the closest match, or the app shell), two other templates, and the blocks and components for the parts it lacks',
+            '`{@command build "<idea>"}`: get the page template to start from (always one: the closest match, or the app shell), two other templates, the components for the parts it lacks, and block examples to read for reference',
             '`{@command template <name> <path>}`: scaffold that template into the project, keep its frame and spacing, and replace its content',
             '`{@command component <Name>}`: read the import, usage and props for every component used (one call can name several; `--detail full` prints the whole doc)',
           ],
         },
         {
           type: 'prose',
-          text: "It also includes rules that prevent common mistakes (start every page from a template, no raw divs, no style={{}}, use tokens not magic values), a CLI quick reference, and package-labeled integration guidance when a configured manifest declares `agentDocs`. After setup, you shouldn't need to manually correct your AI on these conventions; the agent docs handle it at the system level.",
+          text: "It also includes rules that prevent common mistakes (start every page from a template, no raw divs, no style={{}}, use tokens not magic values), a CLI quick reference, and package-labeled integration guidance when an installed integration declares `agentDocs`. After setup, you shouldn't need to manually correct your AI on these conventions; the agent docs handle it at the system level.",
         },
       ],
     },

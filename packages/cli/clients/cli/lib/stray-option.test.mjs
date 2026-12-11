@@ -199,17 +199,85 @@ describe('the run as meant', () => {
       '--verbose',
     ]);
     expect(runs(a)).toEqual([]);
-    expect(a?.message).toBe(
-      "unknown option '--verbose': component takes --list, --props, --category and --json.",
+    expect(a?.message).toMatch(
+      /^unknown option '--verbose': component takes --list, --props, --category and --json; global options: \S.* help\.$/,
     );
     expect(a?.suggestions.at(-1)?.name).toMatch(/component --help$/);
   });
 
   it("names a group's subcommands", () => {
     const {theme} = program();
-    expect(answer(theme, '--bogus', ['theme', '--bogus'])?.message).toBe(
-      "unknown option '--bogus': theme takes --json, or a subcommand: list, build.",
+    expect(answer(theme, '--bogus', ['theme', '--bogus'])?.message).toMatch(
+      /^unknown option '--bogus': theme takes --json, or a subcommand: list, build; global options: \S.* help\.$/,
     );
+  });
+
+  it('names no global options where the program has none but --json', () => {
+    const root = new Command('astryx');
+    root.option('--json', 'JSON');
+    const read = root.command('read').option('--list', 'list');
+    expect(answer(read, '--bogus', ['read', '--bogus'])?.message).toBe(
+      "unknown option '--bogus': read takes --list and --json.",
+    );
+  });
+
+  it('names no global options at the top level, which lists them itself', () => {
+    const {root} = program();
+    expect(answer(root, '--bogus', ['--bogus'])?.message).not.toContain(
+      'global options',
+    );
+  });
+});
+
+describe('an option that answers a question', () => {
+  it.each([
+    '--yes',
+    '-y',
+    '--assume-yes',
+    '--non-interactive',
+    '--no-interactive',
+    '--no-input',
+  ])('says %s is not needed and names the run without it', flag => {
+    const {component} = program();
+    const a = answer(component, flag, ['component', 'Button', flag]);
+    expect(a?.message).toBe(
+      `${flag} is not needed: Astryx commands never ask questions. Drop it and run the command again.`,
+    );
+    expect(runs(a)).toEqual(['component Button']);
+  });
+
+  it('keeps the other options of the run', () => {
+    const {component} = program();
+    expect(
+      runs(answer(component, '--yes', ['component', '--list', '--yes'])),
+    ).toEqual(['component --list']);
+  });
+
+  it('names --apply on upgrade, which writes only with it', () => {
+    const {upgrade} = program();
+    upgrade.option('--apply', 'apply');
+    const a = answer(upgrade, '--yes', ['upgrade', '--from', '0.6.0', '--yes']);
+    expect(a?.message).toBe(
+      '--yes is not needed: Astryx commands never ask questions. upgrade writes only with --apply.',
+    );
+    expect(
+      a?.suggestions.map(s => s.name.replace(/^.*?astryx\S*\s+/, '')),
+    ).toEqual(['upgrade --from 0.6.0 --apply', 'upgrade --from 0.6.0']);
+  });
+
+  it('gives the plain answer to a listing run, which takes no approval', () => {
+    const {upgrade} = program();
+    upgrade.option('--apply', 'apply').option('--list', 'list');
+    const a = answer(upgrade, '--yes', ['upgrade', '--list', '--yes']);
+    expect(a?.message).toMatch(/Drop it and run the command again\.$/);
+    expect(runs(a)).toEqual(['upgrade --list']);
+  });
+
+  it('gives the usual answer for an option that is no answer to a question', () => {
+    const {component} = program();
+    expect(
+      answer(component, '--force', ['component', 'Button', '--force'])?.message,
+    ).toMatch(/^unknown option '--force': component takes /);
   });
 });
 
@@ -342,7 +410,7 @@ describe('the CLI', () => {
     const failed = await runCli(['component', 'Text', '--format', 'json']);
     expect(failed.status).toBe(1);
     expect(failed.stderr).toMatch(
-      /^Error: unknown option '--format': component takes .*--props.*--json\.$/m,
+      /^Error: unknown option '--format': component takes .*--props.*--json; global options: \S.* help\.$/m,
     );
     expect(failed.stderr).toMatch(/^Run: .*astryx\S* component Text --json$/m);
 
@@ -361,6 +429,15 @@ describe('the CLI', () => {
     const meant = await runCli(['component', 'Text', '--json']);
     expect(meant.status).toBe(0);
     expect(JSON.parse(meant.stdout).type).toMatch(/^component/);
+  });
+
+  it('answers init --yes with init, which never asks a question', async () => {
+    const {status, stderr} = await runCli(['init', '--yes']);
+    expect(status).toBe(1);
+    expect(stderr).toMatch(
+      /^Error: --yes is not needed: Astryx commands never ask questions\./m,
+    );
+    expect(stderr).toMatch(/^Run: .*astryx\S* init$/m);
   });
 
   it('names the options a command takes when the option points at none', async () => {

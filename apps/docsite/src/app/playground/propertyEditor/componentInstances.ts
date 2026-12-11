@@ -119,8 +119,7 @@ function readAttrValue(attr: Node): {
  */
 function instanceNameEnd(opening: Node, nameNode: Node): number {
   const typeArgs = (opening.typeArguments ?? opening.typeParameters) as
-    | Node
-    | undefined;
+    Node | undefined;
   if (typeArgs && typeof typeArgs.end === 'number') {
     return typeArgs.end;
   }

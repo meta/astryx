@@ -11,8 +11,8 @@
  * `astryx-base` they lose to one. Only the built artifact shows it, so this
  * builds one.
  *
- * Three shapes, because StyleX emits through two different paths and merges
- * all entries into one stylesheet:
+ * Four shapes, because StyleX emits through two different paths, merges all
+ * entries into one stylesheet, and every page must link that stylesheet:
  *
  *   `layer-split`           the app imports a stylesheet, so the bundle has a
  *                           CSS asset and StyleX appends in `generateBundle`
@@ -20,6 +20,8 @@
  *                           in `writeBundle`, outside Rollup's graph
  *   `layer-split-multipage` two entries own distinct authored CSS, while both
  *                           must load the one shared StyleX result
+ *   `layer-split-nested`    a root page and a page in a nested folder load the
+ *                           shared result under a relative and an absolute base
  *
  * The no-CSS shape was originally missing, which hid two defects: the split did
  * not run there at all, and the file StyleX writes was not linked by any page.
@@ -75,6 +77,7 @@ async function buildFixture(
     zeroConfig = false,
     stylexOverrides,
     warnings = [],
+    base,
   }: {
     /** Which source paths land in the library layer. */
     libraryPattern?: string;
@@ -84,6 +87,8 @@ async function buildFixture(
     stylexOverrides?: Record<string, unknown>;
     /** Receives every warning the build logs. */
     warnings?: string[];
+    /** Vite's `base`. */
+    base?: string;
   } = {},
 ): Promise<Built> {
   const root = path.join(FIXTURES, name);
@@ -91,6 +96,7 @@ async function buildFixture(
   try {
     await build({
       root,
+      ...(base !== undefined && {base}),
       logLevel: 'error',
       customLogger: {
         ...createLogger('error'),
@@ -104,7 +110,7 @@ async function buildFixture(
           rollupOptions: {
             input: Object.fromEntries(
               htmlNames.map(file => [
-                path.basename(file, '.html'),
+                file.replace(/\.html$/, ''),
                 path.join(root, file),
               ]),
             ),
@@ -223,6 +229,17 @@ function itSplitsCorrectly(get: () => Built) {
     expect(product).toContain('.717s');
   });
 
+  // `stylex.when.ancestor` prints a relation onto a bare `*`. Chromium then
+  // restyles the whole subtree of an element whose hover changes, for every
+  // such rule in the document. The build keys it to the rule's class.
+  it("keys each relation to its rule's own class", () => {
+    const {css} = get();
+    expect(layerBlock(css, 'product')).toMatch(
+      /:hover :where\(\.x[a-z0-9]{5,}\)\)/,
+    );
+    expect(css).not.toMatch(/[\s>+~]\*\s*\)/);
+  });
+
   it('leaves no StyleX rule outside the two layers', () => {
     const {css} = get();
     const outside = css
@@ -289,6 +306,105 @@ describe('a production build resolves generated locale modules', () => {
       expect(readFileSync(path.join(assets, jsName!), 'utf8')).toContain(
         'Aller à la page suivante',
       );
+    } finally {
+      rmSync(root, {recursive: true, force: true});
+    }
+  }, 180_000);
+});
+
+describe("a production build loads Core's stylesheets the way its exports name them", () => {
+  it('builds a page that imports astryx.css and reset.css, with no second copy of Core', async () => {
+    const root = realpathSync(
+      mkdtempSync(path.join(tmpdir(), 'astryx-stylesheet-import-')),
+    );
+    const packageDir = path.join(root, 'node_modules/@astryxdesign');
+    const outDir = path.join(root, 'dist');
+    mkdirSync(packageDir, {recursive: true});
+    symlinkSync(CORE_PACKAGE, path.join(packageDir, 'core'), 'dir');
+    writeFileSync(
+      path.join(root, 'index.html'),
+      '<script type="module" src="/main.ts"></script>',
+    );
+    writeFileSync(
+      path.join(root, 'main.ts'),
+      [
+        "import '@astryxdesign/core/reset.css';",
+        "import '@astryxdesign/core/astryx.css';",
+        "import {Button} from '@astryxdesign/core/Button';",
+        'document.body.dataset.button = typeof Button;',
+        '',
+      ].join('\n'),
+    );
+
+    try {
+      await build({
+        root,
+        logLevel: 'error',
+        build: {outDir, emptyOutDir: true, minify: false},
+        plugins: [...astryxStylex({dev: false, rootDir: root})],
+      });
+      const assets = path.join(outDir, 'assets');
+      const css = readdirSync(assets)
+        .filter(file => file.endsWith('.css'))
+        .map(file => readFileSync(path.join(assets, file), 'utf8'))
+        .join('\n');
+      // reset.css arrives through its export.
+      expect(css).toContain('box-sizing: border-box');
+      // StyleX compiled the Button; no prebuilt copy of Core rides along.
+      expect(css).toMatch(LIBRARY_CLASS);
+      expect(css).not.toContain('Pre-compiled StyleX CSS');
+      expect(css).not.toContain('--x---_avatar-group-overlap');
+    } finally {
+      rmSync(root, {recursive: true, force: true});
+    }
+  }, 180_000);
+
+  it('builds a stylesheet that @imports astryx.css and reset.css, with no second copy of Core', async () => {
+    const root = realpathSync(
+      mkdtempSync(path.join(tmpdir(), 'astryx-stylesheet-at-import-')),
+    );
+    const packageDir = path.join(root, 'node_modules/@astryxdesign');
+    const outDir = path.join(root, 'dist');
+    mkdirSync(packageDir, {recursive: true});
+    symlinkSync(CORE_PACKAGE, path.join(packageDir, 'core'), 'dir');
+    writeFileSync(
+      path.join(root, 'index.html'),
+      '<script type="module" src="/main.ts"></script>',
+    );
+    writeFileSync(
+      path.join(root, 'app.css'),
+      [
+        "@import '@astryxdesign/core/reset.css';",
+        "@import '@astryxdesign/core/astryx.css';",
+        '',
+      ].join('\n'),
+    );
+    writeFileSync(
+      path.join(root, 'main.ts'),
+      [
+        "import './app.css';",
+        "import {Button} from '@astryxdesign/core/Button';",
+        'document.body.dataset.button = typeof Button;',
+        '',
+      ].join('\n'),
+    );
+
+    try {
+      await build({
+        root,
+        logLevel: 'error',
+        build: {outDir, emptyOutDir: true, minify: false},
+        plugins: [...astryxStylex({dev: false, rootDir: root})],
+      });
+      const assets = path.join(outDir, 'assets');
+      const css = readdirSync(assets)
+        .filter(file => file.endsWith('.css'))
+        .map(file => readFileSync(path.join(assets, file), 'utf8'))
+        .join('\n');
+      expect(css).toContain('box-sizing: border-box');
+      expect(css).toMatch(LIBRARY_CLASS);
+      expect(css).not.toContain('Pre-compiled StyleX CSS');
+      expect(css).not.toContain('--x---_avatar-group-overlap');
     } finally {
       rmSync(root, {recursive: true, force: true});
     }
@@ -366,6 +482,45 @@ describe('a production build separates Astryx and product styles by layer', () =
       expect(built.css).not.toContain('--multipage-setup-only');
     });
   });
+
+  // The page URL a browser resolves the link from: under a relative base the
+  // output can mount anywhere, so mount it below a folder of its own.
+  describe.each([
+    {base: './', mount: '/demo/'},
+    {base: '', mount: '/demo/'},
+    {base: '/demo/', mount: '/demo/'},
+  ])(
+    'when a page sits in a nested folder and base is "$base"',
+    ({base, mount}) => {
+      let built: Built;
+      beforeAll(async () => {
+        built = await buildFixture(
+          'layer-split-nested',
+          ['index.html', 'nested/index.html'],
+          {base},
+        );
+      }, 180_000);
+      afterAll(
+        () => built && rmSync(built.outDir, {recursive: true, force: true}),
+      );
+
+      it('links the shared StyleX stylesheet from each page to the one emitted file', () => {
+        for (const [page, html] of Object.entries(built.htmlByName)) {
+          const hrefs = [...html.matchAll(/href="([^"]+)"/g)]
+            .map(match => match[1])
+            .filter(href => href.endsWith(built.cssName));
+          expect(hrefs, `${page} links the stylesheet once`).toHaveLength(1);
+          const resolved = new URL(
+            hrefs[0],
+            `https://example.test${mount}${page}`,
+          );
+          expect(resolved.pathname, page).toBe(
+            `${mount}assets/${built.cssName}`,
+          );
+        }
+      });
+    },
+  );
 });
 
 // `defineConsts` values are compiled into the reading file as placeholders,

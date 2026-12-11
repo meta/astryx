@@ -29,6 +29,12 @@ export default function ChatComposerInputMentionTrigger() {
   const mentionTrigger: ChatComposerTrigger = {
     character: '@',
     searchSource: userSource,
+    deserialize: serialized => {
+      const user = USERS.find(user => `@${user.id}` === serialized);
+      return user
+        ? {value: serialized, label: user.label, variant: 'blue'}
+        : null;
+    },
     renderItem: item => (
       <TypeaheadItem
         item={item}
@@ -46,6 +52,8 @@ export default function ChatComposerInputMentionTrigger() {
     <Stack direction="vertical" gap={3} width={450} maxWidth="100%">
       <ChatComposer
         onSubmit={() => setValue('')}
+        value={value}
+        onChange={setValue}
         input={
           <ChatComposerInput
             value={value}

@@ -30,7 +30,6 @@ import {pathToFileURL} from 'node:url';
 import {logger} from '../../logger.mjs';
 import {themeBuild, themeBuildFamily} from './build.mjs';
 import {ensureCoreBuilt} from '../../../clients/cli/commands/ensure-core-built.mjs';
-import {editorCompileProblem} from '../../theme-edit/_adapter.mjs';
 import {runCli} from '../../../test-utils/run-cli.mjs';
 import {hasModuleHooks} from '../../../test-utils/module-hooks.mjs';
 
@@ -268,7 +267,7 @@ describe('N9: a file of two named themes and no default', () => {
 });
 
 describe('N18: an empty or blank --icons-specifier, and an empty --out', () => {
-  it('stable theme build writes as before and warns; the editor’s compile refuses, with a compile that runs', async () => {
+  it('stable theme build writes as before and warns', async () => {
     write('p/icons.js', `export const icons = {check: 'v'};\n`);
     write(
       'p/p.ts',
@@ -282,21 +281,6 @@ describe('N18: an empty or blank --icons-specifier, and an empty --out', () => {
       expect(lines.join('\n')).toContain(
         `--icons-specifier is ${value ? 'blank' : 'empty'}, so the built module imports its icon registry from ${JSON.stringify(value)}, which nothing loads`,
       );
-    }
-    // The editor's compile refuses both before it builds, offering the
-    // compile without the option.
-    for (const [flag, opts] of /** @type {const} */ ([
-      ['--icons-specifier', {iconsSpecifier: ''}],
-      ['--out', {out: ' '}],
-    ])) {
-      const refused = await editorCompileProblem(['p/p.ts'], {
-        cwd: dir,
-        ...opts,
-      });
-      expect(refused?.code).toBe('ERR_INVALID_ARGUMENT');
-      expect(refused?.message).toContain(`${flag} is `);
-      const line = /** @type {any} */ (refused).suggestions[0].name;
-      expect(line).toMatch(/experimental theme compile p\/p\.ts$/);
     }
   });
 

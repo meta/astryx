@@ -10,7 +10,7 @@ export const docs = {
   keywords: ["card","surface","panel","container","elevated","shadow","box","paper","tile","well"],
   usage: {
     description:
-      'Card is a bordered, elevated container for discrete, self-contained items: things you could reorder, remove, or interact with independently. Cards are NOT the default layout tool. Most content groups don\'t need a container at all; spacing and alignment create visual grouping naturally. Only reach for a Card when items need clear interaction boundaries or visual comparison in a grid.',
+      'Card is a bordered container for discrete, self-contained items: things you could reorder, remove, or interact with independently. It is flat by default; raise it with elevation. Cards are NOT the default layout tool. Most content groups don\'t need a container at all; spacing and alignment create visual grouping naturally. Only reach for a Card when items need clear interaction boundaries or visual comparison in a grid.',
     bestPractices: [
       {guidance: true, description: 'Ask "could I reorder or remove this independently?" If yes, it\'s a card. If no, it\'s just a section of the page: use a heading + Stack or Section.'},
       {guidance: true, description: 'Use cards for discrete items: a single user profile, a single notification, a single metric, a product in a grid. Each card represents one "thing" with clear interaction boundaries.'},
@@ -25,7 +25,7 @@ export const docs = {
       {guidance: false, description: 'Use color variants for status; use Banner or Badge for that. Color cards are for categorization.'},
     ],
     anatomy: [
-      {name: 'Container', required: true, description: 'The outer box with border, background, border-radius, and padding.'},
+      {name: 'Container', required: true, description: 'The outer box with background, border-radius, and padding. Only the default variant draws a border.'},
       {name: 'Content', required: true, description: 'Any children rendered inside the card. Often a stack of heading, text, and actions.'},
     ],
   },
@@ -38,7 +38,7 @@ export const docs = {
     {
       name: 'height',
       type: 'SizeValue',
-      description: 'Height of the card (number = pixels, string = used as-is).',
+      description: 'Height of the card (number = pixels, string = used as-is). Any height other than auto makes the card scroll its overflowing content (overflow: auto). Without a height, content that cannot wrap is clipped.',
     },
     {
       name: 'maxWidth',
@@ -53,7 +53,7 @@ export const docs = {
     {
       name: 'children',
       type: 'ReactNode',
-      description: 'Content to render inside the card.',
+      description: 'Content to render inside the card: one discrete item; a page\u2019s people, principles or contacts are page content, so set them under headings with Dividers or in one List, not a Card each, on a phone too.',
     },
     {
       name: 'padding',
@@ -140,7 +140,7 @@ function PayoutCards() {
       {name: '--_card-ring', description: 'Inset ring drawn in the card box-shadow list. SelectableCard sets it to show selection without taking over the shadow.', default: '0 0 transparent', private: true},
     ],
     derived: [
-      {property: 'borderRadius', vars: ['--_card-radius']},
+      {property: 'borderRadius', vars: ['--_card-radius'], corners: true},
       {property: 'padding', expand: 'container'},
     ],
   },
@@ -152,7 +152,7 @@ export const docsZh = {
   displayName: 'Card',
   usage: {
     description:
-      'Card is a bordered, elevated container for discrete, self-contained items: things you could reorder, remove, or interact with independently. Cards are NOT the default layout tool. Most content groups don\'t need a container at all; spacing and alignment create visual grouping naturally. Only reach for a Card when items need clear interaction boundaries or visual comparison in a grid.',
+      'Card 是带边框的容器，用于独立、自成一体的条目：可以单独重新排序、移除或交互的内容。它默认是扁平的，可用 elevation 抬高。Card 不是默认的布局工具。大多数内容分组根本不需要容器，间距和对齐本身就能形成视觉分组。只有当条目需要清晰的交互边界，或需要在网格中进行视觉比较时，才使用 Card。',
     bestPractices: [
       {guidance: true, description: 'Ask "could I reorder or remove this independently?" If yes, it\'s a card. If no, it\'s just a section of the page: use a heading + Stack or Section.'},
       {guidance: true, description: 'Use cards for discrete items: a single user profile, a single notification, a single metric, a product in a grid. Each card represents one "thing" with clear interaction boundaries.'},
@@ -167,16 +167,16 @@ export const docsZh = {
       {guidance: false, description: 'Use color variants for status; use Banner or Badge for that. Color cards are for categorization.'},
     ],
     anatomy: [
-      {name: 'Container', required: true, description: 'The outer box with border, background, border-radius, and padding.'},
+      {name: 'Container', required: true, description: '外层盒子，带背景、圆角和内边距。只有 default 变体绘制边框。'},
       {name: 'Content', required: true, description: 'Any children rendered inside the card. Often a stack of heading, text, and actions.'},
     ],
   },
   props: [
     {name: 'width', type: 'SizeValue', description: '卡片宽度（数字 = 像素，字符串 = 按原样使用）。'},
-    {name: 'height', type: 'SizeValue', description: '卡片高度（数字 = 像素，字符串 = 按原样使用）。'},
+    {name: 'height', type: 'SizeValue', description: '卡片高度（数字 = 像素，字符串 = 按原样使用）。auto 以外的任何高度都会让卡片滚动溢出的内容（overflow: auto）。未设置高度时，无法换行的内容会被裁剪。'},
     {name: 'maxWidth', type: 'SizeValue', description: '卡片最大宽度。'},
     {name: 'minHeight', type: 'SizeValue', description: '卡片最小高度。'},
-    {name: 'children', type: 'ReactNode', description: '在卡片内部渲染的内容。'},
+    {name: 'children', type: 'ReactNode', description: '在卡片内部渲染的内容：一个独立的项目；页面上的人员、原则或联系方式是页面内容，应放在标题下用 Divider 分隔或放进一个 List，而不是每项一个 Card，手机上也一样。'},
     {name: 'padding', type: '0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10', description: '使用间距比例的内边距。省略时，卡片采用主题的卡片内边距，而不是某个步进值；传入步进值意味着覆盖主题，而不是复述默认值。', default: "the theme's card padding (spacing step 4 with no theme)"},
     {name: 'variant', type: "'default' | 'transparent' | 'muted' | 'blue' | 'cyan' | 'gray' | 'green' | 'orange' | 'pink' | 'purple' | 'red' | 'teal' | 'yellow'", description: '背景颜色变体。`default` 使用标准卡片背景；`transparent` 完全去掉背景；`muted` 使用弱化卡片的柔和背景。非语义变体使用对应的 `--color-background-<name>` 令牌。', default: "'default'"},
     {name: 'elevation', type: "'none' | 'low' | 'med' | 'high'", description: '静止阴影深度。`none` 为扁平；`low`/`med`/`high` 对应阴影令牌比例。', default: "'none'"},
@@ -192,7 +192,7 @@ export const docsZh = {
       {name: '--_card-ring', description: 'Inset ring drawn in the card box-shadow list.', default: '0 0 transparent', private: true},
     ],
     derived: [
-      {property: 'borderRadius', vars: ['--_card-radius']},
+      {property: 'borderRadius', vars: ['--_card-radius'], corners: true},
       {property: 'padding', expand: 'container'},
     ],
   },
@@ -200,7 +200,7 @@ export const docsZh = {
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentTranslationDoc} */
 export const docsDense = {
-  description: 'bordered container for DISCRETE items; NOT the default layout tool. Most content doesn\'t need a card.',
+  description: 'bordered container (flat by default) for DISCRETE items; NOT the default layout tool. Most content doesn\'t need a card.',
   usage: {
     description:
       'Card is for discrete items with clear interaction boundaries (one profile, one notification, one product). Cards are NOT the default. Spacing and alignment create visual grouping without borders. Ask: "could I reorder or remove this independently?" If no, don\'t use a card.',
@@ -220,10 +220,10 @@ export const docsDense = {
   },
   propDescriptions: {
     width: 'card width (number=px, string=as-is)',
-    height: 'card height (number=px, string=as-is)',
+    height: 'card height (number=px, string=as-is); non-auto height scrolls overflow (overflow: auto), none clips',
     maxWidth: 'max card width',
     minHeight: 'min card height',
-    children: 'content inside card',
+    children: 'content inside card: ONE discrete item; a page\u2019s people/principles/contacts = page content → headings + Dividers or one List, not a Card each (phone too)',
     padding: "internal padding via spacing scale; omitted = the theme's card padding, NOT a fixed step. Passing a step overrides the theme.",
     variant: 'background color variant; `default` = standard card bg, `transparent` = no background at all, `muted` = muted bg for de-emphasised cards; non-semantic variants use the corresponding `--color-background-<name>` token',
     elevation: 'resting shadow depth: none (flat) | low | med | high (shadow token scale). Raise only to float above content.',

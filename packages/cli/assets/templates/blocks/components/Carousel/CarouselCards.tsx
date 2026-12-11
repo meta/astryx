@@ -36,7 +36,7 @@ export default function CarouselCards() {
       <Text type="body" weight="bold">
         Browse features
       </Text>
-      <Carousel gap={2} hasSnap aria-label="Feature cards">
+      <Carousel gap={2} hasSnap label="Feature cards">
         {FEATURES.map(item => (
           <Card key={item.title} width={200} minHeight={100}>
             <Stack direction="vertical" gap={1}>

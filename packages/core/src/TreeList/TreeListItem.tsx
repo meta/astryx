@@ -35,6 +35,7 @@ import {
   hasInteractiveAncestor,
   useClickableContainer,
 } from '../hooks/useClickableContainer';
+import {isNode} from '../utils/nodeType';
 import {Icon} from '../Icon';
 import {mergeProps} from '../utils/mergeProps';
 import {useFocusAcrossSwap} from '../utils/useFocusAcrossSwap';
@@ -42,12 +43,14 @@ import {useLinkComponent} from '../Link/useLinkComponent';
 import {TreeListBranches} from './TreeListBranches';
 import type {TreeListDensity, TreeListVariant} from './TreeListTypes';
 import {themeProps} from '../utils/themeProps';
+import {useThemeIndicator} from '../Indicator/useThemeIndicator';
 import {disabledInteractionProps} from '../utils/disabledInteraction';
 import {
   registerEnglishFallback,
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/TreeList/TreeListItem.generated';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 
 registerEnglishFallback(english);
 
@@ -273,7 +276,10 @@ const styles = stylex.create({
     height: spacingVars['--spacing-4'],
     fontSize: spacingVars['--spacing-4'],
     transitionProperty: 'transform',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor})`,
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   // The RTL mirror is folded into each state's transform rather than living on
@@ -513,7 +519,7 @@ export function TreeListItem({
     const ownAction =
       surfaceToggles &&
       chevron != null &&
-      event.target instanceof Node &&
+      isNode(event.target) &&
       chevron.contains(event.target)
         ? chevron
         : (linkRef.current ?? actionButtonRef.current);
@@ -576,7 +582,14 @@ export function TreeListItem({
   // astryx-icon target — so the rotation rides on that same element instead of
   // an extra wrapper: a theme can still restyle the mark and its open/closed
   // transform through one selector.
-  const chevronIcon = (
+  const ThemeDisclosure = useThemeIndicator('tree-disclosure');
+  // A theme's disclosure mark draws each state itself, so it is not rotated.
+  const chevronIcon = ThemeDisclosure ? (
+    <ThemeDisclosure
+      state={isExpanded ? 'expanded' : 'collapsed'}
+      xstyle={styles.chevronSvg}
+    />
+  ) : (
     <Icon
       icon="chevronRight"
       // Nearest size to the 16px chevron column; `chevronSvg` re-pins the exact

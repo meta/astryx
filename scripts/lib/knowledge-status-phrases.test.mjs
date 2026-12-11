@@ -53,6 +53,52 @@ describe('status phrases', () => {
       expect(phrases(record(line))).toEqual([phrase]);
   });
 
+  it('warns on a phrase that wraps across a line break, at the line where it starts', () => {
+    const hits = findStatusPhrases(
+      record(
+        'The Selector record says the module is not',
+        'built. Table has not',
+        'started either.',
+      ),
+    );
+    expect(hits.map(hit => [hit.line, hit.phrase])).toEqual([
+      [7, 'not built'],
+      [8, 'has not started'],
+    ]);
+  });
+
+  it('does not join two list items or two table rows into one phrase', () => {
+    expect(
+      phrases(
+        record(
+          '- The trigger is not',
+          '- built into the field.',
+          '',
+          '| Part | Note |',
+          '| --- | --- |',
+          '| Label | not |',
+          '| built | here |',
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it('does not join two rows of a table written without outer pipes', () => {
+    expect(
+      phrases(
+        record('Part | Note', '--- | ---', 'Label | not', 'built | here'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('joins the wrapped lines of one list item', () => {
+    expect(
+      findStatusPhrases(
+        record('- The Selector module is not', '  built.', '- Table is.'),
+      ).map(hit => [hit.line, hit.phrase]),
+    ).toEqual([[7, 'not built']]);
+  });
+
   it('matches whole words only', () => {
     expect(
       phrases(record('The firstconsumer field and preadoption order.')),

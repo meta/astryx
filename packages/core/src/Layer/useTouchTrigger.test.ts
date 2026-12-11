@@ -196,6 +196,21 @@ describe('tapLandsOnDisabledControl', () => {
     [
       '<div data-pressable-container="true" aria-disabled="true"><a href="/doc" data-tapped>Doc</a></div>',
     ],
+    // A disclosure summary, a menu checkbox or radio, and an editable text
+    // box are controls too: enabled inside a disabled container, each is
+    // innermost.
+    [
+      '<div data-pressable-container="true" aria-disabled="true"><details><summary data-tapped>Notes</summary></details></div>',
+    ],
+    [
+      '<div data-pressable-container="true" aria-disabled="true"><span role="menuitemcheckbox" aria-checked="false"><span data-tapped>Pin</span></span></div>',
+    ],
+    [
+      '<div data-pressable-container="true" aria-disabled="true"><span role="menuitemradio" aria-checked="false"><span data-tapped>Pin</span></span></div>',
+    ],
+    [
+      '<div data-pressable-container="true" aria-disabled="true"><div contenteditable="true"><span data-tapped>Draft</span></div></div>',
+    ],
     // A clickable container that only takes no click (a default Overlay's
     // mark) is no disabled control.
     [

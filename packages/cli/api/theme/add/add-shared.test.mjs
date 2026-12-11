@@ -4,8 +4,9 @@
  * @file `theme add` given a shared theme instead of a slug: a theme folder, a
  * `.tgz` archive of one, or an https URL to a `.tgz`. The theme is checked,
  * copied into the app's local themes root, the Astryx packages it imports
- * that the app lacks are installed with install scripts off (any other
- * package is only named), and it is recorded as the default. Nothing of the
+ * that the app lacks are installed with install scripts off (or, where an
+ * integration says how the project adds packages, named in its step; any
+ * other package is only named), and it is recorded as the default. Nothing of the
  * theme runs, nothing it did not write is replaced, every file written is
  * reported, a bad source writes nothing, and `theme remove` undoes it.
  */
@@ -20,6 +21,7 @@ import {themeAdd} from './add.mjs';
 import {themeRemove} from '../remove/remove.mjs';
 import {parseThemeModuleRecord} from '../../../foundation/config/theme-state.mjs';
 import {CLI_VERSION} from '../../../test-utils/release-fixtures.mjs';
+import {recordDeclaredSettings} from '../../../foundation/env/cli-command.mjs';
 
 const runs = vi.hoisted(
   () => /** @type {Array<{cmd: string, args: string[], cwd: string}>} */ ([]),
@@ -252,6 +254,10 @@ describe('theme add with a shared theme', () => {
       installed: [`@astryxdesign/theme-neutral@${CLI_VERSION}`],
       installCommand: expect.stringMatching(/^npm install left-pad/),
     });
+    // (No integration says how this project adds packages: the receipt is
+    // as before.)
+    expect(result.data.copy).not.toHaveProperty('installGuidance');
+    expect(result.data.copy).not.toHaveProperty('installRan');
   });
 
   it('reports every file it wrote and the record and dependency it changed', async () => {
@@ -349,6 +355,38 @@ describe('theme add with a shared theme', () => {
     expect(
       fs.readFileSync(path.join(app, 'src/themes/ocean/ocean.css'), 'utf8'),
     ).toBe('mine\n');
+  });
+
+  it('keeps a copy with a changed file whole, with its receipt and packages', async () => {
+    writeTheme(path.join(shared, 'ocean'), 'ocean', {
+      imports: ['@astryxdesign/theme-neutral/built'],
+    });
+    await themeAdd(path.join(shared, 'ocean'), {cwd: app});
+    const css = path.join(app, 'src/themes/ocean/ocean.css');
+    fs.writeFileSync(css, '[data-astryx-theme="ocean"] {color: red}\n');
+    runs.length = 0;
+    const removed = await themeRemove('ocean', {cwd: app});
+    expect(removed.data.undo).toMatchObject({
+      kept: ['ocean.css'],
+      removed: [],
+      uninstalled: [],
+    });
+    expect(runs).toEqual([]);
+    for (const f of [
+      'oceanTheme.doc.mjs',
+      'oceanTheme.ts',
+      'ocean.js',
+      '.astryx-shared.json',
+    ])
+      expect(fs.existsSync(path.join(app, 'src/themes/ocean', f)), f).toBe(
+        true,
+      );
+    // (A change is never overwritten: the re-add names it and the way
+    // forward.)
+    await expect(
+      themeAdd(path.join(shared, 'ocean'), {cwd: app}),
+    ).rejects.toThrow(/ocean\.css changed since.*delete that file/);
+    expect(fs.readFileSync(css, 'utf8')).toMatch(/color: red/);
   });
 
   it('keeps a file the builder added to the copy through an update, and refuses one the update also ships before anything moves', async () => {
@@ -589,6 +627,29 @@ describe('theme add with a shared theme', () => {
     runs.length = 0;
     await themeAdd(path.join(shared, 'ocean'), {cwd: app});
     expect(runs.at(-1)?.args.at(-1)).toBe('--mode=skip-build');
+  });
+
+  it("follows an integration's install guidance in place of the package manager", async () => {
+    recordDeclaredSettings(app, [
+      {
+        name: '@acme/ui',
+        installGuidance:
+          'Add {packages} to package.json, then run the relock script',
+      },
+    ]);
+    writeTheme(path.join(shared, 'ocean'), 'ocean', {
+      imports: ['@astryxdesign/theme-neutral/built', 'left-pad'],
+    });
+    const result = await themeAdd(path.join(shared, 'ocean'), {cwd: app});
+    expect(runs).toEqual([]);
+    expect(result.data.copy).toMatchObject({
+      installed: [],
+      installRan: false,
+      installGuidance:
+        'Add left-pad to package.json, then run the relock script',
+      installRetryCommand: `Add @astryxdesign/theme-neutral@${CLI_VERSION} to package.json, then run the relock script`,
+    });
+    recordDeclaredSettings(app, []);
   });
 
   it('installs nothing for a base the app has installed without declaring it', async () => {

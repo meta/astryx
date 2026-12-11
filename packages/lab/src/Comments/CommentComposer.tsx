@@ -116,8 +116,8 @@ type AgentCommandItem = ChatComposerTriggerItem & {
   auxiliaryData: CommentAgentCommand;
 };
 
-function renderAgentCommandItem(item: ChatComposerTriggerItem): ReactNode {
-  const agent = (item as AgentCommandItem).auxiliaryData;
+function AgentCommandOption({agent}: {agent: CommentAgentCommand}) {
+  const t = useTranslator();
   return (
     <HStack gap={2} align="center">
       <Avatar
@@ -128,12 +128,25 @@ function renderAgentCommandItem(item: ChatComposerTriggerItem): ReactNode {
         tooltip={false}
       />
       <VStack gap={0.5}>
-        <Text weight="semibold">{`/${agent.command} <prompt>`}</Text>
+        <Text weight="semibold">
+          {t('@astryx.commentComposer.agentCommandUsage', {
+            command: agent.command,
+          })}
+        </Text>
         <Text type="supporting" color="secondary">
-          {`${agent.name} · ${agent.description}`}
+          {t('@astryx.commentComposer.agentCommandSummary', {
+            name: agent.name,
+            description: agent.description,
+          })}
         </Text>
       </VStack>
     </HStack>
+  );
+}
+
+function renderAgentCommandItem(item: ChatComposerTriggerItem): ReactNode {
+  return (
+    <AgentCommandOption agent={(item as AgentCommandItem).auxiliaryData} />
   );
 }
 
@@ -568,7 +581,14 @@ export function CommentComposerBase({
       </VStack>
     );
 
-  const {xstyle, className, style, ...restRootProps} = rootProps ?? {};
+  const {
+    xstyle,
+    className,
+    style,
+    onClick: onRootClick,
+    ...restRootProps
+  } = rootProps ?? {};
+  const isInThread = context.kind !== 'comment';
   return (
     <VStack
       ref={rootRef}
@@ -583,9 +603,13 @@ export function CommentComposerBase({
         style,
       )}
       onClick={event => {
-        // The composer keeps its clicks: in a thread, a press on its empty
-        // space would otherwise reach the thread and collapse it.
-        event.stopPropagation();
+        onRootClick?.(event);
+        // Inside a thread, the click stays in the composer. A press on a
+        // reply composer's empty space would otherwise reach the thread and
+        // collapse it.
+        if (isInThread) {
+          event.stopPropagation();
+        }
         const target = event.target as Element;
         if (
           target.closest(COMPOSER_CONTROL_SELECTOR) == null &&

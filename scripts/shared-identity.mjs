@@ -331,77 +331,218 @@ export function findAll() {
   return sourceFiles().flatMap(findInFile);
 }
 
-/** The helpers that name a shared slot, and the prefix each puts before the name. */
+/**
+ * The helpers that name a shared slot, and the prefix of each one's key after
+ * `@astryxdesign/`: Core's helpers register under Core, Charts' under Charts.
+ */
 const SLOT_HELPERS = {
-  sharedKey: '',
-  sharedState: '',
-  sharedMap: '',
-  sharedWeakMap: '',
-  sharedWeakSet: '',
-  sharedStore: '',
-  sharedBrand: '',
-  sharedSequence: '',
-  createSharedContext: 'context/',
-  sharedForReact: 'react/',
-  createLayerScopedContext: 'context/',
+  sharedKey: 'core/',
+  sharedState: 'core/',
+  sharedMap: 'core/',
+  sharedWeakMap: 'core/',
+  sharedWeakSet: 'core/',
+  sharedStore: 'core/',
+  sharedBrand: 'core/',
+  sharedSequence: 'core/',
+  createSharedContext: 'core/context/',
+  sharedForReact: 'core/react/',
+  createLayerScopedContext: 'core/context/',
+  chartsKey: 'charts/',
+  chartsSlot: 'charts/',
 };
+/**
+ * Registered keys without a version that a release already shipped, matched
+ * exactly (never by prefix). The check reads only a key written as a string
+ * literal in `Symbol.for(...)`. A new literal key must end in a version
+ * (`/v1`). A key here keeps its released spelling: a swizzled copy made from
+ * that release reads the key as written, so adding a version now would split
+ * the copy from the package. Each is still a slot, so a second use fails as a
+ * repeat. A key passed to `Symbol.for` through a constant is outside the
+ * check: Core's released `@astryxdesign/core/MarkdownPluginEntry` and
+ * `@astryxdesign/core/MarkdownHeadingLinksConfig` are such keys.
+ */
+const UNVERSIONED_RELEASED_KEYS = new Set([
+  // Swipe's host on each Swipe value (packages/core/src/Swipe/swipeHost.ts),
+  // shipped with createSwipe in @astryxdesign/core 0.7.17.
+  '@astryxdesign/core/swipe/host',
+]);
+
 /** Files that define a slot helper, where the name is the caller's parameter. */
 const HELPER_FILES = new Set([
   'packages/core/src/utils/sharedRealm.ts',
   'packages/core/src/utils/sharedContext.ts',
   'packages/core/src/utils/sharedForReact.ts',
   'packages/core/src/Layer/layerScopedContext.tsx',
+  'packages/charts/src/sharedSlot.ts',
 ]);
 
 /**
  * Every call that names a shared slot. A slot's name and version are its
  * identity, so each call must spell both as literals.
- * @returns {Array<{file: string, line: number, helper: string, slot: string|null}>}
- *   `slot` is `<prefix><name>/v<version>`, or null when either is not a literal
+ * @returns {Array<{file: string, line: number, helper: string, slot: string|null, version: string|null, types: string}>}
+ *   `slot` is the registered key, `@astryxdesign/<prefix><name>/v<version>` for a helper call, or null when either
+ *   part is not a literal; `version` is the key's version (null likewise, and for a released key written before
+ *   versions); `types` is the call's type arguments without whitespace
  */
 export function sharedSlots() {
-  /** @type {Array<{file: string, line: number, helper: string, slot: string|null}>} */
+  /** @type {Array<{file: string, line: number, helper: string, slot: string|null, version: string|null, types: string}>} */
   const slots = [];
   for (const file of sourceFiles()) {
     if (HELPER_FILES.has(file)) continue;
     const code = fs.readFileSync(path.join(REPO, file), 'utf8');
     if (
-      !/\b(?:shared[A-Z]\w*|create(?:Shared|LayerScoped)Context)\b/.test(code)
+      !/\b(?:shared[A-Z]\w*|create(?:Shared|LayerScoped)Context|charts(?:Key|Slot))\b|Symbol\.for\(\s*['"`]@astryxdesign\//.test(
+        code,
+      )
     ) {
       continue;
     }
-    const source = ts.createSourceFile(
-      file,
-      code,
-      ts.ScriptTarget.Latest,
-      true,
-    );
-    const visit = node => {
-      if (
-        ts.isCallExpression(node) &&
-        ts.isIdentifier(node.expression) &&
-        Object.hasOwn(SLOT_HELPERS, node.expression.text)
-      ) {
-        const helper = node.expression.text;
-        const [name, version] = node.arguments;
-        const literal =
-          name &&
-          version &&
-          (ts.isStringLiteral(name) ||
-            ts.isNoSubstitutionTemplateLiteral(name)) &&
-          ts.isNumericLiteral(version);
-        slots.push({
-          file,
-          line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1,
-          helper,
-          slot: literal
-            ? `${SLOT_HELPERS[helper]}${name.text}/v${version.text}`
-            : null,
-        });
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(source);
+    slots.push(...slotsInSource(file, code));
   }
   return slots;
+}
+
+/**
+ * The shared slots one file's source names (see `sharedSlots`).
+ * @param {string} file
+ * @param {string} code
+ * @returns {ReturnType<typeof sharedSlots>}
+ */
+export function slotsInSource(file, code) {
+  /** @type {ReturnType<typeof sharedSlots>} */
+  const slots = [];
+  const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true);
+  const visit = node => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      Object.hasOwn(SLOT_HELPERS, node.expression.text)
+    ) {
+      const helper = node.expression.text;
+      const [name, version] = node.arguments;
+      const literal =
+        name &&
+        version &&
+        (ts.isStringLiteral(name) ||
+          ts.isNoSubstitutionTemplateLiteral(name)) &&
+        ts.isNumericLiteral(version);
+      slots.push({
+        file,
+        line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1,
+        helper,
+        slot: literal
+          ? `@astryxdesign/${SLOT_HELPERS[helper]}${name.text}/v${version.text}`
+          : null,
+        version: literal ? version.text : null,
+        types: (node.typeArguments ?? [])
+          .map(type => type.getText(source).replace(/\s+/g, ''))
+          .join(','),
+      });
+    } else if (
+      ts.isCallExpression(node) &&
+      node.expression.getText(source) === 'Symbol.for' &&
+      node.arguments[0] != null &&
+      (ts.isStringLiteral(node.arguments[0]) ||
+        ts.isNoSubstitutionTemplateLiteral(node.arguments[0])) &&
+      node.arguments[0].text.startsWith('@astryxdesign/')
+    ) {
+      // A registered key written out in full, as Core does where a key keeps
+      // its own symbol type: the literal is the slot.
+      const key = node.arguments[0].text;
+      const versioned = /\/v(\d+)$/.exec(key);
+      slots.push({
+        file,
+        line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1,
+        helper: 'Symbol.for',
+        // Versioned like a helper slot, or a released key written before
+        // versions; otherwise null, so the check reports it.
+        slot: versioned || UNVERSIONED_RELEASED_KEYS.has(key) ? key : null,
+        version: versioned ? versioned[1] : null,
+        types: '',
+      });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return slots;
+}
+
+/**
+ * Checks shared slot names against the slots a record shares on purpose. A slot's name and version name one
+ * value across copies, so two declarations of one slot share it. That is right only where a record says so:
+ * `sharedSlots` (scripts/shared-identity.baseline.json) lists such a slot by its name, with the exact files that
+ * declare it and a reason naming the record. Every listed declaration uses the same helper, type arguments and
+ * version, so each module reads the value the same way (spec:AST-110 FR3).
+ * @param {ReturnType<typeof sharedSlots>} slots
+ * @param {Record<string, {files?: string[], reason?: string}>} listed
+ * @returns {{repeated: string[], files: string[], diverged: string[], stale: string[], reasons: string[]}}
+ *   one message per problem found; all empty means the slots pass. For an entry that lists fewer than two distinct
+ *   files, or a stale entry, the file-set, once-per-file and shape checks are skipped; its reason is still checked
+ */
+export function checkSharedSlots(slots, listed = {}) {
+  const result = {
+    repeated: [],
+    files: [],
+    diverged: [],
+    stale: [],
+    reasons: [],
+  };
+  // A slot's name is its identity without the version.
+  const named = slots
+    .filter(slot => slot.slot != null)
+    .map(slot => ({...slot, name: slot.slot.replace(/\/v\d+$/, '')}));
+  const where = slot => `${slot.file}:${slot.line}`;
+  // An unlisted slot is declared once (a name with another version is another slot).
+  const bySlot = new Map();
+  for (const slot of named) {
+    if (Object.hasOwn(listed, slot.name)) continue;
+    bySlot.set(slot.slot, [...(bySlot.get(slot.slot) ?? []), slot]);
+  }
+  for (const [id, group] of bySlot) {
+    if (group.length > 1) {
+      result.repeated.push(`${id}: ${group.map(where).join(' and ')}`);
+    }
+  }
+  for (const [name, entry] of Object.entries(listed)) {
+    const group = named.filter(slot => slot.name === name);
+    if (!(typeof entry?.reason === 'string' && /\S/.test(entry.reason))) {
+      result.reasons.push(`${name}: no reason`);
+    }
+    const want = [...new Set(entry?.files ?? [])].sort();
+    const have = [...new Set(group.map(slot => slot.file))].sort();
+    if (want.length < 2) {
+      result.files.push(
+        `${name}: lists ${want.length} distinct file${want.length === 1 ? '' : 's'}; a slot shared across modules lists two or more`,
+      );
+      continue;
+    }
+    if (group.length < 2) {
+      result.stale.push(
+        `${name}: listed, but declared ${group.length === 0 ? 'nowhere' : `only at ${group.map(where).join(', ')}`}`,
+      );
+      continue;
+    }
+    if (want.join('\n') !== have.join('\n')) {
+      result.files.push(
+        `${name}: declared in ${have.join(', ')}; listed for ${want.join(', ') || 'no file'}`,
+      );
+    }
+    const twice = have.filter(
+      file => group.filter(slot => slot.file === file).length > 1,
+    );
+    if (twice.length > 0) {
+      result.files.push(
+        `${name}: declared more than once in ${twice.join(', ')}; a shared slot is declared once in each listed file`,
+      );
+    }
+    const shapes = new Set(
+      group.map(slot => `${slot.helper}<${slot.types}>(v${slot.version})`),
+    );
+    if (shapes.size > 1) {
+      result.diverged.push(
+        `${name}: ${group.map(slot => `${where(slot)} ${slot.helper}<${slot.types}>(v${slot.version})`).join('; ')}`,
+      );
+    }
+  }
+  return result;
 }

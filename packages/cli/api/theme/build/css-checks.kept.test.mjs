@@ -9,7 +9,8 @@
  *   css-tree loaded, while the keys and css-tree's files are unchanged; the
  *   problems equal a fresh check's; a theme with nothing to ask css-tree
  *   keeps nothing; a check that throws keeps nothing; a theme's [light,
- *   dark] pairs are judged from a kept answer, with no css-tree loaded
+ *   dark] pairs are judged from a kept answer, with no css-tree loaded;
+ *   the settings check reads a theme's rules back, with no css-tree loaded
  */
 
 import {
@@ -25,6 +26,11 @@ import * as fs from 'node:fs';
 import {createRequire} from 'node:module';
 import * as path from 'node:path';
 import {performance} from 'node:perf_hooks';
+import {
+  pointUserFolders,
+  restoreUserFolders,
+  useTestCacheHome,
+} from '../../../test-utils/test-home.mjs';
 
 const {TEMP_ROOT} = await vi.hoisted(async () => {
   const nodeFs = await import('node:fs');
@@ -96,8 +102,10 @@ vi.mock('../../../foundation/runtime/css-tree.mjs', async importOriginal => {
 let styleKeys;
 /** @type {typeof import('./written-values.mjs')} */
 let writtenValues;
-const savedCache = process.env.XDG_CACHE_HOME;
-const STORE = path.join(TEMP_ROOT, 'cache', 'astryx', 'catalogs');
+/** @type {typeof import('./setting-effects.mjs')} */
+let settingEffects;
+/** The kept store, in a home of the test file's own. */
+const STORE = useTestCacheHome(TEMP_ROOT);
 
 /** The time a stamp needs to settle before a summary is stored, plus margin. */
 const SETTLE_WAIT_MS = 2200;
@@ -153,12 +161,11 @@ const check = theme => {
  * @param {Record<string, any>} theme
  */
 const fresh = theme => {
-  const saved = process.env.XDG_CACHE_HOME;
-  process.env.XDG_CACHE_HOME = path.join(TEMP_ROOT, 'no-store');
+  const saved = pointUserFolders(path.join(TEMP_ROOT, 'no-store'));
   try {
     return styleKeys.styleKeyProblems(theme);
   } finally {
-    process.env.XDG_CACHE_HOME = saved;
+    restoreUserFolders(saved);
   }
 };
 
@@ -169,11 +176,11 @@ beforeAll(async () => {
     path.join(cli, 'clients', 'cli', 'build-id.generated.json'),
     JSON.stringify({id: 'kept-pseudo-keys-test'}),
   );
-  process.env.XDG_CACHE_HOME = path.join(TEMP_ROOT, 'cache');
   fs.mkdirSync(STORE, {recursive: true, mode: 0o700});
-  fs.chmodSync(path.join(TEMP_ROOT, 'cache', 'astryx'), 0o700);
+  fs.chmodSync(path.dirname(STORE), 0o700);
   styleKeys = await import('./style-keys.mjs');
   writtenValues = await import('./written-values.mjs');
+  settingEffects = await import('./setting-effects.mjs');
   // css-tree's files were stamped long ago; the store keeps an answer only
   // once every stamp has settled.
   await sleep(SETTLE_WAIT_MS);
@@ -187,8 +194,6 @@ beforeEach(() => {
 });
 
 afterAll(() => {
-  if (savedCache === undefined) delete process.env.XDG_CACHE_HOME;
-  else process.env.XDG_CACHE_HOME = savedCache;
   fs.rmSync(TEMP_ROOT, {recursive: true, force: true});
 });
 
@@ -345,8 +350,7 @@ const checkValues = (theme, options = {}) => {
   const before = cssTreeAsked.count;
   const problems = writtenValues.writtenValueProblems(theme, options);
   const asked = cssTreeAsked.count - before;
-  const saved = process.env.XDG_CACHE_HOME;
-  process.env.XDG_CACHE_HOME = path.join(TEMP_ROOT, 'no-store');
+  const saved = pointUserFolders(path.join(TEMP_ROOT, 'no-store'));
   try {
     return {
       problems,
@@ -354,7 +358,7 @@ const checkValues = (theme, options = {}) => {
       fresh: writtenValues.writtenValueProblems(theme, options),
     };
   } finally {
-    process.env.XDG_CACHE_HOME = saved;
+    restoreUserFolders(saved);
   }
 };
 
@@ -430,5 +434,79 @@ describe("theme build's check of a theme's [light, dark] pairs", () => {
     const again = checkValues(theme);
     expect(again.asked).toBe(0);
     expect(again.problems).toEqual(first.problems);
+  });
+});
+
+/** The kept declarations of theme rules in the store. */
+const keptDeclarations = () =>
+  fs
+    .readdirSync(STORE)
+    .filter(name => name.endsWith('.json'))
+    .filter(name =>
+      String(
+        JSON.parse(fs.readFileSync(path.join(STORE, name), 'utf8')).key,
+      ).includes('theme-rule-declarations'),
+    );
+
+/**
+ * What `work` gives, how many times it asked for css-tree, and what it gives
+ * with no store.
+ * @template T
+ * @param {() => T} work
+ */
+const measure = work => {
+  const before = cssTreeAsked.count;
+  const value = work();
+  const asked = cssTreeAsked.count - before;
+  const saved = pointUserFolders(path.join(TEMP_ROOT, 'no-store'));
+  try {
+    return {value, asked, fresh: work()};
+  } finally {
+    restoreUserFolders(saved);
+  }
+};
+
+describe("theme build's check of settings that do not show as written", () => {
+  // A longhand a later shorthand of its own rule resets, a variant's color,
+  // and a later rule of the same part.
+  const rules = [
+    '.astryx-button{padding-top:4px;padding:8px}',
+    '.astryx-button[data-size="sm"]{color:red}',
+    '.astryx-button{color:blue}',
+  ];
+  /** @param {import('./setting-effects.mjs').RuleSide} at */
+  const writtenAt = at => ({
+    path: ['components', at.part, at.key, at.property],
+    layer: 0,
+  });
+
+  it("reads a theme's rules back without css-tree, the same as a fresh check", () => {
+    const issues = () => settingEffects.settingEffectIssues(rules, writtenAt);
+    const first = measure(issues);
+    expect(first.asked).toBeGreaterThan(0);
+    expect(first.value.length).toBeGreaterThan(0);
+    expect(first.value).toEqual(first.fresh);
+    expect(keptDeclarations()).toHaveLength(1);
+    const again = measure(issues);
+    expect(again.asked).toBe(0);
+    expect(again.value).toEqual(first.value);
+  });
+
+  it('reads back which block writes each declaration without css-tree, the same as a fresh read', () => {
+    const components = {button: {base: {paddingTop: '4px'}}};
+    /** @param {Record<string, Record<string, any>>} parts */
+    const generate = parts => [
+      `.astryx-button{padding-top:4px;--astryx-setting-probe:${parts.button.base['--astryx-setting-probe']}}`,
+    ];
+    const blocks = () => [
+      ...settingEffects.blockPaths(components, generate).entries(),
+    ];
+    const first = measure(blocks);
+    expect(first.asked).toBeGreaterThan(0);
+    expect(first.value).toEqual(first.fresh);
+    expect(first.value.length).toBe(1);
+    const again = measure(blocks);
+    expect(again.asked).toBe(0);
+    expect(again.value).toEqual(first.value);
   });
 });

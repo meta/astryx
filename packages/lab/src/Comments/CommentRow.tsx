@@ -29,6 +29,7 @@ import {
   useClickableContainer,
   useContainerReveal,
 } from '@astryxdesign/core/hooks';
+import {useFocusAcrossSwap} from '@astryxdesign/core/internal/touch';
 import {HStack, StackItem, VStack} from '@astryxdesign/core/Layout';
 import {Link} from '@astryxdesign/core/Link';
 import {Section} from '@astryxdesign/core/Section';
@@ -45,6 +46,8 @@ import {
 import {
   CommentActions,
   ReactionSummary,
+  commentMoreMenuTrigger,
+  visibleCommentAction,
   type ResolveAction,
 } from './CommentActions';
 import {CommentComposerBase} from './CommentComposer';
@@ -179,6 +182,14 @@ const styles = stylex.create({
 // The header actions reveal instantly, with no fade or dwell.
 const INSTANT_REVEAL_STYLE = {transition: 'none'} as const;
 
+// The resolve control's focus swap includes the comment's more menu, whose
+// focus target is its trigger button.
+function resolveFocusTarget(node: HTMLElement): HTMLElement | null {
+  return node.matches('[data-comment-more-menu]')
+    ? node.querySelector<HTMLElement>('button')
+    : node;
+}
+
 /**
  * A thread surface (a basic Card or Section) made selectable with
  * `useClickableContainer`: surface clicks toggle selection while inner
@@ -186,6 +197,7 @@ const INSTANT_REVEAL_STYLE = {transition: 'none'} as const;
  * the accessible name and pressed state. Selection paints the container's own
  * muted fill, so no selectable component is restyled.
  */
+
 function ThreadSurface({
   children,
   dividers,
@@ -213,6 +225,15 @@ function ThreadSurface({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const controlRef = useRef<HTMLButtonElement | null>(null);
   const [isFocused, setIsFocused] = useState(false);
+  // A focused toggle that unmounts fires no blur, so its focus state clears
+  // when it detaches. Otherwise a remounted toggle shows the ring while focus
+  // is on the page.
+  const attachControl = useCallback((node: HTMLButtonElement | null) => {
+    controlRef.current = node;
+    if (node == null) {
+      setIsFocused(false);
+    }
+  }, []);
   const toggle = useCallback(
     (event?: {detail?: number}) =>
       onChange(!isSelected, activationSourceOf(event)),
@@ -226,7 +247,7 @@ function ThreadSurface({
   const control = isSelectable ? (
     <VisuallyHidden>
       <button
-        ref={controlRef}
+        ref={attachControl}
         type="button"
         aria-label={label}
         aria-pressed={isSelected}
@@ -237,10 +258,12 @@ function ThreadSurface({
     </VisuallyHidden>
   ) : null;
   const interactionProps = isSelectable ? {onClick, onMouseUp} : {};
+  // The focus ring comes last. The forced-colors selection outline unsets
+  // the outline outside forced colors, so it must not override the ring.
   const sharedXstyle = [
     isSelectable && styles.surface,
-    isSelectable && isFocused && styles.surfaceFocused,
     isFilled && styles.selectedForcedColors,
+    isSelectable && isFocused && styles.surfaceFocused,
   ];
 
   if (surface === 'section') {
@@ -375,15 +398,44 @@ export function CommentRow({
   const rowActionsBusy = isBusy || isSubmitting || isComposerActionPending;
   const isResolved = thread?.isResolved === true;
   const isMuted = isResolved || isParentThreadResolved;
+  // The host's update replaces Mark as resolved with Reopen, and back.
+  // The replacement takes focus if the pressed control had it.
+  // A replacement can render into a more menu already in the header. The
+  // emptied menu can also leave after the replacing button attached. In both
+  // cases no node attaches, so the header's control that holds the action
+  // takes focus.
+  const getResolveFallback = useCallback(() => {
+    const header =
+      articleRef.current?.querySelector<HTMLElement>(
+        '[data-comment-actions="header"]',
+      ) ?? null;
+    return (
+      visibleCommentAction(header, 'resolve') ??
+      visibleCommentAction(header, 'reopen') ??
+      commentMoreMenuTrigger(header)
+    );
+  }, []);
+  const resolveControlRef = useFocusAcrossSwap<HTMLElement>(undefined, {
+    getFocusTarget: resolveFocusTarget,
+    getFallbackTarget: getResolveFallback,
+  });
   const resolveAction: ResolveAction | undefined =
     thread == null || thread.canResolve === false || !canMutate
       ? undefined
       : isResolved
         ? can.reopen
-          ? {kind: 'reopen', onClick: () => scope.reopen(comment)}
+          ? {
+              kind: 'reopen',
+              onClick: () => scope.reopen(comment),
+              controlRef: resolveControlRef,
+            }
           : undefined
         : can.resolve
-          ? {kind: 'resolve', onClick: () => scope.resolve(comment)}
+          ? {
+              kind: 'resolve',
+              onClick: () => scope.resolve(comment),
+              controlRef: resolveControlRef,
+            }
           : undefined;
   const hasHistory =
     comment.isEdited === true &&

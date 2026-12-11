@@ -43,14 +43,17 @@
  *
  * `--changed-only <specs> --changed-files <files> --owned-by <components>
  * [--dependents-of <folders>]` (the default check of the components a pull
- * request touches, a wide change included): run the browser specs the pull
+ * request touches, a wide change included; `--shared-modules <files>` adds the
+ * touched shared hooks and utils, `SHARED_MODULE`): run the browser specs the pull
  * request adds or modifies, listed one per line in <specs>, then the `scoped`
  * and `release-only` specs that the comma-separated touched components own
  * (`ownedSpecs`; <files> lists every changed path, one per line, for the
  * folder-change rule), then the `scoped` and `release-only` specs of the
- * component folders that render a touched folder (`dependentSpecs`, nearest
+ * component folders that render a touched folder or import a touched shared
+ * module (`dependentSpecs`, nearest
  * first), in the time left. It reads no title and runs no component audit; a
- * changed `audit` spec still waits for its audit pull request. To stay inside the job's 15-minute budget
+ * changed `audit` spec runs as a changed file (only that file) unless the
+ * dependent-audit leg already owes it. To stay inside the job's 15-minute budget
  * it takes at most CHANGED_SPEC_LIMIT changed files, starts each file only
  * when the run still fits PLAN_BUDGET_MS at that file's recorded time
  * (.github/a11y-contract-durations.json), and stops at
@@ -70,7 +73,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-import {costOf, splitByDuration} from '../../scripts/lib/duration-split.mjs';
+import {costOf, fitLegsToBudget} from '../../scripts/lib/duration-split.mjs';
 
 export const EVIDENCE_DIR = 'pr-a11y-evidence';
 
@@ -349,7 +352,7 @@ const TITLE_DELIMITER = ' \u203A ';
 
 /**
  * Split a changed-only selection at the limit: the first files, in path order,
- * run; the rest are not run, with the label that runs them.
+ * run; the rest are not run, with the label or run that runs them.
  * @param {{file: string, reason: string}[]} selected
  * @param {number} [limit]
  */
@@ -357,9 +360,9 @@ export function withinBudget(selected, limit = CHANGED_SPEC_LIMIT) {
   const ordered = [...selected].sort((a, b) => a.file.localeCompare(b.file));
   return {
     run: ordered.slice(0, limit),
-    notRun: ordered.slice(limit).map(({file}) => ({
-      file,
-      reason: `over the default check's ${limit}-file budget; add ci:run-a11y to run it`,
+    notRun: ordered.slice(limit).map(entry => ({
+      file: entry.file,
+      reason: `over the default check's ${limit}-file budget; ${runsItLater(entry)}`,
     })),
   };
 }
@@ -406,7 +409,7 @@ export function ownedSpecs({specs, components, changedPaths}) {
 
 const SOURCE = /\.(?:[cm]?[jt]sx?)$/;
 const NOT_RENDERED =
-  /(?:^|\/)__tests__\/|\.(?:test|stories|doc)\.[^/]+$|\.spec\.[^/]+$|\.d\.ts$/;
+  /(?:^|\/)__tests__\/|\.(?:test|stories|doc)\.[^/]+$|\.spec\.[^/]+$|\.d\.(?:[^/.]+\.)?[cm]?ts$/;
 const STATEMENT =
   /(?:^|[\n;])\s*(import|export)\s+(type\s+)?([^'";]*?)\s*from\s*['"]([^'"]+)['"]|(?:^|[\n;])\s*import\s*['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)/g;
 /** The suffixes an import specifier resolves through, in order. */
@@ -604,26 +607,74 @@ export function importerGraph(root) {
 }
 
 /**
- * The component folders that render a touched folder, nearest first, then in
- * path order. A step from one component folder into another counts one;
- * steps inside a folder or through shared files count none.
+ * The component folders that render a touched folder, or that import a
+ * touched shared module (a hook or util, `SHARED_MODULE`), nearest first, then
+ * in path order. A step from one component folder into another, or from a
+ * shared module into a component folder, counts one; steps inside a folder or
+ * through shared files count none. `via` says which seed reached the folder at
+ * its depth: `component` before `shared` when both do.
  * @param {Map<string, Set<string>>} importers
  * @param {string[]} touched `<pkg>/<Folder>`
- * @returns {{folder: string, depth: number}[]}
+ * @param {string[]} [shared] touched shared module files
+ * @returns {{folder: string, depth: number, via: 'component' | 'shared'}[]}
  */
-export function renderingFolders(importers, touched) {
+export function renderingFolders(importers, touched, shared = []) {
+  const byComponent = seededFolders(importers, touched, null);
+  const byShared =
+    shared.length > 0
+      ? seededFolders(importers, touched, new Set(shared))
+      : new Map();
+  const folders = new Map();
+  for (const [folder, d] of byComponent)
+    folders.set(folder, {folder, depth: d, via: 'component'});
+  for (const [folder, d] of byShared)
+    if (!folders.has(folder) || folders.get(folder).depth > d)
+      folders.set(folder, {folder, depth: d, via: 'shared'});
+  return [...folders.values()].sort(
+    (a, b) => a.depth - b.depth || a.folder.localeCompare(b.folder),
+  );
+}
+
+/** A changed file under Core's `hooks/` or `utils/` folder, which Core's components import. */
+export const SHARED_MODULE = /^packages\/core\/src\/(?:hooks|utils)\//;
+
+/**
+ * The changed shared hooks and utils (`SHARED_MODULE`) that can put code on a
+ * page: never a test, story, doc, spec or type declaration. The touched step
+ * reads it for its `contract_shared` output, and `--shared-modules` keeps only
+ * these.
+ * @param {string[]} files
+ */
+export function sharedModules(files) {
+  return files.filter(
+    file => SHARED_MODULE.test(file) && isRenderedSource(file),
+  );
+}
+
+/**
+ * Each component folder outside `touched` that the seeds reach, at its least
+ * depth. The seeds are the files of the touched folders, or, with `seeds`,
+ * those files only.
+ * @param {Map<string, Set<string>>} importers
+ * @param {string[]} touched
+ * @param {Set<string> | null} seeds
+ * @returns {Map<string, number>}
+ */
+function seededFolders(importers, touched, seeds) {
   const touchedSet = new Set(touched);
+  const isSeed = file =>
+    seeds ? seeds.has(file) : touchedSet.has(componentFolderOf(file));
   const depth = new Map();
   const deque = [];
   for (const file of importers.keys()) {
-    if (touchedSet.has(componentFolderOf(file))) {
+    if (isSeed(file)) {
       depth.set(file, 0);
       deque.push(file);
     }
   }
   for (const [, set] of importers) {
     for (const file of set) {
-      if (touchedSet.has(componentFolderOf(file)) && !depth.has(file)) {
+      if (isSeed(file) && !depth.has(file)) {
         depth.set(file, 0);
         deque.push(file);
       }
@@ -650,9 +701,7 @@ export function renderingFolders(importers, touched) {
     if (!folder || touchedSet.has(folder)) continue;
     if (!folders.has(folder) || folders.get(folder) > d) folders.set(folder, d);
   }
-  return [...folders]
-    .map(([folder, d]) => ({folder, depth: d}))
-    .sort((a, b) => a.depth - b.depth || a.folder.localeCompare(b.folder));
+  return folders;
 }
 
 /**
@@ -747,13 +796,16 @@ export function proofImporters({
 
 /**
  * The `scoped` and `release-only` specs of the component folders that render a
- * touched folder, nearest first, then in path order, leaving out `planned`.
+ * touched folder or import a changed module under `packages/core/src/hooks/`
+ * or `packages/core/src/utils/` (`via: 'shared'`), nearest first, then in path
+ * order, leaving out `planned`.
  * @param {{file: string, routing: {mode: string}}[]} specs
- * @param {{folder: string, depth: number}[]} rendering
+ * @param {{folder: string, depth: number, via: 'component' | 'shared'}[]} rendering
  * @param {Set<string>} planned
  */
 export function dependentSpecs(specs, rendering, planned) {
   const depthOf = new Map(rendering.map(({folder, depth}) => [folder, depth]));
+  const viaOf = new Map(rendering.map(({folder, via}) => [folder, via]));
   const folderOf = file => {
     const match = /^packages\/([^/]+)\/src\/([^/]+)\//.exec(file);
     return match ? `${match[1]}/${match[2]}` : null;
@@ -765,11 +817,15 @@ export function dependentSpecs(specs, rendering, planned) {
         !planned.has(file) &&
         depthOf.has(folderOf(file)),
     )
-    .map(({file}) => ({file, depth: depthOf.get(folderOf(file))}))
-    .sort((a, b) => a.depth - b.depth || a.file.localeCompare(b.file))
-    .map(({file, depth}) => ({
+    .map(({file}) => ({
       file,
-      reason: `renders a touched component${depth > 1 ? ` (${depth} folders away)` : ''}`,
+      depth: depthOf.get(folderOf(file)),
+      via: viaOf.get(folderOf(file)),
+    }))
+    .sort((a, b) => a.depth - b.depth || a.file.localeCompare(b.file))
+    .map(({file, depth, via}) => ({
+      file,
+      reason: `${via === 'shared' ? 'imports a touched shared hook or util' : 'renders a touched component'}${depth > 1 ? ` (${depth} folders away)` : ''}`,
     }));
 }
 
@@ -838,33 +894,39 @@ export function planOverLimit(legs, isPullRequest) {
   const limit = isPullRequest ? LEG_LIMIT_MS : RELEASE_LEG_LIMIT_MS;
   if (legs.longestMs <= limit) return '';
   const minutes = (legs.longestMs / 60000).toFixed(1);
-  const job = isPullRequest ? "a leg's 15-minute job" : "the release check's 360-minute job";
+  const job = isPullRequest
+    ? "a leg's 15-minute job"
+    : "the release check's 360-minute job";
   return `::error title=Accessibility specs over their leg's time::${legs.count} legs still leave ${minutes} min of recorded time in one leg, more than the ${limit / 60000} minutes ${job} leaves for its specs. Split the change, or its longest spec files.`;
 }
 
 /**
  * The legs an opt-in run needs: enough that each leg's recorded time fits
- * LEG_BUDGET_MS, at most `maxLegs`, split slowest first onto the leg with the
- * least time (`splitByDuration`, as the other leg planners). The recorded
- * times come from release legs that run four files at once on four cores; one
- * file alone on a pull-request runner runs faster, so a leg sums them without
- * the default check's margin.
+ * LEG_BUDGET_MS, at most `maxLegs` (`fitLegsToBudget`, as the dependent-audit
+ * planner). It starts at the total over the budget and adds a leg while one
+ * is still over it. A file longer than the budget runs in a leg of its own,
+ * unless, at `maxLegs`, an even split is shorter (`fitLegsToBudget`).
+ * An empty selection plans one leg with no files. The recorded times come from
+ * release legs that run four files at once on four cores; one file alone on a
+ * pull-request runner runs faster, so a leg sums them without the default
+ * check's margin.
  * @param {string[]} files
  * @param {Record<string, number>} seconds
  * @param {number} maxLegs
  */
 export function planLegs(files, seconds, maxLegs) {
+  if (files.length === 0) return {count: 1, shares: [[]], longestMs: 0};
   const cost = costOf(files, seconds);
-  const sum = list => list.reduce((total, file) => total + cost(file), 0);
-  const count = Math.min(
-    Math.max(1, maxLegs),
-    Math.max(1, Math.ceil((sum(files) * 1000) / LEG_BUDGET_MS)),
-  );
-  const shares = splitByDuration(files, count, cost);
+  const totalMs = files.reduce((sum, file) => sum + cost(file), 0) * 1000;
+  const plan = fitLegsToBudget(files, cost, {
+    budget: LEG_BUDGET_MS / 1000,
+    maxLegs: Math.max(1, maxLegs),
+    start: Math.ceil(totalMs / LEG_BUDGET_MS),
+  });
   return {
-    count,
-    shares,
-    longestMs: Math.max(...shares.map(share => sum(share) * 1000)),
+    count: plan.count,
+    shares: plan.shares,
+    longestMs: plan.longest * 1000,
   };
 }
 
@@ -874,7 +936,7 @@ export function planLegs(files, seconds, maxLegs) {
  * the order given (nearest first), within their own share of the time. A file
  * starts only when the run still fits the budget with that file at its
  * recorded time (with the margin). The other files are not run, with the
- * label that runs them.
+ * label or run that runs them.
  * @param {object} options
  * @param {{file: string, reason: string}[]} options.changed
  * @param {{file: string, reason: string}[]} options.owned
@@ -912,12 +974,12 @@ export function planDefaultCheck({
     if (STARTUP_MS + projectedMs(withFile, msOf, workers) > budgetMs) {
       notRun.push({
         file: entry.file,
-        reason: `${entry.reason}; its expected ${Math.round(secondsOf(entry.file))} s does not fit the default check's ${budgetMs / 60000}-minute plan; add ci:run-a11y to run it`,
+        reason: `${entry.reason}; its expected ${Math.round(secondsOf(entry.file))} s does not fit the default check's ${budgetMs / 60000}-minute plan; ${runsItLater(entry)}`,
       });
     } else if (!fits(withFile)) {
       notRun.push({
         file: entry.file,
-        reason: `${entry.reason}; its expected ${Math.round(secondsOf(entry.file))} s does not fit the ${limit}; add ci:run-a11y to run it`,
+        reason: `${entry.reason}; its expected ${Math.round(secondsOf(entry.file))} s does not fit the ${limit}; ${runsItLater(entry)}`,
       });
     } else {
       run.push(entry);
@@ -933,7 +995,7 @@ export function planDefaultCheck({
       withFile =>
         projectedMs(withFile, msOf, workers) - beforeDependents <=
         dependentShareMs,
-      `${dependentShareMs / 60000}-minute share for folders that render a touched component`,
+      `${dependentShareMs / 60000}-minute share for folders that render a touched component or import a touched shared hook or util`,
     );
   }
   return {run, notRun};
@@ -959,7 +1021,7 @@ export function summaryMarkdown({
   if (rendering.length) {
     lines.push(
       '',
-      `Folders that render a touched component: ${rendering.length}; their specs run, nearest first, within ${DEPENDENT_SHARE_MS === 60 * 1000 ? 'one minute' : `${DEPENDENT_SHARE_MS / 60000} minutes`} of the time left.`,
+      `Folders that render a touched component or import a touched shared hook or util: ${rendering.length}; their specs run, nearest first, within ${DEPENDENT_SHARE_MS === 60 * 1000 ? 'one minute' : `${DEPENDENT_SHARE_MS / 60000} minutes`} of the time left.`,
     );
   }
   lines.push('');
@@ -986,17 +1048,55 @@ export function summaryMarkdown({
   return `${lines.join('\n')}\n`;
 }
 
+/** Why the default check runs a changed `audit` spec. */
+export const AUDIT_SPEC_CHANGED = 'audit spec changed';
+
+/**
+ * What runs a spec the default check leaves out. The labelled run selects an
+ * `audit` spec only on its component-audit pull request, so the label is no
+ * remedy for one.
+ * @param {{reason: string}} entry
+ */
+export function runsItLater(entry) {
+  return entry.reason === AUDIT_SPEC_CHANGED
+    ? 'its "[Component Audit] <Name>:" pull request and main\'s accessibility contract shard run it'
+    : 'add ci:run-a11y to run it';
+}
+
 /**
  * The changed-only selection: of the specs the routing selects, only those the
- * pull request itself adds or modifies, each because it changed.
+ * pull request itself adds or modifies, each because it changed. A changed
+ * `audit` spec runs too, unless the dependent-audit leg already owes it (a
+ * changed component's audits, or a changed primitive's and those of the
+ * folders that render it), so it does not run twice. Only the changed file
+ * runs, never the rest of the audit class.
  * @param {{file: string, reason: string}[]} selected
  * @param {string[]} changedPaths
+ * @param {{file: string, routing: {mode: string}}[]} [specs]
+ * @param {Set<string>} [owedByDependentLeg] audit spec files that leg runs
  */
-export function changedOnly(selected, changedPaths) {
+export function changedOnly(
+  selected,
+  changedPaths,
+  specs = [],
+  owedByDependentLeg = new Set(),
+) {
   const changed = new Set(changedPaths);
-  return selected
+  const picked = selected
     .filter(({file}) => changed.has(file))
     .map(({file}) => ({file, reason: 'spec changed'}));
+  const seen = new Set(picked.map(({file}) => file));
+  for (const {file, routing} of specs) {
+    if (
+      routing.mode === 'audit' &&
+      changed.has(file) &&
+      !seen.has(file) &&
+      !owedByDependentLeg.has(file)
+    ) {
+      picked.push({file, reason: AUDIT_SPEC_CHANGED});
+    }
+  }
+  return picked;
 }
 
 /**
@@ -1202,7 +1302,47 @@ function listSpecs(root) {
   );
 }
 
-function main() {
+/**
+ * The audit spec files the dependent-audit leg owes for these changed paths,
+ * from that leg's own planner. The two plans agree while the head and the
+ * merge commit agree on the import graph and the spec's routing line (DEC-25).
+ * Imported when needed: the planner imports this module.
+ * @param {string} root
+ * @param {string[]} changed every changed path
+ */
+async function dependentLegAudits(root, changed, policySha) {
+  // A planner that cannot load or plan owes nothing: the changed spec then runs
+  // here, perhaps twice, and never fails the job.
+  try {
+    const {listAuditSpecs, planDependentAudits, readPrimitives} =
+      await import('./a11y-dependent-audits.mjs');
+    // The leg reads the primitive list at the merge commit, as this does.
+    const primitives = policySha
+      ? JSON.parse(
+          readPolicySource(
+            root,
+            '.github/a11y-shared-primitives.json',
+            policySha,
+          ),
+        ).primitives
+      : readPrimitives(root);
+    const plan = planDependentAudits({
+      changed,
+      primitives,
+      specs: listAuditSpecs(root),
+      importers: importerGraph(root),
+      seconds: {},
+    });
+    return new Set(plan.owed);
+  } catch (error) {
+    console.log(
+      `::warning::The dependent-audit planner could not run (${error.message}); a changed audit spec runs here.`,
+    );
+    return new Set();
+  }
+}
+
+async function main() {
   const root = process.cwd();
   const argv = process.argv.slice(2);
   const isPullRequest = process.env.GITHUB_EVENT_NAME
@@ -1214,6 +1354,10 @@ function main() {
   const ownedBy = (ownedByValue ?? '').split(',').filter(Boolean);
   const dependentsOfValue = flagValue(argv, '--dependents-of');
   const dependentsOf = (dependentsOfValue ?? '').split(',').filter(Boolean);
+  const sharedModulesValue = flagValue(argv, '--shared-modules');
+  const sharedModuleFiles = sharedModules(
+    (sharedModulesValue ?? '').split(',').filter(Boolean),
+  );
   const countLegsValue = flagValue(argv, '--count-legs');
   const legValue = flagValue(argv, '--leg');
   const ofValue = flagValue(argv, '--of');
@@ -1228,11 +1372,12 @@ function main() {
   if (
     (ownedByValue != null ||
       changedFilesFile != null ||
-      dependentsOfValue != null) &&
+      dependentsOfValue != null ||
+      sharedModulesValue != null) &&
     changedOnlyFile == null
   ) {
     throw new Error(
-      '--owned-by, --changed-files and --dependents-of need --changed-only',
+      '--owned-by, --changed-files, --dependents-of and --shared-modules need --changed-only',
     );
   }
   // Without every changed path the folder rule selects nothing, and the
@@ -1247,6 +1392,7 @@ function main() {
     changedFilesFile,
     ownedByValue,
     dependentsOfValue,
+    sharedModulesValue,
     countLegsValue,
     legValue,
     ofValue,
@@ -1284,12 +1430,28 @@ function main() {
     title,
   });
   const rendering =
-    changedOnlyFile != null && dependentsOf.length > 0
-      ? renderingFolders(importerGraph(root), dependentsOf)
+    changedOnlyFile != null &&
+    (dependentsOf.length > 0 || sharedModuleFiles.length > 0)
+      ? renderingFolders(importerGraph(root), dependentsOf, sharedModuleFiles)
       : [];
+  const allChangedPaths = readLines(changedFilesFile) ?? changedPaths;
+  const changedAuditSpec =
+    changedOnlyFile != null &&
+    specs.some(
+      ({file, routing}) =>
+        routing.mode === 'audit' && changedPaths.includes(file),
+    );
+  const owedByDependentLeg = changedAuditSpec
+    ? await dependentLegAudits(root, allChangedPaths, policySha)
+    : new Set();
   const budgeted = (() => {
     if (changedOnlyFile == null) return {run: routed, notRun: []};
-    const changed = changedOnly(routed, changedPaths);
+    const changed = changedOnly(
+      routed,
+      changedPaths,
+      specs,
+      owedByDependentLeg,
+    );
     const owned = ownedSpecs({
       specs,
       components: ownedBy,
@@ -1505,7 +1667,15 @@ function main() {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  process.exitCode = main();
+  main().then(
+    code => {
+      process.exitCode = code;
+    },
+    error => {
+      console.error(`::error::${error.message}`);
+      process.exitCode = 1;
+    },
+  );
 }
 
 /**

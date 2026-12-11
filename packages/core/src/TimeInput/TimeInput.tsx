@@ -32,15 +32,11 @@ import {
   type FocusEvent,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {useEntryErrorBehavior} from '../Field/useEntryErrorBehavior';
 import type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
-import {
-  colorVars,
-  sizeVars,
-  typographyVars,
-  typeScaleVars,
-} from '../theme/tokens.stylex';
+import {colorVars, typographyVars, typeScaleVars} from '../theme/tokens.stylex';
 import {
   Field,
   InputClearButton,
@@ -64,6 +60,7 @@ import {
 } from '../utils';
 import {type TimeInputEntryError, useTypedTime} from './useTypedTime';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
+import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {joinAriaIDs} from '../utils/inputAria';
 import {
   useFieldInputStyling,
@@ -84,6 +81,8 @@ import {useTooltip} from '../Tooltip';
 import {themeProps} from '../utils/themeProps';
 import {useLocale} from '../i18n';
 import {formatLocaleTime, resolveHourFormat} from '../utils/timeFormat';
+import {getLocaleDirection} from '../i18n/getLocaleDirection';
+import {localeTextStyles} from '../utils/textDirection';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {NativeTimeSegment} from '../DateTimeInput/NativeTimeSegment';
@@ -147,15 +146,12 @@ const styles = stylex.create({
 
 const sizeStyles = stylex.create({
   sm: {
-    height: sizeVars['--size-element-sm'],
     minWidth: 120,
   },
   md: {
-    height: sizeVars['--size-element-md'],
     minWidth: 120,
   },
   lg: {
-    height: sizeVars['--size-element-lg'],
     minWidth: 120,
   },
 });
@@ -275,7 +271,9 @@ export interface TimeInputProps extends Omit<
   max?: ISOTimeString;
 
   /**
-   * Whether to include seconds in the time input.
+   * Whether to include seconds in the time input. `presentation="native"`
+   * keeps the browser/OS time control, which takes no seconds, so seconds
+   * cannot be entered there.
    * @default false
    */
   hasSeconds?: boolean;
@@ -513,7 +511,7 @@ function TimeField({
     onBlur: onBlurProp,
     onKeyDown: onKeyDownProp,
     ...restControlProps
-  } = rest;
+  } = withholdCallerHandlers(rest, isDisabled);
   // `name` and `form` are not typed props. Form libraries spread them, and a
   // form posts the named input.
   const {name, ...controlProps} =
@@ -523,6 +521,7 @@ function TimeField({
     };
   const t = useComponentTranslator();
   const locale = useLocale();
+  const textDirection = getLocaleDirection(locale);
   const isEffectivelyRequired = useResolvedRequired({isRequired, isOptional});
   const placeholder =
     placeholderFromProps ?? t('@astryx.timeInput.placeholder');
@@ -835,6 +834,7 @@ function TimeField({
           inputWrapperStyles.base,
           inputWrapperStyles.textField,
           sizeStyles[size],
+          inputRowSizeStyles[size],
           isDisabled && inputWrapperStyles.disabled,
           isDisabled && inputDisabledFocusStyles.withinRing,
           fieldStatus && inputStatusBorderStyles[fieldStatus.type],
@@ -929,8 +929,10 @@ function TimeField({
             }
             aria-busy={isBusy || undefined}
             aria-labelledby={controlLabelledBy}
+            dir={controlProps.dir ?? textDirection}
             {...stylex.props(
               styles.input,
+              localeTextStyles.pageAlign,
               isDisabled && styles.inputDisabled,
               typedTime.isRejected && styles.inputInvalid,
             )}

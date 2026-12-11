@@ -45,7 +45,7 @@ export const docs = {
             ],
             [
               "--color-icon-<status>",
-              "Status icons and marks on the page or a card, such as a StatusDot. Defaults to the text colour.",
+              "Status icons and marks on the page or a card, such as a `StatusDot`. Defaults to the text colour.",
               "—"
             ],
             [
@@ -55,7 +55,7 @@ export const docs = {
             ],
             [
               "--color-<status>",
-              "Strong status fill, such as a Badge.",
+              "Strong status fill, such as a `Badge`.",
               "--color-on-<status>"
             ],
             [
@@ -65,7 +65,7 @@ export const docs = {
             ],
             [
               "--color-<status>-muted",
-              "Pale status fill, such as a Banner.",
+              "Pale status fill, such as a `Banner`.",
               "--color-on-<status>-muted"
             ],
             [
@@ -140,8 +140,8 @@ export const docs = {
             ],
             [
               "--color-text-secondary",
-              "#4E606F",
-              "#AAAFB5"
+              "#445564",
+              "#B0B5BB"
             ],
             [
               "--color-text-disabled",
@@ -352,6 +352,11 @@ export const docs = {
               "--color-border-emphasized",
               "#CCD3DB",
               "#494D53"
+            ],
+            [
+              "--color-border-control",
+              "#878D95",
+              "#666A70"
             ],
             [
               "--color-skeleton",

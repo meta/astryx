@@ -2,8 +2,10 @@
 
 import {describe, it, expect} from 'vitest';
 import {relativeLuminance, compositeOver, contrastRatio} from './contrast';
-import {parseColor} from '../utils/color';
+import {formatColor, parseColor} from '../utils/color';
 import {resolveThemeToken} from './tokens';
+import {defineTheme, type DefinedTheme} from './defineTheme';
+import {colorDefaults} from './tokens.stylex';
 
 describe('relativeLuminance', () => {
   it('is 0 for black and 1 for white', () => {
@@ -102,4 +104,127 @@ describe('the stock accent pair', () => {
     const onAccent = resolveThemeToken(null, '--color-on-accent', {mode});
     expect(contrastRatio(onAccent, accent)).toBeGreaterThanOrEqual(4.5);
   });
+});
+
+// architecture:theme-tokens INV13: a form control's edge is often the only cue
+// to where the control is, so --color-border-control meets 3:1 (WCAG 1.4.11)
+// against the surface and the page body. A card is checked too: a form often
+// sits on one.
+describe('the form-control edge (--color-border-control)', () => {
+  const MODES = ['light', 'dark'] as const;
+  const AGAINST = [
+    '--color-background-surface',
+    '--color-background-body',
+    '--color-background-card',
+  ] as const;
+
+  function expectControlEdge(theme: DefinedTheme | null, label: string): void {
+    for (const mode of MODES) {
+      const edge = resolveThemeToken(theme, '--color-border-control', {mode});
+      for (const background of AGAINST) {
+        const against = resolveThemeToken(theme, background, {mode});
+        const ratio = edge === '' ? 0 : contrastRatio(edge, against);
+        expect(
+          ratio,
+          `${label} ${mode}: ${edge || '(unset)'} on ${background} ${against}`,
+        ).toBeGreaterThanOrEqual(3);
+      }
+    }
+  }
+
+  it("meets 3:1 in Core's defaults", () => {
+    expectControlEdge(null, 'Core');
+  });
+
+  // The first-party theme templates live in the CLI, outside Core's
+  // type-checked sources, so they load at run time.
+  const TEMPLATES = '../../../cli/assets/templates/themes';
+  it.each([
+    'butter',
+    'chocolate',
+    'gothic',
+    'matcha',
+    'neutral',
+    'stone',
+    'y2k',
+  ])('meets 3:1 in the %s theme template', async name => {
+    const module = (await import(
+      /* @vite-ignore */ `${TEMPLATES}/${name}/${name}Theme.ts`
+    )) as Record<string, DefinedTheme>;
+    expectControlEdge(module[`${name}Theme`], name);
+  });
+
+  it.each([
+    {accent: '#0064E0'},
+    {accent: '#B7410E', neutralStyle: 'warm'},
+    {accent: '#B7410E', neutralStyle: 'warm', contrast: 'high'},
+    {neutralStyle: 'neutral'},
+  ] as const)('meets 3:1 in a generated theme (%o)', color => {
+    expectControlEdge(defineTheme({name: 'generated', color}), 'generated');
+  });
+});
+describe('secondary text on the neutral fill', () => {
+  // An unselected SegmentedControl label and AvatarGroup's overflow count are
+  // secondary text on a translucent --color-neutral fill. The fill lifts the
+  // page under it, so Core's defaults are measured on the composited fill.
+  const pages = [
+    '--color-background-surface',
+    '--color-background-card',
+    '--color-background-body',
+  ] as const;
+  const cases = (['light', 'dark'] as const).flatMap(mode =>
+    pages.map(page => [mode, page] as const),
+  );
+  it.each(cases)('meets 4.5:1 in the %s theme over %s', (mode, page) => {
+    const fill = parseColor(resolveThemeToken(null, '--color-neutral', {mode}));
+    const backdrop = parseColor(resolveThemeToken(null, page, {mode}));
+    if (fill === null || backdrop === null) {
+      throw new Error('Core default colors must parse');
+    }
+    const text = resolveThemeToken(null, '--color-text-secondary', {mode});
+    expect(
+      contrastRatio(text, formatColor(compositeOver(fill, backdrop))),
+    ).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe('secondary text on the stock palette tints', () => {
+  // A palette tint (Card's `gray` variant, for one) is translucent and sits
+  // on the surface or the page body. Secondary text is body-size text there
+  // (WCAG 1.4.3: 4.5:1).
+  const tints = Object.keys(colorDefaults).filter(name =>
+    /^--color-background-(blue|cyan|gray|green|orange|pink|purple|red|teal|yellow)$/.test(
+      name,
+    ),
+  );
+
+  it('covers every palette hue', () => {
+    expect(tints).toHaveLength(10);
+  });
+
+  it.each(['light', 'dark'] as const)(
+    'meets 4.5:1 over the surface and the body in the %s theme',
+    mode => {
+      const text = resolveThemeToken(null, '--color-text-secondary', {mode});
+      for (const backdropName of [
+        '--color-background-surface',
+        '--color-background-body',
+      ] as const) {
+        const backdrop = parseColor(
+          resolveThemeToken(null, backdropName, {mode}),
+        );
+        for (const tint of tints) {
+          const fill = parseColor(resolveThemeToken(null, tint, {mode}));
+          if (fill === null || backdrop === null) {
+            throw new Error(`${tint} or ${backdropName} must parse`);
+          }
+          const painted = formatColor(compositeOver(fill, backdrop));
+          expect(
+            contrastRatio(text, painted),
+            `${tint} over ${backdropName}`,
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    },
+  );
 });

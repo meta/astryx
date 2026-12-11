@@ -129,7 +129,7 @@ export const docs = {
       name: 'labelIcon',
       type: 'ReactNode | IconType',
       description:
-        'Semantic icon name or custom content displayed before the label text. See `astryx docs icons` for valid semantic names.',
+        'Built-in meaning or custom content displayed before the label text. See `astryx docs icons` for the built-in meanings.',
     },
     {
       name: 'status',
@@ -169,6 +169,16 @@ export const docs = {
         default: 'var(--color-overlay-pressed)',
         private: true,
       },
+      {
+        name: '--_checkbox-input-gap',
+        description:
+          'Room between the box and its label; set by gap on the checkbox-input target',
+        default: 'var(--spacing-2)',
+        private: true,
+      },
+    ],
+    derived: [
+      {property: 'gap', vars: ['--_checkbox-input-gap'], replaces: true},
     ],
   },
   usage: {
@@ -347,7 +357,7 @@ export const docsZh = {
       name: 'disabledMessage',
       type: 'string',
       description:
-        'Explains why the checkbox is disabled. With isDisabled, shows a tooltip on hover/keyboard focus and keeps the checkbox focusable via aria-disabled (toggling stays blocked). Use this instead of wrapping a disabled CheckboxInput in Tooltip: disabled controls swallow the hover events an external Tooltip needs.',
+        '说明复选框被禁用的原因。与 isDisabled 一起使用时，在悬停或键盘聚焦时显示提示，并通过 aria-disabled 让复选框保持可聚焦（切换仍被阻止）。请用它代替用 Tooltip 包裹禁用的 CheckboxInput：禁用的控件会吞掉外层 Tooltip 需要的悬停事件。',
     },
     {
       name: 'isReadOnly',
@@ -388,7 +398,7 @@ export const docsZh = {
     {
       name: 'labelIcon',
       type: 'ReactNode | IconType',
-      description: '标签文本前显示的语义图标名称或自定义内容。',
+      description: '标签文本前显示的内置含义或自定义内容。',
     },
     {
       name: 'status',
@@ -396,6 +406,7 @@ export const docsZh = {
       description:
         '状态指示器。在复选框下方显示彩色消息框，错误时设置 aria-invalid。',
     },
+    {name: 'width', type: 'SizeValue', description: '字段宽度（数字为像素，字符串原样使用，如 "100%"）。设置整个字段（标签、控件和状态）的宽度，使三者保持对齐。'},
   ],
   theming: {
     targets: [
@@ -425,6 +436,16 @@ export const docsZh = {
         default: 'var(--color-overlay-pressed)',
         private: true,
       },
+      {
+        name: '--_checkbox-input-gap',
+        description:
+          '复选框与其标签之间的间距；由 checkbox-input 目标上的 gap 设置',
+        default: 'var(--spacing-2)',
+        private: true,
+      },
+    ],
+    derived: [
+      {property: 'gap', vars: ['--_checkbox-input-gap'], replaces: true},
     ],
   },
 };
@@ -485,7 +506,10 @@ export const docsDense = {
     size: 'sm (compact) or md (default)',
     onFocus: 'callback on focus',
     onBlur: 'callback on blur',
-    labelIcon: 'semantic icon name or custom content before label text',
+    labelIcon: 'built-in meaning or custom content before label text',
     status: 'error/warning/success with message; sets aria-invalid on error',
+    disabledMessage: 'why disabled; w/ isDisabled shows tooltip on hover/focus, stays focusable via aria-disabled (toggle blocked); use instead of Tooltip wrapper',
+    isReadOnly: 'read-only: shows state at full opacity, blocks interaction; not dimmed like isDisabled',
+    width: 'field width: number=px, string as-is (e.g. "100%"); sizes label+control+status together',
   },
 };

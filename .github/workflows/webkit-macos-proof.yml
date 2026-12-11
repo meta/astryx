@@ -1,0 +1,153 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+
+# Runs named WebKit specs on a macOS runner at a pull request's exact head.
+# This is Playwright's WebKit build on macOS, not Safari.app. It gives
+# desktop click-focus and WebKit evidence while device runs are not
+# available, and never counts for iOS, touch or real-Safari lines. Only a
+# dispatch starts it. It reads the repository and nothing more, and uses no
+# secret. A fork's head runs only when its pull request has the ci:run
+# label. The helper script comes from this workflow's own ref, so a head
+# that predates it still runs.
+name: WebKit macOS proof
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number
+        required: true
+        type: string
+      head_sha:
+        description: The pull request's current head, as a full 40-character SHA
+        required: true
+        type: string
+      specs:
+        description: Spec paths the desktop WebKit project runs (packages/*/src/**/*.a11y.browser.spec.ts), separated by commas or new lines (at most 20)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: webkit-macos-proof-${{ inputs.pr }}-${{ inputs.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  proof:
+    # The macOS image the native Swift job uses.
+    runs-on: macos-15
+    # The install and the Storybook build come before the specs, which have
+    # thirty minutes of their own.
+    timeout-minutes: 60
+    steps:
+      # Before any checkout: the head must be the pull request's current head,
+      # and a fork's head must carry the ci:run label.
+      - name: Check the pull request's head and label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ inputs.pr }}
+          HEAD_SHA: ${{ inputs.head_sha }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$PR" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::pr must be a pull request number, not '$PR'."
+            exit 1
+          fi
+          if ! [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::head_sha must be a full 40-character lowercase SHA, not '$HEAD_SHA'."
+            exit 1
+          fi
+          # "|" never appears in a SHA, a repository name or a boolean, and,
+          # unlike a tab, read keeps an empty field. A deleted fork has no head
+          # repository; it reads as "-".
+          IFS='|' read -r current head_repo labeled < <(
+            gh api "repos/$REPO/pulls/$PR" \
+              --jq '[.head.sha, (.head.repo.full_name // "-"), ([.labels[].name] | index("ci:run") != null | tostring)] | join("|")'
+          )
+          if [ "$current" != "$HEAD_SHA" ]; then
+            echo "::error::The head of #$PR moved: it is $current, not $HEAD_SHA. Dispatch again with the current head."
+            exit 1
+          fi
+          if [ "$head_repo" != "$REPO" ] && [ "$labeled" != true ]; then
+            echo "::error::#$PR comes from a fork ($head_repo) and has no ci:run label, so its head does not run here."
+            exit 1
+          fi
+          echo "#$PR is at $HEAD_SHA (head repository $head_repo)."
+
+      - name: Check out the pull request's head
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        with:
+          ref: ${{ inputs.head_sha }}
+          persist-credentials: false
+
+      - name: Check out the proof helper
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        with:
+          ref: ${{ github.sha }}
+          path: .proof-tools
+          sparse-checkout: |
+            .github/scripts/webkit-macos-proof.mjs
+            .github/scripts/webkit-a11y-report.mjs
+            .github/scripts/lib/a11y-spec-files.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Check the spec list
+        env:
+          HEAD_SHA: ${{ inputs.head_sha }}
+          SPECS: ${{ inputs.specs }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+          node .proof-tools/.github/scripts/webkit-macos-proof.mjs specs --out "$RUNNER_TEMP/specs.txt"
+
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup
+
+      - name: Build packages and Storybook
+        run: node .github/scripts/build-packages-and-storybook.mjs
+
+      # The component audits refuse a Storybook build without this stamp, as
+      # in ci.yml's build.
+      - name: Stamp Storybook source revision
+        run: git rev-parse HEAD > apps/storybook/dist/astryx-build-sha.txt
+
+      - name: Install Playwright WebKit
+        run: npx playwright install webkit
+
+      # Only the named specs, on the desktop WebKit project of
+      # playwright.config.ts. A failure leaves this step red, and the report
+      # still runs.
+      - name: Run the named specs on the WebKit project
+        id: run
+        timeout-minutes: 30
+        continue-on-error: true
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/webkit-proof.json
+        run: |
+          set -euo pipefail
+          specs=()
+          while IFS= read -r spec; do specs+=("$spec"); done < "$RUNNER_TEMP/specs.txt"
+          pnpm exec playwright test --config playwright.config.ts --project webkit \
+            --reporter list,json --output "$RUNNER_TEMP/webkit-proof-output" "${specs[@]}"
+
+      # The report fails the job unless every spec passed.
+      - name: Write the proof report
+        if: always() && steps.run.outcome != 'skipped'
+        env:
+          HEAD_SHA: ${{ inputs.head_sha }}
+          PR: ${{ inputs.pr }}
+        run: node .proof-tools/.github/scripts/webkit-macos-proof.mjs report --specs "$RUNNER_TEMP/specs.txt" --results "$RUNNER_TEMP/webkit-proof.json" --out webkit-macos-proof
+
+      - name: Upload the proof
+        if: always() && steps.run.outcome != 'skipped'
+        uses: actions/upload-artifact@v7
+        with:
+          name: webkit-macos-proof-${{ inputs.pr }}-${{ inputs.head_sha }}
+          path: webkit-macos-proof
+          retention-days: 7
+          overwrite: true

@@ -20,6 +20,7 @@
  * when it opens, so a menu never changes shape under a pointer.
  */
 
+import {useDraftState} from '../hooks/useDraftState';
 import {useCallback, useMemo, useState, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {DropdownMenuDrillIn} from './DropdownMenuContext';
@@ -64,6 +65,9 @@ export interface UseMenuDrillInReturn {
   wrapContent: (content: ReactNode) => ReactNode;
 }
 
+const EMPTY_STACK: ReadonlyArray<string> = [];
+const emptyStack = (): ReadonlyArray<string> => EMPTY_STACK;
+
 /**
  * The drill-in view stack for a menu root.
  *
@@ -73,30 +77,34 @@ export interface UseMenuDrillInReturn {
 export function useMenuDrillIn(isOpen: boolean): UseMenuDrillInReturn {
   const compactTouchQuery = useCompactDefinition().coarsePointerQuery;
   const [isCompactTouch, setIsCompactTouch] = useState(false);
-  const [viewStack, setViewStack] = useState<ReadonlyArray<string>>([]);
+  const [viewStack, setViewStack] = useDraftState<
+    boolean,
+    ReadonlyArray<string>
+  >(isOpen, emptyStack);
   const [host, setHost] = useState<HTMLElement | null>(null);
-  // Derived from the open transition during render (the documented pattern
-  // for state that follows a prop): the pointer kind is sampled as the menu
-  // opens, and closing forgets the drilled view so the next open starts at
-  // the root.
-  const [wasOpen, setWasOpen] = useState(isOpen);
+  // Derived from the open transition during render: the pointer kind is
+  // sampled as the menu opens. A menu that mounts open counts as opening, so it samples too. The
+  // drilled view is a draft of the open state, so each open starts at the
+  // root.
+  const [wasOpen, setWasOpen] = useState(false);
   if (wasOpen !== isOpen) {
     setWasOpen(isOpen);
     if (isOpen) {
       setIsCompactTouch(matchesCompactTouch(compactTouchQuery));
-    } else if (viewStack.length > 0) {
-      setViewStack([]);
     }
   }
 
-  const push = useCallback((viewId: string) => {
-    setViewStack(stack =>
-      stack.includes(viewId) ? stack : [...stack, viewId],
-    );
-  }, []);
+  const push = useCallback(
+    (viewId: string) => {
+      setViewStack(stack =>
+        stack.includes(viewId) ? stack : [...stack, viewId],
+      );
+    },
+    [setViewStack],
+  );
   const pop = useCallback(() => {
     setViewStack(stack => (stack.length === 0 ? stack : stack.slice(0, -1)));
-  }, []);
+  }, [setViewStack]);
 
   const drillIn = useMemo<DropdownMenuDrillIn>(
     () => ({isCompactTouch, viewStack, host, push, pop}),

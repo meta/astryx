@@ -39,6 +39,12 @@ const port = Number(getArg('port') || 6010);
 // whole cost of promoting its play function into required CI.
 const TARGETS = [
   {
+    component: 'Table',
+    story: 'core-table--children-mode-narrow',
+    guards:
+      'a children-mode table wider than its container scrolls inside its own box, with every heading in full and every word whole',
+  },
+  {
     component: 'Item',
     story: 'core-item--align-first-line',
     guards:
@@ -121,6 +127,14 @@ const TARGETS = [
       'hovering a month through the chart pointer layer opens the grouped ' +
       "tooltip with that month's heading and every series value, and " +
       'leaving the plot closes it',
+  },
+  {
+    component: 'Chart',
+    story: 'charts-chart--narrow-side-legend',
+    guards:
+      'the end legend sits beside its plot and the bottom legend below ' +
+      'it; each plot fills the width its legend leaves, and every bar and ' +
+      'axis label stays inside its chart',
   },
   {
     component: 'ChartTheming',
@@ -281,6 +295,11 @@ const TARGETS = [
         'FR5/FR8: a layer opened with its anchor off-screen holds beside the anchor from its first frame',
     },
     {
+      story: 'core-layer--anchor-stays-in-view-while-scrolling',
+      guards:
+        'FR4: a layer whose anchor stays in view during a scroll is placed again at the scroll stop, beside its anchor where it fits',
+    },
+    {
       story: 'core-layer--app-declared-inset',
       guards:
         'FR6: LayerProvider inset lifts the bottom gutter so a layer flips above a trigger near a declared bar',
@@ -309,6 +328,11 @@ const TARGETS = [
       story: 'core-layer--gutter-at-the-edge',
       guards:
         'FR1: a wrapping layer beside a flush trigger stops 16px short of the viewport edge',
+    },
+    {
+      story: 'core-layer--anchor-runs-past-the-edge',
+      guards:
+        'FR1/FR4: a layer whose trigger runs past the viewport edge stays inside the gutters',
     },
   ].flatMap(target => [
     {component: 'Layer', ...target},
@@ -407,8 +431,22 @@ const TARGETS = [
     component: 'TabList',
     story: 'core-tablist--full-bleed-geometry',
     guards:
-      'isFullBleed strip/label geometry incl. clamp far side, and the real ' +
-      'LayoutHeader paddingBlockEnd -> TabList isFullBleed dock (#2622)',
+      'edge="bleed" strip/label geometry incl. clamp far side and the ' +
+      'isFullBleed alias, and the real LayoutHeader paddingBlockEnd -> ' +
+      'TabList edge="bleed" dock (#2622)',
+  },
+  {
+    component: 'TabList',
+    story: 'core-tablist--edge-outset-geometry',
+    guards:
+      'the outset values of edge put the first label and indicator on the ' +
+      'content line while the TabList box and divider stay there, reach the ' +
+      'strip only as far as the edge tabs, keep the tab inset below it, ' +
+      'match padded outside a container, in fill and in a toolbar but not in ' +
+      'a dialog the toolbar holds, follow a theme tab padding of one value, ' +
+      'two values or side longhands under outset and outsetStart, capped at ' +
+      'the padding, a narrower TabMenu inset and a wider selected one, the ' +
+      'end edge, RTL, and an action after outsetStart or before outsetEnd',
   },
   {
     component: 'Typeahead',

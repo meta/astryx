@@ -64,7 +64,7 @@ export const docs = {
     {
       name: 'padding',
       type: '0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10',
-      description: 'Internal padding using the spacing scale (0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10). Use padding={0} for edge-to-edge content.',
+      description: "Internal padding using the spacing scale (0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10). Use padding={0} for edge-to-edge content. When omitted, each edge takes the theme's per-edge or per-axis section padding, then the nearest ancestor Section's explicit padding (not across an overlay or a layout root such as AppShell), then the theme's section padding, then 4.",
       default: '4',
     },
     {
@@ -115,7 +115,7 @@ export const docs = {
   usage: {
     anatomy,
     description:
-      'Section is the correct way to create page regions and group related content on a page. Use it for settings groups, form sections, sidebar areas, or any time you need visual separation between parts of a page. If you are tempted to use a Card for a page section, use Section instead.',
+      'Section is the correct way to create page regions and group related content on a page. Use it for settings groups, form sections, sidebar areas, or any time you need visual separation between parts of a page. If you are tempted to use a Card for a page section, use Section instead. Placed directly in a padded container (Card, Dialog, a parent Section), a Section reaches that container\'s inline edges, and its block edges when it is the first or last child.',
     bestPractices: [
       { guidance: true, description: 'Use Section for page-level grouping: settings panels, form groups, sidebar regions. These are sections of a page, not discrete items.' },
       { guidance: true, description: 'Start with the default variant. Use muted only to call attention to a specific region.' },
@@ -192,7 +192,7 @@ export const docsZh = {
     {
       name: 'padding',
       type: '0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10',
-      description: '使用间距比例的内部内边距（0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10）。使用 padding={0} 实现全宽内容。',
+      description: '使用间距比例的内部内边距（0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10）。使用 padding={0} 实现全宽内容。省略时，每条边依次取主题的单边或单轴区域内边距、最近的上层 Section 显式设置的 padding（不跨越浮层或 AppShell 等布局根）、主题的区域内边距，最后为 4。',
       default: '4',
     },
     {
@@ -243,7 +243,7 @@ export const docsZh = {
   usage: {
     anatomy,
     description:
-      'Section is the correct way to create page regions and group related content on a page. Use it for settings groups, form sections, sidebar areas, or any time you need visual separation between parts of a page. If you are tempted to use a Card for a page section, use Section instead.',
+      'Section 是创建页面区域、组织页面上相关内容的正确方式。可用于设置分组、表单分区、侧边栏区域，或任何需要在页面各部分之间形成视觉分隔的场景。如果你想用 Card 作为页面分区，请改用 Section。直接放在带内边距的容器（Card、Dialog、父级 Section）中时，Section 会延伸到该容器的行内边缘；作为第一个或最后一个子元素时，也会延伸到对应的块方向边缘。',
     bestPractices: [
       { guidance: true, description: 'Use Section for page-level grouping: settings panels, form groups, sidebar regions. These are sections of a page, not discrete items.' },
       { guidance: true, description: 'Start with the default variant. Use muted only to call attention to a specific region.' },
@@ -262,7 +262,7 @@ export const docsDense = {
   usage: {
     anatomy,
     description:
-      'Section creates page regions. Use for settings groups, form sections, sidebar areas. If you want to visually separate a part of a page, use Section, not Card. Cards are for discrete items (one profile, one notification).',
+      'Section creates page regions. Use for settings groups, form sections, sidebar areas. If you want to visually separate a part of a page, use Section, not Card. Cards are for discrete items (one profile, one notification). Directly in a padded container (Card, Dialog, parent Section) it reaches the container\'s inline edges, and block edges as first/last child.',
     bestPractices: [
       { guidance: true, description: 'Use Section for page-level grouping: settings panels, form groups, sidebar regions. Page sections, not discrete items.' },
       { guidance: true, description: 'Start w/ default variant. Use muted only to call attention to a specific region.' },

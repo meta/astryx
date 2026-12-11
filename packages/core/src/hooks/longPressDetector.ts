@@ -5,7 +5,8 @@
  * @input The long-press numbers (motion/uikit/longPress.ts) and touch events
  * @output createLongPressDetector(): one long press at a time, timed on the
  *   touch events' clock, with no React. A press that fires claims the press
- *   that is down (utils/pressClaim.ts).
+ *   that is down (utils/pressClaim.ts), and a touch press that fired cancels
+ *   its lift and arms the click guard (utils/clickGuard.ts).
  * @position Internal; the core of useLongPress and useLongPressDetector
  *   (useLongPress.ts). Not in the hooks entry.
  *
@@ -17,6 +18,8 @@ import {
   LONG_PRESS_DURATION_MS,
 } from '../motion/uikit/longPress';
 import {clockOf, timeOn, type EventClock} from '../utils/inputAge';
+import {armClickGuard, endsTouch} from '../utils/clickGuard';
+import {isDocument} from '../utils/nodeType';
 import {claimPress} from '../utils/pressClaim';
 
 // The hold is a deadline on the touch events' timestamps, on the clock of the
@@ -59,10 +62,20 @@ export interface LongPressTouchEvent {
     readonly [index: number]: {
       readonly clientX: number;
       readonly clientY: number;
+      readonly identifier?: number;
     };
+  };
+  /** The touches this event started or ended: they name its fingers. */
+  readonly changedTouches?: {
+    readonly length: number;
+    readonly [index: number]: {readonly identifier?: number};
   };
   readonly timeStamp: number;
   readonly view?: unknown;
+  /** False for a touch cancel, which has no default to prevent. */
+  readonly cancelable?: boolean;
+  /** The lift's, for a touch press that fired: its tap is cancelled. */
+  readonly preventDefault?: () => void;
 }
 
 /** @internal One detector: start a press, report its touches, or drop it. */
@@ -76,7 +89,11 @@ export interface LongPressDetector {
   touchStart: (event: LongPressTouchEvent) => void;
   /** A touch moved: past the tolerance the press is off. */
   touchMove: (event: LongPressTouchEvent) => void;
-  /** The lift or the cancel. A press it is stamped past reports first. */
+  /**
+   * The lift or the cancel. A press it is stamped past reports first. When a
+   * touch press fired, this cancels the lift of that touch, and no other
+   * finger's lift.
+   */
   touchEnd: (event?: LongPressTouchEvent) => void;
   /**
    * Report the pointer's new position. Past the tolerance the press is off.
@@ -102,6 +119,13 @@ export function createLongPressDetector(
   let deadline: number | null = null;
   let clock: EventClock | null = null;
   let pressTolerance: LongPressTolerance | null = null;
+  // The pending press began with a touch, not by hand.
+  let touchPress = false;
+  // The touch that began the pending press, when the events name touches.
+  let pressTouchId: number | null = null;
+  // A touch press fired: touchEnd cancels the lift of its touch.
+  let liftClaimed = false;
+  let liftTouchId: number | null = null;
 
   const cancel = () => {
     if (timer != null) {
@@ -118,6 +142,8 @@ export function createLongPressDetector(
     if (at == null) {
       return;
     }
+    liftClaimed = touchPress;
+    liftTouchId = touchPress ? pressTouchId : null;
     cancel();
     // The press acted, so its lift is not a tap: a box under the finger adds
     // no click of its own.
@@ -144,6 +170,8 @@ export function createLongPressDetector(
       return;
     }
     cancel();
+    liftClaimed = false;
+    liftTouchId = null;
     const delayMs = options.delayMs ?? DEFAULT_DELAY_MS;
     from = {x: point.x, y: point.y};
     pressTolerance = tolerance ?? null;
@@ -194,11 +222,30 @@ export function createLongPressDetector(
 
   return {
     start(point, tolerance) {
+      touchPress = false;
+      pressTouchId = null;
       begin(point, tolerance, undefined);
     },
     touchStart(event) {
       if (options.disabled === true) {
+        // A refused start keeps no earlier press's claim for its own lift.
+        liftClaimed = false;
+        liftTouchId = null;
         return;
+      }
+      // An identifier is unique only while its touch is down. A new touch
+      // that takes the claimed touch's identifier is a new finger, so drop
+      // the claim.
+      if (
+        liftClaimed &&
+        liftTouchId != null &&
+        event.changedTouches != null &&
+        Array.from(event.changedTouches).some(
+          started => started.identifier === liftTouchId,
+        )
+      ) {
+        liftClaimed = false;
+        liftTouchId = null;
       }
       if (event.touches.length !== 1) {
         // A second finger ends the press, unless the press was already due.
@@ -209,6 +256,8 @@ export function createLongPressDetector(
       const touch = event.touches[0];
       const touchClock = clockOf(event);
       const at = timeOn(touchClock, event.timeStamp);
+      touchPress = true;
+      pressTouchId = touch.identifier ?? null;
       begin(
         {x: touch.clientX, y: touch.clientY},
         undefined,
@@ -233,6 +282,28 @@ export function createLongPressDetector(
     touchEnd(event) {
       fireIfDue(event);
       cancel();
+      // Only the end of the touch that fired spends its claim. Leave another
+      // finger's lift alone.
+      if (
+        !liftClaimed ||
+        (liftTouchId != null && event != null && !endsTouch(event, liftTouchId))
+      ) {
+        return;
+      }
+      liftClaimed = false;
+      liftTouchId = null;
+      // The press acted, so its lift is not a tap. The browser saw no long
+      // press of its own, so it would click what is under the finger.
+      // Cancel the lift. The click guard then takes the late mouse events
+      // and click that WebKit can still send (utils/clickGuard.ts).
+      if (event?.cancelable === true) {
+        event.preventDefault?.();
+        const doc = (event.view as {document?: unknown} | null | undefined)
+          ?.document;
+        if (isDocument(doc)) {
+          armClickGuard(doc, {takesLateMouse: true});
+        }
+      }
     },
     moveTo,
     cancel,

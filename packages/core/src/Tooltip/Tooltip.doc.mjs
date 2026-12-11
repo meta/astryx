@@ -50,7 +50,7 @@ export const docs = {
         {
           name: 'children',
           type: 'ReactNode',
-          description: 'Trigger element(s) that activate the tooltip.',
+          description: 'The trigger: one element, or text. Only the first element child is wired to the tooltip. Text renders in a focusable span.',
         },
         {
           name: 'anchorRef',
@@ -61,6 +61,7 @@ export const docs = {
           name: 'content',
           type: 'ReactNode',
           description: 'Tooltip content, typically short text.',
+          required: true,
           slotElements: [
             {
               __element: 'Text',
@@ -86,13 +87,14 @@ export const docs = {
         {
           name: 'delay',
           type: 'number',
-          description: 'Show delay in milliseconds.',
+          description:
+            'Show delay in milliseconds. It starts when a mouse or pen first moves over the trigger, so a trigger that appears under a still pointer does not open.',
           default: '200',
         },
         {
           name: 'hideDelay',
           type: 'number',
-          description: 'Hide delay in milliseconds.',
+          description: 'Hide delay in milliseconds. At 0 the tooltip still waits 100 ms so the pointer can move onto the tooltip; a larger value replaces that wait.',
           default: '0',
         },
         {
@@ -123,7 +125,7 @@ export const docs = {
         {
           name: 'hasHoverIndication',
           type: "'auto' | boolean",
-          description: 'Shows a dashed underline on the trigger element.',
+          description: "Shows a dashed underline on a text trigger (a string or number child). 'auto' and true underline it; false never does. An element trigger is not underlined.",
           default: "'auto'",
         },
         {
@@ -191,7 +193,7 @@ export const docsZh = {
         {
           name: 'children',
           type: 'ReactNode',
-          description: '激活工具提示的触发元素。',
+          description: '触发器：一个元素或文本。只有第一个子元素会与工具提示关联。文本会渲染在一个可获得焦点的 span 中。',
         },
         {
           name: 'anchorRef',
@@ -226,7 +228,7 @@ export const docsZh = {
         {
           name: 'hideDelay',
           type: 'number',
-          description: '隐藏延迟（毫秒）。',
+          description: '隐藏延迟（毫秒）。为 0 时工具提示仍会等待 100 毫秒，以便指针移到工具提示上；设置更大的值会替代这段等待。',
           default: '0',
         },
         {
@@ -257,7 +259,7 @@ export const docsZh = {
         {
           name: 'hasHoverIndication',
           type: "'auto' | boolean",
-          description: '在触发元素上显示虚线下划线。',
+          description: "在文本触发器（字符串或数字子元素）上显示虚线下划线。'auto' 和 true 都会添加下划线；false 从不添加。元素触发器不会显示下划线。",
           default: "'auto'",
         },
         {
@@ -265,6 +267,7 @@ export const docsZh = {
           type: 'boolean',
           description: '是否在挂载时显示工具提示。仍然可以关闭。',
         },
+        {name: 'isOpen', type: 'boolean', description: '提示的受控打开状态。保持关闭时，本会打开它的焦点调用 onOpenChange(true) 但不显示；保持打开时，Escape 调用 onOpenChange(false) 但提示保持显示。'},
       ],
     },
   ],
@@ -347,7 +350,7 @@ export const docsDense = {
       displayName: 'Tooltip',
       description: 'Component wrapper for tooltip display on hover/focus.',
       propDescriptions: {
-        children: 'Trigger element(s) that activate tooltip.',
+        children: 'Trigger: one element (only the first element child is wired) or text (renders in a focusable span).',
         anchorRef: 'External anchor ref for sibling mode.',
         content: 'Tooltip content, typically short text.',
         placement:
@@ -355,15 +358,16 @@ export const docsDense = {
         alignment:
           "Alignment along placement axis. Logical: start/end follow the popover's inherited direction (RTL mirrors).",
         delay: 'Show delay in ms.',
-        hideDelay: 'Hide delay in ms.',
+        hideDelay: 'Hide delay in ms. At 0 it still waits 100 ms so the pointer can reach the tooltip; a larger value replaces it.',
         focusTrigger: 'Controls when focus events trigger tooltip.',
         touchTrigger:
           'Tap behavior where there is no hover. auto = tap opens unless the trigger acts (button/link/control; an aria-disabled control does not act); tap = always opens (a button whose only job is the tooltip; for an info icon use InfoTip); none = never on touch.',
         isEnabled: 'Enables/disables tooltip triggers.',
         onOpenChange:
           'Callback when visibility changes; true=shown, false=hidden.',
-        hasHoverIndication: 'Dashed underline on trigger element.',
+        hasHoverIndication: "Dashed underline on a text trigger (string/number child): 'auto' and true underline it, false never. Element triggers are never underlined.",
         isDefaultOpen: 'Show tooltip on mount. Still dismissible.',
+        isOpen: 'controlled open; held closed, focus calls onOpenChange(true) and shows nothing; held open, Escape calls onOpenChange(false) and it stays',
       },
     },
   ],

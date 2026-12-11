@@ -7,8 +7,8 @@ source), the spring, decay, rubber-band and projection math UIKit uses, and a
 compositor animator that plays it. Nothing here is exported from the package
 entry point. Core's motion and gesture modules read the table by path;
 components read touch motion through its internal motion roles (`roles.ts`),
-so each keeps its measured value; ProgressBar plays the progress table's two
-roles through `resolveMotion`.
+so each keeps its measured value; ProgressBar plays the progress table's
+reduced-motion pulse role through `resolveMotion`.
 
 ## Files
 

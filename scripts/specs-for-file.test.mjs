@@ -77,6 +77,10 @@ function popoverFixture() {
   write(root, 'packages/core/src/Popover/Popover.test.tsx');
   write(
     root,
+    'packages/core/src/Popover/__tests__/Popover.a11y.chromium.spec.ts',
+  );
+  write(
+    root,
     'packages/core/src/Popover/Popover.doc.mjs',
     "export const docs = {name: 'Popover', usage: {anatomy: [{name: 'Table'}]}, components: [{name: 'PopoverTrigger', description: 'Opens it.'}, {name: 'Item'}]};\n",
   );
@@ -488,7 +492,8 @@ describe('resolveSpecsForFile', () => {
       'packages/core/src/Chat/ChatComposerDrawer.test.tsx',
     );
     expect(ids(own.records)).toEqual(['component:ChatComposerDrawer']);
-    expect(own.triggers).toEqual(['motion']);
+    // A test file adds testing to its component's triggers.
+    expect(own.triggers).toEqual(['motion', 'testing']);
     expect(
       ids(
         resolveSpecsForFile(
@@ -758,6 +763,25 @@ describe('resolveSpecsForFile', () => {
       project(collectGlobalReviewMatches(records, local.triggers, null)),
     );
     expect(local.globalClaims.map(claim => claim.claimId)).toEqual(['FR1']);
+
+    // A test file adds the testing trigger to its component's triggers; a
+    // source file of the same component does not.
+    for (const testFile of [
+      'packages/core/src/Popover/Popover.test.tsx',
+      'packages/core/src/Popover/__tests__/Popover.a11y.chromium.spec.ts',
+    ]) {
+      const test = resolveSpecsForFile(index, testFile);
+      expect(test.triggers, testFile).toEqual([
+        'behavior',
+        'layering',
+        'testing',
+      ]);
+      expect(test.triggerSource, testFile).toContain('testing for a test file');
+      expect(
+        test.globalClaims.map(claim => claim.claimId),
+        testFile,
+      ).toEqual(['FR1', 'FR2']);
+    }
 
     const requested = resolveSpecsForFile(index, 'scripts/layer-check.mjs', {
       triggers: ['testing'],

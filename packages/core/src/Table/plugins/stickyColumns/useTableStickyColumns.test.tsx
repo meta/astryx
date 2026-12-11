@@ -13,14 +13,29 @@
  * jsdom-visible, plugin-owned signal that a column is pinned and at what offset.
  */
 
+import {createRef} from 'react';
 import {afterEach, describe, it, expect, vi} from 'vitest';
 import {render, screen} from '@testing-library/react';
 import {Table} from '../../Table';
 import {useTableStickyColumns} from './useTableStickyColumns';
 import {useTableColumnResize} from '../columnResize/useTableColumnResize';
 import {useTableRowIndex} from '../rowIndex/useTableRowIndex';
-import {pixel, proportional} from '../../columnUtils';
-import type {TableColumn} from '../../types';
+import {pixel, proportional, resolveColumnFloorWidths} from '../../columnUtils';
+import type {
+  ScrollWrapperRenderProps,
+  TableColumn,
+  TablePlugin,
+  TableRenderContext,
+} from '../../types';
+import type * as ColumnUtils from '../../columnUtils';
+
+vi.mock('../../columnUtils', async importOriginal => {
+  const actual = await importOriginal<typeof ColumnUtils>();
+  return {
+    ...actual,
+    resolveColumnFloorWidths: vi.fn(actual.resolveColumnFloorWidths),
+  };
+});
 
 // =============================================================================
 // Test Data
@@ -55,6 +70,34 @@ function getHeader(name: string): HTMLElement {
 // =============================================================================
 
 describe('useTableStickyColumns', () => {
+  it('resolves the column widths for the pinned offsets once per render, not once per cell', () => {
+    function Harness({rows}: {rows: Row[]}) {
+      const sticky = useTableStickyColumns<Row>({startKeys: ['name']});
+      return (
+        <Table
+          data={rows}
+          columns={columns}
+          idKey="id"
+          plugins={{stickyColumns: sticky}}
+        />
+      );
+    }
+    const many = Array.from({length: 20}, (_, index) => ({
+      ...data[index % 2],
+      id: String(index + 1),
+    }));
+    const resolve = vi.mocked(resolveColumnFloorWidths);
+    resolve.mockClear();
+    const {unmount} = render(<Harness rows={data} />);
+    const forTwoRows = resolve.mock.calls.length;
+    unmount();
+    resolve.mockClear();
+    render(<Harness rows={many} />);
+    // Twenty rows resolve the widths as often as two rows do.
+    expect(resolve.mock.calls.length).toBe(forTwoRows);
+    expect(getHeader('Name').style.insetInlineStart).toBe('0px');
+  });
+
   it('pins a start column at inset-inline-start: 0', () => {
     function Harness() {
       const sticky = useTableStickyColumns<Row>({startKeys: ['name']});
@@ -201,6 +244,30 @@ describe('useTableStickyColumns', () => {
     const firstBodyCell = screen.getByText('Alice').closest('td');
     expect(firstBodyCell).not.toBeNull();
     expect(firstBodyCell!.style.insetInlineStart).toBe('0px');
+  });
+
+  it('leaves the scroll wrapper untouched in children mode', () => {
+    let plugin: TablePlugin<Row> | undefined;
+    function Capture() {
+      plugin = useTableStickyColumns<Row>({
+        startKeys: ['name'],
+        endKeys: ['status'],
+      });
+      return null;
+    }
+    render(<Capture />);
+    const wrapper: ScrollWrapperRenderProps = {htmlProps: {}, xstyle: []};
+    const context: TableRenderContext = {
+      mode: 'children',
+      rowModel: 'flat',
+      logicalRowCount: 0,
+      headerRowCount: 1,
+      viewport: createRef<HTMLDivElement>(),
+    };
+    expect(plugin?.transformScrollWrapper?.(wrapper, context)).toBe(wrapper);
+    expect(
+      plugin?.transformScrollWrapper?.(wrapper, {...context, mode: 'data'}),
+    ).not.toBe(wrapper);
   });
 
   it('is a no-op with an empty config — no cell gets an offset', () => {

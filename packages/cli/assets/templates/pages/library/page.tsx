@@ -12,10 +12,11 @@ import {Divider} from '@astryxdesign/core/Divider';
 import {Section} from '@astryxdesign/core/Section';
 import {Grid} from '@astryxdesign/core/Grid';
 import {HStack, VStack, StackItem} from '@astryxdesign/core/Stack';
+import {AspectRatio} from '@astryxdesign/core/AspectRatio';
 import {DropdownMenu} from '@astryxdesign/core/DropdownMenu';
 import {OverflowList} from '@astryxdesign/core/OverflowList';
 import {Center} from '@astryxdesign/core/Center';
-import {MagnifyingGlassIcon} from '@heroicons/react/24/outline';
+import {SearchIcon} from '@astryxdesign/template-icons';
 
 interface LibraryItem {
   id: string;
@@ -255,7 +256,7 @@ const ITEMS: LibraryItem[] = [
     id: '27',
     name: 'Skeleton',
     description:
-      'Placeholder shimmer for loading states matching content shapes.',
+      'Pulsing placeholder for loading states matching content shapes.',
     category: 'Data',
     type: 'Utility',
     imageUrl: '/template-assets/moody-lifestyle-horizontal-2.png',
@@ -288,12 +289,6 @@ const ITEMS: LibraryItem[] = [
   },
 ];
 
-const thumbnailWrapper: CSSProperties = {
-  position: 'relative',
-  aspectRatio: '16/9',
-  overflow: 'clip',
-  flexShrink: 0,
-};
 const thumbnailImage: CSSProperties = {
   position: 'absolute',
   inset: 0,
@@ -309,9 +304,9 @@ const thumbnailImage: CSSProperties = {
 function LibraryCard({item}: {item: LibraryItem}) {
   return (
     <Card padding={0}>
-      <div style={thumbnailWrapper}>
+      <AspectRatio ratio={16 / 9}>
         <img src={item.imageUrl} alt={item.name} style={thumbnailImage} />
-      </div>
+      </AspectRatio>
       <Section variant="transparent" padding={4}>
         <VStack gap={1}>
           <Heading level={3}>{item.name}</Heading>
@@ -406,7 +401,7 @@ export default function LibraryPage() {
                 placeholder="Search..."
                 value={search}
                 onChange={setSearch}
-                startIcon={MagnifyingGlassIcon}
+                startIcon={SearchIcon}
                 size="lg"
               />
               <HStack vAlign="center" gap={4}>

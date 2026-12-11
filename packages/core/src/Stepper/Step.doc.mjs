@@ -42,7 +42,7 @@ export const docs = {
       name: 'status',
       type: "'accent' | 'success' | 'warning' | 'error'",
       description:
-        'Semantic color for the step. Controls color only and maps to the global Astryx semantic tokens. Leave unset for the progress-derived default coloring.',
+        "Semantic status for the step, drawn with the global Astryx semantic tokens. With indicator 'auto', success, warning and error replace the number or check with a matching status glyph on every step except the current one, which keeps its ring; accent changes nothing there. With indicator 'number', a reached step fills its badge in the status color, and a custom indicator takes the status color. In every indicator mode, screen readers hear the status with the step: error reads as 'error', warning as 'warning', and success as 'completed'. Leave unset for the progress-derived default coloring.",
     },
     {
       name: 'indicator',
@@ -96,4 +96,93 @@ export const docs = {
       description: 'Used for invoices and tax',
     },
   },
+};
+
+/** @type {import('@astryxdesign/cli/authoring').ComponentTranslationDoc} */
+export const docsDense = {
+  name: 'Step',
+  displayName: 'Step',
+  description: 'individual step w/ progress bar, indicator, label',
+  propDescriptions: {
+    step: 'zero-based step index',
+    label: 'step label text',
+    description: 'supporting text below label',
+    children:
+      'content below label + description; stays mounted while a compact horizontal Stepper hides it',
+    status:
+      "semantic status: 'auto' swaps in a success/warning/error glyph on every step but the current one (accent shows nothing); 'number' fills reached badges in the status color; custom indicators take the color; every mode reads the status (error/warning/completed) to screen readers",
+    indicator: "'auto' | 'number' | 'none' | custom node",
+    isDisabled: 'disable interaction',
+    isOptional: 'append Optional affordance',
+    endContent: 'trailing content in label row',
+    density: 'per-step padding override',
+  },
+};
+
+/** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
+export const docsZh = {
+  name: 'Step',
+  subComponentOf: 'Stepper',
+  isHiddenFromOverview: true,
+  displayName: 'Step',
+  description: '步骤器中的单个步骤。渲染进度条、指示器和带可选描述的标签。',
+  props: [
+    {
+      name: 'step',
+      type: 'number',
+      description: '此步骤的从零开始的索引。',
+      required: true,
+    },
+    {
+      name: 'label',
+      type: 'string',
+      description: '步骤标签文本。',
+      required: true,
+    },
+    {
+      name: 'description',
+      type: 'string',
+      description: '标签下方的可选描述。',
+    },
+    {
+      name: 'children',
+      type: 'ReactNode',
+      description:
+        '渲染在标签和描述下方的内容。适合在垂直步骤器中放置表单字段或详细的步骤内容。在紧凑的水平步骤器中，内容保持挂载以保留本地状态，并随展开的步骤详情一起隐藏。',
+    },
+    {
+      name: 'status',
+      type: "'accent' | 'success' | 'warning' | 'error'",
+      description:
+        "步骤的语义状态，使用全局 Astryx 语义令牌绘制。indicator 为 'auto' 时，success、warning 和 error 会在除当前步骤外的每个步骤上用对应的状态图标替换数字或对勾，当前步骤保留其圆环；accent 在此模式下没有可见变化。indicator 为 'number' 时，已到达的步骤以状态颜色填充其徽标；自定义指示器使用状态颜色。在任何指示器模式下，屏幕阅读器都会随步骤读出状态：error 读作 'error'，warning 读作 'warning'，success 读作 'completed'。",
+    },
+    {
+      name: 'indicator',
+      type: "'auto' | 'number' | 'none' | ReactNode",
+      description: '指示器显示内容。',
+      default: "'auto'",
+    },
+    {
+      name: 'isDisabled',
+      type: 'boolean',
+      description: '禁用交互并使步骤指示器和标签变暗。',
+      default: 'false',
+    },
+    {
+      name: 'isOptional',
+      type: 'boolean',
+      description: '标记步骤为可选。',
+      default: 'false',
+    },
+    {
+      name: 'endContent',
+      type: 'ReactNode',
+      description: '标签行末尾的尾随内容。',
+    },
+    {
+      name: 'density',
+      type: "'compact' | 'balanced' | 'spacious'",
+      description: '步骤的内边距覆盖。',
+    },
+  ],
 };

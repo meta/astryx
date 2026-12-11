@@ -18,12 +18,21 @@ import {
   type StreamGLHandle,
   ChartGrid,
   ChartAxis,
+  useChartColors,
 } from '@astryxdesign/charts';
 import {createStreamSamples, scatterData, heatmapData} from './_data';
 
+/**
+ * WebGL marks draw on the GPU, for large or live data. This page shows a static
+ * scatter (`dotGL`), the interactive-scatter example (`dotGLInteractive`), a
+ * grid of colored cells (`heatmapGL`) and a streaming line (`streamGL`). Use
+ * them when SVG marks would draw too many elements.
+ */
 const meta: Meta<typeof Chart> = {
   title: 'Charts/Marks/WebGL',
   component: Chart,
+  tags: ['autodocs'],
+  parameters: {controls: {disable: true}},
 };
 export default meta;
 
@@ -57,56 +66,71 @@ export const Scatter: StoryObj = {
 /**
  * GPU scatter with color-picking hover (`dotGLInteractive`) — hover any point
  * for a highlight + tooltip. O(1) hit detection regardless of point count.
+ *
+ * WebGL marks need a concrete color (a hex string), not a CSS variable, so
+ * this story passes a color resolved for the current theme and mode by
+ * `useChartColors()`.
  */
 export const InteractiveScatter: StoryObj = {
   name: 'Interactive scatter — hover + tooltip',
-  render: () => (
-    <Chart
-      data={scatterData}
-      xKey="x"
-      title="WebGL scatter — interactive hover (dotGLInteractive)"
-      series={[
-        dotGLInteractive('y', {
-          color: '#6b1efd',
-          size: 6,
-          renderTooltip: (d: Record<string, unknown>) => (
-            <span>
-              x: {Math.round(d.x as number)}, y: {Math.round(d.y as number)}
-            </span>
-          ),
-        }),
-      ]}
-      grid={<ChartGrid horizontal vertical />}
-      axes={axes}
-      height={400}
-    />
-  ),
+  render: function InteractiveScatterStory() {
+    const [color] = useChartColors().categorical(1);
+    return (
+      <Chart
+        data={scatterData}
+        xKey="x"
+        title="WebGL scatter — interactive hover (dotGLInteractive)"
+        series={[
+          dotGLInteractive('y', {
+            color,
+            size: 6,
+            renderTooltip: (d: Record<string, unknown>) => (
+              <span>
+                x: {Math.round(d.x as number)}, y: {Math.round(d.y as number)}
+              </span>
+            ),
+          }),
+        ]}
+        grid={<ChartGrid horizontal vertical />}
+        axes={axes}
+        height={400}
+      />
+    );
+  },
 };
 
-/** GPU heatmap — a 2D grid of colored cells (traffic by hour x day). */
+/**
+ * GPU heatmap — a 2D grid of colored cells (traffic by hour x day). Color
+ * encodes value, so `colorRange` is the blue sequential ramp.
+ * `useChartColors().sequential.blue(5)` returns the darkest step first; the
+ * story reverses it so the lightest step takes the lowest value.
+ */
 export const Heatmap: StoryObj = {
-  render: () => (
-    <Chart
-      data={heatmapData}
-      xKey="hour"
-      title="Traffic heatmap"
-      series={[
-        heatmapGL({
-          xKey: 'hour',
-          yKey: 'day',
-          valueKey: 'traffic',
-          colorRange: ['#eff6ff', '#1e40af'],
-        }),
-      ]}
-      axes={
-        <>
-          <ChartAxis position="bottom" />
-          <ChartAxis position="left" showAxisLine />
-        </>
-      }
-      height={280}
-    />
-  ),
+  render: function HeatmapStory() {
+    const colorRange = useChartColors().sequential.blue(5).reverse();
+    return (
+      <Chart
+        data={heatmapData}
+        xKey="hour"
+        title="Traffic heatmap"
+        series={[
+          heatmapGL({
+            xKey: 'hour',
+            yKey: 'day',
+            valueKey: 'traffic',
+            colorRange,
+          }),
+        ]}
+        axes={
+          <>
+            <ChartAxis position="bottom" />
+            <ChartAxis position="left" showAxisLine />
+          </>
+        }
+        height={280}
+      />
+    );
+  },
 };
 
 const STREAM_WINDOW = 60;

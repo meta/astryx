@@ -27,6 +27,8 @@
 
 Components: <!-- the components and modules this PR changes, comma-separated -->
 
+<!-- Claim only what this change does, and check each claim you make against the case that would make it false. Do not list every path that keeps its earlier behavior: each path you list is one more claim that reviewers must verify. Where this template asks for a representative unchanged path, show one, and link a follow-up issue for the others. -->
+
 - [ ] One defect is restored.
 - [ ] Separable contradictory or unsettled tagalongs were removed or split.
 - [ ] No new public API, visual representation, default, or interaction model is hidden under the bug-fix label.

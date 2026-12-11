@@ -9,7 +9,12 @@
  * non-finite ones so a single missing value can't collapse a whole dodge group.
  */
 
-import type {SeriesDef, ResolvedPoint, ColorAccessor} from '../types';
+import type {
+  SeriesDef,
+  ResolvedPoint,
+  ColorAccessor,
+  ChartValueFormat,
+} from '../types';
 import {pointFill} from '../markColor';
 import {xPixel} from '../utils';
 
@@ -21,6 +26,12 @@ export interface DotOptions {
   opacity?: number;
   dodge?: boolean;
   label?: string;
+  /**
+   * How this series' values read in the tooltip and the hidden data table.
+   * It receives each value, empty values included, with the provider locale
+   * and calendar. A `null` or `undefined` result reads "No data".
+   */
+  formatValue?: ChartValueFormat;
 }
 
 export function dot(dataKey: string, options: DotOptions = {}): SeriesDef {
@@ -41,7 +52,8 @@ export function dot(dataKey: string, options: DotOptions = {}): SeriesDef {
     dataKeys: [dataKey],
     color: typeof color === 'string' ? color : undefined,
     label: options.label ?? dataKey,
-    layout: {},
+    formatValue: options.formatValue,
+    layout: {xOverhang: radius},
 
     resolve(ctx) {
       const {data, xKey, xScale, yScale} = ctx;

@@ -11,5 +11,5 @@ export const doc = {
   isShowcase: true,
   description:
     'A fullscreen image viewer with caption.',
-  componentsUsed: ['Lightbox'],
+  componentsUsed: ['Lightbox', 'Button'],
 };

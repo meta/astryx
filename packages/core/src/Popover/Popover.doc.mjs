@@ -154,7 +154,7 @@ export const docs = {
           name: 'presentation',
           type: "'popover' | 'bottom-sheet' | 'adaptive'",
           description:
-            "The surface that holds the content. 'popover' anchors it to the trigger, 'bottom-sheet' presents it in a modal BottomSheet labeled by label, and 'adaptive' uses the BottomSheet on a compact touch screen (a coarse pointer on a screen the theme counts as compact: narrower than its md width point or shorter than 500 px, so a phone in either orientation) and the anchored popover elsewhere. In a sheet, placement, alignment, width, role, isModal and hasAutoFocus do not apply, and xstyle, className and style style the sheet's panel; the sheet always light-dismisses (a tap outside it or a swipe down closes it, whatever hasLightDismiss says), Escape follows hasEscapeDismiss, and the fallback close stays hidden. The surface is chosen as it opens and kept until it closes.",
+            "The surface that holds the content. 'popover' anchors it to the trigger, 'bottom-sheet' presents it in a modal BottomSheet labeled by label, and 'adaptive' uses the BottomSheet on a compact touch screen (a coarse pointer on a screen the theme counts as compact: narrower than its md width point or shorter than 500 px, so a phone in either orientation) and the anchored popover elsewhere. In a sheet, placement, alignment, width, role, isModal and hasAutoFocus do not apply, and xstyle, className and style style the sheet's panel; the sheet always light-dismisses (a tap outside it or a swipe down closes it, whatever hasLightDismiss says), Escape follows hasEscapeDismiss, and the fallback close stays hidden until Tab reaches it, as on the anchored popover. The surface is chosen as it opens and kept until it closes.",
           default: "'popover'",
         },
         {
@@ -224,6 +224,11 @@ export const docs = {
       'A click-triggered overlay anchored to a button or trigger element. Use it for secondary actions, inline confirmations, or supplementary information that does not warrant a full dialog. For hover previews use HoverCard, for brief helper text use Tooltip. Under a finger (a coarse primary pointer), it is presented like a native popover: it grows out of its trigger and shrinks back into it on the theme\u2019s motion tokens; with reduced motion it cross-fades, opacity only, in 200 ms or less.',
     bestPractices: [
       {
+        guidance: false,
+        description:
+          "Don't add your own focus return or try to turn it off. When the anchored popover closes with focus inside it, focus goes back to the opener, or to the nearest control that stands in for it, never to the page; as a BottomSheet it uses the sheet's own return. To send focus somewhere specific, focus that element in onOpenChange.",
+      },
+      {
         guidance: true,
         description:
           'Keep popover content focused on a single task or piece of information.',
@@ -242,6 +247,11 @@ export const docs = {
         guidance: false,
         description:
           'Nest popovers inside other popovers; it creates confusing focus and navigation.',
+      },
+      {
+        guidance: false,
+        description:
+          'Assume an anchored popover rises above the page in a browser without the Popover API. It then stays in the page flow. Content with a higher `z-index` can cover it, and an ancestor that clips overflow can clip it.',
       },
       {
         guidance: false,
@@ -416,7 +426,7 @@ export const docsZh = {
           name: 'presentation',
           type: "'popover' | 'bottom-sheet' | 'adaptive'",
           description:
-            "承载内容的界面。'popover' 锚定在触发器上，'bottom-sheet' 以模态 BottomSheet 呈现（由 label 命名），'adaptive' 在紧凑触屏（粗指针，且屏幕按主题定义为紧凑：宽度小于其 md 断点或高度小于 500 px，即任意方向的手机）上使用 BottomSheet，在其他设备上使用锚定的弹出框。在底部面板中，placement、alignment、width、role、isModal 和 hasAutoFocus 不生效，xstyle、className 和 style 作用于面板；底部面板始终支持轻触关闭（点按面板外部或向下轻扫即可关闭，不受 hasLightDismiss 影响），Escape 遵循 hasEscapeDismiss，后备关闭按钮保持隐藏。界面在打开时选定，并保持到关闭。",
+            "承载内容的界面。'popover' 锚定在触发器上，'bottom-sheet' 以模态 BottomSheet 呈现（由 label 命名），'adaptive' 在紧凑触屏（粗指针，且屏幕按主题定义为紧凑：宽度小于其 md 断点或高度小于 500 px，即任意方向的手机）上使用 BottomSheet，在其他设备上使用锚定的弹出框。在底部面板中，placement、alignment、width、role、isModal 和 hasAutoFocus 不生效，xstyle、className 和 style 作用于面板；底部面板始终支持轻触关闭（点按面板外部或向下轻扫即可关闭，不受 hasLightDismiss 影响），Escape 遵循 hasEscapeDismiss，后备关闭按钮保持隐藏，直到 Tab 移到它上面，与锚定弹出框相同。界面在打开时选定，并保持到关闭。",
           default: "'popover'",
         },
       ],
@@ -442,6 +452,11 @@ export const docsZh = {
       'A click-triggered overlay anchored to a button or trigger element. Use it for secondary actions, inline confirmations, or supplementary information that does not warrant a full dialog. For hover previews use HoverCard, for brief helper text use Tooltip. Under a finger (a coarse primary pointer), it is presented like a native popover: it grows out of its trigger and shrinks back into it on the theme\u2019s motion tokens; with reduced motion it cross-fades, opacity only, in 200 ms or less.',
     bestPractices: [
       {
+        guidance: false,
+        description:
+          '不要自行实现或关闭焦点返回。锚定的弹出框在焦点位于其内部时关闭，焦点会回到打开它的元素，或回到最近的替代控件，绝不会落到页面上；以底部面板呈现时使用面板自身的焦点返回。若要把焦点移到特定位置，请在 onOpenChange 中聚焦该元素。',
+      },
+      {
         guidance: true,
         description:
           'Keep popover content focused on a single task or piece of information.',
@@ -460,6 +475,11 @@ export const docsZh = {
         guidance: false,
         description:
           'Nest popovers inside other popovers; it creates confusing focus and navigation.',
+      },
+      {
+        guidance: false,
+        description:
+          'Assume an anchored popover rises above the page in a browser without the Popover API. It then stays in the page flow. Content with a higher `z-index` can cover it, and an ancestor that clips overflow can clip it.',
       },
       {
         guidance: false,
@@ -537,6 +557,11 @@ export const docsDense = {
       {
         guidance: false,
         description:
+          'Assume an anchored popover rises above page without Popover API. It stays in page flow: a higher `z-index` can cover it; an overflow-clipping ancestor can clip it.',
+      },
+      {
+        guidance: false,
+        description:
           "Assume input complexity alone determines the presentation; evaluate the task's focus, space, and interaction requirements.",
       },
       {
@@ -609,6 +634,9 @@ export const docsDense = {
           'Escape dismisses; full effect only with hasLightDismiss=false.',
         presentation:
           "Surface: 'popover' (anchored), 'bottom-sheet' (modal BottomSheet), or 'adaptive' (BottomSheet on a coarse pointer on a compact screen, popover elsewhere); chosen on open, kept until close.",
+        padding: 'surface padding, spacing scale (0-10), like Card/Stack padding; 0 for a flush surface whose content owns its edges; a theme padding on the target replaces it',
+        role: 'ARIA role of the wrapper; dialog for dialog-style popovers, none when content has its own role (menu, listbox)',
+        isModal: 'sets aria-modal on a dialog-style popover; only with role dialog',
       },
     },
   ],

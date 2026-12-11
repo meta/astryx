@@ -82,7 +82,7 @@ export const docs = {
         name: 'View body',
         required: true,
         description:
-          'Whatever the view renders: a month grid, a day/week time grid with an hour gutter and an all-day row, or a list grouped under day headings. Grid views expose ARIA grid, columnheader, and gridcell roles and are marked aria-readonly. The day/week time grid scrolls inside one keyboard-reachable region named after the range; its day header, all-day row, and hour gutter stay pinned while the columns scroll. The all-day row also holds timed events that last 24 hours or more, as one span across their days.',
+          'Whatever the view renders: a month grid, a day/week time grid with an hour gutter and an all-day row, or a list grouped under day headings. The month view is an ARIA table named after the month, with a Week row-header column and day cells named by their full date. The day/week time grid exposes an ARIA grid with columnheader, rowheader, and gridcell roles, marked aria-readonly. The day/week time grid scrolls inside one keyboard-reachable region named after the range; its day header, all-day row, and hour gutter stay pinned while the columns scroll. The all-day row also holds timed events that last 24 hours or more, as one span across their days.',
       },
       {
         name: 'Event',
@@ -161,6 +161,90 @@ export const docs = {
       description:
         'Heading level for sub-headings inside the schedule (the weekday and day column headers in the grid views, and the day headings in the list view), so the schedule nests correctly under the surrounding page outline. The header range title is always a level-2 heading.',
       default: '3',
+    },
+  ],
+
+  components: [
+    {
+      name: 'useSchedulePaginationPlugin',
+      displayName: 'useSchedulePaginationPlugin',
+      description:
+        "Returns the plugin that adds Schedule's previous, Today, and next buttons to the header. It is the plugin in defaultSchedulePlugins; include it when you pass your own plugins array.",
+      params: [
+        {
+          name: 'options.position',
+          type: "'start' | 'end'",
+          description:
+            'Header side for the buttons, placed before the existing start content or after the existing end content.',
+          default: "'start'",
+        },
+      ],
+      returns: [
+        {
+          name: 'plugin',
+          type: 'SchedulePlugin',
+          description: 'Pass it in the plugins array.',
+        },
+      ],
+      relatedComponents: ['Schedule'],
+    },
+    {
+      name: 'useScheduleViewSelectorPlugin',
+      displayName: 'useScheduleViewSelectorPlugin',
+      description:
+        'Returns a plugin that adds a view menu to the header. The menu button shows the label of the option whose view is the current view, and choosing an option calls onChangeView with its view; update the Schedule view prop there.',
+      params: [
+        {
+          name: 'options',
+          type: 'ReadonlyArray<{view: View; label: string}>',
+          description:
+            'The menu entries: each view object, such as one from createScheduleWeeklyView, with its label. Keep the array and the view objects stable across renders.',
+          required: true,
+        },
+        {
+          name: 'pluginOptions.onChangeView',
+          type: '(view: View) => void',
+          description:
+            'Called with the chosen view. Without it, the menu button is disabled.',
+        },
+        {
+          name: 'pluginOptions.position',
+          type: "'start' | 'end'",
+          description: 'Header side for the menu.',
+          default: "'end'",
+        },
+      ],
+      returns: [
+        {
+          name: 'plugin',
+          type: 'SchedulePlugin',
+          description: 'Pass it in the plugins array.',
+        },
+      ],
+      relatedComponents: ['Schedule'],
+    },
+    {
+      name: 'createEventFromISO',
+      displayName: 'createEventFromISO',
+      description:
+        'Builds a CalendarEvent from ISO 8601 strings. When start and end are both dates (YYYY-MM-DD), the event is an all-day event on plain dates; otherwise both are parsed as instants.',
+      params: [
+        {
+          name: 'event',
+          type: '{id: string; title: string; category?: string; start: string; end: string}',
+          description:
+            'The event id, title, optional category key, and ISO start and end.',
+          required: true,
+        },
+      ],
+      returns: [
+        {
+          name: 'event',
+          type: 'CalendarEvent',
+          description: 'A CalendarDayEvent or a CalendarInstantEvent.',
+        },
+      ],
+      relatedComponents: ['Schedule'],
     },
   ],
 };

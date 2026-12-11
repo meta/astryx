@@ -9,5 +9,5 @@ export const doc = {
   description: 'Compares break-word and break-all word break modes on a long unbreakable string.',
   isReady: true,
   aspectRatio: 16 / 9,
-  componentsUsed: ['Text'],
+  componentsUsed: ['Text', 'Card', 'Stack'],
 };

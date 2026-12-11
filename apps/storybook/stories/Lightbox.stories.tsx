@@ -449,6 +449,31 @@ export const GalleryWithClippedBlockCaptionFixture: Story = {
 };
 
 /**
+ * The long caption ending in an inline-block that clips its overflow, such as
+ * a chip whose text ends in an ellipsis. Its baseline is its bottom margin
+ * edge, so its line is taller than the caption's other lines.
+ */
+export const GalleryWithClippedInlineBlockCaptionFixture: Story = {
+  tags: ['!autodocs', 'no-visual'],
+  args: longCaptionArgs(
+    <>
+      {LONG_CAPTION_HEAD}{' '}
+      <span
+        style={{
+          display: 'inline-block',
+          maxInlineSize: 48,
+          overflow: 'hidden',
+          whiteSpace: 'nowrap',
+          textOverflow: 'ellipsis',
+        }}>
+        home again.
+      </span>
+    </>,
+  ),
+  render: GalleryWithCaptions.render,
+};
+
+/**
  * A gallery whose long caption is a paragraph element, as a caller may pass
  * one, for the caption's line measures with a block inside its text.
  */

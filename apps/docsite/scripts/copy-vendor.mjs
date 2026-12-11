@@ -8,11 +8,20 @@
  *   - monaco-editor/min/vs        -> public/monaco/vs   (Monaco AMD loader + workers)
  *   - typescript/lib/typescript.js -> public/vendor/typescript.js (in-browser TSX transpile + AST)
  *
- * Idempotent: skips files that already exist. Run as part of `generate`.
+ * Idempotent: skips a copy that is already current. Run as part of `generate`.
  */
 
 import {createRequire} from 'node:module';
-import {cpSync, copyFileSync, existsSync, mkdirSync, statSync} from 'node:fs';
+import {
+  cpSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import {join, dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -30,23 +39,56 @@ function tryResolve(spec) {
   try {
     return require.resolve(spec);
   } catch {
-    console.warn(`vendor: '${spec}' not installed — skipping (run a full install to enable it)`);
+    console.warn(
+      `vendor: '${spec}' not installed — skipping (run a full install to enable it)`,
+    );
     return null;
   }
 }
 
+/**
+ * A package's folder, found on the node_modules search path rather than through
+ * its exports map: monaco-editor 0.56 and later export neither `package.json`
+ * nor `min/`, so `require.resolve` cannot reach them. Returns null, with a
+ * warning, when the package isn't installed.
+ */
+function packageDir(name) {
+  for (const base of require.resolve.paths(name) ?? []) {
+    const dir = join(base, name);
+    if (existsSync(join(dir, 'package.json'))) return dir;
+  }
+  console.warn(
+    `vendor: '${name}' not installed — skipping (run a full install to enable it)`,
+  );
+  return null;
+}
+
 // --- Monaco editor (min/vs) ---
-const monacoPkg = tryResolve('monaco-editor/package.json');
+// The copy records the installed version, so an upgrade replaces an older copy
+// (and the DOMPurify it bundles) instead of keeping it.
+const monacoDir = packageDir('monaco-editor');
 const monacoDest = join(publicDir, 'monaco', 'vs');
-if (!monacoPkg) {
+const monacoStamp = join(publicDir, 'monaco', 'VERSION');
+if (!monacoDir) {
   // skipped — warned above
-} else if (existsSync(join(monacoDest, 'loader.js'))) {
-  console.log('monaco: already present at public/monaco/vs — skipping');
 } else {
-  const monacoVs = join(dirname(monacoPkg), 'min', 'vs');
-  mkdirSync(dirname(monacoDest), {recursive: true});
-  cpSync(monacoVs, monacoDest, {recursive: true});
-  console.log('monaco: copied min/vs -> public/monaco/vs');
+  const version = JSON.parse(
+    readFileSync(join(monacoDir, 'package.json'), 'utf8'),
+  ).version;
+  const copied = existsSync(monacoStamp)
+    ? readFileSync(monacoStamp, 'utf8').trim()
+    : null;
+  if (copied === version && existsSync(join(monacoDest, 'loader.js'))) {
+    console.log(
+      `monaco: ${version} already present at public/monaco/vs — skipping`,
+    );
+  } else {
+    rmSync(monacoDest, {recursive: true, force: true});
+    mkdirSync(dirname(monacoDest), {recursive: true});
+    cpSync(join(monacoDir, 'min', 'vs'), monacoDest, {recursive: true});
+    writeFileSync(monacoStamp, `${version}\n`);
+    console.log(`monaco: copied ${version} min/vs -> public/monaco/vs`);
+  }
 }
 
 // --- TypeScript (browser UMD) ---
@@ -54,7 +96,10 @@ const tsLib = tryResolve('typescript/lib/typescript.js');
 const tsDest = join(publicDir, 'vendor', 'typescript.js');
 if (!tsLib) {
   // skipped — warned above
-} else if (existsSync(tsDest) && statSync(tsDest).size === statSync(tsLib).size) {
+} else if (
+  existsSync(tsDest) &&
+  statSync(tsDest).size === statSync(tsLib).size
+) {
   console.log(
     'typescript: already present at public/vendor/typescript.js — skipping',
   );

@@ -282,12 +282,21 @@ describe('onPointerDown', () => {
     expect(cancelPress).toHaveBeenCalledWith(screen.getByTestId('container'));
   });
 
-  it('leaves a mouse or pen press to its own paint on a container that owns no control’s box', () => {
+  it('turns off the container’s press paint for a mouse or pen press that starts on a nested control, until the press ends', () => {
     render(<Harness />);
     const nested = screen.getByRole('button', {name: 'Nested'});
-    fireEvent.pointerDown(nested, {pointerType: 'mouse'});
-    fireEvent.pointerDown(nested, {pointerType: 'pen'});
-    expect(cancelPress).not.toHaveBeenCalled();
+    const container = screen.getByTestId('container');
+    for (const pointerType of ['mouse', 'pen']) {
+      fireEvent.pointerDown(nested, {pointerType, button: 0});
+      expect(container.style.getPropertyValue('--_nested-press-paint')).toBe(
+        'var(--_nested-press-rest)',
+      );
+      expect(cancelPress).toHaveBeenCalledWith(container);
+      fireEvent.pointerUp(nested, {pointerType, button: 0});
+      expect(container.style.getPropertyValue('--_nested-press-paint')).toBe(
+        '',
+      );
+    }
   });
 
   it('cancels a mouse or pen press on a nested control of a container that owns a control’s box, and leaves one on the surface alone', () => {
@@ -311,5 +320,58 @@ describe('onPointerDown', () => {
       pointerType: 'touch',
     });
     expect(cancelPress).not.toHaveBeenCalled();
+  });
+});
+
+describe("a press on a form control's label", () => {
+  function LabelHarness({onClick}: {onClick: () => void}) {
+    const containerRef = useRef<HTMLDivElement>(null);
+    const {onClick: handleClick, onPointerDown} = useClickableContainer({
+      containerRef,
+      onClick,
+    });
+    return (
+      <div
+        data-testid="container"
+        ref={containerRef}
+        onClick={handleClick}
+        onPointerDown={onPointerDown}>
+        <span>Surface</span>
+        <label>
+          <input type="checkbox" /> Remember me
+        </label>
+        <label htmlFor="outside-field">Points elsewhere</label>
+        <label>No control</label>
+      </div>
+    );
+  }
+
+  it('belongs to the control the label names, so the container does not run', () => {
+    const onClick = vi.fn();
+    render(
+      <>
+        <LabelHarness onClick={onClick} />
+        <input id="outside-field" />
+      </>,
+    );
+    fireEvent.click(screen.getByText('Remember me'));
+    fireEvent.click(screen.getByText('Points elsewhere'));
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('runs the container for a label that names no control', () => {
+    const onClick = vi.fn();
+    render(<LabelHarness onClick={onClick} />);
+    fireEvent.click(screen.getByText('No control'));
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no touch press on the container', () => {
+    render(<LabelHarness onClick={() => {}} />);
+    fireEvent.pointerDown(screen.getByText('Remember me'), {
+      pointerType: 'touch',
+    });
+    expect(cancelPress).toHaveBeenCalledWith(screen.getByTestId('container'));
+    cancelPress.mockClear();
   });
 });

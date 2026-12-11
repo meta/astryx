@@ -185,7 +185,7 @@ function ThemeExplorerFallback() {
               gap={3}
               hasButtons={false}
               hasSnap
-              aria-label="Themes loading"
+              label="Themes loading"
               xstyle={[mobileCarouselStyle, styles.loadingMobileCarousel]}>
               {Array.from({length: 4}, (_, index) => (
                 <ThemeExplorerMobileCarouselItem key={index}>

@@ -151,7 +151,7 @@ const groups = [
           ],
           [
             '--color-icon-<status>',
-            'Status icons and marks on the page or a card, such as a StatusDot. Defaults to the text colour.',
+            'Status icons and marks on the page or a card, such as a `StatusDot`. Defaults to the text colour.',
             '—',
           ],
           [
@@ -161,7 +161,7 @@ const groups = [
           ],
           [
             '--color-<status>',
-            'Strong status fill, such as a Badge.',
+            'Strong status fill, such as a `Badge`.',
             '--color-on-<status>',
           ],
           [
@@ -171,7 +171,7 @@ const groups = [
           ],
           [
             '--color-<status>-muted',
-            'Pale status fill, such as a Banner.',
+            'Pale status fill, such as a `Banner`.',
             '--color-on-<status>-muted',
           ],
           [
@@ -201,7 +201,7 @@ const groups = [
     file: SYNTAX_TOKENS_SRC,
     title: 'Syntax Tokens',
     description:
-      'Code highlighting colors used by CodeBlock. Each defaults to a palette token, so syntax colors follow the theme; defineTheme({syntax}) sets a syntax theme instead.',
+      'Code highlighting colors used by `CodeBlock`. Each defaults to a palette token, so syntax colors follow the theme; defineTheme({syntax}) sets a syntax theme instead.',
     headers: VALUE_HEADERS,
     formatRow: (name, value) => [name, value],
   },
@@ -269,7 +269,7 @@ const groups = [
     exportName: 'durationDefaults',
     title: 'Duration Tokens',
     description:
-      "Motion duration primitives. Three bands: fast (micro-interactions), medium (entrance/exit), slow (continuous). Min/max variants derive from base × ratio. Of a theme's two `motion` knobs, `tempo` (0.75–1.5) scales every duration here; `character` leaves durations alone. A duration scale beats `tempo` for the bands it sets, and explicit `tokens` beat both. `tempo` leaves these unscaled: finger tracking, momentum, the rubber band, the on-screen keyboard, the press's onset delay, cancel distance and tap flash, hover-intent delays, gesture thresholds, Spinner's and Skeleton's loops, and the 200 ms Reduce Motion cap.",
+      "Motion duration primitives. Three bands: fast (micro-interactions), medium (entrance/exit), slow (continuous). Min/max variants derive from base × ratio. Of a theme's two `motion` knobs, `tempo` (0.75–1.5) scales every duration here; `character` leaves durations alone. A duration scale beats `tempo` for the bands it sets, and explicit `tokens` beat both. `tempo` leaves these unscaled: finger tracking, momentum, the rubber band, the on-screen keyboard, the press's onset delay, cancel distance and tap flash, hover-intent delays, gesture thresholds, `Spinner`'s and `Skeleton`'s loops, and the 200 ms Reduce Motion cap.",
     headers: VALUE_HEADERS,
     formatRow: (name, value) => [name, value],
   },
@@ -417,6 +417,7 @@ function listed(names) {
 const FAMILIES = {
   status: familyOf(/^--color-on-([a-z]+)-muted$/),
   color: familyOf(/^--color-data-categorical-([a-z]+)$/),
+  ramp: familyOf(/^--color-data-([a-z]+)-5$/),
 };
 
 const CORE_TOKEN_LINES = [
@@ -432,7 +433,10 @@ const CORE_TOKEN_LINES = [
     'Surfaces',
     '--color-background-body, --color-background-surface, --color-background-card, --color-background-muted',
   ],
-  ['Borders', '--color-border, --color-border-emphasized, --border-width'],
+  [
+    'Borders',
+    '--color-border, --color-border-emphasized, --color-border-control (the edge of fields and checkbox and radio boxes), --border-width',
+  ],
   [
     'Accent and status fills',
     `--color-accent with --color-on-accent; --color-<status> with --color-on-<status>, where <status> is ${listed(FAMILIES.status)}`,
@@ -452,7 +456,11 @@ const CORE_TOKEN_LINES = [
   ],
   [
     'Charts',
-    `--color-data-categorical-<color> for each series, where <color> is ${listed(FAMILIES.color)}, from dataVars in @astryxdesign/core/theme/dataTokens.stylex`,
+    `--color-data-categorical-<color> for each series, where <color> is ${listed(FAMILIES.color)}, from dataVars in @astryxdesign/core/theme/dataTokens.stylex; --color-data-neutral for labels and reference lines`,
+  ],
+  [
+    'Ordered scales and heatmaps',
+    `--color-data-<ramp>-1 (lightest) to --color-data-<ramp>-5 (darkest), where <ramp> is ${listed(FAMILIES.ramp)}`,
   ],
 ];
 

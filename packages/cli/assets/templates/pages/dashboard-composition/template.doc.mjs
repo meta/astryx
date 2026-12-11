@@ -6,7 +6,7 @@ export const doc = {
   name: 'Portfolio Dashboard',
   displayName: 'Portfolio Dashboard',
   description:
-    'Analytics for a value-over-time question: balance and change tiles above a stacked area chart of composition through time, closing on a ranked table of the largest contributors.',
+    'Analytics for a value-over-time question: balance and change tiles above a portfolio-value area chart beside a top-assets list, then market-today cards and a trending-stocks table.',
   keywords: [
     'portfolio',
     'holdings',
@@ -19,5 +19,4 @@ export const doc = {
   ],
   isReady: true,
   category: 'Dashboard - Portfolio',
-  icons: {ArrowDownIcon: 'arrowDown', ArrowUpIcon: 'arrowUp'},
 };

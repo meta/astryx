@@ -206,38 +206,23 @@ export default nextConfig;
 ## Vite Setup
 
 ```ts
-import {astryxStylex} from '@astryxdesign/build/vite';
+import {defineConfig} from 'vite';
 import react from '@vitejs/plugin-react';
+import {astryxStylex} from '@astryxdesign/build/vite';
 
 export default defineConfig({
-  plugins: [
-    ...astryxStylex({
-      stylexOptions: {
-        dev: process.env.NODE_ENV === 'development',
-        runtimeInjection: false,
-        propertyValidationMode: 'throw',
-        treeshakeCompensation: true,
-        unstable_moduleResolution: {
-          type: 'commonJS',
-          rootDir: __dirname,
-        },
-      },
-    }),
-    react(),
-  ],
-  resolve: {
-    alias: {
-      '@astryxdesign/core': path.resolve(
-        __dirname,
-        'node_modules/@astryxdesign/core/src',
-      ),
-    },
-  },
-  optimizeDeps: {
-    exclude: ['@astryxdesign/core', '@astryxdesign/theme-neutral'],
-  },
+  plugins: [...astryxStylex(), react()],
 });
 ```
+
+`astryxStylex()` sets the StyleX options, the CSS layer order
+(`reset < astryx-base < astryx-theme < product`), the `resolve.alias` for
+`@astryxdesign/core` source and `optimizeDeps.exclude`, so the config needs
+nothing else. Pass `stylexOverrides` to change a StyleX option, and `rootDir`,
+`dev`, `layers` or `stylexPrefix` for the rest.
+
+> The legacy form, `astryxStylex({stylexOptions: {...}})`, still works for
+> backward compatibility. New configs use the zero-config form above.
 
 ---
 
@@ -269,6 +254,12 @@ Wraps `@stylexjs/unplugin` and intercepts the dev CSS endpoint (`/virtual:stylex
 Unsupported declarations fail the build by default with StyleX's replacement guidance. Set `propertyValidationMode` explicitly in `stylexOverrides` (modern API) or `stylexOptions` (legacy API) only when a migration needs the upstream `warn` or `silent` behavior.
 
 A production build also checks the StyleX stylesheet for generated custom properties (`--<prefix><hash>`) that it reads but no stylesheet in the build declares, which browsers drop: a `.stylex.ts` export read in a style that is not a `defineVars`/`defineConsts` value, or one whose module never reached the build. It warns, naming the variable and the rule that reads it. Only stylesheets count as declarations, so a property the app sets at runtime (an inline style) is reported too: give it a name outside the StyleX class-name prefixes.
+
+### Relations keyed to their class
+
+Each StyleX relation that ends in a bare `*` names its rule's own class instead. `stylex.when.ancestor(':hover')` prints `.c.c:where(.marker:hover *)`; the build prints `.c.c:where(.marker:hover :where(.c))`. The rule matches the same elements, because its own compound already requires the class, and `:where()` adds no specificity. Chromium keeps one invalidation set for each pseudo-class for the whole document. A relation that ends in a bare `*` makes that set restyle the whole subtree of every element whose hover, focus or press changes. That holds for every rule that reads that state. With the class named, it restyles only the elements with the class.
+
+The prebuilt stylesheets and every source build through `@astryxdesign/build` print the keyed form, and the PostCSS and Vite integrations key the app's own rules too. One relation that ends in a bare `*` in any stylesheet on the page still restyles whole subtrees. So name the subject in CSS that these integrations do not compile.
 
 ---
 

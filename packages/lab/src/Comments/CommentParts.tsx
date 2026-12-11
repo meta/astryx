@@ -66,7 +66,7 @@ import type {
   CommentVersion,
   CommentActivityEvent,
 } from './types';
-import {LoadingMessage} from '../LoadingMessage';
+import {LoadingMessage} from '../internal/LoadingMessage';
 import {useStatusAnnouncement} from '../useStatusAnnouncement';
 
 /** The 28px avatar column every comment row, reply, and event aligns to. */
@@ -615,7 +615,7 @@ export function AuthorName({
 
 function CommentAvatar({user}: {user: CommentUser}) {
   const t = useTranslator();
-  const logo = user.avatarUrl?.trim();
+  const logo = user.src?.trim();
   if (user.kind === 'agent' && logo != null && logo !== '') {
     return (
       <Thumbnail

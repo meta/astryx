@@ -28,7 +28,7 @@ export const docs = {
       name: 'options.maxLines',
       type: 'number',
       description:
-        'Maximum number of lines before truncation. 1 detects single-line overflow (scrollWidth against offsetWidth); values above 1 detect a -webkit-line-clamp cut by measuring the real content height with a Range, bypassing the clamped scrollHeight. 0 disables detection: isTruncated stays false and fullText stays empty.',
+        'Maximum number of lines before truncation. 1 detects single-line overflow (scrollWidth against offsetWidth); values above 1 detect a -webkit-line-clamp cut by reading the line boxes of the content with a Range, bypassing the clamped scrollHeight. In an untransformed frame, a line whose vertical center lies below the clamp counts, so block padding that is even above and below an inline child (a padded link), or differs by less than a line, does not. Under a transform the content height may decide, and a turn the check cannot detect (an offset-rotate, a turn inside a closed shadow root) still uses line centres. 0 disables detection: isTruncated stays false and fullText stays empty.',
       required: true,
     },
     {
@@ -62,7 +62,7 @@ export const docs = {
   ],
   usage: {
     description:
-      "Detects whether an element's text is cut off — single-line overflow or clamped to several lines — and gives back the full text, updating when the size or the content changes. Built on a shared ResizeObserver and a shared MutationObserver, so hundreds of table cells create one observer of each kind, and a first measurement runs batched in a microtask after the commit instead of forcing a layout pass per text during mount. Use it wherever a truncated cell should show its full content only when it is actually truncated: compose a Tooltip off isTruncated and fullText instead of always rendering one. Text and Heading build their truncation tooltips on it; reach for it directly when composing truncation feedback into your own component.",
+      "Detects whether an element's text is cut off — single-line overflow or clamped to several lines — and gives back the full text, updating when the size or the content changes. Built on a shared ResizeObserver and a shared MutationObserver, so hundreds of table cells create one observer of each kind, and the first measurement waits for the first callback of the shared ResizeObserver, after the browser lays the text out, instead of forcing a layout pass per text during mount. An element the observer already watches gets no new first callback, so it is measured in a microtask after the commit instead. Use it wherever a truncated cell should show its full content only when it is actually truncated: compose a Tooltip off isTruncated and fullText instead of always rendering one. Text and Heading build their truncation tooltips on it; reach for it directly when composing truncation feedback into your own component.",
     bestPractices: [
       {
         guidance: true,
@@ -94,7 +94,7 @@ export const docs = {
 /** @type {import('@astryxdesign/cli/authoring').HookTranslationDoc} */
 export const docsDense = {
   description:
-    'Detects whether text is cut off (single-line overflow or -webkit-line-clamp) and returns the full text, updating on size and content changes. Shared Resize/Mutation observers keep hundreds of cells at one observer each; first measurement batches in a microtask after commit.',
+    'Detects whether text is cut off (single-line overflow or -webkit-line-clamp) and returns the full text, updating on size and content changes. Shared Resize/Mutation observers keep hundreds of cells at one observer each; first measurement waits for the first callback of the shared ResizeObserver, after layout; an element already observed is measured in a microtask after commit.',
   paramDescriptions: {
     options: 'config object.',
     'options.maxLines':
