@@ -346,6 +346,28 @@ describe('useInputMask', () => {
     expect(event.target.selectionStart).toBe(5);
   });
 
+  it('keeps a digit dropped before a literal digit as its own digit', () => {
+    const onChange = vi.fn();
+    const {result} = renderHook(() =>
+      useInputMask({mask: COUNTRY, value: '5', onChange}),
+    );
+
+    // Dropping '5' between the literal '1' and ')' selects the dropped text
+    // (3-4); the dropped digit is its own digit, not the literal read again.
+    const input = document.createElement('input');
+    input.value = '(+15) 5';
+    input.setSelectionRange(3, 4);
+    const event = {
+      target: input,
+      nativeEvent: {inputType: 'insertFromDrop', data: null},
+    } as unknown as ChangeEvent<HTMLInputElement>;
+    act(() => result.current.inputProps.onChange(event.target.value, event));
+
+    expect(onChange).toHaveBeenCalledWith('55', event);
+    expect(event.target.value).toBe('(+1) 55');
+    expect(event.target.selectionStart).toBe(6);
+  });
+
   it('keeps the digits and moves the caret before a separator that Backspace removes', () => {
     const onChange = vi.fn();
     const {result} = renderHook(() =>

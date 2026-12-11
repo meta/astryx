@@ -175,9 +175,9 @@ function readChangeValue(
 ): {raw: string; caretCount: number; insertedText: string} {
   // The caret marks the end of the edit. Bounding both ends by it keeps an
   // edit next to an equal character at the caret, not at the end of the run.
-  // For a plain insertion or replacement that reports its data, the edit
-  // starts data.length before the caret; bounding the prefix there keeps a
-  // typed digit that equals a replaced literal digit at the edit.
+  // For an insertion, a replacement or a composition that reports its data,
+  // the edit starts data.length before the caret; bounding the prefix there
+  // keeps a typed digit that equals a replaced literal digit at the edit.
   const delta = nextDisplay.length - previousDisplay.length;
   const insertedByData =
     data != null &&
@@ -338,7 +338,7 @@ export function applyMaskedEdit(
 ): string {
   const nextDisplay = input.value;
   const previousDisplay = formatMaskedValue(previousRaw, mask);
-  const caret = input.selectionStart;
+  const caret = input.selectionEnd;
   const {raw, caretCount, insertedText} = readChangeValue(
     nextDisplay,
     previousDisplay,
