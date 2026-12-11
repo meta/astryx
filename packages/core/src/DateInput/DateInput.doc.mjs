@@ -258,6 +258,11 @@ export const docs = {
       {
         guidance: true,
         description:
+          "Inside a native form, a rejected date stops the submission. While the field shows its error and keeps the text, a submit button, requestSubmit(), and an Enter that starts a submission do not call onSubmit; the Enter that commits typed text starts none. After the person's press on a submit button of the form, or Enter in a field, the first such field takes focus with no browser bubble, unless another control of the form is invalid or the form's onInvalid cancels the event. To submit anyway and validate in your own code, set noValidate on the form or formNoValidate on a submit button, or call form.submit(); the input's validity and validationMessage still report the rejection. The native control stops a submission only while it still holds the refused date; blur restores the committed date, which then submits.",
+      },
+      {
+        guidance: true,
+        description:
           'Provide clear labels and descriptions so users understand what date is expected.',
       },
       {
@@ -362,6 +367,11 @@ export const docsZh = {
         guidance: true,
         description:
           '基础属性（如 ref、id、data-*、aria-* 和 DOM 事件处理器）作用于日期输入框，即获得焦点并被朗读的元素。DOM 处理器在 DateInput 自身对同一事件的处理之后运行，并且仍会收到已处理的事件（包括已调用 preventDefault 的事件），因此无法取消内置行为。',
+      },
+      {
+        guidance: true,
+        description:
+          '在原生表单中，被拒绝的日期会阻止提交。字段显示错误并保留文本期间，提交按钮、requestSubmit() 以及会发起提交的 Enter 都不会调用 onSubmit；用于提交所输入文本的那次 Enter 不会发起提交。用户按下表单的提交按钮或在字段中按 Enter 后，第一个这样的字段会获得焦点，且不显示浏览器气泡，除非表单中另有无效控件，或表单的 onInvalid 取消了该事件。若要照常提交并在自己的代码中校验，请在表单上设置 noValidate、在提交按钮上设置 formNoValidate，或调用 form.submit()；输入框的 validity 和 validationMessage 仍会报告该拒绝。原生控件仅在仍保留被拒绝的日期时阻止提交；失焦会恢复已提交的日期，之后即可提交。',
       },
       {
         guidance: true,
@@ -644,6 +654,11 @@ export const docsDense = {
         guidance: true,
         description:
           "Base props such as ref, id, data-*, aria-*, and DOM event handlers go to the date input, the element that is focused and announced. A DOM handler runs after DateInput's own handler for the same event and still receives events it handled (including ones it called preventDefault on), so it cannot cancel built-in behavior.",
+      },
+      {
+        guidance: true,
+        description:
+          "In a native form a rejected date stops submit (button, requestSubmit(), an Enter that submits; the Enter that commits typed text submits nothing); after a person's press on a submit button of the form, or Enter in a field, the first rejected field takes focus, no browser bubble, unless another control is invalid or the form's onInvalid cancels. noValidate, formNoValidate, form.submit() still submit; validity/validationMessage still report it. Native control: only while it holds the refused date; blur restores the committed date.",
       },
       {
         guidance: true,
