@@ -158,6 +158,7 @@ import {
   useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
   type ComponentProps,
   type ReactNode,
@@ -217,6 +218,19 @@ const styles = stylex.create({
   // child it gives that width back to whatever the content pane demands — the
   // rail visibly narrows as you click through panels until labels ellipsize.
   sideNav: {
+    flexShrink: 0,
+  },
+  // A scroll container's automatic minimum height is 0, so the `fill` panel
+  // below would squash the tab strip into a vertically scrolling sliver. The
+  // scroll padding matches `paddingInline={3}`, so a tab scrolled into view
+  // keeps the strip's inset instead of touching the dialog's edge.
+  panelTabs: {
+    flexShrink: 0,
+    scrollPaddingInline: 'var(--spacing-3)',
+  },
+  // `Button` sets `min-width: 0` to truncate, which lets ten tabs shrink to
+  // their icons instead of the strip scrolling sideways.
+  panelTab: {
     flexShrink: 0,
   },
   // Neither `SideNav` nor `SideNavSection` sets a gap, so the only separation
@@ -2591,22 +2605,44 @@ function SettingsPanelTabs({
   activePanel: PanelId;
   onSelectPanel: (panel: PanelId) => void;
 }) {
+  const stripRef = useRef<HTMLElement>(null);
+  // The strip is wider than the dialog, so a panel picked from search can
+  // leave its tab scrolled out of sight. Only the strip scrolls:
+  // `scrollIntoView` would also move every scrolling ancestor.
+  useEffect(() => {
+    const strip = stripRef.current;
+    const tab = strip?.querySelector('[aria-current="page"]');
+    if (!strip || !tab) {
+      return;
+    }
+    const inset = parseFloat(getComputedStyle(strip).scrollPaddingLeft) || 0;
+    const stripBox = strip.getBoundingClientRect();
+    const tabBox = tab.getBoundingClientRect();
+    const pastEnd = tabBox.right - (stripBox.right - inset);
+    const pastStart = tabBox.left - (stripBox.left + inset);
+    strip.scrollBy({left: pastEnd > 0 ? pastEnd : Math.min(pastStart, 0)});
+  }, [activePanel]);
+
   return (
     <HStack
+      ref={stripRef}
       as="nav"
       aria-label="Settings sections"
       gap={1}
       wrap="nowrap"
       isScrollable
       paddingInline={3}
-      paddingBlock={2}>
+      paddingBlock={2}
+      xstyle={styles.panelTabs}>
       {PANELS.map(panel => (
         <Button
           key={panel.id}
           label={panel.label}
           icon={<Icon icon={panel.icon} size="sm" />}
           variant={panel.id === activePanel ? 'secondary' : 'ghost'}
+          aria-current={panel.id === activePanel ? 'page' : undefined}
           size="sm"
+          xstyle={styles.panelTab}
           onClick={() => onSelectPanel(panel.id)}
         />
       ))}
