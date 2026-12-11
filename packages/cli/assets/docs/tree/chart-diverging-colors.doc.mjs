@@ -16,7 +16,7 @@ export const docs = {
   },
   category: 'guide',
   description:
-    'Diverging scales built from the data color ramps: cold to warm, and positive to negative.',
+    'Diverging scales built from the data color ramps: cold to warm, and negative to positive.',
   keywords: [
     'diverging colors',
     'diverging scale',
@@ -57,27 +57,27 @@ export const docs = {
         {
           type: 'heading',
           level: 3,
-          text: 'Positive / Negative',
+          text: 'Negative / Positive',
         },
         {
           type: 'prose',
-          text: 'Shamrock shows gains, the light neutral shows no change, and red shows losses.',
+          text: 'Red shows losses, the light neutral shows no change, and shamrock shows gains.',
         },
         {
           type: 'table',
           headers: ['Token'],
           rows: [
-            ['`--color-data-shamrock-5`'],
-            ['`--color-data-shamrock-4`'],
-            ['`--color-data-shamrock-3`'],
-            ['`--color-data-shamrock-2`'],
-            ['`--color-data-shamrock-1`'],
-            ['`--color-data-gray-1`'],
-            ['`--color-data-red-1`'],
-            ['`--color-data-red-2`'],
-            ['`--color-data-red-3`'],
-            ['`--color-data-red-4`'],
             ['`--color-data-red-5`'],
+            ['`--color-data-red-4`'],
+            ['`--color-data-red-3`'],
+            ['`--color-data-red-2`'],
+            ['`--color-data-red-1`'],
+            ['`--color-data-gray-1`'],
+            ['`--color-data-shamrock-1`'],
+            ['`--color-data-shamrock-2`'],
+            ['`--color-data-shamrock-3`'],
+            ['`--color-data-shamrock-4`'],
+            ['`--color-data-shamrock-5`'],
           ],
         },
         {
