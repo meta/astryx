@@ -29,9 +29,10 @@ export function InlineCode({children}: {children: string}) {
 
   // Linked chips carry the standard prose-link treatment (proseLink.ts): an
   // accent underline at rest, matching the chip-labeled links renderLink
-  // already draws for bare component names. The anchor's color paints the
-  // underline while Code keeps its own text color, so the chip itself is
-  // unchanged. `type="inherit"` keeps the surrounding text's metrics.
+  // draws for an authored link whose label is one code span. The anchor's
+  // color paints the underline while Code keeps its own text color, so the
+  // chip itself is unchanged. `type="inherit"` keeps the surrounding text's
+  // metrics.
   return (
     <Link
       href={href}

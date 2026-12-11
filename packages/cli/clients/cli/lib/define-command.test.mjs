@@ -137,4 +137,35 @@ describe('defineCommand', () => {
     expect(out).not.toContain('Examples:');
     expect(out.endsWith(`\n\nMore: ${formatCliCommand('docs cli/commands/solo')}\n`)).toBe(true);
   });
+
+  it('refuses a word past the documented arguments', () => {
+    const program = new Command().exitOverride();
+    const cmd = defineCommand(
+      program,
+      {type: 'command', name: 'read', displayName: 'astryx read', summary: 'Read.', args: [{name: 'name', required: false}]},
+      {action: () => {}},
+    );
+    cmd.exitOverride().configureOutput({writeErr: () => {}});
+    expect(() => program.parse(['read', 'a', 'b'], {from: 'user'})).toThrow(
+      expect.objectContaining({code: 'commander.excessArguments'}),
+    );
+  });
+
+  it('keeps the words of a group for its own unknown-subcommand answer', () => {
+    const program = new Command().exitOverride();
+    /** @type {string[]} */
+    let words = [];
+    const group = defineCommand(
+      program,
+      {type: 'command', name: 'grp', displayName: 'astryx grp', summary: 'Group.'},
+      {action: (_options, invoked) => void (words = invoked.args)},
+    );
+    defineCommand(
+      group,
+      {type: 'command', name: 'grp leaf', displayName: 'astryx grp leaf', summary: 'Leaf.'},
+      {action: () => {}},
+    );
+    program.parse(['grp', 'bogus'], {from: 'user'});
+    expect(words).toEqual(['bogus']);
+  });
 });

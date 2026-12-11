@@ -123,7 +123,7 @@ describe('changelog page URLs', () => {
 
 describe('changelogPage', () => {
   it('holds only the newest releases on the first page', () => {
-    const page = changelogPage(entries, [], 'core', 1);
+    const page = changelogPage(entries, 'core', 1);
     expect(page?.package.name).toBe('@astryxdesign/core');
     expect(page?.markdown).toContain('core change 11');
     expect(page?.markdown).toContain('core change 7');
@@ -134,10 +134,8 @@ describe('changelogPage', () => {
   });
 
   it('continues on the next page where the page before stopped', () => {
-    expect(changelogPage(entries, [], 'core', 2)?.markdown).toMatch(
-      /^# 0\.0\.6\n/,
-    );
-    expect(changelogPage(entries, [], 'core', 3)?.markdown).toBe(
+    expect(changelogPage(entries, 'core', 2)?.markdown).toMatch(/^# 0\.0\.6\n/);
+    expect(changelogPage(entries, 'core', 3)?.markdown).toBe(
       '# 0.0.1\n\n- core change 1',
     );
   });
@@ -145,7 +143,7 @@ describe('changelogPage', () => {
   it('shows every release exactly once across the pages', () => {
     const shown = [1, 2, 3].flatMap(
       page =>
-        changelogPage(entries, [], 'core', page)?.markdown.match(
+        changelogPage(entries, 'core', page)?.markdown.match(
           /^# 0\.0\.\d+$/gm,
         ) ?? [],
     );
@@ -155,14 +153,14 @@ describe('changelogPage', () => {
   });
 
   it('has no page for an unknown package, a theme package, or a page out of range', () => {
-    expect(changelogPage(entries, [], 'nope', 1)).toBeNull();
-    expect(changelogPage(entries, [], 'theme-neutral', 1)).toBeNull();
-    expect(changelogPage(entries, [], 'core', 0)).toBeNull();
-    expect(changelogPage(entries, [], 'core', 4)).toBeNull();
-    expect(changelogPage(entries, [], 'core', 1.5)).toBeNull();
+    expect(changelogPage(entries, 'nope', 1)).toBeNull();
+    expect(changelogPage(entries, 'theme-neutral', 1)).toBeNull();
+    expect(changelogPage(entries, 'core', 0)).toBeNull();
+    expect(changelogPage(entries, 'core', 4)).toBeNull();
+    expect(changelogPage(entries, 'core', 1.5)).toBeNull();
   });
 
-  it('notes a release that has no changes, and links pull requests and components', () => {
+  it('notes a release that has no changes', () => {
     const page = changelogPage(
       [
         {
@@ -171,12 +169,9 @@ describe('changelogPage', () => {
             '# core\n\n# 0.1.9\n\n---\n\n# 0.1.8\n\n- Button: fixed (#123)\n',
         },
       ],
-      ['Button'],
       'core',
       1,
     );
     expect(page?.markdown).toContain('_No changes in this release._');
-    expect(page?.markdown).toContain('/pull/123');
-    expect(page?.markdown).toContain('/components/Button');
   });
 });

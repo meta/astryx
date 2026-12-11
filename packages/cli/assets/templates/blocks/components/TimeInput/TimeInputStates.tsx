@@ -3,39 +3,48 @@
 'use client';
 
 import {useState} from 'react';
-import {TimeInput} from '@astryxdesign/core/TimeInput';
+import {createISOTimeString} from '@astryxdesign/core';
+import {TimeInput, type ISOTimeString} from '@astryxdesign/core/TimeInput';
 import {Stack} from '@astryxdesign/core/Layout';
 
 export default function TimeInputStates() {
-  const [disabledVal, setDisabledVal] = useState('10:00');
-  const [errorVal, setErrorVal] = useState('22:00');
-  const [warningVal, setWarningVal] = useState('07:00');
-  const [successVal, setSuccessVal] = useState('10:00');
+  const [disabledVal, setDisabledVal] = useState<ISOTimeString | undefined>(
+    createISOTimeString('10:00') ?? undefined,
+  );
+  const [errorVal, setErrorVal] = useState<ISOTimeString | undefined>(
+    createISOTimeString('22:00') ?? undefined,
+  );
+  const [warningVal, setWarningVal] = useState<ISOTimeString | undefined>(
+    createISOTimeString('07:00') ?? undefined,
+  );
+  const [successVal, setSuccessVal] = useState<ISOTimeString | undefined>(
+    createISOTimeString('10:00') ?? undefined,
+  );
 
   return (
     <Stack direction="vertical" gap={3}>
       <TimeInput
         label="Disabled field"
-        value={disabledVal as never}
-        onChange={setDisabledVal as never}
+        value={disabledVal}
+        onChange={setDisabledVal}
         isDisabled
       />
       <TimeInput
         label="Error message"
-        value={errorVal as never}
-        onChange={setErrorVal as never}
+        value={errorVal}
+        onChange={setErrorVal}
         status={{type: 'error', message: 'Time must be during business hours'}}
       />
       <TimeInput
         label="Warning message"
-        value={warningVal as never}
-        onChange={setWarningVal as never}
+        value={warningVal}
+        onChange={setWarningVal}
         status={{type: 'warning', message: 'Early morning — are you sure?'}}
       />
       <TimeInput
         label="Success message"
-        value={successVal as never}
-        onChange={setSuccessVal as never}
+        value={successVal}
+        onChange={setSuccessVal}
         status={{type: 'success', message: 'Time slot is available'}}
       />
     </Stack>

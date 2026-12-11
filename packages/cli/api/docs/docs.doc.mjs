@@ -60,7 +60,7 @@ export const doc = {
       name: 'section',
       type: 'string',
       description:
-        "Section to return: its key (from the topic's index), its title, or a unique part of its title (case-insensitive).",
+        "Section to return: its key (from the topic's index), its title, or part of its title (case-insensitive). Part of a title that more than one section of a topic has returns the first of them; on a namespace, the section must be in one guide below it.",
     },
     {
       name: 'options.lang',
@@ -76,7 +76,7 @@ export const doc = {
       name: 'options.dense',
       type: 'boolean',
       description:
-        'Return the token-efficient dense doc variant. It is written to be read whole, so it returns the whole doc.',
+        "Return the topic's dense variant when it has one, and the default text when it has none. A dense variant is written to be read whole, so it returns the whole doc.",
     },
     {
       name: 'options.list',
@@ -161,7 +161,7 @@ export const doc = {
     },
     {
       code: 'ERR_UNKNOWN_SECTION',
-      when: 'a section is requested but is empty, matches no section, or matches more than one; asked of a docs-tree namespace, when no guide below it or more than one has the section (suggestions name those guides); or asked of a typed doc, which has no sections',
+      when: 'a section is requested but is empty or matches no section; asked of a docs-tree namespace, when no guide below it or more than one has the section (suggestions name those guides); or asked of a typed doc, which has no sections',
     },
   ],
   examples: [

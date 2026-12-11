@@ -333,7 +333,7 @@ export interface DrawerProps extends BaseProps<HTMLDialogElement> {
 
   /**
    * Desktop width budget. A number is pixels; a string is any CSS length
-   * (`'50%'`, `'32rem'`). Below the mobile breakpoint (640px), this
+   * (`'50%'`, `'32rem'`). At or below the mobile breakpoint (640px), this
    * remains the maximum while the drawer preserves a 56px reveal of the page
    * behind — see `experimental.isFullWidthOnMobile`.
    * @default 400
@@ -348,7 +348,7 @@ export interface DrawerProps extends BaseProps<HTMLDialogElement> {
    */
   experimental?: {
     /**
-     * Cover the full viewport width on mobile (below 640px) instead of
+     * Cover the full viewport width on mobile (640px and below) instead of
      * preserving the default 56px reveal of the page behind. The reveal makes
      * the drawer read as an overlay rather than a navigation.
      * @experimental
@@ -418,7 +418,7 @@ export interface DrawerProps extends BaseProps<HTMLDialogElement> {
  * Slides in from the logical start or end edge and floats above the page
  * using the native `<dialog>` element: modal with a scrim by default, or a
  * non-modal overlay with `hasScrim={false}` that leaves the page behind
- * interactive. `width` is the desktop budget; below 640px the panel preserves
+ * interactive. `width` is the desktop budget; at 640px and below the panel preserves
  * a 56px page reveal without exceeding that budget (or fills the viewport
  * with the experimental `experimental.isFullWidthOnMobile`). Escape
  * closes the top-most open drawer; focus returns to the element that

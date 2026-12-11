@@ -10,6 +10,6 @@ export const doc = {
   aspectRatio: 1,
   isShowcase: true,
   description:
-    'A positive status dot indicator.',
+    'Status dots in all five semantic variants.',
   componentsUsed: ['StatusDot'],
 };

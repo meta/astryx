@@ -40,13 +40,13 @@ export const docs = {
       name: 'changeAction',
       type: '(value: string, e: ChangeEvent<HTMLInputElement>) => void | Promise<void>',
       description:
-        'Async action fired after onChange (if not prevented). Triggers optimistic update and shows a loading spinner while pending.',
+        'Async action fired after onChange (if not prevented). Triggers an optimistic update; while it is pending, the input shows a loading spinner only if the shown value differs from value, so not when onChange stores the value.',
     },
     {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
-      description: 'Size variant of the input.',
-      default: "'md'",
+      description: 'Size variant of the input. Sets the height of the control, not its width; use width for that.',
+      default: "the surrounding SizeProvider size, else 'md'",
     },
     {
       name: 'isLabelHidden',
@@ -64,14 +64,14 @@ export const docs = {
       name: 'isOptional',
       type: 'boolean',
       description:
-        'Displays an "Optional" indicator next to the label. Mutually exclusive with isRequired.',
+        'Displays an "Optional" indicator next to the label. Mutually exclusive with isRequired. Inside a FormLayout, its defaultOptionality decides which marker shows and whether unmarked fields are aria-required.',
       default: 'false',
     },
     {
       name: 'isRequired',
       type: 'boolean',
       description:
-        'Displays a "Required" indicator next to the label and sets aria-required. Mutually exclusive with isOptional.',
+        'Displays a "Required" indicator next to the label and sets aria-required. Mutually exclusive with isOptional. Inside a FormLayout, its defaultOptionality decides which marker shows and whether unmarked fields are aria-required.',
       default: 'false',
     },
     {
@@ -89,7 +89,7 @@ export const docs = {
       name: 'isDisabled',
       type: 'boolean',
       description:
-        'Disables the input, preventing interaction and dimming the element.',
+        'Disables the input: it is dimmed and not editable, and it is left out of form submission. It stays in the tab order through aria-disabled. A disabled InputGroup around it also disables it.',
       default: 'false',
     },
     {
@@ -247,7 +247,7 @@ export const docs = {
     bestPractices: [
       {guidance: true, description: 'Always provide a visible label so users know what the field is for. Only hide the label when surrounding context makes it obvious, like a search bar with a magnifying-glass icon.'},
       {guidance: true, description: 'Use validation status with a message to explain what went wrong: "Email must include @" is better than just turning the border red.'},
-      {guidance: true, description: 'Size the input to match the expected content length so users can gauge how much to type: small for zip codes, medium for names, large for URLs.'},
+      {guidance: true, description: 'Set width to match the expected content length so users can gauge how much to type: narrow for zip codes, medium for names, wide for URLs. size changes the height, not the width.'},
       {guidance: true, description: 'Add a clear button for search and filter inputs so users can quickly reset without selecting all text.'},
       {guidance: true, description: 'Tell a touch keyboard what the field holds: `type="email"`, `"tel"` or `"url"` for those values, `inputMode="numeric"` for digits that are not a number (a one-time code), `enterKeyHint` for what Return does (Search, Send, Next), and `autoComplete` so AutoFill can fill it.'},
       {guidance: false, description: "Don't use placeholder text as a replacement for a label; placeholders disappear on focus and are not reliably read by screen readers."},
@@ -301,13 +301,13 @@ export const docsZh = {
       name: 'changeAction',
       type: '(value: string, e: ChangeEvent<HTMLInputElement>) => void | Promise<void>',
       description:
-        '在 onChange 之后（如果未被阻止）触发的异步操作。触发乐观更新并在挂起时显示加载旋转器。',
+        '在 onChange 之后（如果未被阻止）触发的异步操作。触发乐观更新；挂起期间，只有显示的值与 value 不同时才显示加载旋转器，因此 onChange 保存新值时不会显示。',
     },
     {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
-      description: '输入框的尺寸变体。',
-      default: "'md'",
+      description: '输入框的尺寸变体。设置控件的高度而非宽度；宽度请使用 width。',
+      default: "外层 SizeProvider 的尺寸，否则为 'md'",
     },
     {
       name: 'isLabelHidden',
@@ -325,21 +325,21 @@ export const docsZh = {
       name: 'isOptional',
       type: 'boolean',
       description:
-        '在标签旁显示"可选"指示器。与 isRequired 互斥。',
+        '在标签旁显示"可选"指示器。与 isRequired 互斥。在 FormLayout 内，由其 defaultOptionality 决定显示哪个标记，以及未标记的字段是否设置 aria-required。',
       default: 'false',
     },
     {
       name: 'isRequired',
       type: 'boolean',
       description:
-        '在标签旁显示"必填"指示器并设置 aria-required。与 isOptional 互斥。',
+        '在标签旁显示"必填"指示器并设置 aria-required。与 isOptional 互斥。在 FormLayout 内，由其 defaultOptionality 决定显示哪个标记，以及未标记的字段是否设置 aria-required。',
       default: 'false',
     },
     {
       name: 'isDisabled',
       type: 'boolean',
       description:
-        '禁用输入框，阻止交互并使元素变暗。',
+        '禁用输入框：输入框变暗且不可编辑，并且不参与表单提交。它通过 aria-disabled 保留在 Tab 顺序中。外层被禁用的 InputGroup 也会禁用它。',
       default: 'false',
     },
     {
@@ -478,6 +478,9 @@ export const docsZh = {
       type: 'CSSProperties',
       description: '可视控件框的内联样式。',
     },
+    {name: 'onEnter', type: '() => void', description: '用户按下 Enter 键时的回调。对输入法安全：用于确认日文/中文/韩文转换的 Enter 不会触发它。'},
+    {name: 'onKeyDown', type: '(e: KeyboardEvent<HTMLInputElement>) => void', description: '输入框 keydown 事件的回调。'},
+    {name: 'width', type: 'SizeValue', description: '字段宽度（数字为像素，字符串原样使用，如 "100%"）。设置整个字段（标签、控件和状态）的宽度，使三者保持对齐。未设置宽度时字段可随所在行收缩，筛选栏不会溢出；若希望控件换到第二行，请使用 `<HStack wrap="wrap">`。'},
   ],
   theming: {
     targets: [
@@ -490,7 +493,7 @@ export const docsZh = {
     bestPractices: [
       {guidance: true, description: 'Always provide a visible label so users know what the field is for. Only hide the label when surrounding context makes it obvious, like a search bar with a magnifying-glass icon.'},
       {guidance: true, description: 'Use validation status with a message to explain what went wrong: "Email must include @" is better than just turning the border red.'},
-      {guidance: true, description: 'Size the input to match the expected content length so users can gauge how much to type: small for zip codes, medium for names, large for URLs.'},
+      {guidance: true, description: '设置与预期内容长度匹配的 width，让用户能判断需要输入多少：邮政编码用窄字段，姓名用中等宽度，URL 用宽字段。size 只改变高度，不改变宽度。'},
       {guidance: true, description: 'Add a clear button for search and filter inputs so users can quickly reset without selecting all text.'},
       {guidance: true, description: 'Tell a touch keyboard what the field holds: `type="email"`, `"tel"` or `"url"` for those values, `inputMode="numeric"` for digits that are not a number (a one-time code), `enterKeyHint` for what Return does (Search, Send, Next), and `autoComplete` so AutoFill can fill it.'},
       {guidance: false, description: "Don't use placeholder text as a replacement for a label; placeholders disappear on focus and are not reliably read by screen readers."},
@@ -519,7 +522,7 @@ export const docsDense = {
     bestPractices: [
       {guidance: true, description: 'Always provide a visible label so users know what the field is for. Only hide the label when surrounding context makes it obvious, like a search bar with a magnifying-glass icon.'},
       {guidance: true, description: 'Use validation status with a message to explain what went wrong: "Email must include @" is better than just turning the border red.'},
-      {guidance: true, description: 'Size the input to match the expected content length so users can gauge how much to type: small for zip codes, medium for names, large for URLs.'},
+      {guidance: true, description: 'Set width to the expected content length (narrow for zip codes, wide for URLs); size changes height, not width.'},
       {guidance: true, description: 'Add a clear button for search and filter inputs so users can quickly reset without selecting all text.'},
       {guidance: true, description: 'Tell a touch keyboard what the field holds: `type="email"`, `"tel"` or `"url"` for those values, `inputMode="numeric"` for digits that are not a number (a one-time code), `enterKeyHint` for what Return does (Search, Send, Next), and `autoComplete` so AutoFill can fill it.'},
       {guidance: false, description: "Don't use placeholder text as a replacement for a label; placeholders disappear on focus and are not reliably read by screen readers."},
@@ -548,13 +551,13 @@ export const docsDense = {
     label: 'Label text for input; always rendered for a11y.',
     value: 'Current input value.',
     onChange: 'Fired on input value change.',
-    changeAction: 'Async action after onChange (if not prevented). Triggers optimistic update+spinner while pending.',
-    size: 'Size variant of input.',
+    changeAction: 'Async action after onChange (if not prevented). Optimistic update; spinner while pending only if the shown value differs from value (none when onChange stores it).',
+    size: 'Control height, not width; defaults to the surrounding SizeProvider size, else md.',
     isLabelHidden: 'Visually hides label; keeps screen reader access.',
     description: 'Description text between label+input.',
-    isOptional: 'Shows "Optional" indicator. Mutually exclusive w/ isRequired.',
-    isRequired: 'Shows "Required" indicator+sets aria-required. Mutually exclusive w/ isOptional.',
-    isDisabled: 'Disables input, prevents interaction, dims element.',
+    isOptional: 'Shows "Optional" indicator. Mutually exclusive w/ isRequired. In a FormLayout, defaultOptionality decides the marker + aria-required of unmarked fields.',
+    isRequired: 'Shows "Required" indicator+sets aria-required. Mutually exclusive w/ isOptional. In a FormLayout, defaultOptionality decides the marker + aria-required of unmarked fields.',
+    isDisabled: 'Disables input: dimmed, not editable, not submitted; stays in tab order via aria-disabled; also follows a disabled InputGroup.',
     isReadOnly:
       'Read-only: value visible + still submits, but not editable. Unlike isDisabled: not dimmed.',
     disabledMessage:
@@ -569,5 +572,13 @@ export const docsDense = {
     hasAutoFocus: 'Auto-focus input on mount.',
     htmlName: 'HTML name attr for form submissions.',
     autoComplete: 'Native autocomplete attr, forwarded unchanged. Does not affect the controlled value.',
+    onEnter: 'Enter pressed; IME-safe (composition commit does not fire)',
+    onKeyDown: 'keydown callback on the input',
+    width: 'field width: number=px, string as-is (e.g. "100%"); sizes label+control+status together; unset = shrinks with its row; use <HStack wrap="wrap"> to wrap instead',
+    enterKeyHint: 'touch keyboard Return key label (native enterkeyhint); only labels the key, Enter handling stays yours',
+    inputMode: 'touch keyboard to show (native inputmode): numeric, decimal, tel, search; does not change what is accepted',
+    autoCapitalize: 'touch keyboard capitalization (native autocapitalize); unset = iOS capitalizes sentences except in a URL field; off/none never',
+    hasAutoCorrect: 'touch keyboard autocorrect (native autocorrect); unset = browser decides; off for usernames/codes',
+    hasSpellCheck: 'underline misspellings (native spellcheck); unset = browser decides',
   },
 };

@@ -10,5 +10,5 @@ export const doc = {
     'Multi-select with options grouped into labeled sections.',
   isReady: true,
   aspectRatio: 4 / 3,
-  componentsUsed: ['MultiSelector', 'Center'],
+  componentsUsed: ['MultiSelector'],
 };

@@ -402,10 +402,16 @@ describe('generateOnMediaCSS', () => {
 function mediaDeclarations(css: string, surface: 'dark' | 'light') {
   const declared: Record<string, string> = {};
   const unscoped = css.split(/\n@media /)[0];
-  for (const match of unscoped.matchAll(
-    new RegExp(`\\[data-astryx-media="${surface}"\\] \\{([^}]*)\\}`, 'g'),
-  )) {
-    for (const line of match[1].split(';')) {
+  const target = `[data-astryx-media="${surface}"]`;
+  // A rule counts when its selector list names the surface on its own, as the
+  // re-declarations both sides share do.
+  for (const match of unscoped.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+    if (
+      !match[1].split(',').some(selector => selector.trim().endsWith(target))
+    ) {
+      continue;
+    }
+    for (const line of match[2].split(';')) {
       const colon = line.indexOf(':');
       if (colon > 0) {
         declared[line.slice(0, colon).trim()] = line.slice(colon + 1).trim();
@@ -436,7 +442,9 @@ function surfaceValueWhen(
       const prelude = css.slice(start, index).trim();
       if (prelude.startsWith('@media ')) {
         queries.push(prelude.slice('@media '.length));
-      } else if (prelude.endsWith(target)) {
+      } else if (
+        prelude.split(',').some(selector => selector.trim().endsWith(target))
+      ) {
         const end = css.indexOf('}', index);
         const applies = queries.every(
           query => query === null || matches(query),
@@ -475,6 +483,40 @@ describe('generateOnMediaCSS scheme-dependent replays', () => {
     },
   });
   const css = generateOnMediaCSS(theme);
+
+  it('writes a re-declaration both sides share once, for both sides, before their own rules', () => {
+    const shared = '--color-text-secondary: light-dark(#555555, #aaaaaa);';
+    expect(css.split(shared)).toHaveLength(2);
+    const both = '[data-astryx-media="dark"], [data-astryx-media="light"] {';
+    expect(css.indexOf(both)).toBeGreaterThan(-1);
+    expect(css.indexOf(both)).toBeLessThan(css.indexOf(shared));
+    expect(css.indexOf(shared)).toBeLessThan(
+      css.indexOf('[data-astryx-media="dark"] {'),
+    );
+  });
+
+  it('keeps a scheme-dependent font size in the side rules', () => {
+    const sized = generateOnMediaCSS(
+      defineTheme({
+        name: 'media-scheme-replay-size',
+        tokens: {
+          '--color-text-secondary': ['#555555', '#aaaaaa'],
+          '--font-size-sm': 'var(--color-text-secondary)',
+          '--text-supporting-size': 'var(--color-text-secondary)',
+        },
+      }),
+    );
+    const both = '[data-astryx-media="dark"], [data-astryx-media="light"] {';
+    const start = sized.indexOf(both);
+    const shared = sized.slice(start, sized.indexOf('}', start));
+    expect(shared).toContain('--color-text-secondary');
+    expect(shared).not.toContain('--font-size-sm');
+    expect(shared).not.toContain('--text-supporting-size');
+    for (const surface of ['dark', 'light'] as const) {
+      const declared = mediaDeclarations(sized, surface);
+      expect(declared['--font-size-sm']).toBe('var(--color-text-secondary)');
+    }
+  });
 
   it('re-declares each scheme-dependent root token with its root value', () => {
     for (const surface of ['dark', 'light'] as const) {
