@@ -82,7 +82,7 @@ export const docs = {
             ],
             [
               'Two measures with different units',
-              'Two aligned charts that share the x-axis (see Combining marks)',
+              'Two aligned charts that share the x-axis (see Chart types › Combining marks)',
             ],
             ['Open, high, low, and close prices', 'Candlestick chart'],
             ['Values that arrive live', 'Streaming line chart'],
