@@ -37,7 +37,7 @@ export const docs = {
               'Tooltip background and border',
               '`--color-background-surface` and `--color-border`',
               '`--radius-container`',
-              'The tooltip reads as a card above the chart. Render the tooltip in an Astryx Card with container radius, like HoverCard. `--shadow-med`',
+              'The tooltip reads as a card above the chart. Render the tooltip in an Astryx `Card` with container radius, like `HoverCard`. `--shadow-med`',
               '`--spacing-3` padding; `--spacing-2` between rows',
               '`--color-background-surface`, `--color-border`',
             ],

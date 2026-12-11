@@ -39,10 +39,10 @@ export const docs = {
           ],
           rows: [
             [
-              'Chart in a default Card',
+              'Chart in a default `Card`',
               '`--color-background-card`',
               '`--radius-container`',
-              'Use the Card’s default background. Round the outer card, not the plot area inside it.',
+              'Use the `Card`’s default background. Round the outer card, not the plot area inside it.',
               '`--spacing-4` padding inside the chart container',
               '`--color-background-card`',
             ],

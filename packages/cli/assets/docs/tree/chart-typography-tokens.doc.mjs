@@ -34,7 +34,7 @@ export const docs = {
             ],
             [
               'Title',
-              '`--color-text-primary`. Astryx Heading; choose a style that fits the page hierarchy',
+              '`--color-text-primary`. Astryx `Heading`; choose a style that fits the page hierarchy',
               'Use primary text for the title.',
             ],
             [
