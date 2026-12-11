@@ -134,6 +134,9 @@ intentional decision. A `current` contract contains no unresolved rows.
   places the control and never inspects it.
 - **AV2 — Layout width.** In a container 640 px wide or less, a record's fields
   stack with their labels repeated, and the record actions keep their column.
+- **AV3 — Column width.** A column's `width` takes Table's `proportional()` or
+  `pixel()`. Without one, the column is proportional with a 140 px floor, so
+  an input has room for its text.
 
 ### Representative states
 

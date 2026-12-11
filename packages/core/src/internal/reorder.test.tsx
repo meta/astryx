@@ -10,7 +10,7 @@
  *   read back as the object was made with them. The entry loads no reorder
  *   code: the handle comes with the object
  * @position Testing for packages/core/src/internal/reorder.ts, the internal
- *   entry that Lab's TransferList imports
+ *   entry that Core's TransferList uses
  */
 
 import {readFileSync} from 'node:fs';
