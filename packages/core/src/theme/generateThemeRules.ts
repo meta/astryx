@@ -3348,8 +3348,7 @@ function generateThemeCSSWithContext(
       : onMediaCss;
   }
 
-  // Last: it declares the theme's scheme-dependent tokens again, so a page
-  // that lowers light-dark() and declares no scheme reads them.
+  // Last: these rules follow the media-surface overrides.
   const loweredSchemeCss = generateLoweredSchemeCSS(theme);
   if (loweredSchemeCss) {
     componentCss = `${componentCss}\n\n${loweredSchemeCss}`;

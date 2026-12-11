@@ -388,8 +388,9 @@ dark` or `dark light` with a dark reader. The theme compiler, which runtime
   These rules make `--lightningcss-light` and `--lightningcss-dark`, the
   switch names Lightning CSS reads, public custom properties of `astryx.css`.
   No rule declares `color-scheme`, and an unlowered page is unchanged. INV23
-  gap: a token a page overrides on `:root` under a theme on `html` takes the
-  theme's value on the body's children instead of the page's. A dark scheme
+  gap: under a theme on `html`, a colour the theme sets that a page
+  overrides on `:root` takes the theme's value on the body's children
+  instead of the page's. A dark scheme
   set only by `<meta name="color-scheme">` gets light values, not dark. A
   surface whose colours a theme leaves to Core, outside a runtime Theme
   wrapper, keeps transparent fills: cards and menus under a theme that sets
