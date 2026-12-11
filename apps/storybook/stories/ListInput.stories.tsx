@@ -3,8 +3,8 @@
 /**
  * @file ListInput.stories.tsx
  * @input Uses ListInput with controlled data, Astryx field controls, column width helpers, the Theme provider, React, and StyleX
- * @output Storybook examples spanning realistic use cases, validation scopes, density, responsiveness, tokenized collection motion, reordering, the disabled and loading states, row volume, and a pinned light/dark theme matrix
- * @position Lab component stories; documents the consumer-facing ListInput API
+ * @output Storybook examples spanning realistic use cases, validation scopes, density, responsiveness, add and remove motion with an animatedLayout handle, reordering, the disabled and loading states, row volume, and a pinned light/dark theme matrix
+ * @position Core component stories; documents the consumer-facing ListInput API
  */
 
 import * as stylex from '@stylexjs/stylex';

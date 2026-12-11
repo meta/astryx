@@ -288,8 +288,8 @@ one pending load per module, caches a success, and resets after a failure.
 
   Named entry: List's row tracker (`List/listLayoutTracker.ts`), which an
   `animatedLayout` handle's row motion uses, costs under 2.1 KB gzip on a page
-  whose List or ListInput has no handle; ListInput renders its records through
-  List's rows. It is an unused optional feature there, and an
+  whose List or ListInput has no handle; ListInput reports its records through
+  List's layout updates. It is an unused optional feature there, and an
   engineering owner accepts its cost over the allowance, so the shared handle
   carries no List code (`component:List` DEC-8).
 
