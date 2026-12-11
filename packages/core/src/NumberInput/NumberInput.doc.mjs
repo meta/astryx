@@ -306,7 +306,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          "Inside a native form, a rejected entry stops the submission. While the field shows its error and keeps the text, a submit button, Enter, and requestSubmit() do not call onSubmit. After the person's own press or Enter, the first such field takes focus with no browser bubble, unless another control of the form is invalid or the form's onInvalid cancels the event. To submit anyway and validate in your own code, set noValidate on the form or formNoValidate on a submit button, or call form.submit(); the input's validity and validationMessage still report the rejection.",
+          "Inside a native form, a rejected entry stops the submission. While the field shows its error and keeps the text, a submit button, Enter, and requestSubmit() do not call onSubmit. After the person's own press on a submit button of the form, or Enter in a field, the first such field takes focus with no browser bubble, unless another control of the form is invalid or the form's onInvalid cancels the event. A requestSubmit() or reportValidity() call from your own code, also in a click or key handler, keeps the browser's own bubble and focus move, and checkValidity() moves no focus. To submit anyway and validate in your own code, set noValidate on the form or formNoValidate on a submit button, or call form.submit(); the input's validity and validationMessage still report the rejection.",
       },
       {
         guidance: true,
@@ -636,7 +636,7 @@ export const docsZh = {
       {
         guidance: true,
         description:
-          '在原生表单中，被拒绝的输入会阻止提交。字段显示错误并保留文本期间，提交按钮、Enter 和 requestSubmit() 都不会调用 onSubmit。用户自己按下按钮或 Enter 后，第一个这样的字段会获得焦点，且不显示浏览器气泡，除非表单中另有无效控件，或表单的 onInvalid 取消了该事件。若要照常提交并在自己的代码中校验，请在表单上设置 noValidate、在提交按钮上设置 formNoValidate，或调用 form.submit()；输入框的 validity 和 validationMessage 仍会报告该拒绝。',
+          '在原生表单中，被拒绝的输入会阻止提交。字段显示错误并保留文本期间，提交按钮、Enter 和 requestSubmit() 都不会调用 onSubmit。用户自己按下表单的提交按钮或在字段中按 Enter 后，第一个这样的字段会获得焦点，且不显示浏览器气泡，除非表单中另有无效控件，或表单的 onInvalid 取消了该事件。由你自己的代码调用的 requestSubmit() 或 reportValidity()（在点击或按键处理函数中调用时也一样）仍由浏览器显示气泡并移动焦点，checkValidity() 不会移动焦点。若要照常提交并在自己的代码中校验，请在表单上设置 noValidate、在提交按钮上设置 formNoValidate，或调用 form.submit()；输入框的 validity 和 validationMessage 仍会报告该拒绝。',
       },
       {
         guidance: true,
@@ -715,7 +715,7 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          "In a native form a rejected entry stops submit (button, Enter, requestSubmit()); after a person's press/Enter the first rejected field takes focus, no browser bubble, unless another control is invalid or the form's onInvalid cancels. noValidate, formNoValidate, form.submit() still submit; validity/validationMessage still report it.",
+          "In a native form a rejected entry stops submit (button, Enter, requestSubmit()); after a person's press on a submit button of the form, or Enter in a field, the first rejected field takes focus, no browser bubble, unless another control is invalid or the form's onInvalid cancels. Script requestSubmit()/reportValidity(), also in a click/key handler, keep the browser's bubble + focus move; checkValidity() moves no focus. noValidate, formNoValidate, form.submit() still submit; validity/validationMessage still report it.",
       },
       {
         guidance: true,
