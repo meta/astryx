@@ -19,7 +19,12 @@ verified_by:
     scripts/check-component-import-boundaries.test.mjs,
   ]
 deciding_specs:
-  [spec:AST-116/DEC-12, component:Timestamp/DEC-1, component:BottomSheet/DEC-5]
+  [
+    spec:AST-116/DEC-12,
+    component:Timestamp/DEC-1,
+    component:BottomSheet/DEC-5,
+    component:List/DEC-8,
+  ]
 ---
 
 # Component import boundaries architecture
@@ -281,6 +286,12 @@ one pending load per module, caches a success, and resets after a failure.
   engineering owner accepts its cost, 2026-12-07 (`component:BottomSheet`
   DEC-5).
 
+  Named entry: List's row tracker (`List/listLayoutTracker.ts`), which an
+  `animatedLayout` handle's row motion uses, costs under 2.1 KB gzip on a page
+  whose List has no handle. It is an unused optional feature there, and an
+  engineering owner accepts its cost over the allowance, so the shared handle
+  carries no List code (`component:List` DEC-8).
+
 - **INV11 — Core defers no load outside INV1's list.** Outside INV1's list, a Core
   module reaches every module it uses through a static import. Core has no
   `import()`, `React.lazy`, or shared module-loader call outside that list.
@@ -526,6 +537,9 @@ this allowance. INV10 names it.
 
 Amended: `component:BottomSheet` DEC-5 accepts BottomSheet's asking before a
 close over this allowance. INV10 names it.
+
+Amended: `component:List` DEC-8 accepts List's row tracker over this
+allowance. INV10 names it.
 
 ### DEC-6 — Core loads statically; only listed tooltips and layers that are not immediately visible load on demand
 

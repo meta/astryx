@@ -4,8 +4,7 @@
 
 /**
  * @file useAnimatedLayout.ts
- * @input React (useMemo), motion/animatedLayout.ts and the List row tracker
- *   (List/listLayoutTracker.ts)
+ * @input React (useMemo), motion/animatedLayout.ts
  * @output Exports `useAnimatedLayout` and the opaque `AnimatedLayout` handle
  *   type
  * @position Public hook over the one size-change module
@@ -22,7 +21,6 @@ import {
   reportLayoutChange,
   type AnimatedLayout,
 } from '../motion/animatedLayout';
-import {listLayoutTracker} from '../List/listLayoutTracker';
 
 export type {AnimatedLayout} from '../motion/animatedLayout';
 
@@ -61,8 +59,8 @@ export function useAnimatedLayout({
 }: UseAnimatedLayoutOptions): AnimatedLayout {
   // The container is read when a change runs, so the handle stays stable
   // across renders and a later ref assignment is still seen.
-  // The handle carries the calls a List makes and the List's row tracker, so
-  // a List given no handle loads none of them.
+  // The handle carries the calls a List makes, so a List given no handle
+  // loads none of them.
   return useMemo(
     () =>
       createAnimatedLayout(() => containerRef.current, {
@@ -70,7 +68,6 @@ export function useAnimatedLayout({
         playLayoutChange,
         holdLayoutExit,
         landLayoutGlideSideways,
-        tracker: listLayoutTracker,
       }),
     [containerRef],
   );

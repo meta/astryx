@@ -39,7 +39,17 @@
  * - `default_mismatch`: the doc's `default` and the literal default the
  *   component writes in its props parameter's destructuring (`size = 'md'`)
  *   differ, quotes and whitespace aside; where both write a default and
- *   either is not a literal, it is listed under `typesNotCompared`.
+ *   either is not a literal, it is listed under `typesNotCompared`;
+ *
+ * With `callbacks` (the Astryx repository's own test sets it; no command
+ * does), a documented prop the package declares by that name, whose type the
+ * rules above leave unjudged, is held to its one call signature by
+ * callback-match.mjs, whose header says which code types it can check. A field
+ * of an object prop (`collapsible.onOpenChange`), a name only an index
+ * signature takes, a row naming several props with one type, and a prop
+ * declared outside the package are not routed to it. Its findings
+ * go to `callbackFindings`, outside `findings` and outside the report type a
+ * command returns.
  *
  * @input Component records (name, docPath, sourcePath), or prop tables, the
  *   package root, and the directories to resolve `typescript` from.
@@ -59,6 +69,7 @@ import {
   unusableTypeScriptReason,
 } from './project-typescript.mjs';
 import {keepSourceFiles} from './source-file-cache.mjs';
+import {isCallbackText, judgeCallback} from './callback-match.mjs';
 import {judgeType} from './type-match.mjs';
 import {typeTextTooOld} from './type-text.mjs';
 import {
@@ -69,6 +80,26 @@ import {compareText} from '../text/compare-text.mjs';
 
 /**
  * @typedef {'not_in_code' | 'not_in_doc' | 'required_mismatch' | 'type_mismatch' | 'default_mismatch'} PropDriftKind
+ */
+
+/**
+ * What the `callbacks` option adds to a report. No command sets the option,
+ * so no command's result carries these fields.
+ * @typedef {object} PropDriftCallbacks
+ * @property {PropDriftCallbackFinding[]} callbackFindings documented
+ *   callbacks the code's call signature contradicts
+ * @property {number} callbacksChecked how many documented callbacks were held
+ *   to the code's signature
+ */
+
+/**
+ * @typedef {object} PropDriftCallbackFinding
+ * @property {string} component
+ * @property {string} prop
+ * @property {string} message
+ * @property {string} doc the doc file, relative to the package root
+ * @property {string} source the source file, relative to the package root
+ * @property {string} docType the documented type, as written
  */
 
 /**
@@ -1084,8 +1115,9 @@ function documentedProps(raw) {
 export function propsTypeTakes(ts, checker, type, name) {
   const members = holders(ts, checker, type);
   return (
-    members.some(member => checker.getPropertyOfType(member, name) !== undefined) ||
-    indexesFor(ts, checker, members, name).length > 0
+    members.some(
+      member => checker.getPropertyOfType(member, name) !== undefined,
+    ) || indexesFor(ts, checker, members, name).length > 0
   );
 }
 
@@ -1884,11 +1916,12 @@ function hasUnresolvedPart(ts, checker, type, depth, seen) {
  * Compare each documented prop table with the TypeScript props of the export
  * it describes.
  * @param {PropDriftTable[]} tables
- * @param {{packageDir: string, resolveFrom: Array<string | null | undefined>}} options
- * @returns {PropDriftReport}
+ * @param {{packageDir: string, resolveFrom: Array<string | null | undefined>, callbacks?: boolean}} options
+ *   `callbacks` also holds each documented callback to the code's signature
+ * @returns {PropDriftReport & Partial<PropDriftCallbacks>}
  */
 export function comparePropTables(tables, options) {
-  const {packageDir, resolveFrom} = options;
+  const {packageDir, resolveFrom, callbacks = false} = options;
   const compiler = resolveProjectTypeScript(resolveFrom);
   if (!compiler?.ts) {
     return {
@@ -2000,6 +2033,9 @@ export function comparePropTables(tables, options) {
   const propsNotChecked = [];
   let compared = 0;
   let typesCompared = 0;
+  let callbacksChecked = 0;
+  /** @type {PropDriftCallbackFinding[]} */
+  const callbackFindings = [];
   /** @type {PropDriftTypesNotCompared[]} */
   const typesNotCompared = [];
   const typesSkipped = typeTextTooOld(ts);
@@ -2286,8 +2322,33 @@ export function comparePropTables(tables, options) {
             code,
             reading,
           );
-          if (verdict === 'not_compared') skip(NOT_EXACT, propName);
-          else typesCompared++;
+          const callback =
+            callbacks && verdict === 'not_compared'
+              ? judgeCallback(ts, checker, String(entry.type), code, reading)
+              : null;
+          // A callback the rules above judge exactly counts too.
+          if (
+            callback?.checked ||
+            (callbacks &&
+              verdict !== 'not_compared' &&
+              isCallbackText(ts, String(entry.type)))
+          ) {
+            callbacksChecked++;
+          }
+          if (callback?.verdict === 'mismatch') {
+            callbackFindings.push({
+              component: table.name,
+              prop: entry.written,
+              message: `"${propName}" ${callback.message}.`,
+              doc: table.doc,
+              source,
+              docType: String(entry.type),
+            });
+          }
+          if (verdict !== 'not_compared') typesCompared++;
+          else if (callback && callback.verdict !== 'not_compared') {
+            typesCompared++;
+          } else skip(NOT_EXACT, propName);
           if (verdict === 'mismatch') {
             const keep = ownUndefined(checker, code, reading.exactOptional);
             const codeType = codeTypeText(code, keep);
@@ -2384,6 +2445,7 @@ export function comparePropTables(tables, options) {
     typesNotCompared,
     ...(typesSkipped ? {typesSkipped} : {}),
     ...(propsNotChecked.length > 0 ? {propsNotChecked} : {}),
+    ...(callbacks ? {callbackFindings, callbacksChecked} : {}),
   };
 }
 
@@ -2471,11 +2533,16 @@ function sourcesForEntry(name, component) {
  * Compare documented props with each component's TypeScript props: find each
  * doc's prop tables, then compare them (`comparePropTables`).
  * @param {PropDriftComponent[]} components
- * @param {{packageDir: string, resolveFrom: Array<string | null | undefined>, loadDoc?: (docPath: string) => Promise<any>}} options
- * @returns {Promise<PropDriftReport>}
+ * @param {{packageDir: string, resolveFrom: Array<string | null | undefined>, loadDoc?: (docPath: string) => Promise<any>, callbacks?: boolean}} options
+ * @returns {Promise<PropDriftReport & Partial<PropDriftCallbacks>>}
  */
 export async function comparePropDocs(components, options) {
-  const {packageDir, resolveFrom, loadDoc = loadComponentDoc} = options;
+  const {
+    packageDir,
+    resolveFrom,
+    loadDoc = loadComponentDoc,
+    callbacks = false,
+  } = options;
   const rel = (/** @type {string} */ file) =>
     path.relative(packageDir, file).split(path.sep).join('/');
 
@@ -2574,7 +2641,11 @@ export async function comparePropDocs(components, options) {
     if (doc == null || typeof doc !== 'object') continue;
     compareOwn({name: docStem(docPath), docPath, sourcePath: null}, doc);
   }
-  const report = comparePropTables(tables, {packageDir, resolveFrom});
+  const report = comparePropTables(tables, {
+    packageDir,
+    resolveFrom,
+    callbacks,
+  });
   if (report.status === 'skipped') return report;
   return {
     ...report,
