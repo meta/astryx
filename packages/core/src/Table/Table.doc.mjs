@@ -223,7 +223,8 @@ export const docs = {
     {
       name: 'density',
       type: "'compact' | 'balanced' | 'spacious'",
-      description: 'Row density controlling cell padding. The font size is the same at every density.',
+      description:
+        'Row density controlling cell padding. The font size is the same at every density.',
       default: "'balanced'",
     },
     {

@@ -13,6 +13,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import {cleanup, render, screen} from '@testing-library/react';
 import {Table} from './Table';
 import type {
+  BodyRowRenderProps,
   TableAccessibilityMode,
   TableAccessibilityModule,
   TableColumn,
@@ -37,7 +38,7 @@ const people: Person[] = [
 const columns: TableColumn<Person>[] = [{key: 'name', header: 'Name'}];
 
 /** A grid-mode runtime that admits the table the way a real module does. */
-function useTestGridPlugin<
+function testGridPlugin<
   T extends Record<string, unknown>,
 >(): TableAccessibilityRuntimePlugin<T> {
   return {
@@ -57,7 +58,7 @@ function useTestGridPlugin<
 
 const testGrid: TableAccessibilityModule = Object.freeze({
   mode: 'grid',
-  plugin: useTestGridPlugin,
+  plugin: testGridPlugin,
 });
 
 const treeGridLike: TableAccessibilityModule = {
@@ -122,7 +123,9 @@ describe('Table accessibility slot: resolution (FR1, FR2)', () => {
     expect(screen.getByRole('grid')).toBeInTheDocument();
     view.rerender(<SlotTable plugins={{offersGrid}} accessibility={null} />);
     expect(screen.getByRole('table')).toBeInTheDocument();
-    view.rerender(<SlotTable plugins={{offersGrid}} accessibility={testGrid} />);
+    view.rerender(
+      <SlotTable plugins={{offersGrid}} accessibility={testGrid} />,
+    );
     expect(screen.getByRole('grid')).toBeInTheDocument();
   });
 
@@ -133,7 +136,7 @@ describe('Table accessibility slot: resolution (FR1, FR2)', () => {
   });
 
   it('accepts a module written by hand', () => {
-    const handWritten = {mode: 'grid', plugin: useTestGridPlugin};
+    const handWritten = {mode: 'grid', plugin: testGridPlugin};
     render(
       <SlotTable accessibility={handWritten as TableAccessibilityModule} />,
     );
@@ -158,10 +161,7 @@ describe('Table accessibility slot: resolution (FR1, FR2)', () => {
       accessibility: {defaultModule: treeGridLike},
     };
     render(
-      <SlotTable
-        plugins={{offersGrid, offersTree}}
-        accessibility="absent"
-      />,
+      <SlotTable plugins={{offersGrid, offersTree}} accessibility="absent" />,
     );
     expect(screen.getByRole('grid')).toBeInTheDocument();
     const calls = warnings(warn, 'different modes');
@@ -217,11 +217,7 @@ describe('Table accessibility slot: activity (FR5)', () => {
       accessibility: {defaultModule: testGrid},
     };
     render(
-      <SlotTable
-        idKey={null}
-        plugins={{offersGrid}}
-        accessibility="absent"
-      />,
+      <SlotTable idKey={null} plugins={{offersGrid}} accessibility="absent" />,
     );
     expect(screen.getByRole('table')).toBeInTheDocument();
     expect(warnings(warn, 'accessibility module')).toHaveLength(0);
@@ -289,25 +285,28 @@ describe('Table accessibility slot: pipeline and remounts (FR4)', () => {
         return props;
       },
     };
-    const ordered: TableAccessibilityModule = {
+    const ordered = {
       mode: 'grid',
-      plugin: <T extends Record<string, unknown>>() => {
-        const base = useTestGridPlugin<T>();
-        return {
-          ...base,
-          transformBodyRow: (props, ...args) => {
-            order.push('module');
-            return base.transformBodyRow?.(props, ...args) ?? props;
-          },
-        };
-      },
-    };
-    render(<SlotTable data={[people[0]]} plugins={{named}} accessibility={ordered} />);
+      plugin: () => ({
+        ...testGridPlugin(),
+        transformBodyRow: (props: BodyRowRenderProps) => {
+          order.push('module');
+          return props;
+        },
+      }),
+    } as TableAccessibilityModule;
+    render(
+      <SlotTable
+        data={[people[0]]}
+        plugins={{named}}
+        accessibility={ordered}
+      />,
+    );
     expect(order).toEqual(['named', 'module']);
   });
 
   it('tells plugins the mode in effect through the render context', () => {
-    const seen: Array<TableAccessibilityMode | undefined> = [];
+    const seen: (TableAccessibilityMode | undefined)[] = [];
     const probe: TablePlugin<Person> = {
       rowModel: 'flat',
       transformBodyRow: (props, _item, _index, context) => {
@@ -324,10 +323,10 @@ describe('Table accessibility slot: pipeline and remounts (FR4)', () => {
   });
 
   it('keeps the mount for a new value with the same runtime, and remounts for another runtime', () => {
-    const wrapped: TableAccessibilityModule = {
+    const wrapped = {
       mode: 'grid',
-      plugin: <T extends Record<string, unknown>>() => useTestGridPlugin<T>(),
-    };
+      plugin: () => testGridPlugin(),
+    } as TableAccessibilityModule;
     const view = render(<SlotTable accessibility={testGrid} />);
     const bob = rowNamed('Bob');
     view.rerender(<SlotTable accessibility={{...testGrid}} />);
