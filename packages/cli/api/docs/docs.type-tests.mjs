@@ -27,14 +27,18 @@ import {docs} from './docs.mjs';
 /**
  * @param {boolean} flag
  * @param {{images?: boolean}} maybe
+ * @param {boolean | undefined} flagOrUnset
  * @returns {Promise<void>}
  */
-export async function __docsImagesTypeGuards(flag, maybe) {
+export async function __docsImagesTypeGuards(flag, maybe, flagOrUnset) {
   const _omitted = await docs('pics-guide');
   const _literalFalse = await docs('pics-guide', undefined, {images: false});
   const _literalTrue = await docs('pics-guide', undefined, {images: true});
   const _variable = await docs('pics-guide', undefined, {images: flag});
   const _optional = await docs('pics-guide', undefined, {...maybe});
+  const _flagOrUnset = await docs('pics-guide', undefined, {
+    images: flagOrUnset,
+  });
 
   /** @type {Expect<Equal<typeof _omitted, DocsResponse>>} */
   const omittedIsReleased = true;
@@ -46,6 +50,8 @@ export async function __docsImagesTypeGuards(flag, maybe) {
   const variableIsEither = true;
   /** @type {Expect<Equal<typeof _optional, DocsResponse | DocsResponseWithImages>>} */
   const optionalIsEither = true;
+  /** @type {Expect<Equal<typeof _flagOrUnset, DocsResponse | DocsResponseWithImages>>} */
+  const flagOrUnsetIsEither = true;
   /** @type {Expect<Equal<Extract<DocsContentBlockWithImages, {type: 'image'}>, DocsImageBlock>>} */
   const imagesAreBlocks = true;
   /** @type {Expect<Equal<Awaited<ReturnType<typeof docs>>, DocsResponse>>} */
@@ -60,6 +66,7 @@ export async function __docsImagesTypeGuards(flag, maybe) {
     trueKeepsImages,
     variableIsEither,
     optionalIsEither,
+    flagOrUnsetIsEither,
     imagesAreBlocks,
     typeofReturnIsReleased,
     typeofTopicIsOptional,
