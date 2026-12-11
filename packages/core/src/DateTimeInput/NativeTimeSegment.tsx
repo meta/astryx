@@ -96,7 +96,7 @@ export type NativeTimeSegmentProps = {
    */
   onRejectedChange: (isRejected: boolean) => void;
   /** Runs at Enter and blur, which show a rejection that waits for them. */
-  onCommit: () => void;
+  onCommit: (trigger: 'enter' | 'blur') => void;
   /** The rejection message that no shown status announces. */
   alertMessage: string;
   /**
@@ -290,13 +290,13 @@ export function NativeTimeSegment({
       commitValue(domValue);
     }
     lastCommitRef.current = null;
-    onCommit();
+    onCommit('blur');
   }, [commitValue, nativeValue, isRejected, onCommit]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLInputElement>) => {
       if (e.key === 'Enter') {
-        onCommit();
+        onCommit('enter');
       }
     },
     [onCommit],

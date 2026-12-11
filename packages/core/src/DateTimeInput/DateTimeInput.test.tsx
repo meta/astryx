@@ -1414,7 +1414,7 @@ describe('DateTimeInput', () => {
       await expectAnnounced(announced, ['Invalid time']);
     });
 
-    it('Enter in the closed time field commits and still submits the form, with a valid or a rejected draft', async () => {
+    it('Enter in the closed time field commits, and submits the form unless the field rejects the draft', async () => {
       const user = userEvent.setup();
       const onSubmit = vi.fn((e: React.FormEvent) => e.preventDefault());
       const onChange = vi.fn();
@@ -1436,7 +1436,7 @@ describe('DateTimeInput', () => {
       await user.type(timeInput, '25:99{Enter}');
       expect(timeInput).toHaveValue('25:99');
       expect(statusText(container)).toBe('Invalid time');
-      expect(onSubmit).toHaveBeenCalledTimes(3);
+      expect(onSubmit).toHaveBeenCalledTimes(2);
     });
 
     it('Enter in the open preset-time list picks a time and does not submit', async () => {
@@ -3946,7 +3946,7 @@ describe('DateTimeInput date segment rejected entries', () => {
     expect(statusText(container)).toBe('');
   });
 
-  it('posts the committed date from a hidden input while Enter keeps unreadable text, and lets the next Enter submit', () => {
+  it('posts the committed date from a hidden input while Enter keeps unreadable text, and holds no later Enter back', () => {
     render(
       <form aria-label="Form">
         <DateTimeInput

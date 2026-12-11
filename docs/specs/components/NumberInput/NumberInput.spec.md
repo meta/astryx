@@ -287,7 +287,7 @@ anatomy-theming map.
   press or key, except after a press or key whose default action an app
   prevented, and where the form or the pressed button skips validation. An input
   that joins its form after it mounts is not judged at the `submit` event unless
-  another NumberInput or TimeInput mounted in that form and is still in it
+  another member's control mounted in that form and is still in it
   (`spec:AST-120` FR1, FR2, and FR3 gaps).
 - **Stepper icon key.** The steppers resolve their icon through the
   `numberInput:stepperDown` extension key rather than the component-slot model,

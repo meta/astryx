@@ -22,7 +22,7 @@ export interface RejectedEntrySubmissionOptions {
   /** Renders the member with extra props merged into its required props. */
   renderMember: (props: Record<string, unknown>) => ReactElement;
   /** The ARIA role of the member's typed control. */
-  role: 'spinbutton' | 'textbox';
+  role: 'spinbutton' | 'textbox' | 'combobox';
   /** Text that the member rejects at a commit and not before. */
   rejectedText: string;
   /** Text that the member accepts. */
@@ -31,6 +31,14 @@ export interface RejectedEntrySubmissionOptions {
   message: string;
   /** Props that make the member busy, when it has a busy state. */
   busyProps?: Record<string, unknown>;
+  /**
+   * Whether Enter on typed text commits the text and starts no submission,
+   * as a date field's Enter does. An Enter after accepted text, or after
+   * kept unreadable text, then starts a submission.
+   */
+  holdsEnterBack?: boolean;
+  /** Whether the member is InputGroup-compatible. Defaults to true. */
+  inGroup?: boolean;
 }
 
 const NO_BREAK_SPACE = '\u00A0';
@@ -49,6 +57,8 @@ export function describeRejectedEntrySubmission({
   validText,
   message,
   busyProps,
+  holdsEnterBack = false,
+  inGroup = true,
 }: RejectedEntrySubmissionOptions): void {
   const control = (index = 0) =>
     screen.getAllByRole<HTMLInputElement>(role)[index];
@@ -98,6 +108,17 @@ export function describeRejectedEntrySubmission({
       expect(control().validationMessage).toBe('');
     });
 
+    it('holds a custom error only while the field shows a rejection, after an edit in the update of a blur commit', async () => {
+      const {user} = renderForm(renderMember({label: 'First'}));
+      await user.type(control(), rejectedText);
+      act(() => {
+        fireEvent.blur(control());
+        fireEvent.change(control(), {target: {value: validText}});
+      });
+      const showsRejection = control().getAttribute('aria-invalid') === 'true';
+      expect(control().validity.customError).toBe(showsRejection);
+    });
+
     it('writes the validity in the handler of the commit, before React renders again', async () => {
       const {user} = renderForm(renderMember({label: 'First'}));
       await user.type(control(), rejectedText);
@@ -136,34 +157,49 @@ export function describeRejectedEntrySubmission({
 
     // An entry that is not committed is judged at blur, at Enter, or at the
     // submit event. A committed one fails validation whatever the trigger.
-    it.each([
+    const stoppedSubmissions = [
       ['a submit-button press', 'not committed'],
       ['Enter', 'not committed'],
       ['requestSubmit()', 'not committed'],
       ['a submit-button press', 'committed'],
-    ] as const)(
-      'stops %s with an entry that is %s',
-      async (trigger, commitState) => {
-        const {form, save, onSubmit, user} = renderForm(
-          renderMember({label: 'First'}),
-        );
-        await user.type(control(), rejectedText);
-        if (commitState === 'committed') {
-          await user.tab();
-          await user.click(control());
-        }
-        if (trigger === 'a submit-button press') {
-          await user.click(save);
-        } else if (trigger === 'Enter') {
-          await user.keyboard('{Enter}');
-        } else {
-          act(() => form.requestSubmit());
-        }
-        expect(onSubmit).not.toHaveBeenCalled();
-        expect(control().validationMessage).toBe(message);
-        expect(control()).toHaveAttribute('aria-invalid', 'true');
-      },
-    );
+    ] as const;
+    it.each(
+      // A field that holds Enter back starts no submission with it.
+      stoppedSubmissions.filter(
+        ([trigger]) => !(holdsEnterBack && trigger === 'Enter'),
+      ),
+    )('stops %s with an entry that is %s', async (trigger, commitState) => {
+      const {form, save, onSubmit, user} = renderForm(
+        renderMember({label: 'First'}),
+      );
+      await user.type(control(), rejectedText);
+      if (commitState === 'committed') {
+        await user.tab();
+        await user.click(control());
+      }
+      if (trigger === 'a submit-button press') {
+        await user.click(save);
+      } else if (trigger === 'Enter') {
+        await user.keyboard('{Enter}');
+      } else {
+        act(() => form.requestSubmit());
+      }
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(control().validationMessage).toBe(message);
+      expect(control()).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    it('writes the validity at the submit event, before React renders again', async () => {
+      const {form, user} = renderForm(renderMember({label: 'First'}));
+      await user.type(control(), rejectedText);
+      let atSubmit = '';
+      act(() => {
+        form.requestSubmit();
+        // A script can validate in the task of its `requestSubmit()` call.
+        atSubmit = `${control().validationMessage}|${form.checkValidity()}`;
+      });
+      expect(atSubmit).toBe(`${message}|false`);
+    });
 
     it('stops the submit event before a capture listener that the app adds to the form after the field mounts', async () => {
       const {form, onSubmit, user} = renderForm(renderMember({label: 'First'}));
@@ -188,7 +224,7 @@ export function describeRejectedEntrySubmission({
     it('submits a valid draft', async () => {
       const {save, onSubmit, user} = renderForm(renderMember({label: 'First'}));
       await user.type(control(), validText);
-      await user.keyboard('{Enter}');
+      await user.keyboard(holdsEnterBack ? '{Enter}{Enter}' : '{Enter}');
       expect(onSubmit).toHaveBeenCalledTimes(1);
       await user.click(save);
       expect(onSubmit).toHaveBeenCalledTimes(2);
@@ -399,7 +435,10 @@ export function describeRejectedEntrySubmission({
       expect(onSubmit).not.toHaveBeenCalled();
     });
 
-    it('inside an InputGroup, stops the submission with the rejection message, takes focus, and repeats the message through its alert', async () => {
+    it('inside an InputGroup, stops the submission with the rejection message, takes focus, and repeats the message through its alert', async ({
+      skip,
+    }) => {
+      skip(!inGroup);
       const {save, onSubmit, user} = renderForm(
         <InputGroup label="Group">{renderMember({label: 'First'})}</InputGroup>,
       );
@@ -418,7 +457,10 @@ export function describeRejectedEntrySubmission({
       expect(alertOf(control())?.textContent).toBe(message + NO_BREAK_SPACE);
     });
 
-    it('inside an InputGroup, announces the message once for a press on Save that leaves the button without focus', async () => {
+    it('inside an InputGroup, announces the message once for a press on Save that leaves the button without focus', async ({
+      skip,
+    }) => {
+      skip(!inGroup);
       const {save, onSubmit, user} = renderForm(
         <InputGroup label="Group">{renderMember({label: 'First'})}</InputGroup>,
       );
@@ -434,7 +476,10 @@ export function describeRejectedEntrySubmission({
       expect(alertOf(control())?.textContent).toBe(message);
     });
 
-    it('inside an InputGroup, repeats the message for a press on Save after Tab revealed the rejection', async () => {
+    it('inside an InputGroup, repeats the message for a press on Save after Tab revealed the rejection', async ({
+      skip,
+    }) => {
+      skip(!inGroup);
       const {save, user} = renderForm(
         <InputGroup label="Group">{renderMember({label: 'First'})}</InputGroup>,
       );
@@ -447,7 +492,10 @@ export function describeRejectedEntrySubmission({
       expect(alertOf(control())?.textContent).toBe(message + NO_BREAK_SPACE);
     });
 
-    it('inside an InputGroup, repeats the message for a click on Save that no key or pointer press starts', async () => {
+    it('inside an InputGroup, repeats the message for a click on Save that no key or pointer press starts', async ({
+      skip,
+    }) => {
+      skip(!inGroup);
       const {save, user} = renderForm(
         <InputGroup label="Group">{renderMember({label: 'First'})}</InputGroup>,
       );

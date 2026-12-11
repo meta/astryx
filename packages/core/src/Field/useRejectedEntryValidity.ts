@@ -9,12 +9,14 @@
  * @output The control's custom validity, the member's report of a person's
  *   stopped submission, and the alert text that repeats the message
  * @position Shared internal hook of the input-field family; used by
- *   NumberInput.tsx and TimeInput.tsx
+ *   NumberInput.tsx, TimeInput/useTypedTime.ts (TimeInput, DateTimeInput), and
+ *   DateInput/useTypedDate.ts (DateInput, DateTimeInput)
  *
  * SYNC: When modified, update:
  * - /packages/core/src/Field/useRejectedEntryValidity.test.tsx
  * - /packages/core/src/NumberInput/NumberInput.tsx
- * - /packages/core/src/TimeInput/TimeInput.tsx
+ * - /packages/core/src/TimeInput/useTypedTime.ts
+ * - /packages/core/src/DateInput/useTypedDate.ts
  */
 
 import {useCallback, useRef, useState, type RefCallback} from 'react';
@@ -433,6 +435,14 @@ export interface RejectedEntryValidity {
    * control. It keeps the control's validity right after each render.
    */
   validityRef: RefCallback<Element>;
+  /**
+   * Writes the control's validity in the handler of a commit, as
+   * `commitRejectedEntryValidity` does.
+   */
+  commitValidity: (
+    message: string | null,
+    focusTarget?: EventTarget | null,
+  ) => void;
   /** The text of the field's alert, which repeats a message after a stopped submission. */
   alertMessage: string;
 }
@@ -504,17 +514,27 @@ export function useRejectedEntryValidity(
     [behavior],
   );
 
-  // Keeps the validity right after a render that changes it: a new value,
-  // new bounds, a disabled or busy field.
-  const validityRef = useCallback(
-    (owned: Element | null) => {
-      const control = controlNodeRef.current;
-      const member = control == null ? undefined : members.get(control);
-      if (owned != null && control != null && member != null) {
-        writeValidity(control, member, message);
-      }
-    },
-    [message],
+  // Keeps the validity right after each render: a new value, new bounds, a
+  // disabled or busy field. A commit writes the validity in its handler, and
+  // an edit in the same update can end the rejection that the commit kept.
+  // The message is then the message of the render before, so the ref is a
+  // new function at each render, and each render writes the validity.
+  const validityRef = (owned: Element | null) => {
+    const control = controlNodeRef.current;
+    const member = control == null ? undefined : members.get(control);
+    if (owned != null && control != null && member != null) {
+      writeValidity(control, member, message);
+    }
+  };
+
+  const commitValidity = useCallback(
+    (committed: string | null, focusTarget: EventTarget | null = null) =>
+      commitRejectedEntryValidity(
+        controlNodeRef.current,
+        committed,
+        focusTarget,
+      ),
+    [],
   );
 
   const repeatCount =
@@ -523,5 +543,5 @@ export function useRejectedEntryValidity(
   if (message != null && repeatCount > 0) {
     alertText = repeatCount % 2 === 1 ? message + NO_BREAK_SPACE : message;
   }
-  return {controlRef, validityRef, alertMessage: alertText};
+  return {controlRef, validityRef, commitValidity, alertMessage: alertText};
 }
