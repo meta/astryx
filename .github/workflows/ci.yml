@@ -1074,7 +1074,8 @@ jobs:
 
       # Everything `next start` reads that the build generated and the
       # repository ignores: the server and static output, the generated data
-      # and theme, the ShadCN registry and the playground's vendored assets.
+      # and theme, the ShadCN registry, the playground's vendored assets and
+      # the docs images fixture's files.
       # Not the compile
       # cache, the build traces, source maps or file traces (*.nft.json, for
       # a standalone deployment), which serving never reads.
@@ -1099,6 +1100,7 @@ jobs:
             apps/docsite/public/monaco/
             apps/docsite/public/vendor/
             apps/docsite/public/shadcn/
+            apps/docsite/public/docs-images/docs-images-fixture/
           include-hidden-files: true
           if-no-files-found: error
           overwrite: true
