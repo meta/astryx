@@ -18,7 +18,8 @@ verified_by:
     scripts/check-component-import-boundaries.mjs,
     scripts/check-component-import-boundaries.test.mjs,
   ]
-deciding_specs: [spec:AST-116/DEC-12, component:Timestamp/DEC-1]
+deciding_specs:
+  [spec:AST-116/DEC-12, component:Timestamp/DEC-1, component:List/DEC-8]
 ---
 
 # Component import boundaries architecture
@@ -269,6 +270,12 @@ one pending load per module, caches a success, and resets after a failure.
   that renders only Timestamp, and under 0.3 KB on a page that also renders
   Link and Avatar. It is an unused optional feature, and an engineering owner
   accepts its cost over the allowance (`component:Timestamp` DEC-1).
+
+  Named entry: List's row tracker (`List/listLayoutTracker.ts`), which an
+  `animatedLayout` handle's row motion uses, costs under 2.1 KB gzip on a page
+  whose List has no handle. It is an unused optional feature there, and an
+  engineering owner accepts its cost over the allowance, so the shared handle
+  carries no List code (`component:List` DEC-8).
 
 - **INV11 — Core adds no deferred load.** Outside INV1's list, a Core
   module reaches every module it uses through a static import. Core has no

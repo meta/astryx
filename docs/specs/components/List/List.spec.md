@@ -215,7 +215,8 @@ Consumer migration instructions belong in consumer docs and release notes.
   it, and no package entry exports it. The row tracker that measures FR12's
   rows before a commit and plays their changes after it is the internal
   module `List/listLayoutTracker.ts`. `List/listLayoutUpdates.ts` imports
-  it, so the tracker loads with List, and the handle carries no List code.
+  it, so the tracker loads with List, and the handle carries no List code
+  (DEC-8).
   What a leaving row showed on screen is kept in the internal leaf module
   `List/listKeptStyles.ts`, which ListItem's `keepPresentation` writes and
   the tracker reads, so the tracker imports nothing from
@@ -411,6 +412,27 @@ its target, so no pseudo-element is free for the grip, and a theme cannot
 replace a pseudo-element's drawing. The Reorderable story's six handles add
 48 elements: 177 at rest, against 129 with three lines drawn as a
 pseudo-element, under a fine and a coarse pointer alike.
+
+### DEC-8 — Every List loads its own row tracker
+
+**Reference:** `component:List/DEC-8`
+
+**Decider:** `cixzhang`, `2026-12-10 14:42 PT`
+
+List's row tracker (`List/listLayoutTracker.ts`), which FR12's row motion
+uses, loads with every List, as List's own import. The shared
+`useAnimatedLayout` handle carries no List code, so a page that gives a
+handle only to a TreeList, a Collapsible or a Table row expansion does not
+load it. A List with no handle pays about 2.0 KB gzip of first load for the
+tracker; that is `architecture:component-import-boundaries` INV10's named
+entry for it.
+
+Rejected: the handle carries the tracker, because a shared module then holds
+List-specific code that pages without a List pay for; a List-only opt-in
+export or option, because every app that animates a List must then call new
+public API; List loads the tracker on demand when it first gets a handle,
+because the first Add or Remove then waits on a download
+(`architecture:component-import-boundaries` INV11).
 
 ## Open questions
 
