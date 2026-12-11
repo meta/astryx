@@ -5,7 +5,8 @@
  * @input source-stylesheet.js's lowered-scheme functions and Core's list
  * @output Core declares a listed default again only under a theme on html,
  *   where no switch is defined and the default is inherited unchanged, with
- *   Core's value; a Core with no list gets no rules
+ *   Core's value; a dark scheme in a style attribute on html gets the dark
+ *   switches; a Core with no list gets no rules
  * @position The prebuilt and source builds of Core both print these rules
  */
 
@@ -61,8 +62,20 @@ describe('coreLoweredSchemeRules', () => {
     );
   });
 
+  it('gives the dark switches under a dark scheme in a style attribute on html', () => {
+    expect(rules).toContain(
+      ':where(html[style*="color-scheme: dark" i], html[style*="color-scheme:dark" i]) :where([data-astryx-theme], body > *) { --lightningcss-light: ; --lightningcss-dark: initial; }',
+    );
+    expect(rules).toMatch(
+      /@media \(prefers-color-scheme: dark\) \{\n\s+:where\(html\[style\*="color-scheme: light dark" i\], html\[style\*="color-scheme:light dark" i\]\) :where\(\[data-astryx-theme\], body > \*\) \{ --lightningcss-light: ; --lightningcss-dark: initial; \}/,
+    );
+  });
+
   it('declares no color-scheme', () => {
-    expect(rules).not.toMatch(/color-scheme\s*:/);
+    const declarations = rules
+      .replace(/\[style\*="[^"]*" i\]/g, '')
+      .replace(/\(prefers-color-scheme: \w+\)/g, '');
+    expect(declarations).not.toMatch(/color-scheme\s*:/);
   });
 
   it('fails the build when the list does not match Core’s defaults', () => {

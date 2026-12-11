@@ -26,9 +26,10 @@ describe('Core’s lowered-scheme list', () => {
     ).toEqual(loweredSchemeCoreTokens().map(([name]) => name));
   });
 
-  it('holds the inverted fills a Tooltip and an error Toast paint', () => {
+  it('holds the inverted fills a Tooltip and an error Toast paint, and the Tooltip text colour', () => {
     const names = loweredSchemeCoreTokens().map(([name]) => name);
     expect(names).toContain('--color-background-inverted');
     expect(names).toContain('--color-background-error-inverted');
+    expect(names).toContain('--color-background-surface');
   });
 });

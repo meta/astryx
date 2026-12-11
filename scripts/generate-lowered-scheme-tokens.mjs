@@ -193,6 +193,16 @@ function unswitchedValues(entries, minify) {
   return resolve;
 }
 
+/**
+ * The text colour each fill carries. Tooltip draws its text in the surface
+ * colour on the inverted fill. When Core lists a fill, it lists its text
+ * colour too, so a theme that sets neither never gets a dark fill with dark
+ * text.
+ */
+const FILL_TEXT = new Map([
+  ['--color-background-inverted', '--color-background-surface'],
+]);
+
 /** @returns {([string, string] | [string, string, string])[]} */
 export function loweredSchemeCoreTokens() {
   const entries = coreDefaults();
@@ -201,9 +211,15 @@ export function loweredSchemeCoreTokens() {
   const values = new Map(entries);
   const plain = unswitchedValues(entries, false);
   const minified = unswitchedValues(entries, true);
+  const fills = new Set(
+    [...dependent].filter(name => !named.has(name) && FILL_TEXT.has(name)),
+  );
+  const texts = new Set([...fills].map(name => FILL_TEXT.get(name)));
   return entries
     .map(([name]) => name)
-    .filter(name => dependent.has(name) && !named.has(name))
+    .filter(
+      name => dependent.has(name) && (!named.has(name) || texts.has(name)),
+    )
     .map(name => {
       const inherited = plain(name);
       if (minified(name) !== inherited.replace(/ /g, '')) {

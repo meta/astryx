@@ -1,5 +1,10 @@
 [
   [
+    "--color-background-surface",
+    "#fff #1f1f22",
+    "light-dark(#FFFFFF, #1F1F22)"
+  ],
+  [
     "--color-background-inverted",
     "#0a1317 #fff",
     "light-dark(#0A1317, #FFFFFF)"

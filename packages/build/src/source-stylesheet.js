@@ -463,21 +463,33 @@ function inheritedDefaultRule(selector, {name, inherited, value}, indent) {
   );
 }
 
+const DARK_SWITCHES = '--lightningcss-light: ; --lightningcss-dark: initial;';
+
+/** `html` with `scheme` in its style attribute, with or without the space. */
+function inlineScheme(scheme) {
+  return [`color-scheme: ${scheme}`, `color-scheme:${scheme}`]
+    .map(text => `html[style*="${text}" i]`)
+    .join(', ');
+}
+
 /**
  * Core's lowered-scheme rules, for its compiled rules `css` and its list. A
  * bundler that lowers `light-dark()` defines its light and dark switches only
  * where a stylesheet declares `color-scheme`. Without one, every lowered
  * value holds both sides and is invalid. The probe reads as both sides only
  * when lowering happened; then, where no switch is defined, the body's
- * children and each theme root get the light switches. Under a theme on
- * `html`, the body's children declare each listed default again where they
- * inherit it unchanged. A page with no theme on `html` keeps the defaults it
- * inherits, so a default never lands without the defaults it pairs with. A page that declares a scheme defines the switches, so none of
- * this applies. A theme declares its own scheme-dependent tokens again
+ * children and each theme root get the light switches. A scheme in a style
+ * attribute on `html` (a bundler never reads it) gives them the dark switches
+ * when it is dark, or dark with a dark reader. Under a theme on `html`, the
+ * body's children declare each listed default again where they inherit it
+ * unchanged. A page with no theme on `html` keeps the defaults it inherits,
+ * so a default never lands without the defaults it pairs with. A scheme in a
+ * stylesheet the bundler reads defines the switches, so none of this applies.
+ * A theme declares its own scheme-dependent tokens again
  * (generateLoweredSchemeCSS, packages/core/src/theme/generateThemeRules.ts).
- * A graph-based build that compiles only some of Core's defaults (`strict`
- * false) declares again only those it compiled; the prebuilt and full source
- * builds fail when a listed default is missing or differs.
+ * The prebuilt and full source builds fail when a listed default is missing
+ * or differs. A build that compiles only some modules (`strict` false, as the
+ * PostCSS and Vite plugins run) declares again only the defaults it compiled.
  */
 function coreLoweredSchemeRules(css, tokens, {strict = true} = {}) {
   const defaults = new Map();
@@ -512,6 +524,10 @@ function coreLoweredSchemeRules(css, tokens, {strict = true} = {}) {
     '@container (style(--_astryx-scheme-probe: #010203 #040506) or style(--_astryx-scheme-probe: #010203#040506)) {\n' +
     '  @container not (style(--lightningcss-light) or style(--lightningcss-dark)) {\n' +
     '    :where([data-astryx-theme], html > body > *) { --lightningcss-light: initial; --lightningcss-dark: ; }\n' +
+    `    :where(${inlineScheme('dark')}) :where([data-astryx-theme], body > *) { ${DARK_SWITCHES} }\n` +
+    '    @media (prefers-color-scheme: dark) {\n' +
+    `      :where(${inlineScheme('light dark')}) :where([data-astryx-theme], body > *) { ${DARK_SWITCHES} }\n` +
+    '    }\n' +
     redeclared +
     '  }\n' +
     '}'

@@ -178,7 +178,8 @@ Platform-specific details stay inside that compiler.
   is rejected before either path writes partial CSS.
 - **INV12 — Adaptation order is observable.** Root declarations emit first,
   adaptation blocks remain separate in authored order, and media-surface overrides
-  emit last. Duplicate conditions and later root-restoring writes are preserved
+  emit after them; only INV23's lowered-scheme rules follow. Duplicate
+  conditions and later root-restoring writes are preserved
   exactly; runtime and static output use the same blocks. A media surface
   re-declares every scheme-dependent value the theme root declares, under the
   base rules and under each adaptation's query, so it resolves under the
@@ -364,27 +365,35 @@ var(--text-body-leading)` for its own theme (`component:Theme` FR1), so text
   or compiled from source by any `@astryxdesign/build` integration, declares
   a probe token whose lowered value holds both sides. Only then, and only
   where no switch is defined, the rules below apply. The body's children and
-  each theme root get the light switches. The theme compiler, which runtime
-  Theme and the theme build share (`generateLoweredSchemeCSS`), declares
-  each theme's scheme-dependent root tokens again on the body's children.
-  Under a theme on `html`, Core's stylesheet declares its listed defaults
-  again there (`theme/loweredSchemeCoreTokens.json`, which a script
-  generates: the scheme-dependent defaults that not every first-party theme
-  names), each only where the body's children inherit Core's own lowered
-  default unchanged, so a listed default the page, a family or another theme
-  sets is kept. A scheme on `html` or `body`, from `reset.css` or the page's
-  own CSS in any layer, defines the switches, so that page renders as it does
-  without these rules. These rules make `--lightningcss-light` and
-  `--lightningcss-dark`, the switch names Lightning CSS reads, public custom
-  properties of `astryx.css`. No rule declares `color-scheme`, and an
-  unlowered page is unchanged. INV23 gap: a token a page overrides on `:root`
-  under a theme on `html` takes the theme's value on the body's children
-  instead of the page's. A family build, a theme on a wrapper read from a
-  portal outside it, a page with no theme on `html`, the focus ring under a
-  theme that sets its accent, a dark scheme the page sets on an element below
-  `body` in a layer before `astryx-base`, and browsers without container
-  style queries on custom properties (Safari before 18, Firefox before 151)
-  keep the invalid values.
+  each theme root get the light switches. A `color-scheme` in a style
+  attribute on `html`, which a bundler never reads, gives them the dark
+  switches when it is `dark`, or `light dark` with a dark reader. The theme
+  compiler, which runtime Theme and the theme build share
+  (`generateLoweredSchemeCSS`), declares each theme's scheme-dependent root
+  and adaptation tokens again on the body's children, with the status roles
+  each adaptation derives. Under a theme on `html`, Core's stylesheet
+  declares its listed defaults again there (`theme/loweredSchemeCoreTokens.json`,
+  which a script generates: the scheme-dependent defaults that not every
+  first-party theme names, and the text colour of each listed fill), each
+  only where the body's children inherit Core's own lowered default
+  unchanged, so a listed default the page, a family or another theme sets is
+  kept. A scheme in a stylesheet the bundler reads, on `html` or `body`
+  (`reset.css` or the page's own CSS in any layer), defines the switches, so
+  that page renders as it does without these rules. These rules make
+  `--lightningcss-light` and `--lightningcss-dark`, the switch names
+  Lightning CSS reads, public custom properties of `astryx.css`. No rule
+  declares `color-scheme`, and an unlowered page is unchanged. A theme only
+  on a wrapper also gets light values inside it. INV23 gap: a token a page
+  overrides on `:root` under a theme on `html` takes the theme's value on
+  the body's children instead of the page's. A dark scheme set only by
+  `<meta name="color-scheme">` gets light values, not dark. A theme that
+  sets no Core colour keeps transparent cards and menus. A family build, a
+  wrapper theme's surfaces read from a portal outside it, Core's defaults on
+  a page with no theme on `html`, the focus ring under a theme that sets its
+  accent, a dark scheme the page sets on an element below `body` in a layer
+  before `astryx-base`, and browsers without container style queries on
+  custom properties (Safari before 18, Firefox before 151) keep the invalid
+  values.
 
 This record does not own:
 
@@ -504,7 +513,7 @@ tiers.
 | INV19            | `generateThemeRules.test.ts` (the scope-root font rule), `reset.test.ts` (the `html` font rule, no font on `body`), and `reset.font.a11y.chromium.spec.ts` (a label measured in a span in `body` has its drawn width in the theme root; a page with no token keeps its font)                                                                                                                                                                           | Text measured or drawn in `body` uses a different font from the token at the page root, or a page with no token changes font                                                                                                                                                                      |
 | INV20            | `ThemeInheritedText.a11y.chromium.spec.ts` (inherited text draws at 14px under Core's default scale and at a theme's own body size), `Theme.test.tsx` (the wrapper's body leading) and `reset.test.ts` (no font size on `html` or `body`)                                                                                                                                                                                                              | Text inside a Theme with no size or line height of its own                                                                                                                                                                                                                                        |
 | INV21            | `generateThemeRules.test.ts` ("a media surface that flips with the page") and `Toast.mediaFallback.test.tsx` (server markup under a system, a forced and a non-flipping theme)                                                                                                                                                                                                                                                                         | A system-mode page's first paint draws a flipping surface on the wrong side, or a theme whose surfaces keep their side gains dark-page rules                                                                                                                                                      |
-| INV23            | `loweredScheme.test.ts` (theme rules; runtime output ends with them), `source-stylesheet.lowered-scheme.test.mjs` (Core's gated defaults), `source-stylesheet.test.mjs` (source build matches prebuilt), `build.lowered-scheme-core-tokens.test.mjs` (the list is current; no first-party theme build declares a listed token), `build-css.data-tokens.test.mjs`, and `build.lowered-scheme.browser.test.mjs` (lowered neutral, three engines)         | A themed surface that is transparent on a lowered page with no scheme, a page with a scheme that renders differently from today, a Core value that replaces a value the page or a theme sets, or a lowered page that differs from the unlowered one                                               |
+| INV23            | `loweredScheme.test.ts` (theme rules; runtime output ends with them), `source-stylesheet.lowered-scheme.test.mjs` (Core's gated defaults), `source-stylesheet.test.mjs` (source build matches prebuilt), `build.lowered-scheme-core-tokens.test.mjs` (the list is the generated one, with the inverted fills and their text colour), `build-css.data-tokens.test.mjs`, and `build.lowered-scheme.browser.test.mjs` (lowered neutral, three engines)    | A themed surface that is transparent on a lowered page with no scheme, a page with a scheme that renders differently from today, a Core value that replaces a value the page or a theme sets, or a lowered page that differs from the unlowered one                                               |
 | INV13, INV14     | Declaration scanner, generator, Theme mounting, CLI receipt tests, and the existing theme-family Chromium guard                                                                                                                                                                                                                                                                                                                                        | One unsafe declaration corrupts neighbors, valid CSS changes, legacy token generation crashes, or reporting changes CSS                                                                                                                                                                           |
 | Built themes     | Theme and CLI build tests                                                                                                                                                                                                                                                                                                                                                                                                                              | Runtime recompiles a built theme, or built output omits canonical rules                                                                                                                                                                                                                           |
 | INV15            | CLI build fixtures with function entries, slot functions, a variant list, and an inherited entry under a replaced list, compared with runtime resolution                                                                                                                                                                                                                                                                                               | Built and runtime icons differ, a function is dropped silently, or tooling enumerates a variant an entry cannot receive                                                                                                                                                                           |

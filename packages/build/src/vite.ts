@@ -549,6 +549,7 @@ function buildLayerSplitPlugin(
     __stylexCollectCss?: () => string;
   };
   let base = '/';
+  let rootDir = options.rootDir;
 
   return {
     name: 'astryx-build-layer-split',
@@ -556,6 +557,7 @@ function buildLayerSplitPlugin(
     enforce: 'post',
     configResolved(config) {
       base = config.base ?? '/';
+      rootDir ??= config.root;
     },
     writeBundle(outputOptions, bundle) {
       const rulesById = stylex.__stylexGetSharedStore?.().rulesById;
@@ -565,7 +567,7 @@ function buildLayerSplitPlugin(
       if (!merged) return;
 
       const split = postProcessCss(
-        renderSplitLayers(rulesById, options),
+        renderSplitLayers(rulesById, {...options, rootDir}),
         options.lightningcssOptions,
       );
 
@@ -886,6 +888,7 @@ function astryxStylexLegacy(options: AstryxVitePluginLegacyOptions): Plugin[] {
                 libraryLayer,
                 productLayer,
                 classNamePrefixes,
+                rootDir: server.config.root,
               }),
             );
           },

@@ -2139,14 +2139,17 @@ export const SCHEME_PROBE_CONDITION =
 /**
  * The theme's rules for a page whose bundler lowers `light-dark()` and that
  * declares no scheme. A lowered token resolves its light and dark switches on
- * the element that declares it. Core's stylesheet sets light switches on the
+ * the element that declares it. Core's stylesheet sets the switches on the
  * body's children there, so these rules declare the theme's scheme-dependent
- * root and adaptation tokens again on them. They belong in `astryx-theme`;
+ * root and adaptation tokens again on them, with the status roles each
+ * adaptation derives. They belong in `astryx-theme`;
  * Core's stylesheet declares its own listed defaults again.
  */
 export function generateLoweredSchemeCSS(theme: DefinedTheme): string {
   const quiet: DiagnosticSink = () => {};
-  const {rules, rootAliases} = statusRoleGenerationContext(theme);
+  const context = statusRoleGenerationContext(theme);
+  const {rules, rootAliases} = context;
+  const derived = adaptationStatusRoleDefaults(context);
   const rootValues: Record<string, string> = {
     ...theme.tokens,
     ...Object.fromEntries(rootAliases),
@@ -2164,8 +2167,12 @@ export function generateLoweredSchemeCSS(theme: DefinedTheme): string {
   if (root) {
     blocks.push(`  ${selector} {\n${root}\n  }`);
   }
-  for (const rule of rules) {
-    const own = {...rule.tokens, ...rule.localTokens};
+  for (const [index, rule] of rules.entries()) {
+    const own = {
+      ...rule.tokens,
+      ...Object.fromEntries(derived[index] ?? []),
+      ...rule.localTokens,
+    };
     const declarations = block({...rootValues, ...own}, Object.keys(own));
     if (declarations) {
       blocks.push(

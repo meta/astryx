@@ -76,6 +76,29 @@ describe('generateLoweredSchemeCSS', () => {
     );
   });
 
+  it('declares the status roles an adaptation derives inside its condition', () => {
+    const theme = defineTheme({
+      name: 'lowered-derived',
+      tokens: {'--color-error': 'light-dark(#d1242f, #ff8182)'},
+      adaptations: {
+        rules: [
+          {
+            when: {pointer: 'coarse'},
+            value: {tokens: {'--color-error': 'light-dark(#7a0000, #ffb3b3)'}},
+          },
+        ],
+      },
+    });
+    const derived = (css: string) =>
+      css
+        .slice(css.indexOf('@media'))
+        .match(/--color-text-error: ([^;]+);/)?.[1];
+    expect(derived(generateLoweredSchemeCSS(theme))).toBeDefined();
+    expect(derived(generateLoweredSchemeCSS(theme))).toBe(
+      derived(generateThemeCSS(theme).component),
+    );
+  });
+
   it('keeps an authored comment with a semicolon whole', () => {
     const css = generateLoweredSchemeCSS(
       defineTheme({
