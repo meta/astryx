@@ -16,6 +16,7 @@
  * - /packages/cli/assets/templates/blocks/components/RadioList/ (showcase blocks)
  */
 
+import {RadioListClearContext} from './RadioListClearContext';
 import {RadioListReasonContext} from './RadioListReasonContext';
 import {createLayerScopedContext} from '../Layer/layerScopedContext';
 import React, {
@@ -86,7 +87,52 @@ const styles = stylex.create({
   },
 });
 
-export interface RadioListProps extends Omit<
+/** One chosen value; activating the checked radio changes nothing. */
+interface RadioListSelection {
+  /**
+   * Whether a click, a tap, or Space on the checked radio clears the group.
+   * @default false
+   */
+  isClearable?: false;
+  /**
+   * The currently selected value; `''` while none is chosen.
+   */
+  value: string;
+  /**
+   * Callback fired when the selected value changes.
+   */
+  onChange: (value: string) => void;
+}
+
+/** One chosen value or none; a second press on the checked radio clears it. */
+interface RadioListClearableSelection {
+  /**
+   * Whether a click, a tap, or Space on the checked radio clears the group.
+   */
+  isClearable: true;
+  /**
+   * The currently selected value; `null` (or `''`) while none is chosen.
+   */
+  value: string | null;
+  /**
+   * Callback fired with the chosen value, or `null` when a click, a tap, or
+   * Space on the checked radio clears the group.
+   */
+  onChange: (value: string | null) => void;
+}
+
+/** The props of a RadioList whose checked radio does not clear. */
+export interface RadioListProps
+  extends RadioListBaseProps, RadioListSelection {}
+
+/** The props of a RadioList whose checked radio clears on a second press. */
+interface RadioListClearableProps
+  extends RadioListBaseProps, RadioListClearableSelection {}
+
+type RadioListAnyProps = RadioListBaseProps &
+  (RadioListSelection | RadioListClearableSelection);
+
+interface RadioListBaseProps extends Omit<
   FieldInputBaseProps<HTMLDivElement>,
   'onChange'
 > {
@@ -105,14 +151,6 @@ export interface RadioListProps extends Omit<
    * Description text displayed below the label.
    */
   description?: string;
-  /**
-   * The currently selected value.
-   */
-  value: string;
-  /**
-   * Callback fired when the selected value changes.
-   */
-  onChange: (value: string) => void;
   /**
    * Layout direction of the radio items.
    * @default "vertical"
@@ -199,6 +237,11 @@ export interface RadioListProps extends Omit<
  * </RadioList>
  * ```
  */
+export function RadioList(props: RadioListClearableProps): ReactNode;
+// Either shape, for a caller that picks one at run time.
+export function RadioList(props: RadioListAnyProps): ReactNode;
+// Last, so a type read from the component is the one without `isClearable`.
+export function RadioList(props: RadioListProps): ReactNode;
 export function RadioList({
   ref,
   label,
@@ -206,6 +249,7 @@ export function RadioList({
   description,
   value,
   onChange,
+  isClearable = false,
   orientation = 'vertical',
   isDisabled = false,
   disabledMessage,
@@ -227,7 +271,7 @@ export function RadioList({
   'aria-labelledby': ariaLabelledByProp,
   'aria-describedby': ariaDescribedByProp,
   ...restProps
-}: RadioListProps) {
+}: RadioListAnyProps): ReactNode {
   const {rest, container} = useFieldInputStyling('RadioList', restProps, {
     containerXstyle,
     containerClassName,
@@ -263,7 +307,8 @@ export function RadioList({
   const contextValue = useMemo<RadioListContextValue>(
     () => ({
       name,
-      value,
+      // The items read a cleared group as none, as they read ''.
+      value: value ?? '',
       onChange,
       isDisabled,
       hasDisabledMessage: showsDisabledMessage,
@@ -306,7 +351,7 @@ export function RadioList({
     (e: React.FocusEvent<HTMLDivElement>) => {
       // Only correct the no-selection case; a selected value already provides
       // a deterministic native tab stop.
-      if (value !== '') {
+      if (value != null && value !== '') {
         return;
       }
 
@@ -366,6 +411,14 @@ export function RadioList({
   );
 
   const tabStop = useRadioGroupTabStop(name);
+  // Only a clearable group's handler takes null.
+  const clear = useMemo(
+    () =>
+      isClearable
+        ? () => (onChange as (value: string | null) => void)(null)
+        : null,
+    [isClearable, onChange],
+  );
 
   return (
     <Field
@@ -445,7 +498,9 @@ export function RadioList({
                 ? disabledMessageTooltip.describedBy
                 : undefined
             }>
-            {children}
+            <RadioListClearContext value={clear}>
+              {children}
+            </RadioListClearContext>
           </RadioListReasonContext>
         </RadioListContext>
       </div>
