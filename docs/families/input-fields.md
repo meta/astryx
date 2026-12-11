@@ -132,7 +132,11 @@ another implementation helper.
   message no shown status announces, and the `onEntryErrorChange` report
   (`spec:AST-118` FR5, FR7, FR8). Each member passes its rejection, its
   message, and whether a caller `error` status wins without the callback; when
-  an entry is rejected and what its message says stay with the member.
+  an entry is rejected and what its message says stay with the member. The
+  same file's `useGroupRejectionMessage` hands a grouped member's own message
+  to its InputGroup, whose status shows it (`component:InputGroup` FR7), and
+  keeps the member's alert silent once a status has announced the rejection
+  (`spec:AST-118` FR5).
 - The internal hook `useValueReplacesEntry`
   (`packages/core/src/Field/useValueReplacesEntry.ts`) decides, for the same
   members, when a new `value` replaces a kept entry: a `value` that arrives in
@@ -454,7 +458,8 @@ DEC-6 does not require unrelated components to add a new floor.
   through `spec:AST-099` FR9, apart from the missing scroll range (its Gap 11),
   a modal BottomSheet shorter than `tall` (its Gap 19), and Back in Firefox for
   Android (its Gap 21). For the other members, `spec:AST-099` lists each gap.
-- **Rejected entries (FR15):** Inside an InputGroup, a member's own rejection
+- **Rejected entries (FR15):** Inside an InputGroup, a rejection whose message
+  the member's own `error` status with a message replaces (`spec:AST-118` FR7)
   shows no visible message. `spec:AST-118` lists each gap.
 - **Verification coverage:** current unit tests prove composition, semantics, and
   individual state behavior, but do not yet provide the complete real-browser
@@ -482,7 +487,7 @@ The exhaustive coverage obligation follows the membership and adoption tables.
 | FR12     | `Typeahead.test.tsx`, `BaseTypeahead.test.tsx`, `Tokenizer.test.tsx`, `Selector.test.tsx`, and `MultiSelector.test.tsx` cases for both attributes, with Enter keeping its member-owned effect; `SearchKeyboard.interaction.browser.spec.ts` on a touch-emulated phone, where the search input a tap focuses carries both | Typeahead; Tokenizer; Selector and MultiSelector search row; a phone viewport with touch emulation                                | A missing attribute, or an Enter whose effect changes with the label, fails                                                                                                                                                                                                                                                                |
 | FR13     | TBD (gap): the per-field keyboard focus tests and simulator evidence `spec:AST-099` FR9 names                                                                                                                                                                                                                            | each member FR13 covers, in the page, a sheet, a docked bar Core moves, a floating bar, and a bar with its own `translate`        | A focused field left under the keyboard in a scroller (including one inside a fixed container FR9 leaves to the app), a Core host, or a docked bar Core moves, or a public prop for the behavior; a field with no scroller between it and a floating, own-`translate`, or full-viewport host is the app's to position and is not a failure |
 | FR14     | `DateInput.test.tsx`, `DateTimeInput.test.tsx`, `TimeInput.test.tsx`, and `NumberInput.rejectedEntry.test.tsx` entryErrorBehavior cases; `FormLayout.test.tsx` "FormLayout defaultEntryErrorBehavior" cases                                                                                                              | DateInput, DateTimeInput, TimeInput, and NumberInput under each value, standalone and in a FormLayout                             | A signal appears before commit under `'blur-or-enter'`, `'complete'` differs from the shipped behavior, or a form default outranks a field's own prop                                                                                                                                                                                      |
-| FR15     | `NumberInput.rejectedEntry.test.tsx`; `TimeInput.test.tsx` and `NativeTimeInput.test.tsx` rejected-entry suites; the DateInput and DateTimeInput rejected-entry suites their records name                                                                                                                                | DateInput, DateTimeInput, TimeInput, and NumberInput, typed and native, standalone and grouped                                    | An unfinished entry is flagged, a commit drops rejected text, a rejection shows no message, or its signals part. Evidence gap: the grouped cases of these suites assert the alert, not the group's status.                                                                                                                                 |
+| FR15     | `NumberInput.rejectedEntry.test.tsx`; `TimeInput.test.tsx` and `NativeTimeInput.test.tsx` rejected-entry suites; the DateInput and DateTimeInput rejected-entry suites their records name; `InputGroup.memberRejection.test.tsx` for the grouped cases                                                                   | DateInput, DateTimeInput, TimeInput, and NumberInput, typed and native, standalone and grouped                                    | An unfinished entry is flagged, a commit drops rejected text, a rejection shows no message, or its signals part.                                                                                                                                                                                                                           |
 
 ## Decision links
 
