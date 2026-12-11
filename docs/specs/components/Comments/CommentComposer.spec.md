@@ -14,6 +14,7 @@ review_triggers:
 verified_by:
   [
     packages/core/src/Comments/CommentComposer.test.tsx,
+    packages/core/src/Comments/CommentsProvider.test.tsx,
     packages/core/src/Comments/Comment.test.tsx,
     packages/core/src/Comments/CommentList.test.tsx,
     packages/core/src/Comments/__tests__/CommentList.a11y.chromium.spec.ts,
@@ -108,15 +109,16 @@ Consumer prop syntax and examples remain in `CommentComposer.doc.mjs`.
 Draft requirements identify their basis so observed code is not mistaken for an
 intentional decision. A `current` contract contains no unresolved rows.
 
-| ID  | Candidate invariant                                                                                                                                                                                       | Basis                               | Draft review state |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------ |
-| FR1 | Standalone, the composer MUST be controlled by `value`, `onChange` and `onSubmit`; inside a provider it MUST write new comments, and inside a thread the thread's replies.                                | composition ruling, pending record  | verify             |
-| FR2 | `useCommentComposer().insertText` MUST insert at the caret the viewer left before a picker took focus, and inside an emoji button's popover close it.                                                     | composition ruling, pending record  | verify             |
-| FR3 | The composer MUST show an emoji button only when one is composed, and MUST import no emoji picker.                                                                                                        | composition ruling, pending record  | human decision     |
-| FR4 | While a post is in flight, Post MUST stay focusable and refuse a second press, and the composer MUST report busy.                                                                                         | `spec:AST-085`                      | verify             |
-| FR5 | Each part MUST combine `xstyle`, `className` and `style` on its root and forward its ref; the composer reflects on `comment-composer` and the footer on `comment-composer-footer`.                        | `architecture:public-component-api` | verify             |
-| FR6 | The composer MUST show the element it receives as `controls` after its footer and before Post.                                                                                                            | composition ruling, pending record  | verify             |
-| FR7 | The composer MUST turn live announcements off for its own content, so a surrounding log never reads the viewer's typing aloud, and its error Banner MUST announce itself once through the shared channel. | `spec:AST-086` FR1 and FR2          | verify             |
+| ID  | Candidate invariant                                                                                                                                                                                                                                                                                          | Basis                               | Draft review state |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------- | ------------------ |
+| FR1 | Standalone, the composer MUST be controlled by `value`, `onChange` and `onSubmit`; inside a provider it MUST write new comments, and inside a thread the thread's replies.                                                                                                                                   | composition ruling, pending record  | verify             |
+| FR2 | `useCommentComposer().insertText` MUST insert at the caret the viewer left before a picker took focus, and inside an emoji button's popover close it.                                                                                                                                                        | composition ruling, pending record  | verify             |
+| FR3 | The composer MUST show an emoji button only when one is composed, and MUST import no emoji picker.                                                                                                                                                                                                           | composition ruling, pending record  | human decision     |
+| FR4 | While a post is in flight, Post MUST stay focusable and refuse a second press, and the composer MUST report busy.                                                                                                                                                                                            | `spec:AST-085`                      | verify             |
+| FR5 | Each part MUST combine `xstyle`, `className` and `style` on its root and forward its ref; the composer reflects on `comment-composer` and the footer on `comment-composer-footer`.                                                                                                                           | `architecture:public-component-api` | verify             |
+| FR6 | The composer MUST show the element it receives as `controls` after its footer and before Post.                                                                                                                                                                                                               | composition ruling, pending record  | verify             |
+| FR7 | The composer MUST turn live announcements off for its own content, so a surrounding log never reads the viewer's typing aloud, and its error Banner MUST announce itself once through the shared channel.                                                                                                    | `spec:AST-086` FR1 and FR2          | verify             |
+| FR8 | Inside a provider or thread, each of `placeholder`, `triggers`, `agentCommands`, `highlightColor`, `onUploadImages`, `isSubmitting` and `onSubmit` that the composer gets MUST win over the surrounding provider's or thread's value for this composer, and each one it does not get MUST be read from them. | `spec:AST-145` FR4 and DEC-10       | verify             |
 
 ### Allowed variation
 
@@ -132,7 +134,7 @@ intentional decision. A `current` contract contains no unresolved rows.
 
 ### Transformation and precedence order
 
-- **ORD1 — Draft owner.** A `value` prop, else the thread's reply draft, else the provider's new-comment draft.
+- **ORD1 — Draft owner, then the other props.** The draft is the `value` prop when passed, else the surrounding thread's reply draft, else the provider's new-comment draft; with no provider or thread and no `value`, it is empty. Each other behavior prop is the composer's own when passed, else the provider's, else its default (FR8).
 
 ### Performance and resources
 
@@ -163,13 +165,14 @@ The composer paints the `comment-composer` target; the footer paints
 
 ## Verification map
 
-| Contract                | Verification                                                      | Representative states                       | Mutation or failure expectation                                             | Audit section                    |
-| ----------------------- | ----------------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------- | -------------------------------- |
-| FR1, FR2, FR4, AR1, AR2 | `CommentComposer.test.tsx`                                        | standalone, new comment, reply, busy, error | a lost caret or a disabled Post during a post fails                         | `audit:CommentComposer/behavior` |
-| FR3                     | `CommentComposer.test.tsx` and Lab `commentsComposition.test.tsx` | with and without an emoji button            | an emoji button without a composed one fails                                | `audit:CommentComposer/api`      |
-| FR5                     | `hostDataAttributes.test.tsx` and the probe theme check           | root passthrough                            | a dropped input fails                                                       | `audit:CommentComposer/api`      |
-| FR6                     | `Comment.test.tsx`                                                | a product control                           | a control missing or after Post fails                                       | `audit:CommentComposer/api`      |
-| FR7, AR3                | `CommentList.test.tsx` and `CommentList.a11y.chromium.spec.ts`    | a composer as a list's first child          | typing that a log reads aloud, or a failure announced twice or never, fails | `audit:CommentComposer/behavior` |
+| Contract                | Verification                                                      | Representative states                                                    | Mutation or failure expectation                                                                               | Audit section                    |
+| ----------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| FR1, FR2, FR4, AR1, AR2 | `CommentComposer.test.tsx`                                        | standalone, new comment, reply, busy, error                              | a lost caret or a disabled Post during a post fails                                                           | `audit:CommentComposer/behavior` |
+| FR3                     | `CommentComposer.test.tsx` and Lab `commentsComposition.test.tsx` | with and without an emoji button                                         | an emoji button without a composed one fails                                                                  | `audit:CommentComposer/api`      |
+| FR5                     | `hostDataAttributes.test.tsx` and the probe theme check           | root passthrough                                                         | a dropped input fails                                                                                         | `audit:CommentComposer/api`      |
+| FR6                     | `Comment.test.tsx`                                                | a product control                                                        | a control missing or after Post fails                                                                         | `audit:CommentComposer/api`      |
+| FR7, AR3                | `CommentList.test.tsx` and `CommentList.a11y.chromium.spec.ts`    | a composer as a list's first child                                       | typing that a log reads aloud, or a failure announced twice or never, fails                                   | `audit:CommentComposer/behavior` |
+| FR8                     | `CommentsProvider.test.tsx`                                       | a composer with no props, and one with its own `onSubmit`, in a provider | a provider value that wins over the composer's own prop, or an omitted prop not read from the provider, fails | `audit:CommentComposer/api`      |
 
 ## Decision log
 

@@ -14,6 +14,7 @@ review_triggers:
 verified_by:
   [
     packages/core/src/Comments/CommentThread.test.tsx,
+    packages/core/src/Comments/CommentsProvider.test.tsx,
     packages/core/src/Comments/Comment.test.tsx,
     packages/lab/src/commentsComposition.test.tsx,
     apps/storybook/stories/Comments.stories.tsx,
@@ -72,8 +73,10 @@ replying and dismissal behavior the list gives each thread.
 - Compatibility class: additive Core export; Lab does not export it
   (`component:CommentList` FR12)
 - Controlled/uncontrolled behavior: the thread data and every mutation are
-  controlled by the host; `isSelected` and `onSelectedChange` control whether
-  it is open, or the family keeps it
+  controlled by the host; with no provider or list around it, `isSelected` and
+  `onSelectedChange` control whether it is open, or the thread keeps it; inside
+  a `CommentsProvider` or `CommentList`, which owns selection and drafts, they
+  are ignored, with one development warning (`spec:AST-145` FR4 and DEC-10)
 - Migration decision: import from `@astryxdesign/core` (`component:CommentList`
   FR12)
 
@@ -116,6 +119,7 @@ intentional decision. A `current` contract contains no unresolved rows.
 | FR5 | With `onDismiss`, an outside press or an unhandled Escape MUST dismiss the thread, except that the first request over an unsaved reply or edit shakes the thread, returns focus to the draft and announces the warning.                                                               | documented promise and current behavior | verify             |
 | FR6 | Inside the list, the list's log MUST deliver a composed typing line once per change, and the thread MUST add no live role and no announcement of its own. FR6 gap: in a standalone thread the family announces no typing change; only a composed line that announces itself is heard. | composition ruling, pending record      | human decision     |
 | FR7 | The thread MUST combine `xstyle`, `className` and `style` on its root, forward its ref and neutral DOM props, and reflect its surface on the `comment-thread` theming target.                                                                                                         | `architecture:public-component-api`     | verify             |
+| FR8 | Inside a `CommentsProvider` or `CommentList`, which owns selection and drafts, the thread MUST ignore its own `isSelected` and `onSelectedChange` and warn once in development.                                                                                                       | `spec:AST-145` FR4 and DEC-10           | verify             |
 
 ### Allowed variation
 
@@ -166,11 +170,12 @@ The thread paints the `comment-thread` target; `CommentAvatarColumn` paints
 
 ## Verification map
 
-| Contract           | Verification                                                                                                           | Representative states                                | Mutation or failure expectation                                                          | Audit section                  |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------ |
-| FR1–FR5, AR1–AR2   | `CommentThread.test.tsx`                                                                                               | collapsed, open, replying, popover dismissal         | focus moved by a host selection, or a lost draft, fails                                  | `audit:CommentThread/behavior` |
-| FR2, FR3, FR6, AR3 | `Comment.test.tsx`, `CommentList.test.tsx`, Lab `commentsComposition.test.tsx`, `CommentsLayout.a11y.chromium.spec.ts` | composed typing line, avatar-column row, LTR and RTL | a repeated typer, the viewer listed, a misaligned piece, or a doubled announcement fails | `audit:CommentThread/api`      |
-| FR7                | `hostDataAttributes.test.tsx` and the probe theme check                                                                | root passthrough and reflected surface               | a dropped input fails                                                                    | `audit:CommentThread/api`      |
+| Contract           | Verification                                                                                                           | Representative states                                                                         | Mutation or failure expectation                                                          | Audit section                  |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------ |
+| FR1–FR5, AR1–AR2   | `CommentThread.test.tsx`                                                                                               | collapsed, open, replying, popover dismissal                                                  | focus moved by a host selection, or a lost draft, fails                                  | `audit:CommentThread/behavior` |
+| FR2, FR3, FR6, AR3 | `Comment.test.tsx`, `CommentList.test.tsx`, Lab `commentsComposition.test.tsx`, `CommentsLayout.a11y.chromium.spec.ts` | composed typing line, avatar-column row, LTR and RTL                                          | a repeated typer, the viewer listed, a misaligned piece, or a doubled announcement fails | `audit:CommentThread/api`      |
+| FR7                | `hostDataAttributes.test.tsx` and the probe theme check                                                                | root passthrough and reflected surface                                                        | a dropped input fails                                                                    | `audit:CommentThread/api`      |
+| FR8                | `CommentsProvider.test.tsx`                                                                                            | a thread with its own `isSelected` beside another thread in one provider; a reply in progress | two open threads, a lost reply, or a missing or repeated warning fails                   | `audit:CommentThread/behavior` |
 
 ## Decision log
 
