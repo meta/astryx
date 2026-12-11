@@ -172,13 +172,6 @@ describe('route resolution', () => {
       ['chart-sequential-colors', 'Sequential'],
       ['chart-reference-colors', 'Reference'],
       ['chart-diverging-colors', 'Diverging'],
-      ['chart-surface-tokens', 'Chart surface'],
-      ['chart-typography-tokens', 'Typography'],
-      ['chart-axes-and-gridlines-tokens', 'Axes and gridlines'],
-      ['chart-marks-tokens', 'Chart marks'],
-      ['chart-legends-tokens', 'Legends'],
-      ['chart-tooltips-tokens', 'Tooltips'],
-      ['chart-annotations-tokens', 'Annotations'],
     ];
     // The page opens with its first guide; the namespace has no intro, and
     // the placeholder guide is gone.
@@ -199,6 +192,28 @@ describe('route resolution', () => {
     expect(docRedirects['visualization-references-references-about']).toBe(
       undefined,
     );
+  });
+
+  it('redirects old chart styling guide slugs to Foundations', () => {
+    const moves = {
+      'visualization-references-chart-surface-tokens':
+        '/docs/visualization-foundations?tab=guidelines#chart-styling-chart-surface',
+      'visualization-references-chart-typography-tokens':
+        '/docs/visualization-foundations?tab=guidelines#chart-styling-typography',
+      'visualization-references-chart-axes-and-gridlines-tokens':
+        '/docs/visualization-foundations?tab=guidelines#chart-styling-axes-and-gridlines',
+      'visualization-references-chart-marks-tokens':
+        '/docs/visualization-foundations?tab=guidelines#chart-styling-chart-marks',
+      'visualization-references-chart-legends-tokens':
+        '/docs/visualization-foundations?tab=guidelines#chart-styling-legends',
+      'visualization-references-chart-tooltips-tokens':
+        '/docs/visualization-foundations?tab=guidelines#chart-styling-tooltips',
+      'visualization-references-chart-annotations-tokens':
+        '/docs/visualization-foundations?tab=guidelines#chart-styling-annotations',
+    };
+    for (const [slug, target] of Object.entries(moves)) {
+      expect(docRedirects[slug]).toBe(target);
+    }
   });
 
   it('opens the data-colors guide on the Foundations page, from its old slug too', () => {

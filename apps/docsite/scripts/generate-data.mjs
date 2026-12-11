@@ -2086,10 +2086,28 @@ async function generateDocsRegistry() {
   }
   applySidebarParents(docTopics);
   const docsTreeRoutes = [...new Set(tree.routes)].sort();
+  const movedChartStyling = {
+    'visualization-references-chart-surface-tokens':
+      '/docs/visualization-foundations?tab=guidelines#chart-styling-chart-surface',
+    'visualization-references-chart-typography-tokens':
+      '/docs/visualization-foundations?tab=guidelines#chart-styling-typography',
+    'visualization-references-chart-axes-and-gridlines-tokens':
+      '/docs/visualization-foundations?tab=guidelines#chart-styling-axes-and-gridlines',
+    'visualization-references-chart-marks-tokens':
+      '/docs/visualization-foundations?tab=guidelines#chart-styling-chart-marks',
+    'visualization-references-chart-legends-tokens':
+      '/docs/visualization-foundations?tab=guidelines#chart-styling-legends',
+    'visualization-references-chart-tooltips-tokens':
+      '/docs/visualization-foundations?tab=guidelines#chart-styling-tooltips',
+    'visualization-references-chart-annotations-tokens':
+      '/docs/visualization-foundations?tab=guidelines#chart-styling-annotations',
+  };
   const docRedirects = Object.fromEntries(
-    Object.entries({...merged.redirects, ...tree.redirects}).sort(([a], [b]) =>
-      a.localeCompare(b),
-    ),
+    Object.entries({
+      ...merged.redirects,
+      ...tree.redirects,
+      ...movedChartStyling,
+    }).sort(([a], [b]) => a.localeCompare(b)),
   );
   for (const slug of Object.keys(docRedirects)) {
     if (docTopics.some(topic => topic.topic === slug)) {
@@ -2098,7 +2116,24 @@ async function generateDocsRegistry() {
   }
   // Saved links to a moved guide's sections on its old root page.
   /** @type {Record<string, Record<string, string>>} */
-  const docAnchorRedirects = {};
+  const docAnchorRedirects = {
+    'visualization-references': {
+      'chart-surface':
+        '/docs/visualization-foundations?tab=guidelines#chart-styling-chart-surface',
+      typography:
+        '/docs/visualization-foundations?tab=guidelines#chart-styling-typography',
+      'axes-and-gridlines':
+        '/docs/visualization-foundations?tab=guidelines#chart-styling-axes-and-gridlines',
+      'chart-marks':
+        '/docs/visualization-foundations?tab=guidelines#chart-styling-chart-marks',
+      legends:
+        '/docs/visualization-foundations?tab=guidelines#chart-styling-legends',
+      tooltips:
+        '/docs/visualization-foundations?tab=guidelines#chart-styling-tooltips',
+      annotations:
+        '/docs/visualization-foundations?tab=guidelines#chart-styling-annotations',
+    },
+  };
   for (const [rootSlug, routes] of MOVED_GUIDE_ANCHORS) {
     for (const route of routes) {
       const href = docRedirects[routeSlug(route)];
