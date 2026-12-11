@@ -4,6 +4,7 @@
 
 import {VStack} from '@astryxdesign/core/Layout';
 import {AnchorHeading} from './AnchorHeading';
+import {AnchorRedirect} from './AnchorRedirect';
 import {ContentBlockRenderer} from './ContentBlockRenderer';
 import {BestPracticesBlock} from './BestPracticesBlock';
 import {DocPageLayout} from './DocPageLayout';
@@ -62,11 +63,14 @@ export function ReferenceDocView({
   description,
   sections,
   sectionOverrides,
+  movedAnchors,
 }: {
   title: string;
   description: string;
   sections: DocSection[];
   sectionOverrides?: SectionOverrides;
+  /** Saved anchors whose sections moved to another page, each to its new URL. */
+  movedAnchors?: Record<string, string>;
 }) {
   const {sectionIds, blockIds, outline} = buildOutline(sections);
   const headings = showsSectionHeadings(sections);
@@ -76,6 +80,7 @@ export function ReferenceDocView({
       title={title}
       description={description}
       outline={headings ? outline : []}>
+      {movedAnchors ? <AnchorRedirect anchors={movedAnchors} /> : null}
       {sections.map((section, i) => {
         const id = sectionIds[i];
         const override = sectionOverrides?.[section.title];

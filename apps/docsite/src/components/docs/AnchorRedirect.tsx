@@ -8,7 +8,8 @@
  *   section is now.
  * @output Nothing visible. When the page's URL anchor is a moved one, the
  *   browser goes to the new URL, replacing the history entry.
- * @position Rendered by the docs topic page for slugs in docAnchorRedirects.
+ * @position Rendered by ReferenceDocView when the docs topic page passes it
+ *   the slug's entry in docAnchorRedirects.
  *   A server redirect never receives the anchor, so the page forwards it.
  */
 
