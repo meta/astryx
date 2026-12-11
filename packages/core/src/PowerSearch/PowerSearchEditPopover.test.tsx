@@ -828,6 +828,62 @@ describe('value save', () => {
   });
 });
 
+describe('an open value editor inside a form', () => {
+  const config: PowerSearchConfig = {
+    name: 'entries',
+    fields: [
+      {
+        key: 'level',
+        label: 'Level',
+        operators: [{key: 'equals', label: 'equals', value: {type: 'integer'}}],
+      },
+    ],
+  };
+  const filters = {
+    number: {
+      field: 'level',
+      operator: 'equals',
+      value: {type: 'integer', value: 5},
+    },
+  } satisfies Record<string, PowerSearchFilter>;
+
+  function Harness({filter}: {filter: PowerSearchFilter}) {
+    const internalConfig = useInternalConfig(config);
+    return (
+      <PowerSearchEditPopover
+        config={internalConfig}
+        filter={filter}
+        mode="edit"
+        onSave={() => {}}
+        onCancel={() => {}}
+      />
+    );
+  }
+
+  it.each([['number', 'spinbutton', 'Value', '1.5']] as const)(
+    'a rejected %s entry stops the submission of the form around the editor',
+    async (kind, role, name, rejected) => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn((event: {preventDefault(): void}) =>
+        event.preventDefault(),
+      );
+      const {container} = render(
+        <form onSubmit={onSubmit}>
+          <Harness filter={filters[kind]} />
+          <button type="submit">Save</button>
+        </form>,
+      );
+      const form = container.querySelector('form') as HTMLFormElement;
+      const input = screen.getByRole(role, {name});
+      await user.clear(input);
+      await user.type(input, rejected);
+      act(() => form.requestSubmit());
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+    },
+  );
+});
+
 describe('custom operator editor save', () => {
   // A custom editor that keeps its own draft and takes Enter itself, as a
   // combobox does: the popover's own Enter handler sees a handled key.
