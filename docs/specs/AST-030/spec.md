@@ -372,9 +372,9 @@ they are separately named.
   merge-group entries and `release-check` dispatches always run the full suite,
   and release checks keep FR12's full scope. The React Native jobs are the one
   exception to every full-suite rule here: they follow their own path rules
-  (FR33), so shared infrastructure alone, `main` and `release-check`
-  dispatches run none of them, and a merge-group entry or a fail-closed
-  condition runs all three.
+  (FR33), so `main`, `release-check` dispatches and a change outside the two
+  packages that touches none of those paths run none of them, and a
+  merge-group entry or a fail-closed condition runs all three.
 - **FR14 — Every workflow declares when it runs, as an allowlist.** Each
   workflow in `.github/workflows` states the positive condition that makes it
   relevant, and runs only when that condition holds. A workflow whose push or
@@ -804,8 +804,9 @@ they are separately named.
   to its CI, and the JavaScript job also runs for a lockfile change. A change
   to the lane's script (`.github/scripts/react-native.sh`) or to the scope
   action runs all three, and so does a merge-queue entry or a scope that
-  cannot be decided. Shared infrastructure alone runs none of them (FR13), and
-  neither do `main`'s full runs or the release-check. A change beside any other path than a Changeset, a rename into or out
+  cannot be decided. A change outside the two packages that touches none of
+  these paths runs none of them (FR13), and neither do `main`'s full runs or
+  the release-check. A change beside any other path than a Changeset, a rename into or out
   of the two packages, an incomplete file list, or a base whose classifier has
   no React Native-only lane runs CI as for any pull request. In such a change
   the packages' own manifests, configuration and root scripts are shared
@@ -1669,13 +1670,15 @@ pull request cannot merge with a failing React Native check, and a runner
 decision that fails cannot pass as a skip (FR7).
 
 A React Native-only push runs its jobs at once, for every author who may run
-CI (FR17), as a Lab-only push does (FR20). They are the only checks of the two packages, and a
-React Native lab pull request from an author who is not an engineering owner
-waits for an engineering owner's approval (`architecture:knowledge-contracts`
-DEC-25), so deferring them would leave it with no check until that approval.
-Merging still waits for the review gate. This is the one lane whose deferral
-exception runs heavy work: DEC-32's rule that heavy suites run only at heads
-that can merge does not hold for it.
+CI (FR17), as a Lab-only push does (FR20). A React Native lab pull request
+from an author who is not an engineering owner waits for an engineering
+owner's approval (`architecture:knowledge-contracts` DEC-25). Under deferral,
+lint would be its only check until then, and its tests and compiles would
+wait. The lane runs them at once and accepts that the compiles, up to
+forty-five minutes each, also run on heads that never merge. Merging still
+waits for the review gate. This is the one lane whose deferral exception runs
+heavy work: DEC-32's rule that heavy suites run only at heads that can merge
+does not hold for it.
 
 Each compile has forty-five minutes: it builds a whole app shell, with
 CocoaPods and Xcode for iOS and Gradle for Android, and keeps no cache between
@@ -1686,8 +1689,9 @@ for a job that outlives its budget.
 
 The jobs follow only their own paths. `main` and the release-check run none
 of them, and neither does a change outside the two packages that touches no
-React Native path. Such a change that breaks them shows on a merge-queue
-entry, which runs all three, or on the next pull request that changes them.
+React Native path. A merge rests on the pull request's own run (DEC-25), so
+such a change that breaks them lands, and the next pull request that changes
+them meets the failure.
 
 Rejected: full CI for every React Native change (it spends the web suites on
 packages that no web check reads); React Native jobs outside the required
