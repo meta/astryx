@@ -9,10 +9,16 @@ import {ListBlock} from './ListBlock';
 import {Heading} from '@astryxdesign/core/Text';
 import type {ContentBlock} from '../../generated/docsRegistry';
 
-export function ContentBlockRenderer({block}: {block: ContentBlock}) {
+export function ContentBlockRenderer({
+  block,
+  rich,
+}: {
+  block: ContentBlock;
+  rich?: boolean;
+}) {
   switch (block.type) {
     case 'prose':
-      return <ProseBlock text={block.text ?? ''} />;
+      return <ProseBlock text={block.text ?? ''} rich={rich} />;
     case 'heading': {
       const headingBlock = block as ContentBlock & {
         level?: 3 | 4 | 5 | 6;
@@ -33,10 +39,20 @@ export function ContentBlockRenderer({block}: {block: ContentBlock}) {
       );
     case 'table':
       return (
-        <TableBlock headers={block.headers ?? []} rows={block.rows ?? []} />
+        <TableBlock
+          headers={block.headers ?? []}
+          rows={block.rows ?? []}
+          rich={rich}
+        />
       );
     case 'list':
-      return <ListBlock items={block.items ?? []} listStyle={block.style} />;
+      return (
+        <ListBlock
+          items={block.items ?? []}
+          listStyle={block.style}
+          rich={rich}
+        />
+      );
     default: {
       const type = (block as {type?: unknown}).type;
       if (

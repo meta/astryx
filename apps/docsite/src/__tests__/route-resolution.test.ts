@@ -145,7 +145,7 @@ describe('route resolution', () => {
     expect(root?.sections.map(section => section.title)).toEqual(['Overview']);
     const subpages = [
       ['visualization-chart-types-and-anatomy', 'Chart types & anatomy'],
-      ['visualization-foundations', 'Foundations'],
+      ['visualization-foundations', 'Colors & styling'],
       ['visualization-layout-and-interactions', 'Layout & interactions'],
       ['visualization-accessibility', 'Accessibility'],
       ['visualization-references', 'References'],
@@ -198,10 +198,26 @@ describe('route resolution', () => {
         `/docs/visualization-foundations#${anchor}`,
       );
     }
+    const rendererIds = new Set([
+      'choose-a-path',
+      'use-datavars',
+      'use-raw-css-variables',
+      'draw-canvas-with-resolved-colors',
+      'configure-vega-lite',
+    ]);
     const guideAnchors = buildOutline(
-      foundations?.sections ?? [],
-    ).sectionIds.filter(id => !id.startsWith('overview'));
+      (foundations?.sections ?? []).filter(section =>
+        rendererIds.has(section.id ?? ''),
+      ),
+    ).sectionIds;
     expect(Object.keys(moved).sort()).toEqual(guideAnchors.sort());
+    expect(foundations?.sections.map(section => section.id)).toEqual(
+      expect.arrayContaining([
+        'guidelines-chart-styling',
+        'implementation-style-a-recharts-chart-with-theme-tokens',
+        'accessibility-check-color-contrast',
+      ]),
+    );
     expect(
       pageBySlug
         .get('visualization')

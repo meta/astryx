@@ -20,6 +20,9 @@ import {docTopics} from '../generated/docsRegistry';
 vi.mock('../components/docs/PackageStubPage', () => ({
   PackageStubPage: () => null,
 }));
+vi.mock('../components/docs/FoundationsDocView', () => ({
+  FoundationsDocView: () => null,
+}));
 vi.mock('../components/docs/ReferenceDocView', () => ({
   ReferenceDocView: () => null,
 }));

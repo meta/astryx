@@ -9,7 +9,7 @@ export const docs = {
   type: 'namespace',
   name: 'foundations',
   placement: {parent: 'namespace:visualization', slot: 'guides', order: 20},
-  title: 'Foundations',
+  title: 'Colors & styling',
   summary: 'Color, styling and theming for charts in any renderer.',
   slots: {
     guides: {title: 'Guides', accepts: {kinds: ['generic']}},

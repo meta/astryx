@@ -18,6 +18,7 @@ import {
 } from '../../../../generated/docsRegistry';
 import {packages} from '../../../../generated/packageRegistry';
 import {components} from '../../../../generated/componentRegistry';
+import {FoundationsDocView} from '../../../../components/docs/FoundationsDocView';
 import {ReferenceDocView} from '../../../../components/docs/ReferenceDocView';
 import {TokensDocView} from '../../../../components/docs/TokensDocView';
 import {PackageStubPage} from '../../../../components/docs/PackageStubPage';
@@ -102,6 +103,15 @@ export default async function DocPage({
 
   const topic = docTopics.find(d => d.topic === slug);
   if (topic) {
+    if (topic.topic === 'visualization-foundations') {
+      return (
+        <FoundationsDocView
+          title={topic.title}
+          description={topic.description}
+          sections={topic.sections}
+        />
+      );
+    }
     const isTokenTopic =
       topic.category === 'foundations' && TOKEN_TOPICS.has(topic.topic);
     return isTokenTopic ? (
