@@ -27,13 +27,10 @@ const FADED = `calc(${INSET} + var(--_scroll-fade-length, ${spacingVars['--spaci
 const STOPS =
   'transparent var(--_scroll-fade-start-0), black var(--_scroll-fade-start-1), black calc(100% - var(--_scroll-fade-end-1)), transparent calc(100% - var(--_scroll-fade-end-0))';
 
-// The fade is the top layer. It ends where a vertical classic scrollbar
-// begins, so the inline-end fade reaches clear at the scrollbar's inner edge,
-// as the start fade does at the box edge. Two solid layers cover each classic
-// scrollbar and the border beyond it, which the viewport hook measures (0 for
-// an overlay scrollbar), so a scrollbar's arrows and thumb stay crisp.
-// Each classic scrollbar's thickness plus the border beyond it, and the width
-// the fade spans.
+// The fade ends at a vertical classic scrollbar's inner edge, so both edges
+// fade alike. Two solid layers cover the classic scrollbars that the viewport
+// hook measures. They keep each scrollbar opaque, so the fade never reaches
+// its arrows or thumb.
 const BAR_X = 'var(--_scroll-bar-x, 0px)';
 const BAR_Y = 'var(--_scroll-bar-y, 0px)';
 const FADE_WIDTH = `calc(100% - ${BAR_X})`;

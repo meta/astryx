@@ -499,7 +499,7 @@ first descendant, because that changes the consumer's sequential focus order.
 ### DEC-5 — The scroll-edge fade is the same on every device
 
 **Reference:** `spec:AST-025/DEC-5`
-**Decider:** `cixzhang`, `2026-12-04` 08:58:55 PT: "This is a visual that should not be different between phobe and desktop. No reason it should deviate per surface"; 13:18:18 PT: "for the table overflow with the fade thing, can we check the behavior? I'm okay with keeping the fade but it needs to be consistent between mobile and desktop"; 13:20:47 PT: "agree, go ahead"
+**Decider:** `cixzhang`, `2026-12-04` 06:58 PT: "This is a visual that should not be different between phobe and desktop. No reason it should deviate per surface"; 13:18:18 PT: "for the table overflow with the fade thing, can we check the behavior? I'm okay with keeping the fade but it needs to be consistent between mobile and desktop"; 13:20:47 PT: "agree, go ahead"
 
 A viewport that applies the scroll-edge presenter fades each inline edge that
 hides content the same way on every device and under every pointer (FR22). The

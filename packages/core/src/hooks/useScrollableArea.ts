@@ -265,24 +265,6 @@ function useStableComposedRef(
   );
 }
 
-/**
- * Adds axis-aware scroll behavior to caller-owned viewport and content boxes.
- * The returned prop getters compose refs and preserve caller props, so spread
- * order cannot detach measurement or override behavior-owned accessibility.
- *
- * @example
- * ```
- * const {getViewportProps, getContentProps, state} = useScrollableArea({
- *   axis: 'block',
- *   keyboardAccess: {owner: 'viewport', label: 'Activity history'},
- * });
- * return (
- *   <div {...getViewportProps({xstyle: styles.viewport})}>
- *     <div {...getContentProps()}>{children}</div>
- *   </div>
- * );
- * ```
- */
 // Each classic scrollbar's thickness plus the border beyond it, for the
 // scroll-edge fade's mask (scrollEdgeFade.ts): the vertical one, then the
 // horizontal one.
@@ -336,6 +318,24 @@ function clearScrollbarSizes(viewport: HTMLElement): void {
   }
 }
 
+/**
+ * Adds axis-aware scroll behavior to caller-owned viewport and content boxes.
+ * The returned prop getters compose refs and preserve caller props, so spread
+ * order cannot detach measurement or override behavior-owned accessibility.
+ *
+ * @example
+ * ```
+ * const {getViewportProps, getContentProps, state} = useScrollableArea({
+ *   axis: 'block',
+ *   keyboardAccess: {owner: 'viewport', label: 'Activity history'},
+ * });
+ * return (
+ *   <div {...getViewportProps({xstyle: styles.viewport})}>
+ *     <div {...getContentProps()}>{children}</div>
+ *   </div>
+ * );
+ * ```
+ */
 export function useScrollableArea({
   axis,
   keyboardAccess,
