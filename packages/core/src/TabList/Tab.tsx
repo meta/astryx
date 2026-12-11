@@ -46,6 +46,7 @@ import {EDGE_COMP_ATTR} from '../Layout/edgeCompensation.stylex';
 import {themeProps} from '../utils/themeProps';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {isRenderable} from '../utils/isRenderable';
+import {reducedMotionFadeConsts} from '../motion/reducedMotion.stylex';
 
 export interface TabProps extends BaseProps<HTMLButtonElement> {
   /**
@@ -109,6 +110,9 @@ export interface TabProps extends BaseProps<HTMLButtonElement> {
 // 1 while on and 1 → 0 over the release, and inherited resolved by the layer
 // that paints it. See interactionOverlay.stylex.ts.
 const pressedOverlayImage = 'var(--_press-paint-image)';
+
+/** The selection line's fade under reduced motion, never longer than the policy's fade. */
+const INDICATOR_FADE_REDUCED = `min(${durationVars['--duration-fast']}, ${reducedMotionFadeConsts.duration})`;
 
 const styles = stylex.create({
   base: {
@@ -219,9 +223,11 @@ const styles = stylex.create({
     borderRadius: radiusVars['--radius-full'],
     pointerEvents: 'none',
     transitionProperty: 'opacity, background-color',
+    // Under reduced motion the line still cross-fades, within the fade's
+    // limit. Its color follows the fade, so a line that leaves fades out.
     transitionDuration: {
       default: durationVars['--duration-fast'],
-      '@media (prefers-reduced-motion: reduce)': '0s',
+      '@media (prefers-reduced-motion: reduce)': INDICATOR_FADE_REDUCED,
     },
     transitionTimingFunction: easeVars['--ease-standard'],
   },

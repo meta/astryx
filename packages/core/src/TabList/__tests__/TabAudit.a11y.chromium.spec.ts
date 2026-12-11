@@ -537,8 +537,9 @@ for (const item of cases) {
     }
 
     if (item.kind === 'motion') {
-      // Under reduced motion a hover or selection colour, the press onset, and
-      // the indicator change at once with any pointer.
+      // Under reduced motion a hover or selection colour and the press onset
+      // change at once with any pointer, and the indicator cross-fades in
+      // 200 ms or less.
       for (const tab of rest.tabs) {
         const {label, layer, indicator} = tab.transitions;
         if (item.motion === 'no-preference') {
@@ -550,8 +551,16 @@ for (const item of cases) {
           );
         } else {
           check(
-            [label, layer, indicator].every(value => value === '0s'),
-            `tab ${tab.value} still transitions under reduced motion: label ${label} layer ${layer} indicator ${indicator}`,
+            [label, layer].every(value => value === '0s'),
+            `tab ${tab.value} still transitions under reduced motion: label ${label} layer ${layer}`,
+          );
+          const indicatorMs =
+            indicator == null
+              ? NaN
+              : parseFloat(indicator) * (indicator.endsWith('ms') ? 1 : 1000);
+          check(
+            indicatorMs > 0 && indicatorMs <= 200,
+            `tab ${tab.value} indicator does not cross-fade in 200 ms or less under reduced motion: ${indicator}`,
           );
         }
       }
