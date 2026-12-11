@@ -108,6 +108,7 @@ changed component or full-library sweep
   → run curated component checks
   → combine results per component
        measured
+       inferred N/A
        verified N/A
        unexplained coverage gap
        optional known debt (unresolved proposal)
@@ -120,8 +121,8 @@ Lint and rendered audit are complementary:
   declarations alone;
 - browser checks prove computed geometry, visibility, ordering, hit targets,
   scroll/drag behavior, and composed transforms;
-- verified-N/A evidence, admitted under OQ1, proves only that reviewed source and
-  stories currently expose no direction-sensitive relationship.
+- inferred-N/A and verified-N/A evidence, admitted under OQ1, prove only that
+  source and stories currently expose no direction-sensitive relationship.
 
 ## Boundaries and invariants
 
@@ -138,8 +139,9 @@ Lint and rendered audit are complementary:
   behavior, the result is a finding. Known history does not turn incorrect RTL
   behavior into pass or N/A.
 - **INV4 — All-N/A is not measured.** A component for which every dimension is N/A
-  has no positive RTL evidence. It is either verified not applicable under an
-  admitted evidence policy or remains a coverage gap/debt.
+  has no positive RTL evidence. It is inferred not applicable when OQ1's evidence
+  rule holds, verified not applicable under an admitted entry, or remains a
+  coverage gap/debt.
 - **INV5 — The live source roster owns coverage.** The roster is every public
   component of every package registered as a component package, not only Core
   and Lab. A component cannot disappear from review merely because it has no
@@ -161,7 +163,8 @@ Lint and rendered audit are complementary:
   with one scope missing. The full-scope run checks the live roster and shared
   regressions. Neither silently replaces the other.
 - **INV8 — Applicable evidence invalidates N/A.** A new applicable automatic or
-  curated dimension MUST make an existing verified-N/A declaration stale. Source-
+  curated dimension MUST make an existing verified-N/A declaration stale, and
+  ends an inferred N/A, because OQ1's evidence rule no longer holds. Source-
   and story-byte invalidation is a proposed additional closure requirement, not a
   capability of the current reason-only registry.
 - **INV9 — Evidence mutations prove the gate.** A new audit rule or dimension MUST
@@ -338,6 +341,7 @@ human review of an added or changed exemption.
 | State                   | Minimum evidence                                                                                                                                             | May clear a new/changed component? | Current decision state            |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------- | --------------------------------- |
 | Measured                | At least one applicable relationship or behavior check passes; every applicable check passes                                                                 | yes                                | settled by current audit behavior |
+| Inferred N/A            | OQ1's evidence rule: at least one rendered story, every detector N/A on every story, and a clean static source check; no entry                               | yes                                | settled by OQ1                    |
 | Verified N/A            | A specific reason in `verified-not-applicable.json`, and no applicable dimension (D1, D5, D6 or curated) in the component's stories in the LTR and RTL audit | yes                                | settled by OQ1                    |
 | Coverage gap            | No applicable measurement and no admitted current N/A evidence                                                                                               | no                                 | settled                           |
 | Known pre-existing debt | Proposed removal-only baseline entry that remains visible and non-failing while unchanged                                                                    | unresolved                         | owner decision required           |
@@ -359,12 +363,31 @@ human review of an added or changed exemption.
 
 ### OQ1 — Is verified N/A an admitted closure state? (resolved)
 
-A component-wide verified N/A is admitted when `verified-not-applicable.json`
-gives a specific reason the component has no direction-sensitive visual, layout
-or behavior and the LTR and RTL audit finds no applicable dimension (D1, D5, D6
-or curated) in its stories; a component with no story has none, so its reason
-alone carries it. Any applicable dimension makes the entry stale and fails the
-audit (INV8), and a verified N/A never counts as measured or RTL-ready (INV4).
+A component is inferred not applicable, with no entry, when all three hold:
+
+1. the LTR and RTL audit renders at least one of its stories;
+2. every automatic and curated detector (D1, D5, D6 and curated) runs on every
+   one of those stories and returns N/A;
+3. its source files pass the static source check: `@astryx/no-physical-properties`
+   reports nothing in them, and none of them reads a horizontal pointer, layout
+   or scroll coordinate (`clientX`, `pageX`, `offsetLeft`, `scrollLeft`), handles
+   `ArrowLeft` or `ArrowRight`, or translates along the x axis.
+
+Inference closes coverage gaps: a component that meets the three conditions is
+inferred not applicable whether or not it has an entry, so a gap that meets
+them closes without one.
+
+A component-wide verified N/A covers a component that does not meet the
+evidence rule. It is admitted when `verified-not-applicable.json` gives a
+specific reason the component has no direction-sensitive visual, layout or
+behavior and the LTR and RTL audit finds no applicable dimension (D1, D5, D6 or
+curated) in its stories; a component with no story has none, so its reason
+alone carries it. An entry is required only for such a component; a component
+that meets the evidence rule takes none.
+
+Any applicable dimension makes a verified-N/A entry stale and fails the audit,
+and ends an inferred N/A (INV8). Neither state counts as measured or RTL-ready
+(INV4).
 
 ### OQ2 — May pre-existing unexplained all-N/A enter removal-only known debt?
 
