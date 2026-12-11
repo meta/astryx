@@ -3393,11 +3393,11 @@ describe('DateInput rejected entries', () => {
       expect(posted(form)).toEqual(['January 25, 2026']);
     });
 
-    it('lets the next Enter submit after Enter keeps unreadable text', () => {
+    it('holds no later Enter back after Enter keeps unreadable text', () => {
       const {input} = renderForm('2026-01-25');
       fireEvent.change(input, {target: {value: 'tomorrowish'}});
       // The first Enter commits the text and holds the submission back. The
-      // next one keeps its default, which submits the form.
+      // next one keeps its default, which starts a submission.
       expect(fireEvent.keyDown(input, {key: 'Enter'})).toBe(false);
       expect(fireEvent.keyDown(input, {key: 'Enter'})).toBe(true);
     });

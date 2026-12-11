@@ -15,6 +15,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import type {FormEvent} from 'react';
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {getButton} from '../__tests__/fastRoleQueries';
 import {describeRejectedEntrySubmission} from '../Field/rejectedEntrySubmission.render-testing';
 import type {ISODateString} from '../utils';
 import {DateInput, type DateInputProps} from './DateInput';
@@ -115,6 +116,15 @@ describe('DateInput typed date in a native form', () => {
     expect(input()).toHaveValue('15/01/2025');
   });
 
+  it('submits text of invisible characters only, which a commit drops with no rejection', async () => {
+    const {form, onSubmit, user} = renderInForm();
+    await user.type(input(), '\u200B\u200B');
+    act(() => form.requestSubmit());
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(input().validity.valid).toBe(true);
+    expect(screen.queryByText('Invalid date')).toBeNull();
+  });
+
   it('keeps kept text out of validation while disabled or busy, and stops no submission then', async () => {
     const {form, onSubmit, user, rerender} = renderInForm();
     await user.type(input(), 'tomorrowish');
@@ -143,13 +153,48 @@ describe('DateInput typed date in a native form', () => {
     expect(atKeyDown).toBe('Pick a working day');
   });
 
+  it('keeps the custom error through an edit that keeps the rejection', async () => {
+    const {user} = renderInForm();
+    await user.type(input(), 'tomorrowish{Enter}');
+    expect(input().validity.customError).toBe(true);
+    await user.type(input(), 'x');
+    expect(input()).toHaveValue('tomorrowishx');
+    expect(input().validationMessage).toBe('Invalid date');
+  });
+
   it('clears the custom error when a calendar pick or a new value replaces the text', async () => {
-    const {user, rerender} = renderInForm();
+    const {user, rerender} = renderInForm({value: '2026-01-10'});
+    await user.clear(input());
+    await user.type(input(), 'tomorrowish{Enter}');
+    expect(input().validity.customError).toBe(true);
+    await user.click(getButton(/January 15, 2026/));
+    expect(input()).not.toHaveValue('tomorrowish');
+    expect(input().validity.valid).toBe(true);
+
+    await user.clear(input());
     await user.type(input(), 'tomorrowish{Enter}');
     expect(input().validity.customError).toBe(true);
     rerender({value: '2024-01-15'});
     expect(input()).not.toHaveValue('tomorrowish');
     expect(input().validity.valid).toBe(true);
+  });
+
+  // After a commit keeps rejected text, an edit keeps the shown rejection
+  // until the text is a complete date. The browser validates before a commit
+  // can read the text.
+  it('stops requestSubmit() with the shown rejection while an edit holds text that only a commit reads as a date', async () => {
+    const onChange = vi.fn();
+    const {form, onSubmit, user} = renderInForm({onChange});
+    await user.type(input(), 'tomorrowish{Enter}');
+    fireEvent.change(input(), {target: {value: '15/01/2025'}});
+    expect(input().validationMessage).toBe('Invalid date');
+    act(() => form.requestSubmit());
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', {name: 'Save'}));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -216,9 +261,30 @@ describe('DateInput native control in a native form', () => {
     await user.click(native());
     fireEvent.change(native(), {target: {value: '2026-03-15'}});
     expect(native().validity.valid).toBe(true);
-    act(() => form.requestSubmit());
+    let atSubmit = '';
+    act(() => {
+      form.requestSubmit();
+      atSubmit = native().validationMessage;
+    });
+    expect(atSubmit).toBe('Pick a working day');
     expect(onSubmit).not.toHaveBeenCalled();
     expect(native().validationMessage).toBe('Pick a working day');
+  });
+
+  it('holds no refused date after a blur while the field is busy', async () => {
+    const props = {
+      presentation: 'native',
+      dateConstraints: [() => false],
+    } as const;
+    const {form, onSubmit, user, rerender} = renderInForm(props);
+    await user.click(native());
+    fireEvent.change(native(), {target: {value: '2026-03-15'}});
+    rerender({...props, isLoading: true});
+    fireEvent.blur(native());
+    rerender(props);
+    act(() => form.requestSubmit());
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(native().validity.valid).toBe(true);
   });
 
   it('carries no custom error while busy or disabled, or once a new value ends the rejection', async () => {
@@ -227,10 +293,12 @@ describe('DateInput native control in a native form', () => {
     fireEvent.change(native(), {target: {value: '2027-01-05'}});
     fireEvent.keyDown(native(), {key: 'Enter'});
     expect(native().validity.customError).toBe(true);
-    rerender({...RANGE, isLoading: true});
-    expect(native().validity.customError).toBe(false);
-    rerender(RANGE);
-    expect(native().validity.customError).toBe(true);
+    for (const lock of [{isLoading: true}, {isDisabled: true}]) {
+      rerender({...RANGE, ...lock});
+      expect(native().validity.customError).toBe(false);
+      rerender(RANGE);
+      expect(native().validity.customError).toBe(true);
+    }
     rerender({...RANGE, value: '2026-04-01'});
     expect(native().validity.customError).toBe(false);
     fireEvent.keyDown(native(), {key: 'Enter'});

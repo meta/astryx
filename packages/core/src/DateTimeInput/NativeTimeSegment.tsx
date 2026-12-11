@@ -69,8 +69,6 @@ function normalizeNativeTime(
 export type NativeTimeSegmentProps = {
   id: string;
   inputRef: React.Ref<HTMLInputElement>;
-  /** The id of the form that the control belongs to from outside it. */
-  form?: string;
   value?: ISOTimeString;
   onChange: (value: ISOTimeString | undefined) => void;
   placeholder: string;
@@ -116,7 +114,6 @@ export type NativeTimeSegmentProps = {
 export function NativeTimeSegment({
   id,
   inputRef,
-  form,
   value,
   onChange,
   placeholder,
@@ -344,7 +341,6 @@ export function NativeTimeSegment({
           {...inputProps}
           ref={mergedInputRef}
           id={id}
-          form={form}
           type="time"
           // UNCONTROLLED on purpose; see initialValueRef and the sync effect.
           defaultValue={initialValueRef.current ?? ''}

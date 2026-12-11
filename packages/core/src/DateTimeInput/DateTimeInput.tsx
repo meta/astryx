@@ -1572,7 +1572,7 @@ function PointerDateTimeField({
       }
 
       // Blur commits the draft; a rejected draft stays in the field.
-      commitTypedTime(typedTime.commit('blur'));
+      commitTypedTime(typedTime.commit('blur', e.relatedTarget));
     },
     [typedTime, commitTypedTime, timePopover],
   );
@@ -1989,7 +1989,6 @@ function PointerDateTimeField({
             <NativeTimeSegment
               id={timeInputId}
               inputRef={timeControlRef}
-              form={formControl.form}
               value={nativeTimeValue}
               onChange={handleNativeTimeChange}
               placeholder={timePlaceholder}
@@ -2029,8 +2028,6 @@ function PointerDateTimeField({
               <input
                 ref={timeControlRef}
                 id={timeInputId}
-                // The time input is in the form that the date input is in.
-                form={formControl.form}
                 type="text"
                 value={timeDisplayValue}
                 onChange={handleTimeInputChange}
@@ -2081,7 +2078,8 @@ function PointerDateTimeField({
               />
               {/*
                 Announces the time rejection message that the field status
-                does not announce. The field status announces the rest.
+                does not announce, and repeats it after a stopped submission.
+                The field status announces the rest.
               */}
               <VisuallyHidden as="div" role="alert" aria-live="assertive">
                 {timeAlertMessage}

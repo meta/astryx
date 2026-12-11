@@ -247,6 +247,7 @@ for (const member of members) {
     test('inside an InputGroup, a press on Save that takes no focus announces the message once', async ({
       page,
     }) => {
+      test.skip(member.isOutsideGroups === true, 'not InputGroup-compatible');
       const grouped = groupedField(page);
       await grouped.pressSequentially(member.rejected);
       // Some engines leave a pressed button without focus: the field blurs
@@ -267,6 +268,7 @@ for (const member of members) {
     test('a checkValidity() call in a click handler on Save that prevents the default action moves no focus and repeats nothing', async ({
       page,
     }) => {
+      test.skip(member.isOutsideGroups === true, 'not InputGroup-compatible');
       const grouped = groupedField(page);
       await grouped.pressSequentially(member.rejected);
       await grouped.press('Tab');
@@ -291,6 +293,7 @@ for (const member of members) {
     test('a checkValidity() call in a click handler on Save moves no focus, and the submission then stops with focus in the field', async ({
       page,
     }) => {
+      test.skip(member.isOutsideGroups === true, 'not InputGroup-compatible');
       const grouped = groupedField(page);
       await grouped.pressSequentially(member.rejected);
       await grouped.press('Tab');
@@ -381,7 +384,7 @@ for (const member of members) {
       await expect(submissions(page)).toHaveText('Submissions: 0');
     });
 
-    test('form.submit() submits a rejected entry, and posts its typed text', async ({
+    test('form.submit() submits a rejected entry, and posts its typed text where the story names the field', async ({
       page,
     }) => {
       await field(page).pressSequentially(member.rejected);

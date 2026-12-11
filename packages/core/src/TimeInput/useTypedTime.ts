@@ -339,6 +339,8 @@ export function useTypedTime({
         return false;
       }
       commitDraft('enter');
+      // A script can validate in the task of its `requestSubmit()` call.
+      commitValidity(validityMessage);
       return true;
     },
   });

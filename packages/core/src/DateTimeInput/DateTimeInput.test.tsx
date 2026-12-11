@@ -3946,7 +3946,7 @@ describe('DateTimeInput date segment rejected entries', () => {
     expect(statusText(container)).toBe('');
   });
 
-  it('posts the committed date from a hidden input while Enter keeps unreadable text, and lets the next Enter submit', () => {
+  it('posts the committed date from a hidden input while Enter keeps unreadable text, and holds no later Enter back', () => {
     render(
       <form aria-label="Form">
         <DateTimeInput

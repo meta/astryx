@@ -162,26 +162,6 @@ describe('DateTimeInput segments in a native form', () => {
     rerender(props);
     expect(time().validationMessage).toBe('Invalid time');
   });
-
-  it('stops the form that the form attribute names for a rejected time', async () => {
-    const onSubmit = vi.fn((event: FormEvent) => event.preventDefault());
-    render(
-      <>
-        <form id="details" onSubmit={onSubmit} />
-        <DateTimeInput
-          label="Starts"
-          value={VALUE}
-          onChange={() => {}}
-          {...{form: 'details'}}
-        />
-      </>,
-    );
-    const form = document.getElementById('details') as HTMLFormElement;
-    await userEvent.setup().type(time(), '25:99');
-    act(() => form.requestSubmit());
-    expect(onSubmit).not.toHaveBeenCalled();
-    expect(time().validationMessage).toBe('Invalid time');
-  });
 });
 
 describe('DateTimeInput native segments in a native form', () => {

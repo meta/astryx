@@ -518,6 +518,18 @@ describe('TimeInput native rejected entries', () => {
       return {...view, rerender, onSubmit, input: getNativeTimeInput()};
     }
 
+    it('belongs to the form that its form attribute names, and posts there', () => {
+      render(
+        <>
+          <form id="details" />
+          {nativeField({...{name: 'start', form: 'details'}})}
+        </>,
+      );
+      const form = document.getElementById('details') as HTMLFormElement;
+      expect(getNativeTimeInput().form).toBe(form);
+      expect(new FormData(form).get('start')).toBe('09:00');
+    });
+
     it('fails validation with its message while the control holds a refused time, and Enter there stops the submission and repeats the message', async () => {
       const {container, onSubmit, input} = renderInForm();
       const user = userEvent.setup();

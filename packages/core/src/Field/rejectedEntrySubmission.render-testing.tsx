@@ -145,34 +145,49 @@ export function describeRejectedEntrySubmission({
 
     // An entry that is not committed is judged at blur, at Enter, or at the
     // submit event. A committed one fails validation whatever the trigger.
-    it.each([
+    const stoppedSubmissions = [
       ['a submit-button press', 'not committed'],
       ['Enter', 'not committed'],
       ['requestSubmit()', 'not committed'],
       ['a submit-button press', 'committed'],
-    ] as const)(
-      'stops %s with an entry that is %s',
-      async (trigger, commitState) => {
-        const {form, save, onSubmit, user} = renderForm(
-          renderMember({label: 'First'}),
-        );
-        await user.type(control(), rejectedText);
-        if (commitState === 'committed') {
-          await user.tab();
-          await user.click(control());
-        }
-        if (trigger === 'a submit-button press') {
-          await user.click(save);
-        } else if (trigger === 'Enter') {
-          await user.keyboard('{Enter}');
-        } else {
-          act(() => form.requestSubmit());
-        }
-        expect(onSubmit).not.toHaveBeenCalled();
-        expect(control().validationMessage).toBe(message);
-        expect(control()).toHaveAttribute('aria-invalid', 'true');
-      },
-    );
+    ] as const;
+    it.each(
+      // A field that holds Enter back starts no submission with it.
+      stoppedSubmissions.filter(
+        ([trigger]) => !(holdsEnterBack && trigger === 'Enter'),
+      ),
+    )('stops %s with an entry that is %s', async (trigger, commitState) => {
+      const {form, save, onSubmit, user} = renderForm(
+        renderMember({label: 'First'}),
+      );
+      await user.type(control(), rejectedText);
+      if (commitState === 'committed') {
+        await user.tab();
+        await user.click(control());
+      }
+      if (trigger === 'a submit-button press') {
+        await user.click(save);
+      } else if (trigger === 'Enter') {
+        await user.keyboard('{Enter}');
+      } else {
+        act(() => form.requestSubmit());
+      }
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(control().validationMessage).toBe(message);
+      expect(control()).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    it('writes the validity at the submit event, before React renders again', async () => {
+      const {form, user} = renderForm(renderMember({label: 'First'}));
+      await user.type(control(), rejectedText);
+      let atSubmit = '';
+      act(() => {
+        form.requestSubmit();
+        // A script can validate in the task of its `requestSubmit()` call.
+        atSubmit = `${control().validationMessage}|${form.checkValidity()}`;
+      });
+      expect(atSubmit).toBe(`${message}|false`);
+    });
 
     it('stops the submit event before a capture listener that the app adds to the form after the field mounts', async () => {
       const {form, onSubmit, user} = renderForm(renderMember({label: 'First'}));

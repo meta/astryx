@@ -613,7 +613,7 @@ export function useTypedDateField({
     ],
   );
 
-  // Commits the typed text. Returns the message of text that it keeps.
+  // Returns the message of text that the commit keeps, or null.
   const commitText = useCallback((): string | null => {
     if (pendingInput === null || isDisabled) {
       return null;
@@ -676,28 +676,32 @@ export function useTypedDateField({
     isInGroup,
     alertMessage,
     commitRejectedEntry: () => {
-      // An empty entry and a date are not rejected: Enter or blur commits
-      // them, as before.
+      // A date is not rejected. It waits for Enter or blur.
       if (
+        isDisabled ||
         isRejectionCommitted ||
         typedResult == null ||
         typedResult.kind === 'value'
       ) {
         return false;
       }
-      commitText();
-      return true;
+      // A commit drops text that holds only invisible characters, and keeps
+      // no rejection.
+      return commit() != null;
     },
   });
   const {commitValidity} = validity;
 
+  // Writes the validity in the handler, because a browser or a script can
+  // validate before React renders again.
   const commit = useCallback(
-    (focusTarget: EventTarget | null = null) => {
+    (focusTarget: EventTarget | null = null): string | null => {
       const keptMessage = commitText();
       commitValidity(
         keptMessage != null ? rejectedEntryMessage(keptMessage, status) : null,
         focusTarget,
       );
+      return keptMessage;
     },
     [commitText, commitValidity, status],
   );
@@ -881,8 +885,7 @@ export function useNativeDateRejection({
       if (heldDate === null) {
         return false;
       }
-      show();
-      setIsRefusedDateHeld(true);
+      commit('enter');
       return true;
     },
   });
@@ -894,6 +897,13 @@ export function useNativeDateRejection({
         show();
       }
       if (trigger === 'blur') {
+        // Blur restores the committed date, also in a locked field, so no
+        // refused date waits after it.
+        if (isLocked) {
+          setRefusal(prev =>
+            prev.shown === null ? NO_REFUSAL : {held: null, shown: prev.shown},
+          );
+        }
         setIsRefusedDateHeld(false);
         commitValidity(null);
       } else if (heldDate !== null) {
