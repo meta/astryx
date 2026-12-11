@@ -27,8 +27,11 @@
 # `[ci skip]` marker) after it. Connecting that integration included a
 # one-time import of the repository's existing translations. Since then, a
 # translation merged into main reaches Crowdin through the `translations` job
-# of .github/workflows/crowdin-upload.yml, once Crowdin's copy of en.json has
-# its key; that job fails and names any message whose key it lacks.
+# of .github/workflows/crowdin-upload.yml. That job fails when it cannot
+# upload a message, and names the message when the cause is that message's
+# (a key Crowdin's en.json lacks, a locale with no Crowdin language, a refused
+# import). It skips a push that merges a pull request titled exactly like a
+# Crowdin export, alone or in a land batch.
 #
 # Env vars come from the GitHub workflow that sets file-level context; the
 # native integration authenticates through its own GitHub OAuth integration:

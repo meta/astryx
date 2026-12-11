@@ -22,8 +22,9 @@ on:
       since:
         description: >-
           Optional full commit SHA. Send Crowdin the translated messages that
-          main changed after this commit. Use the last Crowdin export as the
-          base, so Crowdin work after it is not replaced.
+          main changed after this commit. Pick a commit after the last Crowdin
+          export merge, so the range holds no export and Crowdin work is not
+          replaced.
         required: false
         type: string
 

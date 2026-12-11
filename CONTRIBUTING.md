@@ -1102,8 +1102,14 @@ picked up automatically after a maintainer reviews the auto-generated
 translations PR. Direct PRs against `packages/core/locales/*.json` also work if
 you prefer that flow. After such a PR merges, a workflow uploads the messages it
 added or changed to Crowdin as approved translations, so the next Crowdin export
-keeps them. A message whose key Crowdin does not have yet fails that run, which
-names it; a maintainer re-runs the workflow after Crowdin syncs `en.json`.
+keeps them. If it cannot upload a message, the run fails. It names the message
+when the cause is that message's, for example a key Crowdin does not have yet or
+a locale Crowdin has no language for, and a maintainer re-runs the workflow once
+Crowdin has them; if it cannot read Crowdin at all, it fails before any upload.
+A push that merges a pull request titled exactly like a Crowdin export
+(`New Crowdin updates`, `New translations for en.json (<language>)`) is skipped,
+and in a land batch so are the batch's other pull requests, so do not title a
+pull request that way.
 
 Calendar’s compact weekday labels, such as `Su` and `Mo`, are generated from
 Unicode CLDR data because browsers do not provide that format.

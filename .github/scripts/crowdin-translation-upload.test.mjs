@@ -23,6 +23,7 @@ import {
   isCrowdinExport,
   isTranslationFile,
   languageIdsByLocale,
+  mergedTitles,
   splitByKnownKeys,
   uploadTranslations,
 } from './crowdin-translation-upload.mjs';
@@ -90,6 +91,28 @@ describe('isCrowdinExport', () => {
   });
 });
 
+describe('mergedTitles', () => {
+  it('lists the subject and each pull request a land batch merges', () => {
+    expect(
+      mergedTitles(
+        'chore: land batch 9 (2 pull requests) (#20)\n\n- #18 New Crowdin updates\n  Author: @someone\n- #19 i18n: add nl strings\n',
+      ),
+    ).toEqual([
+      'chore: land batch 9 (2 pull requests) (#20)',
+      'New Crowdin updates',
+      'i18n: add nl strings',
+    ]);
+    expect(mergedTitles('New Crowdin updates (#7626)')).toEqual([
+      'New Crowdin updates (#7626)',
+    ]);
+    expect(
+      mergedTitles(
+        'i18n: add nl strings (#21)\n\n- #6942 New Crowdin updates\n',
+      ),
+    ).toEqual(['i18n: add nl strings (#21)']);
+  });
+});
+
 describe('splitByKnownKeys', () => {
   it('matches keys with or without the leading @', () => {
     const upload = {
@@ -108,8 +131,6 @@ describe('splitByKnownKeys', () => {
 });
 
 describe('changedMessages', () => {
-  const sourceKeys = new Set(Object.keys(SOURCE));
-
   it('keeps added and reworded messages, and drops unchanged ones', () => {
     const before = {
       '@astryx.list.reorderDone': entry('Concluído'),
@@ -120,21 +141,22 @@ describe('changedMessages', () => {
       '@astryx.list.reorderMoveUp': entry('Mover para cima', 'new context'),
       '@astryx.list.reorderMoveDown': entry('Mover para baixo'),
     };
-    expect(changedMessages(before, after, sourceKeys)).toEqual({
+    expect(changedMessages(before, after)).toEqual({
       '@astryx.list.reorderDone': entry('Concluir'),
       '@astryx.list.reorderMoveDown': entry('Mover para baixo'),
     });
   });
 
-  it('drops keys the English source does not have, and removed messages', () => {
+  it('drops removed messages, and keeps a key the English source lacks', () => {
     const before = {'@astryx.list.reorderDone': entry('Concluir')};
     const after = {'@astryx.stale.key': entry('Velho')};
-    expect(changedMessages(before, after, sourceKeys)).toEqual({});
+    // Crowdin's source check names the stale key later; it is not dropped here.
+    expect(changedMessages(before, after)).toEqual(after);
   });
 
   it('treats every message of a new locale file as added', () => {
     const after = {'@astryx.list.reorderDone': entry('Klaar')};
-    expect(changedMessages(null, after, sourceKeys)).toEqual(after);
+    expect(changedMessages(null, after)).toEqual(after);
   });
 });
 
@@ -307,51 +329,80 @@ describe('uploadTranslations', () => {
       fileId: 42,
       importEqSuggestions: true,
       autoApproveImported: true,
-      translateHidden: false,
+      translateHidden: true,
     });
   });
 
-  it('uploads nothing when a locale has no Crowdin language', async () => {
-    const {impl, calls} = fakeFetch({'GET /projects/9': [200, PROJECT]});
+  it('uploads the locales Crowdin has, then names the rest', async () => {
+    const {impl, calls} = fakeFetch({
+      'GET /projects/9': [200, PROJECT],
+      'GET /projects/9/files': [200, FILES],
+      'GET /projects/9/strings': [200, STRINGS],
+      'POST /storages': [201, {data: {id: 555}}],
+      'POST /projects/9/translations/pt-BR': [200, {data: {}}],
+    });
     await expect(
       uploadTranslations({
         uploads: [
-          upload,
           {
             ...upload,
             locale: 'xx-XX',
             file: 'packages/core/locales/xx-XX.json',
           },
+          upload,
         ],
         projectId: '9',
         token: 'secret',
         fetchImpl: impl,
         log: () => {},
       }),
-    ).rejects.toThrow('packages/core/locales/xx-XX.json');
-    expect(calls).toHaveLength(1);
+    ).rejects.toThrow(
+      'Crowdin has no target language for packages/core/locales/xx-XX.json (@astryx.list.reorderMoveUp).',
+    );
+    expect(
+      calls.map(call => `${call.method} ${call.route.split('?')[0]}`),
+    ).toEqual([
+      'GET /projects/9',
+      'GET /projects/9/files',
+      'GET /projects/9/strings',
+      'POST /storages',
+      'POST /projects/9/translations/pt-BR',
+    ]);
   });
 
-  it('fails with Crowdin’s answer when a request is refused', async () => {
-    const {impl} = fakeFetch({
+  it('uploads the other locales when Crowdin refuses one, then fails with its answer', async () => {
+    const {impl, calls} = fakeFetch({
       'GET /projects/9': [200, PROJECT],
       'GET /projects/9/files': [200, FILES],
       'GET /projects/9/strings': [200, STRINGS],
       'POST /storages': [201, {data: {id: 555}}],
-      'POST /projects/9/translations/pt-BR': [
+      'POST /projects/9/translations/de': [
         403,
         {error: {message: 'Forbidden'}},
       ],
+      'POST /projects/9/translations/pt-BR': [200, {data: {}}],
     });
     await expect(
       uploadTranslations({
-        uploads: [upload],
+        uploads: [
+          {
+            ...upload,
+            locale: 'de-DE',
+            file: 'packages/core/locales/de-DE.json',
+          },
+          upload,
+        ],
         projectId: '9',
         token: 'secret',
         fetchImpl: impl,
         log: () => {},
       }),
-    ).rejects.toThrow(/returned 403: .*Forbidden/);
+    ).rejects.toThrow(
+      /packages\/core\/locales\/de-DE\.json \(@astryx\.list\.reorderMoveUp\) was not uploaded: .*returned 403: .*Forbidden/,
+    );
+    expect(
+      calls.some(call => call.route === '/projects/9/translations/pt-BR'),
+    ).toBe(true);
   });
 
   it('fails when Crowdin has no English source file', async () => {
@@ -530,7 +581,21 @@ describe('crowdin-translation-upload.mjs in a repository', () => {
       {subject: 'New Crowdin updates (#2)', files: added},
     ]);
     expect(run(dir, shas[0], shas[1], {GITHUB_EVENT_NAME: 'push'})).toMatch(
-      /^Skipped: .* is a Crowdin export/,
+      /^::notice::Skipped: .* merges a Crowdin export \(New Crowdin updates \(#2\)\)/,
+    );
+  });
+
+  it('skips a land batch that merges a Crowdin export', () => {
+    const {dir, shas} = repository([
+      {subject: 'base', files: base},
+      {
+        subject:
+          'chore: land batch 3 (2 pull requests) (#4)\n\n- #2 New Crowdin updates\n- #3 i18n: add pt-BR strings\n',
+        files: added,
+      },
+    ]);
+    expect(run(dir, shas[0], shas[1], {GITHUB_EVENT_NAME: 'push'})).toMatch(
+      /^::notice::Skipped: .* merges a Crowdin export \(New Crowdin updates\)/,
     );
   });
 
