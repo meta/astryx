@@ -1,0 +1,2834 @@
+{
+  "@astryx.pagination.label": {
+    "defaultMessage": "صفحه‌بندی",
+    "description": "Aria label for the pagination navigation region."
+  },
+  "@astryx.pagination.previous": {
+    "defaultMessage": "رفتن به صفحه قبل",
+    "description": "Aria label for the previous-page button."
+  },
+  "@astryx.pagination.next": {
+    "defaultMessage": "رفتن به صفحه بعد",
+    "description": "Aria label for the next-page button."
+  },
+  "@astryx.pagination.previousBy": {
+    "defaultMessage": "رفتن به {step, number} {step, plural, one {صفحه} other {صفحه}} قبل",
+    "description": "Aria label for the previous button when it advances more than one page per click (the `step` prop > 1). `step` is the number of pages skipped."
+  },
+  "@astryx.pagination.nextBy": {
+    "defaultMessage": "رفتن به {step, number} {step, plural, one {صفحه} other {صفحه}} بعد",
+    "description": "Aria label for the next button when it advances more than one page per click (the `step` prop > 1). `step` is the number of pages skipped."
+  },
+  "@astryx.pagination.first": {
+    "defaultMessage": "رفتن به صفحه اول",
+    "description": "Aria label for the first-page button (« double chevron) in the input pagination variant."
+  },
+  "@astryx.pagination.last": {
+    "defaultMessage": "رفتن به صفحه آخر",
+    "description": "Aria label for the last-page button (» double chevron) in the input pagination variant."
+  },
+  "@astryx.pagination.goToPage": {
+    "defaultMessage": "رفتن به صفحه {page, number}",
+    "description": "Aria label for an individual page-number button. `page` is 1-based."
+  },
+  "@astryx.pagination.goToPageInput": {
+    "defaultMessage": "رفتن به صفحه",
+    "description": "Aria label for the editable page/row number box in the input pagination variant. No number — the box holds the value itself."
+  },
+  "@astryx.pagination.pageLabel": {
+    "defaultMessage": "صفحه",
+    "description": "Visible label before the editable box in the input pagination variant. Example: \"Page [ 1 ] / 10\"."
+  },
+  "@astryx.pagination.ofTotalPages": {
+    "defaultMessage": "/ {total, number}",
+    "description": "Visible total shown after the editable box in the input pagination variant. Example: the \"/ 10\" in \"Page [ 1 ] / 10\"."
+  },
+  "@astryx.pagination.pageIndicators": {
+    "defaultMessage": "نشانگرهای صفحه",
+    "description": "Aria label for the dots-variant page-indicator group."
+  },
+  "@astryx.pagination.itemsPerPage": {
+    "defaultMessage": "موارد در هر صفحه",
+    "description": "Label for the page-size selector."
+  },
+  "@astryx.pagination.count": {
+    "defaultMessage": "{from, number}–{to, number} از {total, number}",
+    "description": "Visible range-of-total text on a pagination bar. Example: \"1–20 of 347\"; the en-dash is translator's choice."
+  },
+  "@astryx.pagination.pageOfTotal": {
+    "defaultMessage": "صفحه {current, number} از {total, number}",
+    "description": "Visible \"Page X of Y\" text on the compact pagination variant; also announced by screen readers. Keep short — sits in a compact toolbar."
+  },
+  "@astryx.pagination.pageAnnounce": {
+    "defaultMessage": "صفحه {current, number}",
+    "description": "Screen-reader announcement when a page changes and total is unknown."
+  },
+  "@astryx.powersearch.editor.field": {
+    "defaultMessage": "فیلد",
+    "description": "Noun form-label above the field-picker dropdown in the PowerSearch filter-builder popover (which data column to filter on). Not an action."
+  },
+  "@astryx.powersearch.editor.operator": {
+    "defaultMessage": "عملگر",
+    "description": "Noun form-label above the operator dropdown in the PowerSearch filter-builder popover. Refers to a comparison verb (\"is\", \"contains\"), not a math or phone operator."
+  },
+  "@astryx.powersearch.editor.addFilter": {
+    "defaultMessage": "+ افزودن فیلتر",
+    "description": "Button label inside a group in the PowerSearch filter-builder; adds another filter row (e.g. \"Status = Active\"). The leading \"+ \" is a plus-sign character."
+  },
+  "@astryx.powersearch.editor.removeFilter": {
+    "defaultMessage": "حذف فیلتر",
+    "description": "Screen-reader-only label on the \"×\" icon button next to a filter row in the PowerSearch editor; removes that row. Imperative verb."
+  },
+  "@astryx.powersearch.editor.groupOperator": {
+    "defaultMessage": "عملگر گروه",
+    "description": "Screen-reader-only label for the AND/OR toggle that combines sibling filters inside a filter group. Sighted users see just \"AND\" or \"OR\"."
+  },
+  "@astryx.powersearch.editor.group": {
+    "defaultMessage": "گروه",
+    "description": "Fallback noun label shown on a nested filter-group chip when no AND/OR combining operator has been chosen. Use the noun (\"a cluster\"), not the verb \"to group\"."
+  },
+  "@astryx.powersearch.editor.delete": {
+    "defaultMessage": "حذف",
+    "description": "Button label inside the PowerSearch filter-editor popover; deletes the currently-edited filter row. Imperative verb form."
+  },
+  "@astryx.powersearch.editor.cancel": {
+    "defaultMessage": "لغو",
+    "description": "Button label inside the PowerSearch filter-editor popover; closes the popover and discards pending edits. Imperative verb form."
+  },
+  "@astryx.powersearch.editor.apply": {
+    "defaultMessage": "اعمال",
+    "description": "Primary button label inside the PowerSearch filter-editor popover; confirms the edited filter. Imperative verb; consumers may override to \"Save\"."
+  },
+  "@astryx.powersearch.valueEditor.value": {
+    "defaultMessage": "مقدار",
+    "description": "Noun form-label above a single free-text/number input in the PowerSearch value editor (e.g. the \"acme\" in `Name contains acme`). Not a verb or \"worth\"."
+  },
+  "@astryx.powersearch.valueEditor.values": {
+    "defaultMessage": "مقادیر",
+    "description": "Plural noun form-label above a multi-value chip input in the PowerSearch value editor. Should match its singular counterpart `Value` in your language."
+  },
+  "@astryx.powersearch.valueEditor.time": {
+    "defaultMessage": "زمان",
+    "description": "Noun form-label above a time-of-day (HH:MM) picker in the PowerSearch value editor. Clock time, not duration or era."
+  },
+  "@astryx.powersearch.valueEditor.date": {
+    "defaultMessage": "تاریخ",
+    "description": "Noun form-label above a calendar-date picker in the PowerSearch value editor. Calendar date, not romantic date or fruit."
+  },
+  "@astryx.powersearch.valueEditor.relativeDate": {
+    "defaultMessage": "تاریخ نسبی",
+    "description": "Label for the relative-date selector (e.g. \"Last 7 days\") in the PowerSearch value editor."
+  },
+  "@astryx.powersearch.valueEditor.startDate": {
+    "defaultMessage": "تاریخ شروع",
+    "description": "Noun form-label above the start-of-range date picker in the PowerSearch value editor. Pairs with `End date` — keep the two parallel in your language."
+  },
+  "@astryx.powersearch.valueEditor.endDate": {
+    "defaultMessage": "تاریخ پایان",
+    "description": "Noun form-label above the end-of-range date picker in the PowerSearch value editor. Pairs with `Start date` — keep the two parallel."
+  },
+  "@astryx.powersearch.valueEditor.entities": {
+    "defaultMessage": "موارد",
+    "description": "\"Entities\" is jargon — plural noun form-label above an entity picker (people, teams, projects). Prefer a natural collective like \"items\" if your language has no equivalent."
+  },
+  "@astryx.powersearch.valueEditor.searchPlaceholder": {
+    "defaultMessage": "جستجو…",
+    "description": "Placeholder inside the search input in the PowerSearch entity/typeahead picker. Imperative verb; trailing `…` is one character."
+  },
+  "@astryx.powersearch.valueEditor.enterValuePlaceholder": {
+    "defaultMessage": "وارد کردن مقدار…",
+    "description": "Placeholder inside a free-text single-value input in the PowerSearch value editor. Imperative verb; trailing `…` is one character."
+  },
+  "@astryx.powersearch.valueEditor.addValuesPlaceholder": {
+    "defaultMessage": "افزودن مقادیر…",
+    "description": "Placeholder inside a multi-value chip input where the user types items and presses Enter to add each as a chip. Imperative verb; trailing `…` is one character."
+  },
+  "@astryx.powersearch.valueEditor.enterNumberPlaceholder": {
+    "defaultMessage": "وارد کردن عدد…",
+    "description": "Placeholder inside a numeric input in the PowerSearch value editor. Imperative verb; trailing `…` is one character."
+  },
+  "@astryx.powersearch.valueEditor.selectValuesPlaceholder": {
+    "defaultMessage": "انتخاب مقادیر…",
+    "description": "Placeholder on a dropdown for choosing values from a fixed enum list in the PowerSearch value editor. Imperative verb (user selects, not types)."
+  },
+  "@astryx.powersearch.operator.contains": {
+    "defaultMessage": "شامل",
+    "description": "PowerSearch string operator, rendered inline as `<field> contains <value>` (e.g. `Name contains acme`). Lowercase verb form."
+  },
+  "@astryx.powersearch.operator.notContains": {
+    "defaultMessage": "شامل نیست",
+    "description": "PowerSearch negated string operator. Example: `Name does not contain test`. Lowercase; pairs with `contains`."
+  },
+  "@astryx.powersearch.operator.startsWith": {
+    "defaultMessage": "شروع با",
+    "description": "PowerSearch string prefix operator. Example: `Email starts with admin@`. Lowercase."
+  },
+  "@astryx.powersearch.operator.notStartsWith": {
+    "defaultMessage": "شروع نمی‌شود با",
+    "description": "PowerSearch negated prefix operator. Example: `Email does not start with test`. Lowercase; pairs with `starts with`."
+  },
+  "@astryx.powersearch.operator.endsWith": {
+    "defaultMessage": "پایان با",
+    "description": "PowerSearch string suffix operator. Example: `Email ends with @meta.com`. Lowercase."
+  },
+  "@astryx.powersearch.operator.notEndsWith": {
+    "defaultMessage": "پایان نمی‌یابد با",
+    "description": "PowerSearch negated suffix operator. Example: `Email does not end with @gmail.com`. Lowercase; pairs with `ends with`."
+  },
+  "@astryx.powersearch.operator.is": {
+    "defaultMessage": "برابر است با",
+    "description": "PowerSearch equality operator for strings/enums. Example: `Status is Active`. Separate from `operator.equals` (numbers) — translations may diverge."
+  },
+  "@astryx.powersearch.operator.isNot": {
+    "defaultMessage": "برابر نیست با",
+    "description": "PowerSearch inequality operator for strings/enums. Example: `Status is not Draft`. Pairs with `is`; separate from `operator.notEquals`."
+  },
+  "@astryx.powersearch.operator.equals": {
+    "defaultMessage": "برابر است با",
+    "description": "PowerSearch numeric equality operator. Example: `Age is 30`. Ships same English \"is\" as `operator.is` but is separate so numbers may diverge (e.g. \"equals\")."
+  },
+  "@astryx.powersearch.operator.notEquals": {
+    "defaultMessage": "برابر نیست با",
+    "description": "PowerSearch numeric inequality operator. Example: `Count is not 0`. Same divergence option as `operator.equals`."
+  },
+  "@astryx.powersearch.operator.greaterThan": {
+    "defaultMessage": "بزرگ‌تر از",
+    "description": "PowerSearch numeric operator, strictly greater than. Example: `Age is greater than 18`. Lowercase."
+  },
+  "@astryx.powersearch.operator.lessThan": {
+    "defaultMessage": "کوچک‌تر از",
+    "description": "PowerSearch numeric operator, strictly less than. Example: `Priority is less than 5`. Lowercase."
+  },
+  "@astryx.powersearch.operator.greaterThanOrEqual": {
+    "defaultMessage": "بزرگ‌تر یا برابر با",
+    "description": "PowerSearch numeric operator, ≥. Example: `Age is greater than or equal to 21`. A shorter form (e.g. \"≥\") is fine if idiomatic."
+  },
+  "@astryx.powersearch.operator.lessThanOrEqual": {
+    "defaultMessage": "کوچک‌تر یا برابر با",
+    "description": "PowerSearch numeric operator, ≤. Example: `Priority is less than or equal to 3`. A shorter form is fine if idiomatic."
+  },
+  "@astryx.powersearch.operator.before": {
+    "defaultMessage": "قبل از",
+    "description": "PowerSearch date operator, strictly earlier. Example: `Created is before 2024-01-01`. Temporal, not spatial."
+  },
+  "@astryx.powersearch.operator.after": {
+    "defaultMessage": "بعد از",
+    "description": "PowerSearch date operator, strictly later. Example: `Updated is after 2024-06-01`. Temporal."
+  },
+  "@astryx.powersearch.operator.between": {
+    "defaultMessage": "بین",
+    "description": "PowerSearch date operator, inclusive range. Example: `Created is between 2024-01-01 and 2024-06-30`. The `and <end>` portion is composed separately."
+  },
+  "@astryx.powersearch.operator.isTrue": {
+    "defaultMessage": "درست است",
+    "description": "PowerSearch boolean operator: matches truthy. Example: `Is admin is true`. Pairs with `is false`; field may be affirmative or a yes/no question."
+  },
+  "@astryx.powersearch.operator.isFalse": {
+    "defaultMessage": "نادرست است",
+    "description": "PowerSearch boolean operator: matches falsy. Example: `Is admin is false`. Pairs with `is true`."
+  },
+  "@astryx.powersearch.operator.isAnyOf": {
+    "defaultMessage": "یکی از",
+    "description": "PowerSearch list operator: value is in the set. Example: `Status is any of [Active, Paused, Draft]`. The value list is composed separately; pairs with `is none of`."
+  },
+  "@astryx.powersearch.operator.isNoneOf": {
+    "defaultMessage": "هیچ‌یک از",
+    "description": "PowerSearch negated list operator: value not in the set. Example: `Status is none of [Archived, Deleted]`. Pairs with `is any of`."
+  },
+  "@astryx.powersearch.valueEditor.itemsCount": {
+    "defaultMessage": "{count, number} {count, plural, one {مورد} other {مورد}}",
+    "description": "Overflow summary on a compact filter chip when the list of selected items is too long. Example: `3 items` or `1 item`."
+  },
+  "@astryx.powersearch.valueEditor.entitiesCount": {
+    "defaultMessage": "{count, number} {count, plural, one {موجودیت} other {موجودیت}}",
+    "description": "Overflow summary on a compact filter chip when the list of selected entities is too long. Example: `5 entities` or `1 entity`. Pair with `itemsCount` translation."
+  },
+  "@astryx.powersearch.valueEditor.dateRange": {
+    "defaultMessage": "بازه تاریخ",
+    "description": "Fallback lowercase noun rendered inline in a filter chip when a date-range value can't be formatted (e.g. `Created is between date range`). Keep lowercase."
+  },
+  "@astryx.powersearch.valueEditor.filtersCount": {
+    "defaultMessage": "{count, number} {count, plural, one {فیلتر} other {فیلتر}}",
+    "description": "Summary inside a filter chip when the value is a nested set of filters. Example: `3 filters` or `1 filter`."
+  },
+  "@astryx.powersearch.resultCount": {
+    "defaultMessage": "{count, number} {count, plural, one {نتیجه} other {نتیجه}}",
+    "description": "Live result-count text next to the PowerSearch input, announced to screen readers on change. Example: `12 results`, `1 result`; keep compact."
+  },
+  "@astryx.powersearch.sheet.filtersTitle": {
+    "defaultMessage": "فیلترها",
+    "description": "Heading and accessible name of the PowerSearch touch sheet that lists the active filters (experimental bottom-sheet presentation). Plural noun."
+  },
+  "@astryx.powersearch.sheet.addFilter": {
+    "defaultMessage": "افزودن فیلتر",
+    "description": "Button label in the PowerSearch touch flow: in the Filters sheet header it opens the field list; in the value step it confirms a new filter. Imperative verb; no leading plus sign."
+  },
+  "@astryx.powersearch.sheet.noFilters": {
+    "defaultMessage": "فیلتری اعمال نشده است",
+    "description": "Heading of the PowerSearch Filters sheet empty state when no filter is active (experimental bottom-sheet presentation). Neutral tone."
+  },
+  "@astryx.powersearch.sheet.noFiltersInDraft": {
+    "defaultMessage": "بدون فیلتر",
+    "description": "Heading of the PowerSearch Filters sheet empty state while the sheet's draft is empty but the field still has applied filters, which Done replaces. Must not say the filters are applied or removed yet. Neutral tone."
+  },
+  "@astryx.powersearch.sheet.noFiltersDescription": {
+    "defaultMessage": "برای محدود کردن نتایج و یافتن سریع‌تر موارد موردنظر، فیلتری اضافه کنید.",
+    "description": "Guidance line under the PowerSearch Filters sheet empty state, above its Add filter action. One short sentence."
+  },
+  "@astryx.powersearch.sheet.clearAll": {
+    "defaultMessage": "پاک کردن همه",
+    "description": "Button label in the PowerSearch Filters sheet footer that asks to remove every editable filter. Imperative verb + determiner."
+  },
+  "@astryx.powersearch.sheet.clearAllTitle": {
+    "defaultMessage": "همه فیلترها پاک شوند؟",
+    "description": "Title and accessible name of the confirmation dialog that Clear all opens in the PowerSearch touch flow. A short question."
+  },
+  "@astryx.powersearch.sheet.clearAllDescription": {
+    "defaultMessage": "با این کار همه فیلترهای قابل ویرایش از این جستجو حذف می‌شوند.",
+    "description": "Body text of the PowerSearch Clear all confirmation dialog. Read-only filters stay, so it names editable filters."
+  },
+  "@astryx.powersearch.sheet.clearAllConfirm": {
+    "defaultMessage": "پاک کردن فیلترها",
+    "description": "Destructive action of the PowerSearch Clear all confirmation dialog: removes the editable filters. Imperative verb + plural noun."
+  },
+  "@astryx.powersearch.sheet.clearAllCancel": {
+    "defaultMessage": "فیلترها را نگه دارید",
+    "description": "Safe action of the PowerSearch Clear all confirmation dialog: closes it and changes nothing. Imperative verb + plural noun."
+  },
+  "@astryx.powersearch.sheet.done": {
+    "defaultMessage": "تمام",
+    "description": "Primary button label in the PowerSearch Filters sheet footer that commits the sheet's filter draft and closes the sheet. Short; marks the end of the filtering task."
+  },
+  "@astryx.powersearch.sheet.discardTitle": {
+    "defaultMessage": "تغییرات لغو شود؟",
+    "description": "Title of the confirmation dialog shown when someone tries to dismiss the PowerSearch filter sheet after changing its filter draft. A question."
+  },
+  "@astryx.powersearch.sheet.discardDescription": {
+    "defaultMessage": "تغییرات فیلترها اعمال نشده‌اند.",
+    "description": "Body of the dirty-dismiss confirmation inside the PowerSearch filter sheet. Done applies the draft; a dismissal would drop it."
+  },
+  "@astryx.powersearch.sheet.keepEditing": {
+    "defaultMessage": "ادامه ویرایش",
+    "description": "Label of the safe cancel action in the PowerSearch dirty-dismiss confirmation. It closes the confirmation and returns to the unchanged draft."
+  },
+  "@astryx.powersearch.sheet.discardConfirm": {
+    "defaultMessage": "لغو تغییرات",
+    "description": "Label of the destructive action in the PowerSearch dirty-dismiss confirmation. It closes the sheet without applying its filter draft."
+  },
+  "@astryx.powersearch.sheet.search": {
+    "defaultMessage": "جستجو",
+    "description": "Screen-reader-only label of the content-search box at the top of the PowerSearch Add filter sheet; its suggestions list inline below it. Noun or verb as reads best."
+  },
+  "@astryx.powersearch.sheet.searchResults": {
+    "defaultMessage": "نتایج جستجو",
+    "description": "Screen-reader-only name of the inline suggestion list under the PowerSearch Add filter sheet's content search. Plural noun."
+  },
+  "@astryx.powersearch.sheet.searchFields": {
+    "defaultMessage": "جستجوی فیلترها",
+    "description": "Screen-reader-only label of the field-list filter box in the PowerSearch Add filter sheet, shown once the config has eight or more fields. Imperative verb + plural noun."
+  },
+  "@astryx.powersearch.sheet.searchFieldsPlaceholder": {
+    "defaultMessage": "جستجوی فیلترها…",
+    "description": "Placeholder inside the field-list filter box in the PowerSearch Add filter sheet. Imperative verb; trailing `…` is one character."
+  },
+  "@astryx.powersearch.sheet.ungroupedFields": {
+    "defaultMessage": "عمومی",
+    "description": "Heading of the PowerSearch Add filter sheet's list of fields that belong to no group, shown before the named groups. A short noun."
+  },
+  "@astryx.powersearch.sheet.noMatchingFields": {
+    "defaultMessage": "هیچ فیلتری با جستجوی شما مطابقت ندارد",
+    "description": "Empty-state text in the PowerSearch Add filter sheet when the field-list filter matches no field. Neutral tone."
+  },
+  "@astryx.powersearch.sheet.tryDifferentSearch": {
+    "defaultMessage": "جستجوی دیگری را امتحان کنید.",
+    "description": "Guidance line under the PowerSearch Add filter sheet's empty search result (\"No results found\", \"No filters match your search\"). One short sentence."
+  },
+  "@astryx.powersearch.sheet.noResults": {
+    "defaultMessage": "نتیجه‌ای یافت نشد",
+    "description": "Empty-state text in the PowerSearch Add filter sheet when the content search has no suggestion for the typed query. Neutral tone (not error-y)."
+  },
+  "@astryx.powersearch.sheet.filterUnavailable": {
+    "defaultMessage": "این فیلتر دیگر در دسترس نیست",
+    "description": "Message in the PowerSearch value step when a config update removed the field or operator being edited; Cancel remains as the way out, and the Filters row keeps its remove action."
+  },
+  "@astryx.powersearch.sheet.removeFilter": {
+    "defaultMessage": "حذف فیلتر {field}",
+    "description": "Accessible name and tooltip of the trailing remove button on a PowerSearch Filters sheet row; field is the filter's field label (for example \"Remove Status filter\")."
+  },
+  "@astryx.powersearch.sheet.relativeDaysAgo": {
+    "defaultMessage": "{count, number} {count, plural, one {روز} other {روز}} پیش",
+    "description": "A relative-date choice row in the PowerSearch touch sheet, in the past (for example \"3 days ago\"). The popover editor lists the same choices, and a filter token shows the chosen one as its value."
+  },
+  "@astryx.powersearch.sheet.relativeDaysFromNow": {
+    "defaultMessage": "{count, number} {count, plural, one {روز} other {روز}} دیگر",
+    "description": "A relative-date choice row in the PowerSearch touch sheet, in the future (for example \"3 days from now\"). The popover editor lists the same choices, and a filter token shows the chosen one as its value."
+  },
+  "@astryx.powersearch.sheet.relativeWeeksAgo": {
+    "defaultMessage": "{count, number} {count, plural, one {هفته} other {هفته}} پیش",
+    "description": "A relative-date choice row in the PowerSearch touch sheet, in the past (for example \"3 weeks ago\"). The popover editor lists the same choices, and a filter token shows the chosen one as its value."
+  },
+  "@astryx.powersearch.sheet.relativeWeeksFromNow": {
+    "defaultMessage": "{count, number} {count, plural, one {هفته} other {هفته}} دیگر",
+    "description": "A relative-date choice row in the PowerSearch touch sheet, in the future (for example \"3 weeks from now\"). The popover editor lists the same choices, and a filter token shows the chosen one as its value."
+  },
+  "@astryx.powersearch.sheet.relativeMonthsAgo": {
+    "defaultMessage": "{count, number} {count, plural, one {ماه} other {ماه}} پیش",
+    "description": "A relative-date choice row in the PowerSearch touch sheet, in the past (for example \"3 months ago\"). The popover editor lists the same choices, and a filter token shows the chosen one as its value."
+  },
+  "@astryx.powersearch.sheet.relativeMonthsFromNow": {
+    "defaultMessage": "{count, number} {count, plural, one {ماه} other {ماه}} دیگر",
+    "description": "A relative-date choice row in the PowerSearch touch sheet, in the future (for example \"3 months from now\"). The popover editor lists the same choices, and a filter token shows the chosen one as its value."
+  },
+  "@astryx.powersearch.sheet.fieldOperator": {
+    "defaultMessage": "{field} {operator}",
+    "description": "A field label joined with an operator label in the PowerSearch touch sheet: the value step's title, an operator radio's name, and the first part of a Filters row (for example \"Status is\"). Translators may reorder the two parts."
+  },
+  "@astryx.powersearch.sheet.labelValue": {
+    "defaultMessage": "{label} {value}",
+    "description": "A Filters row's \"field operator\" text joined with its value, as the removal announcement reads it (for example \"Status is Open\"). Translators may reorder the two parts."
+  },
+  "@astryx.powersearch.token.fieldOperator": {
+    "defaultMessage": "{field}: {operator}",
+    "description": "A filter token's field label joined with its operator label, before the token's value (for example \"Status: is\" in \"Status: is Open\"). Both parts are inserted text; translators may reorder them and change the punctuation."
+  },
+  "@astryx.powersearch.token.labelValue": {
+    "defaultMessage": "{label} {value}",
+    "description": "A filter token's \"field: operator\" text joined with its value, as the token's full text and the name of its controls read it (for example \"Status: is Open\"). Translators may reorder the two parts."
+  },
+  "@astryx.alertDialog.cancel": {
+    "defaultMessage": "لغو",
+    "description": "Button label on the secondary/dismiss button of an AlertDialog (modal confirmation). Imperative verb; consumers usually override with task-specific text."
+  },
+  "@astryx.appShell.mobileNavigation": {
+    "defaultMessage": "ناوبری موبایل",
+    "description": "Screen-reader-only accessible name for the mobile-only navigation region on small viewports. \"Mobile\" = phone/tablet (small screen), not \"movable\"."
+  },
+  "@astryx.appShell.skipToContent": {
+    "defaultMessage": "به محتوا بروید",
+    "description": "Text of the skip link — the first focusable element on the page, visible only while keyboard-focused. Activating it jumps focus past the navigation to the main content area. Imperative verb; keep short."
+  },
+  "@astryx.avatar.nameWithStatus": {
+    "defaultMessage": "{name}، {status}",
+    "description": "Screen-reader accessible name for an Avatar showing a status indicator; composes the person's name with the status label, e.g. \"Jane Doe, Online\". {name} = the avatar's name/alt text, {status} = the status dot's label. Adjust separator and order per locale."
+  },
+  "@astryx.avatarGroup.label": {
+    "defaultMessage": "آواتارها",
+    "description": "Screen-reader-only fallback name for a horizontal cluster of user avatar images. Plural noun; consumers usually override with \"Team members\", \"Attendees\", etc."
+  },
+  "@astryx.avatarGroup.keyboardHint": {
+    "defaultMessage": "برای جابه‌جایی بین آواتارها از کلیدهای جهت‌نما استفاده کنید",
+    "description": "Screen-reader-only instruction attached (via aria-describedby) to a group of interactive avatars that share a single Tab stop. Tells keyboard users the Left/Right arrow keys move focus between the avatars. Only announced when the group has interactive (link/button) avatars."
+  },
+  "@astryx.avatarGroup.overflow": {
+    "defaultMessage": "{count, number} مورد دیگر",
+    "description": "Accessible name for the \"+N\" overflow indicator at the end of an AvatarGroup — announces how many additional avatars are not shown. Example: `5 more`. The visible \"+N\" text is unaffected; this is the aria-label only."
+  },
+  "@astryx.banner.dismiss": {
+    "defaultMessage": "بستن",
+    "description": "\"Dismiss\" = close/hide this notification (not \"reject a person\"). Tooltip on the small X button on a Banner, and its aria label when the banner's title is not plain text."
+  },
+  "@astryx.banner.dismissTitled": {
+    "defaultMessage": "{dismiss} {title}",
+    "description": "Aria label on the small X button on a Banner, naming which banner it closes so stacked banners are distinguishable. `{dismiss}` is the already-translated tooltip text from `banner.dismiss`; keep it verbatim in the message so visible and accessible labels match. `{title}` is the banner's own title text — example: `Dismiss Upload failed`. Reorder the placeholders freely."
+  },
+  "@astryx.calendar.previousMonth": {
+    "defaultMessage": "ماه قبل",
+    "description": "Screen-reader-only label on the left-arrow button in a Calendar's month header (navigates one month back). Pairs with `calendar.nextMonth`."
+  },
+  "@astryx.calendar.nextMonth": {
+    "defaultMessage": "ماه بعد",
+    "description": "Screen-reader-only label on the right-arrow button in a Calendar's month header (navigates one month forward). Pairs with `calendar.previousMonth`."
+  },
+  "@astryx.calendar.daySelected": {
+    "defaultMessage": "{date}، انتخاب‌شده",
+    "description": "Accessible name for the Calendar day button that is the current single-mode selection. `{date}` is the localized full date, e.g. \"Thursday, January 15, 2026\". The trailing state word tells screen-reader users the focused day is selected."
+  },
+  "@astryx.calendar.dayRangeStart": {
+    "defaultMessage": "{date}، شروع بازه",
+    "description": "Accessible name for the Calendar day button that begins the selected date range (or the first pick of an in-progress range). `{date}` is the localized full date."
+  },
+  "@astryx.calendar.dayRangeEnd": {
+    "defaultMessage": "{date}، پایان بازه",
+    "description": "Accessible name for the Calendar day button that ends the selected date range. `{date}` is the localized full date. Pairs with `calendar.dayRangeStart`."
+  },
+  "@astryx.calendar.dayRangeStartAndEnd": {
+    "defaultMessage": "{date}، شروع و پایان بازه",
+    "description": "Accessible name for a Calendar day button that both begins and ends a completed one-day range. `{date}` is the localized full date."
+  },
+  "@astryx.calendar.dayInRange": {
+    "defaultMessage": "{date}، در بازه",
+    "description": "Accessible name for a Calendar day button strictly inside the selected date range (not an endpoint). `{date}` is the localized full date."
+  },
+  "@astryx.calendar.rangeStartAnnounce": {
+    "defaultMessage": "تاریخ شروع {date}. تاریخ پایان را انتخاب کنید.",
+    "description": "Screen-reader announcement after the first pick of a Calendar range selection. `{date}` is the localized full date. Prompts the user that a second pick completes the range."
+  },
+  "@astryx.calendar.rangeCompleteAnnounce": {
+    "defaultMessage": "بازه انتخاب‌شده: {start} تا {end}.",
+    "description": "Screen-reader announcement after the second pick completes a Calendar range selection. `{start}` and `{end}` are localized full dates in chronological order."
+  },
+  "@astryx.calendar.rangeClearedAnnounce": {
+    "defaultMessage": "تاریخ شروع {date} پاک شد. تاریخ شروع را انتخاب کنید.",
+    "description": "Screen-reader announcement when the user clicks the in-progress range start again, which clears it instead of completing a zero-length range. `{date}` is the localized full date."
+  },
+  "@astryx.carousel.label": {
+    "defaultMessage": "اسلایدر",
+    "description": "Screen-reader-only fallback name for a horizontally-scrolling row of items. If \"carousel\" is unfamiliar in your locale, prefer the standard term (e.g. \"slider\")."
+  },
+  "@astryx.carousel.scrollLeft": {
+    "defaultMessage": "پیمایش به چپ",
+    "description": "Screen-reader-only label on the left arrow button in a Carousel. Pairs with `carousel.scrollRight`; in RTL locales, coordinate the two so left/right match layout."
+  },
+  "@astryx.carousel.scrollRight": {
+    "defaultMessage": "پیمایش به راست",
+    "description": "Screen-reader-only label on the right arrow button in a Carousel. Pairs with `carousel.scrollLeft`; same RTL note."
+  },
+  "@astryx.carousel.slideLabel": {
+    "defaultMessage": "اسلاید {current, number} از {total, number}",
+    "description": "Screen-reader accessible name for one slide in a Carousel, giving its position. `current` is the 1-based slide number; `total` is the slide count."
+  },
+  "@astryx.chart.label": {
+    "defaultMessage": "نمودار",
+    "description": "Generic screen-reader name for a Chart with no primary series and no consumer-supplied title. Noun (a data visualization), not a verb."
+  },
+  "@astryx.chart.labelWithSeries": {
+    "defaultMessage": "نمودار {series} بر اساس {xKey}",
+    "description": "Generated screen-reader name for a Chart without a consumer-supplied title. `{series}` is a locale-formatted list of series labels; `{xKey}` is the consumer's horizontal data-field name."
+  },
+  "@astryx.chart.dataTableCaption": {
+    "defaultMessage": "داده‌های {label}",
+    "description": "Screen-reader-only caption for the small-data table that mirrors a Chart. `{label}` is the Chart's resolved accessible name."
+  },
+  "@astryx.chart.noData": {
+    "defaultMessage": "داده‌ای وجود ندارد",
+    "description": "Text shown in a Chart's tooltip and read in its screen-reader data table in place of a value that is missing from the data. Short phrase meaning no value was recorded for this point; not a zero."
+  },
+  "@astryx.chartLegend.label": {
+    "defaultMessage": "راهنمای نمودار",
+    "description": "Screen-reader-only accessible name for the list of series labels and swatches rendered by ChartLegend."
+  },
+  "@astryx.chat.status.sending": {
+    "defaultMessage": "در حال ارسال",
+    "description": "Chat send-status caption under an outgoing message while it is being transmitted. Part of the set sending → sent → delivered → read (or failed) — keep tense/aspect consistent."
+  },
+  "@astryx.chat.status.sent": {
+    "defaultMessage": "ارسال شد",
+    "description": "Chat send-status caption shown once the message reaches the server. Part of the set sending → **sent** → delivered → read (or failed) — keep tense consistent."
+  },
+  "@astryx.chat.status.delivered": {
+    "defaultMessage": "تحویل داده شد",
+    "description": "Chat send-status caption shown once the recipient's device received the message. Part of the set sending → sent → **delivered** → read (or failed)."
+  },
+  "@astryx.chat.status.read": {
+    "defaultMessage": "خوانده شد",
+    "description": "Chat send-status caption shown once the recipient opened the message. English past-participle (\"has been read\", /rɛd/), not the present verb — part of the set sending → sent → delivered → **read**."
+  },
+  "@astryx.chat.status.failed": {
+    "defaultMessage": "ارسال نشد",
+    "description": "Chat send-status caption shown when the send attempt errored. Part of the set — the terminal failure branch, orthogonal to the sent → delivered → read success track."
+  },
+  "@astryx.chat.messageAriaLabel": {
+    "defaultMessage": "پیام {status}",
+    "description": "Screen-reader-only accessible name for a chat message row. `{status}` interpolates the localized status word (e.g. `Message sent`, `Message delivered`) — reorder if needed."
+  },
+  "@astryx.chat.pastedText.expand": {
+    "defaultMessage": "گسترش",
+    "description": "Button label on a chip in the chat composer representing a long pasted text block; clicking reveals full content. \"Expand\" here means reveal more, not grow physically."
+  },
+  "@astryx.chat.pastedText.label": {
+    "defaultMessage": "{lines, plural, =1 {{chars, plural, one {{chars} کاراکتر} other {{chars} کاراکتر}}} one {{lines} سطر، {chars, plural, one {{chars} کاراکتر} other {{chars} کاراکتر}}} other {{lines} سطر، {chars, plural, one {{chars} کاراکتر} other {{chars} کاراکتر}}}}",
+    "description": "Count label on a pasted-text chip and its hover preview in the chat composer. {lines} is the number of text lines and {chars} is the character count. The single-line branch omits the line count. Translators may reorder the counts and localize the abbreviated units."
+  },
+  "@astryx.checkboxList.item.checkbox": {
+    "defaultMessage": "کادر انتخاب",
+    "description": "Localized hidden text used internally when a rich visible label names the checkbox through aria-labelledby. It does not become the computed name; callers must provide aria-label when rich content has no text."
+  },
+  "@astryx.commandPalette.emptySearch": {
+    "defaultMessage": "بدون نتیجه",
+    "description": "Fallback empty-state text inside a CommandPalette when the user's query has no matches. Very short (2 words); neutral tone."
+  },
+  "@astryx.commandPalette.emptyBootstrap": {
+    "defaultMessage": "برای جستجو تایپ کنید",
+    "description": "Onboarding empty-state text shown inside a CommandPalette on first open, before the user has typed anything. Imperative sentence fragment."
+  },
+  "@astryx.commandPalette.resultCount": {
+    "defaultMessage": "{count, number} {count, plural, one {نتیجه} other {نتیجه}}",
+    "description": "Screen-reader-only announcement of how many commands match the CommandPalette query as the user types. Example: `12 results`, `1 result`; keep compact."
+  },
+  "@astryx.commandPalette.noResultsFor": {
+    "defaultMessage": "نتیجه‌ای برای {query} یافت نشد",
+    "description": "Not read by any component: CommandPalette announces its rendered empty-search message (`emptySearchText`) instead. Formerly the screen-reader-only announcement when a query matched nothing; `{query}` was the user's verbatim search text."
+  },
+  "@astryx.commandPalette.loading": {
+    "defaultMessage": "در حال بارگذاری",
+    "description": "Screen-reader-only announcement that a CommandPalette search has started and results are being fetched. Present-progressive form; matches the visible spinner."
+  },
+  "@astryx.dateRangeInput.presetDateRanges": {
+    "defaultMessage": "بازه‌های تاریخ از پیش تعیین‌شده",
+    "description": "Screen-reader-only accessible name for the sidebar of quick-pick preset ranges inside a DateRangeInput popover (e.g. \"Last 7 days\", \"This month\")."
+  },
+  "@astryx.dateTimeInput.timePlaceholder": {
+    "defaultMessage": "انتخاب زمان",
+    "description": "Grey placeholder inside the empty time-of-day slot in a DateTimeInput. \"Time\" = clock time (HH:MM), not duration."
+  },
+  "@astryx.dialog.close": {
+    "defaultMessage": "بستن",
+    "description": "\"Close\" = shut/dismiss the dialog, not \"nearby\" (English homograph). Aria label AND tooltip on the X at the top-right of a Dialog."
+  },
+  "@astryx.dropdownMenu.label": {
+    "defaultMessage": "منو",
+    "description": "Screen-reader-only fallback name for a dropdown menu popover. Very generic; consumers usually override. Noun (\"a menu\"), not the imperative."
+  },
+  "@astryx.dropdownMenu.back": {
+    "defaultMessage": "بازگشت",
+    "description": "Button label that returns from a nested action list to its parent inside a DropdownMenu bottom sheet. Imperative navigation action."
+  },
+  "@astryx.dropdownMenu.backTo": {
+    "defaultMessage": "بازگشت به {parent}",
+    "description": "Menu row that returns from a drilled-in sub-menu to the menu it came from. {parent} is that menu's name (e.g. \"Back to Actions\"). Imperative navigation action."
+  },
+  "@astryx.lightbox.close": {
+    "defaultMessage": "بستن",
+    "description": "\"Close\" = shut/dismiss (not \"nearby\"). Screen-reader-only label on the X button that dismisses a Lightbox."
+  },
+  "@astryx.lightbox.previous": {
+    "defaultMessage": "قبلی",
+    "description": "Screen-reader-only label on the left-arrow button in a Lightbox (navigates to previous media item). Pairs with `lightbox.next`."
+  },
+  "@astryx.lightbox.next": {
+    "defaultMessage": "بعدی",
+    "description": "Screen-reader-only label on the right-arrow button in a Lightbox (navigates to next media item). Pairs with `lightbox.previous`."
+  },
+  "@astryx.chatTypingIndicator.one": {
+    "defaultMessage": "{name} در حال تایپ است…",
+    "description": "Politely announced status naming the single person currently typing in a chat. `name` is a display name supplied by the app. Present-progressive form; the trailing ellipsis is the single … character."
+  },
+  "@astryx.chatTypingIndicator.many": {
+    "defaultMessage": "{names} در حال تایپ هستند…",
+    "description": "Politely announced status when more than one person is typing in a chat. `names` is already joined for the locale by Intl.ListFormat, so translations must not add their own conjunction — place `{names}` where the joined list belongs."
+  },
+  "@astryx.chatTypingIndicator.others": {
+    "defaultMessage": "{count, number} {count, plural, one {نفر دیگر} other {نفر دیگر}}",
+    "description": "Overflow element for the chat typing status when three or more people type: the first name is shown and the rest collapse into this phrase, which is then joined to the name by Intl.ListFormat. Renders as the last list item, e.g. \"Ana and 2 others\"."
+  },
+  "@astryx.list.reorderHandle": {
+    "defaultMessage": "جابه‌جایی {label}",
+    "description": "Accessible label on the handle at the end of a List row that drags the row to a new place or moves it with the arrow keys. `{label}` is the row's text (e.g. \"Reorder Inbox\")."
+  },
+  "@astryx.list.reorderHandleVerb": {
+    "defaultMessage": "جابه‌جایی",
+    "description": "The handle's own accessible label at the end of a List row named through the row's label element: read first, then the row's label (e.g. \"Reorder\" then \"Inbox\"), so a label of any shape completes it. The verb alone, without the row's label."
+  },
+  "@astryx.list.reorderHandleAt": {
+    "defaultMessage": "جابه‌جایی مورد {position, number}",
+    "description": "Accessible label on a List row's reorder handle when the row has no text label to name it after. `{position}` is the row's 1-based place in the list (e.g. \"Reorder item 3\")."
+  },
+  "@astryx.list.reorderHint": {
+    "defaultMessage": "برای جابه‌جایی این مورد بکشید، یا کلید Space یا Enter را فشار دهید و سپس از کلیدهای جهت‌نما برای جابه‌جایی هر بار یک جایگاه استفاده کنید. پس از پایان، کلید Escape را فشار دهید.",
+    "description": "Description read after the label of every reorder handle in a List: how to move a row by dragging, or in reorder mode, which the handle's Space or Enter turns on and Escape ends."
+  },
+  "@astryx.list.reorderPlace": {
+    "defaultMessage": "{label}، موقعیت {position, number} از {total, number}، بعد از {previous}، قبل از {next}",
+    "description": "Screen-reader announcement after each move of a List row in reorder mode. `{label}` is the row's text, `{position}` its new 1-based place, `{total}` the number of rows, and `{previous}` and `{next}` the texts of the rows now before and after it (e.g. \"Milk, position 3 of 5, after Eggs, before Bread\")."
+  },
+  "@astryx.list.reorderPlaceTop": {
+    "defaultMessage": "{label}، موقعیت {position, number} از {total, number}، در ابتدا، قبل از {next}",
+    "description": "Screen-reader announcement after a List row in reorder mode moves to the first place. `{label}` is the row's text, `{position}` its 1-based place, `{total}` the number of rows, and `{next}` the text of the row now after it (e.g. \"Milk, position 1 of 5, at the top, before Eggs\")."
+  },
+  "@astryx.list.reorderPlaceEnd": {
+    "defaultMessage": "{label}، موقعیت {position, number} از {total, number}، بعد از {previous}، در انتها",
+    "description": "Screen-reader announcement after a List row in reorder mode moves to the last place. `{label}` is the row's text, `{position}` its 1-based place, `{total}` the number of rows, and `{previous}` the text of the row now before it (e.g. \"Milk, position 5 of 5, after Bread, at the end\")."
+  },
+  "@astryx.list.reorderRefused": {
+    "defaultMessage": "نمی‌توان از {label} عبور کرد",
+    "description": "Screen-reader announcement when an arrow key in reorder mode would move a List row past a row that keeps its place. `{label}` is that row's text (e.g. \"Can't move past Pinned\")."
+  },
+  "@astryx.list.reorderItemAt": {
+    "defaultMessage": "مورد {position, number}",
+    "description": "What reorder announcements call a List row that shows no text, such as an icon-only row. `{position}` is its 1-based place (e.g. \"after Item 2\")."
+  },
+  "@astryx.list.reorderMoveUp": {
+    "defaultMessage": "بالا بردن",
+    "description": "Accessible label of the up-arrow button in the hint a List row's reorder mode shows: it moves the row one place up, as the Up arrow key does."
+  },
+  "@astryx.list.reorderMoveDown": {
+    "defaultMessage": "پایین بردن",
+    "description": "Accessible label of the down-arrow button in the hint a List row's reorder mode shows: it moves the row one place down, as the Down arrow key does."
+  },
+  "@astryx.list.reorderDone": {
+    "defaultMessage": "تمام",
+    "description": "Button in the hint a List row's reorder mode shows: it ends the mode and keeps the moves, as Escape does."
+  },
+  "@astryx.list.reorderModeDone": {
+    "defaultMessage": "انجام شد، {label} در جایگاه {position, number} از {total, number}",
+    "description": "Screen-reader announcement when a List row's reorder mode ends (Escape, the handle again, or Done), keeping its moves. `{label}` is the row's text, `{position}` its 1-based place, `{total}` the number of rows (e.g. \"Done, Milk at position 3 of 5\")."
+  },
+  "@astryx.list.reorderPickedUp": {
+    "defaultMessage": "برداشته شد، جایگاه {position, number} از {total, number}.",
+    "description": "Screen-reader announcement when a drag picks up a row of a List to reorder it. `{position}` is the row's 1-based place, `{total}` the number of rows."
+  },
+  "@astryx.list.reorderDropped": {
+    "defaultMessage": "رها شد، جایگاه {position, number} از {total, number}",
+    "description": "Screen-reader announcement when a row being reordered in a List is dropped. `{position}` is its new 1-based place, `{total}` the number of rows."
+  },
+  "@astryx.list.reorderCancelled": {
+    "defaultMessage": "جابه‌جایی لغو شد، به موقعیت {position, number} از {total, number} بازگشت",
+    "description": "Screen-reader announcement when a reorder in a List is cancelled and the row returns to where it was. `{position}` is that 1-based place, `{total}` the number of rows."
+  },
+  "@astryx.listInput.defaultItemName": {
+    "defaultMessage": "مورد",
+    "description": "The noun for one record in a lab ListInput when the app gives no noun of its own. The other ListInput messages put it in their `{itemName}` placeholder, as in \"Add item\" and \"Remove item 2\". Give the form of the noun that fits there."
+  },
+  "@astryx.listInput.emptyTitle": {
+    "defaultMessage": "هنوز {itemName} اضافه نشده است",
+    "description": "EmptyState title shown inside a lab ListInput when its collection has no records. `{itemName}` is the singular noun for one record, from the app or the catalog (e.g. \"guest\" or \"email address\"). The noun can be any word, so the message uses it as given, with no plural ending or article. Write your translation so that it also needs none (e.g. \"No guest added yet\")."
+  },
+  "@astryx.listInput.emptyDescription": {
+    "defaultMessage": "هر {itemName} که اضافه کنید اینجا نمایش داده می‌شود.",
+    "description": "EmptyState supporting text shown inside a lab ListInput when its collection has no records, above the button that adds one. `{itemName}` is the singular noun for one record, from the app or the catalog (e.g. \"guest\" or \"email address\"). Use it as given, with no plural ending or article (e.g. \"Each guest you add appears here.\")."
+  },
+  "@astryx.listInput.addItem": {
+    "defaultMessage": "افزودن {itemName}",
+    "description": "Accessible label on the button that appends a new record to a lab ListInput. `{itemName}` is the consumer's singular noun for one record (e.g. \"guest\")."
+  },
+  "@astryx.listInput.removeItem": {
+    "defaultMessage": "حذف {itemName} {position, number}",
+    "description": "Accessible label and tooltip on the button that deletes one record from a lab ListInput. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number (e.g. \"Remove guest 2\")."
+  },
+  "@astryx.listInput.removeUnavailable": {
+    "defaultMessage": "امکان حذف در زمان غیرفعال بودن فهرست وجود ندارد",
+    "description": "Tooltip shown on the Remove button when the ListInput is disabled or loading, explaining why the action cannot be performed."
+  },
+  "@astryx.listInput.reorderItem": {
+    "defaultMessage": "جابه‌جایی {itemName} {position, number}",
+    "description": "Accessible label on the drag-handle button that reorders one record in a lab ListInput. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number (e.g. \"Reorder guest 2\")."
+  },
+  "@astryx.listInput.itemName": {
+    "defaultMessage": "{itemName} {position, number}",
+    "description": "The name of one record in a lab ListInput, which its reorder handle (\"Reorder guest 2\") and the reorder announcements use. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number (e.g. \"guest 2\")."
+  },
+  "@astryx.listInput.fieldLabelWithPosition": {
+    "defaultMessage": "{header}، {itemName} {position, number} از {total, number}",
+    "description": "Accessible name for a field inside a lab ListInput row after the first row, disambiguating repeated column labels. `{header}` is the column's own label (e.g. \"Name\"); `{itemName}` is the consumer's singular noun for one record; `{position}`/`{total}` are the row's 1-based index and the total row count (e.g. \"Name, guest 2 of 3\")."
+  },
+  "@astryx.listInput.reorderInstructions": {
+    "defaultMessage": "از کلیدهای جهت‌نمای بالا یا پایین برای جابه‌جایی این مورد به اندازه یک جایگاه استفاده کنید. کلید Space یا Enter را برای برداشتن مورد جهت تغییر ترتیب پیشرفته با صفحه‌کلید فشار دهید.",
+    "description": "Visually-hidden instructions describing how to use a lab ListInput row's keyboard reorder handle, referenced via aria-describedby from every reorder button."
+  },
+  "@astryx.listInput.announceAdded": {
+    "defaultMessage": "{itemName} {position, number} اضافه شد.",
+    "description": "Screen-reader-only live announcement after a new record is appended to a lab ListInput. `{itemName}` is the consumer's singular noun for one record; `{position}` is the new record's 1-based row number."
+  },
+  "@astryx.listInput.announceRemoved": {
+    "defaultMessage": "{itemName} {position, number} حذف شد.",
+    "description": "Screen-reader-only live announcement after a record is deleted from a lab ListInput. `{itemName}` is the consumer's singular noun for one record; `{position}` is the removed record's former 1-based row number."
+  },
+  "@astryx.listInput.announceGrabbed": {
+    "defaultMessage": "{itemName} {position, number} برداشته شد. از کلیدهای جهت‌نما برای جابه‌جایی، کلید Space یا Enter برای رها کردن، و Escape برای لغو استفاده کنید.",
+    "description": "Screen-reader-only live announcement when a lab ListInput record's keyboard reorder handle enters extended \"lift\" mode. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number."
+  },
+  "@astryx.listInput.announceMovedToPosition": {
+    "defaultMessage": "{itemName} به جایگاه {position, number} از {total, number} منتقل شد.",
+    "description": "Screen-reader-only live announcement each time a lab ListInput record's reorder position changes (arrow-key step, keyboard lift-mode preview, or pointer drag). `{itemName}` is the consumer's singular noun for one record; `{position}`/`{total}` are the record's new 1-based position and the total row count."
+  },
+  "@astryx.listInput.announceReorderCancelled": {
+    "defaultMessage": "جابه‌جایی لغو شد.",
+    "description": "Screen-reader-only live announcement when a lab ListInput reorder in progress is cancelled (Escape key, blur, or the collection becoming disabled/loading mid-drag)."
+  },
+  "@astryx.listInput.announceReturnedToPosition": {
+    "defaultMessage": "{itemName} به جایگاه {position, number} بازگشت.",
+    "description": "Screen-reader-only live announcement when a lab ListInput reorder is committed without the record's position actually changing. `{itemName}` is the consumer's singular noun for one record; `{position}` is its unchanged 1-based row number."
+  },
+  "@astryx.listInput.announceDropped": {
+    "defaultMessage": "{itemName} در جایگاه {position, number} از {total, number} رها شد.",
+    "description": "Screen-reader-only live announcement when a lab ListInput reorder is committed with the record's position actually changing. `{itemName}` is the consumer's singular noun for one record; `{position}`/`{total}` are its new 1-based position and the total row count."
+  },
+  "@astryx.listInput.announceAlreadyAtBoundary": {
+    "defaultMessage": "این {itemName} از قبل {boundary, select, first {در ابتدای} last {در انتهای} other {}} فهرست است.",
+    "description": "Screen-reader-only live announcement when an arrow-key reorder attempt has no effect because the record is already at that end of the list. `{itemName}` is the consumer's singular noun for one record; `{boundary}` is always exactly \"first\" or \"last\"."
+  },
+  "@astryx.codeDiff.label": {
+    "defaultMessage": "تغییرات",
+    "description": "Accessible name of a CodeDiff's scrollable code area when the file has no path to name it."
+  },
+  "@astryx.codeDiff.renamedPath": {
+    "defaultMessage": "{oldPath} → {newPath}",
+    "description": "File path shown in a CodeDiff header when the file was renamed. `{oldPath}` and `{newPath}` are file paths and must stay untranslated; keep the arrow pointing from the old path to the new one."
+  },
+  "@astryx.codeDiff.statusAdded": {
+    "defaultMessage": "اضافه‌شده",
+    "description": "Badge in a CodeDiff file header marking a file that the change creates."
+  },
+  "@astryx.codeDiff.statusDeleted": {
+    "defaultMessage": "حذف‌شده",
+    "description": "Badge in a CodeDiff file header marking a file that the change removes."
+  },
+  "@astryx.codeDiff.statusRenamed": {
+    "defaultMessage": "تغییر نام‌یافته",
+    "description": "Badge in a CodeDiff file header marking a file that the change moves to a new path."
+  },
+  "@astryx.codeDiff.addedCount": {
+    "defaultMessage": "+{count, number}",
+    "description": "Compact count of added lines shown in a CodeDiff file header, e.g. \"+12\". Hidden from screen readers, which hear `@astryx.codeDiff.stats` instead."
+  },
+  "@astryx.codeDiff.removedCount": {
+    "defaultMessage": "−{count, number}",
+    "description": "Compact count of removed lines shown in a CodeDiff file header, e.g. \"−3\" (a minus sign). Hidden from screen readers, which hear `@astryx.codeDiff.stats` instead."
+  },
+  "@astryx.codeDiff.stats": {
+    "defaultMessage": "{added, plural, one {# سطر اضافه شد} other {# سطر اضافه شد}}، {removed, plural, one {# سطر حذف شد} other {# سطر حذف شد}}",
+    "description": "Screen-reader text for the line counts in a CodeDiff file header, e.g. \"12 lines added, 3 lines removed\"."
+  },
+  "@astryx.codeDiff.added": {
+    "defaultMessage": "اضافه‌شده",
+    "description": "Screen-reader text marking one line of a CodeDiff as added by the change; sighted readers see a + sign and a tinted row."
+  },
+  "@astryx.codeDiff.removed": {
+    "defaultMessage": "حذف شد",
+    "description": "Screen-reader text marking one line of a CodeDiff as removed by the change; sighted readers see a - sign and a tinted row."
+  },
+  "@astryx.codeDiff.lineNumberButton": {
+    "defaultMessage": "{side, select, old {سطر اصلی {line, number}} other {سطر تغییریافته {line, number}}}",
+    "description": "Accessible label of a clickable line number in a CodeDiff (callers use it, for example, to start a comment on that line). `side` is `old` for the file before the change and `new` for the file after it; `line` is the line number in that version."
+  },
+  "@astryx.codeDiff.columnOldLine": {
+    "defaultMessage": "شماره سطر اصلی",
+    "description": "Screen-reader-only header of a CodeDiff column holding line numbers in the file before the change. Pairs with `@astryx.codeDiff.lineNumberButton` (\"Original line …\")."
+  },
+  "@astryx.codeDiff.columnNewLine": {
+    "defaultMessage": "شماره سطر تغییریافته",
+    "description": "Screen-reader-only header of a CodeDiff column holding line numbers in the file after the change. Pairs with `@astryx.codeDiff.lineNumberButton` (\"Changed line …\")."
+  },
+  "@astryx.codeDiff.columnChange": {
+    "defaultMessage": "تغییر",
+    "description": "Screen-reader-only header of a CodeDiff column that marks each line as added or removed (noun: the kind of change)."
+  },
+  "@astryx.codeDiff.columnCode": {
+    "defaultMessage": "کد",
+    "description": "Screen-reader-only header of the source-code column in a CodeDiff's single-column (unified) view."
+  },
+  "@astryx.codeDiff.columnOldCode": {
+    "defaultMessage": "کد اصلی",
+    "description": "Screen-reader-only header of the source-code column for the file before the change, in a CodeDiff's side-by-side (split) view."
+  },
+  "@astryx.codeDiff.columnNewCode": {
+    "defaultMessage": "کد تغییریافته",
+    "description": "Screen-reader-only header of the source-code column for the file after the change, in a CodeDiff's side-by-side (split) view."
+  },
+  "@astryx.codeDiff.binary": {
+    "defaultMessage": "فایل باینری نمایش داده نمی‌شود",
+    "description": "Message in place of line changes in a CodeDiff when the file is binary and has no text diff."
+  },
+  "@astryx.codeDiff.noChanges": {
+    "defaultMessage": "بدون تغییر در محتوا",
+    "description": "Message in a CodeDiff when a file changed only its path or mode, so there are no line changes to show."
+  },
+  "@astryx.codeDiff.largeChange": {
+    "defaultMessage": "تغییر بزرگ: {count, plural, one {# سطر} other {# سطر}}",
+    "description": "Label of a folded block in a CodeDiff. The change was too large to compare line by line, so the block shows its old lines as removed and its new lines as added, folded until the reader opens it. `{count}` is the number of removed plus added lines in the block; some can be the same on both sides, because the block was not compared. Keep it short: it shares one row with the Show full diff button."
+  },
+  "@astryx.codeDiff.showFullDiff": {
+    "defaultMessage": "نمایش تغییرات کامل",
+    "description": "Button beside `@astryx.codeDiff.largeChange` in a CodeDiff that shows the folded lines of a large change. Pairs with `@astryx.codeDiff.hideFullDiff`."
+  },
+  "@astryx.codeDiff.hideFullDiff": {
+    "defaultMessage": "پنهان کردن تغییرات کامل",
+    "description": "Button beside `@astryx.codeDiff.largeChange` in a CodeDiff that folds the lines of a large change again after `@astryx.codeDiff.showFullDiff` showed them."
+  },
+  "@astryx.markdownHeadingLinks.copied": {
+    "defaultMessage": "پیوند کپی شد",
+    "description": "Accessible name on the Markdown heading copy button and text announced to a polite live region for ~1.5s after a successful copy. Sentence meaning \"Link copied\"; pairs with `markdownHeadingLinks.copy`."
+  },
+  "@astryx.markdownHeadingLinks.copyFailed": {
+    "defaultMessage": "کپی مقدار در کلیپ‌بورد ناموفق بود.",
+    "description": "Accessible name on the Markdown heading copy button and text announced once to the assertive live region after the clipboard write fails; the name shows for ~1.5s. Pairs with `markdownHeadingLinks.copy` and `markdownHeadingLinks.copied`."
+  },
+  "@astryx.markdownHeadingLinks.copy": {
+    "defaultMessage": "کپی پیوند به {heading}",
+    "description": "Accessible name on the Markdown heading copy button in its default state. `{heading}` is the heading's plain text, or its generated id when the text is empty; pairs with `markdownHeadingLinks.copied`."
+  },
+  "@astryx.richTextEditor.tabEscapeHint": {
+    "defaultMessage": "برای خروج فوکوس از ویرایشگر، Escape و سپس Tab را فشار دهید.",
+    "description": "Screen-reader-only hint attached to the RichTextEditor text area. Tab indents text inside the editor, so this tells keyboard users the two-key sequence that moves focus out of it."
+  },
+  "@astryx.richTextEditor.toolbar.label": {
+    "defaultMessage": "قالب‌بندی متن",
+    "description": "Accessible name of the formatting toolbar above a RichTextEditor."
+  },
+  "@astryx.richTextEditor.toolbar.actions": {
+    "defaultMessage": "عملیات قالب‌بندی",
+    "description": "Accessible name of the group that holds every formatting control in the RichTextEditor toolbar."
+  },
+  "@astryx.richTextEditor.toolbar.undo": {
+    "defaultMessage": "واگرد",
+    "description": "Label and tooltip of the toolbar button that undoes the last edit in a RichTextEditor."
+  },
+  "@astryx.richTextEditor.toolbar.redo": {
+    "defaultMessage": "انجام دوباره",
+    "description": "Label and tooltip of the toolbar button that redoes the last undone edit in a RichTextEditor."
+  },
+  "@astryx.richTextEditor.toolbar.historyDivider": {
+    "defaultMessage": "تاریخچه و قالب‌های بلوک",
+    "description": "Screen-reader name of the divider between the undo/redo buttons and the block-format menu in the RichTextEditor toolbar."
+  },
+  "@astryx.richTextEditor.toolbar.blockFormat": {
+    "defaultMessage": "قالب بلوک",
+    "description": "Visually hidden label of the RichTextEditor toolbar menu that turns the current block into a paragraph, heading, list, or quote."
+  },
+  "@astryx.richTextEditor.toolbar.formatDivider": {
+    "defaultMessage": "قالب‌های بلوکی و درون‌خطی",
+    "description": "Screen-reader name of the divider between the block-format menu and the bold/italic/etc. buttons in the RichTextEditor toolbar."
+  },
+  "@astryx.richTextEditor.toolbar.paragraph": {
+    "defaultMessage": "پاراگراف",
+    "description": "Block-format menu option: plain body text."
+  },
+  "@astryx.richTextEditor.toolbar.heading1": {
+    "defaultMessage": "عنوان ۱",
+    "description": "Block-format menu option: top-level heading."
+  },
+  "@astryx.richTextEditor.toolbar.heading2": {
+    "defaultMessage": "عنوان ۲",
+    "description": "Block-format menu option: second-level heading."
+  },
+  "@astryx.richTextEditor.toolbar.heading3": {
+    "defaultMessage": "عنوان ۳",
+    "description": "Block-format menu option: third-level heading."
+  },
+  "@astryx.richTextEditor.toolbar.bulletedList": {
+    "defaultMessage": "فهرست نشانه‌دار",
+    "description": "Block-format menu option: a list whose items start with bullet markers."
+  },
+  "@astryx.richTextEditor.toolbar.numberedList": {
+    "defaultMessage": "فهرست شماره‌دار",
+    "description": "Block-format menu option: a list whose items are numbered."
+  },
+  "@astryx.richTextEditor.toolbar.blockQuote": {
+    "defaultMessage": "نقل‌قول",
+    "description": "Block-format menu option: an indented quotation block."
+  },
+  "@astryx.richTextEditor.toolbar.bold": {
+    "defaultMessage": "پررنگ",
+    "description": "Label of the toolbar toggle that makes selected text bold."
+  },
+  "@astryx.richTextEditor.toolbar.italic": {
+    "defaultMessage": "مورب",
+    "description": "Label of the toolbar toggle that makes selected text italic."
+  },
+  "@astryx.richTextEditor.toolbar.underline": {
+    "defaultMessage": "زیرخط",
+    "description": "Label of the toolbar toggle that underlines selected text."
+  },
+  "@astryx.richTextEditor.toolbar.strikethrough": {
+    "defaultMessage": "خط‌خورده",
+    "description": "Label of the toolbar toggle that strikes a line through selected text."
+  },
+  "@astryx.richTextEditor.toolbar.inlineCode": {
+    "defaultMessage": "کد درون‌خطی",
+    "description": "Label of the toolbar toggle that formats selected text as source code inside a sentence."
+  },
+  "@astryx.richTextEditor.toolbar.link": {
+    "defaultMessage": "پیوند",
+    "description": "Label of the toolbar toggle that opens the popover to add or edit a link on selected text."
+  },
+  "@astryx.richTextEditor.link.insertTitle": {
+    "defaultMessage": "درج پیوند",
+    "description": "Screen-reader name of the RichTextEditor link popover when it adds a new link."
+  },
+  "@astryx.richTextEditor.link.editTitle": {
+    "defaultMessage": "ویرایش پیوند",
+    "description": "Screen-reader name of the RichTextEditor link popover when it changes or removes an existing link."
+  },
+  "@astryx.richTextEditor.link.url": {
+    "defaultMessage": "نشانی وب",
+    "description": "Visually hidden label of the web address field in the RichTextEditor link popover."
+  },
+  "@astryx.richTextEditor.link.urlPlaceholder": {
+    "defaultMessage": "example.com",
+    "description": "Placeholder of the web address field in the RichTextEditor link popover: an example address, shown while the field is empty. An address without a scheme is accepted and becomes an https link, so keep it a bare domain."
+  },
+  "@astryx.richTextEditor.link.invalidUrl": {
+    "defaultMessage": "یک نشانی اینترنتی معتبر با http، https، mailto یا tel وارد کنید.",
+    "description": "Error under the link popover address field when the entered address is not allowed. Keep the scheme names http, https, mailto, and tel untranslated."
+  },
+  "@astryx.richTextEditor.link.remove": {
+    "defaultMessage": "حذف پیوند",
+    "description": "Label and tooltip of the icon button in the RichTextEditor link popover that removes the link from the selected text and keeps the text."
+  },
+  "@astryx.richTextEditor.link.cancel": {
+    "defaultMessage": "لغو",
+    "description": "Label and tooltip of the icon button that closes the RichTextEditor link popover without changing anything."
+  },
+  "@astryx.richTextEditor.link.add": {
+    "defaultMessage": "افزودن پیوند",
+    "description": "Label and tooltip of the icon button that applies the address in the RichTextEditor link popover when adding a new link."
+  },
+  "@astryx.richTextEditor.link.update": {
+    "defaultMessage": "به‌روزرسانی پیوند",
+    "description": "Label and tooltip of the icon button that applies the address in the RichTextEditor link popover when changing an existing link address."
+  },
+  "@astryx.markdown.taskList": {
+    "defaultMessage": "فهرست وظایف",
+    "description": "Screen-reader-only accessible name for a GitHub-flavored Markdown task list (rendered from `- [ ] item` / `- [x] done` syntax)."
+  },
+  "@astryx.markdown.table": {
+    "defaultMessage": "جدول",
+    "description": "Screen-reader-only accessible name for a table rendered inside a Markdown block. Noun (\"a table\"), not the verb. Separate from `@astryx.table.label` — translations may diverge."
+  },
+  "@astryx.mobileNav.closeNavigation": {
+    "defaultMessage": "بستن ناوبری",
+    "description": "Screen-reader-only label on the X/close button that dismisses the MobileNav overlay. Pairs with `mobileNav.toggle.open`."
+  },
+  "@astryx.multiSelector.selectAll": {
+    "defaultMessage": "انتخاب همه",
+    "description": "Label on the checkbox/toggle at the top of a MultiSelector dropdown that selects every option. \"All\" is a determiner here (as in \"all the options\"), not the pronoun."
+  },
+  "@astryx.multiSelector.searchPlaceholder": {
+    "defaultMessage": "جستجو…",
+    "description": "Placeholder inside the search input at the top of a MultiSelector's dropdown panel. Imperative verb; trailing `…` is one character."
+  },
+  "@astryx.multiSelector.searchOptions": {
+    "defaultMessage": "جستجوی گزینه‌ها",
+    "description": "Screen-reader-only accessible name for that same search input inside a MultiSelector."
+  },
+  "@astryx.multiSelector.empty": {
+    "defaultMessage": "بدون گزینه",
+    "description": "Shown in a MultiSelector's dropdown panel when it was given no options at all, and announced in a polite live region on open. Very short (2 words); neutral tone, not error-y."
+  },
+  "@astryx.multiSelector.selectAllPartiallySelected": {
+    "defaultMessage": "{label}، بخشی انتخاب شده",
+    "description": "Accessible name for the MultiSelector select-all option while only some options are selected. `{label}` is the visible select-all label (e.g. \"Select all\"). ARIA forbids aria-selected=\"mixed\" on options, so the indeterminate state is conveyed through the name instead. \"Partially\" = some but not all."
+  },
+  "@astryx.popover.close": {
+    "defaultMessage": "بستن کادر بازشو",
+    "description": "\"Close\" = shut/dismiss, not \"nearby\". Screen-reader-only label on the close button inside a Popover."
+  },
+  "@astryx.selector.searchPlaceholder": {
+    "defaultMessage": "جستجو…",
+    "description": "Placeholder inside the search input at the top of a Selector's dropdown panel (for filtering options). Imperative verb; trailing `…` is one character."
+  },
+  "@astryx.selector.searchOptions": {
+    "defaultMessage": "جستجوی گزینه‌ها",
+    "description": "\"Options\" = the list of choices in the dropdown. Screen-reader-only accessible name for the search input inside a Selector."
+  },
+  "@astryx.selector.empty": {
+    "defaultMessage": "بدون گزینه",
+    "description": "Shown in a Selector's dropdown panel when it was given no options at all, and announced in a polite live region on open. Very short (2 words); neutral tone, not error-y."
+  },
+  "@astryx.sideNav.label": {
+    "defaultMessage": "ناوبری کناری",
+    "description": "Screen-reader-only accessible name for the primary vertical sidebar nav (usually on the left)."
+  },
+  "@astryx.sideNav.resizeSidebar": {
+    "defaultMessage": "تغییر اندازه نوار کناری",
+    "description": "Screen-reader-only label on the vertical drag handle at the right edge of the SideNav that lets the user resize the sidebar's width."
+  },
+  "@astryx.sideNav.heading.openMenu": {
+    "defaultMessage": "{heading}، باز کردن منو",
+    "description": "Accessible name of the chevron menu button in SideNavHeading. `{heading}` is the visible product or workspace name and must be included unchanged."
+  },
+  "@astryx.slider.minimumThumb": {
+    "defaultMessage": "حداقل مقدار",
+    "description": "Accessible name of the lower thumb of a range Slider (two thumbs), announced together with the Slider's own label, for example \"Price range, Minimum value, 20\". Never shown on screen."
+  },
+  "@astryx.slider.maximumThumb": {
+    "defaultMessage": "حداکثر مقدار",
+    "description": "Accessible name of the upper thumb of a range Slider (two thumbs), announced together with the Slider's own label, for example \"Price range, Maximum value, 80\". Never shown on screen."
+  },
+  "@astryx.slider.required": {
+    "defaultMessage": "الزامی",
+    "description": "Screen-reader-only text that a required Slider adds to its description. One word, neutral tone."
+  },
+  "@astryx.slider.rangeValue": {
+    "defaultMessage": "{start} – {end}",
+    "description": "Text value of a range slider beside its track: the two selected values. `{start}` and `{end}` are already formatted numbers. Example: `20 – 80`."
+  },
+  "@astryx.tabBar.badgedItem": {
+    "defaultMessage": "{label}، {badge}",
+    "description": "Screen-reader name of a bottom tab bar item that shows a badge (\"Library, 3\"). {label} is the tab's visible name; {badge} is the badge's count or its own label (\"3 unread\"). Translators may reorder the two or change the separator."
+  },
+  "@astryx.tabBar.more": {
+    "defaultMessage": "بیشتر",
+    "description": "Label of the bottom tab bar's More tab, shown under its icon when an app has more than five tabs, and the screen-reader name of the list it opens (the remaining tabs). As iOS's \"More\" tab: a short word, not \"Show more\"."
+  },
+  "@astryx.tabList.label": {
+    "defaultMessage": "برگه‌ها",
+    "description": "Screen-reader-only fallback name for a horizontal tab bar. Plural noun; \"Tabs\" here = UI tab panels, not browser tabs or the Tab key."
+  },
+  "@astryx.table.label": {
+    "defaultMessage": "جدول",
+    "description": "Fallback screen-reader-only accessible name for a data-table region when the consumer provides none. Noun (\"a table\"), not the verb \"to table\"."
+  },
+  "@astryx.table.loadMore": {
+    "defaultMessage": "بارگذاری بیشتر",
+    "description": "Button that requests another batch of table rows. Verb phrase; shown while additional rows are available."
+  },
+  "@astryx.table.noData": {
+    "defaultMessage": "داده‌ای وجود ندارد",
+    "description": "Fallback empty-state text in the table body when there are zero rows. Neutral tone (not error-y); consumers commonly override with something specific like \"No results\"."
+  },
+  "@astryx.table.columnResize.resizeColumn": {
+    "defaultMessage": "تغییر اندازه ستون {label}",
+    "description": "Accessible name for a Table column-resize handle (a vertical separator between header cells). `label` is the column header's visible text, or the column key when the header has no text."
+  },
+  "@astryx.table.columnResize.widthValue": {
+    "defaultMessage": "{width, number} {width, plural, one {پیکسل} other {پیکسل}}",
+    "description": "Value a screen reader announces for a Table column-resize handle when the column has no maximum width. `width` is the column's current value as a whole number of CSS pixels, for example \"133 pixels\"."
+  },
+  "@astryx.table.filter.allPlaceholder": {
+    "defaultMessage": "همه",
+    "description": "Placeholder on a per-column filter dropdown when nothing is selected, meaning \"no filter — all rows match\". Determiner form (as in \"all values\"), not the pronoun."
+  },
+  "@astryx.table.filter.reset": {
+    "defaultMessage": "بازنشانی",
+    "description": "Button label inside a table's filter panel/popover; clears pending filter values back to defaults. Imperative verb."
+  },
+  "@astryx.table.filter.apply": {
+    "defaultMessage": "اعمال",
+    "description": "Primary button label inside a table's filter panel/popover; commits pending filter values. Imperative verb; pairs with `Reset`."
+  },
+  "@astryx.table.rowStatus.columnHeader": {
+    "defaultMessage": "وضعیت ردیف",
+    "description": "Screen-reader-only column header for the narrow status-indicator gutter a Table gains from useTableRowStatus. Sighted users see a blank gutter; assistive tech announces this as the column name."
+  },
+  "@astryx.table.selection.bulkActionsLabel": {
+    "defaultMessage": "عملیات گروهی",
+    "description": "Accessible name for the contextual Toolbar shown while Table rows are selected."
+  },
+  "@astryx.table.selection.clearAll": {
+    "defaultMessage": "لغو انتخاب همه",
+    "description": "Visible button label that clears the complete controlled Table row selection, including keys outside the current view."
+  },
+  "@astryx.table.selection.selectedCount": {
+    "defaultMessage": "{count, number} انتخاب‌شده",
+    "description": "Visible status in TableSelectionToolbar showing the number of selected rows."
+  },
+  "@astryx.table.selection.selectAllRows": {
+    "defaultMessage": "انتخاب همه ردیف‌ها",
+    "description": "Aria label for the \"select all rows\" checkbox in a Table header."
+  },
+  "@astryx.table.selection.selectRow": {
+    "defaultMessage": "انتخاب ردیف",
+    "description": "Aria label for the \"select row\" checkbox on a Table row."
+  },
+  "@astryx.table.selection.selectRowNamed": {
+    "defaultMessage": "انتخاب {label}",
+    "description": "Aria label for a Table row's selection checkbox when a per-row label is available (via getRowLabel). `label` is the row's human-readable identity, e.g. \"Alice\"."
+  },
+  "@astryx.table.sort.ascending": {
+    "defaultMessage": "مرتب‌سازی صعودی",
+    "description": "Screen-reader-only label on a column header button that will sort the column ascending. Part of a set with `sort.descending` and `sort.clear` — keep parallel."
+  },
+  "@astryx.table.sort.descending": {
+    "defaultMessage": "مرتب‌سازی نزولی",
+    "description": "Screen-reader-only label on a column header button that will sort the column descending. Part of a set with `sort.ascending` and `sort.clear`."
+  },
+  "@astryx.table.sort.clear": {
+    "defaultMessage": "پاک کردن مرتب‌سازی",
+    "description": "Screen-reader-only label on a column header button that will remove the current sort. \"Clear\" here means remove, not transparent. Part of the sort set."
+  },
+  "@astryx.table.sort.priority": {
+    "defaultMessage": "اولویت {rank, number} از {total, number}",
+    "description": "Screen-reader description of a sortable Table column header button while several columns are sorted: this column's place in the sort order. The button's name is the column header text and its direction is announced from aria-sort."
+  },
+  "@astryx.tour.back": {
+    "defaultMessage": "قبلی",
+    "description": "Label of the button in a product tour's callout that moves to the previous step. Counterpart to `tour.next`; keep the two parallel."
+  },
+  "@astryx.tour.next": {
+    "defaultMessage": "بعدی",
+    "description": "Label of the button in a product tour's callout that moves to the next step. Shown on every step but the last."
+  },
+  "@astryx.tour.done": {
+    "defaultMessage": "تمام",
+    "description": "Label of the button on the last step of a product tour. Pressing it finishes the tour."
+  },
+  "@astryx.tour.skip": {
+    "defaultMessage": "رد کردن",
+    "description": "Label of the optional button in a product tour's callout that ends the tour before its last step. Verb, as in `skip the tour`."
+  },
+  "@astryx.tour.close": {
+    "defaultMessage": "بستن راهنما",
+    "description": "\"Close\" = shut/dismiss, not \"nearby\". Screen-reader-only label on the close (X) button of a product tour's callout. Pressing it ends the tour."
+  },
+  "@astryx.tour.stepCount": {
+    "defaultMessage": "{current, number} از {total, number}",
+    "description": "Progress text in a product tour's callout, for example `2 of 5`: the number of the step that shows, then the number of steps in the tour."
+  },
+  "@astryx.toast.dismiss": {
+    "defaultMessage": "بستن اعلان",
+    "description": "Screen-reader-only label on the X button of a Toast (transient notification popup). Distinct from `banner.dismiss` (persistent banner)."
+  },
+  "@astryx.toast.viewport": {
+    "defaultMessage": "اعلان‌ها",
+    "description": "Screen-reader-only accessible name for the invisible landmark region hosting the stack of Toast popups (usually pinned to a screen corner)."
+  },
+  "@astryx.tokenizer.clearAll": {
+    "defaultMessage": "پاک کردن همه",
+    "description": "Label on the \"×\" button that removes every token/chip from a Tokenizer input. Imperative verb + determiner \"all\"; short."
+  },
+  "@astryx.topNav.heading.openMenu": {
+    "defaultMessage": "{hasHeading, select, true {{heading}، } other {}}باز کردن منو",
+    "description": "Accessible name of the chevron menu button in TopNavHeading. When `hasHeading` is `true`, include the visible product or workspace name `{heading}` unchanged; otherwise use the generic menu action without a separator."
+  },
+  "@astryx.topNav.landmarkLabel": {
+    "defaultMessage": "ناوبری بالا",
+    "description": "Default accessible name (aria-label) for the <nav> landmark rendered by TopNav when no label is provided."
+  },
+  "@astryx.treeList.toggleChildren": {
+    "defaultMessage": "تغییر وضعیت زیرشاخه‌ها",
+    "description": "\"Children\" = child nodes in the tree, not human children. Screen-reader-only label on the chevron next to a TreeList item that has children — toggles the sub-list."
+  },
+  "@astryx.typeahead.emptySearchResults": {
+    "defaultMessage": "نتیجه‌ای یافت نشد",
+    "description": "Fallback empty-state message inside a Typeahead's suggestion popover when the current query has no matches. Neutral tone (not error-y)."
+  },
+  "@astryx.typeahead.loading": {
+    "defaultMessage": "در حال بارگذاری",
+    "description": "Screen-reader-only name for the spinner a Typeahead, Tokenizer or directly used BaseTypeahead shows while suggestions are being fetched; also announced once through the shared announcement channel when each search starts. Present-progressive form."
+  },
+  "@astryx.typeahead.searchResults": {
+    "defaultMessage": "نتایج جستجو",
+    "description": "Screen-reader-only accessible name for the list of suggestions inside a Typeahead dropdown."
+  },
+  "@astryx.typeahead.selectionCleared": {
+    "defaultMessage": "{label} پاک شد",
+    "description": "Polite screen-reader announcement after Backspace or Delete on a Typeahead's selected token clears its value. Live-region text, never shown on screen; `{label}` is the cleared value's visible text."
+  },
+  "@astryx.typeahead.clearSelection": {
+    "defaultMessage": "پاک کردن انتخاب",
+    "description": "\"Selection\" = the chosen value (not highlighted text). Screen-reader-only label on the X that clears the currently-selected value from a Typeahead."
+  },
+  "@astryx.breadcrumbs.label": {
+    "defaultMessage": "مسیر راهنما",
+    "description": "Screen-reader-only fallback name for the breadcrumb trail (e.g. `Home > Section > Page`). Singular in English per ARIA convention; plural is fine if natural in your locale."
+  },
+  "@astryx.chat.composer.placeholder": {
+    "defaultMessage": "پیامی بنویسید…",
+    "description": "Grey placeholder text inside the empty chat composer textarea. Imperative verb; trailing `…` is one character."
+  },
+  "@astryx.chat.composerDrawer.label": {
+    "defaultMessage": "موارد",
+    "description": "Fallback aria label for the ChatComposerDrawer — a horizontal list of attachment/tool chips. Consumers usually override with \"Attachments\", \"Tools\", etc."
+  },
+  "@astryx.chat.composerInput.label": {
+    "defaultMessage": "ورودی پیام",
+    "description": "Screen-reader-only accessible name for the chat composer textarea. Reorder freely if your language uses one word for \"message field\"."
+  },
+  "@astryx.chat.speechRecognition.noSpeechDetected": {
+    "defaultMessage": "گفتاری شناسایی نشد.",
+    "description": "Full-sentence error shown inline in the chat composer after voice input captured silence. Soft-error tone (not alarming); keep terminal period."
+  },
+  "@astryx.commandPalette.label": {
+    "defaultMessage": "پالت فرمان",
+    "description": "Screen-reader-only fallback name for a keyboard-driven command menu (usually opened with Cmd/Ctrl-K). If unfamiliar, prefer a natural equivalent like \"quick actions\"."
+  },
+  "@astryx.commandPalette.input.placeholder": {
+    "defaultMessage": "جستجو…",
+    "description": "Grey placeholder inside the CommandPalette's search input. Imperative verb; trailing `…` is one character."
+  },
+  "@astryx.commandPalette.input.label": {
+    "defaultMessage": "جستجوی فرمان‌ها",
+    "description": "Screen-reader-only accessible name for the CommandPalette query input. Distinguish it from the visible placeholder; verb followed by the app actions being searched."
+  },
+  "@astryx.commandPalette.list.label": {
+    "defaultMessage": "فرمان‌ها",
+    "description": "\"Command\" = an app action a user can invoke (metaphor from CLI), not a Unix command. Screen-reader-only name for the matching-commands list."
+  },
+  "@astryx.contextMenu.label": {
+    "defaultMessage": "منوی زمینه",
+    "description": "Screen-reader-only fallback name for the right-click / long-press popup menu. \"Context\" = context-specific to the activated element, not linguistic context."
+  },
+  "@astryx.dateInput.placeholder": {
+    "defaultMessage": "انتخاب تاریخ",
+    "description": "Grey placeholder inside an empty DateInput field. \"Date\" = calendar date, not romantic or fruit. Imperative verb."
+  },
+  "@astryx.dateInput.dialogLabel": {
+    "defaultMessage": "انتخاب تاریخ",
+    "description": "Screen-reader-only accessible name for the popover dialog opened from a DateInput's calendar toggle. Imperative verb + noun."
+  },
+  "@astryx.dateInput.closeCalendar": {
+    "defaultMessage": "بستن تقویم",
+    "description": "Screen-reader-only label on the X inside the DateInput calendar popover (dismisses the popover). Distinct from `dateInput.toggleCalendarClose`, which labels the outer toggle."
+  },
+  "@astryx.dateInput.openCalendar": {
+    "defaultMessage": "باز کردن تقویم",
+    "description": "Aria label for the DateInput / DateRangeInput / DateTimeInput calendar toggle button when the popover is closed."
+  },
+  "@astryx.dateInput.toggleCalendarClose": {
+    "defaultMessage": "بستن تقویم",
+    "description": "Aria label for the DateInput / DateRangeInput / DateTimeInput calendar toggle button when the popover is open. Distinct from closeCalendar (which labels the X inside the popover) so translators can differentiate the toggle vs the close-X UI."
+  },
+  "@astryx.dateInput.clear": {
+    "defaultMessage": "پاک کردن {label}",
+    "description": "Aria label for the clear-value button in DateInput / DateRangeInput / DateTimeInput. `{label}` is the field's own label so screen readers announce e.g. 'Clear Start date'."
+  },
+  "@astryx.dateInput.invalidDate": {
+    "defaultMessage": "تاریخ نامعتبر",
+    "description": "Error in DateInput / DateTimeInput, shown below the field and announced, when Enter or blur keeps typed text that cannot be read as a date. Text the field cannot finish, such as a one-digit year, shows it too."
+  },
+  "@astryx.dateInput.nonexistentDate": {
+    "defaultMessage": "{named, select, yes {یک تاریخ واقعی وارد کنید ({calendar})} other {یک تاریخ واقعی وارد کنید}}",
+    "description": "Error in DateInput / DateTimeInput, shown below the field and announced, when the typed date is readable but the calendar does not have it, such as February 30 or 30 Esfand in a common Persian year. Ask for a date that exists, in plain words. `named` is `yes` when the field's calendar differs from the app's calendar, and then {calendar} is the calendar's localized name from the platform, such as \"Persian Calendar\"; keep it in parentheses, because the name is a standalone form that may not fit inside a sentence."
+  },
+  "@astryx.dateInput.outOfRangeDate": {
+    "defaultMessage": "{bounds, select, both {تاریخی از {min} تا {max} وارد کنید} min {تاریخی برابر یا بعد از {min} وارد کنید} max {تاریخی برابر یا قبل از {max} وارد کنید} other {یک تاریخ در دسترس وارد کنید}}",
+    "description": "Error in DateInput / DateTimeInput, shown below the field and announced, when the typed date is outside the allowed range. {min} and {max} are the bounds, written as dates in the field's calendar. `bounds` is `both`, `min`, or `max` for a date outside those bounds, and `other` for a date that a custom rule rejects."
+  },
+  "@astryx.dateInput.formatHint": {
+    "defaultMessage": "مثلاً {example}",
+    "description": "Placeholder hint in a DateInput / DateTimeInput date field that uses a calendar other than the Gregorian calendar, shown when the field is focused and empty. {example} is today's date, or the nearest date the field accepts, written in that calendar's numeric pattern, such as ۱۴۰۵/۸/۱۱."
+  },
+  "@astryx.dateInput.calendarDescription": {
+    "defaultMessage": "تاریخ‌ها با {calendar} نمایش داده می‌شوند",
+    "description": "Screen-reader-only description of a DateInput / DateTimeInput date field whose calendar differs from the app's calendar, such as a Persian field in a Gregorian app or a Gregorian field in a Persian app. {calendar} is the calendar's localized name from the platform, such as \"Persian Calendar\" or \"Gregorian Calendar\"."
+  },
+  "@astryx.dateInput.resetPicking": {
+    "defaultMessage": "بازنشانی",
+    "description": "Ghost button in the mobile date picker's header, at the trailing corner beside the month arrows. Removes the chosen date AND returns the calendar to the current month — it undoes the picking done so far and puts the picker back to how it opens, so prefer a word covering both, not one that only means emptying a field. Not cancel: the picker stays open afterwards and nothing is dismissed. Keep it short; it shares one line with the month title and two arrows."
+  },
+  "@astryx.dateInput.savePicking": {
+    "defaultMessage": "ذخیره",
+    "description": "Full-width primary button that closes the mobile date picker, on the calendar. The date is already committed by the tap that chose it, so this only dismisses — but it is worded as saving because that is how the action reads to someone finishing a form. Use the word your platform uses for accepting and closing a sheet."
+  },
+  "@astryx.dateInput.doneChoosingMonth": {
+    "defaultMessage": "تمام",
+    "description": "Full-width button under the month and year wheels in the mobile date picker. It does NOT close the picker — it returns to the calendar, having set the month. Word it as finishing this step, not as finishing the whole task; the calendar's own button is the one that closes."
+  },
+  "@astryx.dateInput.chooseMonthYear": {
+    "defaultMessage": "{monthYear}، انتخاب ماه و سال",
+    "description": "Accessible name for the mobile date picker's header button, which swaps the calendar for month and year wheels. {monthYear} is the currently shown month and year, already localized (e.g. \"March 2026\"). The whole label is one string so the separator and word order can change per locale."
+  },
+  "@astryx.dateInput.monthWheel": {
+    "defaultMessage": "ماه",
+    "description": "Accessible name for the scrollable month column in the mobile date picker. Single word; a calendar month, not a duration."
+  },
+  "@astryx.dateInput.yearWheel": {
+    "defaultMessage": "سال",
+    "description": "Accessible name for the scrollable year column in the mobile date picker. Single word; a calendar year, not a duration."
+  },
+  "@astryx.dateTimeInput.timeHint12h": {
+    "defaultMessage": "مثلاً ۲:۳۰ ب.ظ",
+    "description": "Placeholder hint shown in the TimeInput and DateTimeInput time fields when focused and empty with 12-hour format. Gives an example of expected input format; write the example time as your locale writes 12-hour time."
+  },
+  "@astryx.dateTimeInput.timeHint24h": {
+    "defaultMessage": "مثلاً ۱۴:۳۰",
+    "description": "Placeholder hint shown in the TimeInput and DateTimeInput time fields when focused and empty with 24-hour format. Gives an example of expected input format; write the example time as your locale writes 24-hour time."
+  },
+  "@astryx.dateTimeInput.timeSuffix": {
+    "defaultMessage": "زمان {label}",
+    "description": "Screen-reader-only accessible name for the time-of-day slot in a DateTimeInput. Example: `Start date time`; reorder freely (e.g. \"time of {label}\")."
+  },
+  "@astryx.dateTimeInput.timeOptionsLabel": {
+    "defaultMessage": "گزینه‌های {label}",
+    "description": "Screen-reader-only accessible name for the list of preset times that drops down from a DateTimeInput's time slot. `{label}` is the accessible name of the time field itself, already ending in the word for time — example: `Meeting time options`. Plural: the list holds every selectable time."
+  },
+  "@astryx.dateRangeInput.placeholder": {
+    "defaultMessage": "انتخاب بازه تاریخ",
+    "description": "Grey placeholder inside an empty DateRangeInput field. Represents picking a start–end date pair. Imperative verb."
+  },
+  "@astryx.dateRangeInput.dialogLabel": {
+    "defaultMessage": "انتخاب بازه تاریخ",
+    "description": "Screen-reader-only accessible name for the popover dialog opened from a DateRangeInput. Imperative verb + noun phrase."
+  },
+  "@astryx.dateRangeInput.triggerLabel": {
+    "defaultMessage": "{label}: {value}",
+    "description": "Accessible name of the date range field trigger. `{label}` is the field label; `{value}` is the selected range, or the placeholder when nothing is selected. Example: `Travel dates: Mar 1 – Mar 10`."
+  },
+  "@astryx.dateRangeInput.rangeValue": {
+    "defaultMessage": "{start} – {end}",
+    "description": "The selected range on the date range field trigger. `{start}` and `{end}` are already formatted dates. Example: `Mar 1 – Mar 10`."
+  },
+  "@astryx.dateRangeInput.apply": {
+    "defaultMessage": "اعمال",
+    "description": "Full-width primary button pinned at the bottom of the mobile date range picker. It saves the chosen start and end dates and closes the picker; until it is pressed, the field keeps its earlier dates. Imperative verb."
+  },
+  "@astryx.dateTimeInput.placeholder": {
+    "defaultMessage": "انتخاب تاریخ",
+    "description": "Grey placeholder inside an empty DateTimeInput field. Note: the English says only \"date\" though the field is date+time — do not add \"and time\" unless natural."
+  },
+  "@astryx.dateTimeInput.dialogLabel": {
+    "defaultMessage": "انتخاب تاریخ و زمان",
+    "description": "Screen-reader-only accessible name for the DateTimeInput picker dialog. On desktop this labels the date calendar popover inside the date+time field; on touch devices it labels the full Date/Time bottom sheet."
+  },
+  "@astryx.dateTimeInput.pickerMode": {
+    "defaultMessage": "بخش تاریخ/زمان",
+    "description": "Screen-reader-only label for the segmented Date/Time switch at the top of the mobile DateTimeInput bottom sheet."
+  },
+  "@astryx.dateTimeInput.dateTab": {
+    "defaultMessage": "تاریخ",
+    "description": "Visible label for the Date segment in the mobile DateTimeInput bottom sheet."
+  },
+  "@astryx.dateTimeInput.timeTab": {
+    "defaultMessage": "زمان",
+    "description": "Visible label for the Time segment in the mobile DateTimeInput bottom sheet."
+  },
+  "@astryx.dateTimeInput.openTimePicker": {
+    "defaultMessage": "باز کردن {label}",
+    "description": "Aria label for the clock button in the mobile DateTimeInput closed time segment. `{label}` is the accessible name of the time input, for example `Meeting time`."
+  },
+  "@astryx.dateTimeInput.saveDatePicking": {
+    "defaultMessage": "ذخیره تاریخ",
+    "description": "Primary button at the bottom of the Date panel in the mobile DateTimeInput bottom sheet. It does not close the sheet; it accepts the date step and moves to the Time panel. Use sentence case in English and title case only when appropriate for the locale."
+  },
+  "@astryx.dateTimeInput.hourWheel": {
+    "defaultMessage": "ساعت",
+    "description": "Accessible name for the hour wheel in the mobile DateTimeInput bottom sheet."
+  },
+  "@astryx.dateTimeInput.minuteWheel": {
+    "defaultMessage": "دقیقه",
+    "description": "Accessible name for the minute wheel in the mobile DateTimeInput bottom sheet."
+  },
+  "@astryx.dateTimeInput.secondWheel": {
+    "defaultMessage": "ثانیه",
+    "description": "Accessible name for the optional seconds wheel in the mobile DateTimeInput bottom sheet."
+  },
+  "@astryx.dateTimeInput.meridiemWheel": {
+    "defaultMessage": "ق.ظ / ب.ظ",
+    "description": "Accessible name for the AM/PM wheel in the mobile DateTimeInput bottom sheet when using 12-hour time."
+  },
+  "@astryx.dateTimeInput.meridiemAM": {
+    "defaultMessage": "ق.ظ",
+    "description": "Label for the morning half of the AM/PM wheel in the mobile DateTimeInput bottom sheet. Use the locale's concise ante-meridiem marker."
+  },
+  "@astryx.dateTimeInput.meridiemPM": {
+    "defaultMessage": "ب.ظ",
+    "description": "Label for the afternoon/evening half of the AM/PM wheel in the mobile DateTimeInput bottom sheet. Use the locale's concise post-meridiem marker."
+  },
+  "@astryx.link.newTab": {
+    "defaultMessage": "(در برگه جدید باز می‌شود)",
+    "description": "Visually-hidden (screen-reader-only) suffix appended to a Link's accessible name when it opens in a new tab. Example: `Documentation (opens in new tab)`."
+  },
+  "@astryx.mobileNav.toggle.open": {
+    "defaultMessage": "باز کردن ناوبری",
+    "description": "Screen-reader-only label on the hamburger button that opens the MobileNav overlay (rendered when the overlay is closed). Pairs with `mobileNav.closeNavigation`."
+  },
+  "@astryx.moreMenu.label": {
+    "defaultMessage": "گزینه‌های بیشتر",
+    "description": "Screen-reader-only name for the small `⋯` (three-dots) overflow button that opens a menu of additional actions. Very short — sits on a tiny icon button."
+  },
+  "@astryx.multiSelector.selectPlaceholder": {
+    "defaultMessage": "انتخاب…",
+    "description": "Placeholder on an empty MultiSelector trigger button. Same English as `selector.placeholder` but a separate key — plural phrasing like \"Choose items…\" is fine."
+  },
+  "@astryx.outline.label": {
+    "defaultMessage": "فهرست مطالب",
+    "description": "Screen-reader-only fallback name for a page's outline / table-of-contents sidebar (list of in-page headings). Rendered as `aria-label` on a `<nav>` landmark."
+  },
+  "@astryx.powersearch.label": {
+    "defaultMessage": "جستجو",
+    "description": "Screen-reader-only accessible name for the PowerSearch input (a filter-builder). The visible placeholder is separate; noun form often reads better than the verb."
+  },
+  "@astryx.powersearch.placeholder": {
+    "defaultMessage": "جستجو…",
+    "description": "Grey placeholder text inside the empty PowerSearch input. Imperative verb; trailing `…` is one character."
+  },
+  "@astryx.powersearch.allFiltersRemoved": {
+    "defaultMessage": "همه فیلترها حذف شدند",
+    "description": "Screen-reader announcement after a PowerSearch field's Clear all removes every filter. Distinct from @astryx.tokenizer.allRemoved: PowerSearch words its items as filters."
+  },
+  "@astryx.powersearch.editableFiltersRemoved": {
+    "defaultMessage": "فیلترهای قابل ویرایش حذف شدند",
+    "description": "Screen-reader announcement after a PowerSearch field's Clear all removes the filters the user can edit and keeps its read-only filters. Used instead of @astryx.powersearch.allFiltersRemoved while a read-only filter remains."
+  },
+  "@astryx.powersearch.valueOnlyMatch.text": {
+    "defaultMessage": "{field} {operator} «{value}»",
+    "description": "A typeahead suggestion for text typed with no field name before it: the complete filter that searches a text field for the typed text (for example 'Title contains \"partner\"'). field is the field label, operator the operator label, value the typed text, shown in quotation marks. Translators may reorder the parts."
+  },
+  "@astryx.powersearch.valueOnlyMatch.value": {
+    "defaultMessage": "{field} {operator} {value}",
+    "description": "A typeahead suggestion for text typed with no field name before it: a complete filter for one value that matches the text (for example \"Genre is Fiction\" or \"Owner is Jane Doe\"). field is the field label, operator the operator label, value the matching value's label. Translators may reorder the parts."
+  },
+  "@astryx.powersearch.valueOnlyMatch.more": {
+    "defaultMessage": "موارد بیشتر {field} مطابق با «{text}»",
+    "description": "The last typeahead suggestion of a field that has more matches for the typed text than the list shows; choosing it opens that field's value editor on the text (for example \"More Owner matching 'jane'\"). field is the field label, text the typed text. In ICU syntax two apostrophes write one apostrophe."
+  },
+  "@astryx.resizable.collapsed": {
+    "defaultMessage": "جمع‌شده",
+    "description": "aria-valuetext for the Resizable drag handle (role=separator) while its panel is collapsed to zero size. Replaces the numeric value announcement, since the numeric value is clamped to the minimum while collapsed. Adjective describing the panel state, not a verb/command."
+  },
+  "@astryx.resizable.handle.label": {
+    "defaultMessage": "دستگیره تغییر اندازه",
+    "description": "Screen-reader-only accessible name for the small draggable divider between two Resizable panels (users drag it to change the split ratio)."
+  },
+  "@astryx.selector.placeholder": {
+    "defaultMessage": "انتخاب…",
+    "description": "Placeholder text on an empty Selector trigger button (a dropdown). Imperative verb; trailing `…` is one character. Very short — appears on the button face."
+  },
+  "@astryx.sideNav.heading.dialogLabel": {
+    "defaultMessage": "منوی ناوبری",
+    "description": "Screen-reader-only accessible name for the dropdown dialog opened from a SideNavHeading's overflow menu."
+  },
+  "@astryx.table.pagination.label": {
+    "defaultMessage": "صفحه‌بندی جدول",
+    "description": "Screen-reader-only accessible name for a table's pagination `<nav>` (rendered below and/or above the table per the plugin's position config). Kept separate from `@astryx.pagination.label` so translations may diverge. When position='both', this string is interpolated as the {label} value into `@astryx.table.pagination.labelAbove`/`labelBelow` — keep it compatible with those suffix templates."
+  },
+  "@astryx.table.pagination.labelAbove": {
+    "defaultMessage": "{label} (بالا)",
+    "description": "Accessible name for the pagination `<nav>` rendered above the table when position='both' renders two navs. `label` is the resolved base label (default \"Table pagination\" or consumer-supplied); the suffix keeps the two same-type landmarks distinguishable."
+  },
+  "@astryx.table.pagination.labelBelow": {
+    "defaultMessage": "{label} (پایین)",
+    "description": "Accessible name for the pagination `<nav>` rendered below the table when position='both' renders two navs. `label` is the resolved base label (default \"Table pagination\" or consumer-supplied); the suffix keeps the two same-type landmarks distinguishable."
+  },
+  "@astryx.timeInput.placeholder": {
+    "defaultMessage": "انتخاب زمان",
+    "description": "\"Time\" = clock time (HH:MM), not duration or era. Grey placeholder inside an empty TimeInput field; imperative verb."
+  },
+  "@astryx.timeInput.invalidTime": {
+    "defaultMessage": "زمان نامعتبر",
+    "description": "Error message in TimeInput / DateTimeInput for a typed time that cannot be parsed or is outside the allowed range, shown below the field and announced to screen readers. \"Time\" = clock time (HH:MM). The typed text stays in the field so the person can correct it."
+  },
+  "@astryx.timeInput.openPicker": {
+    "defaultMessage": "باز کردن {label}",
+    "description": "Aria label for the clock button that opens TimeInput's browser/OS time picker. `{label}` is the field label, for example `Start time`."
+  },
+  "@astryx.topNav.heading.dialogLabel": {
+    "defaultMessage": "منوی ناوبری",
+    "description": "Screen-reader-only accessible name for the dropdown dialog opened from a TopNavHeading's overflow menu. Kept separate from the SideNav sibling."
+  },
+  "@astryx.typeahead.searchPlaceholder": {
+    "defaultMessage": "جستجو…",
+    "description": "Placeholder inside an empty Typeahead input (a search field that suggests results as the user types). Imperative verb; trailing `…` is one character."
+  },
+  "@astryx.banner.collapse": {
+    "defaultMessage": "جمع کردن",
+    "description": "\"Collapse\" = fold up, not crumble. Aria label AND tooltip on the Banner expand/collapse toggle when currently expanded. Pairs with `banner.expand`."
+  },
+  "@astryx.banner.expand": {
+    "defaultMessage": "باز کردن",
+    "description": "\"Expand\" = reveal more, not grow physically. Aria label AND tooltip on the same toggle when currently collapsed. Pairs with `banner.collapse`."
+  },
+  "@astryx.button.loading": {
+    "defaultMessage": "در حال بارگذاری",
+    "description": "Screen-reader-only live-region announcement while a Button is in its loading state (spinner shown, action in flight). Progressive sense (\"work in progress\"), not a noun. Kept separate from `typeahead.loading` — translations may diverge."
+  },
+  "@astryx.spinner.loading": {
+    "defaultMessage": "در حال بارگذاری",
+    "description": "Screen-reader-only default name for a standalone Spinner's role=\"status\" element, used when the consumer supplies neither `aria-label` nor a visible string label; also announced once when a busy input or selector starts loading, in place of its decorative Spinner. Present-progressive form. Kept separate from `button.loading` and `typeahead.loading` — translations may diverge."
+  },
+  "@astryx.scrollRegion.label": {
+    "defaultMessage": "محتوا",
+    "description": "Accessible name of a scrolling content region (LayoutContent, LayoutPanel or StackItem) when the caller gives none. A screen reader announces it with the region's group role while the region scrolls."
+  },
+  "@astryx.chatComposerDrawer.expand": {
+    "defaultMessage": "باز کردن {label}",
+    "description": "Screen-reader-only label on the ChatComposerDrawer toggle when the drawer is collapsed. `{label}` is the drawer's visible name — example: `Expand Attachments`. Pairs with `collapse`."
+  },
+  "@astryx.chatComposerDrawer.collapse": {
+    "defaultMessage": "جمع کردن {label}",
+    "description": "Screen-reader-only label on the ChatComposerDrawer toggle when the drawer is expanded. Example: `Collapse Attachments`. Pairs with `expand`."
+  },
+  "@astryx.chatDictationButton.startDictation": {
+    "defaultMessage": "شروع تایپ صوتی",
+    "description": "Accessible label for the microphone button when idle (not listening)."
+  },
+  "@astryx.chatDictationButton.stopDictation": {
+    "defaultMessage": "توقف تایپ صوتی",
+    "description": "Accessible label for the microphone button when actively listening."
+  },
+  "@astryx.chatLayout.newMessages": {
+    "defaultMessage": "پیام‌های جدید",
+    "description": "Text on a floating pill at the bottom of a chat viewport when unseen messages arrive below the fold; clicking scrolls to bottom. Keep short — narrow pill."
+  },
+  "@astryx.chatVirtualizer.label": {
+    "defaultMessage": "پیام‌ها",
+    "description": "Accessible name of a lab ChatVirtualizer's own scroll container, which keyboard users can focus and scroll, when the caller gives no label."
+  },
+  "@astryx.chatLayoutScrollButton.scrollToBottom": {
+    "defaultMessage": "پیمایش به پایین",
+    "description": "Visible tooltip AND screen-reader label for a small down-arrow button that scrolls the chat viewport to its latest message."
+  },
+  "@astryx.chatMessage.messageFrom": {
+    "defaultMessage": "پیام از {sender}",
+    "description": "Screen-reader-only accessible name for a chat message when the sender name isn't visible. Example: `Message from Sarah`, `Message from Bot` — reorder freely."
+  },
+  "@astryx.chatSendButton.stop": {
+    "defaultMessage": "توقف",
+    "description": "Button label that replaces `Send` on the chat send button while an AI response is streaming; clicking aborts generation. Short — appears on a small button."
+  },
+  "@astryx.chatSendButton.send": {
+    "defaultMessage": "ارسال",
+    "description": "Primary button label on the chat submit button (paperplane icon). Imperative verb; pairs with `Stop`. Very short."
+  },
+  "@astryx.chatToolCalls.error": {
+    "defaultMessage": "خطا: {message}",
+    "description": "Screen-reader text for a tool call that failed. {message} is the error detail."
+  },
+  "@astryx.chatToolCalls.status.pending": {
+    "defaultMessage": "در انتظار",
+    "description": "Screen-reader-only status label for a tool call that is waiting to begin."
+  },
+  "@astryx.chatToolCalls.status.running": {
+    "defaultMessage": "در حال اجرا",
+    "description": "Screen-reader-only status label for a tool call that is currently running."
+  },
+  "@astryx.chatToolCalls.status.complete": {
+    "defaultMessage": "تکمیل شد",
+    "description": "Screen-reader-only status label for a tool call that completed successfully."
+  },
+  "@astryx.chatToolCalls.status.error": {
+    "defaultMessage": "ناموفق",
+    "description": "Screen-reader-only status label for a failed tool call when no error detail is supplied."
+  },
+  "@astryx.chatToolCalls.groupLabel": {
+    "defaultMessage": "{count} فراخوانی ابزار",
+    "description": "Summary label shown in the group header when multiple tool calls are expanded. {count} is the number of calls."
+  },
+  "@astryx.chatTriggerMenu.noResults": {
+    "defaultMessage": "بدون نتیجه",
+    "description": "Shown in a chat composer's @-mention or slash-command menu when the typed query matches no suggestion and the trigger sets no empty message of its own. Very short (2 words); neutral tone."
+  },
+  "@astryx.chatTriggerMenu.searching": {
+    "defaultMessage": "در حال جستجو…",
+    "description": "Shown, and announced politely to screen readers, while a chat composer's @-mention or slash-command menu waits for async search results. Present participle; trailing `…` is one character."
+  },
+  "@astryx.chatTriggerMenu.suggestions": {
+    "defaultMessage": "پیشنهادها",
+    "description": "Screen-reader-only fallback label for the popover listbox opened by a trigger character (`@`, `/`) in the chat composer when the trigger provides no specific label."
+  },
+  "@astryx.citation.label": {
+    "defaultMessage": "ارجاع {number}: {title}",
+    "description": "Screen-reader-only accessible name for a Citation chip (a small numbered link to a source). Example: `Citation 1: OpenAI research paper`. Reorder freely."
+  },
+  "@astryx.codeBlock.copied": {
+    "defaultMessage": "کپی شد",
+    "description": "Screen-reader-only label on the CodeBlock copy button for ~2s after a successful copy. Past-participle (\"has been copied\"); pairs with `codeBlock.copyCode`."
+  },
+  "@astryx.codeBlock.copyCode": {
+    "defaultMessage": "کپی کد",
+    "description": "\"Code\" = source code. Aria label AND tooltip on the CodeBlock copy button in its default state. Pairs with `codeBlock.copied` (post-click state)."
+  },
+  "@astryx.codeBlock.copyFailed": {
+    "defaultMessage": "کپی مقدار در کلیپ‌بورد ناموفق بود.",
+    "description": "Aria label, tooltip and screen-reader announcement on the CodeBlock copy button for ~2s after the clipboard write fails. Pairs with `codeBlock.copyCode` and `codeBlock.copied`."
+  },
+  "@astryx.codeBlock.code": {
+    "defaultMessage": "کد",
+    "description": "Screen-reader-only fallback name for a code-snippet scroll container when the code's language is unknown. \"Code\" = source code, not secret code or code of conduct."
+  },
+  "@astryx.codeBlock.diffLabel": {
+    "defaultMessage": "تغییرات {language}",
+    "description": "Header label of a CodeBlock that shows a diff of code in a language, for example `tsx diff`. {language} is the language's name. \"diff\" is also the name of the diff code format and is usually left untranslated; reorder if your language needs it."
+  },
+  "@astryx.field.optional": {
+    "defaultMessage": "اختیاری",
+    "description": "Visible indicator shown next to a form field's label when the field is optional (isOptional). Mutually exclusive with the required indicator. Very short — appears inline after the label text."
+  },
+  "@astryx.field.labelTooltip": {
+    "defaultMessage": "درباره {label}",
+    "description": "Screen-reader name of the small info button after a form field's label; the button shows help about the field. {label} is the field's visible label. Example: `About Auto-save`."
+  },
+  "@astryx.field.errorFallback": {
+    "defaultMessage": "مقدار نامعتبر",
+    "description": "Screen-reader-only text that describes a text field whose error status has no message, so assistive technology hears that the value has an error. Short, no punctuation; read after the field's label."
+  },
+  "@astryx.field.required": {
+    "defaultMessage": "الزامی",
+    "description": "Visible indicator shown next to a form field's label when the field must be filled in (isRequired). Mutually exclusive with the optional indicator. Very short — appears inline after the label text."
+  },
+  "@astryx.fileInput.clearLabel": {
+    "defaultMessage": "پاک کردن {label}",
+    "description": "Screen-reader-only label on the X that removes the selected file from a FileInput. Example: `Clear Attachment`, `Clear Résumé`."
+  },
+  "@astryx.fileInput.dropHint": {
+    "defaultMessage": "فایل‌ها را اینجا رها کنید",
+    "description": "Text shown in the dropzone area when a user is dragging files over the FileInput."
+  },
+  "@astryx.fileInput.errorInvalidType": {
+    "defaultMessage": "نوع فایل «{fileName}» مجاز نیست",
+    "description": "Validation error shown when a selected file does not match the accepted types."
+  },
+  "@astryx.fileInput.errorMaxFiles": {
+    "defaultMessage": "حداکثر {maxFiles} فایل مجاز است",
+    "description": "Validation error shown when the number of selected files exceeds the maximum."
+  },
+  "@astryx.fileInput.errorMaxSize": {
+    "defaultMessage": "حجم «{fileName}» بیشتر از حد مجاز {maxSize} است",
+    "description": "Validation error shown when a selected file exceeds the maximum size. {maxSize} is a formatted size string like \"2.0 MB\"."
+  },
+  "@astryx.fileInput.fileSelected": {
+    "defaultMessage": "یک فایل انتخاب شد: {fileName}",
+    "description": "Live-region announcement when a single file is successfully selected."
+  },
+  "@astryx.fileInput.fileSize.bytes": {
+    "defaultMessage": "{size, number, ::group-off} بایت",
+    "description": "File-size limit below 1024 bytes in FileInput validation feedback. {size} is a number of bytes. Localize the unit abbreviation; do not add digit grouping."
+  },
+  "@astryx.fileInput.fileSize.kilobytes": {
+    "defaultMessage": "{size, number, :: .0 group-off} کیلوبایت",
+    "description": "File-size limit from 1024 bytes up to one megabyte in FileInput validation feedback. {size} is bytes divided by 1024, displayed to one decimal place without digit grouping. Localize the unit abbreviation."
+  },
+  "@astryx.fileInput.fileSize.megabytes": {
+    "defaultMessage": "{size, number, :: .0 group-off} مگابایت",
+    "description": "File-size limit of at least one megabyte in FileInput validation feedback. {size} is bytes divided by 1048576, displayed to one decimal place without digit grouping. Localize the unit abbreviation."
+  },
+  "@astryx.fileInput.filesSelected": {
+    "defaultMessage": "{count} فایل انتخاب شد",
+    "description": "Live-region announcement when multiple files are successfully selected."
+  },
+  "@astryx.fileInput.placeholder": {
+    "defaultMessage": "انتخاب فایل",
+    "description": "Default placeholder text shown when no file is selected in a single-file FileInput."
+  },
+  "@astryx.fileInput.placeholderMultiple": {
+    "defaultMessage": "انتخاب فایل‌ها",
+    "description": "Default placeholder text shown when no files are selected in a multi-file FileInput."
+  },
+  "@astryx.fileInput.required": {
+    "defaultMessage": "الزامی",
+    "description": "Screen-reader-only description on the FileInput trigger indicating the field must be filled in. Mirrors the visible `Required` indicator next to the field label; conveyed via description because aria-required is not supported on role=\"button\"."
+  },
+  "@astryx.fileInput.triggerWithFiles": {
+    "defaultMessage": "{label}، {fileNames}",
+    "description": "Accessible name for a FileInput trigger that has files attached, composing the field label with the selected filenames. Example: `Attachments, report.pdf, notes.txt`."
+  },
+  "@astryx.kbd.key.alt": {
+    "defaultMessage": "Alt",
+    "description": "Spoken name of the Alt modifier key in a keyboard shortcut's accessible name."
+  },
+  "@astryx.kbd.key.altShort": {
+    "defaultMessage": "Alt",
+    "description": "Abbreviated visible label of the Alt keycap on non-Apple platforms (Apple platforms show the Option symbol). Localize to the keyboard's conventional short label."
+  },
+  "@astryx.kbd.key.backspace": {
+    "defaultMessage": "Backspace",
+    "description": "Spoken name of the Backspace key in a keyboard shortcut's accessible name."
+  },
+  "@astryx.kbd.key.command": {
+    "defaultMessage": "Command",
+    "description": "Spoken name of the Command modifier key on Apple platforms in a keyboard shortcut's accessible name."
+  },
+  "@astryx.kbd.key.control": {
+    "defaultMessage": "Control",
+    "description": "Spoken name of the Control modifier key in a keyboard shortcut's accessible name. Also resolves the mod key on non-Apple platforms."
+  },
+  "@astryx.kbd.key.controlShort": {
+    "defaultMessage": "Ctrl",
+    "description": "Abbreviated visible label of the Control keycap used for mod on non-Apple platforms. Localize to the keyboard's conventional short label."
+  },
+  "@astryx.kbd.key.down": {
+    "defaultMessage": "کلید جهت‌نمای پایین",
+    "description": "Spoken name of the down arrow key in a keyboard shortcut's accessible name."
+  },
+  "@astryx.kbd.key.enter": {
+    "defaultMessage": "Enter",
+    "description": "Spoken name of the Enter or Return key in a keyboard shortcut's accessible name."
+  },
+  "@astryx.kbd.key.escape": {
+    "defaultMessage": "Escape",
+    "description": "Spoken name of the Escape key in a keyboard shortcut's accessible name. Also used for the esc alias."
+  },
+  "@astryx.kbd.key.escapeShort": {
+    "defaultMessage": "Esc",
+    "description": "Abbreviated visible label of the Escape keycap. Also used for the esc alias."
+  },
+  "@astryx.kbd.key.left": {
+    "defaultMessage": "کلید جهت‌نمای چپ",
+    "description": "Spoken name of the left arrow key in a keyboard shortcut's accessible name."
+  },
+  "@astryx.kbd.key.plus": {
+    "defaultMessage": "به‌علاوه",
+    "description": "Spoken name of the literal plus key in a keyboard shortcut's accessible name, distinct from the separator between keys."
+  },
+  "@astryx.kbd.key.right": {
+    "defaultMessage": "کلید جهت‌نمای راست",
+    "description": "Spoken name of the right arrow key in a keyboard shortcut's accessible name."
+  },
+  "@astryx.kbd.key.shift": {
+    "defaultMessage": "Shift",
+    "description": "Spoken name of the Shift modifier key in a keyboard shortcut's accessible name."
+  },
+  "@astryx.kbd.key.shiftShort": {
+    "defaultMessage": "Shift",
+    "description": "Abbreviated visible label of the Shift keycap on non-Apple platforms (Apple platforms show the Shift symbol). Localize to the keyboard's conventional short label."
+  },
+  "@astryx.kbd.key.tab": {
+    "defaultMessage": "Tab",
+    "description": "Spoken name of the Tab key in a keyboard shortcut's accessible name."
+  },
+  "@astryx.kbd.key.up": {
+    "defaultMessage": "کلید جهت‌نمای بالا",
+    "description": "Spoken name of the up arrow key in a keyboard shortcut's accessible name."
+  },
+  "@astryx.kbd.key.windowsShort": {
+    "defaultMessage": "Win",
+    "description": "Abbreviated visible label of the Windows logo keycap, shown for the meta key on non-Apple platforms. Localize to the keyboard's conventional short label."
+  },
+  "@astryx.kbd.shortcut": {
+    "defaultMessage": "{shortcut} + {key}",
+    "description": "Combines spoken key names into one keyboard shortcut's accessible name. {shortcut} is the preceding keys and {key} is the next key's localized spoken name. Applied once for each key after the first; translators may change the separator or order."
+  },
+  "@astryx.keyboardHint.toNavigate": {
+    "defaultMessage": "برای پیمایش",
+    "description": "Trailing text in the keyboard-hint badge, shown after arrow-key icons — reads as `← → to navigate`. Lowercase sentence fragment completing the visual phrase; the badge is aria-hidden, so this is for sighted users only."
+  },
+  "@astryx.lightbox.mediaViewer": {
+    "defaultMessage": "نمایشگر رسانه",
+    "description": "Screen-reader-only fallback name for the Lightbox dialog when the current media item has no alt text. Should rarely render — consumers should provide alt."
+  },
+  "@astryx.lightbox.zoom": {
+    "defaultMessage": "بزرگ‌نمایی",
+    "description": "Screen-reader-only label on the Lightbox image acting as a zoom toggle button (aria-pressed reflects zoomed state). Verb (\"to zoom\"), very short."
+  },
+  "@astryx.lightbox.zoomedIn": {
+    "defaultMessage": "بزرگ‌نمایی شد، از کلیدهای جهت‌نما برای جابه‌جایی در تصویر استفاده کنید",
+    "description": "Polite screen-reader announcement after zooming into a Lightbox image, including a hint that arrow keys pan while zoomed. Pairs with `lightbox.zoomedOut`."
+  },
+  "@astryx.lightbox.zoomedOut": {
+    "defaultMessage": "کوچک‌نمایی شد",
+    "description": "Polite screen-reader announcement after zooming back out of a Lightbox image. Pairs with `lightbox.zoomedIn`."
+  },
+  "@astryx.lightbox.captionMore": {
+    "defaultMessage": "بیشتر",
+    "description": "Visible label of the button after a Lightbox caption that two lines cut short, for a single photo or a gallery. It opens the full caption over the photo. Pairs with `lightbox.captionLess`."
+  },
+  "@astryx.lightbox.captionLess": {
+    "defaultMessage": "کمتر",
+    "description": "Visible label of the same button while a Lightbox caption is open in full over the photo. It closes the full caption. Pairs with `lightbox.captionMore`."
+  },
+  "@astryx.metadataList.showMore": {
+    "defaultMessage": "نمایش بیشتر",
+    "description": "Button label under a MetadataList that reveals items hidden beyond the configured maximum. Toggles with `metadataList.showLess` — keep the pair parallel in your language."
+  },
+  "@astryx.metadataList.showLess": {
+    "defaultMessage": "نمایش کمتر",
+    "description": "Button label under a MetadataList that re-hides the extra items revealed by `metadataList.showMore`. Keep the pair parallel."
+  },
+  "@astryx.mobileNav.navigation": {
+    "defaultMessage": "ناوبری",
+    "description": "Screen-reader-only fallback name for the MobileNav overlay dialog when no explicit label was passed."
+  },
+  "@astryx.multiSelector.clearAll": {
+    "defaultMessage": "پاک کردن همه {label}",
+    "description": "Screen-reader-only label on the X that clears every selected value from a MultiSelector. Example: `Clear all Countries`. `{label}` is typically already plural in English."
+  },
+  "@astryx.input.readOnly": {
+    "defaultMessage": "فقط خواندنی",
+    "description": "Screen-reader-only description appended to a read-only form control when the platform does not expose aria-readonly for that control's host element. Short state label, not an instruction."
+  },
+  "@astryx.input.statusButton.error": {
+    "defaultMessage": "جزئیات خطا",
+    "description": "Accessible name for the focusable status icon button inside an input when statusVariant is 'tooltip' and the status type is error. Activating or focusing the button reveals the error message in a tooltip. Keep it short — it labels an icon-only button."
+  },
+  "@astryx.input.statusButton.warning": {
+    "defaultMessage": "جزئیات هشدار",
+    "description": "Accessible name for the focusable status icon button inside an input when statusVariant is 'tooltip' and the status type is warning. Activating or focusing the button reveals the warning message in a tooltip."
+  },
+  "@astryx.input.statusButton.success": {
+    "defaultMessage": "جزئیات موفقیت",
+    "description": "Accessible name for the focusable status icon button inside an input when statusVariant is 'tooltip' and the status type is success. Activating or focusing the button reveals the success message in a tooltip."
+  },
+  "@astryx.numberInput.clearLabel": {
+    "defaultMessage": "پاک کردن {label}",
+    "description": "Screen-reader-only label on the X that clears the value from a NumberInput. Example: `Clear Age`, `Clear Quantity`."
+  },
+  "@astryx.numberInput.decrementLabel": {
+    "defaultMessage": "کاهش {label}",
+    "description": "Accessible label for the NumberInput button that decreases the value by one configured step. Example: `Decrement Quantity`."
+  },
+  "@astryx.numberInput.incrementLabel": {
+    "defaultMessage": "افزایش {label}",
+    "description": "Accessible label for the NumberInput button that increases the value by one configured step. Example: `Increment Quantity`."
+  },
+  "@astryx.numberInput.invalidNumber": {
+    "defaultMessage": "عدد نامعتبر",
+    "description": "Error in NumberInput, shown as the field's error status and announced, when Enter or blur meets typed text the field cannot commit: text that is not a number, a number with a fraction in a whole-number field, or any number while the field's minimum is above its maximum. The typed text stays in the field."
+  },
+  "@astryx.selector.clearLabel": {
+    "defaultMessage": "پاک کردن {label}",
+    "description": "Screen-reader-only label on the X that clears the selected value from a Selector. `{label}` is the selector's visible label — example: `Clear Country`."
+  },
+  "@astryx.sideNavCollapseButton.expandSidebar": {
+    "defaultMessage": "باز کردن نوار کناری",
+    "description": "Aria label AND tooltip on the SideNav collapse/expand toggle when the sidebar is currently collapsed (clicking expands it). Pairs with `collapseSidebar`."
+  },
+  "@astryx.sideNavCollapseButton.collapseSidebar": {
+    "defaultMessage": "جمع کردن نوار کناری",
+    "description": "Aria label AND tooltip on the same toggle when the sidebar is currently expanded (clicking collapses it). Pairs with `expandSidebar`."
+  },
+  "@astryx.sideNavItem.expand": {
+    "defaultMessage": "باز کردن {label}",
+    "description": "Screen-reader-only label on the chevron next to a SideNav item with children when the group is collapsed. Example: `Expand Settings`. Pairs with `sideNavItem.collapse`."
+  },
+  "@astryx.sideNavItem.collapse": {
+    "defaultMessage": "جمع کردن {label}",
+    "description": "Screen-reader-only label on the same chevron when the group is expanded. Example: `Collapse Settings`. Pairs with `sideNavItem.expand`."
+  },
+  "@astryx.sideNavItem.submenuLabel": {
+    "defaultMessage": "زیرمنوی {label}",
+    "description": "Accessible name for the flyout dialog that opens from a collapsed (icon-only) SideNav item to show its sub-items. {label} is the parent item's label. Example: `Settings submenu`."
+  },
+  "@astryx.tableFiltering.filterByColumn": {
+    "defaultMessage": "فیلتر {header}",
+    "description": "Triple-use string on per-column filter controls: visible label, placeholder, AND aria label. `{header}` is the column header — example: `Filter Name`. Keep short."
+  },
+  "@astryx.tableGroupedRows.expandGroup": {
+    "defaultMessage": "باز کردن گروه {groupKey}",
+    "description": "Screen-reader-only label on the chevron next to a grouped table's group header when collapsed. Example: `Expand group Q1 2024`. Pairs with `collapseGroup`."
+  },
+  "@astryx.tableGroupedRows.collapseGroup": {
+    "defaultMessage": "جمع کردن گروه {groupKey}",
+    "description": "Screen-reader-only label on the same chevron when the group is expanded. Example: `Collapse group Q1 2024`. Pairs with `expandGroup`."
+  },
+  "@astryx.tableRowExpansion.collapseRow": {
+    "defaultMessage": "بستن ردیف",
+    "description": "Screen-reader-only label on the row-expand chevron when the row is currently expanded. Part of the four-way expand/collapse set."
+  },
+  "@astryx.tableRowExpansion.collapseRowNamed": {
+    "defaultMessage": "بستن {label}",
+    "description": "Aria label for an expanded row expansion control when a human-readable identity is available. `label` is the row identity from getRowLabel."
+  },
+  "@astryx.tableRowExpansion.expandRow": {
+    "defaultMessage": "باز کردن ردیف",
+    "description": "Screen-reader-only label on the row-expand chevron when the row is currently collapsed. Part of a four-way set with `collapseRow`, `expandAllRows`, `collapseAllRows`."
+  },
+  "@astryx.tableRowExpansion.expandRowNamed": {
+    "defaultMessage": "باز کردن {label}",
+    "description": "Aria label for a collapsed row expansion control when a human-readable identity is available. `label` is the row identity from getRowLabel."
+  },
+  "@astryx.tableRowExpansion.columnHeader": {
+    "defaultMessage": "گسترش ردیف",
+    "description": "Screen-reader-only header for the leading column that holds the per-row expand/collapse chevrons. The column shows no visible label."
+  },
+  "@astryx.tableRowExpansion.collapseAllRows": {
+    "defaultMessage": "بستن همه ردیف‌ها",
+    "description": "Screen-reader-only label on the same header button when every row is expanded. Part of the four-way set."
+  },
+  "@astryx.tableRowExpansion.expandAllRows": {
+    "defaultMessage": "باز کردن همه ردیف‌ها",
+    "description": "Screen-reader-only label on the header expand-all/collapse-all button when at least one row is collapsed (clicking expands every expandable row). Part of the four-way set."
+  },
+  "@astryx.stepper.label": {
+    "defaultMessage": "پیشرفت",
+    "description": "Screen-reader-only fallback name for the Stepper's ordered list of steps, describing the sequence as a whole (e.g. `Progress`). Used as the aria-label when the consumer does not pass a `label`. Singular per ARIA convention."
+  },
+  "@astryx.stepper.previousStep": {
+    "defaultMessage": "مرحله قبل",
+    "description": "Accessible name and tooltip for the button that moves a Stepper back one step. Only rendered when the stepper is narrow enough that step labels have collapsed, and only when the stepper is navigable at all."
+  },
+  "@astryx.stepper.nextStep": {
+    "defaultMessage": "مرحله بعد",
+    "description": "Accessible name and tooltip for the button that moves a Stepper forward one step. Counterpart to `stepper.previousStep`; keep the two parallel."
+  },
+  "@astryx.step.goToStep": {
+    "defaultMessage": "رفتن به مرحله {stepNumber, number}: {label}",
+    "description": "Accessible name for a clickable step in the Stepper. {stepNumber} is the 1-based position, {label} is the step's visible label."
+  },
+  "@astryx.step.goToStepWithStatus": {
+    "defaultMessage": "رفتن به مرحله {stepNumber, number}: {label}، {status}",
+    "description": "Accessible name for a clickable Stepper step that also carries a status. {status} is one of the translated `step.status.*` words (completed/warning/error). Keep the pattern parallel to `step.goToStep`."
+  },
+  "@astryx.step.optional": {
+    "defaultMessage": "اختیاری",
+    "description": "Visible indicator appended after a Stepper step's label when the step is optional (isOptional). Very short; appears inline after the label text."
+  },
+  "@astryx.step.status.completed": {
+    "defaultMessage": "تکمیل‌شده",
+    "description": "Screen-reader-only status word rendered next to a Stepper step label when the step is done (either progress-completed or status=success). Lowercase adjective; it is read mid-sentence after the step label."
+  },
+  "@astryx.step.status.warning": {
+    "defaultMessage": "هشدار",
+    "description": "Screen-reader-only status word rendered next to a Stepper step label when status=warning. Lowercase noun/adjective; read mid-sentence after the step label."
+  },
+  "@astryx.step.status.error": {
+    "defaultMessage": "خطا",
+    "description": "Screen-reader-only status word rendered next to a Stepper step label when status=error. Lowercase noun; read mid-sentence after the step label."
+  },
+  "@astryx.step.status.unavailable": {
+    "defaultMessage": "غیرقابل‌دسترس",
+    "description": "Screen-reader-only status word rendered next to a disabled Stepper step label in the compact layout, where the step has no button to say it is disabled. Lowercase adjective; read mid-sentence after the step label."
+  },
+  "@astryx.switch.loading": {
+    "defaultMessage": "در حال بارگذاری",
+    "description": "Screen-reader-only live-region announcement while a Switch is in its busy state (spinner shown, action in flight)."
+  },
+  "@astryx.tableTree.collapseRow": {
+    "defaultMessage": "بستن ردیف",
+    "description": "Aria label for the Table tree-data expander chevron when the row is currently expanded."
+  },
+  "@astryx.tableTree.collapseRowNamed": {
+    "defaultMessage": "بستن {label}",
+    "description": "Aria label for an expanded Table tree-data row when a human-readable identity is available. `label` is the row identity from getRowLabel."
+  },
+  "@astryx.tableTree.expandRow": {
+    "defaultMessage": "باز کردن ردیف",
+    "description": "Aria label for the Table tree-data expander chevron when the row is currently collapsed."
+  },
+  "@astryx.tableTree.expandRowNamed": {
+    "defaultMessage": "باز کردن {label}",
+    "description": "Aria label for a collapsed Table tree-data row when a human-readable identity is available. `label` is the row identity from getRowLabel."
+  },
+  "@astryx.tableTree.collapseAllRows": {
+    "defaultMessage": "بستن همه ردیف‌ها",
+    "description": "Aria label for the Table tree-data header toggle when all rows are expanded and clicking it collapses them."
+  },
+  "@astryx.tableTree.expandAllRows": {
+    "defaultMessage": "باز کردن همه ردیف‌ها",
+    "description": "Aria label for the Table tree-data header toggle when rows are collapsed and clicking it expands them."
+  },
+  "@astryx.textArea.counter": {
+    "defaultMessage": "{count, number}/{limit, number}",
+    "description": "Visible character counter at the bottom of a TextArea that has a character limit, for example `62/2,000`. `{count}` is the characters typed so far and `{limit}` the limit; keep both numbers and reorder or change the separator if your language needs to."
+  },
+  "@astryx.textArea.charactersRemaining": {
+    "defaultMessage": "{count, number} {count, plural, one {کاراکتر} other {کاراکتر}} باقی مانده",
+    "description": "Screen-reader-only announcement of how many characters the user can still type before hitting a TextArea's maxLength. Announced politely as the count nears the limit. `{count}` is the number remaining — example: `12 characters remaining`."
+  },
+  "@astryx.textArea.charactersOverLimit": {
+    "defaultMessage": "{count, number} {count, plural, one {کاراکتر} other {کاراکتر}} بیشتر از حد مجاز",
+    "description": "Screen-reader-only assertive announcement when the user has typed past a TextArea's maxLength. `{count}` is how many characters over — example: `3 characters over the limit`."
+  },
+  "@astryx.inputClearButton.tooltip": {
+    "defaultMessage": "پاک کردن",
+    "description": "Tooltip shown on hover or keyboard focus over the X button inside an input that clears its value. Verb, imperative. Shown alone beside the field, so it names only the action; the screen-reader label names the field separately."
+  },
+  "@astryx.textInput.clearLabel": {
+    "defaultMessage": "پاک کردن {label}",
+    "description": "Screen-reader-only label on the X that clears the value from a TextInput. Example: `Clear Email`, `Clear Name`."
+  },
+  "@astryx.thumbnail.remove": {
+    "defaultMessage": "حذف {accessibleName}",
+    "description": "Screen-reader-only label on the \"×\" on a Thumbnail (image preview chip). `{accessibleName}` is the thumbnail's name — example: `Remove profile.jpg`."
+  },
+  "@astryx.thumbnail.open": {
+    "defaultMessage": "باز کردن {accessibleName}",
+    "description": "\"Open\" = launch/reveal (not \"unfold\" or the adjective). Screen-reader-only name on a clickable Thumbnail — example: `Open Sunset photo`."
+  },
+  "@astryx.thumbnail.fallbackName": {
+    "defaultMessage": "تصویر بندانگشتی",
+    "description": "Generic screen-reader name for a Thumbnail (image preview) that has no `alt` or `label`. Last-resort fallback so the control is never nameless; prefer a real name via `alt` or `label`."
+  },
+  "@astryx.thumbnail.nameWithAlt": {
+    "defaultMessage": "{label} — {alt}",
+    "description": "Accessible name of a thumbnail that has both a label and image alt text. `{label}` is the caller label, such as a file name; `{alt}` describes the image. Example: `Invoice.pdf — First page of the invoice`."
+  },
+  "@astryx.timeInput.clearLabel": {
+    "defaultMessage": "پاک کردن {label}",
+    "description": "Screen-reader-only label on the X that clears the value from a TimeInput. Example: `Clear Start time`."
+  },
+  "@astryx.timestamp.copyValue": {
+    "defaultMessage": "کپی {value}",
+    "description": "Aria label on a Timestamp copyable-hover-card row's copy button, in its default state. `value` is the formatted instant that row shows (e.g. `Copy February 19, 2026 at 5:00:00 PM UTC`). Imperative verb. Pairs with `timestamp.copied` (post-click state)."
+  },
+  "@astryx.timestamp.copy": {
+    "defaultMessage": "کپی",
+    "description": "Short label shown in the tooltip on a Timestamp copyable-hover-card row's copy button (hover/focus), in its default state. Imperative verb. Pairs with `timestamp.copied` (post-click state). The full `copyValue` string remains the button's aria-label for assistive tech."
+  },
+  "@astryx.timestamp.copyFailed": {
+    "defaultMessage": "کپی مقدار در کلیپ‌بورد ناموفق بود.",
+    "description": "Aria label, tooltip and screen-reader announcement on a Timestamp copy button for ~1.5s after the clipboard write fails. Pairs with `timestamp.copyValue` and `timestamp.copied`."
+  },
+  "@astryx.timestamp.copied": {
+    "defaultMessage": "کپی شد",
+    "description": "Aria label on a Timestamp copy button for ~1.5s after a successful copy, and the text announced to a polite live region. Past-participle (\"has been copied\"); pairs with `timestamp.copyValue`."
+  },
+  "@astryx.timestamp.relativeLabel": {
+    "defaultMessage": "{relative}، {date}",
+    "description": "Accessible name of a relative Timestamp: the words it shows, then the full date (\"2 hours ago, March 25, 2026 at 10:00:00 AM Coordinated Universal Time\"). {relative} must come first and stay unchanged, so voice control can find a control named by it. Translators may change the separator."
+  },
+  "@astryx.timestamp.detailsLabel": {
+    "defaultMessage": "جزئیات زمان",
+    "description": "Accessible name for the Timestamp copyable hover card popup, which lists the instant in the configured time zones/formats with a copy button per row."
+  },
+  "@astryx.token.remove": {
+    "defaultMessage": "حذف {label}",
+    "description": "Screen-reader-only label on the \"×\" on an individual Token/chip. Example: `Remove John Smith`, `Remove Active`. Imperative verb."
+  },
+  "@astryx.commandPalette.footer.navigate": {
+    "defaultMessage": "پیمایش",
+    "description": "Keyboard hint in the CommandPalette footer, paired with up/down arrow key icons. Tells users arrow keys move between items."
+  },
+  "@astryx.commandPalette.footer.select": {
+    "defaultMessage": "انتخاب",
+    "description": "Keyboard hint in the CommandPalette footer, paired with the Enter key icon. Tells users Enter activates the highlighted item."
+  },
+  "@astryx.commandPalette.footer.close": {
+    "defaultMessage": "بستن",
+    "description": "Keyboard hint in the CommandPalette footer, paired with the Escape key icon. Tells users Escape dismisses the palette."
+  },
+  "@astryx.multiSelector.selectionCleared": {
+    "defaultMessage": "انتخاب‌ها پاک شد",
+    "description": "Polite screen-reader announcement after the last selected option in a MultiSelector is deselected. Live-region text, never shown on screen; past participle (\"has been cleared\")."
+  },
+  "@astryx.multiSelector.allSelected": {
+    "defaultMessage": "همه انتخاب شدند",
+    "description": "Polite screen-reader announcement after every option in a MultiSelector becomes selected. Live-region text, never shown on screen; \"all\" is a determiner (as in \"all the options\")."
+  },
+  "@astryx.multiSelector.selectionCount": {
+    "defaultMessage": "{count, number} از {total, number} انتخاب شده",
+    "description": "Polite screen-reader announcement of how many MultiSelector options are selected out of the total, spoken after each toggle. Live-region text, never shown on screen; example: `3 of 12 selected`."
+  },
+  "@astryx.multiSelector.selectedCount": {
+    "defaultMessage": "{count, plural, one {# انتخاب شده} other {# انتخاب شده}}",
+    "description": "Visible text on a closed MultiSelector's trigger when it shows a count of the chosen options (`triggerDisplay=\"count\"`), for example `2 selected`. `{count}` is the number of chosen options; use a plural form if your language needs one."
+  },
+  "@astryx.multiSelector.overflowCount": {
+    "defaultMessage": "+{count, number}",
+    "description": "How many more options are selected than a multi-select trigger shows: after its badges, and as the last item of its list of labels (`Red, Green, Blue, +2`). `{count}` is how many more. Translators may replace the plus sign."
+  },
+  "@astryx.multiSelector.createOption": {
+    "defaultMessage": "ایجاد «{query}»",
+    "description": "Label of the first row in a MultiSelector's search panel when `hasCreate` is set and the typed text matches no option. Picking it reports a creation to the caller. `{query}` is the trimmed text the person typed, shown in quotes."
+  },
+  "@astryx.multiSelector.optionCreated": {
+    "defaultMessage": "{label} ایجاد شد",
+    "description": "Polite screen-reader announcement after the create row of a MultiSelector is picked. Live-region text, never shown on screen; `{label}` is the text the person typed."
+  },
+  "@astryx.multiSelector.emptySearchResults": {
+    "defaultMessage": "نتیجه‌ای یافت نشد",
+    "description": "Shown in a MultiSelector's dropdown panel when the search query matches no options, and announced in a polite live region at the same time. Short; neutral tone (not error-y)."
+  },
+  "@astryx.multiSelector.resultCount": {
+    "defaultMessage": "{count, number} {count, plural, one {نتیجه} other {نتیجه}}",
+    "description": "Polite screen-reader announcement of how many MultiSelector options match the search query, spoken as the user types. Live-region text, never shown on screen; example: `1 result`, `12 results`."
+  },
+  "@astryx.selector.emptySearchResults": {
+    "defaultMessage": "نتیجه‌ای یافت نشد",
+    "description": "Shown in a Selector's dropdown panel when the search query matches no options, and announced in a polite live region at the same time. Short; neutral tone (not error-y)."
+  },
+  "@astryx.selector.resultCount": {
+    "defaultMessage": "{count, number} {count, plural, one {نتیجه} other {نتیجه}}",
+    "description": "Polite screen-reader announcement of how many Selector options match the search query, spoken as the user types. Live-region text, never shown on screen; example: `1 result`, `12 results`."
+  },
+  "@astryx.typeahead.resultCount": {
+    "defaultMessage": "{count, number} {count, plural, one {نتیجه} other {نتیجه}}",
+    "description": "Polite screen-reader announcement of how many suggestions a Typeahead search returned. Live-region text, never shown on screen; example: `1 result`, `12 results`."
+  },
+  "@astryx.tokenizer.overflowCount": {
+    "defaultMessage": "+{count, number} مورد دیگر",
+    "description": "Shown at the end of a one-line Tokenizer when tokens do not fit, for example `+3 more`. {count} is the number of hidden tokens. Keep it short."
+  },
+  "@astryx.tokenizer.tokenAdded": {
+    "defaultMessage": "{label} اضافه شد",
+    "description": "Polite screen-reader announcement after a token is added to a Tokenizer, either picked from the suggestions or newly created. Live-region text, never shown on screen; `{label}` is the token's visible text."
+  },
+  "@astryx.tokenizer.tokenRemoved": {
+    "defaultMessage": "{label} حذف شد",
+    "description": "Polite screen-reader announcement after a token is removed from a Tokenizer, by its × button or by Backspace. Live-region text, never shown on screen; `{label}` is the token's visible text."
+  },
+  "@astryx.tokenizer.search": {
+    "defaultMessage": "جستجوی {label}",
+    "description": "Accessible name of the search field at the top of a Tokenizer's bottom sheet (the touch presentation). `{label}` is the field's own label, e.g. `Search Tags`. Not shown on screen."
+  },
+  "@astryx.tokenizer.searchPlaceholder": {
+    "defaultMessage": "جستجو…",
+    "description": "Placeholder inside the search field at the top of a Tokenizer's bottom sheet, shown while the query is empty. Single word plus ellipsis."
+  },
+  "@astryx.tokenizer.noResultsDescription": {
+    "defaultMessage": "جستجوی دیگری را امتحان کنید.",
+    "description": "Supporting sentence under the no-results empty-state title inside a Tokenizer's bottom sheet, suggesting the person change the query."
+  },
+  "@astryx.tokenizer.create": {
+    "defaultMessage": "ایجاد «{value}»",
+    "description": "Label of a Tokenizer's create row, in the inline menu and the bottom sheet, when `hasCreate` is set and the typed text matches no existing item. `{value}` is the typed text, e.g. `Create \"Marketing\"`."
+  },
+  "@astryx.tokenizer.add": {
+    "defaultMessage": "افزودن",
+    "description": "Visible label of the button at the end of the create row inside a Tokenizer's bottom sheet; pressing it adds the typed text as a new token. Imperative verb; short."
+  },
+  "@astryx.tokenizer.addValue": {
+    "defaultMessage": "افزودن {value}",
+    "description": "Screen-reader-only name of the create row's Add button inside a Tokenizer's bottom sheet. `{value}` is the typed text, e.g. `Add Marketing`."
+  },
+  "@astryx.tokenizer.done": {
+    "defaultMessage": "تمام",
+    "description": "Label for immediate-apply Tokenizer bottom-sheet flows. Draft selection flows use tokenizer.save."
+  },
+  "@astryx.tokenizer.save": {
+    "defaultMessage": "ذخیره",
+    "description": "Label of the primary footer button inside a Tokenizer's bottom sheet; pressing it commits the current selection draft and closes the sheet. Imperative verb; short."
+  },
+  "@astryx.tokenizer.selectionLimit": {
+    "defaultMessage": "حداکثر {count, plural, one {# مورد} other {# مورد}} انتخاب کنید",
+    "description": "Tooltip on the disabled Save action when a Tokenizer selection draft exceeds a maxEntries limit that changed while the sheet was open. `{count}` is the current maximum."
+  },
+  "@astryx.tokenizer.discardChangesTitle": {
+    "defaultMessage": "تغییرات لغو شود؟",
+    "description": "Title of the confirmation dialog shown when someone tries to dismiss a Tokenizer bottom sheet after changing its selection draft. A question."
+  },
+  "@astryx.tokenizer.discardChangesDescription": {
+    "defaultMessage": "تغییرات شما در {label} ذخیره نشده‌اند.",
+    "description": "Body of the dirty-dismiss confirmation inside a Tokenizer bottom sheet. `{label}` is the field label, e.g. `Your changes to Tags haven't been saved.`"
+  },
+  "@astryx.tokenizer.keepEditing": {
+    "defaultMessage": "ادامه ویرایش",
+    "description": "Label of the safe cancel action in the Tokenizer dirty-dismiss confirmation. It closes the confirmation and returns to the unchanged draft."
+  },
+  "@astryx.tokenizer.discardChanges": {
+    "defaultMessage": "لغو تغییرات",
+    "description": "Label of the destructive action in the Tokenizer dirty-dismiss confirmation. It closes the sheet without committing its selection draft."
+  },
+  "@astryx.tokenizer.clearAllTitle": {
+    "defaultMessage": "همه موارد انتخاب‌شده پاک شوند؟",
+    "description": "Title of the confirmation dialog shown when the person presses Clear all inside a Tokenizer's bottom sheet. A question."
+  },
+  "@astryx.tokenizer.clearAllDescription": {
+    "defaultMessage": "با این کار همه موارد انتخاب‌شده از {label} حذف می‌شوند.",
+    "description": "Body of the Clear all confirmation dialog inside a Tokenizer's bottom sheet. `{label}` is the field's own label, e.g. `This removes all selected items from Tags.`"
+  },
+  "@astryx.tokenizer.nothingToClear": {
+    "defaultMessage": "موردی انتخاب نشده است",
+    "description": "Tooltip on the disabled Clear all action in a Tokenizer's bottom sheet while no item is selected; keeps the action focusable and says why it does nothing."
+  },
+  "@astryx.tokenizer.allRemoved": {
+    "defaultMessage": "همه موارد حذف شدند",
+    "description": "Polite screen-reader announcement after a Tokenizer's Clear all has removed every selected item: the inline Clear all button, or a confirmed Clear all in the bottom sheet. Live-region text, never shown on screen."
+  },
+  "@astryx.tokenizer.selectedCount": {
+    "defaultMessage": "{count, number} انتخاب‌شده",
+    "description": "Screen-reader-only lead-in of the description on a Tokenizer's bottom-sheet trigger (the touch presentation), followed by the selected token labels. `{count}` is how many tokens are selected, e.g. `2 selected`. Not shown on screen."
+  },
+  "@astryx.tokenizer.clearSelection": {
+    "defaultMessage": "پاک کردن انتخاب",
+    "description": "Label of the destructive action button in the Clear all confirmation dialog inside a Tokenizer's bottom sheet. Imperative verb phrase; confirms removing every token."
+  },
+  "@astryx.lightbox.imagePosition": {
+    "defaultMessage": "تصویر {index, number} از {total, number}",
+    "description": "Polite screen-reader announcement when a Lightbox moves to a media item that has no alt text. Live-region text, never shown on screen; `{index}` is 1-based, example: `Image 3 of 12`."
+  },
+  "@astryx.lightbox.mediaPosition": {
+    "defaultMessage": "{alt}، {index, number} از {total, number}",
+    "description": "Polite screen-reader announcement when a Lightbox moves to a media item that has alt text, composing that alt with the item's position. Live-region text, never shown on screen; example: `Sunset over the bay, 3 of 12`."
+  },
+  "@astryx.transferList.selectedLabel": {
+    "defaultMessage": "انتخاب‌شده",
+    "description": "Default heading above the first panel of a TransferList (at the inline start), which holds the options the user has chosen. Consumers usually override this with a domain noun (e.g. \"Shown columns\")."
+  },
+  "@astryx.transferList.availableLabel": {
+    "defaultMessage": "موجود",
+    "description": "Default heading above the second panel of a TransferList, which holds the options not yet chosen. Consumers usually override this with a domain noun (e.g. \"Hidden columns\")."
+  },
+  "@astryx.transferList.ungroupedLabel": {
+    "defaultMessage": "سایر",
+    "description": "Heading for the bucket of available options that have no `group` set, shown only when some options are grouped and some are not so the ungrouped ones still have a heading."
+  },
+  "@astryx.transferList.searchPlaceholder": {
+    "defaultMessage": "جستجو…",
+    "description": "Placeholder in the single search field that filters both panels of a TransferList. Same English as `selector.searchPlaceholder` but a separate key so it can be phrased for two lists."
+  },
+  "@astryx.transferList.searchLabel": {
+    "defaultMessage": "جستجوی {label}",
+    "description": "Screen-reader-only label on the search field of a TransferList, naming what is being searched. `{label}` is the component's own label (e.g. \"Search Table columns\")."
+  },
+  "@astryx.transferList.selectedEmpty": {
+    "defaultMessage": "گزینه‌ای انتخاب نشده",
+    "description": "Message shown inside the selected panel of a TransferList when the user has chosen nothing yet."
+  },
+  "@astryx.transferList.availableEmpty": {
+    "defaultMessage": "گزینه‌ای موجود نیست",
+    "description": "Message shown inside the available panel of a TransferList when every option has already been moved to the selected panel."
+  },
+  "@astryx.transferList.noResults": {
+    "defaultMessage": "بدون نتیجه",
+    "description": "Message shown inside either panel of a TransferList when the search query matches nothing in that panel."
+  },
+  "@astryx.transferList.clear": {
+    "defaultMessage": "پاک کردن",
+    "description": "Label on the bulk action in a TransferList's selected-panel header that removes every option that is allowed to be removed. Locked options stay."
+  },
+  "@astryx.transferList.addAll": {
+    "defaultMessage": "افزودن همه",
+    "description": "Label on the bulk action in a TransferList's available-panel header that moves every remaining option into the selected panel."
+  },
+  "@astryx.transferList.addOption": {
+    "defaultMessage": "افزودن {label}",
+    "description": "Accessible label on the per-row + button that moves one option into the selected panel of a TransferList. `{label}` is that option's visible text (e.g. \"Add Owner\")."
+  },
+  "@astryx.transferList.removeOption": {
+    "defaultMessage": "حذف {label}",
+    "description": "Accessible label on the per-row × button that moves one option out of the selected panel of a TransferList. `{label}` is that option's visible text (e.g. \"Remove Name\")."
+  },
+  "@astryx.transferList.reorderOption": {
+    "defaultMessage": "جابه‌جایی {label}",
+    "description": "Accessible label on the per-row drag handle that reorders one option within the selected panel of a TransferList. `{label}` is that option's visible text (e.g. \"Reorder Name\")."
+  },
+  "@astryx.transferList.transferDisabled": {
+    "defaultMessage": "{label} قابل انتقال نیست",
+    "description": "Default tooltip explaining why a locked option in a TransferList cannot be transferred between panels. `{label}` is the option's visible text. Consumers may override per option."
+  },
+  "@astryx.transferList.reorderDisabled": {
+    "defaultMessage": "{label} قابل جابه‌جایی نیست",
+    "description": "Default tooltip explaining why a locked option in a TransferList cannot be moved within the selected panel. `{label}` is the option's visible text. Consumers may override per option."
+  },
+  "@astryx.transferList.reorderInstructions": {
+    "defaultMessage": "برای برداشتن مورد، کلید Space یا Enter را فشار دهید. از کلیدهای جهت‌نمای بالا، جهت‌نمای پایین، Home یا End برای جابه‌جایی آن استفاده کنید. برای رها کردن، کلید Space یا Enter و برای لغو، Escape را فشار دهید.",
+    "description": "Screen-reader-only instructions describing the keyboard reorder contract, referenced by every drag handle in a TransferList. Never shown on screen. Name the actual keys your locale's users press."
+  },
+  "@astryx.transferList.announceAdded": {
+    "defaultMessage": "{label} اضافه شد. {count, number} {count, plural, one {مورد} other {مورد}} انتخاب شده است.",
+    "description": "Polite screen-reader announcement after one option moves into the selected panel of a TransferList. Live-region text, never shown on screen; `{label}` is the option's visible text and `{count}` is the new selected total."
+  },
+  "@astryx.transferList.announceRemoved": {
+    "defaultMessage": "{label} حذف شد. {count, number} {count, plural, one {مورد} other {مورد}} انتخاب شده است.",
+    "description": "Polite screen-reader announcement after one option moves out of the selected panel of a TransferList. Live-region text, never shown on screen; `{label}` is the option's visible text and `{count}` is the new selected total."
+  },
+  "@astryx.transferList.announceBulkAdded": {
+    "defaultMessage": "{count, number} {count, plural, one {مورد} other {مورد}} اضافه شد.",
+    "description": "Polite screen-reader announcement after the Add all bulk action in a TransferList. Live-region text, never shown on screen; `{count}` is how many options moved."
+  },
+  "@astryx.transferList.announceBulkRemoved": {
+    "defaultMessage": "{count, number} {count, plural, one {مورد} other {مورد}} حذف شد.",
+    "description": "Polite screen-reader announcement after the Clear bulk action in a TransferList. Live-region text, never shown on screen; `{count}` is how many options moved."
+  },
+  "@astryx.transferList.announceGrabbed": {
+    "defaultMessage": "{label} برداشته شد، جایگاه {position, number} از {total, number}. از کلیدهای جهت‌نما برای جابه‌جایی، کلید Space یا Enter برای رها کردن، یا Escape برای لغو استفاده کنید.",
+    "description": "Polite screen-reader announcement when a TransferList row enters keyboard reorder mode. Live-region text, never shown on screen; `{position}` is 1-based within the selected panel."
+  },
+  "@astryx.transferList.announceMoveCancelled": {
+    "defaultMessage": "جابه‌جایی {label} لغو شد.",
+    "description": "Polite screen-reader announcement when a TransferList reorder is abandoned with Escape or a cancelled pointer drag, restoring the original order. Live-region text, never shown on screen."
+  },
+  "@astryx.transferList.announceDropped": {
+    "defaultMessage": "{label} در جایگاه {position, number} از {total, number} رها شد.",
+    "description": "Polite screen-reader announcement when a TransferList reorder commits at a new position. Live-region text, never shown on screen; `{position}` is 1-based within the selected panel."
+  },
+  "@astryx.transferList.announceReturned": {
+    "defaultMessage": "{label} به جایگاه {position, number} بازگشت.",
+    "description": "Polite screen-reader announcement when a TransferList pointer drag ends where it began, so the order did not change. Live-region text, never shown on screen; `{position}` is 1-based."
+  },
+  "@astryx.transferList.announceMovedToPosition": {
+    "defaultMessage": "{label}، جایگاه {position, number} از {total, number}.",
+    "description": "Polite screen-reader announcement after each arrow-key step of an in-progress TransferList reorder. Live-region text, never shown on screen; `{position}` is 1-based within the selected panel."
+  },
+  "@astryx.transferList.announceSearchResults": {
+    "defaultMessage": "{count, number} {count, plural, one {مورد} other {مورد}} یافت شد.",
+    "description": "Polite screen-reader announcement of how many options a TransferList search matched across both panels. Live-region text, never shown on screen."
+  },
+  "@astryx.transferListSelector.apply": {
+    "defaultMessage": "اعمال",
+    "description": "Label on the button that commits the staged draft of a TransferListSelector and closes it. Only rendered in staged commit mode."
+  },
+  "@astryx.transferListSelector.cancel": {
+    "defaultMessage": "لغو",
+    "description": "Label on the button that discards the staged draft of a TransferListSelector and closes it. Only rendered in staged commit mode."
+  },
+  "@astryx.transferListSelector.triggerLabel": {
+    "defaultMessage": "{count, number} انتخاب‌شده",
+    "description": "Default summary on the closed trigger of a TransferListSelector, stating how many options are currently chosen. Consumers usually override this with a domain phrase (e.g. \"7 columns\")."
+  },
+  "@astryx.emojiPicker.label": {
+    "defaultMessage": "ایموجی",
+    "description": "Default accessible name of the scrolling list of emoji in a lab EmojiPicker, and the footer text when no emoji is hovered or focused."
+  },
+  "@astryx.emojiPicker.searchLabel": {
+    "defaultMessage": "جستجوی ایموجی",
+    "description": "Default placeholder and hidden label of the search field of a lab EmojiPicker."
+  },
+  "@astryx.emojiPicker.frequentlyUsed": {
+    "defaultMessage": "پرکاربرد",
+    "description": "Heading of the first group in a lab EmojiPicker, the host's frequent or recent emoji."
+  },
+  "@astryx.emojiPicker.searchResults": {
+    "defaultMessage": "نتایج جستجو",
+    "description": "Heading of the single group a lab EmojiPicker shows while its search field has text."
+  },
+  "@astryx.emojiPicker.noResults": {
+    "defaultMessage": "هیچ ایموجی با «{query}» مطابقت ندارد",
+    "description": "Shown in a lab EmojiPicker when no emoji name or keyword matches the search. `query` is the search text."
+  },
+  "@astryx.emojiPicker.loading": {
+    "defaultMessage": "در حال بارگذاری ایموجی‌ها",
+    "description": "Accessible name of the spinner a lab EmojiPicker shows while its bundled emoji set loads."
+  },
+  "@astryx.emojiPicker.loadFailed": {
+    "defaultMessage": "ایموجی‌های بیشتر بارگذاری نشدند.",
+    "description": "Shown in a lab EmojiPicker when its bundled emoji set failed to load; the frequent emoji still show."
+  },
+  "@astryx.emojiPicker.groupSmileysEmotion": {
+    "defaultMessage": "صورتک‌ها و احساسات",
+    "description": "Heading of the Unicode CLDR emoji group of faces and emotions in a lab EmojiPicker."
+  },
+  "@astryx.emojiPicker.groupPeopleBody": {
+    "defaultMessage": "افراد و بدن",
+    "description": "Heading of the Unicode CLDR emoji group of people, gestures, and body parts in a lab EmojiPicker."
+  },
+  "@astryx.emojiPicker.groupAnimalsNature": {
+    "defaultMessage": "حیوانات و طبیعت",
+    "description": "Heading of the Unicode CLDR emoji group of animals and plants in a lab EmojiPicker."
+  },
+  "@astryx.emojiPicker.groupFoodDrink": {
+    "defaultMessage": "غذا و نوشیدنی",
+    "description": "Heading of the Unicode CLDR emoji group of food and drink in a lab EmojiPicker."
+  },
+  "@astryx.emojiPicker.groupTravelPlaces": {
+    "defaultMessage": "سفر و مکان‌ها",
+    "description": "Heading of the Unicode CLDR emoji group of places, vehicles, and weather in a lab EmojiPicker."
+  },
+  "@astryx.emojiPicker.groupActivities": {
+    "defaultMessage": "فعالیت‌ها",
+    "description": "Heading of the Unicode CLDR emoji group of sports, games, and events in a lab EmojiPicker."
+  },
+  "@astryx.emojiPicker.groupObjects": {
+    "defaultMessage": "اشیا",
+    "description": "Heading of the Unicode CLDR emoji group of everyday objects in a lab EmojiPicker."
+  },
+  "@astryx.emojiPicker.groupSymbols": {
+    "defaultMessage": "نمادها",
+    "description": "Heading of the Unicode CLDR emoji group of signs and symbols in a lab EmojiPicker."
+  },
+  "@astryx.emojiPicker.groupFlags": {
+    "defaultMessage": "پرچم‌ها",
+    "description": "Heading of the Unicode CLDR emoji group of flags in a lab EmojiPicker."
+  },
+  "@astryx.comments.retry": {
+    "defaultMessage": "تلاش دوباره",
+    "description": "Action on an error Banner in a lab Comments panel or comment composer that repeats the action that failed."
+  },
+  "@astryx.commentComposer.placeholder": {
+    "defaultMessage": "نظری بنویسید…",
+    "description": "Default placeholder of a lab CommentComposer, the input for a new comment in a discussion."
+  },
+  "@astryx.commentComposer.noAgents": {
+    "defaultMessage": "عاملی یافت نشد",
+    "description": "Shown in a lab CommentComposer's slash-command menu when no AI agent matches what was typed after `/`."
+  },
+  "@astryx.commentComposer.agents": {
+    "defaultMessage": "عامل‌ها",
+    "description": "Accessible name of a lab CommentComposer's slash-command menu, which lists the AI agents a comment can address."
+  },
+  "@astryx.commentComposer.agentCommandUsage": {
+    "defaultMessage": "/{command} '<درخواست>'",
+    "description": "First line of an AI agent in a lab CommentComposer's slash-command menu: how to address the agent. {command} is the command after the slash, such as ask. Keep /{command}. Translate only the word prompt, the placeholder for what the viewer asks; the apostrophes keep the angle brackets as text."
+  },
+  "@astryx.commentComposer.agentCommandSummary": {
+    "defaultMessage": "{name} · {description}",
+    "description": "Second line of an AI agent in a lab CommentComposer's slash-command menu. {name} is the agent's name and {description} says what asking it does; the app writes both."
+  },
+  "@astryx.commentComposer.uploadFailed": {
+    "defaultMessage": "تصاویر اضافه نشدند",
+    "description": "Error Banner title in a lab CommentComposer when uploading attached images failed; a Retry action follows."
+  },
+  "@astryx.commentComposer.imagesOnly": {
+    "defaultMessage": "فقط فایل‌های تصویری قابل افزودن هستند",
+    "description": "Error Banner title in a lab CommentComposer when a non-image file was attached, pasted, or dropped."
+  },
+  "@astryx.commentComposer.chooseImages": {
+    "defaultMessage": "انتخاب تصاویر",
+    "description": "Action on a lab CommentComposer's error Banner that opens the file chooser for images."
+  },
+  "@astryx.commentComposer.imageAlt": {
+    "defaultMessage": "پیوست تصویر",
+    "description": "Alt text a lab CommentComposer writes into the comment for an uploaded image that came with none."
+  },
+  "@astryx.commentComposer.removeQuote": {
+    "defaultMessage": "حذف متن نقل‌قول‌شده",
+    "description": "Button beside the quoted passage in a lab CommentComposer that drops the quote from the new inline comment."
+  },
+  "@astryx.commentComposer.attachImages": {
+    "defaultMessage": "پیوست تصاویر",
+    "description": "Button in a lab CommentComposer that opens the file chooser to add images to the comment."
+  },
+  "@astryx.commentComposer.addEmoji": {
+    "defaultMessage": "افزودن ایموجی",
+    "description": "Button in a lab CommentComposer that opens the emoji picker, and the accessible name of that picker's popover."
+  },
+  "@astryx.commentComposer.cancel": {
+    "defaultMessage": "لغو",
+    "description": "Text button beside the label of a lab CommentComposer that is editing an existing comment; it discards the edit."
+  },
+  "@astryx.comments.actionsLabel": {
+    "defaultMessage": "گزینه‌های نظر {name}",
+    "description": "Accessible name of a comment's actions menu button in a lab Comments panel. `name` is the comment author's name."
+  },
+  "@astryx.comments.addReaction": {
+    "defaultMessage": "افزودن واکنش",
+    "description": "Button on a comment in a lab Comments panel that opens the set of reactions to choose from."
+  },
+  "@astryx.comments.agentBadge": {
+    "defaultMessage": "عامل",
+    "description": "Badge beside the name of a comment author in a lab Comments panel that is an AI agent rather than a person."
+  },
+  "@astryx.comments.agentLogo": {
+    "defaultMessage": "لوگوی {name}",
+    "description": "Alt text of an AI agent's logo used as its avatar in a lab Comments panel. `name` is the agent's name."
+  },
+  "@astryx.comments.chooseReaction": {
+    "defaultMessage": "انتخاب واکنش",
+    "description": "Accessible name of the popover listing the reactions a comment can take in a lab Comments panel."
+  },
+  "@astryx.comments.copyLink": {
+    "defaultMessage": "کپی پیوند نظر",
+    "description": "Button on a comment in a lab Comments panel that copies a link to the comment."
+  },
+  "@astryx.comments.currentVersion": {
+    "defaultMessage": "نسخه فعلی",
+    "description": "Marks the version shown now in the edit history dialog of a lab Comments panel."
+  },
+  "@astryx.comments.delete": {
+    "defaultMessage": "حذف",
+    "description": "Item in a comment's actions menu, and the confirming action of the delete dialog, in a lab Comments panel."
+  },
+  "@astryx.comments.deleteDescription": {
+    "defaultMessage": "نظر {name} حذف شود؟ این کار قابل برگشت نیست.",
+    "description": "Body of the dialog that confirms deleting a comment in a lab Comments panel. `name` is the comment's author."
+  },
+  "@astryx.comments.deleteFailed": {
+    "defaultMessage": "این نظر حذف نشد.",
+    "description": "Error shown on a comment in a lab Comments panel when deleting it failed."
+  },
+  "@astryx.comments.deleteFailedRetry": {
+    "defaultMessage": "این نظر حذف نشد. دوباره امتحان کنید.",
+    "description": "Text the delete confirmation dialog of a lab Comments panel shows, and announces, after deleting failed."
+  },
+  "@astryx.comments.deleteTitle": {
+    "defaultMessage": "نظر حذف شود؟",
+    "description": "Title of the dialog that confirms deleting a comment in a lab Comments panel."
+  },
+  "@astryx.comments.edit": {
+    "defaultMessage": "ویرایش",
+    "description": "Item in a comment's actions menu in a lab Comments panel that edits the viewer's own comment."
+  },
+  "@astryx.comments.editFailed": {
+    "defaultMessage": "ویرایش شما ذخیره نشد.",
+    "description": "Error shown on a comment in a lab Comments panel when saving an edit failed; a Retry action follows."
+  },
+  "@astryx.comments.editPlaceholder": {
+    "defaultMessage": "ویرایش نظر",
+    "description": "Placeholder of the composer that edits an existing comment in a lab Comments panel."
+  },
+  "@astryx.comments.edited": {
+    "defaultMessage": "ویرایش‌شده",
+    "description": "Text beside a comment's time in a lab Comments panel marking that it was changed after posting; it opens the edit history when one exists."
+  },
+  "@astryx.comments.editingContext": {
+    "defaultMessage": "در حال ویرایش نظر",
+    "description": "Label above the composer that edits an existing comment in a lab Comments panel; a Cancel action follows it."
+  },
+  "@astryx.comments.hideReplies": {
+    "defaultMessage": "پنهان کردن پاسخ‌ها",
+    "description": "Text button under an open comment thread in a lab Comments panel that collapses its replies."
+  },
+  "@astryx.comments.historyEmptyDescription": {
+    "defaultMessage": "این نظر نسخه قبلی ندارد.",
+    "description": "Empty-state description of the edit history dialog of a lab Comments panel."
+  },
+  "@astryx.comments.historyEmptyTitle": {
+    "defaultMessage": "بدون تاریخچه ویرایش",
+    "description": "Empty-state title of the edit history dialog of a lab Comments panel for a comment with no earlier versions."
+  },
+  "@astryx.comments.historyFailed": {
+    "defaultMessage": "تاریخچه ویرایش بارگذاری نشد",
+    "description": "Error Banner title in the edit history dialog of a lab Comments panel."
+  },
+  "@astryx.comments.historyLoadFailed": {
+    "defaultMessage": "تاریخچه ویرایش نظر بارگذاری نشد. دوباره امتحان کنید.",
+    "description": "Error description in the edit history dialog of a lab Comments panel when loading the versions failed."
+  },
+  "@astryx.comments.historyLoading": {
+    "defaultMessage": "در حال بارگذاری تاریخچه ویرایش",
+    "description": "Accessible name of the spinner shown while a comment's earlier versions load in a lab Comments panel."
+  },
+  "@astryx.comments.historySubtitle": {
+    "defaultMessage": "نظر از {name}",
+    "description": "Subtitle of the edit history dialog in a lab Comments panel. `name` is the comment's author."
+  },
+  "@astryx.comments.historyTitle": {
+    "defaultMessage": "تاریخچه ویرایش",
+    "description": "Title of the dialog listing a comment's earlier versions in a lab Comments panel."
+  },
+  "@astryx.comments.linkCopyFailed": {
+    "defaultMessage": "کپی مقدار در کلیپ‌بورد ناموفق بود.",
+    "description": "Label, tooltip and screen-reader announcement the Copy comment link button takes for two seconds after the clipboard write fails, in a lab Comments panel. Pairs with `comments.copyLink` and `comments.linkCopied`."
+  },
+  "@astryx.comments.linkCopied": {
+    "defaultMessage": "پیوند نظر کپی شد",
+    "description": "Label the Copy comment link button takes for two seconds after copying, in a lab Comments panel."
+  },
+  "@astryx.comments.otherReactors": {
+    "defaultMessage": "{count, plural, one {# نفر دیگر} other {# نفر دیگر}}",
+    "description": "Last item of the list of people who reacted to a comment in a lab Comments panel, for those not named. `count` is how many."
+  },
+  "@astryx.comments.outdated": {
+    "defaultMessage": "منسوخ‌شده",
+    "description": "Badge beside the quoted passage of an inline comment in a lab Comments panel when that passage was edited away."
+  },
+  "@astryx.comments.reactionCelebrate": {
+    "defaultMessage": "تبریک",
+    "description": "Name of the party-popper reaction offered by default on comments in a lab Comments panel."
+  },
+  "@astryx.comments.reactionCount": {
+    "defaultMessage": "{reaction}: {count, number}",
+    "description": "Accessible name of a reaction toggle on a comment in a lab Comments panel. `reaction` is the reaction's name, e.g. \"Like\"; `count` is how many people reacted."
+  },
+  "@astryx.comments.reactionFailed": {
+    "defaultMessage": "واکنش شما ذخیره نشد.",
+    "description": "Error shown on a comment in a lab Comments panel when adding or removing a reaction failed."
+  },
+  "@astryx.comments.reactionLaugh": {
+    "defaultMessage": "خنده",
+    "description": "Name of the laughing reaction offered by default on comments in a lab Comments panel."
+  },
+  "@astryx.comments.reactionLike": {
+    "defaultMessage": "پسندیدن",
+    "description": "Name of the thumbs-up reaction offered by default on comments in a lab Comments panel."
+  },
+  "@astryx.comments.reactionLove": {
+    "defaultMessage": "عشق",
+    "description": "Name of the red-heart reaction offered by default on comments in a lab Comments panel."
+  },
+  "@astryx.comments.reactionSad": {
+    "defaultMessage": "غمگین",
+    "description": "Name of the crying reaction offered by default on comments in a lab Comments panel."
+  },
+  "@astryx.comments.reactionWow": {
+    "defaultMessage": "شگفت‌زده",
+    "description": "Name of the surprised reaction offered by default on comments in a lab Comments panel."
+  },
+  "@astryx.comments.reopen": {
+    "defaultMessage": "بازگشایی",
+    "description": "Button on a resolved comment thread in a lab Comments panel that reopens it."
+  },
+  "@astryx.comments.reopenFailed": {
+    "defaultMessage": "امکان بازگشایی مجدد این گفتگو وجود نداشت.",
+    "description": "Error shown on a comment thread in a lab Comments panel when reopening it failed."
+  },
+  "@astryx.comments.reply": {
+    "defaultMessage": "پاسخ",
+    "description": "Button on a comment in a lab Comments panel that opens a reply to it."
+  },
+  "@astryx.comments.replyFailed": {
+    "defaultMessage": "ارسال پاسخ شما انجام نشد.",
+    "description": "Error shown above a reply composer in a lab Comments panel when posting failed; the draft is kept."
+  },
+  "@astryx.comments.replyPlaceholder": {
+    "defaultMessage": "پاسخ به {name}…",
+    "description": "Placeholder of the reply composer in a lab Comments panel comment thread. `name` is the author of the comment being answered."
+  },
+  "@astryx.comments.replyingContext": {
+    "defaultMessage": "در حال پاسخ به {name}",
+    "description": "Accessible context for the reply composer in a lab Comments panel comment thread. `name` is the author of the comment being answered."
+  },
+  "@astryx.comments.resolve": {
+    "defaultMessage": "علامت‌گذاری به‌عنوان حل‌شده",
+    "description": "Button on a comment thread in a lab Comments panel that marks the thread resolved."
+  },
+  "@astryx.comments.resolveFailed": {
+    "defaultMessage": "علامت‌گذاری این گفتگو به‌عنوان حل‌شده انجام نشد.",
+    "description": "Error shown on a comment thread in a lab Comments panel when marking it resolved failed."
+  },
+  "@astryx.comments.resolved": {
+    "defaultMessage": "حل‌شده",
+    "description": "Text beside a comment thread's time in a lab Comments panel marking the thread resolved."
+  },
+  "@astryx.comments.resolvedBy": {
+    "defaultMessage": "حل‌شده توسط {name}",
+    "description": "Tooltip of the Resolved text on a comment thread in a lab Comments panel. `name` is the person who resolved it."
+  },
+  "@astryx.comments.errorAnnouncement": {
+    "defaultMessage": "{title} {description}",
+    "description": "Screen-reader announcement for an error Banner in a lab Comments panel that has a title and a description, read once when the Banner appears. `title` is the Banner's title (for example `Couldn't send this comment.`) and `description` its description (for example `Retrying didn't work.`). Reorder or punctuate as the language needs."
+  },
+  "@astryx.comments.retryFailed": {
+    "defaultMessage": "تلاش دوباره ناموفق بود.",
+    "description": "Error shown on a comment in a lab Comments panel that failed to post when retrying it failed too."
+  },
+  "@astryx.comments.sendFailed": {
+    "defaultMessage": "این نظر ارسال نشد.",
+    "description": "Error Banner title on a comment in a lab Comments panel that failed to post, when the host gave no message of its own."
+  },
+  "@astryx.comments.threadLabel": {
+    "defaultMessage": "گفتگو توسط {name}",
+    "description": "Accessible name of the toggle that opens or closes a comment thread in a lab Comments panel. `name` is the author of the thread's first comment."
+  },
+  "@astryx.comments.unread": {
+    "defaultMessage": "جدید",
+    "description": "Badge on a comment in a lab Comments panel the viewer hasn't read yet."
+  },
+  "@astryx.comments.unsavedDraft": {
+    "defaultMessage": "پیش‌نویس ذخیره‌نشده. برای صرف‌نظر از آن، دوباره ببندید.",
+    "description": "Announced to screen readers when a lab CommentThread refuses its first dismissal because a reply or edit holds unsaved text; a second press outside the thread or a second Escape discards the draft."
+  },
+  "@astryx.comments.versionAuthor": {
+    "defaultMessage": "توسط {name}",
+    "description": "Byline beside the time of one version in the edit history dialog of a lab Comments panel. `name` is who saved that version."
+  },
+  "@astryx.comments.viewHistory": {
+    "defaultMessage": "مشاهده تاریخچه ویرایش",
+    "description": "Accessible name of the Edited text button on a comment in a lab Comments panel, which opens the comment's earlier versions."
+  },
+  "@astryx.comments.viewReplies": {
+    "defaultMessage": "مشاهده {count, plural, one {# پاسخ} other {# پاسخ}}",
+    "description": "Text button under a collapsed comment thread in a lab Comments panel that opens it. `count` is the number of replies."
+  },
+  "@astryx.comments.commentsLabel": {
+    "defaultMessage": "گفتگوها در {label}",
+    "description": "Accessible name of the scrolling list of comment threads in a lab Comments panel. `label` is the panel's own accessible name, e.g. \"Comments\" or \"Launch plan\"."
+  },
+  "@astryx.comments.emptyDescription": {
+    "defaultMessage": "با نوشتن یک نظر، گفتگو را آغاز کنید.",
+    "description": "Description under the empty-state title of a lab Comments panel when the viewer can comment."
+  },
+  "@astryx.comments.emptyReadOnlyDescription": {
+    "defaultMessage": "هیچ گفتگویی درباره این مورد وجود ندارد.",
+    "description": "Description under the empty-state title of a lab Comments panel the viewer can only read."
+  },
+  "@astryx.comments.emptyTitle": {
+    "defaultMessage": "هنوز نظری ثبت نشده است",
+    "description": "Title of the empty state of a lab Comments panel with no comments or activity."
+  },
+  "@astryx.comments.label": {
+    "defaultMessage": "نظرها",
+    "description": "Default accessible name of the lab Comments region, which holds the comment threads about one item. Hosts usually override it with the item's own noun."
+  },
+  "@astryx.comments.loadFailed": {
+    "defaultMessage": "نظرها بارگذاری نشدند",
+    "description": "Error Banner title in a lab Comments panel when its comments failed to load."
+  },
+  "@astryx.comments.loadOlder": {
+    "defaultMessage": "بارگذاری نظرهای قبلی",
+    "description": "Button above the threads of a lab Comments panel that loads the previous page of comments."
+  },
+  "@astryx.comments.loading": {
+    "defaultMessage": "در حال بارگذاری نظرها",
+    "description": "Visually hidden text read by screen readers while a lab Comments panel shows comment-shaped loading placeholders."
+  },
+  "@astryx.comments.olderFailed": {
+    "defaultMessage": "نظرهای قبلی بارگذاری نشدند",
+    "description": "Error Banner title in a lab Comments panel when the page of earlier comments failed to load; a Retry action follows."
+  },
+  "@astryx.comments.postFailed": {
+    "defaultMessage": "ارسال نظر شما انجام نشد.",
+    "description": "Error shown above the new-comment composer of a lab Comments panel when posting failed; the draft is kept and a Retry action follows."
+  },
+  "@astryx.infoTip.label": {
+    "defaultMessage": "اطلاعات بیشتر",
+    "description": "Default accessible name of an InfoTip, the small info-icon button whose press reveals help about the label, value, or metric beside it."
+  },
+  "@astryx.mediaPlayer.play": {
+    "defaultMessage": "پخش",
+    "description": "Accessible name and tooltip of the button that starts playback in a lab media player (video or audio)."
+  },
+  "@astryx.mediaPlayer.pause": {
+    "defaultMessage": "توقف موقت",
+    "description": "Accessible name and tooltip of the button that pauses playback in a lab media player."
+  },
+  "@astryx.mediaPlayer.replay": {
+    "defaultMessage": "پخش دوباره",
+    "description": "Accessible name and tooltip of the play button in a lab media player after the media has ended; pressing it plays from the start."
+  },
+  "@astryx.mediaPlayer.skipBack": {
+    "defaultMessage": "{seconds, plural, one {# ثانیه} other {# ثانیه}} به عقب",
+    "description": "Accessible name and tooltip of the button that moves playback back in a lab media player. `seconds` is how far it moves, e.g. 15."
+  },
+  "@astryx.mediaPlayer.skipForward": {
+    "defaultMessage": "{seconds, plural, one {# ثانیه} other {# ثانیه}} به جلو",
+    "description": "Accessible name and tooltip of the button that moves playback forward in a lab media player. `seconds` is how far it moves, e.g. 30."
+  },
+  "@astryx.mediaPlayer.mute": {
+    "defaultMessage": "بی‌صدا کردن",
+    "description": "Accessible name and tooltip of the button that silences a lab media player."
+  },
+  "@astryx.mediaPlayer.unmute": {
+    "defaultMessage": "صدادار کردن",
+    "description": "Accessible name and tooltip of the button that turns sound back on in a lab media player."
+  },
+  "@astryx.mediaPlayer.volume": {
+    "defaultMessage": "بلندی صدا",
+    "description": "Accessible name of the volume slider in a lab media player."
+  },
+  "@astryx.mediaPlayer.seek": {
+    "defaultMessage": "جابه‌جایی در زمان",
+    "description": "Accessible name of the timeline slider in a lab media player; moving it changes the playback position."
+  },
+  "@astryx.mediaPlayer.timeValue": {
+    "defaultMessage": "{current} از {duration}",
+    "description": "Spoken value of the timeline slider in a lab media player. `current` is the playback position and `duration` the total length, both already written as words, e.g. \"1 minute, 5 seconds\"."
+  },
+  "@astryx.mediaPlayer.timeValueContext": {
+    "defaultMessage": "{value}، {context}",
+    "description": "Spoken value of the timeline slider in a lab media player when the position is inside a chapter or at a marker. `value` is the spoken time, e.g. \"1 minute, 5 seconds of 3 minutes\", and `context` is the chapter title or the marker label, e.g. \"Pollen\"."
+  },
+  "@astryx.mediaPlayer.timeReadout": {
+    "defaultMessage": "{current} / {duration}",
+    "description": "Visible elapsed and total time of a lab media player, e.g. \"0:42 / 1:35\". {current} and {duration} are already-formatted clock times; keep their order unless the language reads time differently."
+  },
+  "@astryx.mediaPlayer.timeRemaining": {
+    "defaultMessage": "-{remaining}",
+    "description": "Visible remaining time of a lab media player, e.g. \"-0:53\". {remaining} is an already-formatted clock time. The sign is a hyphen-minus, as the player's design shows; a language may use its own minus sign or wording."
+  },
+  "@astryx.mediaPlayer.previousTrack": {
+    "defaultMessage": "قطعه قبلی",
+    "description": "Name and tooltip of the button in a lab audio player that goes to the previous track or episode in the product's queue."
+  },
+  "@astryx.mediaPlayer.nextTrack": {
+    "defaultMessage": "قطعه بعدی",
+    "description": "Name and tooltip of the button in a lab audio player that goes to the next track or episode in the product's queue."
+  },
+  "@astryx.mediaPlayer.live": {
+    "defaultMessage": "زنده",
+    "description": "Shown instead of the playback time in a lab media player when the media is a live stream."
+  },
+  "@astryx.mediaPlayer.captions": {
+    "defaultMessage": "زیرنویس",
+    "description": "Accessible name and tooltip of the toggle button that turns captions on and off in a lab video player."
+  },
+  "@astryx.mediaPlayer.enterFullscreen": {
+    "defaultMessage": "تمام‌صفحه",
+    "description": "Accessible name and tooltip of the button that shows a lab video player over the whole screen."
+  },
+  "@astryx.mediaPlayer.exitFullscreen": {
+    "defaultMessage": "خروج از تمام‌صفحه",
+    "description": "Accessible name and tooltip of the button that leaves full screen in a lab video player."
+  },
+  "@astryx.mediaPlayer.playbackSpeed": {
+    "defaultMessage": "سرعت پخش",
+    "description": "Tooltip of the button that opens the playback speed menu of a lab media player, and the name of the list of speeds in that menu."
+  },
+  "@astryx.mediaPlayer.playbackSpeedValue": {
+    "defaultMessage": "سرعت پخش، {rate}×",
+    "description": "Accessible name of the button that opens the playback speed menu of a lab media player. {rate} is the current speed as a number, such as 1.5; × means times normal speed."
+  },
+  "@astryx.mediaPlayer.playbackRate": {
+    "defaultMessage": "{rate}×",
+    "description": "Visible label of the playback speed menu button in a lab media player, and of each speed in its menu. `rate` is the speed, already formatted as a number, e.g. \"1.5\"; × means times normal speed."
+  },
+  "@astryx.mediaPlayer.error": {
+    "defaultMessage": "این رسانه قابل پخش نیست.",
+    "description": "Message a lab media player shows when the browser cannot play its video or audio; a Try again button follows."
+  },
+  "@astryx.mediaPlayer.retry": {
+    "defaultMessage": "تلاش دوباره",
+    "description": "Label of the button that loads the media again after a lab media player failed to play it."
+  },
+  "@astryx.mediaPlayer.announceMuted": {
+    "defaultMessage": "بی‌صدا شد",
+    "description": "Screen reader announcement after a keyboard shortcut silences a lab media player."
+  },
+  "@astryx.mediaPlayer.announceUnmuted": {
+    "defaultMessage": "صدا روشن شد",
+    "description": "Screen reader announcement after a keyboard shortcut turns sound back on in a lab media player."
+  },
+  "@astryx.mediaPlayer.announceCaptionsOn": {
+    "defaultMessage": "زیرنویس روشن شد",
+    "description": "Screen reader announcement after a keyboard shortcut turns captions on in a lab video player."
+  },
+  "@astryx.mediaPlayer.announceCaptionsOff": {
+    "defaultMessage": "زیرنویس خاموش شد",
+    "description": "Screen reader announcement after a keyboard shortcut turns captions off in a lab video player."
+  },
+  "@astryx.mediaPlayer.announceVolume": {
+    "defaultMessage": "صدا {percent}",
+    "description": "Screen reader announcement after a keyboard shortcut changes the volume of a lab media player. `percent` is already formatted, e.g. \"40%\"."
+  },
+  "@astryx.mediaPlayer.announceSpeed": {
+    "defaultMessage": "سرعت {rate}×",
+    "description": "Screen reader announcement after a keyboard shortcut changes how fast a lab media player plays. `rate` is already formatted, e.g. \"1.5\"; × means times normal speed."
+  },
+  "@astryx.navigationStack.back": {
+    "defaultMessage": "بازگشت",
+    "description": "Label of the back button in a lab NavigationStack's bar when the screen it returns to has no title of its own. Returns to the previous screen; keep it short, as on an iOS navigation bar."
+  },
+  "@astryx.rating.starLabel": {
+    "defaultMessage": "{value, number} از {max, plural, one {# ستاره} other {# ستاره}}",
+    "description": "Accessible name of a Rating star or fractional read-only rating. value is the rating and max is the total number of stars; max picks the plural form of star."
+  },
+  "@astryx.rating.readOnlyLabel": {
+    "defaultMessage": "{label}: {rating}",
+    "description": "Complete accessible name of a read-only Rating. label is the caller-supplied group name and rating is the localized rating text, or the caller override. Translators may reorder both parts."
+  },
+  "@astryx.searchField.cancel": {
+    "defaultMessage": "لغو",
+    "description": "Accessible name of a lab SearchField's close button, which ends the search: it clears the query, ends editing and deactivates the field."
+  }
+}
