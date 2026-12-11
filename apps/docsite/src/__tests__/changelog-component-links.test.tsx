@@ -45,14 +45,20 @@ const NAMES = [
   'Typeahead',
 ];
 
-/** One changelog page over the given release notes, rendered to markup. */
-function renderPage(notes: string[]): {html: string; source: string} {
-  const content = ['# @astryxdesign/core', '', '# 0.7.1', '', ...notes].join(
-    '\n',
-  );
+/**
+ * One changelog page over the given release notes, rendered to markup. The
+ * notes follow a `# 0.7.1` heading, below the cutoff, unless they start with
+ * their own release heading.
+ */
+function renderPage(
+  notes: string[],
+  cutoff: string | null = '0.7.23',
+): {html: string; source: string} {
+  const lead = /^# /.test(notes[0] ?? '') ? [] : ['# 0.7.1', ''];
+  const content = ['# @astryxdesign/core', '', ...lead, ...notes].join('\n');
   const page = changelogPage([{pkg: '@astryxdesign/core', content}], 'core', 1);
   const source = page?.markdown ?? '';
-  const plugin = createChangelogComponentLinks(NAMES);
+  const plugin = createChangelogComponentLinks(NAMES, cutoff);
   const html = renderToStaticMarkup(
     <Markdown headingLevelStart={2} plugins={plugin == null ? [] : [plugin]}>
       {source}
@@ -171,6 +177,177 @@ describe('changelog component links', () => {
       '/components/TextInput',
       '/components/Selector',
     ]);
+  });
+});
+
+/**
+ * The links of one release section: the page from that version's heading to
+ * the next release heading.
+ */
+function sectionHrefs(html: string, version: string): string[] {
+  const headings = Array.from(
+    html.matchAll(/<h2\b[^>]*>(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)<\/h2>/g),
+  );
+  const index = headings.findIndex(([, text]) => text === version);
+  if (index < 0) {
+    throw new Error(`No ${version} heading in the page`);
+  }
+  const start = headings[index].index;
+  const end = headings[index + 1]?.index ?? html.length;
+  return hrefs(html.slice(start, end));
+}
+
+describe('changelog component links by release cutoff', () => {
+  const MARKED_NOTES = [
+    '- Button and Tab change; `Selector` and `XDSTextInput` change too.',
+    '- `<Typeahead />` and `<Tokenizer>` keep focus; `<Button open>`, `button` and `Selector props` stay code.',
+    '- [`NumberInput` notes](https://example.com/notes) keep their link.',
+    '',
+    '#### `FileInput`',
+    '',
+    '| Component | Change |',
+    '| --- | --- |',
+    '| `MultiSelector` | faster |',
+    '',
+    '```tsx',
+    '<CodeBlock />',
+    '```',
+  ];
+  const MARKED_HREFS = [
+    '/components/Selector',
+    '/components/TextInput',
+    '/components/Typeahead',
+    '/components/Tokenizer',
+    'https://example.com/notes',
+    '/components/MultiSelector',
+  ];
+  const BARE_HREFS = [
+    '/components/Button',
+    '/components/Tab',
+    'https://example.com/notes',
+  ];
+
+  it('links only one-name code spans in a section above the cutoff', () => {
+    const {html} = renderPage(['# 0.7.24', '', ...MARKED_NOTES]);
+    expect(sectionHrefs(html, '0.7.24')).toEqual(MARKED_HREFS);
+  });
+
+  it('links bare names, and no code span, in sections at and below the cutoff', () => {
+    for (const version of ['0.7.23', '0.7.22', '0.1.0']) {
+      const {html} = renderPage([`# ${version}`, '', ...MARKED_NOTES]);
+      expect(sectionHrefs(html, version)).toEqual(BARE_HREFS);
+    }
+  });
+
+  it('applies each rule to its own section on a page that straddles the cutoff', () => {
+    const {html} = renderPage([
+      '# 0.7.24',
+      '',
+      ...MARKED_NOTES,
+      '',
+      '# 0.7.23',
+      '',
+      ...MARKED_NOTES,
+    ]);
+    expect(sectionHrefs(html, '0.7.24')).toEqual(MARKED_HREFS);
+    expect(sectionHrefs(html, '0.7.23')).toEqual(BARE_HREFS);
+  });
+
+  it('puts a prerelease below its release', () => {
+    const below = renderPage(['# 0.7.23-rc.1', '', ...MARKED_NOTES]);
+    expect(sectionHrefs(below.html, '0.7.23-rc.1')).toEqual(BARE_HREFS);
+    const above = renderPage(['# 0.7.24-rc.1', '', ...MARKED_NOTES]);
+    expect(sectionHrefs(above.html, '0.7.24-rc.1')).toEqual(MARKED_HREFS);
+  });
+
+  it('keeps a build-metadata heading inside the section above it', () => {
+    const {html} = renderPage([
+      '# 0.7.23',
+      '',
+      '- Button changes.',
+      '',
+      '# 0.7.24+build.1',
+      '',
+      ...MARKED_NOTES,
+    ]);
+    expect(sectionHrefs(html, '0.7.23')).toEqual([
+      '/components/Button',
+      ...BARE_HREFS,
+    ]);
+  });
+
+  it('starts a section only at a literal release heading line', () => {
+    // Each of these renders as an h1 whose text reads 0.7.23, but none is a
+    // `# 0.7.23` line, so the notes after it stay in the 0.7.24 section.
+    for (const heading of [
+      '# 0\\.7.23',
+      '# 0&#46;7&#46;23',
+      '   # 0.7.23',
+      '# 0.7.23 #',
+    ]) {
+      const {html} = renderPage([
+        '# 0.7.24',
+        '',
+        heading,
+        '',
+        '- Button and `Selector` change.',
+      ]);
+      expect(hrefs(html), heading).toEqual(['/components/Selector']);
+    }
+  });
+
+  it('links only marked names in content before the first release heading', () => {
+    const content = [
+      '# @astryxdesign/core',
+      '',
+      ...MARKED_NOTES,
+      '',
+      '# 0.7.23',
+      '',
+      '- Button changes.',
+    ].join('\n');
+    const page = changelogPage(
+      [{pkg: '@astryxdesign/core', content}],
+      'core',
+      1,
+    );
+    const plugin = createChangelogComponentLinks(NAMES, '0.7.23');
+    const html = renderToStaticMarkup(
+      <Markdown headingLevelStart={2} plugins={plugin == null ? [] : [plugin]}>
+        {page?.markdown ?? ''}
+      </Markdown>,
+    );
+    const preamble = html.slice(0, html.indexOf('>0.7.23</h2>'));
+    expect(hrefs(preamble)).toEqual(MARKED_HREFS);
+    expect(sectionHrefs(html, '0.7.23')).toEqual(['/components/Button']);
+  });
+
+  it('links only marked names in every section of a package with no cutoff', () => {
+    const {html} = renderPage(['# 0.1.0', '', ...MARKED_NOTES], null);
+    expect(sectionHrefs(html, '0.1.0')).toEqual(MARKED_HREFS);
+  });
+
+  it('renders a linked code span as code inside the link', () => {
+    const {html} = renderPage(['# 0.7.24', '', '- `Selector` changes.']);
+    expect(html).toMatch(
+      /<a\b[^>]*href="\/components\/Selector"[^>]*>\s*<code\b[^>]*>Selector<\/code>\s*<\/a>/,
+    );
+  });
+
+  it('keeps every code span as the author wrote it above the cutoff', () => {
+    const {html, source} = renderPage(['# 0.7.24', '', ...EXCERPT]);
+    expect(html).not.toContain('](/components/');
+    for (const code of parsedCode(source)) {
+      expect(renderedInlineCode(html)).toContain(code);
+    }
+    expect(sectionHrefs(html, '0.7.24')).toEqual(
+      expect.arrayContaining([
+        '/components/CodeBlock',
+        '/components/TextInput',
+        '/components/Tokenizer',
+      ]),
+    );
+    expect(sectionHrefs(html, '0.7.24')).not.toContain('/components/Markdown');
   });
 });
 
