@@ -75,12 +75,22 @@ function add(
   options: {
     modes?: Mode[];
     directions?: Direction[];
+    /** Runs the second direction in light mode only. */
+    isSecondDirectionLightOnly?: boolean;
     viewport?: {width: number; height: number};
     context?: BrowserContextOptions;
   } = {},
 ) {
+  const directions = options.directions ?? ['ltr'];
   for (const mode of options.modes ?? ['light', 'dark']) {
-    for (const direction of options.directions ?? ['ltr']) {
+    for (const direction of directions) {
+      if (
+        options.isSecondDirectionLightOnly === true &&
+        mode !== 'light' &&
+        direction !== directions[0]
+      ) {
+        continue;
+      }
       cases.push({
         key: `${key}-${mode}-${direction}`,
         story,
@@ -285,7 +295,9 @@ add(
     check(violations.length === 0, `axe: ${violations.join('; ')}`);
     return {steppers: observed, direction: dir, axe: violations};
   },
-  {directions: ['ltr', 'rtl']},
+  // Dark mode changes only what dark LTR checks, and direction changes only
+  // what light RTL checks.
+  {directions: ['ltr', 'rtl'], isSecondDirectionLightOnly: true},
 );
 
 // Forced colors in all four page and palette combinations: the completed
@@ -494,7 +506,8 @@ add(
     check(violations.length === 0, `axe: ${violations.join('; ')}`);
     return {...observed, axe: violations};
   },
-  {viewport: NARROW},
+  // Line count and page scroll do not depend on the color mode.
+  {modes: ['light'], viewport: NARROW},
 );
 
 // Status under auto: success, warning and error steps show distinct glyphs

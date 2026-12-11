@@ -2537,28 +2537,3 @@ describe('Step press feedback', () => {
     },
   );
 });
-
-// jsdom cannot paint forced colors, and its CSS parser drops a system color
-// on `stroke`. This asserts that the check path carries a forced-colors rule
-// of its own; the audit browser spec proves the rule paints the check in
-// Canvas on the forced disc.
-describe('Step check forced colors', () => {
-  it('gives the completed check its own forced-colors rule', () => {
-    render(
-      <Stepper activeStep={1}>
-        <Step step={0} label="Done" data-testid="done" />
-        <Step step={1} label="Current" />
-      </Stepper>,
-    );
-    const check = screen
-      .getByTestId('done')
-      .querySelector('.astryx-step-indicator path');
-    expect(check).not.toBeNull();
-    const css = getForcedColorsRules();
-    expect(
-      Array.from(check?.classList ?? []).some(name =>
-        new RegExp(`\\.${name}(?![\\w-])`).test(css),
-      ),
-    ).toBe(true);
-  });
-});
