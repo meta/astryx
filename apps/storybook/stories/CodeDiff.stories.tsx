@@ -118,7 +118,7 @@ const meta: Meta<typeof CodeDiff> = {
   parameters: {
     layout: 'padded',
   },
-  args: TOTAL,
+  args: {source: TOTAL},
   decorators: [
     Story => (
       <div style={{maxWidth: 1080, padding: 16}}>
@@ -160,7 +160,7 @@ export const NO_DISCOUNT = 0;
  */
 export const SplitIndependentScroll: Story = {
   args: {
-    ...LONG_LINES,
+    source: LONG_LINES,
     viewMode: 'split',
     changeIndicator: 'bars',
   },
@@ -231,7 +231,7 @@ export const Wrapped: Story = {
  */
 export const RightToLeft: Story = {
   args: {
-    ...LONG_LINES,
+    source: LONG_LINES,
     viewMode: 'split',
     renderLineAnnotation: (ref: CodeDiffLineRef) => {
       if (ref.side === 'old' && ref.lineNumber === 2) {
@@ -261,8 +261,8 @@ export const MultiFilePatch: Story = {
     <VStack gap={3}>
       {splitUnifiedDiff(CHANGE_SET).map(file => (
         <CodeDiff
-          key={file.newPath ?? file.oldPath}
-          patch={file.patch}
+          key={file.path ?? file.oldPath}
+          source={file}
           viewMode={viewMode}
           changeIndicator={changeIndicator}
           inlineHighlight={inlineHighlight}
@@ -272,27 +272,29 @@ export const MultiFilePatch: Story = {
   ),
 };
 
-/** Two versions of a text, passed as `before` and `after`. */
+/** Two versions of a text, passed as `source={{before, after}}`. */
 export const FromTwoTexts: Story = {
   args: {
-    path: 'config/flags.yaml',
-    before: [
-      'flags:',
-      '  checkout_v2: false',
-      '  dark_mode: true',
-      '  search_suggestions: false',
-      '  # owner: payments',
-      '  retries: 3',
-    ].join('\n'),
-    after: [
-      'flags:',
-      '  checkout_v2: true',
-      '  dark_mode: true',
-      '  search_suggestions: false',
-      '  # owner: payments',
-      '  retries: 5',
-      '  timeout_ms: 2000',
-    ].join('\n'),
+    source: {
+      path: 'config/flags.yaml',
+      before: [
+        'flags:',
+        '  checkout_v2: false',
+        '  dark_mode: true',
+        '  search_suggestions: false',
+        '  # owner: payments',
+        '  retries: 3',
+      ].join('\n'),
+      after: [
+        'flags:',
+        '  checkout_v2: true',
+        '  dark_mode: true',
+        '  search_suggestions: false',
+        '  # owner: payments',
+        '  retries: 5',
+        '  timeout_ms: 2000',
+      ].join('\n'),
+    },
   },
 };
 
@@ -302,23 +304,25 @@ export const FromTwoTexts: Story = {
  */
 export const LargeChange: Story = {
   args: {
-    path: 'src/generated/schema.ts',
-    before: [
-      '// Generated file. Do not edit.',
-      ...Array.from(
-        {length: 6000},
-        (_, i) => `export const field${i} = 'v1-${i}';`,
-      ),
-      'export default {};',
-    ].join('\n'),
-    after: [
-      '// Generated file. Do not edit.',
-      ...Array.from(
-        {length: 6000},
-        (_, i) => `export const field${i} = 'v2-${i}';`,
-      ),
-      'export default {};',
-    ].join('\n'),
+    source: {
+      path: 'src/generated/schema.ts',
+      before: [
+        '// Generated file. Do not edit.',
+        ...Array.from(
+          {length: 6000},
+          (_, i) => `export const field${i} = 'v1-${i}';`,
+        ),
+        'export default {};',
+      ].join('\n'),
+      after: [
+        '// Generated file. Do not edit.',
+        ...Array.from(
+          {length: 6000},
+          (_, i) => `export const field${i} = 'v2-${i}';`,
+        ),
+        'export default {};',
+      ].join('\n'),
+    },
   },
 };
 

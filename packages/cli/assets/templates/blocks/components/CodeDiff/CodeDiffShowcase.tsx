@@ -62,9 +62,7 @@ export default function CodeDiffShowcase() {
         />
       </HStack>
       <CodeDiff
-        before={BEFORE}
-        after={AFTER}
-        path={PATH}
+        source={{before: BEFORE, after: AFTER, path: PATH}}
         viewMode={viewMode}
         onLineNumberClick={ref => setSelected(ref)}
         renderLineAnnotation={ref =>

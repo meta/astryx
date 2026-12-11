@@ -563,9 +563,11 @@ export const samples = {
     ),
   core__CodeDiff: ({C, React}) =>
     React.createElement(C, {
-      before: 'const a = 1;\nconst b = 2;\n',
-      after: 'const a = 1;\nconst b = 3;\n',
-      path: 'a.ts',
+      source: {
+        before: 'const a = 1;\nconst b = 2;\n',
+        after: 'const a = 1;\nconst b = 3;\n',
+        path: 'a.ts',
+      },
     }),
   lab__ListInput: ({C, React, Core}) =>
     React.createElement(C, {

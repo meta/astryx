@@ -173,9 +173,7 @@ const BenchmarkFile = memo(function BenchmarkFile({
   const {path} = file;
   return (
     <CodeDiff
-      before={file.oldContents}
-      after={file.newContents}
-      path={path}
+      source={{before: file.oldContents, after: file.newContents, path}}
       viewMode={viewMode}
       language={language}
       collapsible={{

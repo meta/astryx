@@ -4,8 +4,8 @@
  * @file CodeDiff.tsx
  * @input React, StyleX, theme tokens, CodeBlock's tokenizer, languages and
  *   syntax-theme slots, useScrollableArea, useCollapsible, and Core parts
- * @output Exports CodeDiff, CodeDiffProps, CodeDiffLineRef, CodeDiffViewMode,
- *   CodeDiffChangeIndicator, CodeDiffInlineHighlight
+ * @output Exports CodeDiff, CodeDiffProps, CodeDiffSource, CodeDiffLineRef,
+ *   CodeDiffViewMode, CodeDiffChangeIndicator, CodeDiffInlineHighlight
  * @position Core component; read-only file diff for code review surfaces.
  *
  * SYNC: When modified, update these files to stay in sync:
@@ -121,50 +121,60 @@ export interface CodeDiffLineRef {
   text: string;
 }
 
-/** Two versions of one file, diffed by CodeDiff. */
-interface CodeDiffTextsInput {
-  /**
-   * The original text; `null` when the file was added. Pass with `after`.
-   */
-  before: string | null;
-  /** The changed text; `null` when the file was deleted. Pass with `before`. */
-  after: string | null;
-  /**
-   * Unchanged lines kept around each change. Changes closer together than
-   * twice this share one hunk.
-   * @default 3
-   */
-  contextLines?: number;
-  patch?: never;
-}
+/**
+ * What CodeDiff shows: two versions of one file, which it diffs, or one
+ * file's unified diff, which it reads as written. An entry that
+ * `splitUnifiedDiff` returns is a patch source as it stands.
+ */
+export type CodeDiffSource =
+  | {
+      /** The original text; `null` when the file was added. */
+      before: string | null;
+      /** The changed text; `null` when the file was deleted. */
+      after: string | null;
+      /** Path of the file, shown in the header and used to infer the language. */
+      path?: string;
+      /** Path before the change. One that differs from `path` marks the file renamed. */
+      oldPath?: string;
+      /**
+       * Unchanged lines kept around each change. Changes closer together
+       * than twice this share one hunk.
+       * @default 3
+       */
+      contextLines?: number;
+      patch?: never;
+    }
+  | {
+      /**
+       * One file's unified diff, with or without its file header: the text
+       * `git diff` prints for one file, or a code-review service's patch.
+       * For a whole `git diff`, split it with `splitUnifiedDiff` and render
+       * one CodeDiff per file.
+       */
+      patch: string;
+      /** Path of the file; wins over the path in the patch header. */
+      path?: string;
+      /**
+       * Path before the change; wins over the patch header. One that
+       * differs from `path` marks the file renamed.
+       */
+      oldPath?: string;
+      before?: never;
+      after?: never;
+      contextLines?: never;
+    };
 
-/** One file's unified diff, read as written. */
-interface CodeDiffPatchInput {
-  /**
-   * One file's unified diff, with or without its file header: the text
-   * `git diff` prints for one file, or a code-review service's patch.
-   * CodeDiff reads its hunks as written. For a whole `git diff`, split it
-   * with `splitUnifiedDiff` and render one CodeDiff per file.
-   */
-  patch: string;
-  before?: never;
-  after?: never;
-  contextLines?: never;
-}
-
-interface CodeDiffBaseProps extends BaseProps<HTMLDivElement> {
+/** Props of CodeDiff: one `source` and the display options. */
+export interface CodeDiffProps extends BaseProps<HTMLDivElement> {
   /** Ref forwarded to the root element. */
   ref?: Ref<HTMLDivElement>;
   /**
-   * Path of the file, shown in the header and used to infer the language.
-   * With `patch`, it wins over the path in the patch header.
+   * The file to show: `{before, after}` (two versions, diffed) or
+   * `{patch}` (one file's unified diff, read as written), each with an
+   * optional `path` and `oldPath`. CodeDiff diffs again only when a field's
+   * value changes, so a new object with the same values costs nothing.
    */
-  path?: string;
-  /**
-   * Path before the change. One that differs from `path` marks the file
-   * renamed. With `patch`, it wins over the patch header.
-   */
-  oldPath?: string;
+  source: CodeDiffSource;
   /**
    * `unified` shows one column with removed lines above their replacements;
    * `split` shows the old file on the left and the new file on the right,
@@ -271,13 +281,6 @@ interface CodeDiffBaseProps extends BaseProps<HTMLDivElement> {
   syntaxTheme?: SyntaxThemeDefinition;
 }
 
-/**
- * Props of CodeDiff: the shared options and exactly one input, two texts
- * (`before` and `after`) or one file's `patch`.
- */
-export type CodeDiffProps = CodeDiffBaseProps &
-  (CodeDiffTextsInput | CodeDiffPatchInput);
-
 // ---------------------------------------------------------------------------
 // Input
 // ---------------------------------------------------------------------------
@@ -327,7 +330,12 @@ function readInput({
     isBinary: false,
     hunks: [],
   };
-  if (path == null && oldPath == null) {
+  // Paths that only repeat the header, as on a `splitUnifiedDiff` entry,
+  // change nothing.
+  if (
+    (path == null || path === read.newPath) &&
+    (oldPath == null || oldPath === read.oldPath)
+  ) {
     return read;
   }
   const newPath = read.status === 'deleted' ? null : (path ?? read.newPath);
@@ -1350,18 +1358,13 @@ function widestLine(lines: Iterable<string>): string {
  *
  * @example
  * ```
- * <CodeDiff before={before} after={after} path="src/app.ts" viewMode="split" />
- * <CodeDiff patch={patch} />
+ * <CodeDiff source={{before, after, path: 'src/app.ts'}} viewMode="split" />
+ * <CodeDiff source={{patch}} />
  * ```
  */
 export function CodeDiff({
   ref,
-  before,
-  after,
-  patch,
-  path: pathProp,
-  oldPath: oldPathProp,
-  contextLines,
+  source,
   viewMode = 'unified',
   language: languageProp,
   codeLanguages,
@@ -1390,17 +1393,28 @@ export function CodeDiff({
     ensureHighlightStyles();
   }, []);
 
+  // Keyed on the source's field values, not the object: a caller that
+  // builds a new source object on every render with the same values does
+  // not diff again.
+  const {
+    before,
+    after,
+    patch,
+    path: sourcePath,
+    oldPath: sourceOldPath,
+    contextLines,
+  } = source;
   const file = useMemo(
     () =>
       readInput({
         before,
         after,
         patch,
-        path: pathProp,
-        oldPath: oldPathProp,
+        path: sourcePath,
+        oldPath: sourceOldPath,
         contextLines,
       }),
-    [before, after, patch, pathProp, oldPathProp, contextLines],
+    [before, after, patch, sourcePath, sourceOldPath, contextLines],
   );
   const path = file.newPath ?? file.oldPath;
   const language = languageProp ?? inferLanguage(path, codeLanguages);

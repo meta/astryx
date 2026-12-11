@@ -175,7 +175,7 @@ const THEMES: ReadonlyArray<[string, SyntaxThemeDefinition | undefined]> = [
 describe('CodeDiff syntax themes', () => {
   it.each(THEMES)('paints every hunk-area colour from %s', (_, theme) => {
     const {container} = render(
-      <CodeDiff patch={patchOf(FILE)} syntaxTheme={theme} />,
+      <CodeDiff source={{patch: patchOf(FILE)}} syntaxTheme={theme} />,
     );
     const added = codeCell('Added');
     const removed = codeCell('Removed');
@@ -237,7 +237,7 @@ describe('CodeDiff syntax themes', () => {
 
   it('repaints the same rows when the syntaxTheme prop changes', () => {
     const {rerender} = render(
-      <CodeDiff patch={patchOf(FILE)} syntaxTheme={dracula} />,
+      <CodeDiff source={{patch: patchOf(FILE)}} syntaxTheme={dracula} />,
     );
     const added = codeCell('Added');
     const keyword = added.querySelector('.astryx-token-keyword') as Element;
@@ -245,7 +245,9 @@ describe('CodeDiff syntax themes', () => {
       slotValue(dracula, '--color-syntax-keyword'),
     );
 
-    rerender(<CodeDiff patch={patchOf(FILE)} syntaxTheme={githubLight} />);
+    rerender(
+      <CodeDiff source={{patch: patchOf(FILE)}} syntaxTheme={githubLight} />,
+    );
     expect(codeCell('Added')).toBe(added);
     expect(added.querySelector('.astryx-token-keyword')).toBe(keyword);
     expect(paint(keyword, 'color')).toBe(
@@ -257,13 +259,15 @@ describe('CodeDiff syntax themes', () => {
   });
 
   it('repaints remounted rows when a syntaxTheme is added where none was set', () => {
-    const {rerender} = render(<CodeDiff patch={patchOf(FILE)} />);
+    const {rerender} = render(<CodeDiff source={{patch: patchOf(FILE)}} />);
     const added = codeCell('Added');
     expect(paint(added, 'background-image')).toBe(
       tint(undefined, '--color-syntax-added'),
     );
 
-    rerender(<CodeDiff patch={patchOf(FILE)} syntaxTheme={dracula} />);
+    rerender(
+      <CodeDiff source={{patch: patchOf(FILE)}} syntaxTheme={dracula} />,
+    );
     // The theme wrapper is new, so the rows are new nodes.
     const remounted = codeCell('Added');
     expect(remounted).not.toBe(added);
@@ -279,7 +283,7 @@ describe('CodeDiff syntax themes', () => {
   it('repaints the same rows when an enclosing SyntaxTheme switches', () => {
     const {rerender} = render(
       <SyntaxTheme theme={dracula}>
-        <CodeDiff patch={patchOf(FILE)} />
+        <CodeDiff source={{patch: patchOf(FILE)}} />
       </SyntaxTheme>,
     );
     const added = codeCell('Added');
@@ -287,7 +291,7 @@ describe('CodeDiff syntax themes', () => {
 
     rerender(
       <SyntaxTheme theme={githubLight}>
-        <CodeDiff patch={patchOf(FILE)} />
+        <CodeDiff source={{patch: patchOf(FILE)}} />
       </SyntaxTheme>,
     );
     expect(codeCell('Added')).toBe(added);

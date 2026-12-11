@@ -137,7 +137,7 @@ function changedText(container: HTMLElement, kind: 'added' | 'removed') {
 describe('CodeDiff', () => {
   describe('replaced blocks', () => {
     it('folds the changed lines behind a labeled control', () => {
-      const {container} = render(<CodeDiff {...INPUT} />);
+      const {container} = render(<CodeDiff source={INPUT} />);
       expect(screen.getByText('Large change: 6 lines')).toBeTruthy();
       const button = screen.getByRole('button', {name: 'Show full diff'});
       expect(button.getAttribute('aria-expanded')).toBe('false');
@@ -152,7 +152,7 @@ describe('CodeDiff', () => {
 
     it('shows and hides the full diff from the keyboard', async () => {
       const user = userEvent.setup();
-      const {container} = render(<CodeDiff {...INPUT} />);
+      const {container} = render(<CodeDiff source={INPUT} />);
       const button = screen.getByRole('button', {name: 'Show full diff'});
       button.focus();
       await user.keyboard('{Enter}');
@@ -172,7 +172,7 @@ describe('CodeDiff', () => {
 
     it('gives the expanded block no inline highlight', async () => {
       const user = userEvent.setup();
-      const {container} = render(<CodeDiff {...INPUT} />);
+      const {container} = render(<CodeDiff source={INPUT} />);
       await user.click(screen.getByRole('button', {name: 'Show full diff'}));
       expect(changedText(container, 'removed')).toEqual([]);
       expect(changedText(container, 'added')).toEqual([]);
@@ -180,7 +180,7 @@ describe('CodeDiff', () => {
 
     it('puts one control in split view and labels the fold on both sides', async () => {
       const user = userEvent.setup();
-      const {container} = render(<CodeDiff {...INPUT} viewMode="split" />);
+      const {container} = render(<CodeDiff source={INPUT} viewMode="split" />);
       expect(
         screen.getAllByRole('button', {name: 'Show full diff'}),
       ).toHaveLength(1);
@@ -197,9 +197,9 @@ describe('CodeDiff', () => {
 
     it('folds the block again for a new file', async () => {
       const user = userEvent.setup();
-      const {rerender} = render(<CodeDiff {...INPUT} />);
+      const {rerender} = render(<CodeDiff source={INPUT} />);
       await user.click(screen.getByRole('button', {name: 'Show full diff'}));
-      rerender(<CodeDiff {...INPUT} after="another text" />);
+      rerender(<CodeDiff source={{...INPUT, after: 'another text'}} />);
       expect(screen.getByRole('button', {name: 'Show full diff'})).toBeTruthy();
     });
 
@@ -207,7 +207,7 @@ describe('CodeDiff', () => {
       const user = userEvent.setup();
       const {container} = render(
         <CodeDiff
-          {...INPUT}
+          source={INPUT}
           renderLineAnnotation={ref =>
             ref.side === 'old' && ref.lineNumber === 3 ? (
               <span>Why was this removed?</span>
@@ -226,7 +226,7 @@ describe('CodeDiff', () => {
     it('keeps a block folded when its annotations render nothing', () => {
       render(
         <CodeDiff
-          {...INPUT}
+          source={INPUT}
           renderLineAnnotation={ref => (ref.side === 'old' ? '' : false)}
         />,
       );
@@ -242,7 +242,7 @@ describe('CodeDiff', () => {
     const seen: string[] = [];
     render(
       <CodeDiff
-        {...INPUT}
+        source={INPUT}
         renderLineAnnotation={ref => {
           seen.push(`${ref.side}${ref.lineNumber}`);
           return ref.side === 'old' && ref.lineNumber === 3 ? (

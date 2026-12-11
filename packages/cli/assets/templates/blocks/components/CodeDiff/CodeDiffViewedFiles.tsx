@@ -54,9 +54,7 @@ function ReviewFile({file}: {file: ChangedFile}) {
   const [isOpen, setIsOpen] = useState(true);
   return (
     <CodeDiff
-      before={file.before}
-      after={file.after}
-      path={file.path}
+      source={file}
       collapsible={{isOpen, onOpenChange: setIsOpen}}
       endContent={
         <CheckboxInput

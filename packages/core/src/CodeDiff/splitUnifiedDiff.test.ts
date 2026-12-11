@@ -43,20 +43,46 @@ index e69de29..0000000
 `;
 
 describe('splitUnifiedDiff', () => {
-  it('returns one file per git header, in order, with its paths', () => {
+  it('returns one file per git header, in order, with its paths, kind of change, and line counts', () => {
     expect(
-      splitUnifiedDiff(GIT_DIFF).map(({oldPath, newPath}) => [
-        oldPath,
-        newPath,
-      ]),
+      splitUnifiedDiff(GIT_DIFF).map(({patch: _patch, ...details}) => details),
     ).toEqual([
-      ['src/math.ts', 'src/math.ts'],
-      [null, 'README.md'],
-      ['old/name.ts', 'new/name.ts'],
-      ['src/a.ts', 'src/copy.ts'],
-      ['logo.png', 'logo.png'],
-      ['gone.txt', null],
+      {
+        path: 'src/math.ts',
+        oldPath: 'src/math.ts',
+        change: 'modified',
+        added: 1,
+        removed: 1,
+      },
+      {path: 'README.md', change: 'added', added: 2, removed: 0},
+      {
+        path: 'new/name.ts',
+        oldPath: 'old/name.ts',
+        change: 'renamed',
+        added: 0,
+        removed: 0,
+      },
+      // A copy keeps its source, so it reads as an edit of a new path.
+      {
+        path: 'src/copy.ts',
+        oldPath: 'src/a.ts',
+        change: 'modified',
+        added: 0,
+        removed: 0,
+      },
+      {
+        path: 'logo.png',
+        oldPath: 'logo.png',
+        change: 'binary',
+        added: 0,
+        removed: 0,
+      },
+      {oldPath: 'gone.txt', change: 'deleted', added: 0, removed: 1},
     ]);
+    // An absent path is absent, not undefined.
+    const [, added, , , , deleted] = splitUnifiedDiff(GIT_DIFF);
+    expect('oldPath' in added).toBe(false);
+    expect('path' in deleted).toBe(false);
   });
 
   it('gives each file its own text, header included, that reads back to that file alone', () => {
@@ -113,6 +139,16 @@ diff -ruN a/two.txt b/two.txt
 -x
 +y
 `;
+    expect(
+      splitUnifiedDiff(text).map(({change, added, removed}) => [
+        change,
+        added,
+        removed,
+      ]),
+    ).toEqual([
+      ['modified', 1, 1],
+      ['modified', 1, 1],
+    ]);
     expect(splitUnifiedDiff(text).map(file => file.patch)).toEqual([
       `diff -ruN a/one.txt b/one.txt
 --- a/one.txt\t2026-01-01 10:00:00.000000000 +0000
@@ -149,9 +185,14 @@ index 3b18e51..a9c2f7d 100644
 -a
 +b
 `;
+    const files = splitUnifiedDiff(`${binary}\n${text}`);
+    expect(files.map(file => file.patch)).toEqual([binary, text]);
     expect(
-      splitUnifiedDiff(`${binary}\n${text}`).map(file => file.patch),
-    ).toEqual([binary, text]);
+      files.map(({change, added, removed}) => [change, added, removed]),
+    ).toEqual([
+      ['binary', 0, 0],
+      ['modified', 1, 1],
+    ]);
   });
 
   it('leaves a git format-patch signature and the next mail out of the last file', () => {
@@ -166,15 +207,25 @@ old mode 100644
 new mode 100755
 `;
     const mailbox = `${binary}\n-- \n2.43.0\n\nFrom ${'a'.repeat(40)} Mon Sep 17 00:00:00 2001\nSubject: [PATCH 2/2] Make it run\n\n---\n run.sh | 0\n\n${modeOnly}-- \n2.43.0\n`;
-    expect(splitUnifiedDiff(mailbox).map(file => file.patch)).toEqual([
-      binary,
-      modeOnly,
+    const files = splitUnifiedDiff(mailbox);
+    expect(files.map(file => file.patch)).toEqual([binary, modeOnly]);
+    // A mode-only change has no hunks and no binary data: an edit of 0 lines.
+    expect(
+      files.map(({change, added, removed}) => [change, added, removed]),
+    ).toEqual([
+      ['binary', 0, 0],
+      ['modified', 0, 0],
     ]);
   });
 
   it('returns a bare hunk as one file with no paths', () => {
     expect(splitUnifiedDiff('@@ -1 +1 @@\n-a\n+b\n')).toEqual([
-      {oldPath: null, newPath: null, patch: '@@ -1 +1 @@\n-a\n+b\n'},
+      {
+        patch: '@@ -1 +1 @@\n-a\n+b\n',
+        change: 'modified',
+        added: 1,
+        removed: 1,
+      },
     ]);
   });
 
@@ -182,7 +233,7 @@ new mode 100755
     const text = GIT_DIFF.split('\n').join('\r\n');
     const files = splitUnifiedDiff(text);
     expect(files).toHaveLength(6);
-    expect(files[0].newPath).toBe('src/math.ts');
+    expect(files[0].path).toBe('src/math.ts');
     expect(readUnifiedDiff(files[0].patch)[0].file.hunks[0].lines).toHaveLength(
       4,
     );
