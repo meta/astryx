@@ -79,6 +79,12 @@ export const docs = {
       type: 'React.Ref<HTMLDivElement>',
       description: 'Ref forwarded to the panel element.',
     },
+    {
+      name: 'hideBelow',
+      type: "'sm' | 'md' | 'lg' | 'xl'",
+      description:
+        'Hides the panel below the given viewport-width breakpoint via a CSS media query (sm = 640px, md = 768px, lg = 1024px, xl = 1280px). SSR-safe: the panel stays mounted, so no useMediaQuery or hydration flash.',
+    },
   ],
 };
 
@@ -140,6 +146,12 @@ export const docsZh = {
       type: 'React.Ref<HTMLDivElement>',
       description: '转发到面板元素的 ref。',
     },
+    {
+      name: 'hideBelow',
+      type: "'sm' | 'md' | 'lg' | 'xl'",
+      description:
+        '在给定视口宽度断点以下通过 CSS 媒体查询隐藏面板（sm = 640px、md = 768px、lg = 1024px、xl = 1280px）。SSR 安全：面板保持挂载，无需 useMediaQuery，也没有水合闪烁。',
+    },
   ],
 };
 
@@ -163,5 +175,7 @@ export const docsDense = {
     resizable:
       'useResizable() output or its props. Hook drives panel width; place ResizeHandle adjacent. Hook values slide; hand-built ones do not. Focus inside moves to the handle on collapse; inert while collapsed.',
     ref: 'Ref forwarded to the panel element.',
+    hideBelow:
+      'Hide panel below viewport breakpoint via CSS media query. sm=640px, md=768px, lg=1024px, xl=1280px. SSR-safe, panel stays mounted; replaces useMediaQuery + conditional render.',
   },
 };
