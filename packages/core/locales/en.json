@@ -503,6 +503,14 @@
     "defaultMessage": "No data",
     "description": "Text shown in a Chart's tooltip and read in its screen-reader data table in place of a value that is missing from the data. Short phrase meaning no value was recorded for this point; not a zero."
   },
+  "@astryx.chart.sparklineValueLabel": {
+    "defaultMessage": "Value",
+    "description": "Series name for a Sparkline trend, announced in the accessible name and data table."
+  },
+  "@astryx.chart.sparklinePositionLabel": {
+    "defaultMessage": "Position",
+    "description": "Name of the point position dimension in a Sparkline accessible name and data table."
+  },
   "@astryx.chartLegend.label": {
     "defaultMessage": "Chart legend",
     "description": "Screen-reader-only accessible name for the list of series labels and swatches rendered by ChartLegend."
