@@ -299,6 +299,17 @@ app to turn on.
   including the phone's real refresh timing, is required before the keyboard
   module ships in a release (DEC-3).
 
+- **FR10 — The keyboard behavior loads at the first touch.** On a touch
+  device, Core's keyboard behavior (the reveal, ride and follow of FR4, FR8
+  and FR9) loads at the page's first `pointerdown` from a coarse pointer, or at
+  a text-entry control's first focus if that comes first. A page on a device
+  with no on-screen keyboard (FR6) never loads it. A field's first load keeps
+  only its focus listener, its registration with the keyboard target and the
+  loader call. A focus that comes before the code keeps its intent, and the
+  reveal runs when the code arrives (`architecture:component-import-boundaries`
+  INV1, INV4). If the load fails, the field keeps its value and focus and is
+  not moved, and the next focus loads again.
+
 ## Current-state impact
 
 - BottomSheet's keyboard hook lives in Core's keyboard module,
