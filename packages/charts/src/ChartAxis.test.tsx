@@ -290,10 +290,110 @@ describe('ChartAxis top and right positions', () => {
     const right = screen.getByRole('group', {name: 'right axis'});
     expect(right).toHaveAttribute('transform', 'translate(528,0)');
     expect(within(right).getByText('0')).toHaveAttribute('x', '10');
-    expect(within(right).getByText('0')).toHaveAttribute(
-      'text-anchor',
-      'start',
+    expect(sideOfTick(within(right).getByText('0'))).toBe('right');
+  });
+});
+
+/**
+ * Which side of its tick a label's text lies on, as a browser draws it. The
+ * text-anchor is the CSS value when a style sets one, else the attribute, else
+ * the initial `start`. `start` and `end` resolve against the label's own CSS
+ * direction when a style sets one, else against the nearest `dir`.
+ */
+function sideOfTick(label: Element): 'left' | 'right' | 'center' {
+  const style = getComputedStyle(label);
+  const anchor =
+    style.getPropertyValue('text-anchor') ||
+    label.getAttribute('text-anchor') ||
+    'start';
+  if (anchor === 'middle') {
+    return 'center';
+  }
+  const direction =
+    style.getPropertyValue('direction') ||
+    label.closest('[dir]')?.getAttribute('dir');
+  const rtl = direction === 'rtl';
+  return (anchor === 'end') !== rtl ? 'left' : 'right';
+}
+
+describe('ChartAxis label side in both directions', () => {
+  function renderAxes(dir: 'ltr' | 'rtl', inner?: 'ltr') {
+    const chart = (
+      <Chart
+        data={DATA}
+        xKey="month"
+        series={[bar('sales')]}
+        axes={
+          <>
+            <ChartAxis position="left" />
+            <ChartAxis position="right" />
+            <ChartAxis position="top" />
+            <ChartAxis position="bottom" />
+          </>
+        }
+      />
     );
+    render(
+      <div dir={dir}>{inner ? <div dir={inner}>{chart}</div> : chart}</div>,
+    );
+    reportWidth(600);
+  }
+  const labels = (name: string) =>
+    Array.from(
+      screen.getByRole('group', {name}).querySelectorAll('text'),
+      sideOfTick,
+    );
+
+  it.each(['ltr', 'rtl'] as const)(
+    'keeps y labels outside their plot edge in %s',
+    dir => {
+      renderAxes(dir);
+      expect(labels('left axis')).toEqual([
+        'left',
+        'left',
+        'left',
+        'left',
+        'left',
+        'left',
+      ]);
+      expect(labels('right axis')).toEqual([
+        'right',
+        'right',
+        'right',
+        'right',
+        'right',
+        'right',
+      ]);
+    },
+  );
+
+  it('follows a nearer ltr region inside an rtl page', () => {
+    renderAxes('rtl', 'ltr');
+    expect(new Set(labels('left axis'))).toEqual(new Set(['left']));
+    expect(new Set(labels('right axis'))).toEqual(new Set(['right']));
+  });
+
+  it.each(['ltr', 'rtl'] as const)(
+    'centers x labels on their tick in %s',
+    dir => {
+      renderAxes(dir);
+      expect(new Set(labels('top axis'))).toEqual(new Set(['center']));
+      expect(new Set(labels('bottom axis'))).toEqual(new Set(['center']));
+    },
+  );
+
+  it('keeps the inherited direction on the label text', () => {
+    renderAxes('rtl');
+    for (const name of ['left axis', 'right axis']) {
+      for (const label of screen
+        .getByRole('group', {name})
+        .querySelectorAll('text')) {
+        expect(label).not.toHaveAttribute('direction');
+        expect(getComputedStyle(label).getPropertyValue('direction')).not.toBe(
+          'ltr',
+        );
+      }
+    }
   });
 });
 

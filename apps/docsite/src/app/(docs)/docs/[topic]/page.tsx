@@ -13,21 +13,17 @@
 import type {Metadata} from 'next';
 import {notFound} from 'next/navigation';
 import {docTopics} from '../../../../generated/docsRegistry';
-import {
-  packages,
-  type PackageMeta,
-} from '../../../../generated/packageRegistry';
+import {packages} from '../../../../generated/packageRegistry';
 import {components} from '../../../../generated/componentRegistry';
 import {ReferenceDocView} from '../../../../components/docs/ReferenceDocView';
 import {TokensDocView} from '../../../../components/docs/TokensDocView';
 import {PackageStubPage} from '../../../../components/docs/PackageStubPage';
-import {type InstallStep} from '../../../../components/docs/PackageActions';
+import {getInstallSteps} from '../../../../components/docs/packageInstallSteps';
 import {linkifyDocSections} from '../../../../components/docs/docsLinkify';
 import {packageText} from '../../../../lib/packageText';
 import {pageMetadata} from '../../../../lib/pageMetadata';
 
-// Every documented component and hook name, for the prose auto-linker. Same
-// list the changelog passes to linkifyComponents.
+// Every documented component and hook name, for the prose auto-linker.
 const componentNames = Object.values(components)
   .flat()
   .map(c => c.name);
@@ -48,24 +44,6 @@ function slugToPackageName(slug: string): string {
 
 function isThemePackage(name: string): boolean {
   return name.includes('theme-');
-}
-
-function getInstallSteps(pkg: PackageMeta): InstallStep[] {
-  const installTarget = pkg.canaryOnly ? `${pkg.name}@canary` : pkg.name;
-  if (pkg.name.endsWith('/cli')) {
-    return [
-      {label: 'Install the CLI', code: `npm install -D ${installTarget}`},
-      {label: 'Run a command', code: `npx @astryxdesign/cli component --list`},
-    ];
-  }
-  return [
-    {label: 'Install the package', code: `npm install ${installTarget}`},
-    {
-      label: 'Import a component',
-      code: `import {...} from '${pkg.name}/ComponentName';`,
-      language: 'typescript',
-    },
-  ];
 }
 
 /** Sections to remove from the @astryxdesign/core README on the package page. */

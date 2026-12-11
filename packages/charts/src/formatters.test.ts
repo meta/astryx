@@ -246,3 +246,27 @@ describe('currency() locale precedence', () => {
     expect(compactIntl('de-DE', 1234.5)).not.toBe(compactIntl('en-US', 1234.5));
   });
 });
+
+describe('negative values', () => {
+  it('puts the sign before the currency symbol', () => {
+    expect(currency('$', 'en-US')(-6200)).toBe(
+      `-$${compactIntl('en-US', 6200)}`,
+    );
+    expect(currency('$')(-6200, 'en-US')).toBe(
+      `-$${compactIntl('en-US', 6200)}`,
+    );
+    expect(currency('$', 'en-US')(-950)).toBe(
+      `-$${new Intl.NumberFormat('en-US').format(950)}`,
+    );
+    expect(currency('€', 'de-DE')(-1234.5)).toBe(
+      `-€${compactIntl('de-DE', 1234.5)}`,
+    );
+  });
+
+  it('formats negative compact numbers with the locale', () => {
+    expect(compactNumber(-6200, 'en-US')).toBe(compactIntl('en-US', -6200));
+    expect(compactNumber(-1_500_000, 'de-DE')).toBe(
+      compactIntl('de-DE', -1_500_000),
+    );
+  });
+});

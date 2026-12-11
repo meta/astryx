@@ -44,7 +44,7 @@ export const docs = {
     {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
-      description: 'Size variant.',
+      description: 'Size variant. Without it, takes the surrounding size (from a SizeProvider, ButtonGroup, Toolbar, or InputGroup), else md.',
       default: "'md'",
     },
     {
@@ -158,7 +158,8 @@ export const docs = {
     {
       name: 'step',
       type: 'number | null',
-      description: 'Step increment for the input.',
+      description:
+        'Step size. ArrowUp and ArrowDown, the wheel and the steppers move one point along a grid of multiples of step that starts at min (at 0 when min is not set, or when the field is integer-only and min is not an integer), so 5 with step 2 goes to 6, and the result stays within min and max. A step that is not a finite positive number, or a fractional step on an integer-only field, counts as 1. From an empty field, up goes to min and down to max, or to 0 when that bound is not set; an integer-only field rounds up from min and down from max, and a step that would leave a fraction there does nothing.',
       default: '1',
     },
     {
@@ -391,7 +392,7 @@ export const docsZh = {
     {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
-      description: '尺寸变体。',
+      description: '尺寸变体。未设置时使用外层尺寸（来自 SizeProvider、ButtonGroup、Toolbar 或 InputGroup），否则为 md。',
       default: "'md'",
     },
     {
@@ -492,7 +493,8 @@ export const docsZh = {
     {
       name: 'step',
       type: 'number | null',
-      description: '输入框的步进增量。',
+      description:
+        '步长。ArrowUp 和 ArrowDown、滚轮和步进按钮沿 step 的倍数网格移动一格，网格从 min 起算（未设置 min，或输入框只接受整数而 min 不是整数时，从 0 起算），因此 step 为 2 时 5 会变为 6，结果始终保持在 min 和 max 之间。不是有限正数的 step，以及只接受整数的输入框上的小数 step，都按 1 计算。输入框为空时，向上变为 min，向下变为 max，未设置该边界时变为 0；只接受整数的输入框从 min 向上取整、从 max 向下取整，会得到小数的步进不起作用。',
       default: '1',
     },
     {
@@ -595,6 +597,8 @@ export const docsZh = {
       type: 'CSSProperties',
       description: '可视控件框的内联样式。',
     },
+    {name: 'onKeyDown', type: '(e: KeyboardEvent<HTMLInputElement>) => void', description: '输入框 keydown 事件的回调。'},
+    {name: 'width', type: 'SizeValue', description: '字段宽度（数字为像素，字符串原样使用，如 "100%"）。设置整个字段（标签、控件和状态）的宽度，使三者保持对齐。'},
   ],
   theming: {
     targets: [
@@ -772,7 +776,7 @@ export const docsDense = {
     value: 'Current input value.',
     onChange:
       'Callback when a valid text edit commits on blur/Enter, or a step/clear control changes the value.',
-    size: 'Size variant.',
+    size: 'Size variant; else surrounding size (SizeProvider/ButtonGroup/Toolbar/InputGroup), else md.',
     isLabelHidden: 'Visually hide label (still accessible to screen readers).',
     description: 'Text between label + input.',
     isOptional: 'Field optional (mutually exclusive w/ isRequired).',
@@ -796,7 +800,7 @@ export const docsDense = {
       'How status message is placed: attached overlaps below input; detached floats below w/ spacing; tooltip hides the box and shows it on the status icon.',
     min: 'Minimum value allowed.',
     max: 'Maximum value allowed.',
-    step: 'Step increment.',
+    step: 'Step size: arrows, wheel and steppers move one point on the step grid from min (else 0; also 0 when integer-only with a fractional min): 5 with step 2 goes to 6; stays within min/max. Non-finite or non-positive step, or fractional when integer-only, = 1. Empty field: up to min, down to max, else 0; integer-only rounds up from min, down from max; an integer-only step that would leave a fraction does nothing.',
     formatValue:
       'Formats committed value at rest; plain number (locale decimal separator) is shown while editing.',
     isWheelEnabled:
@@ -814,5 +818,7 @@ export const docsDense = {
     onFocus: 'Callback on focus.',
     onBlur: 'Callback on blur.',
     onEnter: 'Callback on Enter key.',
+    onKeyDown: 'keydown callback on the input',
+    width: 'field width: number=px, string as-is (e.g. "100%"); sizes label+control+status together',
   },
 };

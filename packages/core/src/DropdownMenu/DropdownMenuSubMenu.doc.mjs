@@ -66,7 +66,7 @@ export const docs = {
       name: 'presentation',
       type: "'flyout' | 'drill-in' | 'adaptive'",
       description:
-        "How the sub-menu shows its rows. 'flyout' opens them beside the row; 'drill-in' replaces the menu's rows with them and a Back row, in the same box; 'adaptive' drills in when a finger opened the menu (a coarse pointer, decided when the menu opened) and flies out otherwise.",
+        "How the sub-menu shows its rows. 'flyout' opens them beside the row; 'drill-in' replaces the menu's rows with them and a Back row, in the same box; 'adaptive' drills in when a compact touch display (a narrow or short viewport with a coarse pointer) opened the menu, decided when the menu opened, and flies out otherwise. Drill-in needs a DropdownMenu or ContextMenu root.",
       default: "'adaptive'",
     },
     {
@@ -133,7 +133,7 @@ export const docsDense = {
       'minimum flyout width, capped to the viewport (default: content, min 160px)',
     onOpenChange: 'called when flyout opens/closes',
     presentation:
-      "'flyout' beside the row | 'drill-in' replaces the rows + Back row | 'adaptive' (default) drills in on a coarse pointer",
+      "'flyout' beside the row | 'drill-in' replaces the rows + Back row | 'adaptive' (default) drills in when a compact touch display (narrow or short viewport + coarse pointer) opened the menu; drill-in needs a DropdownMenu or ContextMenu root",
     delay: 'hover wait before the flyout opens, ms (default 150)',
     hideDelay: 'how long the flyout stays after the pointer leaves, ms (default 200)',
     header:

@@ -32,7 +32,7 @@ export function isShippedSource(file) {
  * Parse a unified diff into its changed paths and added lines. `addedLines`
  * keeps shipped source only; `everyAddedLine` keeps every added line of any
  * file, with its new line number; `addedByFile` keeps every added line of each path;
- * `changedCountByFile` counts the added and removed lines of each path.
+ * `churnByFile` counts the added and removed lines of each path.
  */
 /**
  * The path in a `--- a/…` or `+++ b/…` header. Git quotes a path with special
@@ -66,7 +66,7 @@ export function readDiff(diffText) {
   const addedLines = [];
   const everyAddedLine = [];
   const addedByFile = {};
-  const changedCountByFile = {};
+  const churnByFile = {};
   // True when a hunk comes before its file's path could be read.
   let unreadable = false;
   let file = null;
@@ -77,7 +77,7 @@ export function readDiff(diffText) {
     file = name;
     if (!files.includes(name)) files.push(name);
     addedByFile[name] ??= [];
-    changedCountByFile[name] ??= 0;
+    churnByFile[name] ??= {added: 0, removed: 0};
   };
   for (const line of diffText.split('\n')) {
     // Every `diff --git` line starts a file. Its path comes from the `+++`
@@ -115,13 +115,13 @@ export function readDiff(diffText) {
     if (line.startsWith('+')) {
       addedByFile[file].push(line.slice(1));
       everyAddedLine.push({file, line: newLine, text: line.slice(1)});
-      changedCountByFile[file] += 1;
+      churnByFile[file].added += 1;
       if (isShippedSource(file)) {
         addedLines.push({file, line: newLine, text: line.slice(1)});
       }
       newLine += 1;
     } else if (line.startsWith('-')) {
-      changedCountByFile[file] += 1;
+      churnByFile[file].removed += 1;
     } else if (line.startsWith(' ')) {
       newLine += 1;
     }
@@ -131,7 +131,7 @@ export function readDiff(diffText) {
     addedLines,
     everyAddedLine,
     addedByFile,
-    changedCountByFile,
+    churnByFile,
     unreadable,
   };
 }
