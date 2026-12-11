@@ -4,8 +4,9 @@
  * @file rowDivider.ts
  * @input Table cells and rows, their computed borders
  * @output Exports `collapsedBottom` (the border the table paints under a
- *   cell, by the collapsing rules) and `panelDividerFor` (the divider a
- *   detail panel takes from its row)
+ *   cell, by the collapsing rules), `panelDividerFor` (the divider a
+ *   detail panel takes from its row), and `createStyleReader` (one
+ *   computed-style read per element within a single divider sync)
  * @position Table internals, shared by the sticky-columns and row-expansion
  *   plugins: a divider drawn somewhere else than the table paints it (a
  *   pinned cell's, a detail panel's) reads here which border the table would
