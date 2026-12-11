@@ -452,7 +452,7 @@ those contracts, and one user-facing rule that no component owns: how a
   `useInteractionModalityTracking()` and also keeps its own Effect that tracks
   modality in a second document; MobileNav keeps its own page scroll lock Effect
   instead of `useScrollLock`; BottomSheet's gestures and mobile keyboard,
-  DateInput's month scroller, DropdownMenu's overflow check, Layer positioning,
+  DateInput's month scroller, DropdownMenu's overflow check,
   Popover, and Table's sticky columns each keep their own `ResizeObserver`
   beside `sharedResizeObserver`; and other Core sites keep their own
   `MutationObserver` beside `sharedMutationObserver`.)

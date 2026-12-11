@@ -43,6 +43,7 @@ verified_by:
     packages/core/src/Layer/presentationHold.test.tsx,
     packages/core/src/Layer/__tests__/layerExitCopy.interaction.browser.spec.ts,
     packages/core/src/Layer/layerEntranceSide.test.ts,
+    packages/core/src/Layer/alignItemWithAnchor.test.ts,
     packages/core/src/Popover/popoverSurfaceMotion.test.ts,
     packages/core/src/Layer/__tests__/LayerEntranceSide.interaction.browser.spec.ts,
     packages/core/src/Popover/__tests__/PopoverTouchMotion.interaction.browser.spec.ts,
@@ -87,9 +88,10 @@ deciding_specs: [spec:AST-038, spec:AST-059]
       "INV16",
       "INV17",
       "INV18",
-      "INV20"
+      "INV20",
+      "INV23"
     ],
-    "layout": ["INV3", "INV11", "INV12"]
+    "layout": ["INV3", "INV11", "INV12", "INV23"]
   }
 }
 ```
@@ -176,7 +178,8 @@ On the placement axis, the inset on the anchor side meets the anchor's far
 edge and the other inset meets the viewport edge. On the alignment axis, an
 aligned layer's inset meets its anchor's edge and a centered layer spans the
 viewport with `anchor-center`. Every anchored placement can flip across either
-axis; a flip mirrors the insets, margins and self alignment together.
+axis, except a post-adjusted one (Post-adjust, below), which takes no
+fallback; a flip mirrors the insets, margins and self alignment together.
 Clearance is applied to both edges of the placement axis so a flip retains the
 gap.
 
@@ -187,136 +190,111 @@ coordinates, and keep the SVG for shapes, edges, and labels.
 
 #### Viewport inset
 
-Anchor mode owns the viewport inset (`spec:AST-059`). Every anchor-mode layer
-keeps a gutter from each viewport edge equal to `max(--spacing-4,
-env(safe-area-inset-<edge>))` plus the inset the app declares for that edge as
-`inset` on `LayerProvider` (`blockStart`, `blockEnd`, `inlineStart`,
-`inlineEnd`; zero by default; app configuration, not a theme value). The
-provider publishes the declaration through its context; `useLayer` reads it
-and writes it inline on the layer element as the custom properties
-`--astryx-layer-inset-<logical-edge>` the gutter expressions read, and the
-toast viewport writes the same properties on itself from the provider's prop.
-Because the value travels by context and not by CSS inheritance, a corrective
-portal cannot lose it, and a layer with no provider — nothing written, every
-property reading `0px` — renders exactly as one under a default provider. A
-hand-written property is an unsupported escape hatch. The inline gutter reads
-the larger of the two physical safe-area insets so a flipped layer still clears
-a notch. `Layer/layerViewportInset.stylex.ts` holds the one definition. The
-gutter is a margin, so the margin box is what must fit a position option and
-what the browser's overflow shift keeps inside the viewport: a layer that would
-end inside the gutter or under a declared bar does not fit there and the next
-option is tried. On the placement axis the gutter rides the far edge beside
-the anchor clearance on the near edge; on the alignment axis it rides the far
-edge of an aligned layer — one on the anchor-facing edge would push the layer
-off its anchor — and both edges of a centered one. The aligned edge's inset is
-the larger of the gutter and the anchor's edge, so an anchor that runs past a
-viewport edge, such as one in a panel that scrolls sideways, never takes the
-layer past the gutter. The flip tactics swap the insets and margins together,
-so the clearance stays on the anchor side and the gutter on the far side, and
-the placement-axis gutter is one value for both edges —
-the larger of the two block gutters — so a bar declared on one block edge keeps
-a layer the same distance from the opposite edge.
+`spec:AST-059` owns every observable viewport-inset rule of an anchor-mode
+layer, except a Typeahead popup's later list (`spec:AST-092` FR6):
+the gutter (FR1), the caps (FR2, FR3), the fallback orders and the scroll-stop
+re-placement (FR4, DEC-7, DEC-8, DEC-11), the off-screen anchor (FR5), the
+app-declared inset (FR6), what consumers inherit (FR7), the settled first
+frame (FR8) and the software keyboard's cap (FR9, FR10). This section records
+only how the runtime implements them; where it and AST-059 differ, AST-059
+decides (`architecture:knowledge-contracts` INV2).
 
-The layer box is capped to the viewport minus both gutters on both axes, never
-to the span of viewport beside the anchor, and never exceeds that cap. An
-explicit size renders at its size up to the cap; a content-sized layer wraps to
-the room beside its anchor when its content can wrap and keeps its size up to
-the cap when it cannot. Content that cannot fit the cap overflows inside the
-layer box, where the composing component scrolls or clips it (Popover scrolls
-once it measures overflow); the box itself stays on screen. A consumer caps its
-painted surface with the same definition and clamps any minimum of its own
-(trigger matching, an explicit width or `menuWidth`) with the runtime's cap
-expression, because a CSS minimum otherwise wins over a maximum.
+- **Inset transport.** `LayerProvider` publishes its `inset` through context;
+  `useLayer` writes it inline on the layer element as
+  `--astryx-layer-inset-<logical-edge>`, and the toast viewport writes the same
+  properties on itself. Context, not CSS inheritance, carries it, so a
+  corrective portal cannot lose it; with no provider every property reads
+  `0px`. A hand-written property is an unsupported escape hatch.
+- **One definition.** `Layer/layerViewportInset.stylex.ts` holds the gutter and
+  cap expressions. The gutter is a margin, so the margin box is what must fit a
+  position option. Flip tactics swap insets, margins and self alignment
+  together.
+- **Fallback lists.** The slide options are named `@position-try` rules
+  (`Layer/layerSlideRules.ts`) in one static style sheet the runtime installs
+  in the layer's document head before first paint, never inside or beside the
+  layer. A layer that keeps its anchor clear carries the combined list from its
+  first frame; Chromium tries at most five options, so that list replaces the
+  standard one.
+- **Scroll-stop re-placement.** The runtime listens for `scrollend` (or 150 ms
+  with no `scroll` where it is missing) on the window's input stream and on
+  each shadow root along the anchor's flat-tree path, because `scroll` and
+  `scrollend` are not composed; a `scroll` only cancels a pending check or
+  arms the timer. The re-placement takes the layer out of rendering for one style read in the
+  same task; `Layer/preserveAnimations.ts` restores the
+  CSS animations and transitions that reset cancels. The watch starts in
+  `show()` and stops in every hide path (a hide, the browser's own close, and
+  a show that moves the layer to another trigger during that close) and in
+  the runtime's unmount cleanup, beside the outside watch; it has no Effect
+  of its own. It reads the layer element when it fires, so a layer element
+  swapped in while the layer is open needs no new watch.
+- **Event-driven reads.** The runtime reads a layer's box for the entrance
+  side, once after a show or an open remount, for the software keyboard's cap,
+  for a post-adjust (below) and for the exit copy. Nothing observes the layer
+  or its anchor to place it while it is open, except a post-adjusted layer's
+  own block size.
 
-The fallback order is the runtime's: preferred position; flip across the
-placement axis; flip across the alignment axis; both; then, while the anchor is
-in view, the slide: named `@position-try` options (`Layer/layerSlideRules.ts`)
-whose insets span the whole alignment axis, same side of the anchor first,
-opposite side second, each carrying the gutter on both alignment-axis edges and
-the clearance-and-gutter pair of the side it lands on, centred on the anchor
-with `anchor-center`, which shifts the box the least distance that brings the
-margin box inside the viewport. A centered layer already slides that way in
-its own position.
-The slide is its own option because a layer wider than the room on either
-side of its anchor overflows every flipped option on the alignment axis, and
-the browser would otherwise keep the base option and never move the layer to
-the side of the anchor with room on the placement axis. The rules are one
-static style sheet the runtime installs in the layer's document head before
-the layer's first paint — never inside the layer, where a role-bearing layer's
-text would name them to assistive technology, and never beside it, where they
-would change a parent's last child.
-Content taller than the placement axis can hold on either side is capped to the
-viewport minus both gutters and shifted into the viewport by the browser; its
-margin box stays inside the viewport, so it keeps its anchor clearance from the
-edge it meets. A layer that keeps its anchor clear (Tooltip) carries
-one combined list from its first frame, in place of the standard list
-(`spec:AST-059` DEC-7): the preferred block side at its own size, then the
-opposite block side at its own size, then beside the anchor on the inline end,
-then on the inline start, at the content's inline size, and only then the
-preferred block side and the other, each only while it is the roomier side and
-sized to the room there. Every option aligns `unsafe` toward the anchor on the
-placement axis, so a box that runs out of room overflows away from the anchor
-and no option lets it overlap the anchor. Content that fits on some side keeps
-its own size there, and no option is sized to whatever room is left: a browser
-keeps an open layer on the option it last used while that option still fits,
-so an anchor that moves takes the layer to the side now roomier instead of
-shrinking it. Its `overflow-y` is `auto`, with no overscroll containment, so it scrolls
-only while its content overflows and a fitting layer has no scroll range;
-no read decides it. Chromium
-tries no more than five options, so this list replaces the standard list
-rather than extending it.
-During a scroll, Chromium does not choose a CSS-anchored layer's option again,
-on a page or inside a scrolling panel, so the runtime re-picks the layer once a
-scroll stops (`spec:AST-059` DEC-8). While the anchor is in view, every
-anchored layer is placed afresh then. While it is out of view, a layer that
-keeps its anchor clear is checked, and it is placed afresh where the box still
-covers the anchor. To place a layer afresh, the runtime
-takes the layer out of rendering for one forced layout in the same task (no
-frame paints, the popover stays open, no toggle event fires), and the engine
-places it afresh from its list. Leaving rendering cancels the CSS animations
-and transitions of the layer and its content: the browser recreates the
-animations at their start and the transitions not at all.
-`Layer/preserveAnimations.ts` reads every accessor with a setter on each
-animation's and effect's prototype chains, the effect's timing and keyframes,
-and the play and replace state, before the reset, and writes back whatever
-differs on the recreated animation; it resumes each transition with a script
-animation in the same state and finishes a recreated animation that had no
-predecessor. Script animations are untouched. The Animation and effect objects
-of CSS animations and transitions are new (their listeners and promises stay
-with the old ones, and the browser fires their cancel and start events), and a
-finished animation's start time is counted again from now while its held end
-time is kept.
-Once the anchor has left the viewport the runtime pins the layer's
-self-alignment `unsafe` toward the anchor and its aligned inset to the
-anchor's edge without the gutter's hold, so the layer holds the position its
-flips give it and holds its size rather than sliding to the edge. Components
-pass no fallbacks of their own to an anchor-mode layer.
+#### Post-adjust
 
-Every one of these inputs is resolved by the browser's style and layout in the
-same frame as the render that produced it; apart from the one case below, the
-runtime measures nothing after paint to apply them. Anchor visibility is read
-synchronously in a layout effect before the layer's first paint and then
-observed while the layer is open, so a layer opened with its anchor already out
-of view holds from its first frame. Whether a layer that keeps its anchor clear
-covers its anchor or leaves the viewport, judged from its box without its own
-transform (so an entry animation that starts it closer to the anchor does not
-count), is read inside `show()` and the
-open-remount path right after the popover is shown, and again while it is open
-from ResizeObserver callbacks and resize events, all of which run before the
-frame paints; the observers move to the replacement when the caller replaces
-the anchor element while the layer stays open. The one read after a scroll
-runs once each time a scroll of the page or of a scrolling ancestor of the
-anchor stops: at `scrollend`, or, where the browser does not fire it, after
-150 ms with no `scroll` event on those. It runs in the first frame painted
-after the stop: the next frame paints, a task runs after that paint, and the
-frame after reads and applies. The scroll listeners subscribe to the window's input stream, and listen on
-each shadow root along the anchor's flat-tree path, because `scroll` and
-`scrollend` are not composed. A `scroll` only cancels a pending check or
-starts the timer, and no handler reads layout. Chromium fires `scrollend` per wheel step, so a long
-wheel scroll is checked more than once, never during the scroll itself. Nothing watches an anchor that moves on screen without
-resizing: every option keeps the layer clear of its anchor, so the layer never
-changes side in the middle of a scroll. Apart from the read after a scroll stops, a layer never
-paints at a geometry it is about to correct.
+A layer owns its placement, its scroll-stop re-placement and every adjustment
+of its layout (DEC-1). A caller that needs one further adjustment of an
+anchored layer, such as lining up an inner item with the trigger, asks the
+runtime for it through the post-adjust signal; the caller computes, the
+runtime reads and writes.
+
+- **Post-adjust signal.** `useLayer`'s internal `postAdjust` option takes a
+  `LayerPostAdjust`: a `start(layer, anchor, latest)` that returns a stop,
+  where `latest` returns the caller's current `postAdjust`. `useLayer`
+  keeps only that option, one Effect that starts it after the commit that
+  opens an anchored layer and calls its stop when the layer closes or
+  unmounts, and the adjustment notification (below).
+  `Layer/postAdjust.ts` is the runtime's opt-in post-adjust code, loaded only
+  by a caller that adopts it, so a page with no post-adjusted layer loads
+  none of it. Its `postAdjustLayer(getTarget, adjust)` returns the option:
+  `getTarget` names one element inside the layer, and `adjust` is the
+  caller's computation. Once the commit's other layout effects have run, such
+  as a list that scrolls its selected row into view, and still before the
+  first paint, it reads the layer's block size and the target's block-start
+  edge and block size inside the layer. It reads layout offsets, so no
+  transform changes them, and it subtracts every scroll between the target
+  and the layer. It passes them to `adjust` as `layerBlockSize`,
+  `targetBlockStart` and `targetBlockSize`. `adjust` returns a distance from
+  the layer's block-start edge, or null; it reads nothing and writes nothing.
+  `postAdjust.ts` writes that distance and the layer's block size as private
+  custom properties on the layer, with the post-adjusted placement that reads
+  them, and then gives the entrance its side. After that first read it starts
+  its own resize observation of the open layer and reads again each time the
+  layer's block size changes. Each read, the first and each block-size one,
+  takes `getTarget` and `adjust` from `latest()`, so an option the caller
+  rebuilds while the layer is open, such as one for a new selected row,
+  applies at the next read. When `adjust` returns null, or the target is
+  missing or outside the layer, it removes those properties and the
+  post-adjusted placement, so the layer keeps its own placement. The stop
+  ends the resize observation and removes them too. A layer element swapped
+  in while the layer is open takes the post-adjustment over: the popover ref
+  callback's replacement path stops it on the old element and starts it on
+  the new one, as it moves the outside watch, so no element keeps an
+  adjustment it no longer needs (`architecture:react-component-runtime`
+  INV6). The scroll-stop watch needs no move because it reads the layer
+  element when it fires. `usePopover` passes the option through.
+- **Post-adjusted placement.** While `adjust` returns a distance,
+  `postAdjust.ts` writes the placement on the layer and CSS places the layer
+  on its block axis: `inset-block-start` is `clamp(<block gutter>, calc(anchor(center) -
+<distance>), calc(100% - <layer block size> - max(<block gutter>,
+<keyboard inset>)))`, with `inset-block-end: auto`, both block margins 0 and
+  `position-try-fallbacks: none`. The distance's point sits on the anchor's
+  block centre where the room allows it. The layer's block-start edge stays at
+  or below the block gutter, and its block-end edge stays at or above the
+  block-end gutter or the software keyboard's block-end inset, whichever is
+  larger (`spec:AST-059` FR1, FR9). The layer does not flip; where the room is
+  short it slides inside it. The distance is a length inside the layer, not a
+  coordinate, so CSS anchor positioning alone keeps the layer on its anchor
+  (INV21). The entrance takes its side after the first post-adjust write.
+- **Adjustment notification.** `useLayer`'s internal `onAdjusted` option is
+  called after each scroll-stop re-placement of the open anchored layer. It is a notification only: it carries no value, the runtime reads nothing for it,
+  and the placement is already done. A post-adjusted layer is not read again
+  at a scroll stop; the re-placement resolves the same clamp again in Chrome
+  144 and later. In Chrome 134 to 143 a post-adjusted layer stays where the
+  `spec:AST-059` FR4 gap says.
 
 ### Current browser support behavior
 
@@ -613,56 +591,19 @@ layers use Layer rendering without joining Escape/platform dismissal.
   provider; the inset reaches them as a context value each layer carries on
   itself, never by resolving placement through the provider, and a layer with
   no provider renders as one under a provider with the default inset.
-- **INV11 — One viewport gutter.** The gutter, the viewport caps, and the
-  app-declared inset have one definition in the runtime; every anchor-mode layer
-  inherits them, the layer box never exceeds the caps, the toast viewport reads
-  the same inset, no consumer defines its own, no size is capped to the span
-  beside the trigger, except that a later list for the same query keeps an open
-  Typeahead popup on its side and grows it only within the room there
-  (`spec:AST-092` FR6); the first list for a query places it normally, and a
-  consumer minimum is clamped by the runtime's cap. The software keyboard's cap
-  is one of those caps (`spec:AST-059` FR9). While a software keyboard covers
-  the bottom of the viewport, an anchor-mode layer whose block-end edge would
-  run under it keeps its block-start edge and ends 10 px above the keyboard.
-  The keyboard's height is the keyboard module's one height
-  (`architecture:react-component-runtime` INV11). Each layer carries its own
-  keyboard cap on its own element, folded into its block-axis cap, so a layer
-  opened inside a capped layer is never capped by its host. Beside the cap,
-  each layer carries the overflow its surface takes under it, so a surface
-  that reads it scrolls from the frame the cap lands, and its content never
-  paints past the capped box. A layer the keyboard does not reach, a layer
-  placed above its anchor, and a layer in custom or fixed mode stay as they
-  are. A layer that reads the keyboard inset and was placed while a keyboard is
-  reported keeps its top until it closes: when the cap lifts it grows downward
-  in place; when the keyboard rises it moves up above it and then holds.
+- **INV11 — One viewport gutter.** The gutter, the caps (the software
+  keyboard's included) and the app-declared inset have one definition in the
+  runtime; every anchor-mode layer and the toast viewport inherit it and no
+  consumer defines its own (`spec:AST-059` FR1–FR3, FR6, FR7, FR9; the one
+  exception, a Typeahead popup's later list, is `spec:AST-092` FR6). The
+  keyboard's height is the keyboard module's one height
+  (`architecture:react-component-runtime` INV11).
 - **INV12 — The first frame is the settled frame.** No input to a layer's
-  viewport geometry is measured after paint and then applied, with two
-  exceptions. The runtime observes anchor visibility for every layer, and,
-  for a layer that keeps its anchor clear, whether it covers its anchor or
-  leaves the viewport; each is read before
-  first paint and, while the layer is open, from callbacks that run before the
-  frame paints. The first exception is the check after a scroll stops
-  (`spec:AST-059` DEC-8): once a scroll of the page or of a scrolling ancestor
-  of the anchor stops (`scrollend`, or 150 ms with no `scroll` event where
-  `scrollend` is missing), the layer is re-picked once, in the first frame
-  painted after the stop: placed afresh while its anchor is in view, and
-  otherwise, for a layer that keeps its anchor clear, checked and placed afresh
-  if it fails. No scroll frame and no
-  scroll handler checks the box, re-picks or forces layout for a layer, and no
-  option of the layer's list overlaps its anchor, so a frame painted during
-  the scroll can show the layer past the viewport edge but never over its
-  anchor. The
-  second exception is the software keyboard's cap (`spec:AST-059` FR10).
-  A box's height cannot change on the compositor, so the cap changes once per
-  keyboard movement: when a rising keyboard has arrived, at once as a falling
-  keyboard starts down, and at once for a keyboard that changes without
-  moving. A change that would move the layer under a press in progress inside
-  it waits for that press's click. The cap is read from the layer's own box
-  without its entrance transform. It is read before the first paint of a layer
-  that opens with a keyboard up, when the keyboard moves, and before the first
-  paint of a layer element the runtime swaps in while the layer is open.
-  Otherwise a layer never paints at a geometry it is about to
-  correct, and the runtime polls nothing.
+  viewport geometry is measured after paint and then applied, except the
+  software keyboard's cap, on the schedule `spec:AST-059` sets (FR8, FR10).
+  The scroll-stop re-placement measures nothing: it runs once when scrolling
+  stops and reads no box (FR4, DEC-8, DEC-11). No scroll handler reads or
+  forces layout, and the runtime polls nothing.
 - **INV13 — One exit copy per closing layer.** A layer's close plays on at most
   one exit copy, made by `placeLayerExitCopy`: drawn where the layer was drawn,
   inert, hidden from assistive technology, without ids, form names, or form
@@ -781,12 +722,30 @@ layers use Layer rendering without joining Escape/platform dismissal.
   writes a layer's position from a measured rectangle to keep it on its anchor.
   Fixed mode's one-time coordinates, a one-time entrance or exit transform, the
   software keyboard's lift, and the reduced browser fallback do not follow an
-  anchor (`spec:AST-059` DEC-9).
+  anchor (`spec:AST-059` DEC-9). The scroll-stop re-placement writes no
+  coordinates and reads no box, and the runtime reads no box to keep a layer
+  clear of its anchor or inside the viewport (`spec:AST-059` DEC-11).
 
 - **INV22 — A layer never inherits its trigger's press transform.** Press
   feedback scales only the trigger's own visual; a layer renders outside that
   scaled subtree and anchors to its anchor's untransformed box, the trigger's
   unless a separate anchor is named (`spec:AST-059` DEC-10).
+
+- **INV23 — A component adjusts its layer only through the post-adjust
+  signal.** The layer runtime owns every layer's placement, its scroll-stop
+  re-placement and every adjustment of its layout. No component measures its
+  own layer, or anything inside it, to place or correct the layer, and no
+  component writes a margin, inset or transform from a measurement to move
+  its layer. No
+  component adjusts its layer after the runtime's scroll adjustment: the
+  adjustment notification reports only that one occurred. A component's only
+  route to an adjustment is the post-adjust signal, where the component
+  computes one distance from the inputs the runtime passes and the runtime
+  reads, writes and owns the result. A component-specific post-adjustment
+  lives in a shared opt-in module that any layer caller can adopt
+  (`module:Selector/alignItemWithAnchor`). When a component needs a placement
+  the runtime does not give, the runtime's behavior changes for every layer;
+  a component does not add its own (DEC-1).
 
 This record does not make future eligible-owner, branch-association, global-host,
 or browser-support requirements current. It does not own component focus entry or
@@ -832,6 +791,12 @@ constants' values, and the build reads each constant as a variable that
 nothing defines. A build that compiles the published source entry defines
 them. No record decides the fix, and `spec:AST-003` does not cover it.
 `layerViewportInset.consumer-build.test.mjs` shows the gap.
+
+INV23 gap: when a later list arrives for the same query, BaseTypeahead
+measures its popup's list, its layer and its field, and holds the list's
+height so the layer does not flip to the other side of the field
+(`spec:AST-092` FR6). The component measures its own layer for a placement
+outcome that the runtime does not give.
 
 INV14 and INV15 are not met yet, and `spec:AST-003` does not cover them. The
 runtime owns the shared exit copy (INV13, `placeLayerExitCopy`) and the shared
@@ -886,6 +851,12 @@ it on the surface inside the layer and run no layout while it plays.
   where neither side fits, a layer wider than the viewport, an anchor that
   leaves the viewport or is already out of view, an app-declared inset arriving
   or changing, and the first painted frame against the settled one.
+- A post-adjust change verifies the read once after the show and again on a
+  block-size change, never on scroll; the read before the first paint after
+  the commit's other layout effects; the clamp at the block gutter and above
+  a software keyboard, with no position fallback; a page scroll followed by a
+  scroll stop, in real Chromium, with the layer on screen at the gutter; and
+  that the adjustment notification fires once per scroll stop with no read.
 - A software keyboard cap change verifies the cap's timing (a rising keyboard
   that arrives, a falling one, one that changes at once, and a press in
   progress inside the layer), a layer opened with the keyboard up in its first
@@ -935,9 +906,18 @@ it on the surface inside the layer and run no layout while it plays.
   open anchor-mode layer; the runtime imports it through `Layer/LayerTouch.ts`,
   its one touch module. `Layer/layerKeyboardClearance.ts` holds the clearance
   and the cap's arithmetic. `Layer/settledBox.ts` reads a layer's box without
-  its entrance transform, for the fallback order, the keyboard's cap and the
+  its entrance transform, for the entrance side, the keyboard's cap and the
   exit copy. The touch grow reads its source the same way, without the press
   transform (INV22).
+- `Layer/useLayer.tsx` owns the `postAdjust` option, the one Effect that
+  starts and stops it, and the adjustment notification. `Layer/postAdjust.ts`,
+  the runtime's opt-in post-adjust code that only a caller that adopts it
+  loads, owns the read after the commit's layout effects and on a block-size
+  change through its own resize observation, the private properties, the
+  post-adjusted placement and the entrance side after the write.
+  `Layer/alignItemWithAnchor.ts` (`module:Selector/alignItemWithAnchor`) owns
+  the shared adjustment that lines up an inner item with the anchor, built on
+  `postAdjustLayer`.
 - `Layer/preserveAnimations.ts` owns carrying the CSS animations and
   transitions of a layer and its content across the re-placement's display
   reset.
@@ -1009,8 +989,8 @@ change the hosting runtime described here.
 
 `spec:AST-059` governs the viewport inset projected above: the gutter, the
 caps, the fallback order and its anchor-visibility condition, and the
-app-declared inset. Its DEC-7 and DEC-8 govern the anchor-clear list and the
-one check after a scroll stops.
+app-declared inset. Its DEC-7 and DEC-11 govern the anchor-clear list and the
+scroll-stop re-placement.
 
 `spec:AST-059` DEC-9 governs INV21: script never moves a layer to follow its
 anchor. Its DEC-10 governs INV22: a layer never inherits its trigger's press
@@ -1020,31 +1000,67 @@ transform.
 runtime and must move to `shipped` before its requirements are incorporated into
 this current architecture record.
 
+### DEC-1 — The layer owns placement and adjustment; a component only computes through the post-adjust signal
+
+**Reference:** `architecture:layer-runtime/DEC-1`
+**Decider:** `cixzhang`, `2026-12-09`
+
+The layer runtime owns a layer's scroll stop and every layout adjustment. A
+component that needs a further adjustment receives the inputs from the
+runtime, computes one distance, and returns it; the runtime writes and owns
+the result (Post-adjust, INV23). After a scroll the runtime only tells its
+caller that an adjustment occurred, and no component adjusts after it. An
+adjustment one component needs, such as lining up an inner item with the
+trigger, is a shared opt-in module, so any layer caller can adopt it. The
+scroll-stop step stays the one style-only re-placement of `spec:AST-059`
+DEC-11. The owner's words, 2026-12-09:
+
+- 11:11 PT: "Why is selector doing any measurement? Shouldn't this be a layer
+  governed behavior?"
+- 11:12 PT: "layer owns scroll stop and layout adjustment behavior no
+  selector-specific logic should exist, but if we need to refine layers
+  behavior we should do so"
+- 11:14 PT: "'line up an inner item with the trigger' — This part belongs to
+  selector as a post-adjustment feature, but the layer should just need to
+  signal to selector post layer adjust any further adjustment that are needed
+  and how to calculate that. That said, I think if we needed to make post
+  scroll adjustments for layer we shouldn't do any component-specific
+  adjustments afterwards and the layer system just needs to tell it's caller
+  that some adjustment occured"
+- 11:14 PT: "I think dropdowns might have this feature too? Or is it specific
+  to selectors? If it's an additional behavior we could modularize it and
+  share it"
+
+Rejected: a component that measures its own list and writes a margin to line
+up an item, because its correction then fights the layer's own placement and
+scroll-stop step.
+
 ## Verification
 
-| Invariant    | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Failure signal                                                                                                                                                                                                                                                                                                                                                                                                               |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| INV1, INV2   | `useLayer.test.tsx` and `layerHost.test.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Invalid DOM, stale host, lost theme/writing context, or portal mistaken for top-layer promotion                                                                                                                                                                                                                                                                                                                              |
-| INV19        | `layerPortalBoundary.test.ts`, `RichTextEditor.portalHost.test.tsx`, and `LayerBoundary.a11y.browser.spec.ts`, `TooltipDecorator.a11y.browser.spec.ts` and `DecoratorPortal.a11y.browser.spec.ts` in Chromium and WebKit                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | A corrected layer whose host is inside an editor-managed root, and that has no nearer layer root, rendered inside that root; a nested layer moved out of its parent layer's root; a layer that is safe inline moved; a moved wrapper whose `dir` differs from its host's                                                                                                                                                     |
-| INV3–INV5    | `useLayer.test.tsx` and `anchorName.test.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | A mode leaks geometry, RTL resolves from the wrong context, fallback clips, or a sibling anchor is lost                                                                                                                                                                                                                                                                                                                      |
-| INV11        | `layerViewportInset.test.ts`, `useLayer.test.tsx`, and the `Core/Layer` viewport-inset stories under the story play guard at a desktop and a phone viewport; `BaseTypeahead.incremental.test.tsx` and the Typeahead incremental-results stories for the `spec:AST-092` FR6 exception                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | A second gutter definition, a `100%`-of-span cap, a layer narrower than its explicit size, a layer box wider than the viewport, a layer inside the gutter, or a layer that slides toward an off-screen anchor; for an open Typeahead popup, a later list for the same query that flips it to the other side or grows it past the room on its side, or a first list for a query that is capped to the span beside the trigger |
-| INV11 gap    | `layerViewportInset.consumer-build.test.mjs`, which asserts the gap while it stands                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | A StyleX build outside Core that resolves `Layer/layerViewportInset.stylex` to its built file defines every variable it references, or the test cannot build the app: the test fails                                                                                                                                                                                                                                         |
-| INV12        | The `Core/Layer` viewport-inset stories' first-frame comparison, and `useLayer.test.tsx`'s synchronous anchor read; for the check after a scroll stops, `useLayer.test.tsx`'s `scrollend` and 150 ms fallback cases (one re-pick, in the first painted frame after the stop, with no read in the scroll handler), the `Core/Layer` story "anchor stays in view while the page scrolls" and the Tooltip suites' scroll-edge cases; a Chromium trace at 4× CPU of a wheel scroll that carries a Tooltip's trigger to the scroll edge counts the forced layouts per scroll before and after DEC-8: page scroll 27–42 → 5, a scrolling panel 7 → 5, the Slider value bubble 12–22 → 5                                                                                                                                                                                                         | A layer whose first painted rectangle differs from its settled one; a box check, a re-pick or a forced layout for a layer in a scroll frame or a scroll handler; a re-pick before the first painted frame after a scroll stops, or more than one per stop; a painted frame that shows a layer that keeps its anchor clear over its anchor                                                                                    |
-| INV11, INV12 | The software keyboard's cap: `useLayerKeyboardClearance.test.tsx` for its rule, its timing, its read before first paint, and the inset's hold; the `PopoverKeyboard`, `keyboardCappedLists` and `SelectorKeyboardInset` browser specs for its rendered geometry                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | A layer that runs under the keyboard, or is capped though the keyboard does not reach it; a cap that changes more than once per keyboard movement or under a press; a layer opened with the keyboard up whose first frame is uncapped or paints its content past its box; a layer that reads the inset and moves down when the keyboard report ends                                                                          |
-| INV13        | `layerExitCopy.test.ts` and `layerExitCopy.interaction.browser.spec.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | A copy with an id, a form name, a form owner, or pointer reach; a copy off the layer's drawn box; a copy outside the top layer; a second copy for one layer                                                                                                                                                                                                                                                                  |
-| INV6, INV7   | `useLayer.test.tsx`, `Popover.test.tsx`, `DropdownMenu.test.tsx`, `useMenuHover.test.tsx`, `gestureCounter.test.ts`, `outsidePress.test.ts` and `outsidePanClaim.test.ts`; `ScheduleEventPopover.a11y.chromium.spec.ts` and `ScheduleMonthEventPopover.a11y.chromium.spec.ts` in Chromium for one popover with many triggers: a press on another trigger opens it there, and a press on the open trigger ends closed; `LayerPanLightDismiss.interaction.browser.spec.ts` in Chromium for a touch that pans outside an open light-dismiss popover of the Popover family (Popover, Selector's list) and outside the anchored menus built on it (DropdownMenu, TabMenu, the Breadcrumbs, TopNav and SideNav menus) and ContextMenu, with and without `pointercancel`, including a pan that the browser reads as a tap, and for a resize handle and a swipe row dragged under an open Popover | Duplicate close callback or the same press/re-hover reopens a surface; a press on another trigger of an open layer leaves it closed; a pan outside that light-dismisses an open Popover-family popover, a tap outside that leaves it open, or a page control's drag that the popover takes                                                                                                                                   |
-| INV7a        | `gestureCounter.test.ts` (the release in flight, `afterRelease`); `DropdownMenu.test.tsx`: a row opening a Popover with a text field focuses the field within the event, under a finger (so the on-screen keyboard opens) and at a mouse click; `LayerSamePress.interaction.browser.spec.ts` in Chromium with a mouse and a finger: a DropdownMenu row opening a Popover and a BottomSheet, a ContextMenu row opening a Popover, and a row in an open Popover opening a nested Popover                                                                                                                                                                                                                                                                                                                                                                                                    | A layer that the press which opened it closes, initial focus that waits past the event, a layer that the next outside press or Escape leaves open, or a nested child whose press closes its parent                                                                                                                                                                                                                           |
-| INV8         | `useLayerDismissal.test.tsx`, `layerDismissalInvariants.test.tsx`, and `useFocusTrap.test.tsx`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Current top registered layer is skipped, two layers close, or a blocker leaks through                                                                                                                                                                                                                                                                                                                                        |
-| INV9         | Representative Dialog, ContextMenu, Tooltip/HoverCard, and BottomSheet source/tests; `useBackdropPress.test.tsx`; `outsidePress.test.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | A current local channel silently changes ownership or policy                                                                                                                                                                                                                                                                                                                                                                 |
-| INV10        | `LayerProvider.tsx`, `toastHost.tsx`, `LayerProvider.test.tsx`, `toastHost.test.tsx`, `toastHost.lateRegistration.test.tsx`, `useToast.tsx`, `ToastViewport.test.tsx`, `ToastViewport.modalHost.test.tsx`, and `scripts/layer-toast-bundle.test.mjs`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Provider begins relocating ordinary layers, Toast fallback loses its current lifecycle, a default provider renders differently from no provider, a Layer import loads a Toast module, or a toast added before Toast loads is lost                                                                                                                                                                                            |
-| INV14, INV15 | Source boundary check over Core for top-layer hosts, exit copies, backdrop elements, lift, and rectangle-morph code outside the runtime and the lift module                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | A component building its own copy of a mechanism INV14 lists (top-layer mounting, close-request delivery, hold, exit copy, or backdrop element), or re-implementing the lift or the grow                                                                                                                                                                                                                                     |
-| INV16        | `inputHold.test.tsx` (including its `'kept-inside'` dismissal cases), `holdEntranceInput.test.ts`, `inputHold.interaction.browser.spec.ts`, and `BottomSheetCloseFocus.test.tsx`; the Dialog and Drawer touch-entrance proofs in Chromium and WebKit; its `'outside'` cases and `DropdownMenuOutsideTap.test.tsx`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | A component that holds input on its own, a held key or assistive-technology action during a presentation, a pinch that no longer zooms, or a dismissal that lets its content be activated, inert content that still holds focus, or content made inert or blurred while focus stays inside a layer whose record keeps it live, or an outside tap that clicks a control beneath, or a press that cancels a move, fails        |
-| INV17        | One runtime suite over every kind of layer root: a `useLayer` layer, inline and portaled, and the Dialog, Drawer, Lightbox, MobileNav, BottomSheetPanel, and ToastViewport content roots, each inside a plain `onClick` wrapper and a Core clickable container; nested layers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | A click inside a layer root that reaches an ancestor bubble-phase handler, a caller's wrapper included; an outer layer's handler that receives an inner layer's press; or a document listener or light dismiss that no longer receives it                                                                                                                                                                                    |
-| INV18        | `useLayer.test.tsx` (a closed trigger has no anchor-name, and the trigger of a shown or fading layer does) and `TooltipClosedTriggerAnchor.interaction.browser.spec.ts` in Chromium and WebKit                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | A closed trigger with an anchor-name, a shown or fading layer placed away from its anchor, or a surface around a closed trigger that stops while the main thread is busy                                                                                                                                                                                                                                                     |
-| INV18        | `useLayer.test.tsx`: a closed state that declares a discrete `display` transition or a keyframe animation keeps the trigger's anchor name until those animations end, read from the closed state's style; a layer whose closed state declares neither is not read for animations at the close                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | A layer with such a closed-state exit placed away from its anchor while it fades, or an animation read on the close of a layer whose closed state declares no exit                                                                                                                                                                                                                                                           |
-| INV20        | `layerEntranceSide.test.ts` and `popoverSurfaceMotion.test.ts`, which read one fixture table, for the side and the meeting point; `layerEntranceSide.test.ts` also for a step that stops at the room to a sized trigger, with no step for a layer flush against or over it; `LayerEntranceSide.interaction.browser.spec.ts` in Chromium and WebKit for the first frame of each anchored layer that flips, and `PopoverTouchMotion.interaction.browser.spec.ts` in Chromium and WebKit; `useLayer.test.tsx`                                                                                                                                                                                                                                                                                                                                                                                |
-| INV21        | A source check over Core for a scroll, resize, observer or animation-frame handler that writes a layer's `top`, `left`, `inset`, `translate` or `transform` from a measured rectangle, excluding the keyboard lift; a performance trace of a page scroll with an open Popover, counting script position writes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | A script write of a layer's position during a scroll, or a handler outside DEC-9's four uses that moves a layer toward its anchor                                                                                                                                                                                                                                                                                            |
-| INV22        | `LayerPressTransform.interaction.browser.spec.ts`: a browser case per layer that opens from a pressable trigger (Popover, DropdownMenu, Selector, MultiSelector, ComplexSelector, ContextMenu), by mouse and by finger: during and after a press, the layer's rectangle, layout box and computed transform match an unpressed open, a layer that opens on the press is placed from the untransformed box in its first frame, and a press on a trigger whose own layer is open leaves the trigger unscaled.                                                                                                                                                                                                                                                                                                                                                                                | A layer whose rectangle, size or computed transform changes while its trigger is pressed                                                                                                                                                                                                                                                                                                                                     |
+| Invariant    | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Failure signal                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| INV1, INV2   | `useLayer.test.tsx` and `layerHost.test.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Invalid DOM, stale host, lost theme/writing context, or portal mistaken for top-layer promotion                                                                                                                                                                                                                                                                                                                              |
+| INV19        | `layerPortalBoundary.test.ts`, `RichTextEditor.portalHost.test.tsx`, and `LayerBoundary.a11y.browser.spec.ts`, `TooltipDecorator.a11y.browser.spec.ts` and `DecoratorPortal.a11y.browser.spec.ts` in Chromium and WebKit                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | A corrected layer whose host is inside an editor-managed root, and that has no nearer layer root, rendered inside that root; a nested layer moved out of its parent layer's root; a layer that is safe inline moved; a moved wrapper whose `dir` differs from its host's                                                                                                                                                     |
+| INV3–INV5    | `useLayer.test.tsx` and `anchorName.test.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | A mode leaks geometry, RTL resolves from the wrong context, fallback clips, or a sibling anchor is lost                                                                                                                                                                                                                                                                                                                      |
+| INV11        | `layerViewportInset.test.ts`, `useLayer.test.tsx`, and the `Core/Layer` viewport-inset stories under the story play guard at a desktop and a phone viewport; `BaseTypeahead.incremental.test.tsx` and the Typeahead incremental-results stories for the `spec:AST-092` FR6 exception                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | A second gutter definition, a `100%`-of-span cap, a layer narrower than its explicit size, a layer box wider than the viewport, a layer inside the gutter, or a layer that slides toward an off-screen anchor; for an open Typeahead popup, a later list for the same query that flips it to the other side or grows it past the room on its side, or a first list for a query that is capped to the span beside the trigger |
+| INV11 gap    | `layerViewportInset.consumer-build.test.mjs`, which asserts the gap while it stands                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | A StyleX build outside Core that resolves `Layer/layerViewportInset.stylex` to its built file defines every variable it references, or the test cannot build the app: the test fails                                                                                                                                                                                                                                         |
+| INV12        | The `Core/Layer` viewport-inset stories' first-frame comparison, and `useLayer.test.tsx`'s viewport-inset cases (CSS alone places an aligned layer, with no watch on whether its anchor is in view); for a scroll stop, `useLayer.test.tsx`'s `scrollend` and 150 ms fallback cases (one style-only re-placement, in the first painted frame after the stop, with no box read in the step or the scroll handler), the `Core/Layer` story "anchor stays in view while the page scrolls" and the Tooltip suites' scroll-edge cases; a Chromium trace at 4× CPU of a wheel scroll that carries a Tooltip's trigger to the scroll edge counts the forced layouts per scroll before and after DEC-8: page scroll 27–42 → 5, a scrolling panel 7 → 5, the Slider value bubble 12–22 → 5                                                                                                                                                                                                                        | A layer whose first painted rectangle differs from its settled one; a box check, a re-pick or a forced layout for a layer in a scroll frame or a scroll handler; a re-pick before the first painted frame after a scroll stops, or more than one per stop; a painted frame that shows a layer that keeps its anchor clear over its anchor                                                                                    |
+| INV11, INV12 | The software keyboard's cap: `useLayerKeyboardClearance.test.tsx` for its rule, its timing, its read before first paint, and the inset's hold; the `PopoverKeyboard`, `keyboardCappedLists` and `SelectorKeyboardInset` browser specs for its rendered geometry                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | A layer that runs under the keyboard, or is capped though the keyboard does not reach it; a cap that changes more than once per keyboard movement or under a press; a layer opened with the keyboard up whose first frame is uncapped or paints its content past its box; a layer that reads the inset and moves down when the keyboard report ends                                                                          |
+| INV13        | `layerExitCopy.test.ts` and `layerExitCopy.interaction.browser.spec.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | A copy with an id, a form name, a form owner, or pointer reach; a copy off the layer's drawn box; a copy outside the top layer; a second copy for one layer                                                                                                                                                                                                                                                                  |
+| INV6, INV7   | `useLayer.test.tsx`, `Popover.test.tsx`, `DropdownMenu.test.tsx`, `useMenuHover.test.tsx`, `gestureCounter.test.ts`, `outsidePress.test.ts` and `outsidePanClaim.test.ts`; `ScheduleEventPopover.a11y.chromium.spec.ts` and `ScheduleMonthEventPopover.a11y.chromium.spec.ts` in Chromium for one popover with many triggers: a press on another trigger opens it there, and a press on the open trigger ends closed; `LayerPanLightDismiss.interaction.browser.spec.ts` in Chromium for a touch that pans outside an open light-dismiss popover of the Popover family (Popover, Selector's list) and outside the anchored menus built on it (DropdownMenu, TabMenu, the Breadcrumbs, TopNav and SideNav menus) and ContextMenu, with and without `pointercancel`, including a pan that the browser reads as a tap, and for a resize handle and a swipe row dragged under an open Popover                                                                                                                | Duplicate close callback or the same press/re-hover reopens a surface; a press on another trigger of an open layer leaves it closed; a pan outside that light-dismisses an open Popover-family popover, a tap outside that leaves it open, or a page control's drag that the popover takes                                                                                                                                   |
+| INV7a        | `gestureCounter.test.ts` (the release in flight, `afterRelease`); `DropdownMenu.test.tsx`: a row opening a Popover with a text field focuses the field within the event, under a finger (so the on-screen keyboard opens) and at a mouse click; `LayerSamePress.interaction.browser.spec.ts` in Chromium with a mouse and a finger: a DropdownMenu row opening a Popover and a BottomSheet, a ContextMenu row opening a Popover, and a row in an open Popover opening a nested Popover                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | A layer that the press which opened it closes, initial focus that waits past the event, a layer that the next outside press or Escape leaves open, or a nested child whose press closes its parent                                                                                                                                                                                                                           |
+| INV8         | `useLayerDismissal.test.tsx`, `layerDismissalInvariants.test.tsx`, and `useFocusTrap.test.tsx`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Current top registered layer is skipped, two layers close, or a blocker leaks through                                                                                                                                                                                                                                                                                                                                        |
+| INV9         | Representative Dialog, ContextMenu, Tooltip/HoverCard, and BottomSheet source/tests; `useBackdropPress.test.tsx`; `outsidePress.test.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | A current local channel silently changes ownership or policy                                                                                                                                                                                                                                                                                                                                                                 |
+| INV10        | `LayerProvider.tsx`, `toastHost.tsx`, `LayerProvider.test.tsx`, `toastHost.test.tsx`, `toastHost.lateRegistration.test.tsx`, `useToast.tsx`, `ToastViewport.test.tsx`, `ToastViewport.modalHost.test.tsx`, and `scripts/layer-toast-bundle.test.mjs`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Provider begins relocating ordinary layers, Toast fallback loses its current lifecycle, a default provider renders differently from no provider, a Layer import loads a Toast module, or a toast added before Toast loads is lost                                                                                                                                                                                            |
+| INV14, INV15 | Source boundary check over Core for top-layer hosts, exit copies, backdrop elements, lift, and rectangle-morph code outside the runtime and the lift module                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | A component building its own copy of a mechanism INV14 lists (top-layer mounting, close-request delivery, hold, exit copy, or backdrop element), or re-implementing the lift or the grow                                                                                                                                                                                                                                     |
+| INV16        | `inputHold.test.tsx` (including its `'kept-inside'` dismissal cases), `holdEntranceInput.test.ts`, `inputHold.interaction.browser.spec.ts`, and `BottomSheetCloseFocus.test.tsx`; the Dialog and Drawer touch-entrance proofs in Chromium and WebKit; its `'outside'` cases and `DropdownMenuOutsideTap.test.tsx`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | A component that holds input on its own, a held key or assistive-technology action during a presentation, a pinch that no longer zooms, or a dismissal that lets its content be activated, inert content that still holds focus, or content made inert or blurred while focus stays inside a layer whose record keeps it live, or an outside tap that clicks a control beneath, or a press that cancels a move, fails        |
+| INV17        | One runtime suite over every kind of layer root: a `useLayer` layer, inline and portaled, and the Dialog, Drawer, Lightbox, MobileNav, BottomSheetPanel, and ToastViewport content roots, each inside a plain `onClick` wrapper and a Core clickable container; nested layers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | A click inside a layer root that reaches an ancestor bubble-phase handler, a caller's wrapper included; an outer layer's handler that receives an inner layer's press; or a document listener or light dismiss that no longer receives it                                                                                                                                                                                    |
+| INV18        | `useLayer.test.tsx` (a closed trigger has no anchor-name, and the trigger of a shown or fading layer does) and `TooltipClosedTriggerAnchor.interaction.browser.spec.ts` in Chromium and WebKit                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | A closed trigger with an anchor-name, a shown or fading layer placed away from its anchor, or a surface around a closed trigger that stops while the main thread is busy                                                                                                                                                                                                                                                     |
+| INV18        | `useLayer.test.tsx`: a closed state that declares a discrete `display` transition or a keyframe animation keeps the trigger's anchor name until those animations end, read from the closed state's style; a layer whose closed state declares neither is not read for animations at the close                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | A layer with such a closed-state exit placed away from its anchor while it fades, or an animation read on the close of a layer whose closed state declares no exit                                                                                                                                                                                                                                                           |
+| INV20        | `layerEntranceSide.test.ts` and `popoverSurfaceMotion.test.ts`, which read one fixture table, for the side and the meeting point; `layerEntranceSide.test.ts` also for a step that stops at the room to a sized trigger, with no step for a layer flush against or over it; `LayerEntranceSide.interaction.browser.spec.ts` in Chromium and WebKit for the first frame of each anchored layer that flips, and `PopoverTouchMotion.interaction.browser.spec.ts` in Chromium and WebKit; `useLayer.test.tsx`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| INV21        | A source check over Core for a scroll, resize, observer or animation-frame handler that writes a layer's `top`, `left`, `inset`, `translate` or `transform` from a measured rectangle, excluding the keyboard lift; a performance trace of a page scroll with an open Popover, counting script position writes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | A script write of a layer's position during a scroll, or a handler outside DEC-9's four uses that moves a layer toward its anchor                                                                                                                                                                                                                                                                                            |
+| INV22        | `LayerPressTransform.interaction.browser.spec.ts`: a browser case per layer that opens from a pressable trigger (Popover, DropdownMenu, Selector, MultiSelector, ComplexSelector, ContextMenu), by mouse and by finger: during and after a press, the layer's rectangle, layout box and computed transform match an unpressed open, a layer that opens on the press is placed from the untransformed box in its first frame, and a press on a trigger whose own layer is open leaves the trigger unscaled.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | A layer whose rectangle, size or computed transform changes while its trigger is pressed                                                                                                                                                                                                                                                                                                                                     |
+| INV23        | `useLayer.test.tsx` "reads a postAdjust once as the layer shows and, at a scroll stop, only notifies" (one read, `position-try-fallbacks: none`, one style-only re-placement and one notification at `scrollend`, no second read), "reads a postAdjust again when the layer's block size changes, and not when it stays", "keeps the layer's own placement when a postAdjust has no target", "moves a post-adjustment to a layer element remounted while open" and "reads the caller's current postAdjust when the layer's block size changes"; `alignItemWithAnchor.test.ts` for the computed distance; `Selector.test.tsx` "places the default selected-item overlay by CSS, clamped to the gutter and the room above a keyboard, with no position fallback"; real-Chromium geometry of Selector's list at open and after a page scroll and its stop; a source check over Core for a component that reads its own layer's box, or a box inside it, to write a margin, inset or transform on that layer | A component's own measurement, resize observer or margin that moves its layer; a post-adjust read on scroll or at a scroll stop; an adjustment applied after the notification; a post-adjusted layer that flips, ends inside a block gutter or under a keyboard, or paints before the first write                                                                                                                            |
 
 Current unit coverage proves emitted styles, reducers, state transitions, and DOM
 placement. Native Popover, `<dialog>`, focus, top-layer ordering, and rendered
