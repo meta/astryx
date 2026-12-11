@@ -3,7 +3,7 @@
 /**
  * @file layoutViewport.ts
  * @input A window: its innerHeight and innerWidth, its visual viewport's
- *   width and scale, and its document's root box
+ *   width, scale, height and offset, and its document's root box
  * @output layoutViewportHeight, the layout viewport's height in layout px
  *   less a classic horizontal scrollbar, and __resetLayoutViewportForTest
  * @position Internal shared measurement, not re-exported from the utils
@@ -21,8 +21,25 @@
  * viewport's height times its scale stay in layout px. So, read as is, a zoom
  * shrinks the layout viewport by the zoom, and the function scales the height
  * back.
+ *
+ * While Safari on iOS 26.2 pans the page to a focused field, `innerHeight`
+ * is the layout viewport's height below the visual viewport's top. That is
+ * the root's client height less the pan. The root's client height stays
+ * the layout viewport's. A pan of the whole keyboard makes that the visual
+ * viewport's height: 377 of 714, below a 337 px pan. A shorter pan makes it
+ * taller: 429 of 750, below a 321 px pan, against a 403 px visual viewport.
+ * For one report while the pan overshoots to 347 px, `innerHeight` stays 429
+ * and ends above the visual viewport's bottom, which no layout viewport does.
+ * So at a scale of 1, where `innerHeight` is one of these heights, the
+ * function takes the larger of it and the root's height. The root must also
+ * be as wide as the visual viewport. A caller that has read the visual
+ * viewport's height for the same layout passes it as `visualHeight`, so that
+ * one layout reads it once.
  */
-export function layoutViewportHeight(win: Window): number {
+export function layoutViewportHeight(
+  win: Window,
+  visualHeight?: number,
+): number {
   const viewport = win.visualViewport;
   const width = viewport?.width ?? 0;
   if (viewport == null || !(width > 0)) {
@@ -40,7 +57,56 @@ export function layoutViewportHeight(win: Window): number {
   const fromLayout = Math.abs(win.innerWidth - width * scale);
   const height =
     fromVisual < fromLayout ? win.innerHeight * scale : win.innerHeight;
-  return height - horizontalScrollbarHeight(win);
+  const layout = height - horizontalScrollbarHeight(win);
+  // At a scale of 1, an `innerHeight` that reads Safari's pan is no layout
+  // viewport height. A layout wider than the screen gives a root taller than
+  // the screen too, so the root must span only the visual viewport.
+  const root = viewportRoot(win.document);
+  if (
+    root != null &&
+    Math.abs(scale - 1) < 0.001 &&
+    isSafariPan(
+      win,
+      visualHeight ?? viewport.height,
+      viewport.offsetTop,
+      root,
+    ) &&
+    Math.abs(root.clientWidth - width) < 1
+  ) {
+    return Math.max(layout, root.clientHeight);
+  }
+  return layout;
+}
+
+/**
+ * Whether `innerHeight` reads Safari's pan. It does where it equals the
+ * visual viewport's height or the root's height less a pan. It also does
+ * where it ends above the panned visual viewport's bottom. The visual
+ * viewport lies inside the layout viewport, so the last is never the layout
+ * viewport's height.
+ */
+function isSafariPan(
+  win: Window,
+  visualHeight: number,
+  pan: number,
+  root: Element,
+): boolean {
+  if (Math.abs(win.innerHeight - visualHeight) < 1) {
+    return true;
+  }
+  return (
+    pan >= 1 &&
+    (Math.abs(win.innerHeight + pan - root.clientHeight) < 1 ||
+      win.innerHeight < pan + visualHeight - 1)
+  );
+}
+
+/**
+ * The element whose client box reports the viewport: the root in standards
+ * mode, the body in quirks mode.
+ */
+function viewportRoot(doc: Document): Element | null {
+  return doc.compatMode === 'BackCompat' ? doc.body : doc.documentElement;
 }
 
 /**
