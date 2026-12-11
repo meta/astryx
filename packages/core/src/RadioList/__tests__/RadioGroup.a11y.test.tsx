@@ -49,10 +49,22 @@ async function expectState(
   });
 }
 
+// Each state renders and checks once, in the first case that asks for it.
+// That is the state's own case, or the summary, which needs every result. So
+// the summary sees every result in any order, and no state is checked twice.
 describe('the shared radio-group pattern, jsdom lane', () => {
-  // Each state renders and checks once. The summary reads these results, so
-  // the suite does not check every state a second time in one long test.
-  const results: BindingResult[] = [];
+  const results = new Map<string, Promise<BindingResult>>();
+
+  async function resultFor(
+    state: RadioGroupBindingRow,
+  ): Promise<BindingResult> {
+    let result = results.get(state.id);
+    if (result === undefined) {
+      result = expectState(state);
+      results.set(state.id, result);
+    }
+    return result;
+  }
 
   it.each(
     RADIO_GROUP_BINDING_STATES.map(
@@ -60,20 +72,22 @@ describe('the shared radio-group pattern, jsdom lane', () => {
         [`${state.binding} [${state.id}]`, state.summary, state] as const,
     ),
   )('%s — %s', async (_id, _summary, state) => {
-    results.push(await expectState(state));
+    await resultFor(state);
   });
 
-  it('runs the DOM layer and reports higher layers as unrun', () => {
-    expect(results.map(result => result.state)).toEqual(
+  it('runs the DOM layer and reports higher layers as unrun', async () => {
+    const all: BindingResult[] = [];
+    for (const state of RADIO_GROUP_BINDING_STATES) {
+      all.push(await resultFor(state));
+    }
+    expect(all.map(result => result.state)).toEqual(
       RADIO_GROUP_BINDING_STATES.map(state => state.id),
     );
-    const report = summarize(RADIO_GROUP_PATTERN, results);
+    const report = summarize(RADIO_GROUP_PATTERN, all);
     expect(report.counts.pass).toBeGreaterThan(0);
     expect(report.unrunLayers).toEqual(['accessibility-tree', 'real-browser']);
     expect(report.counts.unexpectedPass).toBe(0);
-    expect(unmatchedKnownFailures(RADIO_GROUP_KNOWN_FAILURES, results)).toEqual(
-      [],
-    );
+    expect(unmatchedKnownFailures(RADIO_GROUP_KNOWN_FAILURES, all)).toEqual([]);
   });
 });
 
