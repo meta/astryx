@@ -236,7 +236,7 @@ describe('new public components and hooks need a docsite example', () => {
     ).toEqual([]);
   });
 
-  it('fails a new star re-export of a module it cannot read', () => {
+  it('leaves a star re-export of a JavaScript module to review', () => {
     expect(
       gapsFor(
         {
@@ -247,12 +247,10 @@ describe('new public components and hooks need a docsite example', () => {
         },
         {},
       ),
-    ).toEqual([
-      'module packages/core/src/legacy/widget.js: the check cannot read it, so it cannot list what it exports',
-    ]);
+    ).toEqual([]);
   });
 
-  it('tells re-exports from two unread modules apart by their paths', () => {
+  it('leaves a re-export from a JavaScript module to review', () => {
     expect(
       gapsFor(
         {
@@ -264,10 +262,10 @@ describe('new public components and hooks need a docsite example', () => {
         {},
         JS_BASE,
       ),
-    ).toEqual(['component Card: no docsite page']);
+    ).toEqual([]);
   });
 
-  it('ignores another spelling of the same unread module under a new name', () => {
+  it('leaves a new name for a base JavaScript export to review', () => {
     expect(
       gapsFor(
         {
@@ -285,6 +283,20 @@ describe('new public components and hooks need a docsite example', () => {
         },
         {},
         JS_BASE,
+      ),
+    ).toEqual([]);
+  });
+
+  it('reads only the package modules, at the base and the head alike', () => {
+    expect(
+      gapsFor(
+        {
+          'packages/core/src/index.ts':
+            "export * from './Button/Button';\nexport {Ring} from '../../lab/src/Ring/Ring';\n",
+          'packages/lab/src/Ring/Ring.tsx':
+            'export function Ring() { return null; }\n',
+        },
+        {},
       ),
     ).toEqual([]);
   });

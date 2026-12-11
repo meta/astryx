@@ -398,8 +398,10 @@ Every record is either:
   How a docs page selects and orders its example blocks belongs to
   `architecture:template-authoring`. A public hook without a conforming example
   is a docs gap, tracked as an issue in the repository's issue queue (DEC-16).
-  A pull request that adds a hook export to Core without an example fails CI,
-  within INV34's limit (INV34); a Lab hook without one stays a docs gap.
+  A pull request that adds a hook export to Core without an example fails CI
+  when a TypeScript module in the package declares the hook (INV34); a hook
+  from a JavaScript module falls to review, and a Lab hook without an example
+  stays a docs gap.
 
 ### Source comments
 
@@ -548,17 +550,25 @@ the rest:
   same-name source file, and imports only packages the docsite installs. A
   component's page may instead show a `kind: 'setup'` doc example, as code; a
   hook needs a live example (INV28). The docsite generator records what each
-  page shows, and CI fails the pull request when a new export has no docs entry
-  or no example there (DEC-26). An export under a new name for a
+  page shows, and CI fails the pull request when a new export from a
+  TypeScript module in the package has no docs entry or no example there
+  (DEC-26). An export under a new name for a
   declaration the base already exported is not new. A public component or hook
   that already has no example is a docs gap (DEC-16), and so is a Lab
   component or hook without one: Lab's entry points are exempt (DEC-26).
-  INV34 limit: the check
-  reads the entries whose target is an object with a `source` naming a `.ts` or
-  `.tsx` file, except wildcard entries, and follows named, default, star and
-  namespace re-exports, destructured names and `export import` aliases. It does
-  not list exports of any other entry or the names behind `export * from`
-  another package; review checks those exports and any other export form.
+  INV34 limit: CI checks TypeScript entry modules; JavaScript modules fall to
+  review. The check reads the entries whose target is an object with a
+  `source` naming a `.ts` or `.tsx` file, except wildcard entries, and the
+  package's own `.ts` and `.tsx` modules, alike at the base and the head. It
+  follows named, default, star and namespace re-exports, destructured names
+  and `export import` aliases. It does not list exports of any other entry,
+  the names behind `export * from` another package, or a name that a
+  JavaScript module or a module outside the package provides; review checks
+  those exports and any other export form.
+
+  INV34 gap: a component or hook that a JavaScript module declares can ship
+  from a Core entry point with no docs entry or example, because CI does not
+  read JavaScript modules; review is the only check.
 
 ## Path applicability
 
@@ -1412,8 +1422,9 @@ The example-coverage report checks hook examples the way it checks
 component-doc examples: it reports missing and non-conforming examples and never
 gates a merge or release (owner decision, 2026-09-30). A new public component or
 hook export from Core is the one exception: CI fails the pull request that adds it without
-an example, within INV34's limit, and review covers what the limit leaves out
-(INV34, DEC-26).
+an example when a TypeScript module in the package declares it, and review
+covers JavaScript modules and what else INV34's limit leaves out (INV34,
+DEC-26).
 
 Rejected: an example that renders a component which calls the hook internally,
 because the reader never sees the hook wired.
@@ -1544,8 +1555,9 @@ rules.
 The owner said: "can we make sure all new components and hooks get examples
 that show up on the docsite", and on 2026-12-10: "Lab can be exempt". A pull
 request that adds a public component or hook to Core adds its docs entry and an
-example on its docsite page, and CI fails it otherwise, within INV34's limit
-(INV34). Lab's entry points are exempt: a Lab component or hook without an
+example on its docsite page. CI fails it otherwise when a TypeScript module in
+the package declares the export; JavaScript modules fall to review (INV34's
+limit). Lab's entry points are exempt: a Lab component or hook without an
 example is a docs issue (DEC-16). The check reads the package entry points at the
 pull request's base and head, so a public component or hook that already lacks
 an example does not fail it; that gap stays a docs issue (DEC-16).
@@ -1586,7 +1598,7 @@ an example, because the direction names new components and hooks.
 | INV31, DEC-18        | `scripts/check-knowledge.test.mjs` "approval line history"; `pnpm check:knowledge --base <base>` lists each changed approval line with its original decider; review and merge tooling outside the repository require that decider's exact-head approval (the INV31 enforcement gap below)                                                                                                                                                                        | A pull request that changes or removes an existing Decider or `approved_by` line is approved or merged without the original decider's exact-head approval, or a pull request that only adds a decision or an approver is held                                                                                                                                                                                                                                   |
 | INV32, DEC-20        | `scripts/lib/knowledge-status-phrases.test.mjs`; `pnpm check:knowledge` warns on each build-status or sequencing phrase in a spec or architecture record and does not fail (DEC-20); review of each changed record against rubric item R7 in `docs/contributing/spec-writing.md`, reported under `## Writing rubric results`                                                                                                                                     | A changed record states build status or work order outside a requirement gap or one status line, with no R7 finding; or a requirement gap in the `<FR or INV id> gap:` form, a single status line, or a template-required lifecycle field is reported as an R7 finding                                                                                                                                                                                          |
 | INV33, DEC-21        | `.github/scripts/api-tagalong.test.mjs`                                                                                                                                                                                                                                                                                                                                                                                                                          | An added or changed row whose component is outside the title scope and the `Components:` line, not named in a code span or the `Components:` line under `## Scope`, and not decided by a current record, is not listed as a tag-along; an in-scope, named, removed, or decided row is listed as a tag-along; a decided row outside the scope is missing from the summary; a row matches another package's components; or an unreadable API changes file exits 0 |
-| INV34, DEC-26        | `scripts/check-new-export-examples.test.mjs`, `scripts/lib/public-exports.test.mjs`, `apps/docsite/src/__tests__/example-index.test.ts` (the docsite generator's example index matches what each page shows), and the CI step that runs `node scripts/check-new-export-examples.mjs --base <base> --index <index>` after the generator; review of the exports INV34's limit leaves out                                                                           | A pull request that adds a public component or hook export to Core with no docs entry or no example on its docsite page passes, or a pull request fails for a component or hook the base already exported                                                                                                                                                                                                                                                       |
+| INV34, DEC-26        | `scripts/check-new-export-examples.test.mjs`, `scripts/lib/public-exports.test.mjs`, `apps/docsite/src/__tests__/example-index.test.ts` (the docsite generator's example index matches what each page shows), and the CI step that runs `node scripts/check-new-export-examples.mjs --base <base> --index <index>` after the generator; review of the exports INV34's limit leaves out                                                                           | A pull request that adds a public component or hook export to Core, from a TypeScript module in the package, with no docs entry or no example on its docsite page passes, or a pull request fails for a component or hook the base already exported                                                                                                                                                                                                             |
 | DEC-15               | `.github/scripts/knowledge-paths.test.mjs`, `.github/scripts/change-scope.test.mjs`, `scripts/check-knowledge.test.mjs`, `scripts/specs-for-file.test.mjs`, and `pnpm check:knowledge`                                                                                                                                                                                                                                                                           | A component or module record outside `docs/specs/components/<ComponentRoot>/`, a `*.spec.md` left in a component package's source tree or beside a Swift view, a record matched to the wrong package when two share a root, a record whose component root no registered package's source tree has, a platform record whose id or `platform_of` does not match its path, or a platform record change that skips the spec-owner gate                              |
 
 Evidence placement is enforced by contributors and reviewers. The local

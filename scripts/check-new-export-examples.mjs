@@ -13,7 +13,9 @@
  *   entry points (each `exports` entry whose target names a `.ts` or
  *   `.tsx` source, except `./internal/*` and wildcard entries) export at the
  *   head but not at the base and that has no
- *   docsite page or no example on its page. Exit 1 when one fails.
+ *   docsite page or no example on its page. Exit 1 when one fails. It reads
+ *   the package's TypeScript modules at the base and the head alike; a name
+ *   from a JavaScript module is outside the check and falls to review.
  * @position CI runs it after the docsite generator
  *   (`architecture:knowledge-contracts` INV34). The docsite's own index
  *   decides what a page shows, so the check and the docsite cannot disagree.
@@ -51,11 +53,24 @@ export function entriesOf(manifestText, packageDir) {
   return {name: manifest.name, entries};
 }
 
-/** @param {string} root */
-function workingTreeReader(root) {
+/**
+ * Reads the package's source files in the working tree. It reads the files
+ * the commit reader reads, the package's `.ts` and `.tsx` files and its
+ * package.json, so the base and the head are read alike.
+ * @param {string} root
+ * @param {string} packageDir
+ */
+function workingTreeReader(root, packageDir) {
   return {
     /** @param {string} file */
     read(file) {
+      const inPackage = file.startsWith(`${packageDir}/`);
+      if (
+        !inPackage ||
+        !(/\.tsx?$/.test(file) || file === `${packageDir}/package.json`)
+      ) {
+        return null;
+      }
       try {
         return fs.readFileSync(path.join(root, file), 'utf8');
       } catch {
@@ -110,16 +125,11 @@ export function readExampleIndex(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8')).packages;
 }
 
-const UNREADABLE =
-  'the check cannot read it, so it cannot list what it exports: make it a ' +
-  '.ts or .tsx module, or re-export its names one by one';
-
 /**
  * @typedef {object} Gap
  * @property {string} pkg package name
  * @property {string} name
- * @property {'component' | 'hook' | 'module'} kind `module`: a module the
- *   check cannot read, so it cannot list the module's exports
+ * @property {'component' | 'hook'} kind
  * @property {string} problem what the docsite lacks, and how to add it
  */
 
@@ -193,7 +203,7 @@ export function findNewExportGaps(root, base, index) {
   /** @type {Gap[]} */
   const gaps = [];
   for (const packageDir of CHECKED_PACKAGES) {
-    const headReader = workingTreeReader(root);
+    const headReader = workingTreeReader(root, packageDir);
     const headPackage = entriesOf(
       headReader.read(`${packageDir}/package.json`),
       packageDir,
@@ -216,10 +226,6 @@ export function findNewExportGaps(root, base, index) {
     for (const item of head) {
       if (item.kind === 'value' || baseNames.has(item.name)) continue;
       if (baseDeclarations.has(`${item.file}#${item.local}`)) continue;
-      if (item.kind === 'unreadable') {
-        gaps.push({pkg, name: item.name, kind: 'module', problem: UNREADABLE});
-        continue;
-      }
       const problem = exampleProblem(item, pkg, packageDir, index, root);
       if (problem) gaps.push({pkg, name: item.name, kind: item.kind, problem});
     }
@@ -237,7 +243,7 @@ export function findAllExportGaps(root, index) {
   /** @type {Gap[]} */
   const gaps = [];
   for (const packageDir of CHECKED_PACKAGES) {
-    const reader = workingTreeReader(root);
+    const reader = workingTreeReader(root, packageDir);
     const found = entriesOf(
       reader.read(`${packageDir}/package.json`),
       packageDir,
@@ -246,10 +252,6 @@ export function findAllExportGaps(root, index) {
     const pkg = found.name;
     for (const item of readPublicExports(reader, found.entries)) {
       if (item.kind === 'value') continue;
-      if (item.kind === 'unreadable') {
-        gaps.push({pkg, name: item.name, kind: 'module', problem: UNREADABLE});
-        continue;
-      }
       const problem = exampleProblem(item, pkg, packageDir, index, root);
       if (problem) gaps.push({pkg, name: item.name, kind: item.kind, problem});
     }
