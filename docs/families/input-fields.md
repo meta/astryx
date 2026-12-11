@@ -148,12 +148,19 @@ another implementation helper.
   submission and judge an entry that is not committed at the `submit` event,
   and the member's handling of its control's `invalid` event (`spec:AST-120`
   FR1–FR4). Each member passes the message of the rejected entry its control
-  holds and its judgment of an entry that is not committed, and writes the
-  validity in its Enter and blur handlers; when an entry is rejected stays
-  with the member. No shared engine of `architecture:react-component-runtime`
-  INV19 handles constraint validation or form submission, and
-  `useEntryErrorReport` owns what the field shows and reports, not its
-  control's validity or its form's events, so this hook is its own module.
+  holds and its judgment of an entry that is not committed, attaches the
+  hook's two refs to its control and to an element beside it, renders the
+  alert text the hook returns, and writes the validity in its Enter and blur
+  handlers with `commitRejectedEntryValidity`; `rejectedEntryMessage` gives
+  the message FR15 puts on the control. When an entry is rejected stays with
+  the member. The members of one form share the hook's state: one set of
+  listeners for the form and one record of a person's submission, so the
+  first rejected field of the form reports once, whichever members the form
+  holds; a copy in each member cannot do that. No shared engine of
+  `architecture:react-component-runtime` INV19 handles constraint validation
+  or form submission, and `useEntryErrorReport` owns what the field shows and
+  reports, not its control's validity or its form's events, so this hook is
+  its own module.
 - The internal hook `useEntryErrorBehavior`
   (`packages/core/src/Field/useEntryErrorBehavior.ts`) resolves FR14 for
   DateInput, DateTimeInput, and TimeInput: the field's own
@@ -344,10 +351,12 @@ another implementation helper.
 - **FR16 — A rejected entry stops a native form submission.** While DateInput,
   DateTimeInput, TimeInput, or NumberInput holds an entry whose rejection it
   reveals, its control fails constraint validation, so a submit button, Enter,
-  or `requestSubmit()` does not submit the form. After a person's own
-  submission, the browser shows no bubble on such a field, and when no other
-  control of the form is invalid and no form handler cancelled the `invalid`
-  event, focus moves to the first such field. A form with `noValidate`, a
+  or `requestSubmit()` does not submit the form. When the browser validates a
+  submission that a person's press on a submit button of the form, or Enter in
+  a field, starts, the browser shows no bubble on such a field, and when no
+  other control of the form is invalid and no form handler cancelled the
+  `invalid` event, focus moves to the first such field. A validation that
+  script starts keeps the browser's report. A form with `noValidate`, a
   submitter with `formNoValidate`, and `form.submit()` still submit.
   `spec:AST-120` owns the rule.
 

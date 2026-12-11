@@ -120,11 +120,12 @@ control's `validity` and `validationMessage`, its `invalid` event, and the
   `formNoValidate`.
 - A **person's submission** starts with a person's press on a submit button of
   the form, or with Enter in one of its fields where that Enter starts a
-  submission. It covers the browser's validation of a native submission and
-  every validation that an app's script runs in the same task as that press or
-  key, also on a form with `noValidate` or from a submitter with
-  `formNoValidate`. Script starts every other validation: a `requestSubmit()`,
-  `reportValidity()`, or `checkValidity()` call in another task.
+  submission. It covers the browser's own validation of that native
+  submission, which runs after the listeners of the press or key. Script starts
+  every other validation: a `requestSubmit()`, `reportValidity()`, or
+  `checkValidity()` call, in a listener of that press or key as in another
+  task. A `requestSubmit()` call in a click handler, of a submit button or of
+  a button that is not one, is such a call.
 - **Constraint validation**, `validationMessage`, and the `invalid` event are
   as the HTML standard defines them.
 - A **member's control** is the control the person edits: its typed input or
@@ -171,12 +172,13 @@ control's `validity` and `validationMessage`, its `invalid` event, and the
   outside `min` or `max` fails the browser's own range check before the member
   reveals a rejection; the browser handles that failure, with its own message.
 - **FR3 — After a person's submission, focus moves to the first rejected field,
-  with no bubble.** A member handles its control's `invalid` event only in a
-  person's submission. When script starts the validation, the member leaves the
-  event to the browser: `reportValidity()`, and a `requestSubmit()` that the
-  browser's validation stops, move focus to the first invalid control and show
-  the browser's bubble there, with the text FR1 states for a member's rejected
-  entry, and `checkValidity()` moves no focus. When a validation in a person's
+  with no bubble.** A member handles its control's `invalid` event only when
+  the browser validates a person's submission. When script starts the
+  validation, the member leaves the event to the browser: `reportValidity()`,
+  and a `requestSubmit()` that the browser's validation stops, move focus to
+  the first invalid control and show the browser's bubble there, with the text
+  FR1 states for a member's rejected entry, and `checkValidity()` moves no
+  focus and announces nothing. When the browser's validation of a person's
   submission finds a member's rejected entry:
   1. The browser shows no validation bubble for that member's control. A
      standalone field already shows the message; inside an InputGroup the member
@@ -333,10 +335,13 @@ Requirement gaps:
   and is still in it, its entry is not judged at the `submit` event, and the
   browser handles its `invalid` event.
 - FR3 gap: `NumberInput` and `TimeInput` do not tell a person's press or Enter
-  from one that script dispatches, nor an Enter that starts a submission from
-  one that starts none. They therefore also handle a validation that follows a
-  script `click()` on a submit button, and one that script runs in the task of
-  an Enter that starts no submission.
+  from one that script dispatches, so they also handle the browser's validation
+  that follows a script `click()` on a submit button. In the task of a person's
+  press or Enter, they tell a validation that script starts from the browser's
+  own only while a listener of that press or key runs, after a press or key
+  whose default action an app prevented, and where the form or the pressed
+  button skips validation. They handle any other validation that script starts
+  in that task, as in a listener of a later event, as the browser's own.
 - AR1 gap: inside an InputGroup, a stopped submission shows no visible message,
   because a grouped member shows none (`spec:AST-118` AR3 gap).
 
