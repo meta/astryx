@@ -586,6 +586,11 @@ export interface FixedLayerReturn {
  */
 interface InternalContextRenderProps extends ContextRenderProps {
   /**
+   * The fallback list, in place of the standard list. ContextMenu passes its
+   * named flips (`getNamedFlipFallbacks` in `layerSlideRules.ts`).
+   */
+  positionTryFallbacks?: string;
+  /**
    * Rendered where the layer is written while no layer is mounted, and
    * removed in the commit that mounts the layer: content that stands in for
    * the layer until then, such as a tooltip's description before its first
@@ -2770,10 +2775,11 @@ function useLayerImplementation(
         onMouseEnter,
         onMouseLeave,
         whileUnmounted,
+        positionTryFallbacks: fallbacks,
       } = props || {};
 
       // CSS anchor positioning (dynamic, not in StyleX)
-      const standardFallbacks = getPositionTryFallbacks(placement);
+      const standardFallbacks = fallbacks ?? getPositionTryFallbacks(placement);
       // An above or below layer that keeps its anchor clear uses one combined
       // list whose options never overlap the anchor (FR4).
       const clearFallbacks =

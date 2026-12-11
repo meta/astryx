@@ -87,6 +87,10 @@ import {useTypeahead} from '../hooks/useTypeahead';
 import {useLongPress} from '../hooks/useLongPress';
 import {isAndroidPlatform} from '../utils/isApplePlatform';
 import {layerAnimations} from '../Layer/layerAnimations.stylex';
+import {
+  ensureNamedFlipRules,
+  getNamedFlipFallbacks,
+} from '../Layer/layerSlideRules';
 import {surfaceEdgeStyles} from '../Popover/surfaceEdge.stylex';
 import {layerViewportInset} from '../Layer/layerViewportInset.stylex';
 import {
@@ -662,6 +666,7 @@ export function ContextMenu({
         // A first open mounts the layer, and the show runs from the popover
         // element's callback ref as it attaches, in the same commit, before
         // the browser paints; a later one shows at once.
+        ensureNamedFlipRules(anchorEl?.ownerDocument ?? document);
         focusOnShowRef.current = true;
         layer.show();
       }
@@ -972,6 +977,9 @@ export function ContextMenu({
           placement: 'below',
           alignment: 'start',
           xstyle: [popoverXstyle, layerAnimations.below],
+          // Chrome 133 for Android freezes when it tries a flip tactic for a
+          // menu anchored to the cursor.
+          positionTryFallbacks: getNamedFlipFallbacks(),
         })
       )}
     </>
