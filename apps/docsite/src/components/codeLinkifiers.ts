@@ -71,7 +71,7 @@ const KNOWN_COMPONENTS = new Set(
  * so snippets like `<Button open>` and phrases that merely contain a name stay
  * plain code. Case-sensitive on purpose: `button` is the HTML element,
  * `Button` the component. XDS-prefixed aliases resolve to the unprefixed page,
- * matching the prose linkifier (changelogLinkify's linkifyComponents).
+ * matching the changelog's component links (changelogComponentLinks.ts).
  */
 const componentName: CodeLinkifier = code => {
   const jsx = /^<([A-Z][A-Za-z\d]*)\s*\/?>$/.exec(code);

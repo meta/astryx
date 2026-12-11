@@ -1,4 +1,4 @@
-Results for "search" (20 of 121)
+Results for "search" (20 of 122)
 name:        cli/api/functions/search
 domain:      doc
 package:     @astryxdesign/cli

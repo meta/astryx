@@ -9,7 +9,7 @@
  *   (default https://registry.npmjs.org), `ASTRYX_PUBLISH_ATTEMPTS` (3) and
  *   `ASTRYX_PUBLISH_WAITS_MS` (milliseconds to wait before each retry, default
  *   "20000,60000"; its first value is also the wait between registry reads,
- *   default 5000) exist so tests can run the real script quickly.
+ *   default 5000). The canary job raises the attempt limit to four.
  * @output Exit 0 when the registry has `name@version` (already there, just
  *   published, or published by an attempt whose client reported a failure);
  *   exit 1 when every attempt failed and the registry still does not have it.

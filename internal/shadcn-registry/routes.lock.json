@@ -640,6 +640,11 @@
       "aliases": []
     },
     {
+      "name": "component-lab-icon-next",
+      "path": "components/lab/icon-next",
+      "aliases": []
+    },
+    {
       "name": "component-lab-line-clamp",
       "path": "components/lab/line-clamp",
       "aliases": []
@@ -785,11 +790,6 @@
       "aliases": []
     },
     {
-      "name": "component-lab-svg-icon",
-      "path": "components/lab/svg-icon",
-      "aliases": []
-    },
-    {
       "name": "component-lab-tab-bar",
       "path": "components/lab/tab-bar",
       "aliases": []
@@ -849,16 +849,6 @@
     {
       "name": "component-lab-video-player",
       "path": "components/lab/video-player",
-      "aliases": []
-    },
-    {
-      "name": "component-lab-weighted-icon-sprite",
-      "path": "components/lab/weighted-icon-sprite",
-      "aliases": []
-    },
-    {
-      "name": "component-lab-weighted-svg-icon",
-      "path": "components/lab/weighted-svg-icon",
       "aliases": []
     },
     {
@@ -5370,6 +5360,11 @@
     {
       "name": "showcase-icon-button-default",
       "path": "showcases/icon-button/default",
+      "aliases": []
+    },
+    {
+      "name": "showcase-icon-next-default",
+      "path": "showcases/icon-next/default",
       "aliases": []
     },
     {

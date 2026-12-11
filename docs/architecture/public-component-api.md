@@ -412,8 +412,23 @@ guidance owns the process used to propose and test APIs.
   width, pointer, contrast or motion (`spec:AST-012`); this invariant binds a
   component's defaults, not a theme's choices.
 
-This record applies to stable public packages, and INV23 also applies to Lab
-source. INV8's handle-ref rule (DEC-10) applies in every package, Lab, Charts
+- **INV33 — A composed pattern is built from parts, not extended by
+  exceptions.** A large composed pattern, such as Comments, is assembled from
+  exported functional parts that a product can arrange itself. When a product
+  needs something the pattern does not show, it composes those parts. The
+  pattern does not gain a prop that passes one product's piece through: no
+  replacement slot, no render override, and no layout number such as a column
+  width. A pattern keeps a prop only for behavior it owns. A named element prop,
+  which takes the product's element by name and places it where the pattern
+  says (such as an empty state or a composer), is not a pass-through. A single larger
+  component is acceptable in two cases (DEC-16): its behavior must be owned in
+  one place, as one state machine, one keyboard and focus model, or one
+  accessibility tree across what it shows, as in PowerSearch and Markdown's
+  tables; or it extends through a plugin system instead of per-need props, as
+  RichTextEditor and Table do.
+
+This record applies to stable public packages, and INV23 and INV33 also apply
+to Lab source. INV8's handle-ref rule (DEC-10) applies in every package, Lab, Charts
 and Vega included. Lab components are not stable public promises until
 promotion.
 
@@ -696,6 +711,23 @@ Rejected: per-component judgment with no shared rule (the same question
 returned for gestures, pointer events and edge fades); a new record (it would
 restate INV17, `spec:AST-094` FR13 and `spec:AST-012`'s boundary).
 
+### DEC-16 — Composed patterns are built from parts
+
+**Reference:** `architecture:public-component-api/DEC-16`
+**Decider:** `cixzhang`, `2026-12-06 07:57 PT`
+
+The owner said: "large composed patterns like comments seem poorly designed if
+we keep needing to add these exceptions. Prefer functionsl patterns that able
+for composition instead", and on when one larger component is fine: "maybe with
+tightly coordinated behaviors or plugins". INV33 states the rule and its two
+exceptions. On 2026-12-10 the owner added that a named element prop, such as
+an empty state the product passes, is not a pass-through. Comments, whose parts share no single state machine or plugin seam,
+is built from parts; PowerSearch and Markdown's tables keep one component for
+their coordinated behavior; RichTextEditor and Table extend through plugins.
+
+Rejected: the rule with no exceptions; no rule, with each pass-through prop
+judged on its own.
+
 ## Verification
 
 | Invariant               | Evidence                                                                                                                                                | Failure signal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
@@ -773,6 +805,10 @@ Known verification gaps:
   and has no `create…` factory yet; no full inventory exists yet. Each conforms
   by adding its factory; a shipped hook's signature changes only when a real
   need arises (INV21a).
+- INV33 gap: Lab Comments takes six render overrides (`renderAnchor`,
+  `renderBody`, `renderVersionBody`, `renderAdditionalActions`,
+  `renderComposer`, `renderEvent`), each passing a product's piece through
+  instead of letting the product compose parts.
 - INV29 gap: no lint rule checks the `Ref` suffix or the ref type;
   public-API review is the only check. Eight shipped members break the rule:
   `useMenuPress`'s `getScroller` and `useLayerDismissal`'s `getContainer` take

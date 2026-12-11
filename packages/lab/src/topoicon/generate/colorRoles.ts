@@ -12,7 +12,8 @@
  * flagged as ambiguous. Authored roles always win.
  */
 
-import type {ColorRole, Loop, Point, Surface} from '../format/types';
+import type {ColorRole, Loop, Surface} from '../format/types';
+import {centroid, pointInLoop} from './geometry';
 
 /** A part with less than this share of the main body's ink is a small mark. */
 export const MASS_RATIO = 0.5;
@@ -51,31 +52,6 @@ function area(l: Loop): number {
     a += p[0] * q[1] - q[0] * p[1];
   }
   return Math.abs(a / 2);
-}
-
-function inside(pt: Point, poly: Loop): boolean {
-  let c = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const a = poly[i],
-      b = poly[j];
-    if (
-      a[1] > pt[1] !== b[1] > pt[1] &&
-      pt[0] < ((b[0] - a[0]) * (pt[1] - a[1])) / (b[1] - a[1]) + a[0]
-    ) {
-      c = !c;
-    }
-  }
-  return c;
-}
-
-function centroid(l: Loop): Point {
-  let x = 0,
-    y = 0;
-  for (const p of l) {
-    x += p[0];
-    y += p[1];
-  }
-  return [x / l.length, y / l.length];
 }
 
 function ink(s: RoleSurface): number {
@@ -159,7 +135,7 @@ export function assign(
   const mainBody = surfaces[main];
   const inHoleOfMain = (s: RoleSurface): boolean => {
     const c = centroid(s.outer);
-    return mainBody.holes.some(h => inside(c, h));
+    return mainBody.holes.some(h => pointInLoop(c, h));
   };
   // A single small part next to the body and on its centre line is part of
   // the body (a clapper, a battery terminal). Repeated similar marks (rain

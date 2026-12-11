@@ -14,6 +14,7 @@
 
 import {type RenderOptions, type RenderResult, renderIcon} from './renderer';
 import type {IconColors} from '../format/types';
+import {realmValue} from '../format/realm';
 
 /**
  * A render request. `cache: false` skips the cache (for per-frame renders).
@@ -70,18 +71,36 @@ export interface IconCache<Result> {
   key(opts: CacheRequest): string | null;
 }
 
-let nextId = 1;
-const ids = new WeakMap<object, number>();
+interface ObjectIds {
+  next: number;
+  ids: WeakMap<object, number>;
+}
 
-/** Keys use an object's identity, so two models or icons never collide. */
+function isObjectIds(value: unknown): value is ObjectIds {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as {next?: unknown}).next === 'number' &&
+    (value as {ids?: unknown}).ids instanceof WeakMap
+  );
+}
+
+/** Every copy of this module in the page shares one id per object. */
+const objectIds = realmValue(
+  Symbol.for('@astryxdesign/lab/topoicon/object-ids/v1'),
+  (): ObjectIds => ({next: 1, ids: new WeakMap()}),
+  isObjectIds,
+);
+
+/** Keys use an object's identity, so two icons or rules never collide. */
 function objectId(value: object | null | undefined): number {
   if (!value) {
     return 0;
   }
-  let id = ids.get(value);
+  let id = objectIds.ids.get(value);
   if (!id) {
-    id = nextId++;
-    ids.set(value, id);
+    id = objectIds.next++;
+    objectIds.ids.set(value, id);
   }
   return id;
 }
@@ -101,9 +120,6 @@ const KEYED_OPTIONS: Record<keyof RenderOptions | 'cache', true> = {
   protectDots: true,
   colors: true,
   title: true,
-  model: true,
-  loops: true,
-  quant: true,
   filledRule: true,
   liveArea: true,
   safeMargin: true,
@@ -144,9 +160,9 @@ function defaultNow(): number {
 
 /**
  * Every option enters the key as given, so a hit returns exactly the render
- * the request asks for. An object option (model, loops, filled rule) enters
- * by identity. A request with an unknown option or colour gets no key,
- * because the cache cannot know whether that option changes the output.
+ * the request asks for. An object option (the filled rule) enters by
+ * identity. A request with an unknown option or colour gets no key, because
+ * the cache cannot know whether that option changes the output.
  */
 function keyOf(opts: CacheRequest): string | null {
   const c = opts.colors || {};
@@ -167,9 +183,6 @@ function keyOf(opts: CacheRequest): string | null {
     c.washOpacity ?? null,
     c.secondary ?? null,
     opts.title || '',
-    objectId(opts.model),
-    objectId(opts.loops),
-    opts.quant ?? null,
     opts.filledRule === undefined ? -1 : objectId(opts.filledRule),
     opts.liveArea ?? null,
     opts.safeMargin ?? null,
@@ -293,5 +306,8 @@ export function create<Result>(
   };
 }
 
-/** One cache for the whole page. */
+/**
+ * One cache for the page's use of this copy. Each copy keeps its own, so each
+ * copy renders with its own code.
+ */
 export const shared = create();

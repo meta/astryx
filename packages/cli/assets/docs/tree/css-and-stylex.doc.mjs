@@ -77,7 +77,7 @@ export const docs = {
           style: 'do',
           items: [
             'Map by semantic intent: text, surface, border, accent, status, radius, spacing, typography.',
-            'Let the system own color mode. The root Theme syncs `data-theme="light|dark"` and `data-astryx-theme` to `<html>` for portals and first-level theme scope.',
+            'Let the system own color mode. The root `Theme` syncs `data-theme="light|dark"` and `data-astryx-theme` to `<html>` for portals and first-level theme scope.',
             'Prefer CSS variables for runtime theme switching and nested themes.',
           ],
         },
@@ -86,7 +86,7 @@ export const docs = {
           style: 'dont',
           items: [
             'Copy raw hex/px values into a second theme object when a `var(...)` reference would work.',
-            'Run a second unsynchronized dark-mode provider that disagrees with Theme.',
+            'Run a second unsynchronized dark-mode provider that disagrees with `Theme`.',
             'Make another library\'s CSS variables the source of truth for the system. Some consumers need token values outside the DOM.',
           ],
         },
