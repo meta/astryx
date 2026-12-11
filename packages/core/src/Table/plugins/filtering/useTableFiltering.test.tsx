@@ -398,10 +398,19 @@ describe('inline filter fields inside a form', () => {
         defaultOperator: 'at',
         operators: [{key: 'at', label: 'at', value: {type: 'time'}}],
       },
+      {
+        key: 'due',
+        label: 'Due',
+        defaultOperator: 'on',
+        operators: [{key: 'on', label: 'on', value: {type: 'date_absolute'}}],
+      },
     ],
   };
 
-  it.each([['time', 'At', 'at', 'textbox', '25:99']] as const)(
+  it.each([
+    ['time', 'At', 'at', 'textbox', '25:99'],
+    ['date', 'Due', 'due', 'combobox', 'tomorrowish'],
+  ] as const)(
     'a rejected %s filter entry stops the submission of the form around the table, and the filter field takes focus',
     async (_kind, header, filter, role, rejected) => {
       const user = userEvent.setup();

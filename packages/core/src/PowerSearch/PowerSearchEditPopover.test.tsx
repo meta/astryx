@@ -837,6 +837,11 @@ describe('an open value editor inside a form', () => {
         label: 'Level',
         operators: [{key: 'equals', label: 'equals', value: {type: 'integer'}}],
       },
+      {
+        key: 'due',
+        label: 'Due',
+        operators: [{key: 'on', label: 'on', value: {type: 'date_absolute'}}],
+      },
     ],
   };
   const filters = {
@@ -844,6 +849,11 @@ describe('an open value editor inside a form', () => {
       field: 'level',
       operator: 'equals',
       value: {type: 'integer', value: 5},
+    },
+    date: {
+      field: 'due',
+      operator: 'on',
+      value: {type: 'date_absolute', unixSeconds: 1710039600},
     },
   } satisfies Record<string, PowerSearchFilter>;
 
@@ -860,7 +870,10 @@ describe('an open value editor inside a form', () => {
     );
   }
 
-  it.each([['number', 'spinbutton', 'Value', '1.5']] as const)(
+  it.each([
+    ['number', 'spinbutton', 'Value', '1.5'],
+    ['date', 'combobox', 'Date', 'tomorrowish'],
+  ] as const)(
     'a rejected %s entry stops the submission of the form around the editor',
     async (kind, role, name, rejected) => {
       const user = userEvent.setup();
