@@ -24,10 +24,14 @@ describe('touchActionRule', () => {
     const element = document.createElement('div');
     document.body.append(element);
     expect(markTouchAction(element, 'pan-y')).toBe(true);
-    expect(document.head.querySelector('style')?.textContent).toContain(
-      'pan-y',
-    );
+    // The head can also hold the style elements of modules that loaded
+    // before this test.
+    const css = Array.from(
+      document.head.querySelectorAll('style'),
+      style => style.textContent,
+    ).join('');
     unmarkTouchAction(element);
+    expect(css).toContain('touch-action:pan-y');
   });
 
   it('lets an error from a constructable sheet that exists through, instead of taking it for a missing one', () => {

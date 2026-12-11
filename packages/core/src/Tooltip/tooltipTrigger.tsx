@@ -21,6 +21,7 @@ import {
   useCallback,
   useId,
   useRef,
+  useState,
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
@@ -177,6 +178,16 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     readNoLayer,
   );
   const isLayerLoaded = layerModule != null;
+  // Counts the renders in which the tooltip turns enabled. A caller can
+  // render the layer only while the tooltip is enabled, so a new count gives
+  // the trigger to the layer that mounts with it. A disabled tooltip keeps
+  // its trigger where it is, as before it was disabled.
+  const [enabling, setEnabling] = useState({isEnabled, count: 0});
+  let enabledCount = enabling.count;
+  if (enabling.isEnabled !== isEnabled) {
+    enabledCount = isEnabled ? enabling.count + 1 : enabling.count;
+    setEnabling({isEnabled, count: enabledCount});
+  }
   // Until the layer module loads, the trigger refs change when these change,
   // so the ref callback that attaches the trigger applies them. When it has
   // loaded, the refs change once more and hand the trigger to the layer.
@@ -199,6 +210,11 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
   // The layer's trigger API. The layer writes it in the commit that mounts it,
   // before the ref callbacks of that commit run.
   const layerRef = useRef<TooltipLayerReturn | null>(null);
+  // Set when a caller removes the trigger's wiring as it disables the
+  // tooltip (DropdownMenu's Button while its menu is open). The caller can
+  // also unmount the layer then, and a new layer does not know that the
+  // trigger missed the focus that arrived meanwhile.
+  const wasSuppressedRef = useRef(false);
   const latestRef = useCommittedRef({isEnabled, isOpen, focusTrigger});
   const tapRecognizer = useTapRecognizer();
 
@@ -273,15 +289,34 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       const view = el.ownerDocument.defaultView;
       // A scroll that moves the trigger out from under the pointer ends a
       // held hover, and any scroll ends a held focus, as the layer's
-      // dismissal ends an open tooltip. A scroll event can arrive a frame
-      // after the scroll that caused it, so a hover still over the trigger
-      // stays.
+      // dismissal ends an open tooltip. A scroll event comes in the frame
+      // after its scroll, before that frame's animation frame callbacks. So
+      // only a scroll event after the first animation frame of an intent
+      // reports a scroll during the intent. An earlier one reports a scroll
+      // before the intent, or the scroll that a focus does to show its
+      // element.
       let stopScrollWatch: (() => void) | null = null;
+      let isScrollWatchArmed = false;
+      let armFrame: number | null = null;
       const onScroll = () => {
+        if (!isScrollWatchArmed) {
+          return;
+        }
         if (!el.matches(':hover')) {
           forget('hover');
         }
         forget('focus');
+      };
+      const watchScroll = (scrollView: Window) => {
+        isScrollWatchArmed = false;
+        if (armFrame != null) {
+          scrollView.cancelAnimationFrame(armFrame);
+        }
+        armFrame = scrollView.requestAnimationFrame(() => {
+          armFrame = null;
+          isScrollWatchArmed = true;
+        });
+        stopScrollWatch ??= subscribeInput(scrollView, 'scroll', onScroll);
       };
       // Until the layer has the trigger, these listeners record the
       // interaction that wants the tooltip (tooltipIntentRecorder).
@@ -293,8 +328,12 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
           latestRef.current.isOpen !== true,
         want: (interest, tapEvent) => {
           want(interest, tapEvent);
-          if (interest !== 'tap' && view != null) {
-            stopScrollWatch ??= subscribeInput(view, 'scroll', onScroll);
+          if (
+            interest !== 'tap' &&
+            view != null &&
+            latestRef.current.isEnabled
+          ) {
+            watchScroll(view);
           }
         },
         forget,
@@ -302,11 +341,14 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       });
       // The layer starts a hover only at a move after the pointer's arrival.
       // An arrival the layer did not see is handed to it with the interaction.
-      const onMouseEnter = (event: MouseEvent) => {
-        const isArrival =
-          (event as Partial<PointerEvent>).pointerType !== 'touch';
+      // A tap also sends `mouseenter`, after its pointer events, so the
+      // pointer kind comes from the pointer events, as the layer reads it.
+      const onPointerEnter = (event: PointerEvent) => {
+        interestRef.current.isTouchPointer = event.pointerType === 'touch';
+      };
+      const onMouseEnter = () => {
+        const isArrival = interestRef.current.isTouchPointer !== true;
         interestRef.current.isArrivalUnmoved = isArrival;
-        interestRef.current.isTouchPointer = !isArrival;
         if (isArrival) {
           startLoad();
         }
@@ -326,6 +368,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       };
       const onFocusIn = (event: FocusEvent) => recorder.focus(event.target);
       const onFocusOut = () => recorder.blur();
+      el.addEventListener('pointerenter', onPointerEnter);
       el.addEventListener('mouseenter', onMouseEnter);
       el.addEventListener('pointermove', onPointerMove);
       el.addEventListener('mousemove', onPointerMove);
@@ -339,6 +382,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
         ? holdMouseMoves(view)
         : null;
       return () => {
+        el.removeEventListener('pointerenter', onPointerEnter);
         el.removeEventListener('mouseenter', onMouseEnter);
         el.removeEventListener('pointermove', onPointerMove);
         el.removeEventListener('mousemove', onPointerMove);
@@ -347,6 +391,9 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
         el.removeEventListener('focusin', onFocusIn);
         el.removeEventListener('focusout', onFocusOut);
         stopScrollWatch?.();
+        if (armFrame != null) {
+          view?.cancelAnimationFrame(armFrame);
+        }
         releaseMouseMoves?.();
       };
     },
@@ -361,6 +408,13 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     ],
   );
 
+  const noteSuppressedDetach = useCallback(() => {
+    const latest = latestRef.current;
+    if (!latest.isEnabled && latest.isOpen === undefined) {
+      wasSuppressedRef.current = true;
+    }
+  }, [latestRef]);
+
   const interactionRef = useCallback(
     (el: HTMLElement | null) => {
       const layer = isLayerLoaded ? layerRef.current : null;
@@ -371,17 +425,43 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
         if (layer == null) {
           return attachRecorder(el as HTMLElement);
         }
+        if (wasSuppressedRef.current && latestRef.current.isEnabled) {
+          wasSuppressedRef.current = false;
+          // The layer answers the focus that the trigger missed as a focus
+          // before the layer had the trigger: only keyboard focus still on
+          // the trigger shows the tooltip.
+          if (givenInterest == null) {
+            const state = interestRef.current;
+            state.interest = 'focus';
+            state.tapEvent = null;
+            state.isRead = false;
+          }
+        }
         const detach = layer.interactionRef(el);
         if (isShowPendingRef.current) {
           isShowPendingRef.current = false;
           layer.show();
         }
-        return typeof detach === 'function'
-          ? detach
-          : () => layer.interactionRef(null);
+        const release =
+          typeof detach === 'function'
+            ? detach
+            : () => layer.interactionRef(null);
+        return () => {
+          release();
+          // The release runs before this commit writes the flags.
+          queueMicrotask(noteSuppressedDetach);
+        };
       });
     },
-    [isLayerLoaded, attachRecorder],
+    // eslint-disable-next-line @eslint-react/exhaustive-deps -- enabledCount only makes the trigger attach again
+    [
+      isLayerLoaded,
+      enabledCount,
+      attachRecorder,
+      noteSuppressedDetach,
+      latestRef,
+      givenInterest,
+    ],
   );
 
   const positionRef = useCallback(
@@ -402,7 +482,8 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
         },
       );
     },
-    [isLayerLoaded],
+    // eslint-disable-next-line @eslint-react/exhaustive-deps -- enabledCount only makes the trigger attach again
+    [isLayerLoaded, enabledCount],
   );
 
   const ref = useCallback(

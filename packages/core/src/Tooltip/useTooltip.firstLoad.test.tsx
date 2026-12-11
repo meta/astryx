@@ -89,6 +89,32 @@ async function settleLoad(): Promise<void> {
   });
 }
 
+/**
+ * Runs the next animation frame. It runs outside `act`, so the pending
+ * layer load stays pending.
+ */
+function nextFrame(): void {
+  vi.advanceTimersToNextFrame();
+}
+
+/** Makes focus on `button` read as keyboard focus, which jsdom lacks. */
+function markFocusVisible(button: HTMLElement): void {
+  vi.spyOn(button, 'matches').mockImplementation((selector: string) =>
+    selector === ':focus-visible'
+      ? true
+      : HTMLElement.prototype.matches.call(button, selector),
+  );
+}
+
+/** Sets whether `button` reads as under the pointer. */
+function markHovered(button: HTMLElement, isHovered: boolean): void {
+  vi.spyOn(button, 'matches').mockImplementation((selector: string) =>
+    selector === ':hover'
+      ? isHovered
+      : HTMLElement.prototype.matches.call(button, selector),
+  );
+}
+
 function tick(ms: number): void {
   rtl.act(() => {
     vi.advanceTimersByTime(ms);
@@ -145,16 +171,95 @@ describe('useTooltip — first load', () => {
     expect(onShow).toHaveBeenCalledTimes(1);
   });
 
-  it('drops a held hover or focus when the page scrolls before the layer loads', async () => {
+  it('drops a held hover when a scroll before the layer loads moves the trigger from under the pointer', async () => {
     const onShow = vi.fn();
     rtl.render(<Harness onShow={onShow} />);
     rtl.fireEvent.mouseEnter(trigger());
     rtl.fireEvent.pointerMove(trigger(), {pointerType: 'mouse'});
+    nextFrame();
+    markHovered(trigger(), false);
     rtl.fireEvent.scroll(window);
     await settleLoad();
     tick(1000);
     expect(onShow).not.toHaveBeenCalled();
     expect(openTooltip()).toBeNull();
+  });
+
+  it('keeps a held hover when a scroll before the layer loads leaves the trigger under the pointer', async () => {
+    const onShow = vi.fn();
+    rtl.render(<Harness onShow={onShow} />);
+    rtl.fireEvent.mouseEnter(trigger());
+    rtl.fireEvent.pointerMove(trigger(), {pointerType: 'mouse'});
+    nextFrame();
+    markHovered(trigger(), true);
+    rtl.fireEvent.scroll(window);
+    await settleLoad();
+    tick(1000);
+    expect(onShow).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops a held keyboard focus when the page scrolls before the layer loads', async () => {
+    rtl.render(<Harness />);
+    const button = trigger();
+    markFocusVisible(button);
+    rtl.act(() => {
+      button.focus();
+    });
+    nextFrame();
+    rtl.fireEvent.scroll(window);
+    await settleLoad();
+    expect(openTooltip()).toBeNull();
+  });
+
+  it('keeps a held hover or focus when the scroll event reports a scroll from before the intent', async () => {
+    // A browser sends a scroll event in the frame after its scroll, so the
+    // event of a scroll just before the intent, or of the scroll that brings
+    // a focused trigger into view, comes after the intent.
+    rtl.render(<Harness />);
+    const button = trigger();
+    markFocusVisible(button);
+    rtl.act(() => {
+      button.focus();
+    });
+    rtl.fireEvent.scroll(window);
+    await settleLoad();
+    expect(openTooltip()).toHaveTextContent('Helpful text');
+  });
+
+  it('shows for keyboard focus that returned while a caller had unmounted the layer and removed the wiring', async () => {
+    // DropdownMenu's Button drops its tooltip, layer and wiring included,
+    // while its menu is open, and the menu returns focus as it closes.
+    function Suppressible({isEnabled}: {isEnabled: boolean}) {
+      const tooltip = useTooltip({isEnabled});
+      return (
+        <div>
+          <button type="button" ref={isEnabled ? tooltip.ref : undefined}>
+            Trigger
+          </button>
+          <button type="button">Elsewhere</button>
+          {isEnabled ? tooltip.renderTooltip('Helpful text') : null}
+        </div>
+      );
+    }
+    const view = rtl.render(<Suppressible isEnabled />);
+    const button = trigger();
+    markFocusVisible(button);
+    rtl.act(() => {
+      button.focus();
+    });
+    await settleLoad();
+    expect(openTooltip()).toHaveTextContent('Helpful text');
+    view.rerender(<Suppressible isEnabled={false} />);
+    await rtl.act(async () => {
+      rtl.screen.getByRole('button', {name: 'Elsewhere'}).focus();
+      await Promise.resolve();
+    });
+    expect(openTooltip()).toBeNull();
+    rtl.act(() => {
+      button.focus();
+    });
+    view.rerender(<Suppressible isEnabled />);
+    expect(openTooltip()).toHaveTextContent('Helpful text');
   });
 
   it('shows nothing when the pointer leaves before the layer code loads', async () => {
@@ -398,5 +503,19 @@ describe('useTooltip — first load', () => {
     expect(isTooltipLayerLoaded()).toBe(true);
     expect(second).toHaveAccessibleDescription('Helpful text');
     expect(openTooltip()).toHaveTextContent('Helpful text');
+  });
+
+  it("reads a tap's pointer kind from its pointer events, so the tap's mouse events start no hover", async () => {
+    rtl.render(<Harness touchTrigger="none" />);
+    rtl.fireEvent.pointerEnter(trigger(), {pointerType: 'touch'});
+    rtl.fireEvent.pointerDown(trigger(), {pointerType: 'touch'});
+    rtl.fireEvent.pointerUp(trigger(), {pointerType: 'touch'});
+    // The tap's compatibility mouse events come after its pointer events.
+    rtl.fireEvent.mouseEnter(trigger());
+    await settleLoad();
+    rtl.fireEvent.mouseMove(trigger(), {clientX: 5, clientY: 5});
+    rtl.fireEvent.click(trigger());
+    tick(1000);
+    expect(openTooltip()).toBeNull();
   });
 });
