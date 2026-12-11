@@ -106,7 +106,8 @@ refuses it. A PR that lowers a minor plan to a patch is itself refused while a
 `[breaking]` Changeset is pending.
 
 A package in lab, one whose `package.json` marks it `private` and canary-only, needs
-no Changeset, codemod or migration note. Once it leaves lab, its changes follow these
+no Changeset, codemod or migration note. It leaves lab only when its `package.json`
+marks it neither `private` nor canary-only; from then on its changes follow these
 rules like any published package's (`spec:AST-017` FR26).
 
 Core codemods for unreleased changes are staged in
