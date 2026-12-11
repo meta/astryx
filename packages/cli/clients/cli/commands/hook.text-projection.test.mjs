@@ -2,7 +2,8 @@
 
 /**
  * @file `astryx hook <name>` text is a projection of `hook.detail`: it shows
- * nothing the JSON envelope does not carry.
+ * nothing the JSON envelope does not carry, and it prints the import the
+ * envelope names at every detail level.
  */
 
 import {describe, it, expect} from 'vitest';
@@ -47,4 +48,16 @@ describe('hook detail text projection', () => {
     expect(text.stdout).toContain('VisuallyHidden');
     expect(text.stdout).toContain('Toast');
   });
+
+  it.each(['full', 'compact', 'brief'])(
+    'prints the import the JSON names at --detail %s',
+    async detail => {
+      const json = await runCli(['--json', 'hook', HOOK]);
+      const {importPath} = JSON.parse(json.stdout).data;
+      expect(importPath).toMatch(/^@astryxdesign\/core/);
+      const text = await runCli(['hook', HOOK, '--detail', detail]);
+      expect(text.status, text.stderr).toBe(0);
+      expect(text.stdout).toContain(`from '${importPath}'`);
+    },
+  );
 });

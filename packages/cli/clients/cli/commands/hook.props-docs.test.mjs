@@ -3,8 +3,9 @@
 /**
  * @file A hook documented with `props` (its options) and no `params` or
  * `returns`, such as the Table plugin hooks, prints every field of its
- * `hook.detail` JSON in the text, and its short and brief reads match the
- * component read of the same doc.
+ * `hook.detail` JSON in the text, its short and brief reads match the
+ * component read of the same doc, and every read imports it as the component
+ * read does.
  */
 
 import {afterAll, describe, it, expect} from 'vitest';
@@ -94,6 +95,24 @@ describe('a hook documented with props', () => {
     },
     120_000,
   );
+
+  it('imports such a hook as the component read does, at every detail level', async () => {
+    /** @type {string[]} */
+    const wrong = [];
+    for (const name of await propsShapedHooks()) {
+      const component = await runCli(['component', name, '--json'], {cwd});
+      const expected = JSON.parse(component.stdout).data.import;
+      const json = await runCli(['hook', name, '--json'], {cwd});
+      if (JSON.parse(json.stdout).data.importPath !== expected)
+        wrong.push(`${name} --json`);
+      for (const detail of ['full', 'compact', 'brief']) {
+        const run = await runCli(['hook', name, '--detail', detail], {cwd});
+        if (!run.stdout.includes(`from '${expected}'`))
+          wrong.push(`${name} --detail ${detail}`);
+      }
+    }
+    expect(wrong).toEqual([]);
+  }, 120_000);
 
   it('lists such a hook with its props in the full list', async () => {
     const run = await runCli(['hook', '--list', '--detail', 'full'], {cwd});
