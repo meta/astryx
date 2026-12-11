@@ -68,18 +68,6 @@ export function showsSectionHeadings(sections: DocSection[]): boolean {
   );
 }
 
-/**
- * Whether a page's first section repeats the page title. That section shows
- * no heading and leaves the outline, because the page title already heads
- * it. It keeps its anchor, so a link to it opens the top of the page.
- */
-export function opensWithPageTitle(
-  sections: DocSection[],
-  title: string,
-): boolean {
-  return sections[0]?.title === title;
-}
-
 export function normalizeHeadingLevel(
   level: number | undefined,
 ): 3 | 4 | 5 | 6 {

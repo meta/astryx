@@ -5,10 +5,8 @@
 /**
  * @file Which section headings a docs page renders. A simple page renders no
  * section heading, whether its one section is prose or do and don't lists. A
- * lone empty section renders its heading. A first section that repeats the
- * page title renders no heading and leaves the outline. The children that
- * need compiled StyleX are stubbed: this test reads which headings and
- * outline items the view asks for.
+ * lone empty section renders its heading. The children that need compiled
+ * StyleX are stubbed: this test reads which headings the view asks for.
  */
 
 import '@testing-library/jest-dom/vitest';
@@ -23,24 +21,9 @@ vi.mock('../components/docs/AnchorHeading', () => ({
   ),
 }));
 vi.mock('../components/docs/DocPageLayout', () => ({
-  DocPageLayout: ({
-    title,
-    outline,
-    children,
-  }: {
-    title: string;
-    outline: {id: string; label: string}[];
-    children: ReactNode;
-  }) => (
+  DocPageLayout: ({title, children}: {title: string; children: ReactNode}) => (
     <article>
       <h1>{title}</h1>
-      <nav aria-label="On this page">
-        {outline.map(item => (
-          <a key={item.id} href={`#${item.id}`}>
-            {item.label}
-          </a>
-        ))}
-      </nav>
       {children}
     </article>
   ),
@@ -67,8 +50,6 @@ afterEach(cleanup);
 const view = (sections: DocSection[]) =>
   render(<ReferenceDocView title="Page" description="" sections={sections} />);
 const sectionHeadings = () => screen.queryAllByRole('heading', {level: 2});
-const outlineLabels = () =>
-  screen.queryAllByRole('link').map(link => link.textContent);
 
 describe('ReferenceDocView section headings', () => {
   it('renders no section heading on a page whose one section is do and don’t lists', () => {
@@ -110,29 +91,5 @@ describe('ReferenceDocView section headings', () => {
       'One',
       'Two',
     ]);
-    expect(outlineLabels()).toEqual(['One', 'Two']);
-  });
-
-  it('renders no heading for a first section that repeats the page title, and keeps its anchor', () => {
-    view([
-      {
-        title: 'Page',
-        content: [{type: 'prose', text: 'What this page covers.'}],
-      },
-      {title: 'Two', content: [{type: 'prose', text: 'Two.'}]},
-      {title: 'Three', content: [{type: 'prose', text: 'Three.'}]},
-    ]);
-    expect(screen.getAllByRole('heading').map(h => h.textContent)).toEqual([
-      'Page',
-      'Two',
-      'Three',
-    ]);
-    expect(sectionHeadings().map(heading => heading.textContent)).toEqual([
-      'Two',
-      'Three',
-    ]);
-    expect(outlineLabels()).toEqual(['Two', 'Three']);
-    expect(screen.getByText('What this page covers.')).toBeInTheDocument();
-    expect(document.getElementById('page')).not.toBeNull();
   });
 });
