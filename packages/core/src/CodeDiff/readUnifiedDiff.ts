@@ -188,6 +188,8 @@ function parseGitHeader(
 
 interface MutableFile {
   lineStart: number;
+  /** Index just past the last input line read as part of this file. */
+  contentEnd: number;
   oldPath: string | null;
   newPath: string | null;
   status: DiffFileStatus | null;
@@ -195,9 +197,10 @@ interface MutableFile {
   hunks: DiffHunk[];
 }
 
-function emptyFile(lineStart: number): MutableFile {
+function emptyFile(lineStart: number, contentEnd: number): MutableFile {
   return {
     lineStart,
+    contentEnd,
     oldPath: null,
     newPath: null,
     status: null,
@@ -258,9 +261,12 @@ function hasContent(file: MutableFile): boolean {
  * Read unified-diff text into one entry per file, in order.
  *
  * Accepts `git diff` output (with `diff --git`, mode, rename, copy, and
- * binary lines), classic `diff -u` output (`---`/`+++` pairs), several files
+ * binary lines), classic `diff -u` output (`---`/`+++` pairs, with the
+ * `diff -ru` command line before a pair as part of that file), several files
  * in one text, and a bare `@@` hunk with no file header (one file with null
- * paths). Text it cannot read yields `[]`; it never throws.
+ * paths). A line between files that belongs to none, such as `diff -r`'s
+ * `Only in` report, is in no entry's span. Text it cannot read yields `[]`;
+ * it never throws.
  */
 export function readUnifiedDiff(text: string): UnifiedDiffEntry[] {
   const lines = text.split('\n').map(line => line.replace(/\r$/, ''));
@@ -271,13 +277,25 @@ export function readUnifiedDiff(text: string): UnifiedDiffEntry[] {
   let newRemaining = 0;
   let oldLine = 0;
   let newLine = 0;
+  // A classic `diff -ru` command line waiting for the `---`/`+++` pair it
+  // introduces.
+  let commandLine: number | null = null;
 
-  const flush = (lineEnd: number) => {
+  const flush = () => {
     if (file != null && hasContent(file)) {
-      files.push({file: finalize(file), lineStart: file.lineStart, lineEnd});
+      files.push({
+        file: finalize(file),
+        lineStart: file.lineStart,
+        lineEnd: file.contentEnd,
+      });
     }
     file = null;
     hunk = null;
+  };
+  const keep = (index: number) => {
+    if (file != null) {
+      file.contentEnd = index + 1;
+    }
   };
 
   for (let i = 0; i < lines.length; i++) {
@@ -288,6 +306,7 @@ export function readUnifiedDiff(text: string): UnifiedDiffEntry[] {
       const glyph = line[0];
       if (glyph === '\\') {
         // "\ No newline at end of file" — annotates the previous line.
+        keep(i);
         continue;
       }
       if (glyph === '+') {
@@ -298,6 +317,7 @@ export function readUnifiedDiff(text: string): UnifiedDiffEntry[] {
           newLineNumber: newLine++,
         });
         newRemaining--;
+        keep(i);
         continue;
       }
       if (glyph === '-') {
@@ -308,6 +328,7 @@ export function readUnifiedDiff(text: string): UnifiedDiffEntry[] {
           newLineNumber: null,
         });
         oldRemaining--;
+        keep(i);
         continue;
       }
       if (glyph === ' ' || line === '') {
@@ -323,19 +344,21 @@ export function readUnifiedDiff(text: string): UnifiedDiffEntry[] {
         });
         oldRemaining--;
         newRemaining--;
+        keep(i);
         continue;
       }
       // Anything else ends a short hunk; fall through and read it as a header.
       hunk = null;
     }
     if (hunk != null && line.startsWith('\\')) {
+      keep(i);
       continue;
     }
 
     const gitPaths = parseGitHeader(line);
     if (gitPaths != null) {
-      flush(i);
-      file = emptyFile(i);
+      flush();
+      file = emptyFile(i, i + 1);
       file.oldPath = gitPaths.oldPath;
       file.newPath = gitPaths.newPath;
       continue;
@@ -349,10 +372,12 @@ export function readUnifiedDiff(text: string): UnifiedDiffEntry[] {
       // `diff --git` header whose hunks have not started yet. A binary entry
       // never takes a pair: in `diff -r` output it was a file of its own.
       if (file == null || file.hunks.length > 0 || file.isBinary) {
-        flush(i);
-        file = emptyFile(i);
+        flush();
+        file = emptyFile(commandLine ?? i, i);
       }
+      commandLine = null;
       const current: MutableFile = file;
+      current.contentEnd = i + 2;
       current.oldPath = cleanPath(line.slice(4), 'a/');
       current.newPath = cleanPath(lines[i + 1].slice(4), 'b/');
       if (current.oldPath == null && current.status == null) {
@@ -366,7 +391,8 @@ export function readUnifiedDiff(text: string): UnifiedDiffEntry[] {
 
     const header = HUNK_HEADER.exec(line);
     if (header) {
-      file ??= emptyFile(i);
+      file ??= emptyFile(i, i);
+      file.contentEnd = i + 1;
       const oldStart = Number(header[1]);
       const oldLines = header[2] == null ? 1 : Number(header[2]);
       const newStart = Number(header[3]);
@@ -397,8 +423,8 @@ export function readUnifiedDiff(text: string): UnifiedDiffEntry[] {
       binary != null &&
       (file == null || file.hunks.length > 0 || file.isBinary)
     ) {
-      flush(i);
-      const own = emptyFile(i);
+      flush();
+      const own = emptyFile(i, i + 1);
       own.oldPath = cleanPath(binary.oldPath, 'a/');
       own.newPath = cleanPath(binary.newPath, 'b/');
       own.isBinary = true;
@@ -406,10 +432,20 @@ export function readUnifiedDiff(text: string): UnifiedDiffEntry[] {
       continue;
     }
 
+    if (line.startsWith('diff ')) {
+      commandLine = i;
+      continue;
+    }
+    commandLine = null;
     if (file == null) {
       continue;
     }
     const current: MutableFile = file;
+    // Before its first hunk, every non-empty line of a text file is part of
+    // its header (`index`, mode and similarity lines included).
+    if (line !== '' && !current.isBinary && current.hunks.length === 0) {
+      keep(i);
+    }
     if (line.startsWith('new file mode')) {
       current.status = 'added';
     } else if (line.startsWith('deleted file mode')) {
@@ -431,9 +467,10 @@ export function readUnifiedDiff(text: string): UnifiedDiffEntry[] {
       line === 'GIT binary patch'
     ) {
       current.isBinary = true;
+      keep(i);
     }
   }
 
-  flush(lines.length);
+  flush();
   return files;
 }

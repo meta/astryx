@@ -12,7 +12,7 @@
  *
  * SYNC: When modified, update:
  * - /packages/core/src/CodeDiff/splitUnifiedDiff.test.ts
- * - /packages/core/src/CodeDiff/CodeDiff.doc.mjs (utilities section)
+ * - /packages/core/src/CodeDiff/CodeDiff.doc.mjs (usage and examples)
  */
 
 import {readUnifiedDiff} from './readUnifiedDiff';
@@ -29,7 +29,9 @@ export interface UnifiedDiffFile {
 
 /**
  * Split a multi-file unified diff into one entry per file, in order. Git's
- * quoted paths are decoded. Text that holds no diff returns an empty array.
+ * quoted paths are decoded. A `diff -ru` command line goes with the file it
+ * introduces; a line that belongs to no file, such as `Only in`, is left out.
+ * Text that holds no diff returns an empty array.
  *
  * @example
  * ```
@@ -40,18 +42,9 @@ export interface UnifiedDiffFile {
  */
 export function splitUnifiedDiff(text: string): UnifiedDiffFile[] {
   const lines = text.split('\n');
-  return readUnifiedDiff(text).map(({file, lineStart, lineEnd}) => {
-    const own = lines.slice(lineStart, lineEnd);
-    // The text's own final newline leaves one empty piece after the last
-    // line. An empty line inside a file can be a context line whose space a
-    // tool stripped, so it stays.
-    if (lineEnd === lines.length && own[own.length - 1] === '') {
-      own.pop();
-    }
-    return {
-      oldPath: file.oldPath,
-      newPath: file.newPath,
-      patch: `${own.join('\n')}\n`,
-    };
-  });
+  return readUnifiedDiff(text).map(({file, lineStart, lineEnd}) => ({
+    oldPath: file.oldPath,
+    newPath: file.newPath,
+    patch: `${lines.slice(lineStart, lineEnd).join('\n')}\n`,
+  }));
 }

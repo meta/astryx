@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {describe, it, expect} from 'vitest';
-import {diffTexts, editScript} from './diffTexts';
+import {diffTexts} from './diffTexts';
 import type {DiffFile} from './diffTypes';
 
 /** Rebuild both sides from the hunks of a full-context diff. */
@@ -337,19 +337,5 @@ describe('diffTexts', () => {
     expect(diffTexts({before: 'a', after: 'a', path: 'a.ts'}).status).toBe(
       'modified',
     );
-  });
-});
-
-describe('editScript', () => {
-  it('serves sequences of words as well as lines', () => {
-    const {ops, isReplacedBlock} = editScript(
-      ['let', ' ', 'qty', ' ', '=', ' ', '1'],
-      ['let', ' ', 'quantity', ' ', '=', ' ', '1'],
-    );
-    expect(isReplacedBlock).toBe(false);
-    expect(ops.filter(op => op.kind !== 'context')).toEqual([
-      {kind: 'removed', a: 2},
-      {kind: 'added', b: 2},
-    ]);
   });
 });

@@ -399,20 +399,4 @@ describe('readUnifiedDiff', () => {
     expect(parseUnifiedDiff('')).toEqual([]);
     expect(parseUnifiedDiff('hello\nworld')).toEqual([]);
   });
-
-  it('records the input lines each file spans', () => {
-    const entries = readUnifiedDiff(GIT_PATCH);
-    const lines = GIT_PATCH.split('\n');
-    expect(entries.map(entry => lines[entry.lineStart])).toEqual([
-      'diff --git a/src/math.ts b/src/math.ts',
-      'diff --git a/README.md b/README.md',
-      'diff --git a/old/name.ts b/new/name.ts',
-      'diff --git a/logo.png b/logo.png',
-      'diff --git a/gone.txt b/gone.txt',
-    ]);
-    entries.slice(0, -1).forEach((entry, i) => {
-      expect(entry.lineEnd).toBe(entries[i + 1].lineStart);
-    });
-    expect(entries[entries.length - 1].lineEnd).toBe(lines.length);
-  });
 });

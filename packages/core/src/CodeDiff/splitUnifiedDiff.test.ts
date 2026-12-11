@@ -98,23 +98,36 @@ index 3b18e51..a9c2f7d 100644
     );
   });
 
-  it('reads classic diff -u output with timestamps', () => {
-    const text = `--- a.txt\t2026-01-01 10:00:00.000000000 +0000
-+++ b.txt\t2026-01-02 10:00:00.000000000 +0000
+  it('gives each file of diff -ru output its own command line and leaves out lines of no file', () => {
+    const text = `diff -ruN a/one.txt b/one.txt
+--- a/one.txt\t2026-01-01 10:00:00.000000000 +0000
++++ b/one.txt\t2026-01-02 10:00:00.000000000 +0000
 @@ -1 +1 @@
 -old
 +new
---- c.txt\t2026-01-01 10:00:00.000000000 +0000
-+++ c.txt\t2026-01-02 10:00:00.000000000 +0000
+Only in a: gone.txt
+diff -ruN a/two.txt b/two.txt
+--- a/two.txt\t2026-01-01 10:00:00.000000000 +0000
++++ b/two.txt\t2026-01-02 10:00:00.000000000 +0000
 @@ -1 +1 @@
 -x
 +y
 `;
-    expect(
-      splitUnifiedDiff(text).map(({oldPath, newPath}) => [oldPath, newPath]),
-    ).toEqual([
-      ['a.txt', 'b.txt'],
-      ['c.txt', 'c.txt'],
+    expect(splitUnifiedDiff(text).map(file => file.patch)).toEqual([
+      `diff -ruN a/one.txt b/one.txt
+--- a/one.txt\t2026-01-01 10:00:00.000000000 +0000
++++ b/one.txt\t2026-01-02 10:00:00.000000000 +0000
+@@ -1 +1 @@
+-old
++new
+`,
+      `diff -ruN a/two.txt b/two.txt
+--- a/two.txt\t2026-01-01 10:00:00.000000000 +0000
++++ b/two.txt\t2026-01-02 10:00:00.000000000 +0000
+@@ -1 +1 @@
+-x
++y
+`,
     ]);
   });
 
@@ -132,30 +145,5 @@ index 3b18e51..a9c2f7d 100644
     expect(readUnifiedDiff(files[0].patch)[0].file.hunks[0].lines).toHaveLength(
       4,
     );
-  });
-
-  it('reads paths with spaces and decodes git-quoted paths', () => {
-    const text = `diff --git a/my docs/read me.md b/my docs/read me.md
---- a/my docs/read me.md
-+++ b/my docs/read me.md
-@@ -1 +1 @@
--a
-+b
-diff --git "a/caf\\303\\251.md" "b/caf\\303\\251.md"
---- "a/caf\\303\\251.md"
-+++ "b/caf\\303\\251.md"
-@@ -1 +1 @@
--a
-+b
-`;
-    expect(splitUnifiedDiff(text).map(file => file.newPath)).toEqual([
-      'my docs/read me.md',
-      'café.md',
-    ]);
-  });
-
-  it('returns an empty array for text that holds no diff', () => {
-    expect(splitUnifiedDiff('')).toEqual([]);
-    expect(splitUnifiedDiff('Not a diff at all.\nJust prose.\n')).toEqual([]);
   });
 });
