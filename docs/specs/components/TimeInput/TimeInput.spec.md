@@ -284,14 +284,15 @@ anatomy-theming map.
   when a focused field becomes disabled.
 - **Busy rejections (FR13).** A busy TimeInput stays editable but reveals no
   rejection of its own until it is idle, against `spec:AST-117` FR6.
-- **Rejected-entry submission (FR16).** After an app's own
-  `setCustomValidity()` call on the input, the input reports what the app set
-  until the field's message next changes. The field also handles the browser's
-  validation that follows a script `click()` on a submit button, and a
-  validation that script starts in the task of a person's press or Enter
-  outside the listeners of that press or key. An input that joins its
-  form after it mounts is not judged at the `submit` event unless another
-  TimeInput or NumberInput mounted in that form and is still in it
+- **Rejected-entry submission (FR16).** After an app's own `setCustomValidity()`
+  call on the input, the input reports what the app set until the field's
+  message next changes. The field also handles the browser's validation that
+  follows a script `click()` on a submit button, and a validation that script
+  starts in the task of a person's press or Enter outside the listeners of that
+  press or key, except after a press or key whose default action an app
+  prevented, and where the form or the pressed button skips validation. An input
+  that joins its form after it mounts is not judged at the `submit` event unless
+  another TimeInput or NumberInput mounted in that form and is still in it
   (`spec:AST-120` FR1, FR2, and FR3 gaps).
 - **Typed parsing (FR3, AV2).** The typed field commits a parsed prefix, so a
   typed time can commit a different time, against

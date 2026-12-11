@@ -279,14 +279,15 @@ anatomy-theming map.
   shown only by color and an icon (WCAG 2.2 3.3.1), the color-only `detached` status without a message (WCAG 2.2 1.4.1),
   and the grouped description reference that `component:TextInput` records
   apply here.
-- **Rejected-entry submission (FR18).** After an app's own
-  `setCustomValidity()` call on the input, the input reports what the app set
-  until the field's message next changes. The field also handles the browser's
-  validation that follows a script `click()` on a submit button, and a
-  validation that script starts in the task of a person's press or Enter
-  outside the listeners of that press or key. An input that joins its
-  form after it mounts is not judged at the `submit` event unless another
-  NumberInput or TimeInput mounted in that form and is still in it
+- **Rejected-entry submission (FR18).** After an app's own `setCustomValidity()`
+  call on the input, the input reports what the app set until the field's
+  message next changes. The field also handles the browser's validation that
+  follows a script `click()` on a submit button, and a validation that script
+  starts in the task of a person's press or Enter outside the listeners of that
+  press or key, except after a press or key whose default action an app
+  prevented, and where the form or the pressed button skips validation. An input
+  that joins its form after it mounts is not judged at the `submit` event unless
+  another NumberInput or TimeInput mounted in that form and is still in it
   (`spec:AST-120` FR1, FR2, and FR3 gaps).
 - **Stepper icon key.** The steppers resolve their icon through the
   `numberInput:stepperDown` extension key rather than the component-slot model,
