@@ -309,18 +309,19 @@ one pending load per module, caches a success, and resets after a failure.
   on-screen keyboard modules (`keyboard/`). The motion engine is the animator
   (`motion/animator`) and the animated layout (`motion/animatedLayout`). Each
   runtime loads through one module behind the shared module loader, and no
-  Core module outside a runtime's own graph imports it statically. The touch
+  Core module outside a runtime's own graph imports it statically. Each
   runtime loads after the render that hydrates server markup when the primary
-  pointer is coarse, and otherwise at the first `pointerdown` from a touch or
-  a pen. The motion engine loads at the first intent (INV2) on a component
-  that animates, or at its first animation request, whichever comes first.
+  pointer is coarse. Otherwise the touch runtime loads at the first
+  `pointerenter` or `pointerdown`, from any pointer, on a component that uses
+  it, and the motion engine at the first intent (INV2) on a component that
+  animates or at its first animation request, whichever comes first.
   Neither loads during server render or the render that hydrates server
-  markup (`spec:AST-013` FR9). Before the touch runtime arrives, a touch acts
-  as the browser's own tap and scroll; a drag, a swipe, or a long press starts
-  with the next touch. An animation requested before the motion engine
+  markup (`spec:AST-013` FR9). Before the touch runtime arrives, a press acts
+  as the browser's own tap, click and scroll; a drag, a swipe, or a long press
+  starts with the next press. An animation requested before the motion engine
   arrives lands at its end state at once; the next animation plays. A runtime
   load moves no box (INV5). A failed runtime load leaves the page working
-  (INV6): touches stay the browser's taps and scrolls, animations land at
+  (INV6): presses stay the browser's taps, clicks and scrolls, animations land at
   their end states, development builds warn once, and the next need asks the
   loader again.
 
@@ -666,8 +667,11 @@ recorded in DEC-6 with this rule.
 **Fifth amendment decider:** pending
 
 The touch runtime and the motion engine load at first need, each through
-one module behind the shared module loader (INV12). An app on a fine pointer
-that never animates downloads neither. In a production app route that
+one module behind the shared module loader (INV12). On a coarse primary
+pointer both load right after hydration, so a first tap animates and a first
+drag works. On a fine pointer the touch runtime loads only when the pointer
+reaches a component that uses it, and the motion engine at a component's first
+intent. In a production app route that
 renders menus, popovers, dialogs, switches, and an app shell, deferring both
 takes about 50 to 70 KB gzip off the first load. Rejected: deferring only the
 touch runtime, which leaves the motion engine (about 12 to 24 KB on such a
