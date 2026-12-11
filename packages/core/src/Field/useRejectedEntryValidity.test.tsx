@@ -264,6 +264,90 @@ describe('useRejectedEntryValidity', () => {
     expect(screen.getByRole('alert').textContent).toBe('Rejected\u00A0');
   });
 
+  it('counts a blur for the pointer press when focus moves nowhere or to an element around the button, and not when it moves elsewhere', () => {
+    const tree = (message: string | null) => (
+      <form>
+        <Member label="First" message={message} />
+        <div tabIndex={-1} data-testid="around">
+          <button type="submit">Save</button>
+        </div>
+        <input aria-label="Other" />
+      </form>
+    );
+    const alertAfterPress = (focusTarget: () => Element | null) => {
+      const {rerender, unmount} = render(tree(null));
+      const control = input('First');
+      const save = screen.getByRole('button', {name: 'Save'});
+      act(() => control.focus());
+      fireEvent.pointerDown(save);
+      commitRejectedEntryValidity(control, 'Rejected', focusTarget());
+      rerender(tree('Rejected'));
+      fireEvent.click(save);
+      const text = screen.getByRole('alert').textContent;
+      unmount();
+      return text;
+    };
+    expect(alertAfterPress(() => null)).toBe('');
+    expect(alertAfterPress(() => screen.getByTestId('around'))).toBe('');
+    expect(alertAfterPress(() => input('Other'))).toBe('Rejected\u00A0');
+  });
+
+  it('ends a pointer press at its click: a later blur belongs to no press', async () => {
+    const tree = (message: string | null) => (
+      <form>
+        <Member label="First" message={message} />
+        <button type="submit">Save</button>
+      </form>
+    );
+    const {rerender} = render(tree(null));
+    const control = input('First');
+    const save = screen.getByRole('button', {name: 'Save'});
+    act(() => control.focus());
+    fireEvent.pointerDown(save);
+    fireEvent.click(save);
+    await act(async () => new Promise(resolve => setTimeout(resolve, 0)));
+    // No key or pointer press comes before this blur or the click after it.
+    commitRejectedEntryValidity(control, 'Rejected', save);
+    rerender(tree('Rejected'));
+    fireEvent.click(save);
+    expect(screen.getByRole('alert').textContent).toBe('Rejected\u00A0');
+  });
+
+  it('handles no validation that script runs after a press whose default action an app prevented, or on a form that skips validation', () => {
+    render(
+      <form onSubmit={event => event.preventDefault()}>
+        <Member label="First" message="Rejected" />
+        <button type="submit">Save</button>
+      </form>,
+    );
+    const control = input('First');
+    const form = control.form as HTMLFormElement;
+    const save = screen.getByRole<HTMLButtonElement>('button', {
+      name: 'Save',
+    });
+    act(() => control.focus());
+    const events = recordInvalid(control);
+    save.addEventListener('click', event => event.preventDefault(), {
+      once: true,
+    });
+    fireEvent.click(save);
+    form.checkValidity();
+    expect(events.map(event => event.defaultPrevented)).toEqual([false]);
+
+    form.noValidate = true;
+    fireEvent.click(save);
+    form.checkValidity();
+    expect(events.map(event => event.defaultPrevented)).toEqual([false, false]);
+
+    // jsdom validates for a formNoValidate button, which a browser does not.
+    form.noValidate = false;
+    save.formNoValidate = true;
+    fireEvent.click(save);
+    expect(events).toHaveLength(3);
+    expect(events.some(event => event.defaultPrevented)).toBe(false);
+    expect(screen.getByRole('alert').textContent).toBe('');
+  });
+
   it('counts a press on a submit button that belongs to the form from outside it', async () => {
     render(
       <>

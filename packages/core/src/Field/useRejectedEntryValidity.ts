@@ -36,8 +36,7 @@ interface Member {
   /** The person's submission whose commit revealed the message. */
   revealedIn: PersonSubmission | null;
   /**
-   * The submit button whose pointer press moved focus to it, where that blur
-   * revealed the message.
+   * The submit button of the pointer press whose blur revealed the message.
    */
   revealedByPress: Element | null;
   behavior: {readonly current: MemberBehavior};
@@ -46,13 +45,15 @@ interface Member {
 
 interface PersonSubmission {
   submitter: Element | null;
+  /** The latest press or key event of the submission. */
+  trigger: Event;
   /** A member moved focus or announced again for this press or key. */
   isReported: boolean;
 }
 
 interface FormListeners {
   memberCount: number;
-  /** The submit button that the latest pointer press is on. */
+  /** The submit button that a pointer press is on, until its click. */
   pressedSubmitter: Element | null;
   /** The member whose message the blur of that press revealed. */
   revealedByPress: Member | null;
@@ -166,17 +167,44 @@ function startGesture(
 function startPersonSubmission(
   form: HTMLFormElement,
   submitter: Element | null,
+  trigger: Event,
 ): PersonSubmission {
   const submission = personSubmissions.get(form) ?? {
     submitter: null,
+    trigger,
     isReported: false,
   };
   submission.submitter = submitter ?? submission.submitter;
+  submission.trigger = trigger;
   personSubmissions.set(form, submission);
   // A browser validates after the microtasks of the press or key, so only a
   // new task ends the submission.
   setTimeout(() => endPersonSubmission(form, submission), 0);
   return submission;
+}
+
+/**
+ * Whether script validates the form, and not the browser for the person's
+ * submission.
+ */
+function isValidatedByScript(
+  submission: PersonSubmission,
+  form: HTMLFormElement,
+): boolean {
+  const {trigger} = submission;
+  const submitter = submission.submitter as Partial<HTMLButtonElement> | null;
+  return (
+    // The browser validates after the dispatch of the press or key ends.
+    // `currentTarget` is set only while a listener of that event runs. An
+    // engine can keep `eventPhase` set through the default action of a key.
+    trigger.currentTarget != null ||
+    // The browser validates nothing after a press or key whose default
+    // action an app prevented, nor where the form or the pressed button
+    // skips validation.
+    trigger.defaultPrevented ||
+    form.noValidate ||
+    submitter?.formNoValidate === true
+  );
 }
 
 function holdsReportedEntry(control: Element): boolean {
@@ -203,7 +231,8 @@ function handleInvalid(event: Event): void {
     form == null ||
     submission == null ||
     event.defaultPrevented ||
-    !holdsReportedEntry(control)
+    !holdsReportedEntry(control) ||
+    isValidatedByScript(submission, form)
   ) {
     return;
   }
@@ -270,7 +299,12 @@ function retainFormListeners(form: HTMLFormElement): () => void {
     const handleClick = (event: Event) => {
       const submitter = submitButtonOf(event.target, form);
       if (submitter != null) {
-        startPersonSubmission(form, submitter);
+        startPersonSubmission(form, submitter, event);
+      }
+      // A pointer press ends at its click, so a later blur is not its blur.
+      const retained = formListeners.get(form);
+      if (retained != null) {
+        retained.pressedSubmitter = null;
       }
     };
     const handleKey = (event: Event) => {
@@ -284,7 +318,7 @@ function retainFormListeners(form: HTMLFormElement): () => void {
         field?.localName === 'input' &&
         field.form === form
       ) {
-        const submission = startPersonSubmission(form, null);
+        const submission = startPersonSubmission(form, null, key);
         // A held key repeats its events, and the key reports once.
         submission.isReported ||= key.repeat;
       }
@@ -348,16 +382,17 @@ export function commitRejectedEntryValidity(
   const form = control.form;
   const live = form == null ? undefined : personSubmissions.get(form);
   member.revealedIn = isRevealed && live != null ? live : null;
-  // A pointer press on a submit button moves focus to it before its click.
-  // Focus that moves there another way, as Tab moves it, is no press.
+  // A pointer press on a submit button blurs the field before its click.
+  // Focus then moves to the button, to an element around it, or nowhere: an
+  // engine can leave a pressed button without focus.
   const listeners = form == null ? undefined : formListeners.get(form);
   const pressed = listeners?.pressedSubmitter ?? null;
   const isRevealedByPress =
     isRevealed &&
     live == null &&
-    form != null &&
     pressed != null &&
-    submitButtonOf(focusTarget, form) === pressed;
+    (focusTarget == null ||
+      (focusTarget as Partial<Node>).contains?.(pressed) === true);
   member.revealedByPress = isRevealedByPress ? pressed : null;
   if (listeners != null && isRevealedByPress) {
     listeners.revealedByPress = member;
@@ -396,10 +431,12 @@ export interface RejectedEntryValidity {
 
 /**
  * Constraint validation for a member's rejected entry. The control fails
- * validation with the entry's message, so a native submission stops. In a
- * person's own submission the member cancels the browser's bubble, and the
- * first rejected member takes focus when no other control is invalid. An
- * entry that is not committed is judged at the form's `submit` event.
+ * validation with the entry's message, so a native submission stops. When
+ * the browser validates a person's own submission, the member cancels the
+ * browser's bubble, and the first rejected member takes focus when no other
+ * control is invalid. A validation that script starts keeps the browser's
+ * handling. An entry that is not committed is judged at the form's `submit`
+ * event.
  */
 export function useRejectedEntryValidity(
   options: UseRejectedEntryValidityOptions,

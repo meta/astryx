@@ -8,8 +8,9 @@
  * @output Proof in a browser that a rejected entry stops a native submission,
  *   that after a person's press or Enter the field cancels the browser's
  *   report and the first rejected field takes focus, that a script call
- *   keeps the browser's report, and that a valid entry, a noValidate form,
- *   and form.submit() submit
+ *   keeps the browser's report, also in a handler of the press, that one
+ *   press announces once, and that a valid entry, a noValidate form, and
+ *   form.submit() submit
  * @position Interaction tests of Field/useRejectedEntryValidity.ts through
  *   NumberInput.tsx and TimeInput.tsx, run by `pnpm test:interaction`
  */
@@ -56,6 +57,16 @@ async function recordInvalid(page: Page): Promise<() => Promise<boolean[]>> {
         event => event.defaultPrevented,
       ),
     );
+}
+
+/** Waits until a render that follows the latest event is in the page. */
+async function settle(page: Page): Promise<void> {
+  await page.evaluate(
+    async () =>
+      new Promise<void>(resolve => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+  );
 }
 
 for (const member of members) {
@@ -164,6 +175,143 @@ for (const member of members) {
       await expect
         .poll(async () => alertText(grouped))
         .toBe(`${member.message}\u00A0`);
+      await expect(submissions(page)).toHaveText('Submissions: 0');
+    });
+
+    test('inside an InputGroup, a press on Save that takes no focus announces the message once', async ({
+      page,
+    }) => {
+      const grouped = groupedField(page);
+      await grouped.pressSequentially(member.rejected);
+      // Some engines leave a pressed button without focus: the field blurs
+      // and no element takes focus.
+      await save(page).evaluate((button: HTMLButtonElement) => {
+        button.addEventListener('mousedown', event => {
+          event.preventDefault();
+          (document.activeElement as HTMLElement | null)?.blur();
+        });
+      });
+      await save(page).click();
+      await expect(grouped).toBeFocused();
+      await settle(page);
+      expect(await alertText(grouped)).toBe(member.message);
+      await expect(submissions(page)).toHaveText('Submissions: 0');
+    });
+
+    test('a checkValidity() call in a click handler on Save that prevents the default action moves no focus and repeats nothing', async ({
+      page,
+    }) => {
+      const grouped = groupedField(page);
+      await grouped.pressSequentially(member.rejected);
+      await grouped.press('Tab');
+      await expect(save(page)).toBeFocused();
+      await expect.poll(async () => alertText(grouped)).toBe(member.message);
+
+      await save(page).evaluate((button: HTMLButtonElement) => {
+        button.addEventListener('click', event => {
+          button.form?.checkValidity();
+          event.preventDefault();
+        });
+      });
+      const canceled = await recordInvalid(page);
+      await save(page).click();
+      await settle(page);
+      expect(await canceled()).toEqual([false]);
+      await expect(grouped).not.toBeFocused();
+      expect(await alertText(grouped)).toBe(member.message);
+      await expect(submissions(page)).toHaveText('Submissions: 0');
+    });
+
+    test('a checkValidity() call in a click handler on Save moves no focus, and the submission then stops with focus in the field', async ({
+      page,
+    }) => {
+      const grouped = groupedField(page);
+      await grouped.pressSequentially(member.rejected);
+      await grouped.press('Tab');
+      await expect(save(page)).toBeFocused();
+      await expect.poll(async () => alertText(grouped)).toBe(member.message);
+
+      await grouped.evaluate((input: HTMLInputElement) => {
+        const seen = {focusCount: 0, hadFocusAfterCall: false};
+        Object.assign(window, {seen});
+        input.addEventListener('focus', () => {
+          seen.focusCount += 1;
+        });
+        const button = input.form?.querySelector('button[type="submit"]');
+        button?.addEventListener('click', () => {
+          input.form?.checkValidity();
+          seen.hadFocusAfterCall = document.activeElement === input;
+        });
+      });
+      const canceled = await recordInvalid(page);
+      await save(page).click();
+      await expect(grouped).toBeFocused();
+      expect(await canceled()).toEqual([false, true]);
+      expect(
+        await page.evaluate(
+          () =>
+            (
+              window as unknown as {
+                seen: {focusCount: number; hadFocusAfterCall: boolean};
+              }
+            ).seen,
+        ),
+      ).toEqual({focusCount: 1, hadFocusAfterCall: false});
+      await expect
+        .poll(async () => alertText(grouped))
+        .toBe(`${member.message}\u00A0`);
+      await expect(submissions(page)).toHaveText('Submissions: 0');
+    });
+
+    test('Enter repeats nothing when a click handler on Save calls checkValidity() and prevents the default action', async ({
+      page,
+    }) => {
+      await field(page).pressSequentially(member.rejected);
+      await field(page).press('Enter');
+      await expect(page.getByText(member.message).first()).toBeVisible();
+      // Enter in a field clicks the form's default button.
+      await save(page).evaluate((button: HTMLButtonElement) => {
+        button.addEventListener('click', event => {
+          button.form?.checkValidity();
+          event.preventDefault();
+        });
+      });
+      const canceled = await recordInvalid(page);
+      await field(page).press('Enter');
+      await settle(page);
+      expect(await canceled()).toEqual([false]);
+      await expect(field(page)).toBeFocused();
+      expect(await alertText(field(page))).toBe('');
+    });
+
+    test('a requestSubmit() call in a click handler keeps the browser report, on a button that is not a submit button and on Save', async ({
+      page,
+    }) => {
+      await field(page).pressSequentially(member.rejected);
+      await field(page).press('Enter');
+      await expect(page.getByText(member.message).first()).toBeVisible();
+      await page.evaluate(() => {
+        const form = document.querySelector('form') as HTMLFormElement;
+        const plain = document.createElement('button');
+        plain.type = 'button';
+        plain.textContent = 'Check';
+        plain.addEventListener('click', () => form.requestSubmit());
+        form.append(plain);
+      });
+      const canceled = await recordInvalid(page);
+      await page.getByRole('button', {name: 'Check'}).click();
+      await expect(field(page)).toBeFocused();
+      expect(await canceled()).toEqual([false]);
+
+      await save(page).evaluate((button: HTMLButtonElement) => {
+        button.addEventListener('click', event => {
+          event.preventDefault();
+          button.form?.requestSubmit();
+        });
+      });
+      await save(page).click();
+      await expect(field(page)).toBeFocused();
+      expect(await canceled()).toEqual([false, false]);
       await expect(submissions(page)).toHaveText('Submissions: 0');
     });
 

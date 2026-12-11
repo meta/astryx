@@ -291,14 +291,99 @@ export function describeRejectedEntrySubmission({
       expect(save).toHaveFocus();
     });
 
-    it('reports once for a key whose handler also validates', async () => {
+    it('leaves a validation in a handler of the key to the browser, and reports the key once', async () => {
       const {form, user} = renderForm(renderMember({label: 'First'}));
       await user.type(control(), `${rejectedText}{Enter}`);
       form.addEventListener('keydown', () => form.reportValidity());
       const events = recordInvalid(control());
       await user.keyboard('{Enter}');
-      expect(events.map(event => event.defaultPrevented)).toEqual([true, true]);
+      expect(events.map(event => event.defaultPrevented)).toEqual([
+        false,
+        true,
+      ]);
       expect(alertOf(control())?.textContent).toBe(message + NO_BREAK_SPACE);
+    });
+
+    it('repeats nothing for a key whose handler calls checkValidity() and prevents the default action', async () => {
+      const {form, user} = renderForm(renderMember({label: 'First'}));
+      await user.type(control(), `${rejectedText}{Enter}`);
+      form.addEventListener('keydown', event => {
+        form.checkValidity();
+        event.preventDefault();
+      });
+      const events = recordInvalid(control());
+      await user.keyboard('{Enter}');
+      expect(events.map(event => event.defaultPrevented)).toEqual([false]);
+      expect(control()).toHaveFocus();
+      expect(alertOf(control())?.textContent).toBe('');
+    });
+
+    it('repeats nothing for Enter when a click handler on Save calls checkValidity() and prevents the default action', async () => {
+      const {form, save, user} = renderForm(renderMember({label: 'First'}));
+      await user.type(control(), `${rejectedText}{Enter}`);
+      // Enter in a field clicks the form's default button.
+      save.addEventListener('click', event => {
+        form.checkValidity();
+        event.preventDefault();
+      });
+      const events = recordInvalid(control());
+      await user.keyboard('{Enter}');
+      expect(events.map(event => event.defaultPrevented)).toEqual([false]);
+      expect(control()).toHaveFocus();
+      expect(alertOf(control())?.textContent).toBe('');
+    });
+
+    it('moves no focus for a press on Save whose handler calls checkValidity() and prevents the default action', async () => {
+      const {form, save, user} = renderForm(renderMember({label: 'First'}));
+      await user.type(control(), rejectedText);
+      await user.tab();
+      save.addEventListener('click', event => {
+        form.checkValidity();
+        event.preventDefault();
+      });
+      const events = recordInvalid(control());
+      await user.click(save);
+      expect(events.map(event => event.defaultPrevented)).toEqual([false]);
+      expect(save).toHaveFocus();
+      expect(alertOf(control())?.textContent).toBe('');
+    });
+
+    it('repeats nothing for a click on Save whose handler calls checkValidity() and prevents the default action, while focus is in the field', async () => {
+      const {form, save, user} = renderForm(renderMember({label: 'First'}));
+      await user.type(control(), `${rejectedText}{Enter}`);
+      await nextTask();
+      save.addEventListener('click', event => {
+        form.checkValidity();
+        event.preventDefault();
+      });
+      fireEvent.click(save);
+      expect(control()).toHaveFocus();
+      expect(alertOf(control())?.textContent).toBe('');
+    });
+
+    it('moves no focus during a checkValidity() call in a handler of the press, then stops the submission and moves focus once', async () => {
+      const {form, save, onSubmit, user} = renderForm(
+        renderMember({label: 'First'}),
+      );
+      await user.type(control(), rejectedText);
+      await user.tab();
+      let focusAfterCall: Element | null = null;
+      save.addEventListener('click', () => {
+        form.checkValidity();
+        focusAfterCall = document.activeElement;
+      });
+      const events = recordInvalid(control());
+      const onFocus = vi.fn();
+      control().addEventListener('focus', onFocus);
+      await user.click(save);
+      expect(focusAfterCall).toBe(save);
+      expect(events.map(event => event.defaultPrevented)).toEqual([
+        false,
+        true,
+      ]);
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(control()).toHaveFocus();
+      expect(onFocus).toHaveBeenCalledTimes(1);
     });
 
     it('announces the message again for each Enter in a field that shows its rejection', async () => {
@@ -331,6 +416,22 @@ export function describeRejectedEntrySubmission({
       await user.click(save);
       expect(control()).toHaveFocus();
       expect(alertOf(control())?.textContent).toBe(message + NO_BREAK_SPACE);
+    });
+
+    it('inside an InputGroup, announces the message once for a press on Save that leaves the button without focus', async () => {
+      const {save, onSubmit, user} = renderForm(
+        <InputGroup label="Group">{renderMember({label: 'First'})}</InputGroup>,
+      );
+      await user.type(control(), rejectedText);
+      // An engine can leave a pressed button without focus: the field blurs
+      // and no element takes focus.
+      fireEvent.pointerDown(save);
+      act(() => control().blur());
+      expect(alertOf(control())?.textContent).toBe(message);
+      fireEvent.click(save);
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(control()).toHaveFocus();
+      expect(alertOf(control())?.textContent).toBe(message);
     });
 
     it('inside an InputGroup, repeats the message for a press on Save after Tab revealed the rejection', async () => {
