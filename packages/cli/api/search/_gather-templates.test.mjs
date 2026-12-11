@@ -306,6 +306,19 @@ describe('componentNameBound', () => {
     ).toEqual(expect.arrayContaining(['Card', 'XMarkIcon']));
   });
 
+  it.each([
+    "import {Badge, /* import order */ Card} from '@astryxdesign/core';",
+    "import {\n  Badge, // keep this import first\n  Card,\n} from '@astryxdesign/core';",
+    "import /* re-import */ {Card} from '@astryxdesign/core';",
+    "import {'import-row' as ImportRow, Card} from '@astryxdesign/core';",
+  ])('reads an import with the word import inside it: %s', line => {
+    expect(
+      expectBound(
+        `${line}\nimport {CloseIcon} from '@astryxdesign/template-icons';\nexport default () => <Text>Total<Card /><Text>Close<CloseIcon /></Text></Text>;`,
+      ),
+    ).toEqual(expect.arrayContaining(['Card', 'XMarkIcon']));
+  });
+
   it('reads many comments in linear time', () => {
     const comments = Array.from(
       {length: 400},

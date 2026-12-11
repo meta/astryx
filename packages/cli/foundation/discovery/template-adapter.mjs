@@ -1776,63 +1776,76 @@ const IMPORT_KEYWORD = /(?<![\w$])import(?![\w$])/gu;
 
 /**
  * The text inside each named import's braces, without its comments. A scan
- * starts at every `import` keyword, one inside a comment or a string too, so
- * code the scan cannot read only adds names. Each scan skips white space,
- * comments, a default name, `type` and commas up to `{`, then reads to `}`,
- * and stops at the next `import` keyword, so an import commented out with
- * its braces open hides no later import. A scan reads at
- * most up to the next keyword, so all scans together take linear time.
+ * starts at each `import` keyword the scan before it did not read, one
+ * inside a comment or a string too, so code the scan cannot read only adds
+ * names. Each scan skips white space, comments, a default name, `type` and
+ * commas up to `{`, then reads to `}`, passing over each comment and quoted
+ * name whole. It stops early at an `import` keyword outside those, so an
+ * import commented out with its braces open hides no later import. Scans
+ * never overlap, so together they take linear time.
  * @param {string} src
  * @returns {string[]}
  */
 function namedImportBraces(src) {
   /** @type {string[]} */
   const found = [];
-  const starts = Array.from(src.matchAll(IMPORT_KEYWORD), m => m.index ?? 0);
   /**
-   * The index after the comment that starts at `i`, or `i`; a comment that
-   * runs past `stop` ends there, so no scan reads past the next keyword.
+   * The index after the comment that starts at `i`, or `i`.
    * @param {number} i
-   * @param {number} stop
    */
-  const skipComment = (i, stop) => {
-    const block = src.startsWith('/*', i);
-    if (!block && !src.startsWith('//', i)) return i;
-    let k = i + 2;
-    while (k < stop) {
-      if (block ? src.startsWith('*/', k) : src[k] === '\n') {
-        return block ? k + 2 : k;
-      }
-      k += 1;
+  const skipComment = i => {
+    if (src.startsWith('/*', i)) {
+      const end = src.indexOf('*/', i + 2);
+      return end < 0 ? src.length : end + 2;
     }
-    return stop;
+    if (src.startsWith('//', i)) {
+      const end = src.indexOf('\n', i);
+      return end < 0 ? src.length : end;
+    }
+    return i;
   };
-  starts.forEach((start, n) => {
-    const stop = starts[n + 1] ?? src.length;
+  /** @param {number} i */
+  const isKeyword = i =>
+    src.startsWith('import', i) &&
+    !/[\w$]/u.test(src[i - 1] ?? '') &&
+    !/[\w$]/u.test(src[i + 6] ?? '');
+  let scanned = 0;
+  for (const match of src.matchAll(IMPORT_KEYWORD)) {
+    const start = match.index ?? 0;
+    if (start < scanned) continue;
     let i = start + 'import'.length;
     // Up to the braces: anything but a string, `;`, `*`, `(` or `}` may come
     // first.
-    while (i < stop && src[i] !== '{') {
-      const next = skipComment(i, stop);
+    while (i < src.length && src[i] !== '{' && !isKeyword(i)) {
+      const next = skipComment(i);
       if (next !== i) i = next;
-      else if (/["'`;*}()]/u.test(src[i])) return;
+      else if (/["'`;*}()]/u.test(src[i])) break;
       else i += 1;
     }
-    if (i >= stop || src[i] !== '{') return;
+    scanned = i;
+    if (src[i] !== '{') continue;
     i += 1;
     let text = '';
-    while (i < stop && src[i] !== '}') {
-      const next = skipComment(i, stop);
+    while (i < src.length && src[i] !== '}' && !isKeyword(i)) {
+      const next = skipComment(i);
       if (next !== i) {
         text += ' ';
         i = next;
+      } else if (src[i] === "'" || src[i] === '"') {
+        const close = src.indexOf(src[i], i + 1);
+        const line = src.indexOf('\n', i);
+        const end =
+          close < 0 || (line >= 0 && line < close) ? i + 1 : close + 1;
+        text += src.slice(i, end);
+        i = end;
       } else {
         text += src[i];
         i += 1;
       }
     }
+    scanned = i;
     found.push(text);
-  });
+  }
   return found;
 }
 
