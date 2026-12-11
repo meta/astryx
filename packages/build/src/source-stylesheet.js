@@ -482,8 +482,10 @@ function inlineScheme(scheme) {
  * attribute on `html` (a bundler never reads it) gives them the dark switches
  * when it is dark, or dark with a dark reader. Under a theme on `html`, the
  * body's children declare each listed default again where they inherit it
- * unchanged, and so does a theme root below `html`, whose switches would
- * otherwise resolve the theme's own tokens without Core's. A page with no
+ * unchanged. So does a theme root below `html`, whose inherited switches
+ * would otherwise resolve the theme's own tokens without Core's. Its parent
+ * already has switches, so only the inherited-value gate applies there. A
+ * page with no
  * theme keeps the defaults it inherits, so a default never lands without the
  * defaults it pairs with. A scheme in a
  * stylesheet the bundler reads defines the switches, so none of this applies.
@@ -511,16 +513,9 @@ function coreLoweredSchemeRules(css, tokens, {strict = true} = {}) {
       `Core's lowered-scheme list does not match its stylesheet for ${stale.map(({name}) => name).join(', ')}. Run pnpm generate:lowered-scheme-tokens.`,
     );
   }
-  const redeclared = tokens
-    .filter(matches)
-    .map(token =>
-      inheritedDefaultRule(
-        ':where(html[data-astryx-theme]) > body > *, :where([data-astryx-theme]:not(html))',
-        token,
-        '    ',
-      ),
-    )
-    .join('');
+  const listed = tokens.filter(matches);
+  const redeclared = (selector, indent) =>
+    listed.map(token => inheritedDefaultRule(selector, token, indent)).join('');
   return (
     ':root { --_astryx-scheme-probe: light-dark(#010203, #040506); }\n' +
     '@container (style(--_astryx-scheme-probe: #010203 #040506) or style(--_astryx-scheme-probe: #010203#040506)) {\n' +
@@ -530,8 +525,9 @@ function coreLoweredSchemeRules(css, tokens, {strict = true} = {}) {
     '    @media (prefers-color-scheme: dark) {\n' +
     `      :where(${inlineScheme('light dark')}) :where([data-astryx-theme], body > *) { ${DARK_SWITCHES} }\n` +
     '    }\n' +
-    redeclared +
+    redeclared(':where(html[data-astryx-theme]) > body > *', '    ') +
     '  }\n' +
+    redeclared(':where([data-astryx-theme]:not(html))', '  ') +
     '}'
   );
 }

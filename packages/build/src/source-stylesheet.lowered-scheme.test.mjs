@@ -50,7 +50,16 @@ describe('coreLoweredSchemeRules', () => {
       ),
     );
     expect(inner).toContain(
-      '    @container (style(--color-track: #ccd3db #5a5e66) or style(--color-track: #ccd3db#5a5e66)) {\n      :where(html[data-astryx-theme]) > body > *, :where([data-astryx-theme]:not(html)) { --color-track: light-dark(#ccd3db, #5a5e66); }\n    }\n',
+      '    @container (style(--color-track: #ccd3db #5a5e66) or style(--color-track: #ccd3db#5a5e66)) {\n      :where(html[data-astryx-theme]) > body > * { --color-track: light-dark(#ccd3db, #5a5e66); }\n    }\n',
+    );
+    // A theme root below html sits under body's switches, so only the
+    // probe and the inherited-value gate apply to it.
+    const noSwitchEnd = rules.indexOf(
+      '\n  }\n  @container (style(--color-track',
+    );
+    expect(noSwitchEnd).toBeGreaterThan(0);
+    expect(rules.slice(noSwitchEnd)).toContain(
+      '  @container (style(--color-track: #ccd3db #5a5e66) or style(--color-track: #ccd3db#5a5e66)) {\n    :where([data-astryx-theme]:not(html)) { --color-track: light-dark(#ccd3db, #5a5e66); }\n  }\n',
     );
     expect(inner).toContain('{ --focus-outline-color: var(--color-accent); }');
     expect(rules).not.toContain('--spacing-1');

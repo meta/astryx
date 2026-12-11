@@ -376,7 +376,8 @@ var(--text-body-leading)` for its own theme (`component:Theme` FR1), so text
   root below `html` (`theme/loweredSchemeCoreTokens.json`, which a script
   generates: the scheme-dependent defaults that not every first-party theme
   names, and the text colour of each listed fill), each only where that
-  element inherits Core's own lowered default unchanged, so a listed default
+  element inherits Core's own lowered default unchanged (a theme root below
+  `html` sits under switches, so only that gate applies to it), so a listed default
   the page, a family or another theme sets is kept, and a listed fill never
   lands without its text colour. A scheme in a stylesheet the bundler reads, on `html` or `body`
   (`reset.css` or the page's own CSS in any layer), defines the switches, so

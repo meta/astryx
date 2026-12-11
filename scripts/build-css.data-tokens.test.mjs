@@ -59,7 +59,7 @@ describe('prebuilt Core data variables (spec:AST-066)', () => {
       ...css
         .slice(probe)
         .matchAll(
-          /> body > \*(?:, :where\(\[data-astryx-theme\]:not\(html\)\))? \{ (--[\w-]+)\s*:\s*([^;}]+);/g,
+          /(?:> body > \*|:where\(\[data-astryx-theme\]:not\(html\)\)) \{ (--[\w-]+)\s*:\s*([^;}]+);/g,
         ),
     ];
     expect(repeated.length).toBeGreaterThan(0);
