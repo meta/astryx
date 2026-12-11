@@ -7,19 +7,22 @@
  * @position Test file; validates resize behavior (handle, drag, keyboard, aria)
  */
 
-import {describe, it, expect, vi, beforeAll} from 'vitest';
+import {describe, it, expect, expectTypeOf, vi, beforeAll} from 'vitest';
 import {Suspense, startTransition, use, useState} from 'react';
 import {act, render, screen, within, fireEvent} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {Table} from '../../Table';
-import {useTableColumnResize} from './useTableColumnResize';
+import {
+  useTableColumnResize,
+  type UseTableColumnResizeConfig,
+} from './useTableColumnResize';
 import {useTableSelection} from '../selection/useTableSelection';
 import {
   DEFAULT_FLEXIBLE_COLUMN_MIN_WIDTH,
   proportional,
   pixel,
 } from '../../columnUtils';
-import type {TableColumn} from '../../types';
+import type {TableColumn, TablePlugin} from '../../types';
 
 // JSDOM doesn't implement pointer capture
 beforeAll(() => {
@@ -36,6 +39,9 @@ interface TestItem extends Record<string, unknown> {
   name: string;
   role: string;
 }
+
+/** A row type without an index signature, as a type alias gives. */
+type PlainRow = {id: string; name: string; role: string};
 
 const testData: TestItem[] = [
   {id: '1', name: 'Alice', role: 'engineer'},
@@ -85,7 +91,7 @@ function ResizeTable({
     },
     minWidth,
     maxWidth,
-    columns: columnsProp as TableColumn<Record<string, unknown>>[],
+    columns: columnsProp,
   });
 
   return (
@@ -747,6 +753,97 @@ describe('useTableColumnResize', () => {
   // 6.6 Edge Cases
   // ===========================================================================
 
+  describe('typed columns', () => {
+    it('accepts columns typed with the row type, and keeps context-typed casts', () => {
+      const typedColumns: TableColumn<TestItem>[] = [
+        {
+          key: 'name',
+          header: 'Name',
+          width: pixel(200),
+          renderCell: item => item.name.toUpperCase(),
+        },
+        {key: 'role', header: 'Role', width: pixel(200)},
+      ];
+
+      // Released callers cast their columns to the base row type.
+      const castColumns = typedColumns as TableColumn<
+        Record<string, unknown>
+      >[];
+
+      // A generic wrapper keeps the hook's type parameter.
+      function withTrace<A extends unknown[], R>(
+        fn: (...args: A) => R,
+      ): (...args: A) => R {
+        return (...args) => fn(...args);
+      }
+      const useTracedResize = withTrace(useTableColumnResize);
+
+      function TypedTable() {
+        const explicit = useTableColumnResize<TestItem>({
+          columns: typedColumns,
+        });
+        const contextTyped: TablePlugin<TestItem> = useTableColumnResize({
+          columns: castColumns,
+        });
+        const baseConfig: UseTableColumnResizeConfig = {columns: castColumns};
+        // An inline column that reads a row without an index signature by
+        // key, as released callers do.
+        const keys: string[] = ['name', 'role'];
+        const byKey = useTableColumnResize<PlainRow>({
+          columns: keys.map(key => ({
+            key,
+            renderCell: row => String(row[key]),
+          })),
+        });
+        expectTypeOf(byKey).toEqualTypeOf<TablePlugin<PlainRow>>();
+        // An inline column whose body tests a field against another type, as
+        // loosely typed released columns can.
+        const loose = useTableColumnResize<PlainRow>({
+          columns: [
+            {
+              key: 'name',
+              renderCell: row => (row.name === 0 ? 'none' : String(row.name)),
+            },
+          ],
+        });
+        expectTypeOf(loose).toEqualTypeOf<TablePlugin<PlainRow>>();
+        const traced: TablePlugin<TestItem> = useTracedResize({
+          columns: castColumns,
+        });
+        expectTypeOf(traced).toEqualTypeOf<TablePlugin<TestItem>>();
+        const fromBaseConfig: TablePlugin<TestItem> =
+          useTableColumnResize(baseConfig);
+        expectTypeOf(explicit).toEqualTypeOf<TablePlugin<TestItem>>();
+        return (
+          <>
+            <Table
+              data={testData}
+              columns={typedColumns}
+              idKey="id"
+              plugins={{resize: explicit}}
+            />
+            <Table
+              data={testData}
+              columns={typedColumns}
+              idKey="id"
+              plugins={{resize: contextTyped}}
+            />
+            <Table
+              data={testData}
+              columns={typedColumns}
+              idKey="id"
+              plugins={{resize: fromBaseConfig}}
+            />
+          </>
+        );
+      }
+
+      render(<TypedTable />);
+      expect(screen.getAllByText('ALICE')).toHaveLength(3);
+      expect(getResizeHandles().length).toBeGreaterThan(0);
+    });
+  });
+
   describe('edge cases', () => {
     it('no columns → no crash', () => {
       function EmptyTable() {
@@ -1034,7 +1131,7 @@ describe('useTableColumnResize', () => {
       function CountingResizeTable() {
         renderSpy();
         const resizePlugin = useTableColumnResize<TestItem>({
-          columns: pixelColumns as TableColumn<Record<string, unknown>>[],
+          columns: pixelColumns,
         });
         return (
           <Table
@@ -1090,7 +1187,7 @@ function PixelResizeTable({columnWidths, onColumnResizeEnd}: ResizeState) {
   const resize = useTableColumnResize<TestItem>({
     columnWidths,
     onColumnResizeEnd,
-    columns: pixelColumns as TableColumn<Record<string, unknown>>[],
+    columns: pixelColumns,
   });
   return (
     <Table
