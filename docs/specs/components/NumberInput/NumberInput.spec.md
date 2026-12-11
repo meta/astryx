@@ -168,14 +168,14 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ### Representative states
 
-| State                | Required invariant                                                               | Allowed variation |
-| -------------------- | -------------------------------------------------------------------------------- | ----------------- |
-| At rest, formatted   | Formatted text; `aria-valuetext`; hidden raw form value.                         | Format.           |
-| Focused              | Plain locale number, ready to edit.                                              | Locale.           |
-| Invalid draft        | As in FR15: error status; `aria-invalid`; one announcement; kept; no `onChange`. | —                 |
-| Out-of-range commit  | Clamped value committed on blur or Enter.                                        | —                 |
-| Stepper at the bound | That stepper `aria-disabled`; stepping does nothing.                             | —                 |
-| Disabled with reason | Focusable; read-only; not submitted; no stepping; reason tooltip.                | —                 |
+| State                | Required invariant                                                                                    | Allowed variation |
+| -------------------- | ----------------------------------------------------------------------------------------------------- | ----------------- |
+| At rest, formatted   | Formatted text; `aria-valuetext`; hidden raw form value.                                              | Format.           |
+| Focused              | Plain locale number, ready to edit.                                                                   | Locale.           |
+| Invalid draft        | As in FR15: error status; `aria-invalid`; one announcement (`spec:AST-118` AR2); kept; no `onChange`. | —                 |
+| Out-of-range commit  | Clamped value committed on blur or Enter.                                                             | —                 |
+| Stepper at the bound | That stepper `aria-disabled`; stepping does nothing.                                                  | —                 |
+| Disabled with reason | Focusable; read-only; not submitted; no stepping; reason tooltip.                                     | —                 |
 
 ### Transformation and precedence order
 
@@ -200,9 +200,10 @@ Consumer migration instructions belong in consumer docs and release notes.
   `aria-invalid`, and is announced once, together, as FR15 states, and blur
   keeps it, so an entry is never discarded without a message (WCAG 2.2 1.4.1,
   3.3.1). With a caller `error` status, that status shows, and the rejection
-  sets `aria-invalid` and is announced once (FR16). After a stopped submission,
-  the alert announces the message that `spec:AST-120` FR3 states (FR18). Inside
-  an InputGroup, the rejection is announced and sets `aria-invalid`, with no
+  sets `aria-invalid` and is announced once, and again when that status ends
+  while the rejection stands (FR16). After a stopped submission, the alert
+  announces the message that `spec:AST-120` FR3 states (FR18). Inside an
+  InputGroup, the rejection is announced and sets `aria-invalid`, with no
   message of its own (`spec:AST-118` FR5). Under
   `entryErrorBehavior="blur-or-enter"`, the announcement waits for Enter or blur
   (FR14).

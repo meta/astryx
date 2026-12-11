@@ -182,7 +182,7 @@ type EntryErrorBehavior = 'complete' | 'blur-or-enter';
 - **AR2 — One announcement per revealed rejection.** Each rejection that a
   commit reveals is announced once, at the urgency `spec:AST-086` FR5 gives an
   error, and where a message shows, the announced words match the shown words
-  (`spec:AST-086` FR7).
+  (`spec:AST-086` FR7). `spec:AST-118` AR2 names the repeats that can follow.
 - **AR3 — A dropped entry is still explained.** Under `'blur-or-enter'`, a member that
   drops a rejected entry at commit still announces why (FR4), so a person
   learns that the entry was not accepted (WCAG 2.2 3.3.1).

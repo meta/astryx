@@ -314,17 +314,18 @@ another implementation helper.
   DateInput, DateTimeInput, TimeInput, and NumberInput reveal a value rejection
   once the entry is complete and a text rejection at commit, show every
   rejection in a standalone field as a visible message with the invalid state
-  and one announcement, and keep rejected typed text at commit; a native control
-  restores its committed value at blur and keeps the rejection's message. What a
-  form posts does not change (`spec:AST-118` FR4). A `warning` or `success`
-  caller status, or an `error` status without a message, never hides a
-  rejection's message. A caller `error` status with a message shows in place of
-  it on every member (`spec:AST-120` FR5); NumberInput and TimeInput report each
-  rejection through `onEntryErrorChange`. A typed number is complete only at
-  commit, so NumberInput reveals its rejections at Enter or blur and nothing
-  while the person types. `spec:AST-118` owns the rule, including when each kind
-  of entry is complete. FileInput's rejections are of picked files, which it
-  drops from its value, and stay outside this rule.
+  and one announcement (`spec:AST-118` AR2 names the repeats that can follow),
+  and keep rejected typed text at commit; a native control restores its
+  committed value at blur and keeps the rejection's message. What a form posts
+  does not change (`spec:AST-118` FR4). A `warning` or `success` caller status,
+  or an `error` status without a message, never hides a rejection's message. A
+  caller `error` status with a message shows in place of it on every member
+  (`spec:AST-120` FR5); NumberInput and TimeInput report each rejection through
+  `onEntryErrorChange`. A typed number is complete only at commit, so
+  NumberInput reveals its rejections at Enter or blur and nothing while the
+  person types. `spec:AST-118` owns the rule, including when each kind of entry
+  is complete. FileInput's rejections are of picked files, which it drops from
+  its value, and stay outside this rule.
 - **FR16 — A rejected entry stops a native form submission.** While DateInput,
   DateTimeInput, TimeInput, or NumberInput holds an entry whose rejection it
   reveals, its control fails constraint validation, so a submit button, Enter,

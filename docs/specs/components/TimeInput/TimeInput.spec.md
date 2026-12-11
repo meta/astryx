@@ -167,14 +167,14 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ### Representative states
 
-| State                        | Required invariant                                               | Allowed variation |
-| ---------------------------- | ---------------------------------------------------------------- | ----------------- |
-| Fine pointer, default        | Typed field with clock icon.                                     | Hour format.      |
-| Coarse pointer, default      | Native time picker, unless seconds or a non-1 increment.         | Platform UI.      |
-| Forced `native` with seconds | Native picker anyway.                                            | —                 |
-| `bottom-sheet`               | Combobox opening wheels; out-of-range options disabled.          | —                 |
-| Invalid typed draft          | Per FR14: error status; `aria-invalid`; one announcement; stays. | —                 |
-| Disabled with reason         | Focusable; no change on any surface; reason tooltip.             | —                 |
+| State                        | Required invariant                                                                    | Allowed variation |
+| ---------------------------- | ------------------------------------------------------------------------------------- | ----------------- |
+| Fine pointer, default        | Typed field with clock icon.                                                          | Hour format.      |
+| Coarse pointer, default      | Native time picker, unless seconds or a non-1 increment.                              | Platform UI.      |
+| Forced `native` with seconds | Native picker anyway.                                                                 | —                 |
+| `bottom-sheet`               | Combobox opening wheels; out-of-range options disabled.                               | —                 |
+| Invalid typed draft          | Per FR14: error status; `aria-invalid`; one announcement (`spec:AST-118` AR2); stays. | —                 |
+| Disabled with reason         | Focusable; no change on any surface; reason tooltip.                                  | —                 |
 
 ### Transformation and precedence order
 
@@ -202,13 +202,12 @@ Consumer migration instructions belong in consumer docs and release notes.
   show a message, set `aria-invalid`, and announce assertively once, together,
   as FR14 states, never while a draft is unfinished, and at Enter or blur under
   `entryErrorBehavior="blur-or-enter"` (FR13); with a caller `error` status,
-  that status shows and the rejection is announced once (FR15); after a stopped
-  submission, the alert announces the message that `spec:AST-120` FR3 states
-  (FR16); inside an
-  InputGroup the rejection is announced and sets `aria-invalid`;
-  stepped times announce politely (FR4); grouped status messages on the typed
-  and native surfaces announce through the channel (FR10; the sheet surface is
-  a gap).
+  that status shows and the rejection is announced once, and again when that
+  status ends while the rejection stands (FR15); after a stopped submission, the
+  alert announces the message that `spec:AST-120` FR3 states (FR16); inside an
+  InputGroup the rejection is announced and sets `aria-invalid`; stepped times
+  announce politely (FR4); grouped status messages on the typed and native
+  surfaces announce through the channel (FR10; the sheet surface is a gap).
 - **AR3 — Disabled.** FR9 satisfies `spec:AST-085` FR1 and FR6 on every
   surface; the FR2 gap is noted there.
 - **AR4 — Sheet semantics.** The sheet field is a read-only combobox that
