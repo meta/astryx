@@ -23,6 +23,7 @@ import {
   loseContext,
   POINT_SIZE_COMPENSATION,
 } from '../webgl';
+import {attachOverlayCanvas, registerDotGeometry} from '../pointPick';
 
 export interface DotGLOptions {
   color: string;
@@ -75,6 +76,7 @@ function DotGLCanvas({
   opacity,
   width,
   height,
+  seriesDef,
 }: {
   resolved: ResolvedPoint[];
   color: string;
@@ -82,6 +84,7 @@ function DotGLCanvas({
   opacity: number;
   width: number;
   height: number;
+  seriesDef: SeriesDef;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const glRef = useRef<WebGLRenderingContext | null>(null);
@@ -129,6 +132,18 @@ function DotGLCanvas({
       detach?.();
     };
   }, [width, height]);
+
+  const hasArea = width > 0 && height > 0;
+  // Effect: the point pick's overlay registry. A new definition for this slot
+  // re-registers the canvas without moving it in the overlay stack. A plot
+  // with no area mounts no canvas, so the canvas registers once it mounts.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !hasArea) {
+      return;
+    }
+    return attachOverlayCanvas(seriesDef, canvas);
+  }, [seriesDef, hasArea]);
 
   // Draw. The context, program, and buffer are created lazily once and reused;
   // only vertex data + uniforms are re-uploaded per redraw.
@@ -237,7 +252,7 @@ export function dotGL(dataKey: string, options: DotGLOptions): SeriesDef {
   const size = options.size ?? 6;
   const opacity = options.opacity ?? 0.8;
 
-  return {
+  const seriesDef: SeriesDef = {
     type: 'dotGL',
     key: dataKey,
     dataKeys: [dataKey],
@@ -271,8 +286,11 @@ export function dotGL(dataKey: string, options: DotGLOptions): SeriesDef {
           opacity={opacity}
           width={ctx.width}
           height={ctx.height}
+          seriesDef={seriesDef}
         />
       );
     },
   };
+  registerDotGeometry(seriesDef, {radius: size / 2, surface: 'webgl-overlay'});
+  return seriesDef;
 }
