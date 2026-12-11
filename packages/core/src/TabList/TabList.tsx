@@ -52,7 +52,6 @@ import {useListFocus} from '../hooks/useListFocus';
 import {useKeyboardHint} from '../hooks/useKeyboardHint';
 import {useScrollOverflow} from '../hooks/useScrollOverflow';
 import {useCommittedRef} from '../hooks/useCommittedRef';
-import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {isRtlElement} from '../hooks/isRtlElement';
 import {revealInScrollport} from '../utils/revealInScrollport';
 import {Icon} from '../Icon';
@@ -503,14 +502,6 @@ export function TabList({
 
   const {scrollRef, overflowStart, overflowEnd} = useScrollOverflow();
 
-  const attachStrip = useCallback(
-    (el: HTMLDivElement | null) => {
-      stripRef.current = el;
-      scrollRef(hasScroll ? el : null);
-    },
-    [hasScroll, scrollRef],
-  );
-
   const revealStop = useCallback(
     (stop: HTMLElement | null) => {
       const strip = stripRef.current;
@@ -538,8 +529,9 @@ export function TabList({
 
   // Both reveals below reach the callback through a ref instead of depending
   // on it: its identity also changes with `overflow`, and that is not a reason
-  // to scroll anything. The ref is current before the layout effects run:
-  // the resize registration below is one, and can call it at once.
+  // to scroll anything. The ref is current before refs attach: the strip's
+  // ref callback below registers the resize observation and can call it at
+  // once.
   const revealSelectedTabRef = useCommittedRef(revealSelectedTab);
 
   // The tab whose focus revealed it (see `handleRootFocus`), while it keeps
@@ -584,23 +576,30 @@ export function TabList({
   // reads force no style or layout pass. Where no ResizeObserver exists, the
   // tab is revealed at once.
   //
-  // A layout effect registers the wrapper in the commit that attaches the
-  // strip. Both first reports then come in one delivery, and the strip's
-  // edges are measured after the reveal. A passive effect can run after that
-  // delivery.
-  useIsomorphicLayoutEffect(() => {
-    const root = listRef.current;
-    if (!hasScroll || !root) {
-      return;
-    }
-    const onResize = () => revealSelectedTabRef.current();
-    const stop = observeResizeAfterLayout(root, onResize);
-    if (stop == null) {
-      onResize();
-      return undefined;
-    }
-    return stop;
-  }, [hasScroll, listRef, revealSelectedTabRef]);
+  // The strip's ref callback registers the wrapper in the commit that
+  // attaches the strip. Both first reports then come in one delivery, and the
+  // strip's edges are measured after the reveal.
+  const attachStrip = useCallback(
+    (strip: HTMLDivElement | null) => {
+      stripRef.current = strip;
+      scrollRef(hasScroll ? strip : null);
+      const wrapper = strip?.parentElement;
+      if (!hasScroll || wrapper == null) {
+        return undefined;
+      }
+      const onResize = () => revealSelectedTabRef.current();
+      const stopObserving = observeResizeAfterLayout(wrapper, onResize);
+      if (stopObserving == null) {
+        onResize();
+      }
+      return () => {
+        stopObserving?.();
+        stripRef.current = null;
+        scrollRef(null);
+      };
+    },
+    [hasScroll, scrollRef, revealSelectedTabRef],
+  );
 
   const scrollByPage = useCallback((direction: -1 | 1) => {
     const strip = stripRef.current;
