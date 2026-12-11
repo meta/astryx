@@ -33,10 +33,15 @@ export function useBrowsedMonth(
       ? null
       : clampIndex(anchoredMonthIndex, minMonthIndex, maxMonthIndex),
   );
+  // A hydrated sheet learns its opening month after the first render. It
+  // stores that month as soon as it is known, as a browser-rendered sheet does
+  // in its first render, so a range that narrows and then widens keeps the
+  // month it moved to.
+  const knownMonthIndex = chosenMonthIndex ?? anchoredMonthIndex;
   const clampedChosenMonthIndex =
-    chosenMonthIndex == null
+    knownMonthIndex == null
       ? null
-      : clampIndex(chosenMonthIndex, minMonthIndex, maxMonthIndex);
+      : clampIndex(knownMonthIndex, minMonthIndex, maxMonthIndex);
   // Object.is: a NaN index would otherwise never compare equal and render
   // again without end.
   if (!Object.is(clampedChosenMonthIndex, chosenMonthIndex)) {

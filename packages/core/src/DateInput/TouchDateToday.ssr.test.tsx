@@ -14,7 +14,11 @@ import {fireEvent} from '@testing-library/react';
 import {hydrateRoot} from 'react-dom/client';
 import {renderToString} from 'react-dom/server';
 import {DateInput} from './DateInput';
-import {DateTimeInput} from '../DateTimeInput/DateTimeInput';
+import {
+  DateTimeInput,
+  type ISODateTimeString,
+} from '../DateTimeInput/DateTimeInput';
+import type {ISODateString} from '../utils';
 
 const originalTZ = process.env.TZ;
 
@@ -190,5 +194,67 @@ describe('sheet date fields after hydration, across a month-end midnight', () =>
     );
     expect(before).toContain('November 2026');
     expect(after).toContain('November 2026');
+  });
+
+  async function openNarrowThenWiden(
+    opener: string,
+    field: (max: string) => React.ReactElement,
+  ) {
+    process.env.TZ = 'UTC';
+    let setMax!: (max: string) => void;
+    function Host() {
+      const [max, setMaxState] = useState('2026-12-31');
+      setMax = setMaxState;
+      return field(max);
+    }
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(<Host />);
+    document.body.appendChild(container);
+    let root!: ReturnType<typeof hydrateRoot>;
+    await act(async () => {
+      root = hydrateRoot(container, <Host />);
+    });
+    withLayout(() => fireEvent.click(container.querySelector(opener)!));
+    const opened = monthTitle();
+    withLayout(() => act(() => setMax('2026-10-31')));
+    const narrowed = monthTitle();
+    withLayout(() => act(() => setMax('2026-12-31')));
+    const widened = monthTitle();
+    act(() => root.unmount());
+    return {opened, narrowed, widened};
+  }
+
+  it('keeps the month a narrowed range moved a hydrated DateInput sheet to, when the range widens again', async () => {
+    const {opened, narrowed, widened} = await openNarrowThenWiden(
+      '[role="combobox"]',
+      max => (
+        <DateInput
+          label="Due"
+          presentation="bottom-sheet"
+          max={max as ISODateString}
+          onChange={() => {}}
+        />
+      ),
+    );
+    expect(opened).toContain('November 2026');
+    expect(narrowed).toContain('October 2026');
+    expect(widened).toContain('October 2026');
+  });
+
+  it('keeps the month a narrowed range moved a hydrated DateTimeInput sheet to, when the range widens again', async () => {
+    const {opened, narrowed, widened} = await openNarrowThenWiden(
+      'input[inputmode="none"]',
+      max => (
+        <DateTimeInput
+          label="Starts"
+          presentation="bottom-sheet"
+          max={`${max}T23:59` as ISODateTimeString}
+          onChange={() => {}}
+        />
+      ),
+    );
+    expect(opened).toContain('November 2026');
+    expect(narrowed).toContain('October 2026');
+    expect(widened).toContain('October 2026');
   });
 });
