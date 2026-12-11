@@ -65,6 +65,7 @@ import {
   clampTime,
   formatISOTime,
   getInputARIA,
+  isImeKeyEvent,
   isTimeInRange,
   mergeProps,
   parseISOTime,
@@ -90,6 +91,14 @@ import {
 import english from '../i18n/generated-english/TimeInput/TouchTimeField.generated';
 
 registerEnglishFallback(english);
+
+// Alt+ArrowDown arrives as ArrowDown.
+const SHEET_OPEN_KEYS: ReadonlySet<string> = new Set([
+  'Enter',
+  ' ',
+  'ArrowDown',
+  'ArrowUp',
+]);
 
 const sizeStyles = stylex.create({
   sm: {minWidth: 120},
@@ -427,9 +436,25 @@ export function TouchTimeField({
         }
         // Enter would submit a surrounding form while disabled (FR2).
         onKeyDown={chainEventHandlers((e: KeyboardEvent<HTMLInputElement>) => {
-          if (isEffectivelyDisabled && e.key === 'Enter') {
-            e.preventDefault();
+          if (isEffectivelyDisabled) {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+            }
+            return;
           }
+          if (isImeKeyEvent(e.nativeEvent)) {
+            return;
+          }
+          if (!SHEET_OPEN_KEYS.has(e.key) || e.ctrlKey || e.metaKey) {
+            return;
+          }
+          // A modified press keeps its default action; Alt+ArrowDown opens.
+          if (e.shiftKey || (e.altKey && e.key !== 'ArrowDown')) {
+            return;
+          }
+          // Enter opens the sheet and does not submit a surrounding form.
+          e.preventDefault();
+          openSheet();
         }, controlProps.onKeyDown)}
         placeholder={placeholder}
         aria-disabled={isEffectivelyDisabled ? 'true' : undefined}

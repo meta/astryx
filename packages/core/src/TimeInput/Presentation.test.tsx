@@ -117,6 +117,109 @@ describe('TimeInput presentation', () => {
     expect(screen.getByRole('listbox', {name: 'Minute'})).toBeInTheDocument();
   });
 
+  it.each([
+    ['Enter', 'Enter', {}],
+    ['Space', ' ', {}],
+    ['ArrowDown', 'ArrowDown', {}],
+    ['ArrowUp', 'ArrowUp', {}],
+    ['Alt+ArrowDown', 'ArrowDown', {altKey: true}],
+  ])(
+    'bottom-sheet: %s on the focused field opens the wheels on a fine pointer',
+    (_name, key, modifiers) => {
+      stubPointer(false);
+      render(
+        <TimeInput
+          label="Start"
+          presentation="bottom-sheet"
+          onChange={() => {}}
+        />,
+      );
+      const input = screen.getByRole('combobox', {name: 'Start'});
+      input.focus();
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.keyDown(input, {key, ...modifiers});
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByRole('listbox', {name: 'Hour'})).toBeInTheDocument();
+    },
+  );
+
+  it('bottom-sheet: Enter opens the sheet and does not submit a surrounding form', () => {
+    stubPointer(false);
+    const onSubmit = vi.fn((e: {preventDefault: () => void}) =>
+      e.preventDefault(),
+    );
+    render(
+      <form onSubmit={onSubmit}>
+        <TimeInput
+          label="Start"
+          presentation="bottom-sheet"
+          onChange={() => {}}
+        />
+      </form>,
+    );
+    const input = screen.getByRole('combobox', {name: 'Start'});
+    // fireEvent returns false when a handler prevents the default action.
+    expect(fireEvent.keyDown(input, {key: 'Enter'})).toBe(false);
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Ctrl+Enter', 'Enter', {ctrlKey: true}],
+    ['Meta+Enter', 'Enter', {metaKey: true}],
+    ['Shift+Enter', 'Enter', {shiftKey: true}],
+    ['Ctrl+Space', ' ', {ctrlKey: true}],
+    ['Shift+ArrowDown', 'ArrowDown', {shiftKey: true}],
+    ['Alt+ArrowUp', 'ArrowUp', {altKey: true}],
+    ['Alt+Enter', 'Enter', {altKey: true}],
+  ])(
+    'bottom-sheet: %s opens nothing and keeps its default action',
+    (_name, key, modifiers) => {
+      stubPointer(false);
+      render(
+        <TimeInput
+          label="Start"
+          presentation="bottom-sheet"
+          onChange={() => {}}
+        />,
+      );
+      const input = screen.getByRole('combobox', {name: 'Start'});
+      expect(fireEvent.keyDown(input, {key, ...modifiers})).toBe(true);
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+    },
+  );
+
+  it('bottom-sheet: opener keys do not open a disabled field, and other keys and IME keys do nothing', () => {
+    stubPointer(false);
+    const {rerender} = render(
+      <TimeInput
+        label="Start"
+        presentation="bottom-sheet"
+        onChange={() => {}}
+      />,
+    );
+    const input = screen.getByRole('combobox', {name: 'Start'});
+    fireEvent.keyDown(input, {key: 'a'});
+    fireEvent.keyDown(input, {key: 'Tab'});
+    // A key that belongs to an IME composition opens nothing.
+    fireEvent.keyDown(input, {key: 'Enter', isComposing: true});
+    fireEvent.keyDown(input, {key: 'Enter', keyCode: 229});
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+    rerender(
+      <TimeInput
+        label="Start"
+        presentation="bottom-sheet"
+        isDisabled
+        onChange={() => {}}
+      />,
+    );
+    for (const key of ['Enter', ' ', 'ArrowDown', 'ArrowUp']) {
+      fireEvent.keyDown(input, {key});
+    }
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('listbox', {name: 'Hour'})).toBeNull();
+  });
+
   it('bottom-sheet: a disabled field stays focusable and inert (AST-085 FR1, FR2)', () => {
     stubPointer(false);
     const onClick = vi.fn();
