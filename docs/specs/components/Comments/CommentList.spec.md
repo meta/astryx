@@ -16,6 +16,7 @@ verified_by:
     packages/core/src/Comments/CommentList.test.tsx,
     packages/core/src/Comments/Comment.test.tsx,
     packages/core/src/Comments/icons.test.tsx,
+    packages/core/src/Comments/__tests__/CommentList.a11y.chromium.spec.ts,
     packages/lab/src/promotedComponents.test.ts,
     apps/storybook/stories/Comments.stories.tsx,
     packages/cli/assets/templates/blocks/components/CommentList/CommentsShowcase.tsx,
@@ -56,22 +57,22 @@ system_specs:
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                                                                                                                                                             |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public contract         | `CommentList`, `CommentListProps`, `CommentsProvider`, `CommentsProviderProps`, `CommentEvent`, `CommentEventProps`, `DEFAULT_COMMENT_REACTIONS`, `COMMENT_ICON_KEYS`, and the family's data types from `@astryxdesign/core`. `CommentThread`, `Comment` and `CommentComposer` have their own records.               |
-| Behavior                | Threads and activity events in time order, in a log region named for the list, with the composer for new comments it receives. `CommentsProvider` holds the owned behavior every part shares: the viewer, the mode, the actions, drafts, selection, edit history, failures and the dialogs.                          |
-| End-user impact         | People read, post, reply, react, edit, delete and resolve comments with the keyboard, pointer or touch, and focus never drops to the page after a change.                                                                                                                                                            |
-| Builder impact          | Callers pass controlled threads and events, a viewer, and a callback for each action they allow. They place their own parts as children to arrange the timeline themselves, and pass the new-comment `CommentComposer` as `composer`.                                                                                |
-| Compatibility/readiness | Additive Core export. `@astryxdesign/lab` keeps no copy and no export of the family (FR12).                                                                                                                                                                                                                          |
-| Review checks           | Reject a list that mutates host data, a host selection change that moves focus or opens a composer, focus that drops to the page after a change, a failure without its own Banner, a live region for content the log already delivers, a render or replacement prop, and an import of a component that stays in Lab. |
-| Governing rules         | `architecture:public-component-api` (INV2 naming, INV33 composed patterns), `architecture:react-component-runtime`, `architecture:internationalization`, `spec:AST-017` FR29 and FR29a (lifecycle), `spec:AST-085` (focusable disabled controls) and `spec:AST-086` (status announcements).                          |
+| Area                    | Contract                                                                                                                                                                                                                                                                                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | `CommentList`, `CommentListProps`, `CommentsProvider`, `CommentsProviderProps`, `CommentEvent`, `CommentEventProps`, `DEFAULT_COMMENT_REACTIONS`, `COMMENT_ICON_KEYS`, and the family's data types from `@astryxdesign/core`. `CommentThread`, `Comment` and `CommentComposer` have their own records.                                            |
+| Behavior                | Threads and activity events in time order, in a log region named for the list: the scrolling log of a `CommentLayout`, or a log at its content height on its own. `CommentsProvider` holds the owned behavior every part shares: the viewer, the mode, the actions, drafts, selection, edit history, failures and the dialogs.                    |
+| End-user impact         | People read, post, reply, react, edit, delete and resolve comments with the keyboard, pointer or touch, and focus never drops to the page after a change.                                                                                                                                                                                         |
+| Builder impact          | Callers pass controlled threads and events, a viewer, and a callback for each action they allow. They place their own parts as children to arrange the timeline themselves, hold the list in a `CommentLayout` for a pane, and place a `CommentComposer` as its first child for a composer before the threads.                                    |
+| Compatibility/readiness | Additive Core export. `@astryxdesign/lab` keeps no copy and no export of the family (FR12).                                                                                                                                                                                                                                                       |
+| Review checks           | Reject a list that mutates host data, a host selection change that moves focus or opens a composer, focus that drops to the page after a change, a failure without its own Banner, a live region for content the log already delivers, typing that reaches the log, a render or replacement prop, and an import of a component that stays in Lab. |
+| Governing rules         | `architecture:public-component-api` (INV2 naming, INV33 composed patterns), `architecture:react-component-runtime`, `architecture:internationalization`, `spec:AST-017` FR29 and FR29a (lifecycle), `spec:AST-085` (focusable disabled controls) and `spec:AST-086` (status announcements).                                                       |
 
 This table is a review projection; the body below is authoritative.
 
 ## Intent
 
 A comment list is the conversation about one document, task or record: its
-threads, their replies and its activity, with the composer for a new comment.
+threads, their replies and its activity.
 It gives every product the same comment reading, writing and recovery behavior
 while the product keeps its data, transport and authorization, and it is built
 from parts the product can arrange itself.
@@ -96,7 +97,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 - The timeline: threads and activity events in time order, the empty state, the loading state, Load earlier comments and the load failure.
 - Which thread is open when the host leaves `selectedThreadId` out, and scrolling a host-selected thread into view.
-- Docking the `composer` it receives, and the dialogs threads open: the delete confirmation and the edit history.
+- The dialogs threads open: the delete confirmation and the edit history.
 - Pending, failure and Retry presentation for each action, focus after every change, and the announcements of failures and progress.
 - Four private attributes, each written only by its owner module under
   `packages/core/src/privateAttributes/`: `data-astryx-comment-thread`
@@ -115,6 +116,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 - Thread data, unread state, resolution, authorization, transport and persistence — owned by the product callsite.
 - Passage anchoring and highlights for inline comments — owned by the product callsite, which passes each thread its `anchor`.
 - The emoji picker and the typing line — composed by the product as children of `CommentComposerEmojiButton` and `CommentThread`.
+- The pane shell, its docked composer and its empty-state slot — owned by `component:CommentLayout`.
 - A single thread's rows and reply composer — owned by `component:CommentThread`; one comment — `component:Comment`; the composer — `component:CommentComposer`.
 
 ## Public concepts
@@ -124,7 +126,7 @@ Consumer prop syntax and examples remain in `CommentList.doc.mjs`.
 | Concept         | Closed values or states                    | Meaning                                                                                                                 | Availability by variant/orientation/state | Default       | Owner             | Stability | Invalid-value behavior                |
 | --------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ------------- | ----------------- | --------- | ------------------------------------- |
 | Mode            | `interactive`, `non-editable`, `read-only` | which actions show                                                                                                      | every list                                | `interactive` | product           | Stable    | closed union                          |
-| Layout          | `pane`, `embedded`                         | fill a sized container and dock the composer, or take the content height and show the composer after the threads        | every list                                | `pane`        | product           | Stable    | closed union                          |
+| Layout          | pane, embedded                             | the scrolling log of a `CommentLayout`, or a log at its content height on its own                                       | every list                                | derived       | family            | Stable    | derived from a surrounding layout     |
 | Surface         | page, card                                 | threads are outlined Cards on the page and divided Sections on a Card, Dialog, BottomSheet or Popover                   | every list                                | derived       | family            | Stable    | derived from the surrounding surface  |
 | Open thread     | one thread id, or none                     | the thread whose body unclamps and whose replies show                                                                   | every list                                | none          | product or family | Stable    | an unknown id opens no thread         |
 | Action callback | present, absent                            | each of post, edit, delete, react, retry, resolve, reopen and history is offered only when the host passes its callback | every thread                              | absent        | product           | Stable    | an absent callback hides its action   |
@@ -135,20 +137,20 @@ Consumer prop syntax and examples remain in `CommentList.doc.mjs`.
 Draft requirements identify their basis so observed code is not mistaken for an
 intentional decision. A `current` contract contains no unresolved rows.
 
-| ID   | Candidate invariant                                                                                                                                                                                                                                                    | Basis                                                        | Draft review state |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------ |
-| FR1  | CommentList MUST render its threads and activity events in time order and MUST NOT mutate the host's data; every change reaches the host through its callback.                                                                                                         | documented promise and current behavior                      | verify             |
-| FR2  | An action MUST show only when the host passes its callback and `mode` allows it. A callback that returns a Promise MUST show its action pending until it settles, and a rejection MUST show an error Banner beside what failed, with Retry when the action can repeat. | documented promise and current behavior                      | verify             |
-| FR3  | A `selectedThreadId` change from the host MUST reveal and scroll that thread into view and MUST NOT move focus or open a composer; only the viewer's Reply action opens the reply composer.                                                                            | documented promise and current behavior                      | verify             |
-| FR4  | When `selectedThreadId` is left out, the family MUST keep the open thread itself and report each change through `onSelectedThreadChange`.                                                                                                                              | current behavior                                             | verify             |
-| FR5  | After a delete, focus MUST move to the next thread in document order, or to the thread when a reply was deleted. After Load earlier comments, focus MUST stay on that control, or move to the Retry that replaces it when loading fails.                               | documented promise and current behavior                      | verify             |
-| FR6  | Children MUST replace the default timeline and render inside the log region; a list with no children MUST render a CommentThread for each thread and a CommentEvent for each event, and empty children the empty state.                                                | composition ruling, pending record                           | human decision     |
-| FR7  | The list MUST dock the `composer` it receives below the scrolling threads in `pane` layout and show it after the threads in `embedded` layout, outside the log region; without `composer` there is no new-comment composer.                                            | composition ruling, pending record                           | human decision     |
-| FR8  | The list MUST NOT import a component that stays in Lab, and MUST take no render, replacement or piece-switching prop.                                                                                                                                                  | `architecture:public-component-api` INV33                    | human decision     |
-| FR9  | Threads MUST be Sections inside a Card, Dialog, BottomSheet or Popover and outlined Cards on the page, with no prop that chooses.                                                                                                                                      | composition ruling, pending record                           | human decision     |
-| FR10 | `CommentsProvider` MUST hold the owned behavior for the parts inside it; a CommentList, CommentThread or Comment with no provider around it MUST hold the same behavior from its own props.                                                                            | composition ruling, pending record                           | verify             |
-| FR11 | The list MUST combine `xstyle`, `className` and `style` on its root, forward its ref and neutral DOM props, and reflect `layout`, `density` and its surface on the `comment-list` theming target.                                                                      | `architecture:public-component-api`                          | verify             |
-| FR12 | `@astryxdesign/lab` MUST keep no copy, alias or re-export of the family's parts, hooks, types or constants; `@astryxdesign/core` is the one import path.                                                                                                               | `component:TransferList` DEC-1, `component:CommentPin` DEC-1 | settled            |
+| ID   | Candidate invariant                                                                                                                                                                                                                                                                                                   | Basis                                                        | Draft review state |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------ |
+| FR1  | CommentList MUST render its threads and activity events in time order and MUST NOT mutate the host's data; every change reaches the host through its callback.                                                                                                                                                        | documented promise and current behavior                      | verify             |
+| FR2  | An action MUST show only when the host passes its callback and `mode` allows it. A callback that returns a Promise MUST show its action pending until it settles, and a rejection MUST show an error Banner beside what failed, with Retry when the action can repeat.                                                | documented promise and current behavior                      | verify             |
+| FR3  | A `selectedThreadId` change from the host MUST reveal and scroll that thread into view and MUST NOT move focus or open a composer; only the viewer's Reply action opens the reply composer.                                                                                                                           | documented promise and current behavior                      | verify             |
+| FR4  | When `selectedThreadId` is left out, the family MUST keep the open thread itself and report each change through `onSelectedThreadChange`.                                                                                                                                                                             | current behavior                                             | verify             |
+| FR5  | After a delete, focus MUST move to the next thread in document order, or to the thread when a reply was deleted. After Load earlier comments, focus MUST stay on that control, or move to the Retry that replaces it when loading fails.                                                                              | documented promise and current behavior                      | verify             |
+| FR6  | Children MUST replace the default timeline and render inside the log region; a list with no children MUST render a CommentThread for each thread and a CommentEvent for each event, and empty children the empty state.                                                                                               | composition ruling, pending record                           | human decision     |
+| FR7  | The list MUST take no `composer`, `layout` or `density` prop. Inside a `CommentLayout` it MUST be the pane's scrolling log; on its own it MUST be a log at its content height, mounted while empty and holding the empty state. A `CommentComposer` placed as its child MUST keep the viewer's typing out of the log. | composition ruling, pending record                           | human decision     |
+| FR8  | The list MUST NOT import a component that stays in Lab, and MUST take no render, replacement or piece-switching prop.                                                                                                                                                                                                 | `architecture:public-component-api` INV33                    | human decision     |
+| FR9  | Threads MUST be Sections inside a Card, Dialog, BottomSheet or Popover and outlined Cards on the page, with no prop that chooses.                                                                                                                                                                                     | composition ruling, pending record                           | human decision     |
+| FR10 | `CommentsProvider` MUST hold the owned behavior for the parts inside it; a CommentList, CommentThread or Comment with no provider around it MUST hold the same behavior from its own props.                                                                                                                           | composition ruling, pending record                           | verify             |
+| FR11 | The list MUST combine `xstyle`, `className` and `style` on its root, forward its ref and neutral DOM props, and reflect its derived layout and density and its surface on the `comment-list` theming target.                                                                                                          | `architecture:public-component-api`                          | verify             |
+| FR12 | `@astryxdesign/lab` MUST keep no copy, alias or re-export of the family's parts, hooks, types or constants; `@astryxdesign/core` is the one import path.                                                                                                                                                              | `component:TransferList` DEC-1, `component:CommentPin` DEC-1 | settled            |
 
 ### Allowed variation
 
@@ -158,15 +160,15 @@ intentional decision. A `current` contract contains no unresolved rows.
 
 ### Representative states
 
-| State          | Required invariant                                                          | Allowed variation                 |
-| -------------- | --------------------------------------------------------------------------- | --------------------------------- |
-| Empty          | the empty state, and the composer when one is passed                        | product empty content as children |
-| Loading        | skeleton rows and a busy region                                             | composer actions shown            |
-| Load failure   | an error Banner with Retry                                                  | product message                   |
-| Open thread    | unclamped body, replies, and the reply composer when the viewer chose Reply | thread content                    |
-| Pending action | the action stays focusable and refuses a second press                       | which action                      |
-| Failed action  | an error Banner beside what failed, with Retry when it can repeat           | product message                   |
-| Read-only      | no composer and no editing actions                                          | reactions and links remain        |
+| State          | Required invariant                                                          | Allowed variation                |
+| -------------- | --------------------------------------------------------------------------- | -------------------------------- |
+| Empty          | the empty state inside the log                                              | a `CommentLayout`'s `emptyState` |
+| Loading        | skeleton rows and a busy region                                             | composer actions shown           |
+| Load failure   | an error Banner with Retry                                                  | product message                  |
+| Open thread    | unclamped body, replies, and the reply composer when the viewer chose Reply | thread content                   |
+| Pending action | the action stays focusable and refuses a second press                       | which action                     |
+| Failed action  | an error Banner beside what failed, with Retry when it can repeat           | product message                  |
+| Read-only      | no composer and no editing actions                                          | reactions and links remain       |
 
 ### Transformation and precedence order
 
@@ -183,17 +185,17 @@ durable constraints and their verification target.
 
 ## Accessibility contract
 
-- **AR1 — Log.** The threads sit in a log named after the region, so new comments are read politely; each comment is an article named by its author and creation time, and the region reports busy while comments load.
+- **AR1 — Log.** The threads sit in a log named after the region, in a pane and on its own, so new comments are read politely; the log stays mounted while it is empty; each comment is an article named by its author and creation time, and the region reports busy while comments load.
 - **AR2 — Failures and progress.** An error Banner carries no live role. Its title and description are announced once, assertively, through the shared channel, unless it sits inside the log, which delivers it; a comment's progress label follows the same rule, politely (`spec:AST-086`). A failure or label present while the page loads is part of the page and is not announced. The edit-history dialog announces its busy start once and its failure through an alert region inside the dialog.
 - **AR3 — Focus.** Focus never drops to the page after a change (FR5), and busy actions stay focusable (`spec:AST-085`).
-- **AR4 — Composer outside the log.** The docked composer sits outside the log, so the text a person types is not announced as new content.
+- **AR4 — Typing stays out of the log.** A composer a `CommentLayout` docks sits outside the log. A composer placed inside the list turns live announcements off for its content, and its error Banner announces itself once. The text a person types is never announced as new content.
 
 ## Design relationships
 
 | Anatomy or state | Design requirement                                                | Representation authority | Hierarchy role | Component contract |
 | ---------------- | ----------------------------------------------------------------- | ------------------------ | -------------- | ------------------ |
 | Thread surface   | An outlined Card on the page, a divided Section on a card surface | current implementation   | prominent      | FR9                |
-| Composer         | Docks below the threads in a pane; follows them when embedded     | current implementation   | prominent      | FR7                |
+| Composer         | Docked by a `CommentLayout`; placed by the product otherwise      | current implementation   | prominent      | FR7                |
 | Activity event   | A timeline row between threads, in time order                     | current implementation   | supporting     | FR1                |
 
 The list paints the `comment-list` target; threads paint `comment-thread`, comments
@@ -202,7 +204,8 @@ The list paints the `comment-list` target; threads paint `comment-thread`, comme
 ## Family and system relationships
 
 - `component:CommentThread` owns a thread's rows and reply composer; the list renders one for each thread.
-- `component:Comment` owns one comment; `component:CommentComposer` owns the composer the list docks.
+- `component:CommentLayout` holds the list as a pane's scrolling log and docks the composer.
+- `component:Comment` owns one comment; `component:CommentComposer` owns the composer.
 - `component:CommentPin` takes the same `CommentUser` records for its participants.
 - `spec:AST-086` owns how failures and progress are announced (AR2).
 - `spec:AST-087` owns the icon slots the family's `comment:*` keys use.
@@ -211,13 +214,13 @@ The list paints the `comment-list` target; threads paint `comment-thread`, comme
 
 ## Verification map
 
-| Contract                  | Verification                                                    | Representative states                                                            | Mutation or failure expectation                                                                                       | Audit section                |
-| ------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| FR1–FR5, AR1–AR3          | `CommentList.test.tsx`                                          | empty, loading, load failure, open thread, pending and failed actions, read-only | a mutation of host data, a missing Banner or Retry, or focus on the page body after a change fails focused assertions | `audit:CommentList/behavior` |
-| FR6–FR10, AR4             | `CommentList.test.tsx` and `Comment.test.tsx` composition cases | default and composed timelines, docked and embedded composers, each surface      | a composed list that loses focus return or announcements, or a composer inside the log, fails                         | `audit:CommentList/api`      |
-| FR11                      | `hostDataAttributes.test.tsx` and the probe theme check         | root passthrough and reflected states                                            | a dropped input or an unreflected state fails                                                                         | `audit:CommentList/api`      |
-| FR12                      | Lab `promotedComponents.test.ts`                                | the Lab entry's values and types                                                 | any Lab export of a family name fails                                                                                 | `audit:CommentList/api`      |
-| Documentation and surface | component docs, block metadata, root export, Storybook          | public examples and discovery                                                    | missing or stale discoverability fails repository checks                                                              | `audit:CommentList/docs`     |
+| Contract                  | Verification                                                                                         | Representative states                                                            | Mutation or failure expectation                                                                                       | Audit section                |
+| ------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| FR1–FR5, AR1–AR3          | `CommentList.test.tsx`                                                                               | empty, loading, load failure, open thread, pending and failed actions, read-only | a mutation of host data, a missing Banner or Retry, or focus on the page body after a change fails focused assertions | `audit:CommentList/behavior` |
+| FR6–FR10, AR4             | `CommentList.test.tsx`, `Comment.test.tsx` composition cases and `CommentList.a11y.chromium.spec.ts` | default and composed timelines, docked and first-child composers, each surface   | a composed list that loses focus return or announcements, or typing that reaches the log, fails                       | `audit:CommentList/api`      |
+| FR11                      | `hostDataAttributes.test.tsx` and the probe theme check                                              | root passthrough and reflected states                                            | a dropped input or an unreflected state fails                                                                         | `audit:CommentList/api`      |
+| FR12                      | Lab `promotedComponents.test.ts`                                                                     | the Lab entry's values and types                                                 | any Lab export of a family name fails                                                                                 | `audit:CommentList/api`      |
+| Documentation and surface | component docs, block metadata, root export, Storybook                                               | public examples and discovery                                                    | missing or stale discoverability fails repository checks                                                              | `audit:CommentList/docs`     |
 
 ## Decision log
 
@@ -236,9 +239,6 @@ indicator inside the family, which put pieces a product may not use in every
 page's graph.
 
 ## Open questions
-
-- **OQ1 — The list part's name: `CommentList` or `Comments`.** (`human-api`) `CommentList` names what it renders and matches `ChatMessageList`.
-- **OQ2 — Whether the `composer` element prop counts as a pass-through under `architecture:public-component-api` INV33.** (`human-api`) Docking a child would need child introspection or a portal, and a composer inside the log would be announced as typed.
 
 ## Content boundary
 

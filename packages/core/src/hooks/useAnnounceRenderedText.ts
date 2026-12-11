@@ -97,6 +97,12 @@ export interface AnnounceRenderedTextOptions {
    * stays silent, as a notification is announced once when it is shown.
    */
   isOncePerOccasion?: boolean;
+  /**
+   * With `skipFirstRender`, speak even inside a mounted live container: the
+   * element sits in a part that turns live announcements off, such as a
+   * comment composer, so the container never delivers its text.
+   */
+  speaksInsideLiveContainer?: boolean;
 }
 
 /**
@@ -177,6 +183,7 @@ export function useAnnounceRenderedText(
     announce: ownerAnnounce,
     exclude,
     isOncePerOccasion = false,
+    speaksInsideLiveContainer = false,
   }: AnnounceRenderedTextOptions = {},
 ): void {
   const ownAnnounce = useAnnounce();
@@ -208,7 +215,11 @@ export function useAnnounceRenderedText(
     }
     // A live container speaks its own content. The ancestor walk is cheap, so
     // it comes before the visibility read, which forces a style update.
-    if (skipFirstRender && element.parentElement?.closest(LIVE_CONTAINER)) {
+    if (
+      skipFirstRender &&
+      !speaksInsideLiveContainer &&
+      element.parentElement?.closest(LIVE_CONTAINER)
+    ) {
       return;
     }
     if (element.checkVisibility?.() === false) {

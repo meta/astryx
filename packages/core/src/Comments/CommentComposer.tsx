@@ -228,6 +228,8 @@ export interface CommentComposerBaseProps {
   agentCommands: ReadonlyArray<CommentAgentCommand>;
   /** The footer's content; the default footer holds the attach button. */
   children?: ReactNode;
+  /** Product controls after the footer's content. */
+  controls?: ReactNode;
   /** Focuses the input whenever it changes, e.g. when Reply opens it. */
   focusKey?: string;
   /** Reports an upload in flight, so a thread can hold its other actions. */
@@ -243,6 +245,7 @@ export function CommentComposerBase({
   children,
   context,
   contextLabel,
+  controls,
   error,
   focusKey,
   highlightColor,
@@ -499,6 +502,10 @@ export function CommentComposerBase({
         gap={2}
         width="100%"
         aria-busy={isBusy || undefined}
+        // A composer can sit inside a list's log. The viewer's own typing
+        // must not reach the log's announcements, so the composer's error
+        // Banner announces itself.
+        aria-live="off"
         {...restRootProps}
         {...mergeProps(
           themeProps('comment-composer'),
@@ -544,6 +551,7 @@ export function CommentComposerBase({
             <ErrorBanner
               key={error != null ? 'error' : `action-${actionErrorSerial}`}
               content={errorBanner}
+              announcesItself
               // The Banner unmounts once the retry starts; keep focus in the input.
               onBeforeAction={() => inputRef.current?.focus()}
             />
@@ -624,6 +632,7 @@ export function CommentComposerBase({
                   />
                 )}
                 {children ?? <CommentComposerFooter />}
+                {controls}
               </>
             }
             sendButton={
@@ -696,10 +705,17 @@ export interface CommentComposerProps extends Omit<
   /** Agents the comment can address: typing `/` lists them. */
   agentCommands?: ReadonlyArray<CommentAgentCommand>;
   /**
-   * The composer's footer, usually a `CommentComposerFooter` with your own
-   * controls. Without it, the footer holds the attach button alone.
+   * The composer's footer, usually a `CommentComposerFooter` with the pieces
+   * you compose, such as an emoji button. Without it, the footer holds the
+   * attach button alone.
    */
   children?: ReactNode;
+  /**
+   * Your own controls after the footer, before Post, such as a choice your
+   * app reads when the comment posts. Keep it to one short control: the
+   * footer does not wrap.
+   */
+  controls?: ReactNode;
 }
 
 function useMountedAnchorFocusKey(anchor: CommentAnchor | undefined) {
@@ -744,6 +760,7 @@ export function CommentComposer({
   triggers,
   agentCommands,
   children,
+  controls,
   ref,
   xstyle,
   className,
@@ -777,6 +794,7 @@ export function CommentComposer({
         triggers={triggers ?? NO_TRIGGERS}
         agentCommands={agentCommands ?? NO_AGENT_COMMANDS}
         focusKey={focusKey}
+        controls={controls}
         rootRef={ref}
         rootProps={rootProps}>
         {children}
@@ -853,6 +871,7 @@ export function CommentComposer({
                 : async files =>
                     scope.onUploadImages?.(files, replyContext) ?? []
             }
+            controls={controls}
             rootRef={ref}
             rootProps={rootProps}>
             {children}
@@ -893,6 +912,7 @@ export function CommentComposer({
           ? onUploadImages
           : async files => scope.onUploadImages?.(files, commentContext) ?? []
       }
+      controls={controls}
       rootRef={ref}
       rootProps={rootProps}>
       {children}

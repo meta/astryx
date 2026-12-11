@@ -186,13 +186,7 @@ const ADOPTERS: Record<string, () => Promise<void>> = {
     await expectDelegated('No column matches');
   },
   'Comments/CommentList.tsx': async () => {
-    render(
-      <CommentList
-        layout="embedded"
-        comments={[]}
-        loadError="Server unreachable"
-      />,
-    );
+    render(<CommentList comments={[]} loadError="Server unreachable" />);
     await expectDelegated('Server unreachable');
   },
   'Comments/CommentParts.tsx': async () => {

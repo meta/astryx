@@ -4,21 +4,22 @@
 
 /**
  * @file CommentList.tsx
- * @input Uses React, StyleX, ChatLayout, ChatMessageList, Banner, Button,
- *   EmptyState, and the Comments family's provider, thread and event parts
+ * @input Uses React, StyleX, ChatMessageList, Banner, Button, and the
+ *   Comments family's provider, thread, event and empty-state parts
  * @output Exports CommentList and CommentListProps
  * @position The comments on one item: its threads and activity events in
- *   time order, in a labelled log region, with the composer for new
- *   comments. A pane that fills its container and scrolls, or an embedded
- *   block at its content's height.
+ *   time order, in a labelled log region. Inside a CommentLayout it is the
+ *   pane's scrolling log; alone it is a log at its content's height.
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/Comments/index.ts (exports)
  * - /packages/core/src/Comments/CommentList.doc.mjs
+ * - /packages/core/src/Comments/CommentLayout.tsx (the layout context)
  * - /packages/cli/assets/templates/blocks/components/CommentList/CommentsShowcase.tsx
  */
 
 import {
+  use,
   useCallback,
   useMemo,
   useRef,
@@ -32,9 +33,7 @@ import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
 import {Banner} from '../Banner/Banner';
 import {Button} from '../Button/Button';
-import {ChatLayout} from '../Chat/ChatLayout';
 import {ChatMessageList} from '../Chat/ChatMessageList';
-import {EmptyState} from '../EmptyState/EmptyState';
 import {VStack} from '../VStack/VStack';
 import {spacingVars} from '../theme/tokens.stylex';
 import {mergeProps} from '../utils/mergeProps';
@@ -45,7 +44,7 @@ import {
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/Comments/CommentList.generated';
 import {
-  CommentComposerLoadingSkeleton,
+  CommentsEmptyState,
   CommentThreadLoadingSkeleton,
   ErrorBanner,
 } from './CommentParts';
@@ -57,7 +56,11 @@ import {
 } from './CommentThread';
 import {CommentsDialogsOutlet, CommentsScopeBoundary} from './CommentsProvider';
 import {useCommentsContext} from './CommentsScope';
-import {CommentListContext, useCommentSurface} from './commentSurface';
+import {
+  CommentLayoutContext,
+  CommentListContext,
+  useCommentSurface,
+} from './commentSurface';
 import {timelineTime} from './utils';
 import type {
   CommentActivityEvent,
@@ -88,29 +91,14 @@ export interface CommentListProps
   /**
    * The list's content, in place of a `CommentThread` for each of `comments`
    * and a `CommentEvent` for each of `events`: your threads, with the pieces
-   * you place in them, your activity rows, and your own content when there
-   * are no threads. Keep passing `comments` so an embedded list on a card
-   * knows its first and last thread.
+   * you place in them, your activity rows, a `CommentComposer` before them,
+   * and your own content when there are no threads. Keep passing `comments`
+   * so a list on a card knows its first and last thread.
    */
   children?: ReactNode;
-  /**
-   * The composer for new comments, usually a `CommentComposer`. A pane docks
-   * it below the scrolling threads; an embedded list shows it after them.
-   */
-  composer?: ReactNode;
   /** Accessible name of the list's region. Defaults to the localized
    *  "Comments". */
   label?: string;
-  /** @default 'balanced' */
-  density?: 'compact' | 'balanced';
-  /**
-   * `pane` fills its container and scrolls, with the composer docked at the
-   * bottom: a comments panel. `embedded` takes its content's height inside
-   * a host surface such as a Card or Popover: no scroll area or dock, and on
-   * a card no rule above the first thread or below the last.
-   * @default 'pane'
-   */
-  layout?: 'pane' | 'embedded';
   /**
    * The selected thread's id, for hosts that sync selection with a document:
    * highlight the selected thread's passage, or select a thread from its
@@ -148,9 +136,17 @@ function hasContent(children: ReactNode): boolean {
   return !(Array.isArray(children) && children.length === 0);
 }
 const styles = stylex.create({
-  root: {
-    minHeight: 0,
-    overflow: 'hidden',
+  // Inside a CommentLayout the list fills the scrolling area, so its empty
+  // state centers there.
+  pane: {
+    flexGrow: 1,
+  },
+  // In a pane the log scrolls to its newest comment, so the load failure
+  // stays at the top of the scroll area, where the viewer can see it.
+  paneLoadError: {
+    position: 'sticky',
+    insetBlockStart: 0,
+    zIndex: 1,
   },
   timeline: {
     position: 'relative',
@@ -169,22 +165,13 @@ const styles = stylex.create({
     marginInline: `calc(-1 * ${spacingVars['--spacing-4']})`,
     marginBlockStart: `calc(-1 * ${spacingVars['--spacing-4']})`,
   },
-  // ChatLayout's dock pads one spacing step less than ChatMessageList, so a
-  // docked composer would stick out past the threads' edge. One step of
-  // inset restores it.
-  composerDock: {
-    paddingInline: spacingVars['--spacing-1'],
-  },
 });
 
 function CommentListView({
   comments,
   events,
   children,
-  composer,
   label: labelProp,
-  density,
-  layout,
   isLoading,
   loadError,
   onRetryLoad,
@@ -198,10 +185,7 @@ function CommentListView({
   comments: ReadonlyArray<CommentThreadData>;
   events: ReadonlyArray<CommentActivityEvent>;
   children?: ReactNode;
-  composer?: ReactNode;
   label?: string;
-  density: 'compact' | 'balanced';
-  layout: 'pane' | 'embedded';
   isLoading: boolean;
   loadError?: string;
   onRetryLoad?: () => void | Promise<void>;
@@ -215,6 +199,8 @@ function CommentListView({
   const t = useComponentTranslator();
   const scope = useCommentsContext();
   const surface = useCommentSurface();
+  const layout = use(CommentLayoutContext);
+  const density = layout?.density ?? 'balanced';
   const label = labelProp ?? t('@astryx.comments.label');
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [olderError, setOlderError] = useState<string>();
@@ -293,21 +279,14 @@ function CommentListView({
     }
   };
 
+  // Alone, the list cannot see a composer the product places apart, so it
+  // invites a first comment whenever the viewer can post one.
   const canCompose =
-    scope.mode !== 'read-only' && composer != null && scope.can.submit;
-  const loadingComposer =
-    isLoading && scope.mode !== 'read-only' && composer != null ? (
-      <CommentComposerLoadingSkeleton
-        actionCount={(scope.onUploadImages == null ? 0 : 1) + 1}
-      />
-    ) : null;
-  const visibleComposer = isLoading
-    ? loadingComposer
-    : canCompose
-      ? composer
-      : null;
+    scope.mode !== 'read-only' &&
+    scope.can.submit &&
+    (layout?.hasComposer ?? true);
 
-  const isEmbedded = layout === 'embedded';
+  const isEmbedded = layout == null;
   const isCardSurface = surface === 'card';
   // A pane bleeds a card's Sections to the panel edge through the message
   // list's padding; an embedded list has no list padding to cross.
@@ -350,17 +329,12 @@ function CommentListView({
             />
           ),
         );
-  const emptyState = (
-    <EmptyState
-      title={t('@astryx.comments.emptyTitle')}
-      description={
-        canCompose
-          ? t('@astryx.comments.emptyDescription')
-          : t('@astryx.comments.emptyReadOnlyDescription')
-      }
-      isCompact
-    />
-  );
+  const emptyState =
+    layout == null || layout.emptyState === undefined ? (
+      <CommentsEmptyState canCompose={canCompose} />
+    ) : (
+      layout.emptyState
+    );
   const timelineXstyle = [
     styles.timeline,
     bleedsToPanelEdge &&
@@ -422,11 +396,14 @@ function CommentListView({
         aria-busy={isLoading || undefined}
         gap={3}
         width="100%"
-        height={isEmbedded ? undefined : '100%'}
         {...restRootProps}
         {...mergeProps(
-          themeProps('comment-list', {layout, density, container: surface}),
-          stylex.props(!isEmbedded && styles.root, xstyle),
+          themeProps('comment-list', {
+            layout: isEmbedded ? 'embedded' : 'pane',
+            density,
+            container: surface,
+          }),
+          stylex.props(!isEmbedded && styles.pane, xstyle),
           className,
           style,
         )}>
@@ -437,6 +414,7 @@ function CommentListView({
             title={t('@astryx.comments.loadFailed')}
             description={loadError}
             container="section"
+            xstyle={!isEmbedded && styles.paneLoadError}
             endContent={
               onRetryLoad != null ? (
                 <Button
@@ -451,7 +429,14 @@ function CommentListView({
         )}
 
         {isEmbedded ? (
-          <>
+          // The log stays mounted while empty, so it announces the first
+          // comment that arrives.
+          <VStack
+            role="log"
+            aria-live="polite"
+            aria-busy={isLoading || undefined}
+            aria-label={t('@astryx.comments.commentsLabel', {label})}
+            width="100%">
             {isLoading
               ? loadingStack
               : isEmpty
@@ -459,38 +444,19 @@ function CommentListView({
                   ? null
                   : emptyState
                 : timelineStack}
-            {visibleComposer}
-          </>
+          </VStack>
         ) : (
-          <ChatLayout
-            composer={
-              isRenderable(visibleComposer) ? (
-                <VStack width="100%" xstyle={styles.composerDock}>
-                  {visibleComposer}
-                </VStack>
-              ) : null
-            }
+          // The log stays mounted while empty, so it announces the first
+          // comment that arrives.
+          <ChatMessageList
+            align="top"
             density={density}
-            emptyState={loadError != null ? null : emptyState}>
-            {isLoading ? (
-              <ChatMessageList
-                align="top"
-                density={density}
-                gap={0}
-                isStreaming
-                aria-label={t('@astryx.comments.commentsLabel', {label})}>
-                {loadingStack}
-              </ChatMessageList>
-            ) : isEmpty ? null : (
-              <ChatMessageList
-                align="top"
-                density={density}
-                gap={0}
-                aria-label={t('@astryx.comments.commentsLabel', {label})}>
-                {timelineStack}
-              </ChatMessageList>
-            )}
-          </ChatLayout>
+            gap={0}
+            isStreaming={isLoading}
+            emptyState={loadError != null ? undefined : emptyState}
+            aria-label={t('@astryx.comments.commentsLabel', {label})}>
+            {isLoading ? loadingStack : isEmpty ? null : timelineStack}
+          </ChatMessageList>
         )}
 
         <CommentsDialogsOutlet />
@@ -502,11 +468,12 @@ function CommentListView({
 /**
  * The comments on one item: comment threads with one level of replies,
  * reactions, edit history, inline-comment quotes, and activity events in
- * time order, in a labelled log region, with the composer for new comments.
- * It renders a `CommentThread` for each thread and a `CommentEvent` for each
- * event; place your own parts as its children to arrange it yourself.
- * Controlled: the host owns the data and every mutation; the list owns
- * presentation, selection, and focus.
+ * time order, in a labelled log region. It renders a `CommentThread` for
+ * each thread and a `CommentEvent` for each event; place your own parts as
+ * its children to arrange it yourself. Inside a `CommentLayout` it is a
+ * pane's scrolling log; alone it takes its content's height, as inside a
+ * card or popover. Controlled: the host owns the data and every mutation;
+ * the list owns presentation, selection, and focus.
  *
  * @example
  * ```
@@ -516,7 +483,6 @@ function CommentListView({
  *   currentUser={viewer}
  *   onSubmit={post}
  *   onReact={toggleReaction}
- *   composer={<CommentComposer />}
  * />
  * ```
  */
@@ -524,10 +490,7 @@ export function CommentList({
   comments = NO_COMMENTS,
   events = NO_EVENTS,
   children,
-  composer,
   label,
-  density = 'balanced',
-  layout = 'pane',
   selectedThreadId,
   onSelectedThreadChange,
   isLoading = false,
@@ -607,10 +570,7 @@ export function CommentList({
       <CommentListView
         comments={comments}
         events={events}
-        composer={composer}
         label={label}
-        density={density}
-        layout={layout}
         isLoading={isLoading}
         loadError={loadError}
         onRetryLoad={onRetryLoad}

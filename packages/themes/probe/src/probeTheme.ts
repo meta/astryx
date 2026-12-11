@@ -1758,6 +1758,26 @@ export const probeTheme = defineTheme({
         outlineColor: 'hsl(192.9 89% 25%)',
       },
     },
+    'comment-layout': {
+      base: {
+        backgroundColor: 'hsl(8.7 75% 64%)',
+        color: 'hsl(12.0 91% 12%)',
+        borderColor: 'hsl(341.3 81% 25%)',
+        outlineColor: 'hsl(34.8 94% 25%)',
+      },
+      'density:compact': {
+        backgroundColor: 'hsl(281.7 90% 45%)',
+        color: 'hsl(236.7 73% 12%)',
+        borderColor: 'hsl(58.8 87% 25%)',
+        outlineColor: 'hsl(36.6 79% 25%)',
+      },
+      'density:balanced': {
+        backgroundColor: 'hsl(226.4 78% 54%)',
+        color: 'hsl(72.1 85% 12%)',
+        borderColor: 'hsl(78.9 73% 25%)',
+        outlineColor: 'hsl(305.2 93% 25%)',
+      },
+    },
     'comment-list': {
       base: {
         backgroundColor: 'hsl(285.4 94% 57%)',
