@@ -151,6 +151,7 @@ and examples remain in `Selector.doc.mjs`.
 | option-row state       | `highlighted`, `selected`, `disabled`  | Stable theming state on each option row; `highlighted` marks the active option (`aria-activedescendant`), so a theme can style the option the keyboard or pointer is on | Every rendered option                     | neither    | Selector | released                       | Unknown states are not emitted  |
 | read-only state        | `false`, `true`                        | Preserves and submits value without selection affordance                                                                                                                | Closed trigger                            | `false`    | Caller   | additive                       | Boolean normalization           |
 | anchored mode | `renderTrigger` absent, present | Absent: Selector renders its Field shell and trigger. Present: the caller's control replaces them, the popup anchors to it, and the listbox is named by `label` | All presentations | absent | Selector | additive | Rendered as given. FR11 limit: Selector cannot add the handed props to a control that does not carry them. |
+| open state             | `expanded`                             | Stable theming state on the `selector` target while its list is open, so a theme can style the open trigger                                                             | Editable trigger                          | neither    | Selector | additive                       | Unknown states are not emitted  |
 
 ## Behavioral and layout contract
 
