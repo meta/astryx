@@ -355,7 +355,7 @@ export const AnimatedAddAndRemove: Story = {
     docs: {
       description: {
         story:
-          'Passes the handle from useAnimatedLayout({containerRef}). An added record enters, a removed record collapses in place, and the records and Add glide to their new places, on the same shared motion as List. Under Reduce Motion the shared module follows the reduced-motion rules.',
+          'Passes the handle from useAnimatedLayout({containerRef}). An added record enters, a removed record collapses in place, and the records and Add glide to their new places, on the same shared motion as List. Under Reduce Motion it cross-fades under a finger; with a mouse it changes at once for now.',
       },
     },
   },

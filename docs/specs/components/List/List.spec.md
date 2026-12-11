@@ -423,9 +423,10 @@ List's row tracker (`List/listLayoutTracker.ts`), which FR12's row motion
 uses, loads with every List, as List's own import. The shared
 `useAnimatedLayout` handle carries no List code, so a page that renders no
 List and gives a handle only to a TreeList or a Collapsible does not load it;
-a Table loads it on demand, with its touch row menu's sheet. A List with no handle pays about 2.0 KB gzip of first load for the
-tracker; that is `architecture:component-import-boundaries` INV10's named
-entry for it.
+a Table loads it on demand, with its touch row menu's sheet. A List or a
+ListInput with no handle pays about 2.1 KB gzip of first load for the
+tracker, since ListInput renders its records through List's rows; that is
+`architecture:component-import-boundaries` INV10's named entry for it.
 
 Rejected: the handle carries the tracker, because a shared module then holds
 List-specific code that pages without a List pay for; a List-only opt-in
