@@ -506,10 +506,11 @@ clear-glyph target of its own.
   FR23).
 - **Rejected-entry submission (FR26).** After an app's own
   `setCustomValidity()` call on the input, the input reports what the app set
-  until the field's message next changes. The field also handles a validation
-  that follows a script `click()` on a submit button, or that script runs in
-  the task of an Enter that starts no submission, and an input that joins its
-  form after it mounts is not judged at the `submit` event unless another
+  until the field's message next changes. The field also handles the browser's
+  validation that follows a script `click()` on a submit button, and a
+  validation that script starts in the task of a person's press or Enter
+  outside the listeners of that press or key. An input that joins its form
+  after it mounts is not judged at the `submit` event unless another
   member's control mounted in that form and is still in it. After a commit
   keeps rejected text, an edit to text that only a commit reads as a date
   keeps the shown rejection, so `requestSubmit()`, or a press that moves no

@@ -364,11 +364,12 @@ leading clock glyph uses `date-time-input-clock-icon`.
   `architecture:internationalization` INV8.
 - **Rejected-entry submission (FR17).** After an app's own
   `setCustomValidity()` call on a segment's input, that input reports what the
-  app set until the segment's message next changes. A segment also handles a
-  validation that follows a script `click()` on a submit button, or that
-  script runs in the task of an Enter that starts no submission, and an input
-  that joins its form after it mounts is not judged at the `submit` event
-  unless another member's control mounted in that form and is still in it.
+  app set until the segment's message next changes. A segment also handles
+  the browser's validation that follows a script `click()` on a submit
+  button, and a validation that script starts in the task of a person's press
+  or Enter outside the listeners of that press or key. An input that joins
+  its form after it mounts is not judged at the `submit` event unless another
+  member's control mounted in that form and is still in it.
   The date segment has the gap that `component:DateInput` states for an edit
   after a kept rejection. A `form` attribute on the field reaches the date
   segment's input only (FR8): the time segment's input stays in the form
