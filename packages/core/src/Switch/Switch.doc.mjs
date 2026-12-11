@@ -407,6 +407,8 @@ export const docsZh = {
         '标签和开关之间的间距行为。"hug" 将它们并排放置；"spread" 将它们推到容器的两端（全宽）。',
       default: "'hug'",
     },
+    {name: 'size', type: "'sm' | 'md'", description: '尺寸变体，控制轨道和滑块尺寸。sm（32x20px）与 sm 复选框/单选框的垂直节奏一致；md（40x24px，默认）与 md 复选框/单选框一致。', default: "'md'"},
+    {name: 'width', type: 'SizeValue', description: '字段宽度（数字为像素，字符串原样使用，如 "100%"）。设置整个字段（标签、控件和状态）的宽度，使三者保持对齐。'},
   ],
   theming: {
     targets: [
@@ -547,5 +549,8 @@ export const docsDense = {
     labelPosition: 'Which side label appears; "start" places before switch.',
     labelSpacing:
       'Spacing behavior; "hug" places next to each other, "spread" pushes to opposite ends (full width).',
+    size: 'track/thumb size: sm 32x20px, md 40x24px (default); match checkbox/radio rhythm',
+    disabledMessage: 'why disabled; w/ isDisabled shows the reason in a tooltip on hover/focus; use instead of Tooltip wrapper',
+    width: 'field width: number=px, string as-is (e.g. "100%"); sizes label+control+status together',
   },
 };

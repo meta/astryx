@@ -2338,11 +2338,6 @@
       "aliases": []
     },
     {
-      "name": "example-dropdown-menu-adaptive-presentation",
-      "path": "examples/dropdown-menu/adaptive-presentation",
-      "aliases": []
-    },
-    {
       "name": "example-dropdown-menu-disabled",
       "path": "examples/dropdown-menu/disabled",
       "aliases": []
@@ -2351,6 +2346,13 @@
       "name": "example-dropdown-menu-icon-trigger",
       "path": "examples/dropdown-menu/icon-trigger",
       "aliases": []
+    },
+    {
+      "name": "example-dropdown-menu-presentation-by-media-query",
+      "path": "examples/dropdown-menu/presentation-by-media-query",
+      "aliases": [
+        "examples/dropdown-menu/adaptive-presentation"
+      ]
     },
     {
       "name": "example-dropdown-menu-sections",
@@ -2390,21 +2392,6 @@
     {
       "name": "example-field-status-basic",
       "path": "examples/field-status/basic",
-      "aliases": []
-    },
-    {
-      "name": "example-field-description",
-      "path": "examples/field/description",
-      "aliases": []
-    },
-    {
-      "name": "example-field-required-optional",
-      "path": "examples/field/required-optional",
-      "aliases": []
-    },
-    {
-      "name": "example-field-validation-states",
-      "path": "examples/field/validation-states",
       "aliases": []
     },
     {
@@ -3473,9 +3460,23 @@
       "aliases": []
     },
     {
+      "name": "example-text-input-description",
+      "path": "examples/text-input/description",
+      "aliases": [
+        "examples/field/description"
+      ]
+    },
+    {
       "name": "example-text-input-icon",
       "path": "examples/text-input/icon",
       "aliases": []
+    },
+    {
+      "name": "example-text-input-required-optional",
+      "path": "examples/text-input/required-optional",
+      "aliases": [
+        "examples/field/required-optional"
+      ]
     },
     {
       "name": "example-text-input-search",
@@ -3501,6 +3502,13 @@
       "name": "example-text-input-types",
       "path": "examples/text-input/types",
       "aliases": []
+    },
+    {
+      "name": "example-text-input-validation-states",
+      "path": "examples/text-input/validation-states",
+      "aliases": [
+        "examples/field/validation-states"
+      ]
     },
     {
       "name": "example-text-colors",
@@ -5802,6 +5810,11 @@
     {
       "name": "showcase-typeahead-default",
       "path": "showcases/typeahead/default",
+      "aliases": []
+    },
+    {
+      "name": "showcase-use-table-prefetch-warm-order-details",
+      "path": "showcases/use-table-prefetch/warm-order-details",
       "aliases": []
     },
     {

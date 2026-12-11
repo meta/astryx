@@ -114,8 +114,6 @@ export const docsDense = {
     avatar:
       'avatar beside msg; null/boolean/"" omit slot; content rendering nothing collapses slot; not rendered for system sender',
     name: 'sender name above body; labels msg; null/boolean/"" omit slot, content rendering nothing collapses it; both fall back to translated "Message from {sender}" with the literal role token; not rendered for system sender; use when first child is raw',
-    displayName:
-      'sender name above body; use when first child is raw (not bubble)',
     metadata:
       'metadata below body; null/boolean/"" omit slot; content rendering nothing collapses slot; not rendered for system sender; use when last child is raw',
     density: 'visual density; inherited from list context if unset',

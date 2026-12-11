@@ -675,6 +675,22 @@ describe('short answer (compact)', () => {
     );
   });
 
+  it("uses a sub-component's own example when the answer is scoped from its parent doc", () => {
+    const scoped = {
+      name: 'Handle',
+      parentDoc: 'Splitter',
+      props: [{name: 'size', type: "'sm' | 'md'"}],
+      components: [
+        {name: 'Handle', props: [], examples: [{code: '<Handle size="sm" />'}]},
+      ],
+    };
+    expect(shortUsage(scoped, 'Handle')).toBe('<Handle size="sm" />');
+    expect(formatCompact(scoped, 'Handle', '@acme/s')).toContain('## Usage');
+    // Without a parent doc, an entry's examples are another component's.
+    const {parentDoc: _parentDoc, ...unscoped} = scoped;
+    expect(shortUsage(unscoped, 'Handle')).toBeNull();
+  });
+
   it('prints no usage for a component with no example and no required prop', () => {
     const optional = {
       name: 'Spacer',

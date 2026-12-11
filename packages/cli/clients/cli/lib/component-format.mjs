@@ -633,7 +633,13 @@ const SHORT_EXAMPLE_MAX_LINES = 20;
  * @returns {string | null}
  */
 export function shortUsage(docs, name) {
-  const example = (docs.examples ?? []).find(
+  // A component documented inside a parent doc keeps its own examples on
+  // the one entry the scoped doc holds.
+  const examples =
+    docs.examples ??
+    (docs.parentDoc != null ? docs.components?.[0]?.examples : undefined) ??
+    [];
+  const example = examples.find(
     (/** @type {any} */ ex) =>
       ex.kind !== 'setup' && typeof ex.code === 'string',
   );

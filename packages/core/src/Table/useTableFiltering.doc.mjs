@@ -40,7 +40,9 @@ export const docs = {
   examples: [
     {
       label: 'Filtered table with an empty state for no matches',
-      code: `const fields = [
+      code: `import type {TableColumn} from '@astryxdesign/core/Table';
+
+const fields = [
   {key: 'name', type: 'string', label: 'Name'},
   {key: 'status', type: 'enum', label: 'Status', enumValues: [
     {value: 'active', label: 'Active'},

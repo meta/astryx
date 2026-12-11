@@ -3,7 +3,7 @@
   "type": "search",
   "data": {
     "query": "icon set",
-    "matchCount": 407,
+    "matchCount": 409,
     "results": [
       {
         "domain": "doc",
@@ -185,6 +185,19 @@
         "description": "<text>",
         "section": "<text>",
         "title": "<text>",
+        "command": "astryx docs icons custom-icons",
+        "parent": "astryx docs icons --index",
+        "mentions": []
+      },
+      {
+        "domain": "doc",
+        "name": "icons",
+        "package": "@astryxdesign/cli",
+        "score": "<text>",
+        "reason": "<text>",
+        "description": "<text>",
+        "section": "<text>",
+        "title": "<text>",
         "command": "astryx docs icons component-icon-slots",
         "parent": "astryx docs icons --index",
         "mentions": []
@@ -235,17 +248,6 @@
         "description": "<text>",
         "import": "@astryxdesign/core/Carousel",
         "command": "astryx component Carousel",
-        "mentions": []
-      },
-      {
-        "domain": "component",
-        "name": "ChatLayout",
-        "package": "@astryxdesign/core",
-        "score": "<text>",
-        "reason": "<text>",
-        "description": "<text>",
-        "import": "@astryxdesign/core/Chat",
-        "command": "astryx component ChatLayout",
         "mentions": []
       }
     ]

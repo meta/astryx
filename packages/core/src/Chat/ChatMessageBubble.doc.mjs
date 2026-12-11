@@ -88,7 +88,6 @@ export const docsDense = {
     children: 'bubble content: text, Markdown, any ReactNode',
     variant: 'filled (neutral bg for both senders, themeable per sender) or ghost (transparent, keeps padding)',
     name: 'sender name above bubble; omits non-rendering scalars; keeps numeric 0 aligned',
-    displayName: 'sender name above bubble, aligned w/ bubble padding',
     metadata:
       'metadata below bubble; omits non-rendering scalars; keeps numeric 0 aligned',
     group: 'position in multi-bubble group; controls corner radius reduction',
