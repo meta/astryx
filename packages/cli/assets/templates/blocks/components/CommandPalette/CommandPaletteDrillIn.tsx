@@ -31,6 +31,7 @@ import {Layout, LayoutContent, LayoutFooter} from '@astryxdesign/core/Layout';
 import {MetadataList, MetadataListItem} from '@astryxdesign/core/MetadataList';
 import {Skeleton} from '@astryxdesign/core/Skeleton';
 import {Spinner} from '@astryxdesign/core/Spinner';
+import {useCombobox} from '@astryxdesign/core/Selector';
 import {StackItem} from '@astryxdesign/core/Stack';
 import {StatusDot} from '@astryxdesign/core/StatusDot';
 import type {StatusDotVariant} from '@astryxdesign/core/StatusDot';
@@ -46,6 +47,7 @@ import {
   durationVars,
   easeVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
+import {rtlStyles} from '@astryxdesign/core/utils';
 import {EyeIcon, UserAddIcon} from '@astryxdesign/template-icons';
 
 type JobStatus = 'scheduled' | 'in-progress' | 'on-hold' | 'overdue';
@@ -224,10 +226,12 @@ function isPreviewKey(event: KeyboardEvent): boolean {
   return (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'y';
 }
 
-function step<T>(items: readonly T[], current: T | undefined, key: string) {
-  const at = current == null ? -1 : items.indexOf(current);
-  const delta = key === 'ArrowDown' ? 1 : -1;
-  return items[(at + delta + items.length) % items.length];
+function arrowKeys(element: Element) {
+  const isRtl = getComputedStyle(element).direction === 'rtl';
+  return {
+    forward: isRtl ? 'ArrowLeft' : 'ArrowRight',
+    back: isRtl ? 'ArrowRight' : 'ArrowLeft',
+  };
 }
 
 function snippet(text: string, terms: readonly string[]): string {
@@ -508,11 +512,9 @@ function useKeyboardOnlyRowScroll() {
     isKeyboard.current = true;
   }, []);
   const fromPointer = useCallback((event: PointerEvent) => {
-    if (event.movementX === 0 && event.movementY === 0) {
-      return false;
+    if (event.movementX !== 0 || event.movementY !== 0) {
+      isKeyboard.current = false;
     }
-    isKeyboard.current = false;
-    return true;
   }, []);
   return {rowRef, fromKeyboard, fromPointer};
 }
@@ -533,7 +535,13 @@ function DrilledHeader({
         tooltip="Back"
         variant="ghost"
         size="md"
-        icon={<Icon icon="chevronLeft" color="secondary" />}
+        icon={
+          <Icon
+            icon="chevronLeft"
+            color="secondary"
+            xstyle={rtlStyles.mirror}
+          />
+        }
         onClick={onBack}
       />
       <Text type="label" weight="semibold" maxLines={1}>
@@ -579,9 +587,8 @@ export default function CommandPaletteDrillIn() {
   const {rowRef, fromKeyboard, fromPointer} = useKeyboardOnlyRowScroll();
   const [view, setView] = useState<View>({kind: 'main'});
   const [query, setQuery] = useState('');
-  const [highlightId, setHighlightId] = useState<string | null>(null);
   const [actionQuery, setActionQuery] = useState('');
-  const [actionId, setActionId] = useState<ActionId | null>(null);
+  const [isRtl, setRtl] = useState(false);
   const viewKey = view.kind === 'main' ? 'main' : `${view.kind}-${view.job.id}`;
   const {stageRef, begin} = useDrillMotion(viewKey);
 
@@ -616,11 +623,54 @@ export default function CommandPaletteDrillIn() {
       job,
     })),
   );
-  const highlighted = rows.find(row => row.id === highlightId) ?? rows[0];
   const actions = ACTIONS.filter(action =>
     action.label.toLowerCase().includes(actionQuery.trim().toLowerCase()),
   );
-  const action = actions.find(each => each.id === actionId) ?? actions[0];
+  const results = useCombobox({
+    selectableItems: rows.map(row => ({value: row.id})),
+    isOpen: true,
+    onOpen: () => undefined,
+    onClose: () => {
+      results.setHighlightedIndex(results.highlightedIndex);
+    },
+    onSelect: value => {
+      const row = rows.find(each => each.id === value);
+      if (row != null) {
+        openJob(row.job);
+      }
+    },
+    listboxId: listId,
+  });
+  const actionList = useCombobox({
+    selectableItems: actions.map(each => ({value: each.id})),
+    isOpen: true,
+    onOpen: () => undefined,
+    onClose: () => {
+      actionList.setHighlightedIndex(actionList.highlightedIndex);
+    },
+    onSelect: value => {
+      const picked = actions.find(each => each.id === value);
+      if (picked != null && view.kind !== 'main') {
+        runAction(picked.id, view.job);
+      }
+    },
+    listboxId: `${listId}-actions`,
+  });
+  const highlighted: (typeof rows)[number] | undefined =
+    rows[results.highlightedIndex];
+  const action: (typeof actions)[number] | undefined =
+    actions[actionList.highlightedIndex];
+  const {onKeyDown: moveResult, ...resultField} = results.getFieldProps();
+  const {onKeyDown: moveAction, ...actionField} = actionList.getFieldProps();
+  const {setHighlightedIndex: highlightResult} = results;
+  useEffect(() => {
+    highlightResult(0);
+  }, [highlightResult]);
+  const readDirection = useCallback((node: HTMLElement | null) => {
+    if (node != null) {
+      setRtl(getComputedStyle(node).direction === 'rtl');
+    }
+  }, []);
 
   const go = (move: Move, next: View) => {
     begin(move);
@@ -631,7 +681,7 @@ export default function CommandPaletteDrillIn() {
   };
   const openActions = (job: Job) => {
     setActionQuery('');
-    setActionId(null);
+    actionList.setHighlightedIndex(0);
     go(view.kind === 'main' ? 'push' : 'replace', {kind: 'actions', job});
   };
   const openPreview = (job: Job) => {
@@ -662,9 +712,12 @@ export default function CommandPaletteDrillIn() {
       input.selectionStart === input.value.length &&
       input.selectionEnd === input.value.length;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault();
-      setHighlightId(step(rows, highlighted, event.key)?.id ?? null);
-    } else if (isPlain(event, 'ArrowRight') && isAtEnd && highlighted != null) {
+      moveResult(event);
+    } else if (
+      isPlain(event, arrowKeys(input).forward) &&
+      isAtEnd &&
+      highlighted != null
+    ) {
       event.preventDefault();
       openActions(highlighted.job);
     } else if (isPreviewKey(event) && highlighted != null) {
@@ -677,14 +730,14 @@ export default function CommandPaletteDrillIn() {
   };
 
   const onActionsKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    fromKeyboard();
     if (view.kind === 'main' || event.nativeEvent.isComposing) {
       return;
     }
     const input = event.currentTarget;
     const isAtStart = input.selectionStart === 0 && input.selectionEnd === 0;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault();
-      setActionId(step(actions, action, event.key)?.id ?? null);
+      moveAction(event);
     } else if (event.key === 'Enter' && action != null) {
       event.preventDefault();
       runAction(action.id, view.job);
@@ -693,7 +746,7 @@ export default function CommandPaletteDrillIn() {
       openPreview(view.job);
     } else if (
       event.key === 'Escape' ||
-      (isPlain(event, 'ArrowLeft') && isAtStart)
+      (isPlain(event, arrowKeys(input).back) && isAtStart)
     ) {
       event.preventDefault();
       back();
@@ -704,136 +757,137 @@ export default function CommandPaletteDrillIn() {
     if (view.kind !== 'preview') {
       return;
     }
-    if (isPlain(event, 'ArrowRight')) {
+    const {forward, back: backKey} = arrowKeys(event.currentTarget);
+    if (isPlain(event, forward)) {
       event.preventDefault();
       openActions(view.job);
-    } else if (event.key === 'Escape' || isPlain(event, 'ArrowLeft')) {
+    } else if (event.key === 'Escape' || isPlain(event, backKey)) {
       event.preventDefault();
       back();
     }
   };
 
+  const forwardHint = isRtl ? 'left' : 'right';
+  const backHint = isRtl ? 'right' : 'left';
   let header: ReactNode;
   let body: ReactNode;
   let hints: ReadonlyArray<readonly [string, string]>;
   if (view.kind === 'main') {
     header = (
       <CommandPaletteInput
+        {...resultField}
         value={query}
         onValueChange={text => {
           setQuery(text);
-          setHighlightId(null);
+          results.setHighlightedIndex(0);
         }}
         onKeyDown={onMainKeyDown}
         placeholder="Search jobs, customers and notes"
         label="Search jobs"
-        role="combobox"
-        aria-expanded={rows.length > 0}
-        aria-controls={listId}
-        aria-autocomplete="list"
-        aria-activedescendant={
-          highlighted == null ? undefined : `${listId}-${highlighted.id}`
-        }
         data-focus
       />
     );
-    body = (
-      <CommandPaletteList id={listId} label="Results">
-        {sections.map(section => (
-          <CommandPaletteGroup key={section.heading} heading={section.heading}>
-            {section.isLoading
-              ? SKELETON_ROWS.map(index => (
-                  <SkeletonRow key={index} index={index} />
-                ))
-              : null}
-            {section.jobs.map(job => {
-              const id = `${section.isNote ? 'note' : 'job'}-${job.id}`;
-              const isHighlighted = highlighted?.id === id;
-              return (
-                <CommandPaletteItem
-                  key={id}
-                  value={id}
-                  id={`${listId}-${id}`}
-                  ref={rowRef}
-                  isHighlighted={isHighlighted}
-                  onPointerMove={event => {
-                    if (fromPointer(event) && !isHighlighted) {
-                      setHighlightId(id);
-                    }
-                  }}
-                  onSelect={() => {
-                    openJob(job);
-                  }}>
-                  <HStack gap={2} align="center" width="100%">
-                    <Icon icon="wrench" size="sm" color="secondary" />
-                    <StackItem size="fill">
-                      {section.isNote ? (
-                        <VStack gap={0}>
-                          <Text type="label" maxLines={1}>
-                            {job.summary}
-                          </Text>
-                          <Text
-                            type="supporting"
-                            color="secondary"
-                            maxLines={1}>
-                            <Highlighted
-                              text={snippet(job.notes, terms)}
-                              terms={terms}
-                            />
-                          </Text>
-                        </VStack>
-                      ) : (
-                        <Text type="label" maxLines={1}>
-                          {job.summary}
-                          <Text type="inherit" color="secondary">
-                            {` · ${job.customer}`}
-                          </Text>
-                        </Text>
-                      )}
-                    </StackItem>
-                    {isHighlighted || isTouch ? (
-                      <IconButton
-                        label={`Actions for ${job.id}`}
-                        tooltip="Actions"
-                        variant="ghost"
-                        size="sm"
-                        tabIndex={-1}
-                        icon={<Icon icon="chevronRight" color="secondary" />}
-                        onPointerDown={event => {
-                          event.stopPropagation();
-                        }}
-                        onClick={event => {
-                          event.stopPropagation();
-                          openActions(job);
-                        }}
-                      />
-                    ) : null}
-                  </HStack>
-                </CommandPaletteItem>
-              );
-            })}
-          </CommandPaletteGroup>
-        ))}
-        {rows.length > 0 || terms.length === 0 ? null : notes.isPending ? (
-          <StatusLine>
-            <Spinner size="sm" aria-label="Searching" />
-            <Text type="supporting" color="secondary" aria-hidden>
-              Searching…
-            </Text>
-          </StatusLine>
-        ) : (
-          <StatusLine>
+    body =
+      rows.length === 0 ? (
+        <StatusLine>
+          {notes.isPending ? (
+            <>
+              <Spinner size="sm" aria-label="Searching" />
+              <Text type="supporting" color="secondary" aria-hidden>
+                Searching…
+              </Text>
+            </>
+          ) : (
             <Text type="supporting" color="secondary">
               Nothing matches
             </Text>
-          </StatusLine>
-        )}
-      </CommandPaletteList>
-    );
+          )}
+        </StatusLine>
+      ) : (
+        <CommandPaletteList {...results.getListboxProps()} label="Results">
+          {sections.map(section => (
+            <CommandPaletteGroup
+              key={section.heading}
+              heading={section.heading}>
+              {section.isLoading
+                ? SKELETON_ROWS.map(index => (
+                    <SkeletonRow key={index} index={index} />
+                  ))
+                : null}
+              {section.jobs.map(job => {
+                const id = `${section.isNote ? 'note' : 'job'}-${job.id}`;
+                const index = rows.findIndex(row => row.id === id);
+                const isHighlighted = index === results.highlightedIndex;
+                return (
+                  <CommandPaletteItem
+                    key={id}
+                    value={id}
+                    {...results.getOptionProps(index)}
+                    ref={rowRef}
+                    isHighlighted={isHighlighted}
+                    onPointerMove={fromPointer}>
+                    <HStack gap={2} align="center" width="100%">
+                      <Icon icon="wrench" size="sm" color="secondary" />
+                      <StackItem size="fill">
+                        {section.isNote ? (
+                          <VStack gap={0}>
+                            <Text type="label" maxLines={1}>
+                              {job.summary}
+                            </Text>
+                            <Text
+                              type="supporting"
+                              color="secondary"
+                              maxLines={1}>
+                              <Highlighted
+                                text={snippet(job.notes, terms)}
+                                terms={terms}
+                              />
+                            </Text>
+                          </VStack>
+                        ) : (
+                          <Text type="label" maxLines={1}>
+                            {job.summary}
+                            <Text type="inherit" color="secondary">
+                              {` · ${job.customer}`}
+                            </Text>
+                          </Text>
+                        )}
+                      </StackItem>
+                      {isHighlighted || isTouch ? (
+                        <IconButton
+                          label={`Actions for ${job.id}`}
+                          tooltip="Actions"
+                          variant="ghost"
+                          size="sm"
+                          tabIndex={-1}
+                          icon={
+                            <Icon
+                              icon="chevronRight"
+                              color="secondary"
+                              xstyle={rtlStyles.mirror}
+                            />
+                          }
+                          onPointerDown={event => {
+                            event.stopPropagation();
+                          }}
+                          onClick={event => {
+                            event.stopPropagation();
+                            openActions(job);
+                          }}
+                        />
+                      ) : null}
+                    </HStack>
+                  </CommandPaletteItem>
+                );
+              })}
+            </CommandPaletteGroup>
+          ))}
+        </CommandPaletteList>
+      );
     hints = [
       ['up down', 'Navigate'],
       ['enter', 'Open'],
-      ['right', 'Actions'],
+      [forwardHint, 'Actions'],
       ['mod+y', 'Preview'],
     ];
   } else if (view.kind === 'actions') {
@@ -842,66 +896,53 @@ export default function CommandPaletteDrillIn() {
       <DrilledHeader title={job.id} onBack={back}>
         <StackItem size="fill">
           <CommandPaletteInput
+            {...actionField}
             hasAutoFocus={false}
             value={actionQuery}
             onValueChange={text => {
               setActionQuery(text);
-              setActionId(null);
+              actionList.setHighlightedIndex(0);
             }}
             onKeyDown={onActionsKeyDown}
             placeholder="Search actions…"
             label={`Search actions for ${job.id}`}
-            role="combobox"
-            aria-expanded
-            aria-controls={`${listId}-actions`}
-            aria-autocomplete="list"
-            aria-activedescendant={
-              action == null ? undefined : `${listId}-action-${action.id}`
-            }
             data-focus
           />
         </StackItem>
       </DrilledHeader>
     );
-    body = (
-      <CommandPaletteList id={`${listId}-actions`} label="Actions">
-        {actions.map(each => (
-          <CommandPaletteItem
-            key={each.id}
-            value={each.id}
-            id={`${listId}-action-${each.id}`}
-            ref={rowRef}
-            isHighlighted={each === action}
-            onPointerMove={event => {
-              if (fromPointer(event)) {
-                setActionId(each.id);
-              }
-            }}
-            onSelect={() => {
-              runAction(each.id, job);
-            }}>
-            <HStack gap={2} align="center" width="100%">
-              <Icon icon={each.icon} size="sm" color="secondary" />
-              <StackItem size="fill">
-                <Text type="label">{each.label}</Text>
-              </StackItem>
-              {each.keys == null ? null : <Kbd keys={each.keys} />}
-            </HStack>
-          </CommandPaletteItem>
-        ))}
-        {actions.length === 0 ? (
-          <StatusLine>
-            <Text type="supporting" color="secondary">
-              Nothing matches
-            </Text>
-          </StatusLine>
-        ) : null}
-      </CommandPaletteList>
-    );
+    body =
+      actions.length === 0 ? (
+        <StatusLine>
+          <Text type="supporting" color="secondary">
+            Nothing matches
+          </Text>
+        </StatusLine>
+      ) : (
+        <CommandPaletteList {...actionList.getListboxProps()} label="Actions">
+          {actions.map((each, index) => (
+            <CommandPaletteItem
+              key={each.id}
+              value={each.id}
+              {...actionList.getOptionProps(index)}
+              ref={rowRef}
+              isHighlighted={index === actionList.highlightedIndex}
+              onPointerMove={fromPointer}>
+              <HStack gap={2} align="center" width="100%">
+                <Icon icon={each.icon} size="sm" color="secondary" />
+                <StackItem size="fill">
+                  <Text type="label">{each.label}</Text>
+                </StackItem>
+                {each.keys == null ? null : <Kbd keys={each.keys} />}
+              </HStack>
+            </CommandPaletteItem>
+          ))}
+        </CommandPaletteList>
+      );
     hints = [
       ['up down', 'Navigate'],
       ['enter', 'Run'],
-      ['left', 'Back'],
+      [backHint, 'Back'],
     ];
   } else {
     const {job} = view;
@@ -925,8 +966,8 @@ export default function CommandPaletteDrillIn() {
     body = <JobPreview job={job} />;
     hints = [
       ['enter', 'Open'],
-      ['right', 'Actions'],
-      ['left', 'Back'],
+      [forwardHint, 'Actions'],
+      [backHint, 'Back'],
     ];
   }
 
@@ -942,7 +983,11 @@ export default function CommandPaletteDrillIn() {
         content={
           <LayoutContent padding={0}>
             <VStack ref={stageRef} height={PALETTE_HEIGHT}>
-              <VStack key={viewKey} height="100%" onKeyDown={onPreviewKeyDown}>
+              <VStack
+                key={viewKey}
+                ref={readDirection}
+                height="100%"
+                onKeyDown={onPreviewKeyDown}>
                 {header}
                 <Divider />
                 {body}

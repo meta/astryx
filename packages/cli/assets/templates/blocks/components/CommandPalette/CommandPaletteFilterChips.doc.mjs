@@ -7,7 +7,7 @@ export const doc = {
   name: 'CommandPalette — Filter Chips',
   displayName: 'CommandPalette — Filter Chips',
   description:
-    'A command palette that narrows results with typed key:value filters: each finished filter becomes a removable chip in the field, a field menu and value suggestions guide typing, Backspace edits the chips, and an unknown key turns into an error chip with a did-you-mean fix. Faceted search, query tokens, search operators or advanced search.',
+    'A command palette that narrows results with typed key:value filters: each finished filter becomes a removable chip below the field, a field menu and value suggestions guide typing, Backspace edits the chips, and an unknown key turns into an error chip with a did-you-mean fix. Faceted search, query tokens, search operators or advanced search.',
   keywords: [
     'filters',
     'chips',

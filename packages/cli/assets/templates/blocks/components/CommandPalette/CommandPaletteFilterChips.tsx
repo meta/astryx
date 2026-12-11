@@ -2,7 +2,7 @@
 
 'use client';
 
-import {useCallback, useId, useRef, useState} from 'react';
+import {useCallback, useEffect, useId, useRef, useState} from 'react';
 import type {KeyboardEvent, PointerEvent, ReactNode} from 'react';
 import {Code} from '@astryxdesign/core/Code';
 import {
@@ -22,6 +22,7 @@ import {
   LayoutFooter,
   LayoutHeader,
 } from '@astryxdesign/core/Layout';
+import {useCombobox} from '@astryxdesign/core/Selector';
 import {StackItem} from '@astryxdesign/core/Stack';
 import {Text} from '@astryxdesign/core/Text';
 import {Token} from '@astryxdesign/core/Token';
@@ -440,11 +441,9 @@ function useKeyboardOnlyRowScroll() {
     isKeyboard.current = true;
   }, []);
   const fromPointer = useCallback((event: PointerEvent) => {
-    if (event.movementX === 0 && event.movementY === 0) {
-      return false;
+    if (event.movementX !== 0 || event.movementY !== 0) {
+      isKeyboard.current = false;
     }
-    isKeyboard.current = false;
-    return true;
   }, []);
   return {rowRef, fromKeyboard, fromPointer};
 }
@@ -543,11 +542,30 @@ export default function CommandPaletteFilterChips() {
   const [draft, setDraft] = useState('');
   const [chips, setChips] = useState<readonly Chip[]>([]);
   const [isMenuForced, setMenuForced] = useState(false);
-  const [highlightId, setHighlightId] = useState<string | null>(null);
 
   const {sections, isPicking} = buildSections(draft, chips, isMenuForced);
   const rows = sections.flatMap(section => section.rows);
-  const highlighted = rows.find(row => row.id === highlightId) ?? rows[0];
+  const combobox = useCombobox({
+    selectableItems: rows.map(row => ({value: row.id})),
+    isOpen: true,
+    onOpen: () => undefined,
+    onClose: () => {
+      combobox.setHighlightedIndex(0);
+    },
+    onSelect: value => {
+      const row = rows.find(each => each.id === value);
+      if (row != null) {
+        select(row);
+      }
+    },
+    listboxId: listId,
+  });
+  const {setHighlightedIndex} = combobox;
+  const {onKeyDown: moveHighlight, ...fieldProps} = combobox.getFieldProps();
+  const highlighted: Row | undefined = rows[combobox.highlightedIndex];
+  useEffect(() => {
+    setHighlightedIndex(0);
+  }, [setHighlightedIndex]);
 
   const focusInput = () => {
     inputRef.current?.focus();
@@ -564,7 +582,7 @@ export default function CommandPaletteFilterChips() {
     const added = next.chips.filter(chip => !chips.includes(chip));
     setChips(next.chips);
     setDraft(next.draft);
-    setHighlightId(null);
+    setHighlightedIndex(0);
     for (const chip of added) {
       announce(
         chip.kind === 'clause'
@@ -590,6 +608,7 @@ export default function CommandPaletteFilterChips() {
       return;
     }
     setChips(chips.filter(each => each !== chip));
+    setHighlightedIndex(0);
     announce(`Removed ${chipText(chip)}`);
     focusInput();
   };
@@ -599,6 +618,7 @@ export default function CommandPaletteFilterChips() {
       return;
     }
     setChips(chips.filter(each => each !== chip));
+    setHighlightedIndex(0);
     setDraft(
       [
         draft.trim(),
@@ -618,7 +638,7 @@ export default function CommandPaletteFilterChips() {
           `${withoutLastToken(draft)}${last.startsWith('-') ? '-' : ''}${row.field.key}:`,
         );
         setMenuForced(false);
-        setHighlightId(null);
+        setHighlightedIndex(0);
         focusInput();
         return;
       }
@@ -630,7 +650,7 @@ export default function CommandPaletteFilterChips() {
         return;
       case 'all-filters':
         setMenuForced(true);
-        setHighlightId(null);
+        setHighlightedIndex(0);
         focusInput();
         return;
       case 'job':
@@ -662,16 +682,9 @@ export default function CommandPaletteFilterChips() {
         }
         return;
       case 'ArrowDown':
-      case 'ArrowUp': {
-        event.preventDefault();
-        const at = highlighted == null ? -1 : rows.indexOf(highlighted);
-        const step = event.key === 'ArrowDown' ? 1 : -1;
-        const next = rows[(at + step + rows.length) % rows.length];
-        if (next != null) {
-          setHighlightId(next.id);
-        }
+      case 'ArrowUp':
+        moveHighlight(event);
         return;
-      }
       case 'Tab':
         if (!event.shiftKey && highlighted != null && isMenuRow) {
           event.preventDefault();
@@ -691,6 +704,7 @@ export default function CommandPaletteFilterChips() {
           event.preventDefault();
           setMenuForced(false);
           setDraft(withoutLastToken(draft));
+          setHighlightedIndex(0);
         }
         return;
     }
@@ -705,17 +719,20 @@ export default function CommandPaletteFilterChips() {
     if (Number.isNaN(index)) {
       return;
     }
+    const isRtl = getComputedStyle(event.currentTarget).direction === 'rtl';
+    const previousKey = isRtl ? 'ArrowRight' : 'ArrowLeft';
+    const nextKey = isRtl ? 'ArrowLeft' : 'ArrowRight';
     switch (event.key) {
       case 'Backspace':
       case 'Delete':
         event.preventDefault();
         removeChip(index);
         return;
-      case 'ArrowLeft':
+      case previousKey:
         event.preventDefault();
         focusChip(Math.max(0, index - 1));
         return;
-      case 'ArrowRight':
+      case nextKey:
         event.preventDefault();
         if (index + 1 < chips.length) {
           focusChip(index + 1);
@@ -744,21 +761,13 @@ export default function CommandPaletteFilterChips() {
           <LayoutHeader hasDivider padding={0}>
             <VStack gap={0}>
               <CommandPaletteInput
+                {...fieldProps}
                 ref={inputRef}
                 value={draft}
                 onValueChange={onDraft}
                 onKeyDown={onKeyDown}
                 placeholder="Search jobs, or filter with status:overdue"
                 label="Search jobs and add filters"
-                role="combobox"
-                aria-expanded={rows.length > 0}
-                aria-controls={listId}
-                aria-autocomplete="list"
-                aria-activedescendant={
-                  highlighted == null
-                    ? undefined
-                    : `${listId}-${highlighted.id}`
-                }
               />
               {chips.length === 0 ? null : (
                 <HStack
@@ -803,39 +812,38 @@ export default function CommandPaletteFilterChips() {
         content={
           <LayoutContent padding={0}>
             <VStack height={360}>
-              <CommandPaletteList id={listId} label="Results">
-                {sections.map(section => (
-                  <CommandPaletteGroup
-                    key={section.heading}
-                    heading={section.heading}>
-                    {section.rows.map(row => (
-                      <CommandPaletteItem
-                        key={row.id}
-                        value={row.id}
-                        id={`${listId}-${row.id}`}
-                        ref={rowRef}
-                        isHighlighted={row === highlighted}
-                        onPointerMove={event => {
-                          if (fromPointer(event) && row !== highlighted) {
-                            setHighlightId(row.id);
-                          }
-                        }}
-                        onSelect={() => {
-                          select(row);
-                        }}>
-                        <RowBody row={row} />
-                      </CommandPaletteItem>
-                    ))}
-                  </CommandPaletteGroup>
-                ))}
-                {rows.length === 0 ? (
-                  <HStack justify="center" paddingBlock={6}>
-                    <Text type="supporting" color="secondary">
-                      Nothing matches
-                    </Text>
-                  </HStack>
-                ) : null}
-              </CommandPaletteList>
+              {rows.length === 0 ? (
+                <HStack justify="center" paddingBlock={6}>
+                  <Text type="supporting" color="secondary">
+                    Nothing matches
+                  </Text>
+                </HStack>
+              ) : (
+                <CommandPaletteList
+                  {...combobox.getListboxProps()}
+                  label="Results">
+                  {sections.map(section => (
+                    <CommandPaletteGroup
+                      key={section.heading}
+                      heading={section.heading}>
+                      {section.rows.map(row => {
+                        const index = rows.indexOf(row);
+                        return (
+                          <CommandPaletteItem
+                            key={row.id}
+                            value={row.id}
+                            {...combobox.getOptionProps(index)}
+                            ref={rowRef}
+                            isHighlighted={index === combobox.highlightedIndex}
+                            onPointerMove={fromPointer}>
+                            <RowBody row={row} />
+                          </CommandPaletteItem>
+                        );
+                      })}
+                    </CommandPaletteGroup>
+                  ))}
+                </CommandPaletteList>
+              )}
             </VStack>
           </LayoutContent>
         }

@@ -24,6 +24,7 @@ import {
 } from '@astryxdesign/core/Layout';
 import {Markdown} from '@astryxdesign/core/Markdown';
 import {Skeleton} from '@astryxdesign/core/Skeleton';
+import {useCombobox} from '@astryxdesign/core/Selector';
 import {StackItem} from '@astryxdesign/core/Stack';
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/VStack';
@@ -32,6 +33,7 @@ import {
   useClipboard,
   useMediaQuery,
 } from '@astryxdesign/core/hooks';
+import {rtlStyles} from '@astryxdesign/core/utils';
 import {SparklesIcon} from '@astryxdesign/template-icons';
 
 interface Job {
@@ -214,35 +216,49 @@ function useTypingPlaceholder(
 }
 
 function useMockAnswer() {
+  const announce = useAnnounce();
   const [turn, setTurn] = useState<Turn | null>(null);
   const timer = useRef(0);
-  const ask = useCallback((question: string) => {
-    window.clearTimeout(timer.current);
-    const words = answerFor(question).split(/(\s+)/);
-    let shown = 0;
-    setTurn({question, text: '', status: 'thinking'});
-    const tick = () => {
-      shown += 1;
-      const isDone = shown >= words.length;
-      setTurn({
-        question,
-        text: words.slice(0, shown).join(''),
-        status: isDone ? 'done' : 'streaming',
-      });
-      if (!isDone) {
-        timer.current = window.setTimeout(tick, STREAM_STEP_MS);
-      }
-    };
-    timer.current = window.setTimeout(tick, THINKING_MS);
-  }, []);
+  const isRunning = useRef(false);
+  const ask = useCallback(
+    (question: string) => {
+      window.clearTimeout(timer.current);
+      const answer = answerFor(question);
+      const words = answer.split(/(\s+)/);
+      let shown = 0;
+      isRunning.current = true;
+      setTurn({question, text: '', status: 'thinking'});
+      const tick = () => {
+        shown += 1;
+        const isDone = shown >= words.length;
+        setTurn({
+          question,
+          text: words.slice(0, shown).join(''),
+          status: isDone ? 'done' : 'streaming',
+        });
+        if (isDone) {
+          isRunning.current = false;
+          announce(answer.replace(/\*|^- /gm, ''));
+        } else {
+          timer.current = window.setTimeout(tick, STREAM_STEP_MS);
+        }
+      };
+      timer.current = window.setTimeout(tick, THINKING_MS);
+    },
+    [announce],
+  );
   const stop = useCallback(() => {
     window.clearTimeout(timer.current);
+    if (isRunning.current) {
+      isRunning.current = false;
+      announce('Stopped');
+    }
     setTurn(current =>
       current == null || current.status === 'done'
         ? current
         : {...current, status: 'stopped'},
     );
-  }, []);
+  }, [announce]);
   useEffect(
     () => () => {
       window.clearTimeout(timer.current);
@@ -318,7 +334,6 @@ export default function CommandPaletteAsk() {
   const [query, setQuery] = useState('');
   const [followUp, setFollowUp] = useState('');
   const [isAnswering, setAnswering] = useState(false);
-  const [highlightId, setHighlightId] = useState<string | null>(null);
   const placeholder = useTypingPlaceholder(
     PLACEHOLDERS,
     RESTING_PLACEHOLDER,
@@ -369,7 +384,27 @@ export default function CommandPaletteAsk() {
     ...sections.flatMap(section => section.rows),
     ...(askRow == null ? [] : [askRow]),
   ];
-  const highlighted = rows.find(row => row.id === highlightId) ?? rows[0];
+  const combobox = useCombobox({
+    selectableItems: rows.map(row => ({value: row.id})),
+    isOpen: true,
+    onOpen: () => undefined,
+    onClose: () => {
+      combobox.setHighlightedIndex(combobox.highlightedIndex);
+    },
+    onSelect: value => {
+      const row = rows.find(each => each.id === value);
+      if (row != null) {
+        select(row);
+      }
+    },
+    listboxId: listId,
+  });
+  const {setHighlightedIndex} = combobox;
+  const {onKeyDown: moveHighlight, ...fieldProps} = combobox.getFieldProps();
+  const highlighted: Row | undefined = rows[combobox.highlightedIndex];
+  useEffect(() => {
+    setHighlightedIndex(0);
+  }, [setHighlightedIndex]);
 
   const startAnswer = (text: string) => {
     ask(text);
@@ -399,14 +434,7 @@ export default function CommandPaletteAsk() {
       return;
     }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault();
-      const at = highlighted == null ? -1 : rows.indexOf(highlighted);
-      const next =
-        rows[
-          (at + (event.key === 'ArrowDown' ? 1 : -1) + rows.length) %
-            rows.length
-        ];
-      setHighlightId(next?.id ?? null);
+      moveHighlight(event);
     } else if (event.key === 'Enter' && highlighted != null) {
       event.preventDefault();
       select(highlighted);
@@ -423,26 +451,18 @@ export default function CommandPaletteAsk() {
     }
   };
 
-  const renderRow = (row: Row) => (
-    <CommandPaletteItem
-      key={row.id}
-      value={row.id}
-      id={`${listId}-${row.id}`}
-      isHighlighted={row === highlighted}
-      onPointerMove={event => {
-        if (
-          (event.movementX !== 0 || event.movementY !== 0) &&
-          row !== highlighted
-        ) {
-          setHighlightId(row.id);
-        }
-      }}
-      onSelect={() => {
-        select(row);
-      }}>
-      <RowBody row={row} />
-    </CommandPaletteItem>
-  );
+  const renderRow = (row: Row) => {
+    const index = rows.indexOf(row);
+    return (
+      <CommandPaletteItem
+        key={row.id}
+        value={row.id}
+        {...combobox.getOptionProps(index)}
+        isHighlighted={index === combobox.highlightedIndex}>
+        <RowBody row={row} />
+      </CommandPaletteItem>
+    );
+  };
 
   const isLive = turn?.status === 'thinking' || turn?.status === 'streaming';
   const header = isAnswering ? (
@@ -461,7 +481,13 @@ export default function CommandPaletteAsk() {
         tooltip="Back"
         variant="ghost"
         size="md"
-        icon={<Icon icon="chevronLeft" color="secondary" />}
+        icon={
+          <Icon
+            icon="chevronLeft"
+            color="secondary"
+            xstyle={rtlStyles.mirror}
+          />
+        }
         onClick={leaveAnswer}
       />
       <StackItem size="fill">
@@ -504,29 +530,23 @@ export default function CommandPaletteAsk() {
     </HStack>
   ) : (
     <CommandPaletteInput
+      {...fieldProps}
       ref={inputRef}
       value={query}
       onValueChange={text => {
         setQuery(text);
-        setHighlightId(null);
+        setHighlightedIndex(0);
       }}
       onKeyDown={onKeyDown}
       placeholder={placeholder}
       label="Search jobs or ask a question"
-      role="combobox"
-      aria-expanded={rows.length > 0}
-      aria-controls={listId}
-      aria-autocomplete="list"
-      aria-activedescendant={
-        highlighted == null ? undefined : `${listId}-${highlighted.id}`
-      }
     />
   );
 
   const body =
     isAnswering && turn != null ? (
       <StackItem size="fill" isScrollable>
-        <VStack gap={3} padding={4} aria-live="polite" aria-busy={isLive}>
+        <VStack gap={3} padding={4}>
           <Text type="label" weight="semibold">
             {turn.question}
           </Text>
@@ -554,7 +574,7 @@ export default function CommandPaletteAsk() {
         </VStack>
       </StackItem>
     ) : (
-      <CommandPaletteList id={listId} label="Results">
+      <CommandPaletteList {...combobox.getListboxProps()} label="Results">
         <StackItem size="fill" isScrollable>
           {sections.map(section => (
             <CommandPaletteGroup
