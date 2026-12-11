@@ -5,8 +5,7 @@
 /**
  * @file TextArea.tsx
  * @input Uses React, useId, ChangeEvent, ClipboardEvent, FocusEvent, Field, Icon, Spinner,
- *   textEntryTraits (the touch-keyboard trait props), useMobileKeyboard and
- *   observeResizeAfterLayout (the counter row's height joins the keyboard gap)
+ *   textEntryTraits (the touch-keyboard trait props)
  * @output Exports TextArea component, TextAreaProps, TextAreaStatus, TextAreaStatusType
  * @position Core implementation; consumed by index.ts, tested by TextArea.test.tsx
  *
@@ -20,8 +19,6 @@
 
 import {
   useId,
-  useEffect,
-  useState,
   useOptimistic,
   useTransition,
   useRef,
@@ -76,8 +73,6 @@ import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
 import type {FieldStatusPlacement} from '../Field/fieldStatusPlacement';
 import {useMobileKeyboard} from '../keyboard/useMobileKeyboard';
-import {FIELD_OFFSET} from '../keyboard/keyboardTarget';
-import {observeResizeAfterLayout} from '../utils/sharedResizeObserver';
 import {
   registerEnglishFallback,
   useComponentTranslator,
@@ -108,7 +103,7 @@ const styles = stylex.create({
     paddingBlock: 0,
     paddingInline: 0,
     // Internal inline padding for the textarea's text. Defined on the wrapper
-    // so the counter (a sibling overlay) inherits the same value and stays
+    // so the counter (a sibling row) inherits the same value and stays
     // aligned with the text edge. Kept as an internal var so it can later be
     // driven by a theme "padding" translation without touching either child.
     '--_textarea-inline-padding': spacingVars['--spacing-2'],
@@ -475,28 +470,7 @@ export function TextArea({
   const statusMessageID = useId();
   const counterID = useId();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  // The counter row sits under the textarea, outside the box the keyboard keeps
-  // clear, so the reveal adds the row's height to the usual gap.
-  const counterRef = useRef<HTMLDivElement | null>(null);
-  const [counterHeight, setCounterHeight] = useState(0);
-  const hasCounter = maxLength != null;
-  useEffect(() => {
-    const counter = counterRef.current;
-    if (!hasCounter || counter == null) {
-      return;
-    }
-    // eslint-disable-next-line @eslint-react/set-state-in-effect -- the row's height is recorded from a measurement effect
-    const measure = () => setCounterHeight(counter.offsetHeight);
-    const stop = observeResizeAfterLayout(counter, measure);
-    if (stop == null) {
-      // No ResizeObserver (jsdom): measure once now.
-      measure();
-    }
-    return () => stop?.();
-  }, [hasCounter]);
-  useMobileKeyboard(textareaRef, {
-    offset: FIELD_OFFSET + (hasCounter ? counterHeight : 0),
-  });
+  useMobileKeyboard(textareaRef);
   const containerRef = useRef<HTMLDivElement | null>(null);
   // Tracks the counter "zone" last announced (under / near / over) so we only
   // announce on a zone change, not on every keystroke.
@@ -763,7 +737,6 @@ export function TextArea({
         {maxLength != null && (
           <div
             id={counterID}
-            ref={counterRef}
             {...mergeProps(
               themeProps('text-area-counter'),
               stylex.props(
