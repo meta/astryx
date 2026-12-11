@@ -741,7 +741,7 @@ describe('pull requests never fail on a missing or low recorded time', () => {
   });
 
   it('keeps the coverage bar off every pull-request test', () => {
-    // The scheduled job is the bar's one reader.
+    // The scheduled refreshes are the bars' only readers.
     const readers = execFileSync(
       'git',
       [
@@ -759,6 +759,8 @@ describe('pull requests never fail on a missing or low recorded time', () => {
       .filter(Boolean)
       .sort();
     expect(readers).toEqual([
+      '.github/scripts/a11y-record-refresh.mjs',
+      '.github/scripts/a11y-record-refresh.test.mjs',
       '.github/scripts/node-record-refresh.mjs',
       '.github/scripts/node-record-refresh.test.mjs',
     ]);
