@@ -6,7 +6,8 @@
  * @file CommentsScope.ts
  * @input Uses React context and the Comments family's data types
  * @output Exports the Comments family's scope context, its value type, the
- *   draft and failure types it holds, and the hooks that read it
+ *   draft and failure types it holds, the hooks that read it, and how a
+ *   part's behavior props merge over its provider's
  * @position The context every part of the family reads; CommentsProvider
  *   provides it
  */
@@ -24,6 +25,7 @@ import type {
   CommentImageUploader,
   CommentMode,
   CommentReactionOption,
+  CommentsProviderProps,
   CommentUser,
 } from './types';
 
@@ -111,6 +113,37 @@ export interface CommentsContextValue {
   openHistory: (comment: AnyComment) => void;
   closeHistory: () => void;
   composerActionPendingChange: (isPending: boolean) => void;
+  /**
+   * This scope as a part reads it when the part passes its own behavior
+   * props: each prop the part defines wins over the scope's value, and the
+   * state stays the scope's.
+   */
+  withBehavior: (overrides: CommentsBehavior) => CommentsContextValue;
+}
+
+/** The behavior props a provider or a part takes. */
+export type CommentsBehavior = Omit<CommentsProviderProps, 'children'>;
+
+/**
+ * `base` with each prop that `overrides` defines put in its place. A part's
+ * own prop wins over its provider's value one prop at a time.
+ */
+export function mergeBehavior(
+  base: CommentsBehavior,
+  overrides: CommentsBehavior,
+): CommentsBehavior {
+  const merged: Record<string, unknown> = {...base};
+  for (const [key, value] of Object.entries(overrides)) {
+    if (value !== undefined) {
+      merged[key] = value;
+    }
+  }
+  return merged as CommentsBehavior;
+}
+
+/** Whether `behavior` defines at least one prop. */
+export function hasBehavior(behavior: CommentsBehavior): boolean {
+  return Object.values(behavior).some(value => value !== undefined);
 }
 
 const CommentsContext = createContext<CommentsContextValue | null>(null);

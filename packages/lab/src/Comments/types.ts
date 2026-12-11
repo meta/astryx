@@ -241,9 +241,11 @@ type MaybePromise = void | Promise<void>;
 /**
  * The behavior every part of the family shares: the viewer, the mode, the
  * actions, drafts, selection, and edit history. `CommentsProvider` holds it.
- * A `CommentList`, `CommentThread` or `Comment` that no provider surrounds
- * takes the same props and holds it itself; inside a provider, a part takes it
- * from the provider.
+ * Every prop is optional on every part. A `CommentList`, `CommentThread` or
+ * `Comment` that no provider surrounds holds it from its own props and offers
+ * only the behavior whose props it gets. Inside a provider, a part reads each
+ * prop it does not get from the provider, and each prop it gets wins over the
+ * provider's for that part.
  */
 export interface CommentsProviderProps {
   /** The parts that share this behavior. */
@@ -341,7 +343,10 @@ export interface CommentsProviderProps {
   onSelectedThreadChange?: (threadId: string | null) => void;
 }
 
-/** The shared behavior a part takes when no `CommentsProvider` surrounds it. */
+/**
+ * The shared behavior a part takes. Each prop is optional: it is read from a
+ * surrounding `CommentsProvider` when omitted.
+ */
 export type CommentsBehaviorProps = Omit<
   CommentsProviderProps,
   'children' | 'selectedThreadId' | 'onSelectedThreadChange'

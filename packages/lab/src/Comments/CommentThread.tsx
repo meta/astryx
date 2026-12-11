@@ -277,7 +277,9 @@ export interface CommentThreadProps
    * it to let the thread own selection; set it to open a thread from elsewhere,
    * such as its highlight in a document. Host selection does not move focus or
    * open the reply composer; a viewer Reply action does. Inside a
-   * `CommentList` or `CommentsProvider`, use its `selectedThreadId` instead.
+   * `CommentList` or `CommentsProvider`, it wins over their selection for this
+   * thread, which then has a selection of its own; prefer their
+   * `selectedThreadId`.
    */
   isSelected?: boolean;
   /** Called when the viewer opens or closes the thread. */
@@ -569,8 +571,10 @@ export function CommentThread({
         onUploadImages,
         selectedThreadId:
           isSelected === undefined ? undefined : isSelected ? comment.id : null,
-        onSelectedThreadChange: threadId =>
-          onSelectedChange?.(threadId === comment.id),
+        onSelectedThreadChange:
+          onSelectedChange == null
+            ? undefined
+            : threadId => onSelectedChange(threadId === comment.id),
       }}>
       <CommentThreadView
         comment={comment}

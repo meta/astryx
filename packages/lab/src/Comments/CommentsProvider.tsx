@@ -10,7 +10,8 @@
  * @position The family's owned behavior in one place. A part that no
  *   provider surrounds holds its own scope through CommentsScopeBoundary, and
  *   renders the scope's dialogs inside its root so presses in them count as
- *   presses inside the part.
+ *   presses inside the part. Inside a provider, a part's own behavior props
+ *   win over the provider's, one prop at a time.
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/lab/src/Comments/index.ts (exports)
@@ -21,6 +22,7 @@ import {createContext, use, type ReactNode, type RefObject} from 'react';
 import {useCommentsController} from './CommentsContext';
 import {
   CommentsContextProvider,
+  hasBehavior,
   useOptionalCommentsContext,
 } from './CommentsScope';
 import type {CommentsProviderProps} from './types';
@@ -46,7 +48,8 @@ function OwnScope({
 
 /**
  * Gives `children` the nearest CommentsProvider's scope, or a scope of their
- * own built from `behavior` when no provider surrounds them.
+ * own built from `behavior` when no provider surrounds them. Inside a
+ * provider, each prop `behavior` defines wins over the provider's value.
  */
 export function CommentsScopeBoundary({
   behavior,
@@ -59,7 +62,14 @@ export function CommentsScopeBoundary({
 }) {
   const outer = useOptionalCommentsContext();
   if (outer != null) {
-    return <DialogsContext value={null}>{children}</DialogsContext>;
+    const inner = <DialogsContext value={null}>{children}</DialogsContext>;
+    return hasBehavior(behavior) ? (
+      <CommentsContextProvider value={outer.withBehavior(behavior)}>
+        {inner}
+      </CommentsContextProvider>
+    ) : (
+      inner
+    );
   }
   return (
     <OwnScope behavior={behavior} rootRef={rootRef}>
@@ -76,9 +86,10 @@ export function CommentsDialogsOutlet() {
 /**
  * Holds the Comments family's owned behavior for the parts inside it: the
  * viewer, the mode, the actions (post, edit, delete, react, retry, resolve,
- * reopen), drafts, selection, and edit history. Use it to arrange the parts
- * yourself; a `CommentList` or `CommentThread` with no provider around it
- * holds the same behavior from its own props.
+ * reopen), drafts, selection, and edit history. Use it when parts you place
+ * apart share one scope. Every part takes the same props: with no provider
+ * around it, a part holds the behavior from its own props; inside one, it
+ * reads each behavior it does not get as a prop from the provider.
  *
  * @example
  * ```

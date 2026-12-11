@@ -13,7 +13,7 @@ export const docs = {
     'Holds the Comments family’s behavior for the parts inside it: the viewer, the mode, the actions (post, edit, delete, react, retry, resolve, reopen), drafts, selection, and edit history. Renders no element of its own.',
   usage: {
     description:
-      'Use it when parts you place apart share one viewer, set of actions, drafts, and selection: a CommentLayout’s docked composer and the CommentList it holds, a thread with a composer below it, or threads in a document’s margin beside a side list. A CommentList, CommentThread, or Comment with no provider around it takes the same props and holds the behavior itself.',
+      'Use it when parts you place apart share one viewer, set of actions, drafts, and selection: a CommentLayout’s docked composer and the CommentList it holds, a thread with a composer below it, or threads in a document’s margin beside a side list. Every part takes the same behavior props, each optional. With no provider around it, a part shows its content and offers only the behavior whose props it gets. Inside a provider, a part reads each behavior it does not get from the provider, and a prop passed to a part wins over the provider’s value for that part.',
   },
   props: [
     {
