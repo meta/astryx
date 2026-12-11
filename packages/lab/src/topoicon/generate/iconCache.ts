@@ -14,6 +14,7 @@
 
 import {type RenderOptions, type RenderResult, renderIcon} from './renderer';
 import type {IconColors} from '../format/types';
+import {realmValue} from '../format/realm';
 
 /**
  * A render request. `cache: false` skips the cache (for per-frame renders).
@@ -70,18 +71,39 @@ export interface IconCache<Result> {
   key(opts: CacheRequest): string | null;
 }
 
-let nextId = 1;
-const ids = new WeakMap<object, number>();
+interface ObjectIds {
+  next: number;
+  ids: WeakMap<object, number>;
+}
+
+function isObjectIds(value: unknown): value is ObjectIds {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as {next?: unknown}).next === 'number' &&
+    (value as {ids?: unknown}).ids instanceof WeakMap
+  );
+}
+
+/**
+ * Every copy of this module in the page shares one id per object, so caches
+ * in two copies key the same model or icon the same way.
+ */
+const objectIds = realmValue(
+  Symbol.for('@astryxdesign/lab/topoicon/object-ids/v1'),
+  (): ObjectIds => ({next: 1, ids: new WeakMap()}),
+  isObjectIds,
+);
 
 /** Keys use an object's identity, so two models or icons never collide. */
 function objectId(value: object | null | undefined): number {
   if (!value) {
     return 0;
   }
-  let id = ids.get(value);
+  let id = objectIds.ids.get(value);
   if (!id) {
-    id = nextId++;
-    ids.set(value, id);
+    id = objectIds.next++;
+    objectIds.ids.set(value, id);
   }
   return id;
 }

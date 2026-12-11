@@ -626,22 +626,6 @@
       "status": "allowed",
       "reason": "Each copy observes for its own subscribers; a second observer changes no result."
     },
-    "packages/lab/src/topoicon/generate/emit.ts:lastDot": {
-      "status": "allowed",
-      "reason": "Scratch state of one synchronous path emit; every call resets it, and no value crosses calls or copies."
-    },
-    "packages/lab/src/topoicon/generate/iconCache.ts:ids": {
-      "status": "allowed",
-      "reason": "Cache-key ids for one copy's own render caches; no copy compares its keys with another's."
-    },
-    "packages/lab/src/topoicon/generate/iconCache.ts:nextId": {
-      "status": "allowed",
-      "reason": "Cache-key ids for one copy's own render caches; no copy compares its keys with another's."
-    },
-    "packages/lab/src/topoicon/motion/animator.ts:planCache": {
-      "status": "allowed",
-      "reason": "A memo cache keyed by the two masters; a second cache per copy changes no result."
-    },
     "packages/richtext/src/internal/CodeSyntaxPlugin.tsx:hasInjectedRules": {
       "status": "allowed",
       "reason": "Deduplicates an idempotent style insertion; a copy can at most insert the same rules again."

@@ -13,6 +13,7 @@
  */
 
 import type {Loop, Master, Point, Surface} from '../format/types';
+import {realmValue} from '../format/realm';
 
 /** The part of a master that the animator reads. */
 export type MorphMaster = Pick<Master, 'surfaces'>;
@@ -790,8 +791,15 @@ export function frameAt(plan: MorphPlan, time: number): MorphFrame {
   };
 }
 
-// Repeat calls reuse the alignment plan of each (A, B) pair.
-const planCache = new WeakMap<MorphMaster, WeakMap<MorphMaster, MorphPlan>>();
+type PlanCache = WeakMap<MorphMaster, WeakMap<MorphMaster, MorphPlan>>;
+
+// Repeat calls reuse the alignment plan of each (A, B) pair. Every copy of
+// this module in the page shares the plans.
+const planCache = realmValue(
+  Symbol.for('@astryxdesign/lab/topoicon/morph-plans/v1'),
+  (): PlanCache => new WeakMap(),
+  (value): value is PlanCache => value instanceof WeakMap,
+);
 
 function cachedPlan(masterA: MorphMaster, masterB: MorphMaster): MorphPlan {
   let byA = planCache.get(masterA);
