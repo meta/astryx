@@ -203,7 +203,10 @@ replace component-owned semantic or interaction props.
   control: the tree's arrows, Home, End, typeahead, and Enter and Space do not act on the
   row. F2 does nothing on a row without such a control. Enter and Space on the
   row keep AR1's activation (DEC-3). During an IME composition in a row's
-  field, every key, F2 included, belongs to the composition, not to AR3. AR3 applies to enabled rows: a disabled
+  field, every key, F2 included, belongs to the composition, not to AR3. In a tree
+  rendered into another window's document or into a shadow root, where the
+  tree's arrow keys do not move between rows, F2 reaches only the controls of
+  the row that holds the Tab stop. AR3 applies to enabled rows: a disabled
   row, which ArrowDown, ArrowUp, Home and End skip and which never holds the
   Tab stop (AR2), keeps the controls in its Start and End content as their
   own Tab stops, and F2, Escape and Tab there do what they do outside a
