@@ -70,8 +70,8 @@ describe('ChatReasoning', () => {
     const region = document.getElementById(
       button.getAttribute('aria-controls') as string,
     ) as HTMLElement;
-    // Collapsed: visually clipped by the 0fr grid row, so it must also be
-    // removed from the accessibility tree.
+    // Collapsed: the content stays mounted, so it must also be removed from
+    // the accessibility tree.
     expect(region).toHaveAttribute('inert');
     fireEvent.click(button);
     expect(region).not.toHaveAttribute('inert');
