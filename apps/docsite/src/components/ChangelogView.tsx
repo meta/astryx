@@ -30,6 +30,7 @@ import {
 } from '../lib/changelogPages';
 import {CHANGELOG_PAGE_TITLE} from '../lib/pageTitles';
 import {createChangelogComponentLinks} from './changelogComponentLinks';
+import {changelogPullRequestLinks} from './changelogPullRequestLinks';
 
 const styles = stylex.create({
   section: {
@@ -158,7 +159,9 @@ export function ChangelogNotes({
 }: ChangelogNotesProps) {
   const plugins = useMemo(() => {
     const componentLinks = createChangelogComponentLinks(componentNames);
-    return componentLinks == null ? [] : [componentLinks];
+    return componentLinks == null
+      ? [changelogPullRequestLinks]
+      : [componentLinks, changelogPullRequestLinks];
   }, [componentNames]);
   return (
     <VStack gap={8}>

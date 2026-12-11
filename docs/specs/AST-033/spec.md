@@ -393,18 +393,9 @@ Known conformance gaps remain implementation work:
   navigation that owns it;
 - analytics still permits unrestricted string context for item, package, category,
   source, type, tab, view, and toggle-value fields, and nested template-preview
-  activation can reach the same semantic action twice;
+  activation can reach the same semantic action twice; and
 - existing interaction tests do not yet cover the complete primary-selection,
-  Back/Forward, close, cancellation, and supersession matrix;
-- FR24 gap: `/docs` topic prose, list items and table cells link whole words
-  that spell a documented component or hook name, or that name with an `XDS`
-  prefix; and
-- FR24 gap: the changelog finds code and links with its own text scan, which
-  reads some Markdown differently from its renderer (three backticks inside a
-  sentence, a four-tick or `~~~` fence, a double-backtick code span, a
-  reference-style link or link definition, emphasis around a name). So it
-  writes component link syntax inside some code and links, and leaves some
-  bare names unlinked.
+  Back/Forward, close, cancellation, and supersession matrix.
 
 The Code tab, Open in Playground, the Sandbox code view, and the Docsite MCP's
 `component` showcase answer carry example source after the demo-content element

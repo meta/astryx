@@ -187,7 +187,7 @@ their public value/prop types, `useTranslator`, `TranslatorFn`, `useLocale`,
 `ProviderMessagesByLocale`, and `Overrides`, and the `Translator` interface.
 Shipped catalogs are published under `@astryxdesign/core/locales/`: `<tag>.json`
 is the rich authored catalog and `<tag>.generated.js` is its runtime string map,
-for all 30 shipped locales plus `pseudo`.
+for all 31 shipped locales plus `pseudo`.
 
 ## Boundaries and invariants
 

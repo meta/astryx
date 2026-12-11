@@ -105,6 +105,11 @@ admissible only when main already declares the next minor; a patch declaration
 refuses it. A PR that lowers a minor plan to a patch is itself refused while a
 `[breaking]` Changeset is pending.
 
+A package in lab, from when its `package.json` marks it `private` and canary-only
+until it marks neither, needs no Changeset, codemod or migration note. Once it marks
+neither, its changes follow these rules like any published package's
+(`spec:AST-017` FR26).
+
 Core codemods for unreleased changes are staged in
 `packages/cli/assets/codemods/transforms/next/`. During the Version Packages PR,
 `pnpm version-packages` runs `scripts/promote-codemod-next.mjs` after changelogs are

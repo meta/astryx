@@ -160,7 +160,7 @@ describe('changelogPage', () => {
     expect(changelogPage(entries, 'core', 1.5)).toBeNull();
   });
 
-  it('notes a release that has no changes, and links pull requests', () => {
+  it('notes a release that has no changes', () => {
     const page = changelogPage(
       [
         {
@@ -173,6 +173,5 @@ describe('changelogPage', () => {
       1,
     );
     expect(page?.markdown).toContain('_No changes in this release._');
-    expect(page?.markdown).toContain('/pull/123');
   });
 });

@@ -66,7 +66,7 @@ const overrides = stylex.create({
         },
         {
           type: 'prose',
-          text: 'The pattern: the parent component (Dialog) controls structure and behavior, child components (Layout, Header, Button) control their own appearance. Style each piece where it lives.',
+          text: 'The pattern: the parent component (`Dialog`) controls structure and behavior, child components (`Layout`, Header, `Button`) control their own appearance. Style each piece where it lives.',
         },
       ],
     },

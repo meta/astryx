@@ -12,7 +12,6 @@ import {
   RELEASE_HEADING,
   addEmptyReleasePlaceholders,
   linkifyContributors,
-  linkifyPRs,
   stripTitle,
 } from '../components/changelogLinkify';
 
@@ -170,7 +169,7 @@ export function changelogPage(
     package: pkg,
     page,
     markdown: linkifyContributors(
-      linkifyPRs(addEmptyReleasePlaceholders(releases.join(RELEASE_SEPARATOR))),
+      addEmptyReleasePlaceholders(releases.join(RELEASE_SEPARATOR)),
     ),
   };
 }
