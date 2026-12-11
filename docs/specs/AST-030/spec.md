@@ -813,8 +813,7 @@ they are separately named.
   of the two packages, an incomplete file list, or a base whose classifier has
   no React Native-only lane runs CI as for any pull request. In such a change
   the packages' own manifests, configuration and root scripts are shared
-  configuration (FR2). FR33 gap: a change to the two React Native packages
-  runs CI as for any pull request, and `test` waits on no React Native job.
+  configuration (FR2).
 
 ### Platform support
 
