@@ -28,6 +28,7 @@ export interface UnifiedDiffEntry {
   lineEnd: number;
 }
 
+const MAIL_START = /^From [0-9a-f]{40} /;
 const HUNK_HEADER = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
 const GIT_HEADER_PREFIX = 'diff --git ';
 const BINARY_PREFIX = 'Binary files ';
@@ -192,6 +193,8 @@ interface MutableFile {
   contentEnd: number;
   /** Opened by a `diff --git` header, whose extended header runs to the first hunk or the next file. */
   gitHeader: boolean;
+  /** Set at a mail trailer or the next mail; nothing after it is this file's. */
+  ended: boolean;
   oldPath: string | null;
   newPath: string | null;
   status: DiffFileStatus | null;
@@ -204,6 +207,7 @@ function emptyFile(lineStart: number, contentEnd: number): MutableFile {
     lineStart,
     contentEnd,
     gitHeader: false,
+    ended: false,
     oldPath: null,
     newPath: null,
     status: null,
@@ -445,6 +449,15 @@ export function readUnifiedDiff(text: string): UnifiedDiffEntry[] {
       continue;
     }
     const current: MutableFile = file;
+    // In `git format-patch` output, a `-- ` signature or the next mail ends
+    // the last file, which a file without a hunk cannot tell by its counts.
+    if (line === '-- ' || MAIL_START.test(line)) {
+      current.ended = true;
+      continue;
+    }
+    if (current.ended) {
+      continue;
+    }
     // Before its first hunk, every non-empty line of a text file is part of
     // its header (`index`, mode and similarity lines included). So is every
     // line of a git binary patch (its `literal` and `delta` data); a GNU

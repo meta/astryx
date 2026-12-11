@@ -154,6 +154,24 @@ index 3b18e51..a9c2f7d 100644
     ).toEqual([binary, text]);
   });
 
+  it('leaves a git format-patch signature and the next mail out of the last file', () => {
+    const binary = `diff --git a/logo.png b/logo.png
+index 1111111..2222222 100644
+GIT binary patch
+literal 12
+TcmZ?wbhEHbWMp7q;b6!B0RPWb
+`;
+    const modeOnly = `diff --git a/run.sh b/run.sh
+old mode 100644
+new mode 100755
+`;
+    const mailbox = `${binary}\n-- \n2.43.0\n\nFrom ${'a'.repeat(40)} Mon Sep 17 00:00:00 2001\nSubject: [PATCH 2/2] Make it run\n\n---\n run.sh | 0\n\n${modeOnly}-- \n2.43.0\n`;
+    expect(splitUnifiedDiff(mailbox).map(file => file.patch)).toEqual([
+      binary,
+      modeOnly,
+    ]);
+  });
+
   it('returns a bare hunk as one file with no paths', () => {
     expect(splitUnifiedDiff('@@ -1 +1 @@\n-a\n+b\n')).toEqual([
       {oldPath: null, newPath: null, patch: '@@ -1 +1 @@\n-a\n+b\n'},
