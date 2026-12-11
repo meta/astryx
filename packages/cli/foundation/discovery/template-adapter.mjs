@@ -16,8 +16,8 @@
  * made a cycle across the layer boundary — Project reached up for discovery and
  * this module imported Project back. Nothing here depends on api/; every import
  * is node:*, jiti, foundation/*, or authoring/*, plus a lazily required
- * @babel/parser for extractComponents' local-declaration scan, and Project,
- * imported only when integration templates are discovered.
+ * @babel/parser for extractComponents' import scan, and Project, imported only
+ * when integration templates are discovered.
  *
  * @position packages/cli/foundation/discovery — shared template discovery/IO;
  *   consumed by Project and by the api/template leaves.
@@ -31,7 +31,13 @@ import {readDocView} from '../doc-compiler/read.mjs';
 import {importDocModule} from '../doc-compiler/import.mjs';
 import {readStore, storedKey} from '../doc-compiler/stored-docs.mjs';
 import {quoteCommandArgument} from '../env/package-manager.mjs';
-import {CLI_ROOT, discoverExternalPackages, realDir} from '../fs/paths.mjs';
+import {
+  CLI_ROOT,
+  discoverExternalPackages,
+  findCoreDir,
+  realDir,
+} from '../fs/paths.mjs';
+import {findComponentReadme} from './component-discovery.mjs';
 import {listDirEntries, withListingCache} from '../fs/listing-cache.mjs';
 import {CORE_PROVIDER_ID} from '../identity/providers.mjs';
 import {
@@ -55,12 +61,8 @@ import {
   matchedTemplateSuffix,
 } from './template-ids.mjs';
 import {EXACT_CODEC} from '../fs/exact-codec.mjs';
+import {babelParserRelease} from '../runtime/lazy-dependencies.mjs';
 import {
-  babelParser,
-  babelParserRelease,
-} from '../runtime/lazy-dependencies.mjs';
-import {
-  PLACEHOLDER_MODULE,
   placeholderLook,
   placeholderMeaning,
   placeholderSource,
@@ -1768,41 +1770,6 @@ export async function findShowcase(componentName, cwd, options) {
 /** The npm scope of every Astryx package. */
 const ASTRYX_PACKAGE_SCOPE = '@astryxdesign/';
 
-/** A JSX opening tag; componentsInSource says why the pattern looks so. */
-const JSX_TAG = /(?<![\w$.])<(XDS)?([A-Z]\w+)/g;
-
-/** Comments and line breaks that may sit between two words of an import. */
-// A block comment ends at its first `*/`, and a line comment at its line's
-// end. So each comment has one reading, and a failed match cannot backtrack
-// through every split of a comment run.
-const SPACE_OR_COMMENT = String.raw`\s|\/\*(?:[^*]|\*(?!\/))*\*\/|\/\/[^\n\r\u2028\u2029]*(?![^\n\r\u2028\u2029])`;
-const BETWEEN = `(?:${SPACE_OR_COMMENT})*`;
-const GAP = new RegExp(`(?:${SPACE_OR_COMMENT})+`, 'g');
-// The pair scan can start again at each word of a run of spaces and
-// comments, so a run costs up to its length squared. The longest run in the
-// bundled templates is about 10 KB.
-const MAX_GAP = 16 * 1024;
-
-/**
- * One `imported as local` pair. The imported name is an identifier (group 1)
- * or a string (group 3); the local name is group 4.
- */
-const ALIAS = new RegExp(
-  String.raw`(?:(?<![\p{ID_Continue}$])([\p{ID_Start}$_][\p{ID_Continue}$\u200C\u200D]*)|(['"])((?:\\[\s\S]|(?!\2)[^\\\n])*)\2)` +
-    BETWEEN +
-    String.raw`\bas\b` +
-    BETWEEN +
-    String.raw`([\p{ID_Start}$_][\p{ID_Continue}$\u200C\u200D]*)`,
-  'gu',
-);
-// What follows each `as`: the pair scan reads the same text after its `as`.
-const AS_LOCAL = new RegExp(
-  String.raw`\bas\b` +
-    BETWEEN +
-    String.raw`([\p{ID_Start}$_][\p{ID_Continue}$\u200C\u200D]*)`,
-  'gu',
-);
-
 const UBIQUITOUS = new Set([
   'Text',
   'Heading',
@@ -1813,89 +1780,6 @@ const UBIQUITOUS = new Set([
   'StackItem',
   'Icon',
 ]);
-
-/**
- * The top-level bindings of a source. `declared` holds names bound by
- * `function`, `class`, `const`, `let` or `var` declarations (exported or not).
- * `astryxImports` maps each local name of a named Astryx import to the name the
- * package exports, so `Text as AstryxText` maps `AstryxText` to `Text`. Both
- * are empty when the source does not parse, so a parse failure never drops a
- * real component.
- *
- * @param {string} src
- * @returns {{declared: Set<string>, astryxImports: Map<string, string>}}
- */
-function topLevelBindings(src) {
-  /** @type {Set<string>} */
-  const names = new Set();
-  /** @type {Map<string, string>} */
-  const astryxImports = new Map();
-  let program;
-  try {
-    program = babelParser().parse(src, {
-      sourceType: 'module',
-      plugins: ['jsx', 'typescript'],
-      errorRecovery: true,
-    }).program;
-  } catch {
-    return {declared: names, astryxImports};
-  }
-  for (const statement of program.body) {
-    if (statement.type === 'ImportDeclaration') {
-      if (!statement.source.value.startsWith(ASTRYX_PACKAGE_SCOPE)) {
-        // A filled placeholder (`TrashIcon as DeleteIcon`) reads as the
-        // library icon it imports, as the unfilled template does.
-        for (const specifier of statement.specifiers) {
-          if (specifier.type !== 'ImportSpecifier') continue;
-          const {imported} = specifier;
-          const name =
-            imported.type === 'Identifier' ? imported.name : imported.value;
-          if (drawsPlaceholder(specifier.local.name, name)) {
-            astryxImports.set(specifier.local.name, name);
-          }
-        }
-        continue;
-      }
-      // An icon placeholder names the library icon that draws it, as the
-      // template's copy renders it, so a placeholder never reads as a
-      // component name.
-      const look = placeholderLook(statement.source.value);
-      for (const specifier of statement.specifiers) {
-        if (specifier.type !== 'ImportSpecifier') continue;
-        const {imported} = specifier;
-        const name =
-          imported.type === 'Identifier' ? imported.name : imported.value;
-        const meaning = look == null ? null : placeholderMeaning(name);
-        const drawn =
-          meaning == null || look == null
-            ? null
-            : placeholderSource(meaning, look);
-        astryxImports.set(specifier.local.name, drawn?.export ?? name);
-      }
-      continue;
-    }
-    const node =
-      statement.type === 'ExportNamedDeclaration' ||
-      statement.type === 'ExportDefaultDeclaration'
-        ? statement.declaration
-        : statement;
-    if (node == null) continue;
-    if (
-      (node.type === 'FunctionDeclaration' ||
-        node.type === 'ClassDeclaration') &&
-      node.id
-    ) {
-      names.add(node.id.name);
-    } else if (node.type === 'VariableDeclaration') {
-      for (const declarator of node.declarations) {
-        if (declarator.id.type === 'Identifier') {
-          names.add(declarator.id.name);
-        }
-      }
-    }
-  }
-  return {declared: names, astryxImports};
-}
 
 /**
  * The components a template file composes, as written in the catalog.
@@ -1911,15 +1795,49 @@ export function extractComponents(pagePath) {
  * source lists the components of that source, so a component the rewrite
  * removed is not listed. A template Astryx ships answers from its stored list
  * (TEMPLATE_COMPONENTS_FILE), which holds what parsing it returns; any other
- * source, such as an integration's template, is parsed.
+ * source, such as an integration's template, is parsed, and so is a source
+ * an icon set mapped.
  * @param {string} src
+ * @param {ReadonlySet<string>} [setIcons] {@link setIconImports}
  * @returns {string[]}
  */
-export function componentsInSource(src) {
+export function componentsInSource(src, setIcons = NO_SET_ICONS) {
+  if (setIcons.size > 0) return parsedComponents(src, setIcons);
   const known = readStore(TEMPLATE_COMPONENTS_FILE).get(storedKey(src));
   if (known) return [...known];
   return parsedComponents(src);
 }
+
+/**
+ * The icons an icon set draws the placeholders a template renders as tags
+ * with, as the set mapping of a copy imports them (`spec:AST-084` FR9): each
+ * `<module>\0<export>` pair, which the component list reads as that icon. A
+ * placeholder passed only as a prop adds nothing, and so does a library icon
+ * the template imports itself.
+ * @param {Array<[string, string]> | undefined} placeholderIcons each
+ *   placeholder's local name and its set icon, as `mapTemplateIcons` returns
+ * @param {string} template the template source before icons are mapped
+ * @returns {ReadonlySet<string>}
+ */
+export function setIconImports(placeholderIcons, template) {
+  if (!placeholderIcons?.length) return NO_SET_ICONS;
+  /** @type {ReturnType<typeof templateSyntax>} */
+  let syntax;
+  try {
+    syntax = templateSyntax(template);
+  } catch {
+    return NO_SET_ICONS;
+  }
+  const rendered = new Set(syntax.tags);
+  return new Set(
+    placeholderIcons
+      .filter(([local]) => rendered.has(local))
+      .map(([, icon]) => icon),
+  );
+}
+
+/** No icon set maps the source's placeholders. */
+const NO_SET_ICONS = /** @type {ReadonlySet<string>} */ (new Set());
 
 /**
  * The components a template source renders that `astryx component` answers
@@ -2066,145 +1984,144 @@ export {TEMPLATE_COMPONENTS_FILE} from './template-source-tree.mjs';
 
 /**
  * The components a template source composes, read from its syntax tree (see
- * componentsInSource).
+ * componentsInSource): each tag a named import binds to an Astryx package, as
+ * `astryx component` reads it (componentDocName), and each icon placeholder,
+ * rendered as a tag, aliased or filled, as the library icon that draws it
+ * (spec:AST-084 FR22).
+ * A tag no import binds (a helper the file declares), one from another
+ * library (a chart's `Tooltip`, React's `Fragment`), and text in a comment do
+ * not count. An icon an icon set maps a placeholder to counts by its
+ * imported name when `setIcons` names its import.
  * @param {string} src
+ * @param {ReadonlySet<string>} [setIcons] {@link setIconImports}
  * @returns {string[]}
  */
-export function parsedComponents(src) {
-  // Match JSX opening tags, e.g. `<Section` or the legacy `<XDSSection`.
-  // Templates author bare component names post un-prefix migration,
-  // so the `XDS` prefix is optional. Anchoring on the `<`
-  // JSX-tag boundary keeps this precise (avoids matching imports/comments/
-  // identifiers) while remaining prefix-agnostic.
-  //
-  // The lookbehind additionally requires that the `<` NOT follow an identifier
-  // character, which is what separates a JSX tag from a TypeScript generic
-  // argument list. `return <Dialog` and `rows.map(r => <ListItem` match;
-  // `useState<ReadonlySet<string>>`, `ComponentType<SVGProps<SVGSVGElement>>`
-  // and `Record<string, Phase>` no longer do. Those were being indexed as
-  // rendered components, putting type names like `Record`, `SVGProps` and
-  // `ReadonlySet` into template keyword and "components used" output.
-  const tagRegex = new RegExp(JSX_TAG);
-  /** @type {string[]} */
-  const matches = [];
-  let m;
-  while ((m = tagRegex.exec(src)) !== null) {
-    matches.push(m[2]);
+export function parsedComponents(src, setIcons = NO_SET_ICONS) {
+  /** @type {ReturnType<typeof templateSyntax>} */
+  let syntax;
+  try {
+    syntax = templateSyntax(src);
+  } catch {
+    return [];
   }
+  /** @type {Map<string, string | null>} */
+  const names = new Map();
+  // One operation for every import: each Core doc lookup lists a folder once.
+  withListingCache(() => {
+    for (const [local, module, imported] of syntax.imports) {
+      if (module.startsWith(ASTRYX_PACKAGE_SCOPE)) {
+        const look = placeholderLook(module);
+        if (look == null) {
+          names.set(
+            local,
+            UBIQUITOUS.has(imported)
+              ? null
+              : componentDocName({module, imported}),
+          );
+          continue;
+        }
+        const meaning = placeholderMeaning(imported);
+        const drawn = meaning == null ? null : placeholderSource(meaning, look);
+        names.set(local, drawn?.export ?? imported);
+      } else if (
+        fillsPlaceholder(local, module, imported) ||
+        setIcons.has(`${module}\0${imported}`)
+      ) {
+        // A filled placeholder (`TrashIcon as DeleteIcon`) reads as the library
+        // icon it imports, as the unfilled template does.
+        names.set(local, imported);
+      }
+    }
+  });
+  return catalogNames(syntax.tags.map(tag => names.get(tag) ?? ''));
+}
 
-  // Exclude names bound by a top-level declaration in the same file: those are
-  // page-local helpers (e.g. `function TimelineSection()`), not components a
-  // builder can import. Read real bindings from the syntax tree so comments,
-  // strings and type annotations cannot add or hide a name.
-  const {declared: localDeclNames, astryxImports} = topLevelBindings(src);
+/** @type {string | null | undefined} */
+let coreDocDir;
+/**
+ * Whether Core documents each name looked up so far, as Core's docs do not
+ * change while a run reads them.
+ * @type {Map<string, boolean>}
+ */
+const coreDocNames = new Map();
 
-  return catalogNames(
-    matches
-      .filter(n => !localDeclNames.has(n))
-      .map(n => astryxImports.get(n) ?? n),
-  );
+/**
+ * Whether Core documents a component by `name`, as `astryx component` finds
+ * it; null when no Core can be read here.
+ * @param {string} name
+ * @returns {boolean | null}
+ */
+function coreDocuments(name) {
+  if (coreDocDir === undefined) {
+    try {
+      coreDocDir = findCoreDir(CLI_ROOT);
+    } catch {
+      coreDocDir = null;
+    }
+  }
+  if (coreDocDir == null) return null;
+  let documented = coreDocNames.get(name);
+  if (documented === undefined) {
+    documented = findComponentReadme(coreDocDir, name) != null;
+    coreDocNames.set(name, documented);
+  }
+  return documented;
 }
 
 /**
- * Rendered component names as the catalog lists them: without theme wrappers
- * and ubiquitous parts, each part suffix stripped, each name once, sorted.
- * @param {string[]} names
+ * The name `astryx component` reads an imported Astryx tag by: its own name
+ * when Core documents it, else its family root when the tag is a part
+ * imported from the root's own module and Core documents the root (a
+ * `TableHeaderCell` from `@astryxdesign/core/Table` reads as `Table`), else
+ * null. A tag from another Astryx package, or read where no Core can be read,
+ * keeps its imported name.
+ * @param {{module: string, imported: string}} binding
+ * @returns {string | null}
+ */
+function componentDocName({module, imported}) {
+  if (packageOf(module) !== '@astryxdesign/core') return imported;
+  const own = coreDocuments(imported);
+  if (own !== false) return imported;
+  const root = module.split('/').at(-1) ?? '';
+  if (/^[A-Z]/.test(root) && imported.startsWith(root) && coreDocuments(root))
+    return root;
+  return null;
+}
+
+/**
+ * Component names as the catalog lists them: without theme wrappers and the
+ * parts almost every template uses, each name once, sorted.
+ * @param {Array<string | null>} names
  * @returns {string[]}
  */
 function catalogNames(names) {
   return [
     ...new Set(
-      names
-        .filter(n => !['Theme', 'ThemeProvider'].includes(n))
-        .filter(n => !UBIQUITOUS.has(n))
-        .map(n =>
-          n.replace(
-            // Strip only when a stem remains, so a bare `<Section>` keeps its
-            // own name instead of emptying out.
-            /(?<=.)(Item|Section|Header|Content|Footer|Panel|Heading|CollapseButton|Column|Sortable|Selection|Group|Source)$/,
-            '',
-          ),
-        )
-        .filter(Boolean),
+      names.filter(
+        /** @returns {n is string} */ n =>
+          !!n && !['Theme', 'ThemeProvider'].includes(n) && !UBIQUITOUS.has(n),
+      ),
     ),
   ].sort();
 }
 
 /**
- * Whether a placeholder name stands for a library export: the table draws
- * the placeholder's meaning with that export in some variant.
- * @param {string} placeholder
- * @param {string} exportName
+ * Whether an import is a filled placeholder, as a copy writes it: the local
+ * name is a placeholder's, and the module and the imported name are the
+ * library and the icon the table draws that placeholder's meaning with in
+ * one look (`TrashIcon as DeleteIcon` from `@heroicons/react/24/outline`).
+ * @param {string} local
+ * @param {string} module
+ * @param {string} imported
  * @returns {boolean}
  */
-function drawsPlaceholder(placeholder, exportName) {
-  return placeholderDrawnNames(placeholder).includes(exportName);
-}
-
-/**
- * The library exports that may draw a placeholder name, over every variant.
- * @param {string} placeholder
- * @returns {string[]}
- */
-function placeholderDrawnNames(placeholder) {
-  const meaning = placeholderMeaning(placeholder);
-  if (meaning == null) return [];
-  const names = [];
-  for (const look of Object.keys(placeholderTable().looks)) {
-    const drawn = placeholderSource(meaning, look);
-    if (drawn) names.push(drawn.export);
-  }
-  return names;
-}
-
-/**
- * Every name componentsInSource can return for `src`, read without parsing
- * it, or null when it cannot be bounded so. It keeps the tag names a parse
- * would drop as page-local. It adds each name an `imported as local` pair
- * makes a tag stand for, wherever that text appears. An escaped name in an
- * identifier or a string defeats the reading, so then it is null.
- * @param {string} src
- * @returns {string[] | null}
- */
-export function componentNameBound(src) {
-  if (src.includes('\\u')) return null;
-  for (const gap of src.matchAll(GAP)) {
-    if (gap[0].length > MAX_GAP) return null;
-  }
-  const tags = Array.from(src.matchAll(JSX_TAG), m => m[2]);
-  const local = new Set(tags);
-  // A placeholder tag reads as the library icon that draws it.
-  const drawnIcons = src.includes(PLACEHOLDER_MODULE)
-    ? [...local].flatMap(placeholderDrawnNames)
-    : [];
-  // A pair adds a name only when its local name is a tag. Most sources have
-  // no `as` before a tag's name, so they skip the slower pair scan. Each
-  // match restarts one character on: a `/*` in a comment can hide a pair.
-  const asLocal = new RegExp(AS_LOCAL);
-  let pairs = false;
-  for (let m = asLocal.exec(src); m && !pairs; m = asLocal.exec(src)) {
-    asLocal.lastIndex = m.index + 1;
-    pairs = local.has(m[1]);
-  }
-  if (!pairs) return catalogNames([...tags, ...drawnIcons]);
-  /** @type {string[]} */
-  const imported = [];
-  // Each match restarts one character on, so no pair hides inside another.
-  const alias = new RegExp(ALIAS);
-  for (let m = alias.exec(src); m; m = alias.exec(src)) {
-    // Step one code point: a `u` regex moves an index inside a surrogate
-    // pair back to the pair's start.
-    alias.lastIndex =
-      m.index + ((src.codePointAt(m.index) ?? 0) > 0xffff ? 2 : 1);
-    if (!local.has(m[4])) continue;
-    const name = m[1] ?? m[3];
-    if (name.includes('\\')) return null;
-    imported.push(name);
-  }
-  return catalogNames([
-    ...tags,
-    ...imported,
-    ...drawnIcons,
-    ...imported.flatMap(placeholderDrawnNames),
-  ]);
+function fillsPlaceholder(local, module, imported) {
+  const meaning = placeholderMeaning(local);
+  if (meaning == null) return false;
+  const {looks} = placeholderTable();
+  return Object.keys(looks).some(
+    look =>
+      looks[look] === module &&
+      placeholderSource(meaning, look)?.export === imported,
+  );
 }

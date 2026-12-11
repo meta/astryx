@@ -253,8 +253,6 @@ function weakKeywordScore(t, kw) {
  *   also matches typed as words: `command palette` is CommandPalette.
  * @param {string[]} [candidate.keywords] - Authored intent (componentsUsed, category words).
  * @param {string[]} [candidate.weakKeywords] - Derived signal (components a page renders).
- * @param {string[]} [candidate.weakKeywordBound] - Every name `weakKeywords`
- *   can hold, when reading them is costly: they are read only if one matches.
  * @param {string} [candidate.description]
  * @param {string[]} [candidate.prose] - Extra free-text blobs (doc section text, best practices).
  * @param {string[]} [candidate.guidance] - Usage guidance (features, best practices) — scored a tier below description.
@@ -547,14 +545,9 @@ export function scoreCandidate(
   // confident-match gate on its own; it still counts toward multi-term
   // coverage, which is where "this page renders that" is real evidence.
   // No Levenshtein tier — fuzzy matching a derived signal is pure noise.
-  // A bound skips the read when no name the page can yield matches the term,
-  // and then no weak keyword can match it either.
-  const bound = candidate.weakKeywordBound;
-  if (!bound || bound.some(kw => weakKeywordScore(t, kw) > 0)) {
-    for (const kw of candidate.weakKeywords ?? []) {
-      const score = weakKeywordScore(t, kw);
-      if (score > 0) consider(score, `renders ${kw}`);
-    }
+  for (const kw of candidate.weakKeywords ?? []) {
+    const score = weakKeywordScore(t, kw);
+    if (score > 0) consider(score, `renders ${kw}`);
   }
 
   // ── Prose / description / guidance signals (stem-tolerant whole word) ──

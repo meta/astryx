@@ -179,18 +179,20 @@ describe('fillTemplatePlaceholders', () => {
 describe('placeholder imports in derived component names', () => {
   it('read as the library icon that draws them, as the copy renders it', async () => {
     const {parsedComponents} = await import('./template-adapter.mjs');
-    const before = parsedComponents(
-      "import {Search, Trash2} from 'lucide-react';\nexport default () => <><Search /><Trash2 /></>;\n",
+    const placeholders = parsedComponents(
+      "import {SearchIcon} from '@astryxdesign/template-icons/lucide';\nimport {Card} from '@astryxdesign/core/Card';\nexport default () => <Card><SearchIcon /></Card>;\n",
     );
-    const after = parsedComponents(
-      "import {SearchIcon} from '@astryxdesign/template-icons/lucide';\nimport {XMarkIcon} from '@heroicons/react/24/outline';\nexport default () => <><SearchIcon /><XMarkIcon /></>;\n",
+    const filled = parsedComponents(
+      "import {Search as SearchIcon} from 'lucide-react';\nimport {Card} from '@astryxdesign/core/Card';\nexport default () => <Card><SearchIcon /></Card>;\n",
     );
-    expect(after).toEqual(
-      parsedComponents(
-        "import {Search} from 'lucide-react';\nimport {XMarkIcon} from '@heroicons/react/24/outline';\nexport default () => <><Search /><XMarkIcon /></>;\n",
-      ),
+    const direct = parsedComponents(
+      "import {Search} from 'lucide-react';\nimport {Card} from '@astryxdesign/core/Card';\nexport default () => <Card><Search /></Card>;\n",
     );
-    expect(before).toContain('Search');
+    expect(placeholders).toEqual(['Card', 'Search']);
+    expect(filled).toEqual(placeholders);
+    // An icon imported straight from a library is no placeholder and no
+    // Astryx component.
+    expect(direct).toEqual(['Card']);
   });
 });
 
@@ -205,23 +207,22 @@ describe('placeholders in template search', () => {
     );
   });
 
-  it('the pre-parse bound holds the library icon a placeholder tag draws', async () => {
-    const {componentNameBound, parsedComponents} =
-      await import('./template-adapter.mjs');
-    const bound = componentNameBound(raw) ?? [];
-    for (const name of parsedComponents(raw)) expect(bound).toContain(name);
-    expect(bound).toContain(placeholderSource('delete', '24/outline')?.export);
+  it('search reads the library icon a placeholder tag draws', async () => {
+    const {componentsInSource} = await import('./template-adapter.mjs');
+    expect(componentsInSource(raw)).toContain(
+      placeholderSource('delete', '24/outline')?.export,
+    );
   });
 });
 
-describe('an aliased placeholder in the pre-parse bound', () => {
-  it('holds the library icon the imported placeholder draws', async () => {
-    const {componentNameBound, parsedComponents} =
-      await import('./template-adapter.mjs');
+describe('an aliased placeholder in template search', () => {
+  it('reads as the library icon the imported placeholder draws', async () => {
+    const {componentsInSource} = await import('./template-adapter.mjs');
     const raw =
       "import {DeleteIcon as Del} from '@astryxdesign/template-icons';\nexport default () => <Del />;\n";
-    const bound = componentNameBound(raw) ?? [];
-    for (const name of parsedComponents(raw)) expect(bound).toContain(name);
+    expect(componentsInSource(raw)).toEqual([
+      /** @type {string} */ (placeholderSource('delete', '24/outline')?.export),
+    ]);
   });
 });
 
@@ -352,13 +353,15 @@ describe('the fill without a parse', () => {
     const root = path.join(CLI_DIR, 'assets/templates');
     /** @param {string} dir @returns {string[]} */
     const tsx = dir =>
-      fs.readdirSync(dir, {withFileTypes: true}).flatMap(entry =>
-        entry.isDirectory()
-          ? tsx(path.join(dir, entry.name))
-          : entry.name.endsWith('.tsx')
-            ? [path.join(dir, entry.name)]
-            : [],
-      );
+      fs
+        .readdirSync(dir, {withFileTypes: true})
+        .flatMap(entry =>
+          entry.isDirectory()
+            ? tsx(path.join(dir, entry.name))
+            : entry.name.endsWith('.tsx')
+              ? [path.join(dir, entry.name)]
+              : [],
+        );
     const differ = [];
     for (const file of tsx(root)) {
       const source = fs.readFileSync(file, 'utf8');

@@ -9,7 +9,6 @@ import {CORE_PACKAGE} from '../../foundation/discovery/component-discovery.mjs';
 import {discoverTemplates} from '../template/template.mjs';
 import {listAvailableThemes} from '../theme/_adapter.mjs';
 import {
-  componentNameBound,
   componentsInSource,
   templateCommand,
   templateLookupIds,
@@ -82,8 +81,6 @@ export async function gatherTemplates(cwd) {
     keywords.push(...templateLookupIds(t).filter(id => id !== commandName));
     /** @type {() => string[]} */
     let derive = () => [];
-    /** @type {string[] | null} */
-    let weakKeywordBound = null;
     /** @type {string | null} */
     let readSource = null;
     /** @type {(() => string[] | undefined) | undefined} */
@@ -93,8 +90,9 @@ export async function gatherTemplates(cwd) {
         try {
           const source = fs.readFileSync(t.filePath, 'utf-8');
           readSource = t.filePath;
-          // Parsing the source costs more than the rest of the page's gather.
-          // It waits until a term could match a name the source can yield.
+          // The components the parsed source lists, read once when scoring
+          // first asks for them. A template Astryx ships answers from its
+          // stored list, so it is not parsed (componentsInSource).
           /** @type {string[] | undefined} */
           let derived;
           derivedNow = () => derived;
@@ -108,7 +106,6 @@ export async function gatherTemplates(cwd) {
             }
             return derived;
           };
-          weakKeywordBound = componentNameBound(source);
         } catch {
           // Best-effort: skip keyword enrichment if the source can't be read.
         }
@@ -123,7 +120,6 @@ export async function gatherTemplates(cwd) {
       get weakKeywords() {
         return derive();
       },
-      ...(weakKeywordBound ? {weakKeywordBound} : {}),
       description: t.description || '',
       // A template's own keywords name the many ideas it serves, so they score
       // as its prose does, not as a name: one of them matching one word of a
