@@ -267,6 +267,28 @@ describe('new public components and hooks need a docsite example', () => {
     ).toEqual(['component Card: no docsite page']);
   });
 
+  it('ignores another spelling of the same unread module under a new name', () => {
+    expect(
+      gapsFor(
+        {
+          'packages/core/package.json': JSON.stringify({
+            name: '@astryxdesign/core',
+            exports: {
+              '.': {source: './src/index.ts'},
+              './Extra': {source: './src/Extra/index.ts'},
+            },
+          }),
+          'packages/core/src/Extra/index.ts': [
+            "export {Tile as Tiles} from '../legacy/a';",
+            "export {Tile as Tile2} from '../Extra/../legacy/a.js';",
+          ].join('\n'),
+        },
+        {},
+        JS_BASE,
+      ),
+    ).toEqual([]);
+  });
+
   it('reads every exports entry with a source except ./internal/*', () => {
     expect(
       gapsFor(

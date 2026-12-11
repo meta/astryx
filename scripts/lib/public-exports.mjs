@@ -17,6 +17,15 @@ import path from 'node:path';
 import ts from 'typescript';
 
 const EXTENSIONS = ['.ts', '.tsx', '/index.ts', '/index.tsx'];
+/** The spellings a JavaScript module may be imported by, after its stem. */
+const JS_EXTENSIONS = [
+  '.js',
+  '.mjs',
+  '.cjs',
+  '.jsx',
+  '/index.js',
+  '/index.mjs',
+];
 
 /**
  * @typedef {object} SourceReader
@@ -58,19 +67,6 @@ const PASS_THROUGH = /^Object\.freeze$/;
  */
 function isPackageSpecifier(spec) {
   return spec != null && !spec.startsWith('.') && !spec.startsWith('/');
-}
-
-/**
- * The identity of a module the reader cannot read: another package's
- * specifier, or a relative module's path from the repository root.
- * @param {string} file the file that names the module
- * @param {string} spec
- * @returns {string}
- */
-function unreadModule(file, spec) {
-  return isPackageSpecifier(spec)
-    ? spec
-    : path.posix.join(path.posix.dirname(file), spec);
 }
 
 /**
@@ -272,6 +268,24 @@ export function readPublicExports(reader, entries) {
       }
     }
     return null;
+  }
+
+  /**
+   * The identity of a module the reader cannot read: another package's
+   * specifier, or the repository path of the file a relative specifier
+   * names, so every spelling of one module has one identity.
+   * @param {string} file the file that names the module
+   * @param {string} spec
+   * @returns {string}
+   */
+  function unreadModule(file, spec) {
+    if (isPackageSpecifier(spec)) return spec;
+    const base = path.posix.join(path.posix.dirname(file), spec);
+    const stem = base.replace(/\.(m?js|cjs|jsx)$/, '');
+    for (const candidate of [base, ...JS_EXTENSIONS.map(e => stem + e)]) {
+      if (read(candidate) != null) return candidate;
+    }
+    return base;
   }
 
   /** @param {string} file */
