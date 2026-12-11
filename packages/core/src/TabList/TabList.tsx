@@ -149,26 +149,6 @@ export interface TabListProps extends Omit<BaseProps<HTMLElement>, 'onChange'> {
    */
   hasDivider?: boolean;
   /**
-   * Bleeds the strip out to its container's content edges.
-   *
-   * Both halves are computed from the `--container-padding-*` custom
-   * properties a padded Layout container publishes. The strip's box is pulled
-   * out through the container's inline padding, so a `hasDivider` underline —
-   * or the header's own divider, when the strip is docked on it — spans the
-   * full content width. The strip then pads back in by whatever that bleed
-   * exceeds a stop's own inline padding, so the first and last label still
-   * land on the container's content inset rather than 4px short of it.
-   *
-   * Outside a padded container the properties are unset, the pad-back clamps
-   * to zero, and the strip is left exactly as it was. Block-edge docking stays
-   * with the surrounding layout because it cannot be detected through nested
-   * wrappers without pulling a mid-content strip into its siblings.
-   * @default false
-   * @deprecated Use `edge="bleed"`, which this sets. It still works, and
-   *   `edge` wins when both are set. `astryx upgrade` rewrites existing usage.
-   */
-  isFullBleed?: boolean;
-  /**
    * Where the first and last tab sit relative to the container's content
    * line. That is the line where a heading above the strip and the content
    * below it start.
@@ -436,7 +416,6 @@ export function TabList({
   size: sizeProp,
   layout = 'hug',
   hasDivider = false,
-  isFullBleed,
   edge: edgeProp,
   role,
   overflow = 'auto',
@@ -457,8 +436,7 @@ export function TabList({
   const ariaLabel = ariaLabelFromProps ?? t('@astryx.tabList.label');
   const size = useSize(sizeProp, 'md');
   const hasScroll = overflow !== 'visible';
-  const edge: TabListEdge =
-    edgeProp ?? (isFullBleed === true ? 'bleed' : 'padded');
+  const edge: TabListEdge = edgeProp ?? 'padded';
   // A fill strip centers each label in an equal share of the row. No label
   // sits on the content line, so an outset value has nothing to move.
   const isOutset = layout !== 'fill' && edge.startsWith('outset');
@@ -674,20 +652,6 @@ export function TabList({
   // markup. Dev-only, and only under the asserted role — nothing else in the
   // component reads the rendered DOM.
   const [warn] = useState(createDevWarnings);
-  // The both-props conflict depends only on props, so it is checked during
-  // render. A production build drops the check.
-  if (
-    process.env.NODE_ENV !== 'production' &&
-    edgeProp != null &&
-    isFullBleed != null
-  ) {
-    warn(
-      'TabList',
-      '`edge` and the deprecated `isFullBleed` are both set; `edge` wins. ' +
-        'Remove `isFullBleed`. `astryx upgrade` rewrites existing usage.',
-      'edge',
-    );
-  }
   useEffect(() => {
     const strip = stripRef.current;
     if (process.env.NODE_ENV === 'production' || !isTabList || !strip) {

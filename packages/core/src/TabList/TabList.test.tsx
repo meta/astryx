@@ -522,27 +522,26 @@ describe('TabList edge', () => {
     );
   });
 
-  it('treats the deprecated isFullBleed as edge="bleed" without a warning', () => {
+  it('no longer reads isFullBleed: the TabList stays padded', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const alias = renderEdge({isFullBleed: true});
-    const aliasClasses = [classes(alias.nav), classes(alias.strip)];
-    alias.unmount();
-    const bleed = renderEdge({edge: 'bleed'});
-    expect(aliasClasses).toEqual([classes(bleed.nav), classes(bleed.strip)]);
+    // The unknown prop reaches the root element, which React reports.
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const removed = renderEdge({
+      // @ts-expect-error -- TabList does not accept isFullBleed
+      isFullBleed: true,
+    });
+    const removedClasses = [classes(removed.nav), classes(removed.strip)];
+    expect(hostInset(removed.nav)).toEqual(['0px', '0px']);
+    expect(getComputedStyle(removed.nav).marginInlineStart).toBe('');
+    removed.unmount();
+    const padded = renderEdge();
+    expect(removedClasses).toEqual([
+      classes(padded.nav),
+      classes(padded.strip),
+    ]);
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
-  });
-
-  it('lets edge win over the deprecated isFullBleed and warns about the conflict', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const {nav} = renderEdge({edge: 'padded', isFullBleed: true});
-    expect(hostInset(nav)).toEqual(['0px', '0px']);
-    expect(getComputedStyle(nav).marginInlineStart).toBe('');
-    expect(warn).toHaveBeenCalledTimes(1);
-    const message = String(warn.mock.calls[0][0]);
-    expect(message).toContain('`edge` wins');
-    expect(message).toContain('astryx upgrade');
-    warn.mockRestore();
+    error.mockRestore();
   });
 
   it('outset: takes no host inset in a toolbar, which aligns its own edge items', () => {

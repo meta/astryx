@@ -431,9 +431,8 @@ const TARGETS = [
     component: 'TabList',
     story: 'core-tablist--full-bleed-geometry',
     guards:
-      'edge="bleed" strip/label geometry incl. clamp far side and the ' +
-      'isFullBleed alias, and the real LayoutHeader paddingBlockEnd -> ' +
-      'TabList edge="bleed" dock (#2622)',
+      'edge="bleed" strip/label geometry incl. clamp far side, and the ' +
+      'real LayoutHeader paddingBlockEnd -> TabList edge="bleed" dock (#2622)',
   },
   {
     component: 'TabList',
