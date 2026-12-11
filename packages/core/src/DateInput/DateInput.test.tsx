@@ -2725,7 +2725,8 @@ describe('DateInput onEntryErrorChange', () => {
     expect(within(container).getByRole('alert')).toHaveTextContent('');
   });
 
-  it('without the callback, the rejection replaces an error status as it always has', () => {
+  it('without the callback, shows a caller error message in place of the field message, and the alert announces each rejection once', async () => {
+    const announced = recordAssertiveAnnouncements();
     const {container} = render(
       <DateInput
         label="Due"
@@ -2736,23 +2737,126 @@ describe('DateInput onEntryErrorChange', () => {
     );
     const input = screen.getByRole('combobox');
     const alert = within(container).getByRole('alert');
+    const shownStatus = () =>
+      container.querySelector('.astryx-field-status')?.textContent ?? '';
+    await waitFor(() => {
+      expect(announced).toEqual(['HOST MESSAGE']);
+    });
+    expect(alert).toHaveTextContent('');
 
     fireEvent.change(input, {target: {value: '02/31/2026'}});
-    expect(screen.getByText(NONEXISTENT_MESSAGE)).toBeInTheDocument();
-    expect(screen.queryByText('HOST MESSAGE')).not.toBeInTheDocument();
-    expect(alert).toHaveTextContent('');
+    expect(shownStatus()).toBe('HOST MESSAGE');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(alert).toHaveTextContent(NONEXISTENT_MESSAGE);
 
     fireEvent.change(input, {target: {value: '01/05/2027'}});
-    expect(screen.getByText(OUT_OF_RANGE_MESSAGE)).toBeInTheDocument();
+    expect(shownStatus()).toBe('HOST MESSAGE');
+    expect(alert).toHaveTextContent(OUT_OF_RANGE_MESSAGE);
 
-    // An edit that leaves the text rejected keeps the shown rejection.
+    // An edit that leaves the text rejected keeps the rejection, so the alert
+    // keeps its text and announces nothing again.
     fireEvent.change(input, {target: {value: 'tomorrowish'}});
-    expect(screen.getByText(OUT_OF_RANGE_MESSAGE)).toBeInTheDocument();
+    expect(alert).toHaveTextContent(OUT_OF_RANGE_MESSAGE);
 
     fireEvent.blur(input);
-    expect(screen.getByText('Invalid date')).toBeInTheDocument();
-    expect(screen.queryByText('HOST MESSAGE')).not.toBeInTheDocument();
+    expect(shownStatus()).toBe('HOST MESSAGE');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(alert).toHaveTextContent('Invalid date');
+
+    // The caller's status does not change, so Field announces it only once.
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(announced).toEqual(['HOST MESSAGE']);
+
+    fireEvent.change(input, {target: {value: '02/28/2026'}});
     expect(alert).toHaveTextContent('');
+    expect(shownStatus()).toBe('HOST MESSAGE');
+  });
+
+  it('without the callback, the status announces the rejection again when a caller error message ends', async () => {
+    const announced = recordAssertiveAnnouncements();
+    const field = (status?: DateInputProps['status']) => (
+      <DateInput
+        label="Due"
+        onChange={() => {}}
+        max={'2026-12-31'}
+        status={status}
+      />
+    );
+    const {container, rerender} = render(field());
+    const input = screen.getByRole('combobox');
+    const alert = within(container).getByRole('alert');
+    fireEvent.change(input, {target: {value: '02/31/2026'}});
+    await waitFor(() => {
+      expect(announced).toEqual([NONEXISTENT_MESSAGE]);
+    });
+    rerender(field({type: 'error', message: 'HOST MESSAGE'}));
+    await waitFor(() => {
+      expect(announced).toEqual([NONEXISTENT_MESSAGE, 'HOST MESSAGE']);
+    });
+
+    rerender(field());
+    expect(container.querySelector('.astryx-field-status')).toHaveTextContent(
+      NONEXISTENT_MESSAGE,
+    );
+    expect(alert).toHaveTextContent('');
+    await waitFor(() => {
+      expect(announced).toEqual([
+        NONEXISTENT_MESSAGE,
+        'HOST MESSAGE',
+        NONEXISTENT_MESSAGE,
+      ]);
+    });
+  });
+
+  it('without the callback, leaves the alert empty when a caller error message arrives after the status announced the rejection', async () => {
+    const announced = recordAssertiveAnnouncements();
+    const field = (status?: DateInputProps['status']) => (
+      <DateInput
+        label="Due"
+        onChange={() => {}}
+        max={'2026-12-31'}
+        status={status}
+      />
+    );
+    const {container, rerender} = render(field());
+    const input = screen.getByRole('combobox');
+    const alert = within(container).getByRole('alert');
+    fireEvent.change(input, {target: {value: '02/31/2026'}});
+    await waitFor(() => {
+      expect(announced).toEqual([NONEXISTENT_MESSAGE]);
+    });
+
+    rerender(field({type: 'error', message: 'HOST MESSAGE'}));
+    expect(container.querySelector('.astryx-field-status')).toHaveTextContent(
+      'HOST MESSAGE',
+    );
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(alert).toHaveTextContent('');
+    await waitFor(() => {
+      expect(announced).toEqual([NONEXISTENT_MESSAGE, 'HOST MESSAGE']);
+    });
+
+    // No status announces a rejection that changes under the caller's message.
+    fireEvent.change(input, {target: {value: '01/05/2027'}});
+    expect(alert).toHaveTextContent(OUT_OF_RANGE_MESSAGE);
+    fireEvent.change(input, {target: {value: '02/31/2026'}});
+    expect(alert).toHaveTextContent(NONEXISTENT_MESSAGE);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(announced).toEqual([NONEXISTENT_MESSAGE, 'HOST MESSAGE']);
+  });
+
+  it('without the callback, an error status without a message never replaces the field message', () => {
+    const {container} = render(
+      <DateInput label="Due" onChange={() => {}} status={{type: 'error'}} />,
+    );
+    const input = screen.getByRole('combobox');
+    fireEvent.change(input, {target: {value: '02/31/2026'}});
+    expect(container.querySelector('.astryx-field-status')).toHaveTextContent(
+      NONEXISTENT_MESSAGE,
+    );
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    // The field's status announces itself, so the alert stays empty.
+    expect(within(container).getByRole('alert')).toHaveTextContent('');
   });
 
   describe('inside an InputGroup', () => {
@@ -2776,6 +2880,29 @@ describe('DateInput onEntryErrorChange', () => {
         target: {value: '01/05/2027'},
       });
       expect(alert).toHaveTextContent('Pick a date in 2026');
+    });
+
+    it('without the callback, announces the rejection through the field alert under a caller error message', () => {
+      const {container} = render(
+        <InputGroup label="Availability">
+          <InputGroupText>Starts</InputGroupText>
+          <DateInput
+            label="Date"
+            isLabelHidden
+            onChange={() => {}}
+            max={'2026-12-31'}
+            status={{type: 'error', message: 'Pick a date in 2026'}}
+          />
+        </InputGroup>,
+      );
+      const input = screen.getByRole('combobox');
+      const alert = within(container).getByRole('alert');
+      expect(alert).toHaveTextContent('');
+      fireEvent.change(input, {target: {value: '01/05/2027'}});
+      expect(alert).toHaveTextContent(OUT_OF_RANGE_MESSAGE);
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      // A grouped member shows no status of its own.
+      expect(screen.queryByText('Pick a date in 2026')).not.toBeInTheDocument();
     });
 
     it('announces the field message through the field alert when no app error wins', () => {
@@ -2980,7 +3107,6 @@ describe('DateInput rejected entries', () => {
   it.each([
     ['warning', {type: 'warning', message: 'Busy week'}],
     ['success', {type: 'success', message: 'Looks good'}],
-    ['error', {type: 'error', message: 'HOST MESSAGE'}],
   ] as const)(
     'shows kept unreadable text in place of a %s status',
     (_type, status) => {
@@ -2994,6 +3120,25 @@ describe('DateInput rejected entries', () => {
       expect(statusText(container)).toBe(INVALID);
     },
   );
+
+  it('keeps a caller error message shown over kept unreadable text, and the alert announces the rejection', () => {
+    const {container} = render(
+      <DateInput
+        label="Due"
+        status={{type: 'error', message: 'HOST MESSAGE'}}
+        onChange={() => {}}
+      />,
+    );
+    const input = screen.getByRole('combobox');
+    const alert = within(container).getByRole('alert');
+    fireEvent.change(input, {target: {value: 'tomorrowish'}});
+    expect(statusText(container)).toBe('HOST MESSAGE');
+    expect(alert).toHaveTextContent('');
+    fireEvent.blur(input);
+    expect(statusText(container)).toBe('HOST MESSAGE');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(alert).toHaveTextContent(INVALID);
+  });
 
   it('keeps a shown rejection through an edit that leaves the text wrong, and announces a changed message once', async () => {
     const announced = recordAssertiveAnnouncements();

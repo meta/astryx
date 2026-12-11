@@ -277,8 +277,7 @@ export function NativeDateField({
   placeholder: placeholderFromProps,
   size: sizeProp,
   status,
-  // The control takes no typed text, so it never reports a rejection. With
-  // the callback, the caller's error status words a refused date.
+  // The control takes no typed text, so it never reports a rejection.
   onEntryErrorChange,
   statusVariant = 'attached',
   labelTooltip,
@@ -367,7 +366,7 @@ export function NativeDateField({
     value,
     isLocked: isEffectivelyDisabled || isBusy,
     status,
-    hasEntryErrorCallback: onEntryErrorChange != null,
+    onEntryErrorChange,
     isStatusAnnounced: !inputGroup,
   });
   const {fieldStatus} = rejection;

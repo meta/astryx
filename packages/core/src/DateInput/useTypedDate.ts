@@ -340,8 +340,8 @@ export interface UseTypedDateFieldOptions extends UseTypedDateOptions {
   isDisabled: boolean;
   /**
    * The caller's status. A shown rejection shows its own error instead,
-   * except that a caller with `onEntryErrorChange` words the error: its error
-   * status shows in place of the field's own message.
+   * except that a caller `error` status with a message shows in place of the
+   * field's own message.
    */
   status?: InputStatus;
   /** Whether the shown status announces itself, as Field's status does. */
@@ -480,7 +480,6 @@ export function useTypedDateField({
     rejectionMessage: errorMessage,
     status,
     isStatusAnnounced,
-    callerErrorPrecedence: 'withCallback',
     onEntryErrorChange,
   });
 
@@ -699,12 +698,16 @@ export interface UseNativeDateRejectionOptions {
   isLocked: boolean;
   /**
    * The caller's status. A shown rejection shows its own error instead,
-   * except that a caller with `onEntryErrorChange` words the error: its error
-   * status with a message shows in place of the field's own message.
+   * except that a caller `error` status with a message shows in place of the
+   * field's own message.
    */
   status?: InputStatus;
-  /** Whether the caller passes `onEntryErrorChange`. */
-  hasEntryErrorCallback: boolean;
+  /**
+   * The caller's `onEntryErrorChange`. The control reports no rejection, so
+   * the hook never calls it. It only selects the message that the alert
+   * announces under a caller error message.
+   */
+  onEntryErrorChange?: (error: DateInputEntryError | null) => void;
   /** Whether the shown status announces itself, as Field's status does. */
   isStatusAnnounced: boolean;
 }
@@ -739,7 +742,7 @@ export function useNativeDateRejection({
   value,
   isLocked,
   status,
-  hasEntryErrorCallback,
+  onEntryErrorChange,
   isStatusAnnounced,
   ...options
 }: UseNativeDateRejectionOptions): NativeDateRejection {
@@ -780,43 +783,17 @@ export function useNativeDateRejection({
           isComplete: true,
         })
       : null;
-  const callerErrorMessage =
-    hasEntryErrorCallback && status?.type === 'error' && status.message
-      ? status.message
-      : null;
-
-  // A rejection that starts under the caller's error message changes no
-  // status, so the alert announces that message once. A later change of the
-  // caller's message ends the repeat, because Field announces the change.
-  const isRejected = message != null;
-  const [repeat, setRepeat] = useState<{
-    isRejected: boolean;
-    message: string | null;
-  }>({isRejected: false, message: null});
-  if (repeat.isRejected !== isRejected) {
-    setRepeat({isRejected, message: isRejected ? callerErrorMessage : null});
-  } else if (repeat.message !== null && repeat.message !== callerErrorMessage) {
-    setRepeat({isRejected, message: null});
-  }
-
-  let alertMessage = '';
-  if (message != null) {
-    if (!isStatusAnnounced) {
-      alertMessage = callerErrorMessage ?? message;
-    } else if (
-      callerErrorMessage != null &&
-      callerErrorMessage === repeat.message
-    ) {
-      alertMessage = callerErrorMessage;
-    }
-  }
+  const {fieldStatus, alertMessage} = useEntryErrorReport<DateInputEntryError>({
+    entryError: null,
+    rejectionMessage: message,
+    status,
+    isStatusAnnounced,
+    onEntryErrorChange,
+  });
 
   return {
     message,
-    fieldStatus:
-      message != null && callerErrorMessage == null
-        ? {type: 'error', message}
-        : status,
+    fieldStatus,
     alertMessage,
     isRefused: refusal !== NO_REFUSAL,
     refuse,

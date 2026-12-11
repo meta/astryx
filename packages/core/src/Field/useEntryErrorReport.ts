@@ -4,8 +4,8 @@
 
 /**
  * @file useEntryErrorReport.ts
- * @input A field's rejection of typed text and its message, the caller's
- *   status and onEntryErrorChange, and the member's status precedence
+ * @input A field's rejection of typed text and its message, and the caller's
+ *   status and onEntryErrorChange
  * @output The status the field shows, the message its alert announces, and
  *   the report of each changed rejection to the caller
  * @position Shared internal hook of the input-field family; used by
@@ -54,16 +54,13 @@ export interface UseEntryErrorReportOptions<E extends EntryError> {
   entryError: E | null;
   /** The field's message for the rejection it shows, or null when it shows none. */
   rejectionMessage: string | null;
-  /** The caller's status. */
+  /**
+   * The caller's status. An `error` status with a message shows in place of
+   * the field's message. A `warning` or `success` status never replaces it.
+   */
   status: InputStatus | undefined;
   /** Whether the shown status announces itself, as Field's status does. */
   isStatusAnnounced: boolean;
-  /**
-   * When a caller `error` status with a message shows in place of the field's
-   * message: `'always'`, or only `'withCallback'`, when the caller receives
-   * the rejections. A `warning` or `success` status never replaces it.
-   */
-  callerErrorPrecedence: 'always' | 'withCallback';
   onEntryErrorChange: ((error: E | null) => void) | undefined;
 }
 
@@ -89,7 +86,6 @@ export function useEntryErrorReport<E extends EntryError>(
     rejectionMessage,
     status,
     isStatusAnnounced,
-    callerErrorPrecedence,
     onEntryErrorChange,
   } = options;
   // The rejection that the caller last received. Handlers report a rejection
@@ -105,15 +101,12 @@ export function useEntryErrorReport<E extends EntryError>(
   const isCallerBehind =
     hasEntryErrorCallback && !isSameEntryError(entryError, heardEntryError);
   const callerErrorMessage =
-    (callerErrorPrecedence === 'always' || hasEntryErrorCallback) &&
-    status?.type === 'error' &&
-    status.message
-      ? status.message
-      : null;
-  const fieldStatus: InputStatus | undefined =
-    rejectionMessage == null || isCallerBehind || callerErrorMessage != null
-      ? status
-      : {type: 'error', message: rejectionMessage};
+    status?.type === 'error' && status.message ? status.message : null;
+  const isOwnMessageShown =
+    rejectionMessage != null && !isCallerBehind && callerErrorMessage == null;
+  const fieldStatus: InputStatus | undefined = isOwnMessageShown
+    ? {type: 'error', message: rejectionMessage}
+    : status;
 
   // Field announces its status when the status appears or changes. A
   // rejection that starts under the caller's error message changes no status,
@@ -147,6 +140,23 @@ export function useEntryErrorReport<E extends EntryError>(
     }
   }
 
+  // The rejection message that the field's status announced. A caller error
+  // message that replaces that status does not make the alert announce the
+  // same message again. A rejection that changes under the caller's message
+  // ends the record, because no status announces the new message.
+  const [statusAnnouncedRejection, setStatusAnnouncedRejection] = useState<
+    string | null
+  >(null);
+  let nextStatusAnnouncedRejection: string | null = null;
+  if (isOwnMessageShown && isStatusAnnounced) {
+    nextStatusAnnouncedRejection = rejectionMessage;
+  } else if (rejectionMessage === statusAnnouncedRejection) {
+    nextStatusAnnouncedRejection = statusAnnouncedRejection;
+  }
+  if (nextStatusAnnouncedRejection !== statusAnnouncedRejection) {
+    setStatusAnnouncedRejection(nextStatusAnnouncedRejection);
+  }
+
   // Inside an InputGroup no Field shows a status, so the alert carries the
   // message.
   let alertMessage = '';
@@ -159,7 +169,7 @@ export function useEntryErrorReport<E extends EntryError>(
         statusRecord.message === callerErrorMessage;
       alertMessage =
         !isStatusAnnounced || isStatusRepeated ? callerErrorMessage : '';
-    } else {
+    } else if (rejectionMessage !== statusAnnouncedRejection) {
       alertMessage = rejectionMessage;
     }
   }

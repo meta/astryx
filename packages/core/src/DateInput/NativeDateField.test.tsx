@@ -982,6 +982,129 @@ describe('DateInput native rejected entries', () => {
     expect(alert).toHaveTextContent('');
   });
 
+  it('with onEntryErrorChange, leaves the alert empty when the caller error message changes as a refused date shows', () => {
+    stubPointer(true);
+    function ChangingStatusField() {
+      const [message, setMessage] = useState('Required');
+      return (
+        <DateInput
+          label="Date"
+          min="2026-03-10"
+          max="2026-03-20"
+          value="2026-03-15"
+          status={{type: 'error', message}}
+          onEntryErrorChange={() => {}}
+          onBlur={() => setMessage('Pick a date in March')}
+          onChange={() => {}}
+        />
+      );
+    }
+    const {container} = render(<ChangingStatusField />);
+    const input = getInput();
+    fireEvent.focus(input);
+    fireEvent.change(input, {target: {value: '2026-03-25'}});
+    fireEvent.blur(input);
+
+    expect(statusText(container)).toBe('Pick a date in March');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    // Field announces the changed status, so the alert does not repeat it.
+    expect(within(container).getByRole('alert')).toHaveTextContent('');
+  });
+
+  it('without onEntryErrorChange, shows a caller error message in place of a refused date, and the alert announces the refused date once', async () => {
+    stubPointer(true);
+    const announced = recordAssertive();
+    const {container} = render(
+      <DateInput
+        label="Date"
+        min="2026-03-10"
+        max="2026-03-20"
+        value="2026-03-15"
+        status={{type: 'error', message: 'HOST MESSAGE'}}
+        onChange={() => {}}
+      />,
+    );
+    await waitFor(() => {
+      expect(announced).toEqual(['HOST MESSAGE']);
+    });
+    const input = getInput();
+    const alert = within(container).getByRole('alert');
+    fireEvent.focus(input);
+    fireEvent.change(input, {target: {value: '2026-03-25'}});
+    expect(alert).toHaveTextContent('');
+    fireEvent.blur(input);
+
+    expect(statusText(container)).toBe('HOST MESSAGE');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(alert).toHaveTextContent(RANGE_MESSAGE);
+
+    // Picking the same refused date again keeps the alert text, so nothing
+    // announces again, and Field announces the unchanged status only once.
+    fireEvent.focus(input);
+    fireEvent.change(input, {target: {value: '2026-03-25'}});
+    fireEvent.blur(input);
+    expect(alert).toHaveTextContent(RANGE_MESSAGE);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(announced).toEqual(['HOST MESSAGE']);
+
+    fireEvent.change(input, {target: {value: '2026-03-18'}});
+    expect(alert).toHaveTextContent('');
+    expect(statusText(container)).toBe('HOST MESSAGE');
+  });
+
+  it('without onEntryErrorChange, leaves the alert empty when a caller error message arrives after the status announced the refused date', async () => {
+    stubPointer(true);
+    const announced = recordAssertive();
+    const field = (status?: DateInputProps['status']) => (
+      <DateInput
+        label="Date"
+        min="2026-03-10"
+        max="2026-03-20"
+        value="2026-03-15"
+        status={status}
+        onChange={() => {}}
+      />
+    );
+    const {container, rerender} = render(field());
+    const input = getInput();
+    fireEvent.focus(input);
+    fireEvent.change(input, {target: {value: '2026-03-25'}});
+    fireEvent.blur(input);
+    await waitFor(() => {
+      expect(announced).toEqual([RANGE_MESSAGE]);
+    });
+
+    rerender(field({type: 'error', message: 'HOST MESSAGE'}));
+    expect(statusText(container)).toBe('HOST MESSAGE');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(within(container).getByRole('alert')).toHaveTextContent('');
+    await waitFor(() => {
+      expect(announced).toEqual([RANGE_MESSAGE, 'HOST MESSAGE']);
+    });
+  });
+
+  it('without onEntryErrorChange, an error status without a message never replaces a refused date', () => {
+    stubPointer(true);
+    const {container} = render(
+      <DateInput
+        label="Date"
+        min="2026-03-10"
+        max="2026-03-20"
+        value="2026-03-15"
+        status={{type: 'error'}}
+        onChange={() => {}}
+      />,
+    );
+    const input = getInput();
+    fireEvent.focus(input);
+    fireEvent.change(input, {target: {value: '2026-03-25'}});
+    fireEvent.blur(input);
+    expect(statusText(container)).toBe(RANGE_MESSAGE);
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    // The field's status announces itself, so the alert stays empty.
+    expect(within(container).getByRole('alert')).toHaveTextContent('');
+  });
+
   it.each([
     ['a date the field accepts', '2026-03-18'],
     ['an emptied control', ''],
@@ -1176,4 +1299,36 @@ describe('DateInput native rejected entries', () => {
     expect(alert).toHaveTextContent('Enter an available date');
     expect(getInput()).toHaveAttribute('aria-invalid', 'true');
   });
+
+  it.each([
+    ['without onEntryErrorChange, the refused date', false],
+    ['with onEntryErrorChange, the caller error message', true],
+  ] as const)(
+    'inside an InputGroup under a caller error message, %s is announced through the field alert',
+    (_case, hasCallback) => {
+      stubPointer(true);
+      const {container} = render(
+        <InputGroup label="Availability">
+          <InputGroupText>Starts</InputGroupText>
+          <DateInput
+            label="Date"
+            isLabelHidden
+            dateConstraints={[date => date.getDay() !== 0]}
+            value="2026-03-23"
+            status={{type: 'error', message: 'Pick a weekday'}}
+            onEntryErrorChange={hasCallback ? () => {} : undefined}
+            onChange={() => {}}
+          />
+        </InputGroup>,
+      );
+      const alert = within(container).getByRole('alert');
+      fireEvent.change(getInput(), {target: {value: '2026-03-22'}});
+      expect(alert).toHaveTextContent('');
+      fireEvent.blur(getInput());
+      expect(alert).toHaveTextContent(
+        hasCallback ? 'Pick a weekday' : 'Enter an available date',
+      );
+      expect(getInput()).toHaveAttribute('aria-invalid', 'true');
+    },
+  );
 });
