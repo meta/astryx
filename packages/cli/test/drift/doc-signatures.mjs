@@ -216,6 +216,9 @@ function compareSignature(d, sig, decl, checker, inPackage) {
     const pd = p.valueDeclaration;
     if (pd && ts.isParameter(pd) && checker.isOptionalParameter(pd))
       return true;
+    // A JSDoc `@overload` declares its parameters with `@param` tags, where
+    // `[name]` marks an optional one.
+    if (pd && ts.isJSDocParameterTag(pd) && pd.isBracketed) return true;
     return Boolean(
       (pd && (pd.questionToken || pd.initializer || pd.dotDotDotToken)) ||
       p.flags & ts.SymbolFlags.Optional,
