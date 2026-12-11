@@ -133,6 +133,13 @@ const styles = stylex.create({
   pane: {
     flexGrow: 1,
   },
+  // In a pane the log scrolls to its newest comment, so the load failure
+  // stays at the top of the scroll area, where the viewer can see it.
+  paneLoadError: {
+    position: 'sticky',
+    insetBlockStart: 0,
+    zIndex: 1,
+  },
   timeline: {
     position: 'relative',
     zIndex: 0,
@@ -401,6 +408,7 @@ function CommentListView({
             title={t('@astryx.comments.loadFailed')}
             description={loadError}
             container="section"
+            xstyle={!isEmbedded && styles.paneLoadError}
             endContent={
               onRetryLoad != null ? (
                 <Button
