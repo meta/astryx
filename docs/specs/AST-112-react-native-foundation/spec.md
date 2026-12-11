@@ -290,16 +290,17 @@ shared icon names under FR17.
     router's equivalent (`./navigation`) or a thin shim, and it imports no
     third-party navigation library.
   - A name or entry that the package renames or drops stays in the package for
-    one minor as a deprecated alias, and 0.8.0 removes it (DEC-22). Removal
-    versions count on core's version line, on which the package publishes
-    (FR14), so its declaration's `@deprecated` tag says `Removed in 0.8.0.` By
-    kind, the deprecation set holds renamed names, such as `Header`, now
-    `AppHeader`; components whose role another component now covers, such as the
-    floating chrome components, whose looks `AppHeader`'s floating variant and
-    `TabBar` now draw; components that leave the package; root providers that
-    render only their children; props, options, and fields the package no longer
-    reads; and names and entries that moved to another entry,
-    `./navigation-legacy` and `./platform` among them.
+    one minor as a deprecated alias, and the next minor removes it (DEC-22).
+    Removal versions count on core's version line, on which the package
+    publishes (FR14). For the set this bullet lists, that minor is 0.8.0, and
+    each declaration's `@deprecated` tag says `Removed in 0.8.0.` By kind, the
+    set holds renamed names, such as `Header`, now `AppHeader`; components whose
+    role another component now covers, such as the floating chrome components,
+    whose looks `AppHeader`'s floating variant and `TabBar` now draw; components
+    that leave the package; root providers that render only their children;
+    props, options, and fields the package no longer reads; and names and
+    entries that moved to another entry, `./navigation-legacy` and `./platform`
+    among them.
   - Each release's changelog lists every renamed or removed name or entry
     (FR14).
 
@@ -677,9 +678,9 @@ supported (FR14).
 
 A name or entry that the package renames or drops is deprecated, not removed.
 It stays for one minor as an alias, so an app moves to each replacement within
-that minor while its editor flags every use, and 0.8.0 removes the whole set
-at once. Removal versions count on core's version line, on which the package
-publishes (DEC-21). `Header` becomes `AppHeader`, with `Header` its deprecated
+that minor while its editor flags every use, and the next minor removes the
+whole set at once. Removal versions count on core's version line, on which the
+package publishes (DEC-21), so 0.8.0 removes the set FR5 lists. `Header` becomes `AppHeader`, with `Header` its deprecated
 alias, and the floating chrome components become deprecated aliases while
 `AppHeader` and `TabBar` draw their looks (FR5).
 
