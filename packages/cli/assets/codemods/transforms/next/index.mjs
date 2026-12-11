@@ -18,6 +18,14 @@ export default [
   {
     name: 'migrate-native-picker-to-presentation',
     transform: migrateNativePickerToPresentation,
-    meta: migrateNativePickerToPresentationMeta,
+    meta: {
+      ...migrateNativePickerToPresentationMeta,
+      description:
+        'Renames `nativePicker` to `presentation` on DateInput, DateTimeInput, ' +
+        'and TimeInput, mapping touch→adaptive-native, always→native, and ' +
+        'never→adaptive-bottom-sheet (text-input for TimeInput). This release ' +
+        'removes `nativePicker`, so TypeScript reports each dynamic value the ' +
+        'rewrite leaves as written.',
+    },
   },
 ];

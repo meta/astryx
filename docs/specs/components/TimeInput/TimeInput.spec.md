@@ -82,7 +82,7 @@ under `family:input-fields`. Consumer usage lives in `TimeInput.doc.mjs`.
   `undefined`, and the field shows an optimistic value only while a
   `changeAction` is pending
 - Migration decision: TimeInput takes no `nativePicker`
-  (`spec:AST-043/DEC-4`); `spec:AST-043` FR3 maps it to `presentation` in
+  (`spec:AST-043/FR4`); `spec:AST-043` FR3 maps it to `presentation` in
   `astryx upgrade`
 
 Consumer migration instructions belong in consumer docs and release notes.

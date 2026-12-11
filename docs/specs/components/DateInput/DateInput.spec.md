@@ -116,10 +116,9 @@ browser/OS date picker selected by the public presentation contract.
   behavior fix that ships in a patch (`spec:AST-017` FR53, `spec:AST-118`).
 - Controlled/uncontrolled behavior: unchanged; DateInput remains controlled by
   `value`, with `undefined` representing no selected date
-- Migration decision: `spec:AST-043/DEC-1`, `spec:AST-043/DEC-2`, and
-  `spec:AST-043/DEC-4` own the `presentation` vocabulary, its default, and the
-  removal of `nativePicker`, whose `astryx upgrade` mapping is
-  `spec:AST-043/FR3`
+- Migration decision: `spec:AST-043/DEC-1` and `spec:AST-043/DEC-2` own the
+  `presentation` vocabulary and its default; `spec:AST-043/FR4` removes
+  `nativePicker`, and `spec:AST-043/FR3` maps it in `astryx upgrade`
 
 Consumer migration instructions belong in consumer docs and release notes.
 

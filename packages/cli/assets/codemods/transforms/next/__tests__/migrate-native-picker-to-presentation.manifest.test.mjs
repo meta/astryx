@@ -12,5 +12,6 @@ describe('next manifest: migrate-native-picker-to-presentation', () => {
     );
     expect(entry?.transform).toBe(migrateNativePickerToPresentation);
     expect(entry?.meta.mentions).toEqual(['nativePicker']);
+    expect(entry?.meta.description).not.toContain('still works');
   });
 });
