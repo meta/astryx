@@ -5,11 +5,13 @@
  * @input BottomSheetPanel on a touch device, and a window resize (782 to
  *   806 px) that arrives while a release or a cancelled drag settles
  * @output Tests that the settle lands on its detent as the new window
- *   resolves it, with no later jump
+ *   resolves it, with no later jump, and that a drag's transition suppression
+ *   holds over the caller's transition timing and gives it back at rest
  * @position Testing; validates the resize re-anchor in useSheetGestures.ts
  */
 
 import {act, fireEvent, render} from '@testing-library/react';
+import type {CSSProperties} from 'react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {BottomSheetPanel, type BottomSheetPanelState} from './BottomSheetPanel';
 
@@ -155,9 +157,11 @@ function fireTimedPointer(
 
 function Panel({
   state,
+  style = panelTransitionStyle,
   onMotionComplete,
 }: {
   state: BottomSheetPanelState;
+  style?: CSSProperties;
   onMotionComplete?: (motion: string) => void;
 }) {
   return (
@@ -166,7 +170,7 @@ function Panel({
       state={state}
       height="tall"
       snapPoints={SNAP_POINTS}
-      style={panelTransitionStyle}
+      style={style}
       onDismiss={() => {}}
       onScrimOpacity={() => {}}
       onMotionComplete={onMotionComplete}>
@@ -213,7 +217,7 @@ function snapshot(sheet: HTMLElement) {
   return {
     height: sheet.style.height,
     transform: sheet.style.transform,
-    transition: sheet.style.transition,
+    transitionProperty: sheet.style.transitionProperty,
     reserve: sheet.style.getPropertyValue('--_sheet-reserve'),
     // What shows above the screen's edge: the pinned box less the reserve.
     visible: sheet.style.height
@@ -362,5 +366,52 @@ describe('BottomSheet: a window resize while the sheet settles', () => {
 
     expect(layoutHeight(sheet)).toBeCloseTo(halfDetentLayoutHeightFor(806), 1);
     expect(snapshot(sheet).visible).toBeCloseTo(0.5 * 806, 1);
+  });
+});
+
+describe("BottomSheet: a caller's transition timing", () => {
+  it("holds the drag's suppression over the caller's transition timing, and gives that timing back at rest", () => {
+    const observers = mockResizeObservers();
+    render(<Panel state={{kind: 'open', entering: false}} />);
+    const sheet = getSheet();
+    measureBox(sheet);
+    layOut(observers, sheet, borderBoxFor(782));
+
+    const handle = getHandle();
+    fireTimedPointer(handle, 'pointerdown', {time: 0, y: 0});
+    fireTimedPointer(handle, 'pointermove', {time: 1000, y: 250});
+    // Under the finger, the sheet moves with no transition.
+    expect(sheet.style.transitionProperty).toBe('none');
+
+    fireTimedPointer(handle, 'pointerup', {time: 2000, y: 250});
+    landSettle(sheet);
+    // At rest, the caller's timing is the sheet's again.
+    expect(sheet.style.transitionProperty).toBe('transform, opacity');
+    expect(sheet.style.transitionDuration).toBe('410ms');
+    expect(sheet.style.transitionDelay).toBe('0ms');
+  });
+
+  it("holds the drag's suppression over the caller's transition shorthand, and gives the shorthand back at rest", () => {
+    const observers = mockResizeObservers();
+    render(
+      <Panel
+        state={{kind: 'open', entering: false}}
+        style={{transition: 'transform 300ms ease'}}
+      />,
+    );
+    const sheet = getSheet();
+    measureBox(sheet);
+    layOut(observers, sheet, borderBoxFor(782));
+
+    const handle = getHandle();
+    fireTimedPointer(handle, 'pointerdown', {time: 0, y: 0});
+    fireTimedPointer(handle, 'pointermove', {time: 1000, y: 250});
+    // Under the finger, the sheet moves with no transition.
+    expect(sheet.style.transition).toBe('none');
+
+    fireTimedPointer(handle, 'pointerup', {time: 2000, y: 250});
+    landSettle(sheet);
+    // At rest, the caller's shorthand is the sheet's again.
+    expect(sheet.style.transition).toBe('transform 300ms ease');
   });
 });
