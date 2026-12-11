@@ -197,7 +197,7 @@ replace component-owned semantic or interaction props.
   stop, so the tree stays one Tab stop (AR1); this covers controls in open shadow roots. A control that the tree cannot reach keeps its own Tab stop: one inside a closed shadow root, and one inside a shadow root that is attached, or in a custom element that is defined, after the row's content last changed, until that content changes again. Content in a row's label or description is not Start or End content. F2 on a focused row moves focus
   to the row's first such control that can take focus, in DOM order. While focus is on one, Tab
   and Shift+Tab move to the row's next and previous such control; Tab on the
-  last one moves to the next Tab stop after the row, as Tab on the row does, and Shift+Tab on the first
+  last one moves to the next Tab stop after that control, and Shift+Tab on the first
   one, Escape, and F2 move focus back to the row, which then holds the Tab
   stop. While focus is on a row control, every other key belongs to that
   control: the tree's arrows, Home, End, typeahead, and Enter and Space do not act on the
