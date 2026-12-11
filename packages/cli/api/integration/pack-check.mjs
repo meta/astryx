@@ -28,6 +28,10 @@ import {assertWithin} from '../../foundation/fs/path-safety.mjs';
 import {npmCommand} from '../../foundation/release/cache.mjs';
 import {runNpmPackJson} from '../../foundation/integrations/pack-state.mjs';
 import {commandTokensIn} from '../../foundation/doc-compiler/doc-syntax.mjs';
+import {
+  swatchTagsIn,
+  swatchTexts,
+} from '../../foundation/doc-compiler/swatch.mjs';
 import {resolvePackageDir} from '../../foundation/integrations/integrations.mjs';
 import {
   literalThemeName,
@@ -41,6 +45,7 @@ import {
   replacesCliProblem,
   sectionIdsCliProblem,
   docTokensCliProblem,
+  swatchTagsCliProblem,
   sectionPositionCliProblem,
   themesCliProblem,
 } from '../../foundation/integrations/cli-requirement.mjs';
@@ -347,6 +352,25 @@ function writesDocTokens(files) {
       return false;
     }
   });
+}
+
+/**
+ * Whether any of these doc files writes a swatch tag where one renders: a
+ * section's prose, list items, or table cells. A tag in a title, a
+ * description, a heading, or code is literal text, and an escaped
+ * `{@@swatch …}` is not one.
+ * @param {unknown[]} files
+ * @returns {Promise<boolean>}
+ */
+async function writesSwatchTags(files) {
+  for (const file of files) {
+    if (typeof file !== 'string') continue;
+    const doc = await loadTopicModule(file).catch(() => null);
+    if (swatchTexts(doc).some(({text}) => swatchTagsIn(text).length > 0)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -1490,6 +1514,18 @@ export async function integrationPackCheck(options = {}) {
       const tokenProblem = docTokensCliProblem(pkg);
       if (tokenProblem != null) {
         issues.push(warning('doc_tokens_need_cli', tokenProblem));
+      }
+    }
+    // A swatch tag needs a newer CLI than the other doc tokens, under the
+    // same code. It warns and never fails (INV35).
+    const docFiles = [
+      ...records.map(record => record.path),
+      ...guides.map(guide => /** @type {any} */ (guide.ref).topicFile),
+    ];
+    if (problem == null && (await writesSwatchTags(docFiles))) {
+      const swatchProblem = swatchTagsCliProblem(pkg);
+      if (swatchProblem != null) {
+        issues.push(warning('doc_tokens_need_cli', swatchProblem));
       }
     }
   }

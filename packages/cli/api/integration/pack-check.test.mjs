@@ -19,6 +19,7 @@ import {
 } from './add-contribution.mjs';
 import {formatCliCommand} from '../../foundation/env/package-manager.mjs';
 import {REPO_ROOT} from '../../test-utils/repo-root.mjs';
+import {SWATCH_TAGS_CLI} from '../../foundation/integrations/cli-requirement.mjs';
 
 let tmpDir;
 
@@ -2007,6 +2008,66 @@ describe('integrationPackCheck', () => {
     expect(await found()).toHaveLength(1);
     pkg.peerDependencies = {'@astryxdesign/cli': '>=0.7.4'};
     fs.writeFileSync(pkgFile, `${JSON.stringify(pkg, null, 2)}\n`);
+    expect(await found()).toEqual([]);
+  }, 120_000);
+
+  it('warns when a package whose docs write a swatch tag where it renders has a CLI range that prints it raw', async () => {
+    writePackage({
+      manifest: "export default {docs: './docs'};\n",
+      themes: false,
+    });
+    fs.mkdirSync(path.join(tmpDir, 'docs'), {recursive: true});
+    const tag = '{@swatch --color-text-primary light}';
+    const write = (/** @type {string} */ name, /** @type {object} */ doc) =>
+      fs.writeFileSync(
+        path.join(tmpDir, 'docs', `${name}.doc.mjs`),
+        `export default ${JSON.stringify({type: 'generic', name, title: 'Notes', description: 'Notes.', ...doc})};\n`,
+      );
+    const pkgFile = path.join(tmpDir, 'package.json');
+    const peer = (/** @type {string} */ range) => {
+      const pkg = JSON.parse(fs.readFileSync(pkgFile, 'utf-8'));
+      pkg.peerDependencies = {'@astryxdesign/cli': range};
+      fs.writeFileSync(pkgFile, `${JSON.stringify(pkg, null, 2)}\n`);
+    };
+    const found = async () =>
+      (await integrationPackCheck({cwd: tmpDir})).data.issues
+        .filter(
+          (/** @type {{code: string}} */ issue) =>
+            issue.code === 'doc_tokens_need_cli',
+        )
+        .map((/** @type {any} */ issue) => issue.message);
+    peer('>=0.7.4');
+    // A tag where it is literal text, or escaped, renders on every CLI.
+    write('literal', {
+      title: `Colors ${tag}`,
+      description: `Colors ${tag}.`,
+      sections: [
+        {
+          title: 'Colors',
+          content: [
+            {type: 'heading', level: 3, text: `Heading ${tag}`},
+            {
+              type: 'prose',
+              text: `Write \`${tag}\` or {@@swatch --color-border light}.`,
+            },
+            {type: 'code', lang: 'tsx', code: `const tag = '${tag}';`},
+          ],
+        },
+      ],
+    });
+    expect(await found()).toEqual([]);
+    write('rendered', {
+      sections: [
+        {
+          title: 'Colors',
+          content: [{type: 'table', headers: ['Light'], rows: [[tag]]}],
+        },
+      ],
+    });
+    expect(await found()).toEqual([
+      expect.stringContaining('writes swatch tags'),
+    ]);
+    peer(`>=${SWATCH_TAGS_CLI}`);
     expect(await found()).toEqual([]);
   }, 120_000);
 

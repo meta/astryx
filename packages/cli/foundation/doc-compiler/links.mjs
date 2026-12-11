@@ -156,14 +156,17 @@ export function unlinkText(text) {
  * did before docs wrote tokens.
  * @param {unknown} text
  * @param {string | null} [lang] the code block's language for a block's body
+ * @param {{keepSwatchEscapes?: boolean}} [extra] leave escaped swatch tags
+ *   for the read that renders swatch tags (swatch.mjs)
  * @returns {any}
  */
-export function renderTokens(text, lang = null) {
+export function renderTokens(text, lang = null, extra = {}) {
   if (typeof text !== 'string' || !text.includes('{@')) return text;
   const dir = docProjectDir();
   return renderCommandTokens(
     text,
     {
+      ...extra,
       stem: 'astryx',
       pm: docPackageManager(process.cwd()),
       ...(dir == null
@@ -188,11 +191,12 @@ export function renderTokens(text, lang = null) {
  * never meant as a link reads the way it did, and doctor names the problem.
  * @param {unknown} text
  * @param {(target: string) => Promise<DocLink | null>} find
+ * @param {{keepSwatchEscapes?: boolean}} [extra]
  * @returns {Promise<any>}
  */
-async function resolveInline(text, find) {
+async function resolveInline(text, find, extra = {}) {
   if (typeof text !== 'string') return text;
-  if (!text.includes('{@link')) return renderTokens(text);
+  if (!text.includes('{@link')) return renderTokens(text, null, extra);
   let out = '';
   for (const part of text.split(CODE_SPAN)) {
     if (part.startsWith('`')) {
@@ -209,7 +213,7 @@ async function resolveInline(text, find) {
     }
     out += part.slice(last);
   }
-  return renderTokens(out);
+  return renderTokens(out, null, extra);
 }
 
 /**
@@ -336,6 +340,12 @@ export async function linkFields(doc, resolve) {
 }
 
 /**
+ * Text a swatch tag can sit in keeps its escaped tags, so the read that
+ * renders swatch tags (lenses.mjs) can tell them from tags.
+ */
+const SWATCH_TEXT = {keepSwatchEscapes: true};
+
+/**
  * Resolve every link in a list of content blocks, in order.
  * @param {any[]} blocks
  * @param {LinkResolver} resolve
@@ -361,10 +371,22 @@ export async function linkBlocks(blocks, resolve, at = {}, include) {
     return found;
   };
   /**
+   * Text a swatch tag can sit in: its links resolve, and each problem tag
+   * is a problem the checks report, as a link that names no doc is.
    * @param {unknown} text
    * @returns {Promise<any>}
    */
-  const linkText = text => resolveInline(text, find);
+  const linkText = async text => {
+    // The swatch module and its color table load only for a text that
+    // writes a tag: commands that read no doc stay small.
+    if (typeof text === 'string' && text.includes('{@swatch')) {
+      const {swatchProblemsIn} = await import('./swatch.mjs');
+      for (const {written, problem} of swatchProblemsIn(text)) {
+        problems.push({target: written, message: problem, ...where});
+      }
+    }
+    return resolveInline(text, find, SWATCH_TEXT);
+  };
   /**
    * @param {unknown[]} values
    * @returns {Promise<any[]>}
@@ -379,8 +401,11 @@ export async function linkBlocks(blocks, resolve, at = {}, include) {
   for (const block of blocks ?? []) {
     switch (block?.type) {
       case 'prose':
-      case 'heading':
         content.push({...block, text: await linkText(block.text)});
+        break;
+      case 'heading':
+        // A heading is literal text for a swatch tag (swatch.mjs).
+        content.push({...block, text: await resolveInline(block.text, find)});
         break;
       case 'list': {
         // An item that carries an image links its text; its alt is plain text.
@@ -449,7 +474,7 @@ export async function linkBlocks(blocks, resolve, at = {}, include) {
           /** @type {any} */
           const linked = {...step};
           if (step.description != null) {
-            linked.description = await linkText(step.description);
+            linked.description = await resolveInline(step.description, find);
           }
           if (Array.isArray(step.references)) {
             const links = [];

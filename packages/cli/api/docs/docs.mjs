@@ -111,6 +111,7 @@ function depthRead(options) {
     detail: /** @type {'brief' | 'compact' | 'full'} */ (detail ?? 'brief'),
     lang: options.lang || (options.dense ? 'dense' : options.zh ? 'zh' : null),
     images: options.images === true,
+    swatches: options.swatches === true,
   };
 }
 
@@ -165,6 +166,9 @@ function depthRead(options) {
  *   below the named one a depth read returns (brief by default)
  * @param {boolean} [options.images] keep each image in a section, with site
  *   paths, instead of reading it as its text
+ * @param {boolean} [options.swatches] keep each swatch tag in a section's
+ *   text as written, for a surface that draws it, instead of reading it as
+ *   the token's value
  * @param {string} [options.cwd]
  * @returns {Promise<
  *   import('./docs.type.mjs').DocsResponse |

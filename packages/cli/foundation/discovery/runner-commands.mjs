@@ -30,6 +30,7 @@ import {
   unclosedTokensIn,
   unknownTokensIn,
 } from '../doc-compiler/doc-syntax.mjs';
+import {swatchProblemsIn, swatchTexts} from '../doc-compiler/swatch.mjs';
 
 /**
  * @param {string} file
@@ -403,7 +404,7 @@ export function docCommandsIn(text, lang) {
       at: source.indexOf(token),
       written: token,
       code: 'doc_token',
-      fix: 'Doc tokens are `{@link}`, `{@command}`, `{@pm}` and `{@pm-only}`; write `{@@…}` to show a token as written',
+      fix: 'Doc tokens are `{@link}`, `{@command}`, `{@pm}`, `{@pm-only}` and `{@swatch}`; write `{@@…}` to show a token as written',
     });
   }
   return found.sort((a, b) => a.at - b.at);
@@ -485,6 +486,23 @@ export async function findDocCommands(discovered) {
           line,
           command: written,
           message: `"${name}"${where} writes \`${written}\`${line == null ? '' : ` (line ${line})`}. ${fix}`,
+        });
+      }
+    }
+    // A problem swatch tag prints as written, so it is a doc token note too.
+    for (const {text, section} of swatchTexts(doc)) {
+      for (const {written, problem} of swatchProblemsIn(text)) {
+        const at = lines.findIndex(line => line.includes(written));
+        const line = at >= 0 ? at + 1 : null;
+        const where = section ? ` (section "${section}")` : '';
+        found.push({
+          code: 'doc_token',
+          topic: name,
+          section,
+          file,
+          line,
+          command: written,
+          message: `"${name}"${where} writes \`${written}\`${line == null ? '' : ` (line ${line})`}. ${problem}`,
         });
       }
     }

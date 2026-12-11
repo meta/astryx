@@ -43,6 +43,7 @@ import {
  * @property {'brief' | 'compact' | 'full'} detail
  * @property {string | null} lang
  * @property {boolean} [images] keep the guides' images, with site paths
+ * @property {boolean} [swatches] keep the guides' swatch tags as written
  */
 
 /**
@@ -159,7 +160,8 @@ async function childBelow(catalog, tree, child, level, read) {
  * @param {DocsCatalog} catalog
  * @param {DocsTree} tree
  * @param {TreeNode} child
- * @param {DepthRead} read its language, and whether it keeps images
+ * @param {DepthRead} read its language, and whether it keeps images and
+ *   swatch tags
  * @returns {Promise<{content?: any[], sections?: any[]}>}
  */
 async function childText(catalog, tree, child, read) {
@@ -173,6 +175,7 @@ async function childText(catalog, tree, child, read) {
     return {
       sections: detailView(await compileTopic(catalog, entry, read.lang), {
         images: read.images === true,
+        swatches: read.swatches === true,
       }).sections,
     };
   }

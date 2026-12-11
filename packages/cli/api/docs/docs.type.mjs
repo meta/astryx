@@ -323,6 +323,10 @@
  * @property {'brief' | 'compact' | 'full'} [detail] how much of each doc below
  *   the named one a depth read returns: brief (the default) is its identity,
  *   compact and full add its text
+ * @property {boolean} [swatches] keep each swatch tag (`{@swatch <token>
+ *   <mode>}`) in a section's text as written, for a surface that draws it,
+ *   instead of reading it as the token's value; the response types do not
+ *   change
  * @property {string} [cwd] project directory whose configured integrations
  *   contribute topics; defaults to process.cwd()
  */
