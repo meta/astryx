@@ -153,7 +153,7 @@ export const docs = {
       {
         name: 'Keyboard',
         category: 'Keyboard',
-        description: 'The tree is one Tab stop, on the selected row or else the first enabled row. Up and Down move between visible rows, and Home and End jump to the first and last. Right expands a row or moves into its first child; Left collapses a row or moves to its parent. Right and Left swap in right-to-left layouts. Typing jumps to the next row whose label starts with the typed text. Enter or Space clicks the first link or button in the row, in this order: a control in startContent, the row\'s own link or onClick, then a control in endContent. A row with none of these toggles.',
+        description: 'The tree is one Tab stop, on the selected row or else the first enabled row. Up and Down move between visible enabled rows (disabled rows are skipped), and Home and End jump to the first and last enabled row. Right expands a row or moves into its first child; Left collapses a row or moves to its parent. Right and Left swap in right-to-left layouts. Typing jumps to the next enabled row whose label starts with the typed text. Enter or Space clicks the first link or button in the row, in this order: a control in startContent, the row\'s own link or onClick, then a control in endContent. A row with none of these toggles.',
       },
     ],
     bestPractices: [
@@ -251,7 +251,7 @@ export const docsZh = {
       {
         name: '键盘',
         category: 'Keyboard',
-        description: '树只占一个 Tab 停靠点，位于选中的行，否则位于第一个可用行。上下方向键在可见行之间移动，Home 和 End 跳到第一行和最后一行。右方向键展开一行或移入其第一个子项；左方向键收起一行或移到其父项。在从右到左布局中左右方向键互换。输入字符会跳到下一个以所输入文本开头的行。Enter 或 Space 点击该行中的第一个链接或按钮，顺序为：startContent 中的控件、该行自己的链接或 onClick、endContent 中的控件。都没有时切换该行的展开状态。',
+        description: '树只占一个 Tab 停靠点，位于选中的行，否则位于第一个可用行。上下方向键在可见的可用行之间移动（跳过禁用行），Home 和 End 跳到第一个和最后一个可用行。右方向键展开一行或移入其第一个子项；左方向键收起一行或移到其父项。在从右到左布局中左右方向键互换。输入字符会跳到下一个以所输入文本开头的可用行。Enter 或 Space 点击该行中的第一个链接或按钮，顺序为：startContent 中的控件、该行自己的链接或 onClick、endContent 中的控件。都没有时切换该行的展开状态。',
       },
     ],
     bestPractices: [
@@ -281,7 +281,7 @@ export const docsDense = {
       {
         name: 'Keyboard',
         category: 'Keyboard',
-        description: 'One Tab stop (selected row, else first enabled); Up/Down/Home/End move; Right expands or enters child; Left collapses or goes to parent (swapped in RTL); typing jumps by label; Enter/Space clicks the row\'s first link/button (startContent control, row link/onClick, endContent control), else toggles.',
+        description: 'One Tab stop (selected row, else first enabled); Up/Down/Home/End move over enabled rows (disabled skipped); Right expands or enters child; Left collapses or goes to parent (swapped in RTL); typing jumps by label (enabled rows); Enter/Space clicks the row\'s first link/button (startContent control, row link/onClick, endContent control), else toggles.',
       },
     ],
     bestPractices: [
