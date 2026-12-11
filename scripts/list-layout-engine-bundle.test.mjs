@@ -9,7 +9,8 @@
  *   `motion/animatedLayout`, and an app that creates a handle with
  *   `useAnimatedLayout` carries it. Also pins that the handle carries no List
  *   code: an app that gives one to a TreeList or a Collapsible loads no List
- *   row tracker
+ *   row tracker. A Table row expansion is left out: its menu's bottom sheet,
+ *   loaded on demand, renders a List
  * @position Node test over source, so it needs no build
  */
 

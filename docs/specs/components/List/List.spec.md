@@ -218,7 +218,8 @@ Consumer migration instructions belong in consumer docs and release notes.
   it, so the tracker loads with List, and the handle carries no List code.
   What a leaving row showed on screen is kept in the internal leaf module
   `List/listKeptStyles.ts`, which ListItem's `keepPresentation` writes and
-  the tracker reads, so neither loads the other.
+  the tracker reads, so the tracker imports nothing from
+  `List/listLayoutUpdates.ts`.
 
 ## Accessibility contract
 

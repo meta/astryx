@@ -6,7 +6,8 @@
  * @output `keepStyles` and `takeKeptStyles`: the record of what a leaving
  *   List row showed on screen, which ListItem writes and the row's exit reads
  * @position Internal leaf module. List/listLayoutUpdates.ts writes the record
- *   and List/listLayoutTracker.ts reads it, so neither loads the other.
+ *   and List/listLayoutTracker.ts reads it, so the tracker imports nothing
+ *   from List/listLayoutUpdates.ts, which imports it.
  */
 
 import {sharedWeakMap} from '../utils/sharedRealm';

@@ -4,8 +4,8 @@
  * @file listLayoutTracker.ts
  * @input A List's element, its `animatedLayout` handle and the handle's
  *   layout calls (motion/animatedLayout.ts)
- * @output `listLayoutTracker`: `measure`, which reads the list's rows before a
- *   commit and reports them to the handle, and `play`, which plays the rows
+ * @output `measureListLayout`, which reads the list's rows before a commit and
+ *   reports them to the handle, and `playListLayout`, which plays the rows
  *   inserted, removed or moved after it
  * @position Internal to List. List/listLayoutUpdates.ts imports and calls it;
  *   the `animatedLayout` handle carries no List code.
@@ -335,7 +335,7 @@ function markCrossings(
  * Reads the list's rows before a commit and reports the ones in view, and the
  * last row, to `handle`. Returns what it read, for `playListLayout`.
  */
-function measureListLayout(
+export function measureListLayout(
   list: HTMLElement,
   handle: AnimatedLayout,
   calls: ListLayoutCalls,
@@ -413,7 +413,7 @@ function measureListLayout(
 }
 
 /** Plays the rows inserted, removed or moved since `measured`. */
-function playListLayout(
+export function playListLayout(
   list: HTMLElement,
   handle: AnimatedLayout,
   calls: ListLayoutCalls,
@@ -507,14 +507,3 @@ function playListLayout(
   }
   markCrossings(measured, now);
 }
-
-/** @internal The row updates a List plays through a handle's layout calls. */
-export interface ListLayoutTracker {
-  measure: typeof measureListLayout;
-  play: typeof playListLayout;
-}
-
-export const listLayoutTracker: ListLayoutTracker = {
-  measure: measureListLayout,
-  play: playListLayout,
-};

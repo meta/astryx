@@ -24,7 +24,8 @@ import {LIST_LAYOUT} from '../motion/listLayoutKey';
 import {sharedWeakMap} from '../utils/sharedRealm';
 import {keepStyles} from './listKeptStyles';
 import {
-  listLayoutTracker,
+  measureListLayout,
+  playListLayout,
   type ListLayoutMeasurement,
 } from './listLayoutTracker';
 
@@ -117,7 +118,7 @@ export function useListLayoutUpdates(
     if (list == null || animatedLayout == null || calls == null) {
       return;
     }
-    const measured = listLayoutTracker.measure(list, animatedLayout, calls);
+    const measured = measureListLayout(list, animatedLayout, calls);
     measuredRef.current = measured;
     reportedRows.set(list, measured.reported);
   }, [animatedLayout, listRef]);
@@ -143,7 +144,7 @@ export function useListLayoutUpdates(
     ) {
       return;
     }
-    listLayoutTracker.play(list, animatedLayout, calls, measured);
+    playListLayout(list, animatedLayout, calls, measured);
   });
 
   return measure;
