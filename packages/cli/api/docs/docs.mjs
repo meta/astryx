@@ -140,6 +140,15 @@ function depthRead(options) {
  * @returns {Promise<import('./docs.type.mjs').DocsResponse | import('./docs.type.mjs').DocsResponseWithImages>}
  */
 /**
+ * The released signature again, last: TypeScript reads the last overload for
+ * `typeof docs`, so `ReturnType` and `Parameters` keep the released types.
+ * @overload
+ * @param {string} [topic]
+ * @param {string} [section]
+ * @param {import('./docs.type.mjs').DocsOptions & {images?: false}} [options]
+ * @returns {Promise<import('./docs.type.mjs').DocsResponse>}
+ */
+/**
  * @param {string} [topic]
  * @param {string} [section]
  * @param {object} [options]

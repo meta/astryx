@@ -48,6 +48,12 @@ export async function __docsImagesTypeGuards(flag, maybe) {
   const optionalIsEither = true;
   /** @type {Expect<Equal<Extract<DocsContentBlockWithImages, {type: 'image'}>, DocsImageBlock>>} */
   const imagesAreBlocks = true;
+  /** @type {Expect<Equal<Awaited<ReturnType<typeof docs>>, DocsResponse>>} */
+  const typeofReturnIsReleased = true;
+  /** @type {Expect<Equal<Parameters<typeof docs>[0], string | undefined>>} */
+  const typeofTopicIsOptional = true;
+  /** @type {Parameters<typeof docs>} */
+  const noArguments = [];
   void [
     omittedIsReleased,
     falseIsReleased,
@@ -55,6 +61,9 @@ export async function __docsImagesTypeGuards(flag, maybe) {
     variableIsEither,
     optionalIsEither,
     imagesAreBlocks,
+    typeofReturnIsReleased,
+    typeofTopicIsOptional,
+    noArguments,
   ];
 }
 
