@@ -66,6 +66,7 @@ import {
   restoreSelectionRange,
 } from './chatComposerSelection';
 import {ChatPastedTextToken} from './ChatPastedTextToken';
+import {isPastedTextToken} from './pastedTextLabel';
 import {
   useChatPasteAsToken,
   type UseChatPasteAsTokenReturn,
@@ -997,8 +998,7 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
           createPortal(
             isCustomToken(token) ? (
               <span key={id}>{token.render()}</span>
-            ) : token.value.length >
-              (pasteAsToken === null ? Infinity : 200) ? (
+            ) : isPastedTextToken(token) ? (
               <ChatPastedTextToken
                 key={id}
                 text={token.value}
