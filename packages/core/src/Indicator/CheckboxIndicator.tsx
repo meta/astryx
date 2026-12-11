@@ -20,6 +20,7 @@ import {isRenderable} from '../utils/isRenderable';
 import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
 import {indicatorScope} from './indicator.markers.stylex';
+import {indicatorBoxSize} from './indicatorBoxSize.stylex';
 import type {IndicatorProps} from './types';
 
 const styles = stylex.create({
@@ -125,12 +126,12 @@ const styles = stylex.create({
 
 const boxSizeStyles = stylex.create({
   sm: {
-    width: 20,
-    height: 20,
+    width: indicatorBoxSize.sm,
+    height: indicatorBoxSize.sm,
   },
   md: {
-    width: 24,
-    height: 24,
+    width: indicatorBoxSize.md,
+    height: indicatorBoxSize.md,
   },
 });
 
