@@ -302,6 +302,7 @@ function takePresentInterest(
   tapEvent: Event | null;
   isArrivalUnmoved: boolean;
   hoverStartedAt: number | null;
+  isTouchPointer: boolean | null;
 } {
   if (state == null) {
     return {
@@ -309,6 +310,7 @@ function takePresentInterest(
       tapEvent: null,
       isArrivalUnmoved: false,
       hoverStartedAt: null,
+      isTouchPointer: null,
     };
   }
   const taken = {
@@ -316,6 +318,7 @@ function takePresentInterest(
     tapEvent: state.tapEvent,
     isArrivalUnmoved: state.isArrivalUnmoved === true,
     hoverStartedAt: state.hoverStartedAt ?? null,
+    isTouchPointer: state.isTouchPointer ?? null,
   };
   state.isRead = true;
   state.isArrivalUnmoved = false;
@@ -940,8 +943,17 @@ function useTooltip(
     (el: HTMLElement) => {
       const focused = el.ownerDocument.activeElement;
       const latest = handlersRef.current;
-      const {interest, tapEvent, isArrivalUnmoved, hoverStartedAt} =
-        takePresentInterest(latest.presentInterest?.current);
+      const {
+        interest,
+        tapEvent,
+        isArrivalUnmoved,
+        hoverStartedAt,
+        isTouchPointer,
+      } = takePresentInterest(latest.presentInterest?.current);
+      if (isTouchPointer != null) {
+        // The trigger part saw the last pointer before this tooltip mounted.
+        isTouchPointerRef.current = isTouchPointer;
+      }
       if (isArrivalUnmoved && interest == null) {
         // The pointer arrived before this tooltip mounted and has not moved
         // over the trigger since: its next move starts the hover.
@@ -979,7 +991,7 @@ function useTooltip(
         }
       }
     },
-    [handlersRef, latestRef],
+    [handlersRef, latestRef, isTouchPointerRef],
   );
 
   // The trigger's ref callback owns every trigger listener, and reads the

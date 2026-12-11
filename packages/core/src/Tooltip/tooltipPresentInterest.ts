@@ -46,6 +46,11 @@ export interface TooltipPresentInterestState {
    * show delay counts from the pointer's first move over the trigger.
    */
   hoverStartedAt?: number;
+  /**
+   * Whether the last pointer on the trigger was a finger or a pen, so the
+   * tooltip reads a later focus as it would had it seen that pointer.
+   */
+  isTouchPointer?: boolean;
 }
 
 export const TooltipPresentInterestContext =

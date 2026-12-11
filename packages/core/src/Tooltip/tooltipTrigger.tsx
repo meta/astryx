@@ -25,7 +25,7 @@ import {
   type ReactNode,
 } from 'react';
 import type {ContextRenderProps} from '../Layer/useLayer';
-import {useTapRecognizer} from '../Layer/gestureCounter';
+import {useTapRecognizer, TOUCH_POINTER_TYPES} from '../Layer/gestureCounter';
 import {useCommittedRef} from '../hooks/useCommittedRef';
 import {holdMouseMoves, subscribeInput} from '../utils/inputStream';
 import {createModuleLoader} from '../utils/moduleLoader';
@@ -271,11 +271,16 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
         startLoad();
       }
       const view = el.ownerDocument.defaultView;
-      // A held hover or focus ends with a scroll, as the layer's dismissal
-      // ends an open tooltip.
+      // A scroll that moves the trigger out from under the pointer ends a
+      // held hover, and any scroll ends a held focus, as the layer's
+      // dismissal ends an open tooltip. A scroll event can arrive a frame
+      // after the scroll that caused it, so a hover still over the trigger
+      // stays.
       let stopScrollWatch: (() => void) | null = null;
       const onScroll = () => {
-        forget('hover');
+        if (!el.matches(':hover')) {
+          forget('hover');
+        }
         forget('focus');
       };
       // Until the layer has the trigger, these listeners record the
@@ -301,6 +306,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
         const isArrival =
           (event as Partial<PointerEvent>).pointerType !== 'touch';
         interestRef.current.isArrivalUnmoved = isArrival;
+        interestRef.current.isTouchPointer = !isArrival;
         if (isArrival) {
           startLoad();
         }
@@ -313,6 +319,9 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       const onPointerDown = (event: PointerEvent) => {
         startLoad();
         interestRef.current.isArrivalUnmoved = false;
+        interestRef.current.isTouchPointer = TOUCH_POINTER_TYPES.has(
+          event.pointerType,
+        );
         recorder.press(event, el);
       };
       const onFocusIn = (event: FocusEvent) => recorder.focus(event.target);

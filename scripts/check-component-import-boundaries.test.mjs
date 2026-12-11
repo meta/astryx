@@ -343,8 +343,8 @@ describe('the allowlist', () => {
     ]);
     const comparison = compareWithAllowlist(rows, [
       {
-        from: 'Button/Button',
-        to: 'Tooltip/useTooltip',
+        from: 'Tooltip/tooltipTrigger',
+        to: 'Layer/gestureCounter',
         entries: ['Button', 'IconButton'],
       },
     ]);
@@ -401,8 +401,8 @@ describe('the allowlist', () => {
         entries: ['Text', 'Heading', 'Button', 'IconButton', 'Link', 'Table'],
       },
       {
-        from: 'Button/Button',
-        to: 'Tooltip/useTooltip',
+        from: 'Tooltip/tooltipTrigger',
+        to: 'Layer/gestureCounter',
         entries: ['Button', 'IconButton'],
       },
       {from: 'Link/Link', to: 'Tooltip', entries: ['Link']},
