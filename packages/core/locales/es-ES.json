@@ -255,6 +255,146 @@
     "defaultMessage": "{count, number} {count, plural, one {resultado} many {resultados} other {resultados}}",
     "description": "Live result-count text next to the PowerSearch input, announced to screen readers on change. Example: `12 results`, `1 result`; keep compact."
   },
+  "@astryx.powersearch.sheet.filtersTitle": {
+    "defaultMessage": "Filtros",
+    "description": "Heading and accessible name of the PowerSearch touch sheet that lists the active filters (experimental bottom-sheet presentation). Plural noun."
+  },
+  "@astryx.powersearch.sheet.addFilter": {
+    "defaultMessage": "Añadir filtro",
+    "description": "Button label in the PowerSearch touch flow: in the Filters sheet header it opens the field list; in the value step it confirms a new filter. Imperative verb; no leading plus sign."
+  },
+  "@astryx.powersearch.sheet.noFilters": {
+    "defaultMessage": "No hay filtros aplicados",
+    "description": "Heading of the PowerSearch Filters sheet empty state when no filter is active (experimental bottom-sheet presentation). Neutral tone."
+  },
+  "@astryx.powersearch.sheet.noFiltersInDraft": {
+    "defaultMessage": "Sin filtros",
+    "description": "Heading of the PowerSearch Filters sheet empty state while the sheet's draft is empty but the field still has applied filters, which Done replaces. Must not say the filters are applied or removed yet. Neutral tone."
+  },
+  "@astryx.powersearch.sheet.noFiltersDescription": {
+    "defaultMessage": "Añade un filtro para acotar los resultados y encontrar más rápido lo que necesitas.",
+    "description": "Guidance line under the PowerSearch Filters sheet empty state, above its Add filter action. One short sentence."
+  },
+  "@astryx.powersearch.sheet.clearAll": {
+    "defaultMessage": "Borrar todo",
+    "description": "Button label in the PowerSearch Filters sheet footer that asks to remove every editable filter. Imperative verb + determiner."
+  },
+  "@astryx.powersearch.sheet.clearAllTitle": {
+    "defaultMessage": "¿Borrar todos los filtros?",
+    "description": "Title and accessible name of the confirmation dialog that Clear all opens in the PowerSearch touch flow. A short question."
+  },
+  "@astryx.powersearch.sheet.clearAllDescription": {
+    "defaultMessage": "Se eliminarán todos los filtros editables de esta búsqueda.",
+    "description": "Body text of the PowerSearch Clear all confirmation dialog. Read-only filters stay, so it names editable filters."
+  },
+  "@astryx.powersearch.sheet.clearAllConfirm": {
+    "defaultMessage": "Borrar filtros",
+    "description": "Destructive action of the PowerSearch Clear all confirmation dialog: removes the editable filters. Imperative verb + plural noun."
+  },
+  "@astryx.powersearch.sheet.clearAllCancel": {
+    "defaultMessage": "Mantener filtros",
+    "description": "Safe action of the PowerSearch Clear all confirmation dialog: closes it and changes nothing. Imperative verb + plural noun."
+  },
+  "@astryx.powersearch.sheet.done": {
+    "defaultMessage": "Listo",
+    "description": "Primary button label in the PowerSearch Filters sheet footer that commits the sheet's filter draft and closes the sheet. Short; marks the end of the filtering task."
+  },
+  "@astryx.powersearch.sheet.discardTitle": {
+    "defaultMessage": "¿Descartar cambios?",
+    "description": "Title of the confirmation dialog shown when someone tries to dismiss the PowerSearch filter sheet after changing its filter draft. A question."
+  },
+  "@astryx.powersearch.sheet.discardDescription": {
+    "defaultMessage": "Los cambios en los filtros no se han aplicado.",
+    "description": "Body of the dirty-dismiss confirmation inside the PowerSearch filter sheet. Done applies the draft; a dismissal would drop it."
+  },
+  "@astryx.powersearch.sheet.keepEditing": {
+    "defaultMessage": "Seguir editando",
+    "description": "Label of the safe cancel action in the PowerSearch dirty-dismiss confirmation. It closes the confirmation and returns to the unchanged draft."
+  },
+  "@astryx.powersearch.sheet.discardConfirm": {
+    "defaultMessage": "Descartar cambios",
+    "description": "Label of the destructive action in the PowerSearch dirty-dismiss confirmation. It closes the sheet without applying its filter draft."
+  },
+  "@astryx.powersearch.sheet.search": {
+    "defaultMessage": "Buscar",
+    "description": "Screen-reader-only label of the content-search box at the top of the PowerSearch Add filter sheet; its suggestions list inline below it. Noun or verb as reads best."
+  },
+  "@astryx.powersearch.sheet.searchResults": {
+    "defaultMessage": "Resultados de búsqueda",
+    "description": "Screen-reader-only name of the inline suggestion list under the PowerSearch Add filter sheet's content search. Plural noun."
+  },
+  "@astryx.powersearch.sheet.searchFields": {
+    "defaultMessage": "Buscar filtros",
+    "description": "Screen-reader-only label of the field-list filter box in the PowerSearch Add filter sheet, shown once the config has eight or more fields. Imperative verb + plural noun."
+  },
+  "@astryx.powersearch.sheet.searchFieldsPlaceholder": {
+    "defaultMessage": "Buscar filtros…",
+    "description": "Placeholder inside the field-list filter box in the PowerSearch Add filter sheet. Imperative verb; trailing `…` is one character."
+  },
+  "@astryx.powersearch.sheet.ungroupedFields": {
+    "defaultMessage": "General",
+    "description": "Heading of the PowerSearch Add filter sheet's list of fields that belong to no group, shown before the named groups. A short noun."
+  },
+  "@astryx.powersearch.sheet.noMatchingFields": {
+    "defaultMessage": "Ningún filtro coincide con tu búsqueda",
+    "description": "Empty-state text in the PowerSearch Add filter sheet when the field-list filter matches no field. Neutral tone."
+  },
+  "@astryx.powersearch.sheet.tryDifferentSearch": {
+    "defaultMessage": "Prueba con otra búsqueda.",
+    "description": "Guidance line under the PowerSearch Add filter sheet's empty search result (\"No results found\", \"No filters match your search\"). One short sentence."
+  },
+  "@astryx.powersearch.sheet.noResults": {
+    "defaultMessage": "No se han encontrado resultados",
+    "description": "Empty-state text in the PowerSearch Add filter sheet when the content search has no suggestion for the typed query. Neutral tone (not error-y)."
+  },
+  "@astryx.powersearch.sheet.filterUnavailable": {
+    "defaultMessage": "Este filtro ya no está disponible",
+    "description": "Message in the PowerSearch value step when a config update removed the field or operator being edited; Cancel remains as the way out, and the Filters row keeps its remove action."
+  },
+  "@astryx.powersearch.sheet.removeFilter": {
+    "defaultMessage": "Quitar filtro de {field}",
+    "description": "Accessible name and tooltip of the trailing remove button on a PowerSearch Filters sheet row; field is the filter's field label (for example \"Remove Status filter\")."
+  },
+  "@astryx.powersearch.sheet.relativeDaysAgo": {
+    "defaultMessage": "hace {count, number} {count, plural, one {día} many {días} other {días}}",
+    "description": "A relative-date choice row in the PowerSearch touch sheet, in the past (for example \"3 days ago\"). The popover editor lists the same choices, and a filter token shows the chosen one as its value."
+  },
+  "@astryx.powersearch.sheet.relativeDaysFromNow": {
+    "defaultMessage": "dentro de {count, number} {count, plural, one {día} many {días} other {días}}",
+    "description": "A relative-date choice row in the PowerSearch touch sheet, in the future (for example \"3 days from now\"). The popover editor lists the same choices, and a filter token shows the chosen one as its value."
+  },
+  "@astryx.powersearch.sheet.relativeWeeksAgo": {
+    "defaultMessage": "hace {count, number} {count, plural, one {semana} many {semanas} other {semanas}}",
+    "description": "A relative-date choice row in the PowerSearch touch sheet, in the past (for example \"3 weeks ago\"). The popover editor lists the same choices, and a filter token shows the chosen one as its value."
+  },
+  "@astryx.powersearch.sheet.relativeWeeksFromNow": {
+    "defaultMessage": "dentro de {count, number} {count, plural, one {semana} many {semanas} other {semanas}}",
+    "description": "A relative-date choice row in the PowerSearch touch sheet, in the future (for example \"3 weeks from now\"). The popover editor lists the same choices, and a filter token shows the chosen one as its value."
+  },
+  "@astryx.powersearch.sheet.relativeMonthsAgo": {
+    "defaultMessage": "hace {count, number} {count, plural, one {mes} many {meses} other {meses}}",
+    "description": "A relative-date choice row in the PowerSearch touch sheet, in the past (for example \"3 months ago\"). The popover editor lists the same choices, and a filter token shows the chosen one as its value."
+  },
+  "@astryx.powersearch.sheet.relativeMonthsFromNow": {
+    "defaultMessage": "dentro de {count, number} {count, plural, one {mes} many {meses} other {meses}}",
+    "description": "A relative-date choice row in the PowerSearch touch sheet, in the future (for example \"3 months from now\"). The popover editor lists the same choices, and a filter token shows the chosen one as its value."
+  },
+  "@astryx.powersearch.sheet.fieldOperator": {
+    "defaultMessage": "{field} {operator}",
+    "description": "A field label joined with an operator label in the PowerSearch touch sheet: the value step's title, an operator radio's name, and the first part of a Filters row (for example \"Status is\"). Translators may reorder the two parts."
+  },
+  "@astryx.powersearch.sheet.labelValue": {
+    "defaultMessage": "{label} {value}",
+    "description": "A Filters row's \"field operator\" text joined with its value, as the removal announcement reads it (for example \"Status is Open\"). Translators may reorder the two parts."
+  },
+  "@astryx.powersearch.token.fieldOperator": {
+    "defaultMessage": "{field}: {operator}",
+    "description": "A filter token's field label joined with its operator label, before the token's value (for example \"Status: is\" in \"Status: is Open\"). Both parts are inserted text; translators may reorder them and change the punctuation."
+  },
+  "@astryx.powersearch.token.labelValue": {
+    "defaultMessage": "{label} {value}",
+    "description": "A filter token's \"field: operator\" text joined with its value, as the token's full text and the name of its controls read it (for example \"Status: is Open\"). Translators may reorder the two parts."
+  },
   "@astryx.alertDialog.cancel": {
     "defaultMessage": "Cancelar",
     "description": "Button label on the secondary/dismiss button of an AlertDialog (modal confirmation). Imperative verb; consumers usually override with task-specific text."
@@ -359,6 +499,10 @@
     "defaultMessage": "Datos de {label}",
     "description": "Screen-reader-only caption for the small-data table that mirrors a Chart. `{label}` is the Chart's resolved accessible name."
   },
+  "@astryx.chart.noData": {
+    "defaultMessage": "Sin datos",
+    "description": "Text shown in a Chart's tooltip and read in its screen-reader data table in place of a value that is missing from the data. Short phrase meaning no value was recorded for this point; not a zero."
+  },
   "@astryx.chartLegend.label": {
     "defaultMessage": "Leyenda del gráfico",
     "description": "Screen-reader-only accessible name for the list of series labels and swatches rendered by ChartLegend."
@@ -390,6 +534,10 @@
   "@astryx.chat.pastedText.expand": {
     "defaultMessage": "Expandir",
     "description": "Button label on a chip in the chat composer representing a long pasted text block; clicking reveals full content. \"Expand\" here means reveal more, not grow physically."
+  },
+  "@astryx.chat.pastedText.label": {
+    "defaultMessage": "{lines, plural, =1 {{chars, plural, one {{chars} carácter} many {{chars} caracteres} other {{chars} caracteres}}} one {{lines} línea, {chars, plural, one {{chars} carácter} many {{chars} caracteres} other {{chars} caracteres}}} many {{lines} líneas, {chars, plural, one {{chars} carácter} many {{chars} caracteres} other {{chars} caracteres}}} other {{lines} líneas, {chars, plural, one {{chars} carácter} many {{chars} caracteres} other {{chars} caracteres}}}}",
+    "description": "Count label on a pasted-text chip and its hover preview in the chat composer. {lines} is the number of text lines and {chars} is the character count. The single-line branch omits the line count. Translators may reorder the counts and localize the abbreviated units."
   },
   "@astryx.checkboxList.item.checkbox": {
     "defaultMessage": "Casilla",
@@ -435,6 +583,10 @@
     "defaultMessage": "Atrás",
     "description": "Button label that returns from a nested action list to its parent inside a DropdownMenu bottom sheet. Imperative navigation action."
   },
+  "@astryx.dropdownMenu.backTo": {
+    "defaultMessage": "Volver a {parent}",
+    "description": "Menu row that returns from a drilled-in sub-menu to the menu it came from. {parent} is that menu's name (e.g. \"Back to Actions\"). Imperative navigation action."
+  },
   "@astryx.lightbox.close": {
     "defaultMessage": "Cerrar",
     "description": "\"Close\" = shut/dismiss (not \"nearby\"). Screen-reader-only label on the X button that dismisses a Lightbox."
@@ -459,13 +611,81 @@
     "defaultMessage": "{count, number} {count, plural, one {más} many {más} other {más}}",
     "description": "Overflow element for the chat typing status when three or more people type: the first name is shown and the rest collapse into this phrase, which is then joined to the name by Intl.ListFormat. Renders as the last list item, e.g. \"Ana and 2 others\"."
   },
+  "@astryx.list.reorderHandle": {
+    "defaultMessage": "Reordenar {label}",
+    "description": "Accessible label on the handle at the end of a List row that drags the row to a new place or moves it with the arrow keys. `{label}` is the row's text (e.g. \"Reorder Inbox\")."
+  },
+  "@astryx.list.reorderHandleVerb": {
+    "defaultMessage": "Reordenar",
+    "description": "The handle's own accessible label at the end of a List row named through the row's label element: read first, then the row's label (e.g. \"Reorder\" then \"Inbox\"), so a label of any shape completes it. The verb alone, without the row's label."
+  },
+  "@astryx.list.reorderHandleAt": {
+    "defaultMessage": "Reordenar elemento {position, number}",
+    "description": "Accessible label on a List row's reorder handle when the row has no text label to name it after. `{position}` is the row's 1-based place in the list (e.g. \"Reorder item 3\")."
+  },
+  "@astryx.list.reorderHint": {
+    "defaultMessage": "Arrastra para mover este elemento, o pulsa Espacio o Intro y, después, las flechas para moverlo un lugar cada vez. Pulsa Escape cuando termines.",
+    "description": "Description read after the label of every reorder handle in a List: how to move a row by dragging, or in reorder mode, which the handle's Space or Enter turns on and Escape ends."
+  },
+  "@astryx.list.reorderPlace": {
+    "defaultMessage": "{label}, posición {position, number} de {total, number}, después de {previous}, antes de {next}",
+    "description": "Screen-reader announcement after each move of a List row in reorder mode. `{label}` is the row's text, `{position}` its new 1-based place, `{total}` the number of rows, and `{previous}` and `{next}` the texts of the rows now before and after it (e.g. \"Milk, position 3 of 5, after Eggs, before Bread\")."
+  },
+  "@astryx.list.reorderPlaceTop": {
+    "defaultMessage": "{label}, posición {position, number} de {total, number}, al principio, antes de {next}",
+    "description": "Screen-reader announcement after a List row in reorder mode moves to the first place. `{label}` is the row's text, `{position}` its 1-based place, `{total}` the number of rows, and `{next}` the text of the row now after it (e.g. \"Milk, position 1 of 5, at the top, before Eggs\")."
+  },
+  "@astryx.list.reorderPlaceEnd": {
+    "defaultMessage": "{label}, posición {position, number} de {total, number}, después de {previous}, al final",
+    "description": "Screen-reader announcement after a List row in reorder mode moves to the last place. `{label}` is the row's text, `{position}` its 1-based place, `{total}` the number of rows, and `{previous}` the text of the row now before it (e.g. \"Milk, position 5 of 5, after Bread, at the end\")."
+  },
+  "@astryx.list.reorderRefused": {
+    "defaultMessage": "No se puede mover más allá de {label}",
+    "description": "Screen-reader announcement when an arrow key in reorder mode would move a List row past a row that keeps its place. `{label}` is that row's text (e.g. \"Can't move past Pinned\")."
+  },
+  "@astryx.list.reorderItemAt": {
+    "defaultMessage": "Elemento {position, number}",
+    "description": "What reorder announcements call a List row that shows no text, such as an icon-only row. `{position}` is its 1-based place (e.g. \"after Item 2\")."
+  },
+  "@astryx.list.reorderMoveUp": {
+    "defaultMessage": "Subir",
+    "description": "Accessible label of the up-arrow button in the hint a List row's reorder mode shows: it moves the row one place up, as the Up arrow key does."
+  },
+  "@astryx.list.reorderMoveDown": {
+    "defaultMessage": "Bajar",
+    "description": "Accessible label of the down-arrow button in the hint a List row's reorder mode shows: it moves the row one place down, as the Down arrow key does."
+  },
+  "@astryx.list.reorderDone": {
+    "defaultMessage": "Listo",
+    "description": "Button in the hint a List row's reorder mode shows: it ends the mode and keeps the moves, as Escape does."
+  },
+  "@astryx.list.reorderModeDone": {
+    "defaultMessage": "Listo, {label} en la posición {position, number} de {total, number}",
+    "description": "Screen-reader announcement when a List row's reorder mode ends (Escape, the handle again, or Done), keeping its moves. `{label}` is the row's text, `{position}` its 1-based place, `{total}` the number of rows (e.g. \"Done, Milk at position 3 of 5\")."
+  },
+  "@astryx.list.reorderPickedUp": {
+    "defaultMessage": "Elemento listo para mover, posición {position, number} de {total, number}.",
+    "description": "Screen-reader announcement when a drag picks up a row of a List to reorder it. `{position}` is the row's 1-based place, `{total}` the number of rows."
+  },
+  "@astryx.list.reorderDropped": {
+    "defaultMessage": "Soltado, posición {position, number} de {total, number}",
+    "description": "Screen-reader announcement when a row being reordered in a List is dropped. `{position}` is its new 1-based place, `{total}` the number of rows."
+  },
+  "@astryx.list.reorderCancelled": {
+    "defaultMessage": "Reordenación cancelada, de vuelta a la posición {position, number} de {total, number}",
+    "description": "Screen-reader announcement when a reorder in a List is cancelled and the row returns to where it was. `{position}` is that 1-based place, `{total}` the number of rows."
+  },
+  "@astryx.listInput.defaultItemName": {
+    "defaultMessage": "elemento",
+    "description": "The noun for one record in a lab ListInput when the app gives no noun of its own. The other ListInput messages put it in their `{itemName}` placeholder, as in \"Add item\" and \"Remove item 2\". Give the form of the noun that fits there."
+  },
   "@astryx.listInput.emptyTitle": {
-    "defaultMessage": "Aún no hay elementos de tipo {itemName}",
-    "description": "EmptyState title shown inside a lab ListInput when its collection has no records. `{itemName}` is the consumer's singular noun for one record (e.g. \"guest\"); the source appends a literal \"s\" to pluralize it, which only works for regular English plurals. If your language cannot pluralize an interpolated noun this way, rephrase around `{itemName}` instead (e.g. \"No {itemName} added yet\")."
+    "defaultMessage": "Aún no se ha añadido ningún {itemName}",
+    "description": "EmptyState title shown inside a lab ListInput when its collection has no records. `{itemName}` is the singular noun for one record, from the app or the catalog (e.g. \"guest\" or \"email address\"). The noun can be any word, so the message uses it as given, with no plural ending or article. Write your translation so that it also needs none (e.g. \"No guest added yet\")."
   },
   "@astryx.listInput.emptyDescription": {
-    "defaultMessage": "Añade un elemento de tipo {itemName} para empezar.",
-    "description": "EmptyState supporting text shown inside a lab ListInput when its collection has no records. `{itemName}` is the consumer's singular noun for one record (e.g. \"guest\")."
+    "defaultMessage": "Cada {itemName} que añadas aparecerá aquí.",
+    "description": "EmptyState supporting text shown inside a lab ListInput when its collection has no records, above the button that adds one. `{itemName}` is the singular noun for one record, from the app or the catalog (e.g. \"guest\" or \"email address\"). Use it as given, with no plural ending or article (e.g. \"Each guest you add appears here.\")."
   },
   "@astryx.listInput.addItem": {
     "defaultMessage": "Añadir {itemName}",
@@ -482,6 +702,10 @@
   "@astryx.listInput.reorderItem": {
     "defaultMessage": "Reordenar {itemName} {position, number}",
     "description": "Accessible label on the drag-handle button that reorders one record in a lab ListInput. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number (e.g. \"Reorder guest 2\")."
+  },
+  "@astryx.listInput.itemName": {
+    "defaultMessage": "{itemName} {position, number}",
+    "description": "The name of one record in a lab ListInput, which its reorder handle (\"Reorder guest 2\") and the reorder announcements use. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number (e.g. \"guest 2\")."
   },
   "@astryx.listInput.fieldLabelWithPosition": {
     "defaultMessage": "{header}, {itemName} {position, number} de {total, number}",
@@ -522,6 +746,226 @@
   "@astryx.listInput.announceAlreadyAtBoundary": {
     "defaultMessage": "{itemName} ya está {boundary, select, first {en la primera posición} last {en la última posición} other {}}.",
     "description": "Screen-reader-only live announcement when an arrow-key reorder attempt has no effect because the record is already at that end of the list. `{itemName}` is the consumer's singular noun for one record; `{boundary}` is always exactly \"first\" or \"last\"."
+  },
+  "@astryx.diffViewer.label": {
+    "defaultMessage": "Diferencias",
+    "description": "Accessible name of a lab DiffViewer's scrollable code area when the file has no path to name it."
+  },
+  "@astryx.diffViewer.renamedPath": {
+    "defaultMessage": "{oldPath} → {newPath}",
+    "description": "File path shown in a lab DiffViewer header when the file was renamed. `{oldPath}` and `{newPath}` are file paths and must stay untranslated; keep the arrow pointing from the old path to the new one."
+  },
+  "@astryx.diffViewer.statusAdded": {
+    "defaultMessage": "Añadido",
+    "description": "Badge in a lab DiffViewer file header marking a file that the change creates."
+  },
+  "@astryx.diffViewer.statusDeleted": {
+    "defaultMessage": "Eliminado",
+    "description": "Badge in a lab DiffViewer file header marking a file that the change removes."
+  },
+  "@astryx.diffViewer.statusRenamed": {
+    "defaultMessage": "Renombrado",
+    "description": "Badge in a lab DiffViewer file header marking a file that the change moves to a new path."
+  },
+  "@astryx.diffViewer.addedCount": {
+    "defaultMessage": "+{count, number}",
+    "description": "Compact count of added lines shown in a lab DiffViewer file header, e.g. \"+12\". Hidden from screen readers, which hear `@astryx.diffViewer.stats` instead."
+  },
+  "@astryx.diffViewer.removedCount": {
+    "defaultMessage": "−{count, number}",
+    "description": "Compact count of removed lines shown in a lab DiffViewer file header, e.g. \"−3\" (a minus sign). Hidden from screen readers, which hear `@astryx.diffViewer.stats` instead."
+  },
+  "@astryx.diffViewer.stats": {
+    "defaultMessage": "{added, plural, one {# línea añadida} many {# líneas añadidas} other {# líneas añadidas}}, {removed, plural, one {# línea eliminada} many {# líneas eliminadas} other {# líneas eliminadas}}",
+    "description": "Screen-reader text for the line counts in a lab DiffViewer file header, e.g. \"12 lines added, 3 lines removed\"."
+  },
+  "@astryx.diffViewer.added": {
+    "defaultMessage": "Añadida",
+    "description": "Screen-reader text marking one line of a lab DiffViewer as added by the change; sighted readers see a + sign and a tinted row."
+  },
+  "@astryx.diffViewer.removed": {
+    "defaultMessage": "Eliminada",
+    "description": "Screen-reader text marking one line of a lab DiffViewer as removed by the change; sighted readers see a - sign and a tinted row."
+  },
+  "@astryx.diffViewer.lineNumberButton": {
+    "defaultMessage": "{side, select, old {Línea original {line, number}} other {Línea modificada {line, number}}}",
+    "description": "Accessible label of a clickable line number in a lab DiffViewer (callers use it, for example, to start a comment on that line). `side` is `old` for the file before the change and `new` for the file after it; `line` is the line number in that version."
+  },
+  "@astryx.diffViewer.columnOldLine": {
+    "defaultMessage": "Número de línea original",
+    "description": "Screen-reader-only header of a lab DiffViewer column holding line numbers in the file before the change. Pairs with `@astryx.diffViewer.lineNumberButton` (\"Original line …\")."
+  },
+  "@astryx.diffViewer.columnNewLine": {
+    "defaultMessage": "Número de línea modificada",
+    "description": "Screen-reader-only header of a lab DiffViewer column holding line numbers in the file after the change. Pairs with `@astryx.diffViewer.lineNumberButton` (\"Changed line …\")."
+  },
+  "@astryx.diffViewer.columnChange": {
+    "defaultMessage": "Cambio",
+    "description": "Screen-reader-only header of a lab DiffViewer column that marks each line as added or removed (noun: the kind of change)."
+  },
+  "@astryx.diffViewer.columnCode": {
+    "defaultMessage": "Código",
+    "description": "Screen-reader-only header of the source-code column in a lab DiffViewer's single-column (unified) view."
+  },
+  "@astryx.diffViewer.columnOldCode": {
+    "defaultMessage": "Código original",
+    "description": "Screen-reader-only header of the source-code column for the file before the change, in a lab DiffViewer's side-by-side (split) view."
+  },
+  "@astryx.diffViewer.columnNewCode": {
+    "defaultMessage": "Código modificado",
+    "description": "Screen-reader-only header of the source-code column for the file after the change, in a lab DiffViewer's side-by-side (split) view."
+  },
+  "@astryx.diffViewer.binary": {
+    "defaultMessage": "Archivo binario no mostrado",
+    "description": "Message in place of line changes in a lab DiffViewer when the file is binary and has no text diff."
+  },
+  "@astryx.diffViewer.noChanges": {
+    "defaultMessage": "Sin cambios de contenido",
+    "description": "Message in a lab DiffViewer when a file changed only its path or mode, so there are no line changes to show."
+  },
+  "@astryx.diffViewer.largeChange": {
+    "defaultMessage": "Cambio grande: {count, plural, one {# línea} many {# líneas} other {# líneas}}",
+    "description": "Label of a folded block in a lab DiffViewer. The change was too large to compare line by line, so the block shows its old lines as removed and its new lines as added, folded until the reader opens it. `{count}` is the number of removed plus added lines in the block; some can be the same on both sides, because the block was not compared. Keep it short: it shares one row with the Show full diff button."
+  },
+  "@astryx.diffViewer.showFullDiff": {
+    "defaultMessage": "Mostrar diff completo",
+    "description": "Button beside `@astryx.diffViewer.largeChange` in a lab DiffViewer that shows the folded lines of a large change. Pairs with `@astryx.diffViewer.hideFullDiff`."
+  },
+  "@astryx.diffViewer.hideFullDiff": {
+    "defaultMessage": "Ocultar diff completo",
+    "description": "Button beside `@astryx.diffViewer.largeChange` in a lab DiffViewer that folds the lines of a large change again after `@astryx.diffViewer.showFullDiff` showed them."
+  },
+  "@astryx.markdownHeadingLinks.copied": {
+    "defaultMessage": "Enlace copiado",
+    "description": "Accessible name on the Markdown heading copy button and text announced to a polite live region for ~1.5s after a successful copy. Sentence meaning \"Link copied\"; pairs with `markdownHeadingLinks.copy`."
+  },
+  "@astryx.markdownHeadingLinks.copyFailed": {
+    "defaultMessage": "No se ha podido copiar el valor al portapapeles.",
+    "description": "Accessible name on the Markdown heading copy button and text announced once to the assertive live region after the clipboard write fails; the name shows for ~1.5s. Pairs with `markdownHeadingLinks.copy` and `markdownHeadingLinks.copied`."
+  },
+  "@astryx.markdownHeadingLinks.copy": {
+    "defaultMessage": "Copiar enlace a {heading}",
+    "description": "Accessible name on the Markdown heading copy button in its default state. `{heading}` is the heading's plain text, or its generated id when the text is empty; pairs with `markdownHeadingLinks.copied`."
+  },
+  "@astryx.richTextEditor.tabEscapeHint": {
+    "defaultMessage": "Pulsa Escape y luego Tabulador para salir del editor.",
+    "description": "Screen-reader-only hint attached to the RichTextEditor text area. Tab indents text inside the editor, so this tells keyboard users the two-key sequence that moves focus out of it."
+  },
+  "@astryx.richTextEditor.toolbar.label": {
+    "defaultMessage": "Formato de texto",
+    "description": "Accessible name of the formatting toolbar above a RichTextEditor."
+  },
+  "@astryx.richTextEditor.toolbar.actions": {
+    "defaultMessage": "Acciones de formato",
+    "description": "Accessible name of the group that holds every formatting control in the RichTextEditor toolbar."
+  },
+  "@astryx.richTextEditor.toolbar.undo": {
+    "defaultMessage": "Deshacer",
+    "description": "Label and tooltip of the toolbar button that undoes the last edit in a RichTextEditor."
+  },
+  "@astryx.richTextEditor.toolbar.redo": {
+    "defaultMessage": "Rehacer",
+    "description": "Label and tooltip of the toolbar button that redoes the last undone edit in a RichTextEditor."
+  },
+  "@astryx.richTextEditor.toolbar.historyDivider": {
+    "defaultMessage": "Historial y formatos de bloque",
+    "description": "Screen-reader name of the divider between the undo/redo buttons and the block-format menu in the RichTextEditor toolbar."
+  },
+  "@astryx.richTextEditor.toolbar.blockFormat": {
+    "defaultMessage": "Formato de bloque",
+    "description": "Visually hidden label of the RichTextEditor toolbar menu that turns the current block into a paragraph, heading, list, or quote."
+  },
+  "@astryx.richTextEditor.toolbar.formatDivider": {
+    "defaultMessage": "Formatos de bloque y en línea",
+    "description": "Screen-reader name of the divider between the block-format menu and the bold/italic/etc. buttons in the RichTextEditor toolbar."
+  },
+  "@astryx.richTextEditor.toolbar.paragraph": {
+    "defaultMessage": "Párrafo",
+    "description": "Block-format menu option: plain body text."
+  },
+  "@astryx.richTextEditor.toolbar.heading1": {
+    "defaultMessage": "Encabezado 1",
+    "description": "Block-format menu option: top-level heading."
+  },
+  "@astryx.richTextEditor.toolbar.heading2": {
+    "defaultMessage": "Encabezado 2",
+    "description": "Block-format menu option: second-level heading."
+  },
+  "@astryx.richTextEditor.toolbar.heading3": {
+    "defaultMessage": "Encabezado 3",
+    "description": "Block-format menu option: third-level heading."
+  },
+  "@astryx.richTextEditor.toolbar.bulletedList": {
+    "defaultMessage": "Lista con viñetas",
+    "description": "Block-format menu option: a list whose items start with bullet markers."
+  },
+  "@astryx.richTextEditor.toolbar.numberedList": {
+    "defaultMessage": "Lista numerada",
+    "description": "Block-format menu option: a list whose items are numbered."
+  },
+  "@astryx.richTextEditor.toolbar.blockQuote": {
+    "defaultMessage": "Cita en bloque",
+    "description": "Block-format menu option: an indented quotation block."
+  },
+  "@astryx.richTextEditor.toolbar.bold": {
+    "defaultMessage": "Negrita",
+    "description": "Label of the toolbar toggle that makes selected text bold."
+  },
+  "@astryx.richTextEditor.toolbar.italic": {
+    "defaultMessage": "Cursiva",
+    "description": "Label of the toolbar toggle that makes selected text italic."
+  },
+  "@astryx.richTextEditor.toolbar.underline": {
+    "defaultMessage": "Subrayado",
+    "description": "Label of the toolbar toggle that underlines selected text."
+  },
+  "@astryx.richTextEditor.toolbar.strikethrough": {
+    "defaultMessage": "Tachado",
+    "description": "Label of the toolbar toggle that strikes a line through selected text."
+  },
+  "@astryx.richTextEditor.toolbar.inlineCode": {
+    "defaultMessage": "Código en línea",
+    "description": "Label of the toolbar toggle that formats selected text as source code inside a sentence."
+  },
+  "@astryx.richTextEditor.toolbar.link": {
+    "defaultMessage": "Enlace",
+    "description": "Label of the toolbar toggle that opens the popover to add or edit a link on selected text."
+  },
+  "@astryx.richTextEditor.link.insertTitle": {
+    "defaultMessage": "Insertar enlace",
+    "description": "Screen-reader name of the RichTextEditor link popover when it adds a new link."
+  },
+  "@astryx.richTextEditor.link.editTitle": {
+    "defaultMessage": "Editar enlace",
+    "description": "Screen-reader name of the RichTextEditor link popover when it changes or removes an existing link."
+  },
+  "@astryx.richTextEditor.link.url": {
+    "defaultMessage": "URL",
+    "description": "Visually hidden label of the web address field in the RichTextEditor link popover."
+  },
+  "@astryx.richTextEditor.link.urlPlaceholder": {
+    "defaultMessage": "example.com",
+    "description": "Placeholder of the web address field in the RichTextEditor link popover: an example address, shown while the field is empty. An address without a scheme is accepted and becomes an https link, so keep it a bare domain."
+  },
+  "@astryx.richTextEditor.link.invalidUrl": {
+    "defaultMessage": "Introduce una URL válida de http, https, mailto o tel.",
+    "description": "Error under the link popover address field when the entered address is not allowed. Keep the scheme names http, https, mailto, and tel untranslated."
+  },
+  "@astryx.richTextEditor.link.remove": {
+    "defaultMessage": "Quitar enlace",
+    "description": "Label and tooltip of the icon button in the RichTextEditor link popover that removes the link from the selected text and keeps the text."
+  },
+  "@astryx.richTextEditor.link.cancel": {
+    "defaultMessage": "Cancelar",
+    "description": "Label and tooltip of the icon button that closes the RichTextEditor link popover without changing anything."
+  },
+  "@astryx.richTextEditor.link.add": {
+    "defaultMessage": "Añadir enlace",
+    "description": "Label and tooltip of the icon button that applies the address in the RichTextEditor link popover when adding a new link."
+  },
+  "@astryx.richTextEditor.link.update": {
+    "defaultMessage": "Actualizar enlace",
+    "description": "Label and tooltip of the icon button that applies the address in the RichTextEditor link popover when changing an existing link address."
   },
   "@astryx.markdown.taskList": {
     "defaultMessage": "Lista de tareas",
@@ -581,7 +1025,31 @@
   },
   "@astryx.sideNav.heading.openMenu": {
     "defaultMessage": "{heading}, Abrir el menú",
-    "description": "Screen-reader-only label on the `⋯` overflow-menu button embedded in a SideNav section heading. Same string as `topNav.heading.openMenu` — translations may share."
+    "description": "Accessible name of the chevron menu button in SideNavHeading. `{heading}` is the visible product or workspace name and must be included unchanged."
+  },
+  "@astryx.slider.minimumThumb": {
+    "defaultMessage": "Valor mínimo",
+    "description": "Accessible name of the lower thumb of a range Slider (two thumbs), announced together with the Slider's own label, for example \"Price range, Minimum value, 20\". Never shown on screen."
+  },
+  "@astryx.slider.maximumThumb": {
+    "defaultMessage": "Valor máximo",
+    "description": "Accessible name of the upper thumb of a range Slider (two thumbs), announced together with the Slider's own label, for example \"Price range, Maximum value, 80\". Never shown on screen."
+  },
+  "@astryx.slider.required": {
+    "defaultMessage": "Obligatorio",
+    "description": "Screen-reader-only text that a required Slider adds to its description. One word, neutral tone."
+  },
+  "@astryx.slider.rangeValue": {
+    "defaultMessage": "{start} – {end}",
+    "description": "Text value of a range slider beside its track: the two selected values. `{start}` and `{end}` are already formatted numbers. Example: `20 – 80`."
+  },
+  "@astryx.tabBar.badgedItem": {
+    "defaultMessage": "{label}, {badge}",
+    "description": "Screen-reader name of a bottom tab bar item that shows a badge (\"Library, 3\"). {label} is the tab's visible name; {badge} is the badge's count or its own label (\"3 unread\"). Translators may reorder the two or change the separator."
+  },
+  "@astryx.tabBar.more": {
+    "defaultMessage": "Más",
+    "description": "Label of the bottom tab bar's More tab, shown under its icon when an app has more than five tabs, and the screen-reader name of the list it opens (the remaining tabs). As iOS's \"More\" tab: a short word, not \"Show more\"."
   },
   "@astryx.tabList.label": {
     "defaultMessage": "Pestañas",
@@ -591,9 +1059,21 @@
     "defaultMessage": "Tabla",
     "description": "Fallback screen-reader-only accessible name for a data-table region when the consumer provides none. Noun (\"a table\"), not the verb \"to table\"."
   },
+  "@astryx.table.loadMore": {
+    "defaultMessage": "Cargar más",
+    "description": "Button that requests another batch of table rows. Verb phrase; shown while additional rows are available."
+  },
   "@astryx.table.noData": {
     "defaultMessage": "Sin datos",
     "description": "Fallback empty-state text in the table body when there are zero rows. Neutral tone (not error-y); consumers commonly override with something specific like \"No results\"."
+  },
+  "@astryx.table.columnResize.resizeColumn": {
+    "defaultMessage": "Redimensionar columna {label}",
+    "description": "Accessible name for a Table column-resize handle (a vertical separator between header cells). `label` is the column header's visible text, or the column key when the header has no text."
+  },
+  "@astryx.table.columnResize.widthValue": {
+    "defaultMessage": "{width, number} {width, plural, one {píxel} many {píxeles} other {píxeles}}",
+    "description": "Value a screen reader announces for a Table column-resize handle when the column has no maximum width. `width` is the column's current value as a whole number of CSS pixels, for example \"133 pixels\"."
   },
   "@astryx.table.filter.allPlaceholder": {
     "defaultMessage": "Todos",
@@ -610,6 +1090,18 @@
   "@astryx.table.rowStatus.columnHeader": {
     "defaultMessage": "Estado de la fila",
     "description": "Screen-reader-only column header for the narrow status-indicator gutter a Table gains from useTableRowStatus. Sighted users see a blank gutter; assistive tech announces this as the column name."
+  },
+  "@astryx.table.selection.bulkActionsLabel": {
+    "defaultMessage": "Acciones masivas",
+    "description": "Accessible name for the contextual Toolbar shown while Table rows are selected."
+  },
+  "@astryx.table.selection.clearAll": {
+    "defaultMessage": "Deseleccionar todo",
+    "description": "Visible button label that clears the complete controlled Table row selection, including keys outside the current view."
+  },
+  "@astryx.table.selection.selectedCount": {
+    "defaultMessage": "{count, number} seleccionados",
+    "description": "Visible status in TableSelectionToolbar showing the number of selected rows."
   },
   "@astryx.table.selection.selectAllRows": {
     "defaultMessage": "Seleccionar todas las filas",
@@ -635,6 +1127,34 @@
     "defaultMessage": "Quitar el orden",
     "description": "Screen-reader-only label on a column header button that will remove the current sort. \"Clear\" here means remove, not transparent. Part of the sort set."
   },
+  "@astryx.table.sort.priority": {
+    "defaultMessage": "Prioridad {rank, number} de {total, number}",
+    "description": "Screen-reader description of a sortable Table column header button while several columns are sorted: this column's place in the sort order. The button's name is the column header text and its direction is announced from aria-sort."
+  },
+  "@astryx.tour.back": {
+    "defaultMessage": "Atrás",
+    "description": "Label of the button in a product tour's callout that moves to the previous step. Counterpart to `tour.next`; keep the two parallel."
+  },
+  "@astryx.tour.next": {
+    "defaultMessage": "Siguiente",
+    "description": "Label of the button in a product tour's callout that moves to the next step. Shown on every step but the last."
+  },
+  "@astryx.tour.done": {
+    "defaultMessage": "Terminar",
+    "description": "Label of the button on the last step of a product tour. Pressing it finishes the tour."
+  },
+  "@astryx.tour.skip": {
+    "defaultMessage": "Omitir",
+    "description": "Label of the optional button in a product tour's callout that ends the tour before its last step. Verb, as in `skip the tour`."
+  },
+  "@astryx.tour.close": {
+    "defaultMessage": "Cerrar recorrido",
+    "description": "\"Close\" = shut/dismiss, not \"nearby\". Screen-reader-only label on the close (X) button of a product tour's callout. Pressing it ends the tour."
+  },
+  "@astryx.tour.stepCount": {
+    "defaultMessage": "{current, number} de {total, number}",
+    "description": "Progress text in a product tour's callout, for example `2 of 5`: the number of the step that shows, then the number of steps in the tour."
+  },
   "@astryx.toast.dismiss": {
     "defaultMessage": "Descartar la notificación",
     "description": "Screen-reader-only label on the X button of a Toast (transient notification popup). Distinct from `banner.dismiss` (persistent banner)."
@@ -649,7 +1169,7 @@
   },
   "@astryx.topNav.heading.openMenu": {
     "defaultMessage": "{hasHeading, select, true {{heading}, } other {}}Abrir el menú",
-    "description": "Screen-reader-only label on the `⋯` overflow button in a TopNav section heading. Kept separate from `sideNav.heading.openMenu` so translations may diverge."
+    "description": "Accessible name of the chevron menu button in TopNavHeading. When `hasHeading` is `true`, include the visible product or workspace name `{heading}` unchanged; otherwise use the generic menu action without a separator."
   },
   "@astryx.topNav.landmarkLabel": {
     "defaultMessage": "Navegación superior",
@@ -665,11 +1185,15 @@
   },
   "@astryx.typeahead.loading": {
     "defaultMessage": "Cargando",
-    "description": "Screen-reader-only name for a spinner shown inside a Typeahead dropdown while suggestions are being fetched. Present-progressive form."
+    "description": "Screen-reader-only name for the spinner a Typeahead, Tokenizer or directly used BaseTypeahead shows while suggestions are being fetched; also announced once through the shared announcement channel when each search starts. Present-progressive form."
   },
   "@astryx.typeahead.searchResults": {
     "defaultMessage": "Resultados de búsqueda",
     "description": "Screen-reader-only accessible name for the list of suggestions inside a Typeahead dropdown."
+  },
+  "@astryx.typeahead.selectionCleared": {
+    "defaultMessage": "Se ha borrado {label}",
+    "description": "Polite screen-reader announcement after Backspace or Delete on a Typeahead's selected token clears its value. Live-region text, never shown on screen; `{label}` is the cleared value's visible text."
   },
   "@astryx.typeahead.clearSelection": {
     "defaultMessage": "Borrar la selección",
@@ -702,6 +1226,10 @@
   "@astryx.commandPalette.input.placeholder": {
     "defaultMessage": "Buscar…",
     "description": "Grey placeholder inside the CommandPalette's search input. Imperative verb; trailing `…` is one character."
+  },
+  "@astryx.commandPalette.input.label": {
+    "defaultMessage": "Buscar comandos",
+    "description": "Screen-reader-only accessible name for the CommandPalette query input. Distinguish it from the visible placeholder; verb followed by the app actions being searched."
   },
   "@astryx.commandPalette.list.label": {
     "defaultMessage": "Comandos",
@@ -737,7 +1265,23 @@
   },
   "@astryx.dateInput.invalidDate": {
     "defaultMessage": "Fecha no válida",
-    "description": "Screen-reader-only live-region alert in DateInput / DateTimeInput when the typed date cannot be parsed. The field silently reverts on blur, so this is the only rejection feedback a screen-reader user gets."
+    "description": "Error in DateInput / DateTimeInput, shown below the field and announced, when Enter or blur keeps typed text that cannot be read as a date. Text the field cannot finish, such as a one-digit year, shows it too."
+  },
+  "@astryx.dateInput.nonexistentDate": {
+    "defaultMessage": "{named, select, yes {Introduce una fecha real ({calendar})} other {Introduce una fecha real}}",
+    "description": "Error in DateInput / DateTimeInput, shown below the field and announced, when the typed date is readable but the calendar does not have it, such as February 30 or 30 Esfand in a common Persian year. Ask for a date that exists, in plain words. `named` is `yes` when the field's calendar differs from the app's calendar, and then {calendar} is the calendar's localized name from the platform, such as \"Persian Calendar\"; keep it in parentheses, because the name is a standalone form that may not fit inside a sentence."
+  },
+  "@astryx.dateInput.outOfRangeDate": {
+    "defaultMessage": "{bounds, select, both {Introduce una fecha del {min} al {max}} min {Introduce una fecha a partir del {min}} max {Introduce una fecha hasta el {max}} other {Introduce una fecha disponible}}",
+    "description": "Error in DateInput / DateTimeInput, shown below the field and announced, when the typed date is outside the allowed range. {min} and {max} are the bounds, written as dates in the field's calendar. `bounds` is `both`, `min`, or `max` for a date outside those bounds, and `other` for a date that a custom rule rejects."
+  },
+  "@astryx.dateInput.formatHint": {
+    "defaultMessage": "p. ej., {example}",
+    "description": "Placeholder hint in a DateInput / DateTimeInput date field that uses a calendar other than the Gregorian calendar, shown when the field is focused and empty. {example} is today's date, or the nearest date the field accepts, written in that calendar's numeric pattern, such as ۱۴۰۵/۸/۱۱."
+  },
+  "@astryx.dateInput.calendarDescription": {
+    "defaultMessage": "Las fechas usan el {calendar}",
+    "description": "Screen-reader-only description of a DateInput / DateTimeInput date field whose calendar differs from the app's calendar, such as a Persian field in a Gregorian app or a Gregorian field in a Persian app. {calendar} is the calendar's localized name from the platform, such as \"Persian Calendar\" or \"Gregorian Calendar\"."
   },
   "@astryx.dateInput.resetPicking": {
     "defaultMessage": "Restablecer",
@@ -765,11 +1309,11 @@
   },
   "@astryx.dateTimeInput.timeHint12h": {
     "defaultMessage": "p. ej., 2:30 p. m.",
-    "description": "Placeholder hint shown in the DateTimeInput time field when focused and empty with 12-hour format. Gives an example of expected input format."
+    "description": "Placeholder hint shown in the TimeInput and DateTimeInput time fields when focused and empty with 12-hour format. Gives an example of expected input format; write the example time as your locale writes 12-hour time."
   },
   "@astryx.dateTimeInput.timeHint24h": {
     "defaultMessage": "p. ej., 14:30",
-    "description": "Placeholder hint shown in the DateTimeInput time field when focused and empty with 24-hour format. Gives an example of expected input format."
+    "description": "Placeholder hint shown in the TimeInput and DateTimeInput time fields when focused and empty with 24-hour format. Gives an example of expected input format; write the example time as your locale writes 24-hour time."
   },
   "@astryx.dateTimeInput.timeSuffix": {
     "defaultMessage": "Hora de {label}",
@@ -786,6 +1330,18 @@
   "@astryx.dateRangeInput.dialogLabel": {
     "defaultMessage": "Elige un intervalo de fechas",
     "description": "Screen-reader-only accessible name for the popover dialog opened from a DateRangeInput. Imperative verb + noun phrase."
+  },
+  "@astryx.dateRangeInput.triggerLabel": {
+    "defaultMessage": "{label}: {value}",
+    "description": "Accessible name of the date range field trigger. `{label}` is the field label; `{value}` is the selected range, or the placeholder when nothing is selected. Example: `Travel dates: Mar 1 – Mar 10`."
+  },
+  "@astryx.dateRangeInput.rangeValue": {
+    "defaultMessage": "{start} – {end}",
+    "description": "The selected range on the date range field trigger. `{start}` and `{end}` are already formatted dates. Example: `Mar 1 – Mar 10`."
+  },
+  "@astryx.dateRangeInput.apply": {
+    "defaultMessage": "Aplicar",
+    "description": "Full-width primary button pinned at the bottom of the mobile date range picker. It saves the chosen start and end dates and closes the picker; until it is pressed, the field keeps its earlier dates. Imperative verb."
   },
   "@astryx.dateTimeInput.placeholder": {
     "defaultMessage": "Selecciona una fecha",
@@ -867,6 +1423,26 @@
     "defaultMessage": "Buscar…",
     "description": "Grey placeholder text inside the empty PowerSearch input. Imperative verb; trailing `…` is one character."
   },
+  "@astryx.powersearch.allFiltersRemoved": {
+    "defaultMessage": "Se han quitado todos los filtros",
+    "description": "Screen-reader announcement after a PowerSearch field's Clear all removes every filter. Distinct from @astryx.tokenizer.allRemoved: PowerSearch words its items as filters."
+  },
+  "@astryx.powersearch.editableFiltersRemoved": {
+    "defaultMessage": "Se han quitado los filtros editables",
+    "description": "Screen-reader announcement after a PowerSearch field's Clear all removes the filters the user can edit and keeps its read-only filters. Used instead of @astryx.powersearch.allFiltersRemoved while a read-only filter remains."
+  },
+  "@astryx.powersearch.valueOnlyMatch.text": {
+    "defaultMessage": "{field} {operator} «{value}»",
+    "description": "A typeahead suggestion for text typed with no field name before it: the complete filter that searches a text field for the typed text (for example 'Title contains \"partner\"'). field is the field label, operator the operator label, value the typed text, shown in quotation marks. Translators may reorder the parts."
+  },
+  "@astryx.powersearch.valueOnlyMatch.value": {
+    "defaultMessage": "{field} {operator} {value}",
+    "description": "A typeahead suggestion for text typed with no field name before it: a complete filter for one value that matches the text (for example \"Genre is Fiction\" or \"Owner is Jane Doe\"). field is the field label, operator the operator label, value the matching value's label. Translators may reorder the parts."
+  },
+  "@astryx.powersearch.valueOnlyMatch.more": {
+    "defaultMessage": "Más {field} que coinciden con ''{text}''",
+    "description": "The last typeahead suggestion of a field that has more matches for the typed text than the list shows; choosing it opens that field's value editor on the text (for example \"More Owner matching 'jane'\"). field is the field label, text the typed text. In ICU syntax two apostrophes write one apostrophe."
+  },
   "@astryx.resizable.collapsed": {
     "defaultMessage": "Contraído",
     "description": "aria-valuetext for the Resizable drag handle (role=separator) while its panel is collapsed to zero size. Replaces the numeric value announcement, since the numeric value is clamped to the minimum while collapsed. Adjective describing the panel state, not a verb/command."
@@ -901,7 +1477,7 @@
   },
   "@astryx.timeInput.invalidTime": {
     "defaultMessage": "Hora no válida",
-    "description": "Screen-reader-only live-region alert in TimeInput / DateTimeInput when the typed time cannot be parsed. \"Time\" = clock time (HH:MM). The field silently reverts on blur, so this is the only rejection feedback a screen-reader user gets."
+    "description": "Error message in TimeInput / DateTimeInput for a typed time that cannot be parsed or is outside the allowed range, shown below the field and announced to screen readers. \"Time\" = clock time (HH:MM). The typed text stays in the field so the person can correct it."
   },
   "@astryx.timeInput.openPicker": {
     "defaultMessage": "Abrir {label}",
@@ -929,7 +1505,11 @@
   },
   "@astryx.spinner.loading": {
     "defaultMessage": "Cargando",
-    "description": "Screen-reader-only default name for a standalone Spinner's role=\"status\" element, used when the consumer supplies neither `aria-label` nor a visible string label. Present-progressive form. Kept separate from `button.loading` and `typeahead.loading` — translations may diverge."
+    "description": "Screen-reader-only default name for a standalone Spinner's role=\"status\" element, used when the consumer supplies neither `aria-label` nor a visible string label; also announced once when a busy input or selector starts loading, in place of its decorative Spinner. Present-progressive form. Kept separate from `button.loading` and `typeahead.loading` — translations may diverge."
+  },
+  "@astryx.scrollRegion.label": {
+    "defaultMessage": "Contenido",
+    "description": "Accessible name of a scrolling content region (LayoutContent, LayoutPanel or StackItem) when the caller gives none. A screen reader announces it with the region's group role while the region scrolls."
   },
   "@astryx.chatComposerDrawer.expand": {
     "defaultMessage": "Expandir {label}",
@@ -950,6 +1530,10 @@
   "@astryx.chatLayout.newMessages": {
     "defaultMessage": "Mensajes nuevos",
     "description": "Text on a floating pill at the bottom of a chat viewport when unseen messages arrive below the fold; clicking scrolls to bottom. Keep short — narrow pill."
+  },
+  "@astryx.chatVirtualizer.label": {
+    "defaultMessage": "Mensajes",
+    "description": "Accessible name of a lab ChatVirtualizer's own scroll container, which keyboard users can focus and scroll, when the caller gives no label."
   },
   "@astryx.chatLayoutScrollButton.scrollToBottom": {
     "defaultMessage": "Desplazar hasta abajo",
@@ -991,6 +1575,14 @@
     "defaultMessage": "{count} llamadas a herramientas",
     "description": "Summary label shown in the group header when multiple tool calls are expanded. {count} is the number of calls."
   },
+  "@astryx.chatTriggerMenu.noResults": {
+    "defaultMessage": "Sin resultados",
+    "description": "Shown in a chat composer's @-mention or slash-command menu when the typed query matches no suggestion and the trigger sets no empty message of its own. Very short (2 words); neutral tone."
+  },
+  "@astryx.chatTriggerMenu.searching": {
+    "defaultMessage": "Buscando…",
+    "description": "Shown, and announced politely to screen readers, while a chat composer's @-mention or slash-command menu waits for async search results. Present participle; trailing `…` is one character."
+  },
   "@astryx.chatTriggerMenu.suggestions": {
     "defaultMessage": "Sugerencias",
     "description": "Screen-reader-only fallback label for the popover listbox opened by a trigger character (`@`, `/`) in the chat composer when the trigger provides no specific label."
@@ -1007,13 +1599,29 @@
     "defaultMessage": "Copiar el código",
     "description": "\"Code\" = source code. Aria label AND tooltip on the CodeBlock copy button in its default state. Pairs with `codeBlock.copied` (post-click state)."
   },
+  "@astryx.codeBlock.copyFailed": {
+    "defaultMessage": "No se ha podido copiar el valor al portapapeles.",
+    "description": "Aria label, tooltip and screen-reader announcement on the CodeBlock copy button for ~2s after the clipboard write fails. Pairs with `codeBlock.copyCode` and `codeBlock.copied`."
+  },
   "@astryx.codeBlock.code": {
     "defaultMessage": "Código",
     "description": "Screen-reader-only fallback name for a code-snippet scroll container when the code's language is unknown. \"Code\" = source code, not secret code or code of conduct."
   },
+  "@astryx.codeBlock.diffLabel": {
+    "defaultMessage": "Diff de {language}",
+    "description": "Header label of a CodeBlock that shows a diff of code in a language, for example `tsx diff`. {language} is the language's name. \"diff\" is also the name of the diff code format and is usually left untranslated; reorder if your language needs it."
+  },
   "@astryx.field.optional": {
     "defaultMessage": "Opcional",
     "description": "Visible indicator shown next to a form field's label when the field is optional (isOptional). Mutually exclusive with the required indicator. Very short — appears inline after the label text."
+  },
+  "@astryx.field.labelTooltip": {
+    "defaultMessage": "Acerca de {label}",
+    "description": "Screen-reader name of the small info button after a form field's label; the button shows help about the field. {label} is the field's visible label. Example: `About Auto-save`."
+  },
+  "@astryx.field.errorFallback": {
+    "defaultMessage": "Valor no válido",
+    "description": "Screen-reader-only text that describes a text field whose error status has no message, so assistive technology hears that the value has an error. Short, no punctuation; read after the field's label."
   },
   "@astryx.field.required": {
     "defaultMessage": "Obligatorio",
@@ -1043,6 +1651,18 @@
     "defaultMessage": "1 archivo seleccionado: {fileName}",
     "description": "Live-region announcement when a single file is successfully selected."
   },
+  "@astryx.fileInput.fileSize.bytes": {
+    "defaultMessage": "{size, number, ::group-off} B",
+    "description": "File-size limit below 1024 bytes in FileInput validation feedback. {size} is a number of bytes. Localize the unit abbreviation; do not add digit grouping."
+  },
+  "@astryx.fileInput.fileSize.kilobytes": {
+    "defaultMessage": "{size, number, :: .0 group-off} KB",
+    "description": "File-size limit from 1024 bytes up to one megabyte in FileInput validation feedback. {size} is bytes divided by 1024, displayed to one decimal place without digit grouping. Localize the unit abbreviation."
+  },
+  "@astryx.fileInput.fileSize.megabytes": {
+    "defaultMessage": "{size, number, :: .0 group-off} MB",
+    "description": "File-size limit of at least one megabyte in FileInput validation feedback. {size} is bytes divided by 1048576, displayed to one decimal place without digit grouping. Localize the unit abbreviation."
+  },
   "@astryx.fileInput.filesSelected": {
     "defaultMessage": "{count} archivos seleccionados",
     "description": "Live-region announcement when multiple files are successfully selected."
@@ -1063,6 +1683,82 @@
     "defaultMessage": "{label}, {fileNames}",
     "description": "Accessible name for a FileInput trigger that has files attached, composing the field label with the selected filenames. Example: `Attachments, report.pdf, notes.txt`."
   },
+  "@astryx.kbd.key.alt": {
+    "defaultMessage": "Alt",
+    "description": "Spoken name of the Alt modifier key in a keyboard shortcut's accessible name."
+  },
+  "@astryx.kbd.key.altShort": {
+    "defaultMessage": "Alt",
+    "description": "Abbreviated visible label of the Alt keycap on non-Apple platforms (Apple platforms show the Option symbol). Localize to the keyboard's conventional short label."
+  },
+  "@astryx.kbd.key.backspace": {
+    "defaultMessage": "Retroceso",
+    "description": "Spoken name of the Backspace key in a keyboard shortcut's accessible name."
+  },
+  "@astryx.kbd.key.command": {
+    "defaultMessage": "Comando",
+    "description": "Spoken name of the Command modifier key on Apple platforms in a keyboard shortcut's accessible name."
+  },
+  "@astryx.kbd.key.control": {
+    "defaultMessage": "Control",
+    "description": "Spoken name of the Control modifier key in a keyboard shortcut's accessible name. Also resolves the mod key on non-Apple platforms."
+  },
+  "@astryx.kbd.key.controlShort": {
+    "defaultMessage": "Ctrl",
+    "description": "Abbreviated visible label of the Control keycap used for mod on non-Apple platforms. Localize to the keyboard's conventional short label."
+  },
+  "@astryx.kbd.key.down": {
+    "defaultMessage": "Flecha abajo",
+    "description": "Spoken name of the down arrow key in a keyboard shortcut's accessible name."
+  },
+  "@astryx.kbd.key.enter": {
+    "defaultMessage": "Intro",
+    "description": "Spoken name of the Enter or Return key in a keyboard shortcut's accessible name."
+  },
+  "@astryx.kbd.key.escape": {
+    "defaultMessage": "Escape",
+    "description": "Spoken name of the Escape key in a keyboard shortcut's accessible name. Also used for the esc alias."
+  },
+  "@astryx.kbd.key.escapeShort": {
+    "defaultMessage": "Esc",
+    "description": "Abbreviated visible label of the Escape keycap. Also used for the esc alias."
+  },
+  "@astryx.kbd.key.left": {
+    "defaultMessage": "Flecha izquierda",
+    "description": "Spoken name of the left arrow key in a keyboard shortcut's accessible name."
+  },
+  "@astryx.kbd.key.plus": {
+    "defaultMessage": "Más",
+    "description": "Spoken name of the literal plus key in a keyboard shortcut's accessible name, distinct from the separator between keys."
+  },
+  "@astryx.kbd.key.right": {
+    "defaultMessage": "Flecha derecha",
+    "description": "Spoken name of the right arrow key in a keyboard shortcut's accessible name."
+  },
+  "@astryx.kbd.key.shift": {
+    "defaultMessage": "Mayús",
+    "description": "Spoken name of the Shift modifier key in a keyboard shortcut's accessible name."
+  },
+  "@astryx.kbd.key.shiftShort": {
+    "defaultMessage": "Mayús",
+    "description": "Abbreviated visible label of the Shift keycap on non-Apple platforms (Apple platforms show the Shift symbol). Localize to the keyboard's conventional short label."
+  },
+  "@astryx.kbd.key.tab": {
+    "defaultMessage": "Tabulador",
+    "description": "Spoken name of the Tab key in a keyboard shortcut's accessible name."
+  },
+  "@astryx.kbd.key.up": {
+    "defaultMessage": "Flecha arriba",
+    "description": "Spoken name of the up arrow key in a keyboard shortcut's accessible name."
+  },
+  "@astryx.kbd.key.windowsShort": {
+    "defaultMessage": "Win",
+    "description": "Abbreviated visible label of the Windows logo keycap, shown for the meta key on non-Apple platforms. Localize to the keyboard's conventional short label."
+  },
+  "@astryx.kbd.shortcut": {
+    "defaultMessage": "{shortcut} + {key}",
+    "description": "Combines spoken key names into one keyboard shortcut's accessible name. {shortcut} is the preceding keys and {key} is the next key's localized spoken name. Applied once for each key after the first; translators may change the separator or order."
+  },
   "@astryx.keyboardHint.toNavigate": {
     "defaultMessage": "para navegar",
     "description": "Trailing text in the keyboard-hint badge, shown after arrow-key icons — reads as `← → to navigate`. Lowercase sentence fragment completing the visual phrase; the badge is aria-hidden, so this is for sighted users only."
@@ -1082,6 +1778,14 @@
   "@astryx.lightbox.zoomedOut": {
     "defaultMessage": "Reducido",
     "description": "Polite screen-reader announcement after zooming back out of a Lightbox image. Pairs with `lightbox.zoomedIn`."
+  },
+  "@astryx.lightbox.captionMore": {
+    "defaultMessage": "más",
+    "description": "Visible label of the button after a Lightbox caption that two lines cut short, for a single photo or a gallery. It opens the full caption over the photo. Pairs with `lightbox.captionLess`."
+  },
+  "@astryx.lightbox.captionLess": {
+    "defaultMessage": "menos",
+    "description": "Visible label of the same button while a Lightbox caption is open in full over the photo. It closes the full caption. Pairs with `lightbox.captionMore`."
   },
   "@astryx.metadataList.showMore": {
     "defaultMessage": "Mostrar más",
@@ -1127,6 +1831,10 @@
     "defaultMessage": "Aumentar {label}",
     "description": "Accessible label for the NumberInput button that increases the value by one configured step. Example: `Increment Quantity`."
   },
+  "@astryx.numberInput.invalidNumber": {
+    "defaultMessage": "Número no válido",
+    "description": "Error in NumberInput, shown as the field's error status and announced, when Enter or blur meets typed text the field cannot commit: text that is not a number, a number with a fraction in a whole-number field, or any number while the field's minimum is above its maximum. The typed text stays in the field."
+  },
   "@astryx.selector.clearLabel": {
     "defaultMessage": "Borrar {label}",
     "description": "Screen-reader-only label on the X that clears the selected value from a Selector. `{label}` is the selector's visible label — example: `Clear Country`."
@@ -1167,9 +1875,17 @@
     "defaultMessage": "Contraer la fila",
     "description": "Screen-reader-only label on the row-expand chevron when the row is currently expanded. Part of the four-way expand/collapse set."
   },
+  "@astryx.tableRowExpansion.collapseRowNamed": {
+    "defaultMessage": "Contraer {label}",
+    "description": "Aria label for an expanded row expansion control when a human-readable identity is available. `label` is the row identity from getRowLabel."
+  },
   "@astryx.tableRowExpansion.expandRow": {
     "defaultMessage": "Expandir la fila",
     "description": "Screen-reader-only label on the row-expand chevron when the row is currently collapsed. Part of a four-way set with `collapseRow`, `expandAllRows`, `collapseAllRows`."
+  },
+  "@astryx.tableRowExpansion.expandRowNamed": {
+    "defaultMessage": "Expandir {label}",
+    "description": "Aria label for a collapsed row expansion control when a human-readable identity is available. `label` is the row identity from getRowLabel."
   },
   "@astryx.tableRowExpansion.columnHeader": {
     "defaultMessage": "Expansión de la fila",
@@ -1219,13 +1935,29 @@
     "defaultMessage": "error",
     "description": "Screen-reader-only status word rendered next to a Stepper step label when status=error. Lowercase noun; read mid-sentence after the step label."
   },
+  "@astryx.step.status.unavailable": {
+    "defaultMessage": "no disponible",
+    "description": "Screen-reader-only status word rendered next to a disabled Stepper step label in the compact layout, where the step has no button to say it is disabled. Lowercase adjective; read mid-sentence after the step label."
+  },
+  "@astryx.switch.loading": {
+    "defaultMessage": "Cargando",
+    "description": "Screen-reader-only live-region announcement while a Switch is in its busy state (spinner shown, action in flight)."
+  },
   "@astryx.tableTree.collapseRow": {
     "defaultMessage": "Contraer la fila",
     "description": "Aria label for the Table tree-data expander chevron when the row is currently expanded."
   },
+  "@astryx.tableTree.collapseRowNamed": {
+    "defaultMessage": "Contraer {label}",
+    "description": "Aria label for an expanded Table tree-data row when a human-readable identity is available. `label` is the row identity from getRowLabel."
+  },
   "@astryx.tableTree.expandRow": {
     "defaultMessage": "Expandir la fila",
     "description": "Aria label for the Table tree-data expander chevron when the row is currently collapsed."
+  },
+  "@astryx.tableTree.expandRowNamed": {
+    "defaultMessage": "Expandir {label}",
+    "description": "Aria label for a collapsed Table tree-data row when a human-readable identity is available. `label` is the row identity from getRowLabel."
   },
   "@astryx.tableTree.collapseAllRows": {
     "defaultMessage": "Contraer todas las filas",
@@ -1235,6 +1967,10 @@
     "defaultMessage": "Expandir todas las filas",
     "description": "Aria label for the Table tree-data header toggle when rows are collapsed and clicking it expands them."
   },
+  "@astryx.textArea.counter": {
+    "defaultMessage": "{count, number}/{limit, number}",
+    "description": "Visible character counter at the bottom of a TextArea that has a character limit, for example `62/2,000`. `{count}` is the characters typed so far and `{limit}` the limit; keep both numbers and reorder or change the separator if your language needs to."
+  },
   "@astryx.textArea.charactersRemaining": {
     "defaultMessage": "{count, number} {count, plural, one {carácter restante} many {caracteres restantes} other {caracteres restantes}}",
     "description": "Screen-reader-only announcement of how many characters the user can still type before hitting a TextArea's maxLength. Announced politely as the count nears the limit. `{count}` is the number remaining — example: `12 characters remaining`."
@@ -1242,6 +1978,10 @@
   "@astryx.textArea.charactersOverLimit": {
     "defaultMessage": "{count, number} {count, plural, one {carácter por encima del límite} many {caracteres por encima del límite} other {caracteres por encima del límite}}",
     "description": "Screen-reader-only assertive announcement when the user has typed past a TextArea's maxLength. `{count}` is how many characters over — example: `3 characters over the limit`."
+  },
+  "@astryx.inputClearButton.tooltip": {
+    "defaultMessage": "Borrar",
+    "description": "Tooltip shown on hover or keyboard focus over the X button inside an input that clears its value. Verb, imperative. Shown alone beside the field, so it names only the action; the screen-reader label names the field separately."
   },
   "@astryx.textInput.clearLabel": {
     "defaultMessage": "Borrar {label}",
@@ -1259,6 +1999,10 @@
     "defaultMessage": "Miniatura",
     "description": "Generic screen-reader name for a Thumbnail (image preview) that has no `alt` or `label`. Last-resort fallback so the control is never nameless; prefer a real name via `alt` or `label`."
   },
+  "@astryx.thumbnail.nameWithAlt": {
+    "defaultMessage": "{label} — {alt}",
+    "description": "Accessible name of a thumbnail that has both a label and image alt text. `{label}` is the caller label, such as a file name; `{alt}` describes the image. Example: `Invoice.pdf — First page of the invoice`."
+  },
   "@astryx.timeInput.clearLabel": {
     "defaultMessage": "Borrar {label}",
     "description": "Screen-reader-only label on the X that clears the value from a TimeInput. Example: `Clear Start time`."
@@ -1271,9 +2015,17 @@
     "defaultMessage": "Copiar",
     "description": "Short label shown in the tooltip on a Timestamp copyable-hover-card row's copy button (hover/focus), in its default state. Imperative verb. Pairs with `timestamp.copied` (post-click state). The full `copyValue` string remains the button's aria-label for assistive tech."
   },
+  "@astryx.timestamp.copyFailed": {
+    "defaultMessage": "No se ha podido copiar el valor al portapapeles.",
+    "description": "Aria label, tooltip and screen-reader announcement on a Timestamp copy button for ~1.5s after the clipboard write fails. Pairs with `timestamp.copyValue` and `timestamp.copied`."
+  },
   "@astryx.timestamp.copied": {
     "defaultMessage": "Copiado",
     "description": "Aria label on a Timestamp copy button for ~1.5s after a successful copy, and the text announced to a polite live region. Past-participle (\"has been copied\"); pairs with `timestamp.copyValue`."
+  },
+  "@astryx.timestamp.relativeLabel": {
+    "defaultMessage": "{relative}, {date}",
+    "description": "Accessible name of a relative Timestamp: the words it shows, then the full date (\"2 hours ago, March 25, 2026 at 10:00:00 AM Coordinated Universal Time\"). {relative} must come first and stay unchanged, so voice control can find a control named by it. Translators may change the separator."
   },
   "@astryx.timestamp.detailsLabel": {
     "defaultMessage": "Detalles de la marca de tiempo",
@@ -1307,6 +2059,22 @@
     "defaultMessage": "{count, number} de {total, number} seleccionados",
     "description": "Polite screen-reader announcement of how many MultiSelector options are selected out of the total, spoken after each toggle. Live-region text, never shown on screen; example: `3 of 12 selected`."
   },
+  "@astryx.multiSelector.selectedCount": {
+    "defaultMessage": "{count, plural, one {# seleccionado} many {# seleccionados} other {# seleccionados}}",
+    "description": "Visible text on a closed MultiSelector's trigger when it shows a count of the chosen options (`triggerDisplay=\"count\"`), for example `2 selected`. `{count}` is the number of chosen options; use a plural form if your language needs one."
+  },
+  "@astryx.multiSelector.overflowCount": {
+    "defaultMessage": "+{count, number}",
+    "description": "How many more options are selected than a multi-select trigger shows: after its badges, and as the last item of its list of labels (`Red, Green, Blue, +2`). `{count}` is how many more. Translators may replace the plus sign."
+  },
+  "@astryx.multiSelector.createOption": {
+    "defaultMessage": "Crear «{query}»",
+    "description": "Label of the first row in a MultiSelector's search panel when `hasCreate` is set and the typed text matches no option. Picking it reports a creation to the caller. `{query}` is the trimmed text the person typed, shown in quotes."
+  },
+  "@astryx.multiSelector.optionCreated": {
+    "defaultMessage": "{label} creado",
+    "description": "Polite screen-reader announcement after the create row of a MultiSelector is picked. Live-region text, never shown on screen; `{label}` is the text the person typed."
+  },
   "@astryx.multiSelector.emptySearchResults": {
     "defaultMessage": "No se han encontrado resultados",
     "description": "Shown in a MultiSelector's dropdown panel when the search query matches no options, and announced in a polite live region at the same time. Short; neutral tone (not error-y)."
@@ -1327,6 +2095,10 @@
     "defaultMessage": "{count, number} {count, plural, one {resultado} many {resultados} other {resultados}}",
     "description": "Polite screen-reader announcement of how many suggestions a Typeahead search returned. Live-region text, never shown on screen; example: `1 result`, `12 results`."
   },
+  "@astryx.tokenizer.overflowCount": {
+    "defaultMessage": "+{count, number} más",
+    "description": "Shown at the end of a one-line Tokenizer when tokens do not fit, for example `+3 more`. {count} is the number of hidden tokens. Keep it short."
+  },
   "@astryx.tokenizer.tokenAdded": {
     "defaultMessage": "Se ha añadido {label}",
     "description": "Polite screen-reader announcement after a token is added to a Tokenizer, either picked from the suggestions or newly created. Live-region text, never shown on screen; `{label}` is the token's visible text."
@@ -1334,6 +2106,82 @@
   "@astryx.tokenizer.tokenRemoved": {
     "defaultMessage": "Se ha quitado {label}",
     "description": "Polite screen-reader announcement after a token is removed from a Tokenizer, by its × button or by Backspace. Live-region text, never shown on screen; `{label}` is the token's visible text."
+  },
+  "@astryx.tokenizer.search": {
+    "defaultMessage": "Buscar {label}",
+    "description": "Accessible name of the search field at the top of a Tokenizer's bottom sheet (the touch presentation). `{label}` is the field's own label, e.g. `Search Tags`. Not shown on screen."
+  },
+  "@astryx.tokenizer.searchPlaceholder": {
+    "defaultMessage": "Buscar…",
+    "description": "Placeholder inside the search field at the top of a Tokenizer's bottom sheet, shown while the query is empty. Single word plus ellipsis."
+  },
+  "@astryx.tokenizer.noResultsDescription": {
+    "defaultMessage": "Prueba con otra búsqueda.",
+    "description": "Supporting sentence under the no-results empty-state title inside a Tokenizer's bottom sheet, suggesting the person change the query."
+  },
+  "@astryx.tokenizer.create": {
+    "defaultMessage": "Crear «{value}»",
+    "description": "Label of a Tokenizer's create row, in the inline menu and the bottom sheet, when `hasCreate` is set and the typed text matches no existing item. `{value}` is the typed text, e.g. `Create \"Marketing\"`."
+  },
+  "@astryx.tokenizer.add": {
+    "defaultMessage": "Añadir",
+    "description": "Visible label of the button at the end of the create row inside a Tokenizer's bottom sheet; pressing it adds the typed text as a new token. Imperative verb; short."
+  },
+  "@astryx.tokenizer.addValue": {
+    "defaultMessage": "Añadir {value}",
+    "description": "Screen-reader-only name of the create row's Add button inside a Tokenizer's bottom sheet. `{value}` is the typed text, e.g. `Add Marketing`."
+  },
+  "@astryx.tokenizer.done": {
+    "defaultMessage": "Listo",
+    "description": "Label for immediate-apply Tokenizer bottom-sheet flows. Draft selection flows use tokenizer.save."
+  },
+  "@astryx.tokenizer.save": {
+    "defaultMessage": "Guardar",
+    "description": "Label of the primary footer button inside a Tokenizer's bottom sheet; pressing it commits the current selection draft and closes the sheet. Imperative verb; short."
+  },
+  "@astryx.tokenizer.selectionLimit": {
+    "defaultMessage": "Selecciona hasta {count, plural, one {# elemento} many {# elementos} other {# elementos}}",
+    "description": "Tooltip on the disabled Save action when a Tokenizer selection draft exceeds a maxEntries limit that changed while the sheet was open. `{count}` is the current maximum."
+  },
+  "@astryx.tokenizer.discardChangesTitle": {
+    "defaultMessage": "¿Descartar cambios?",
+    "description": "Title of the confirmation dialog shown when someone tries to dismiss a Tokenizer bottom sheet after changing its selection draft. A question."
+  },
+  "@astryx.tokenizer.discardChangesDescription": {
+    "defaultMessage": "Los cambios en {label} no se han guardado.",
+    "description": "Body of the dirty-dismiss confirmation inside a Tokenizer bottom sheet. `{label}` is the field label, e.g. `Your changes to Tags haven't been saved.`"
+  },
+  "@astryx.tokenizer.keepEditing": {
+    "defaultMessage": "Seguir editando",
+    "description": "Label of the safe cancel action in the Tokenizer dirty-dismiss confirmation. It closes the confirmation and returns to the unchanged draft."
+  },
+  "@astryx.tokenizer.discardChanges": {
+    "defaultMessage": "Descartar cambios",
+    "description": "Label of the destructive action in the Tokenizer dirty-dismiss confirmation. It closes the sheet without committing its selection draft."
+  },
+  "@astryx.tokenizer.clearAllTitle": {
+    "defaultMessage": "¿Borrar todos los elementos seleccionados?",
+    "description": "Title of the confirmation dialog shown when the person presses Clear all inside a Tokenizer's bottom sheet. A question."
+  },
+  "@astryx.tokenizer.clearAllDescription": {
+    "defaultMessage": "Se eliminarán todos los elementos seleccionados de {label}.",
+    "description": "Body of the Clear all confirmation dialog inside a Tokenizer's bottom sheet. `{label}` is the field's own label, e.g. `This removes all selected items from Tags.`"
+  },
+  "@astryx.tokenizer.nothingToClear": {
+    "defaultMessage": "No hay nada seleccionado",
+    "description": "Tooltip on the disabled Clear all action in a Tokenizer's bottom sheet while no item is selected; keeps the action focusable and says why it does nothing."
+  },
+  "@astryx.tokenizer.allRemoved": {
+    "defaultMessage": "Se han quitado todos los elementos",
+    "description": "Polite screen-reader announcement after a Tokenizer's Clear all has removed every selected item: the inline Clear all button, or a confirmed Clear all in the bottom sheet. Live-region text, never shown on screen."
+  },
+  "@astryx.tokenizer.selectedCount": {
+    "defaultMessage": "{count, number} seleccionados",
+    "description": "Screen-reader-only lead-in of the description on a Tokenizer's bottom-sheet trigger (the touch presentation), followed by the selected token labels. `{count}` is how many tokens are selected, e.g. `2 selected`. Not shown on screen."
+  },
+  "@astryx.tokenizer.clearSelection": {
+    "defaultMessage": "Borrar selección",
+    "description": "Label of the destructive action button in the Clear all confirmation dialog inside a Tokenizer's bottom sheet. Imperative verb phrase; confirms removing every token."
   },
   "@astryx.lightbox.imagePosition": {
     "defaultMessage": "Imagen {index, number} de {total, number}",
@@ -1345,11 +2193,11 @@
   },
   "@astryx.transferList.selectedLabel": {
     "defaultMessage": "Seleccionados",
-    "description": "Default heading above the right-hand panel of a lab TransferList, which holds the options the user has chosen. Consumers usually override this with a domain noun (e.g. \"Shown columns\")."
+    "description": "Default heading above the first panel of a TransferList (at the inline start), which holds the options the user has chosen. Consumers usually override this with a domain noun (e.g. \"Shown columns\")."
   },
   "@astryx.transferList.availableLabel": {
     "defaultMessage": "Disponibles",
-    "description": "Default heading above the left-hand panel of a lab TransferList, which holds the options not yet chosen. Consumers usually override this with a domain noun (e.g. \"Hidden columns\")."
+    "description": "Default heading above the second panel of a TransferList, which holds the options not yet chosen. Consumers usually override this with a domain noun (e.g. \"Hidden columns\")."
   },
   "@astryx.transferList.ungroupedLabel": {
     "defaultMessage": "Otros",
@@ -1357,106 +2205,630 @@
   },
   "@astryx.transferList.searchPlaceholder": {
     "defaultMessage": "Buscar…",
-    "description": "Placeholder in the single search field that filters both panels of a lab TransferList. Same English as `selector.searchPlaceholder` but a separate key so it can be phrased for two lists."
+    "description": "Placeholder in the single search field that filters both panels of a TransferList. Same English as `selector.searchPlaceholder` but a separate key so it can be phrased for two lists."
   },
   "@astryx.transferList.searchLabel": {
     "defaultMessage": "Buscar {label}",
-    "description": "Screen-reader-only label on the search field of a lab TransferList, naming what is being searched. `{label}` is the component's own label (e.g. \"Search Table columns\")."
+    "description": "Screen-reader-only label on the search field of a TransferList, naming what is being searched. `{label}` is the component's own label (e.g. \"Search Table columns\")."
   },
   "@astryx.transferList.selectedEmpty": {
     "defaultMessage": "No hay opciones seleccionadas",
-    "description": "Message shown inside the selected panel of a lab TransferList when the user has chosen nothing yet."
+    "description": "Message shown inside the selected panel of a TransferList when the user has chosen nothing yet."
   },
   "@astryx.transferList.availableEmpty": {
     "defaultMessage": "No hay opciones disponibles",
-    "description": "Message shown inside the available panel of a lab TransferList when every option has already been moved to the selected panel."
+    "description": "Message shown inside the available panel of a TransferList when every option has already been moved to the selected panel."
   },
   "@astryx.transferList.noResults": {
     "defaultMessage": "Sin resultados",
-    "description": "Message shown inside either panel of a lab TransferList when the search query matches nothing in that panel."
+    "description": "Message shown inside either panel of a TransferList when the search query matches nothing in that panel."
   },
   "@astryx.transferList.clear": {
     "defaultMessage": "Borrar",
-    "description": "Label on the bulk action in a lab TransferList's selected-panel header that removes every option that is allowed to be removed. Locked options stay."
+    "description": "Label on the bulk action in a TransferList's selected-panel header that removes every option that is allowed to be removed. Locked options stay."
   },
   "@astryx.transferList.addAll": {
     "defaultMessage": "Añadir todo",
-    "description": "Label on the bulk action in a lab TransferList's available-panel header that moves every remaining option into the selected panel."
+    "description": "Label on the bulk action in a TransferList's available-panel header that moves every remaining option into the selected panel."
   },
   "@astryx.transferList.addOption": {
     "defaultMessage": "Añadir {label}",
-    "description": "Accessible label on the per-row + button that moves one option into the selected panel of a lab TransferList. `{label}` is that option's visible text (e.g. \"Add Owner\")."
+    "description": "Accessible label on the per-row + button that moves one option into the selected panel of a TransferList. `{label}` is that option's visible text (e.g. \"Add Owner\")."
   },
   "@astryx.transferList.removeOption": {
     "defaultMessage": "Quitar {label}",
-    "description": "Accessible label on the per-row × button that moves one option out of the selected panel of a lab TransferList. `{label}` is that option's visible text (e.g. \"Remove Name\")."
+    "description": "Accessible label on the per-row × button that moves one option out of the selected panel of a TransferList. `{label}` is that option's visible text (e.g. \"Remove Name\")."
   },
   "@astryx.transferList.reorderOption": {
     "defaultMessage": "Reordenar {label}",
-    "description": "Accessible label on the per-row drag handle that reorders one option within the selected panel of a lab TransferList. `{label}` is that option's visible text (e.g. \"Reorder Name\")."
+    "description": "Accessible label on the per-row drag handle that reorders one option within the selected panel of a TransferList. `{label}` is that option's visible text (e.g. \"Reorder Name\")."
   },
   "@astryx.transferList.transferDisabled": {
     "defaultMessage": "No se puede mover {label}",
-    "description": "Default tooltip explaining why a locked option in a lab TransferList cannot be transferred between panels. `{label}` is the option's visible text. Consumers may override per option."
+    "description": "Default tooltip explaining why a locked option in a TransferList cannot be transferred between panels. `{label}` is the option's visible text. Consumers may override per option."
   },
   "@astryx.transferList.reorderDisabled": {
     "defaultMessage": "No se puede reordenar {label}",
-    "description": "Default tooltip explaining why a locked option in a lab TransferList cannot be moved within the selected panel. `{label}` is the option's visible text. Consumers may override per option."
+    "description": "Default tooltip explaining why a locked option in a TransferList cannot be moved within the selected panel. `{label}` is the option's visible text. Consumers may override per option."
   },
   "@astryx.transferList.reorderInstructions": {
     "defaultMessage": "Pulsa Space o Enter para coger un elemento. Usa Arrow Up, Arrow Down, Home o End para moverlo. Pulsa Space o Enter para soltarlo o Escape para cancelar.",
-    "description": "Screen-reader-only instructions describing the keyboard reorder contract, referenced by every drag handle in a lab TransferList. Never shown on screen. Name the actual keys your locale's users press."
+    "description": "Screen-reader-only instructions describing the keyboard reorder contract, referenced by every drag handle in a TransferList. Never shown on screen. Name the actual keys your locale's users press."
   },
   "@astryx.transferList.announceAdded": {
     "defaultMessage": "Se ha añadido {label}. {count, number} {count, plural, one {elemento seleccionado} many {elementos seleccionados} other {elementos seleccionados}}.",
-    "description": "Polite screen-reader announcement after one option moves into the selected panel of a lab TransferList. Live-region text, never shown on screen; `{label}` is the option's visible text and `{count}` is the new selected total."
+    "description": "Polite screen-reader announcement after one option moves into the selected panel of a TransferList. Live-region text, never shown on screen; `{label}` is the option's visible text and `{count}` is the new selected total."
   },
   "@astryx.transferList.announceRemoved": {
     "defaultMessage": "Se ha quitado {label}. {count, number} {count, plural, one {elemento seleccionado} many {elementos seleccionados} other {elementos seleccionados}}.",
-    "description": "Polite screen-reader announcement after one option moves out of the selected panel of a lab TransferList. Live-region text, never shown on screen; `{label}` is the option's visible text and `{count}` is the new selected total."
+    "description": "Polite screen-reader announcement after one option moves out of the selected panel of a TransferList. Live-region text, never shown on screen; `{label}` is the option's visible text and `{count}` is the new selected total."
   },
   "@astryx.transferList.announceBulkAdded": {
     "defaultMessage": "{count, number} {count, plural, one {elemento añadido} many {elementos añadidos} other {elementos añadidos}}.",
-    "description": "Polite screen-reader announcement after the Add all bulk action in a lab TransferList. Live-region text, never shown on screen; `{count}` is how many options moved."
+    "description": "Polite screen-reader announcement after the Add all bulk action in a TransferList. Live-region text, never shown on screen; `{count}` is how many options moved."
   },
   "@astryx.transferList.announceBulkRemoved": {
     "defaultMessage": "{count, number} {count, plural, one {elemento quitado} many {elementos quitados} other {elementos quitados}}.",
-    "description": "Polite screen-reader announcement after the Clear bulk action in a lab TransferList. Live-region text, never shown on screen; `{count}` is how many options moved."
+    "description": "Polite screen-reader announcement after the Clear bulk action in a TransferList. Live-region text, never shown on screen; `{count}` is how many options moved."
   },
   "@astryx.transferList.announceGrabbed": {
     "defaultMessage": "Se ha cogido {label}, posición {position, number} de {total, number}. Usa las flechas para moverlo, Space o Enter para soltarlo o Escape para cancelar.",
-    "description": "Polite screen-reader announcement when a lab TransferList row enters keyboard reorder mode. Live-region text, never shown on screen; `{position}` is 1-based within the selected panel."
+    "description": "Polite screen-reader announcement when a TransferList row enters keyboard reorder mode. Live-region text, never shown on screen; `{position}` is 1-based within the selected panel."
   },
   "@astryx.transferList.announceMoveCancelled": {
     "defaultMessage": "Se ha cancelado el movimiento de {label}.",
-    "description": "Polite screen-reader announcement when a lab TransferList reorder is abandoned with Escape or a cancelled pointer drag, restoring the original order. Live-region text, never shown on screen."
+    "description": "Polite screen-reader announcement when a TransferList reorder is abandoned with Escape or a cancelled pointer drag, restoring the original order. Live-region text, never shown on screen."
   },
   "@astryx.transferList.announceDropped": {
     "defaultMessage": "Se ha soltado {label} en la posición {position, number} de {total, number}.",
-    "description": "Polite screen-reader announcement when a lab TransferList reorder commits at a new position. Live-region text, never shown on screen; `{position}` is 1-based within the selected panel."
+    "description": "Polite screen-reader announcement when a TransferList reorder commits at a new position. Live-region text, never shown on screen; `{position}` is 1-based within the selected panel."
   },
   "@astryx.transferList.announceReturned": {
     "defaultMessage": "{label} ha vuelto a la posición {position, number}.",
-    "description": "Polite screen-reader announcement when a lab TransferList pointer drag ends where it began, so the order did not change. Live-region text, never shown on screen; `{position}` is 1-based."
+    "description": "Polite screen-reader announcement when a TransferList pointer drag ends where it began, so the order did not change. Live-region text, never shown on screen; `{position}` is 1-based."
   },
   "@astryx.transferList.announceMovedToPosition": {
     "defaultMessage": "{label}, posición {position, number} de {total, number}.",
-    "description": "Polite screen-reader announcement after each arrow-key step of an in-progress lab TransferList reorder. Live-region text, never shown on screen; `{position}` is 1-based within the selected panel."
+    "description": "Polite screen-reader announcement after each arrow-key step of an in-progress TransferList reorder. Live-region text, never shown on screen; `{position}` is 1-based within the selected panel."
   },
   "@astryx.transferList.announceSearchResults": {
     "defaultMessage": "{count, number} {count, plural, one {elemento encontrado} many {elementos encontrados} other {elementos encontrados}}.",
-    "description": "Polite screen-reader announcement of how many options a lab TransferList search matched across both panels. Live-region text, never shown on screen."
+    "description": "Polite screen-reader announcement of how many options a TransferList search matched across both panels. Live-region text, never shown on screen."
   },
   "@astryx.transferListSelector.apply": {
     "defaultMessage": "Aplicar",
-    "description": "Label on the button that commits the staged draft of a lab TransferListSelector and closes it. Only rendered in staged commit mode."
+    "description": "Label on the button that commits the staged draft of a TransferListSelector and closes it. Only rendered in staged commit mode."
   },
   "@astryx.transferListSelector.cancel": {
     "defaultMessage": "Cancelar",
-    "description": "Label on the button that discards the staged draft of a lab TransferListSelector and closes it. Only rendered in staged commit mode."
+    "description": "Label on the button that discards the staged draft of a TransferListSelector and closes it. Only rendered in staged commit mode."
   },
   "@astryx.transferListSelector.triggerLabel": {
     "defaultMessage": "{count, number} seleccionados",
-    "description": "Default summary on the closed trigger of a lab TransferListSelector, stating how many options are currently chosen. Consumers usually override this with a domain phrase (e.g. \"7 columns\")."
+    "description": "Default summary on the closed trigger of a TransferListSelector, stating how many options are currently chosen. Consumers usually override this with a domain phrase (e.g. \"7 columns\")."
+  },
+  "@astryx.emojiPicker.label": {
+    "defaultMessage": "Emojis",
+    "description": "Default accessible name of the scrolling list of emoji in a lab EmojiPicker, and the footer text when no emoji is hovered or focused."
+  },
+  "@astryx.emojiPicker.searchLabel": {
+    "defaultMessage": "Buscar emojis",
+    "description": "Default placeholder and hidden label of the search field of a lab EmojiPicker."
+  },
+  "@astryx.emojiPicker.frequentlyUsed": {
+    "defaultMessage": "Usados con frecuencia",
+    "description": "Heading of the first group in a lab EmojiPicker, the host's frequent or recent emoji."
+  },
+  "@astryx.emojiPicker.searchResults": {
+    "defaultMessage": "Resultados de búsqueda",
+    "description": "Heading of the single group a lab EmojiPicker shows while its search field has text."
+  },
+  "@astryx.emojiPicker.noResults": {
+    "defaultMessage": "Ningún emoji coincide con «{query}»",
+    "description": "Shown in a lab EmojiPicker when no emoji name or keyword matches the search. `query` is the search text."
+  },
+  "@astryx.emojiPicker.loading": {
+    "defaultMessage": "Cargando emojis",
+    "description": "Accessible name of the spinner a lab EmojiPicker shows while its bundled emoji set loads."
+  },
+  "@astryx.emojiPicker.loadFailed": {
+    "defaultMessage": "No se han podido cargar más emojis.",
+    "description": "Shown in a lab EmojiPicker when its bundled emoji set failed to load; the frequent emoji still show."
+  },
+  "@astryx.emojiPicker.groupSmileysEmotion": {
+    "defaultMessage": "Caras y emociones",
+    "description": "Heading of the Unicode CLDR emoji group of faces and emotions in a lab EmojiPicker."
+  },
+  "@astryx.emojiPicker.groupPeopleBody": {
+    "defaultMessage": "Personas y cuerpo",
+    "description": "Heading of the Unicode CLDR emoji group of people, gestures, and body parts in a lab EmojiPicker."
+  },
+  "@astryx.emojiPicker.groupAnimalsNature": {
+    "defaultMessage": "Animales y naturaleza",
+    "description": "Heading of the Unicode CLDR emoji group of animals and plants in a lab EmojiPicker."
+  },
+  "@astryx.emojiPicker.groupFoodDrink": {
+    "defaultMessage": "Comida y bebida",
+    "description": "Heading of the Unicode CLDR emoji group of food and drink in a lab EmojiPicker."
+  },
+  "@astryx.emojiPicker.groupTravelPlaces": {
+    "defaultMessage": "Viajes y lugares",
+    "description": "Heading of the Unicode CLDR emoji group of places, vehicles, and weather in a lab EmojiPicker."
+  },
+  "@astryx.emojiPicker.groupActivities": {
+    "defaultMessage": "Actividades",
+    "description": "Heading of the Unicode CLDR emoji group of sports, games, and events in a lab EmojiPicker."
+  },
+  "@astryx.emojiPicker.groupObjects": {
+    "defaultMessage": "Objetos",
+    "description": "Heading of the Unicode CLDR emoji group of everyday objects in a lab EmojiPicker."
+  },
+  "@astryx.emojiPicker.groupSymbols": {
+    "defaultMessage": "Símbolos",
+    "description": "Heading of the Unicode CLDR emoji group of signs and symbols in a lab EmojiPicker."
+  },
+  "@astryx.emojiPicker.groupFlags": {
+    "defaultMessage": "Banderas",
+    "description": "Heading of the Unicode CLDR emoji group of flags in a lab EmojiPicker."
+  },
+  "@astryx.comments.retry": {
+    "defaultMessage": "Reintentar",
+    "description": "Action on an error Banner in a lab Comments panel or comment composer that repeats the action that failed."
+  },
+  "@astryx.commentComposer.placeholder": {
+    "defaultMessage": "Escribe un comentario…",
+    "description": "Default placeholder of a lab CommentComposer, the input for a new comment in a discussion."
+  },
+  "@astryx.commentComposer.noAgents": {
+    "defaultMessage": "No hay agentes",
+    "description": "Shown in a lab CommentComposer's slash-command menu when no AI agent matches what was typed after `/`."
+  },
+  "@astryx.commentComposer.agents": {
+    "defaultMessage": "Agentes",
+    "description": "Accessible name of a lab CommentComposer's slash-command menu, which lists the AI agents a comment can address."
+  },
+  "@astryx.commentComposer.agentCommandUsage": {
+    "defaultMessage": "/{command} '<petición>'",
+    "description": "First line of an AI agent in a lab CommentComposer's slash-command menu: how to address the agent. {command} is the command after the slash, such as ask. Keep /{command}. Translate only the word prompt, the placeholder for what the viewer asks; the apostrophes keep the angle brackets as text."
+  },
+  "@astryx.commentComposer.agentCommandSummary": {
+    "defaultMessage": "{name} · {description}",
+    "description": "Second line of an AI agent in a lab CommentComposer's slash-command menu. {name} is the agent's name and {description} says what asking it does; the app writes both."
+  },
+  "@astryx.commentComposer.uploadFailed": {
+    "defaultMessage": "No se han podido añadir las imágenes",
+    "description": "Error Banner title in a lab CommentComposer when uploading attached images failed; a Retry action follows."
+  },
+  "@astryx.commentComposer.imagesOnly": {
+    "defaultMessage": "Solo se pueden añadir archivos de imagen",
+    "description": "Error Banner title in a lab CommentComposer when a non-image file was attached, pasted, or dropped."
+  },
+  "@astryx.commentComposer.chooseImages": {
+    "defaultMessage": "Elegir imágenes",
+    "description": "Action on a lab CommentComposer's error Banner that opens the file chooser for images."
+  },
+  "@astryx.commentComposer.imageAlt": {
+    "defaultMessage": "Imagen adjunta",
+    "description": "Alt text a lab CommentComposer writes into the comment for an uploaded image that came with none."
+  },
+  "@astryx.commentComposer.removeQuote": {
+    "defaultMessage": "Quitar texto citado",
+    "description": "Button beside the quoted passage in a lab CommentComposer that drops the quote from the new inline comment."
+  },
+  "@astryx.commentComposer.attachImages": {
+    "defaultMessage": "Adjuntar imágenes",
+    "description": "Button in a lab CommentComposer that opens the file chooser to add images to the comment."
+  },
+  "@astryx.commentComposer.addEmoji": {
+    "defaultMessage": "Añadir emoji",
+    "description": "Button in a lab CommentComposer that opens the emoji picker, and the accessible name of that picker's popover."
+  },
+  "@astryx.commentComposer.cancel": {
+    "defaultMessage": "Cancelar",
+    "description": "Text button beside the label of a lab CommentComposer that is editing an existing comment; it discards the edit."
+  },
+  "@astryx.comments.actionsLabel": {
+    "defaultMessage": "Acciones del comentario de {name}",
+    "description": "Accessible name of a comment's actions menu button in a lab Comments panel. `name` is the comment author's name."
+  },
+  "@astryx.comments.addReaction": {
+    "defaultMessage": "Añadir reacción",
+    "description": "Button on a comment in a lab Comments panel that opens the set of reactions to choose from."
+  },
+  "@astryx.comments.agentBadge": {
+    "defaultMessage": "Agente",
+    "description": "Badge beside the name of a comment author in a lab Comments panel that is an AI agent rather than a person."
+  },
+  "@astryx.comments.agentLogo": {
+    "defaultMessage": "Logotipo de {name}",
+    "description": "Alt text of an AI agent's logo used as its avatar in a lab Comments panel. `name` is the agent's name."
+  },
+  "@astryx.comments.chooseReaction": {
+    "defaultMessage": "Elige una reacción",
+    "description": "Accessible name of the popover listing the reactions a comment can take in a lab Comments panel."
+  },
+  "@astryx.comments.copyLink": {
+    "defaultMessage": "Copiar enlace al comentario",
+    "description": "Button on a comment in a lab Comments panel that copies a link to the comment."
+  },
+  "@astryx.comments.currentVersion": {
+    "defaultMessage": "Versión actual",
+    "description": "Marks the version shown now in the edit history dialog of a lab Comments panel."
+  },
+  "@astryx.comments.delete": {
+    "defaultMessage": "Eliminar",
+    "description": "Item in a comment's actions menu, and the confirming action of the delete dialog, in a lab Comments panel."
+  },
+  "@astryx.comments.deleteDescription": {
+    "defaultMessage": "¿Eliminar el comentario de {name}? Esta acción no se puede deshacer.",
+    "description": "Body of the dialog that confirms deleting a comment in a lab Comments panel. `name` is the comment's author."
+  },
+  "@astryx.comments.deleteFailed": {
+    "defaultMessage": "No se ha podido eliminar este comentario.",
+    "description": "Error shown on a comment in a lab Comments panel when deleting it failed."
+  },
+  "@astryx.comments.deleteFailedRetry": {
+    "defaultMessage": "No se ha podido eliminar este comentario. Inténtalo de nuevo.",
+    "description": "Text the delete confirmation dialog of a lab Comments panel shows, and announces, after deleting failed."
+  },
+  "@astryx.comments.deleteTitle": {
+    "defaultMessage": "¿Eliminar comentario?",
+    "description": "Title of the dialog that confirms deleting a comment in a lab Comments panel."
+  },
+  "@astryx.comments.edit": {
+    "defaultMessage": "Editar",
+    "description": "Item in a comment's actions menu in a lab Comments panel that edits the viewer's own comment."
+  },
+  "@astryx.comments.editFailed": {
+    "defaultMessage": "No se ha podido guardar tu edición.",
+    "description": "Error shown on a comment in a lab Comments panel when saving an edit failed; a Retry action follows."
+  },
+  "@astryx.comments.editPlaceholder": {
+    "defaultMessage": "Editar comentario",
+    "description": "Placeholder of the composer that edits an existing comment in a lab Comments panel."
+  },
+  "@astryx.comments.edited": {
+    "defaultMessage": "Editado",
+    "description": "Text beside a comment's time in a lab Comments panel marking that it was changed after posting; it opens the edit history when one exists."
+  },
+  "@astryx.comments.editingContext": {
+    "defaultMessage": "Editando comentario",
+    "description": "Label above the composer that edits an existing comment in a lab Comments panel; a Cancel action follows it."
+  },
+  "@astryx.comments.hideReplies": {
+    "defaultMessage": "Ocultar respuestas",
+    "description": "Text button under an open comment thread in a lab Comments panel that collapses its replies."
+  },
+  "@astryx.comments.historyEmptyDescription": {
+    "defaultMessage": "Este comentario no tiene versiones anteriores.",
+    "description": "Empty-state description of the edit history dialog of a lab Comments panel."
+  },
+  "@astryx.comments.historyEmptyTitle": {
+    "defaultMessage": "Sin historial de ediciones",
+    "description": "Empty-state title of the edit history dialog of a lab Comments panel for a comment with no earlier versions."
+  },
+  "@astryx.comments.historyFailed": {
+    "defaultMessage": "No se ha podido cargar el historial de ediciones",
+    "description": "Error Banner title in the edit history dialog of a lab Comments panel."
+  },
+  "@astryx.comments.historyLoadFailed": {
+    "defaultMessage": "No se ha podido cargar el historial de ediciones del comentario. Inténtalo de nuevo.",
+    "description": "Error description in the edit history dialog of a lab Comments panel when loading the versions failed."
+  },
+  "@astryx.comments.historyLoading": {
+    "defaultMessage": "Cargando historial de ediciones",
+    "description": "Accessible name of the spinner shown while a comment's earlier versions load in a lab Comments panel."
+  },
+  "@astryx.comments.historySubtitle": {
+    "defaultMessage": "Comentario de {name}",
+    "description": "Subtitle of the edit history dialog in a lab Comments panel. `name` is the comment's author."
+  },
+  "@astryx.comments.historyTitle": {
+    "defaultMessage": "Historial de ediciones",
+    "description": "Title of the dialog listing a comment's earlier versions in a lab Comments panel."
+  },
+  "@astryx.comments.linkCopyFailed": {
+    "defaultMessage": "No se ha podido copiar el valor al portapapeles.",
+    "description": "Label, tooltip and screen-reader announcement the Copy comment link button takes for two seconds after the clipboard write fails, in a lab Comments panel. Pairs with `comments.copyLink` and `comments.linkCopied`."
+  },
+  "@astryx.comments.linkCopied": {
+    "defaultMessage": "Enlace al comentario copiado",
+    "description": "Label the Copy comment link button takes for two seconds after copying, in a lab Comments panel."
+  },
+  "@astryx.comments.otherReactors": {
+    "defaultMessage": "{count, plural, one {# persona más} many {# personas más} other {# personas más}}",
+    "description": "Last item of the list of people who reacted to a comment in a lab Comments panel, for those not named. `count` is how many."
+  },
+  "@astryx.comments.outdated": {
+    "defaultMessage": "Obsoleto",
+    "description": "Badge beside the quoted passage of an inline comment in a lab Comments panel when that passage was edited away."
+  },
+  "@astryx.comments.reactionCelebrate": {
+    "defaultMessage": "Celebrar",
+    "description": "Name of the party-popper reaction offered by default on comments in a lab Comments panel."
+  },
+  "@astryx.comments.reactionCount": {
+    "defaultMessage": "{reaction}: {count, number}",
+    "description": "Accessible name of a reaction toggle on a comment in a lab Comments panel. `reaction` is the reaction's name, e.g. \"Like\"; `count` is how many people reacted."
+  },
+  "@astryx.comments.reactionFailed": {
+    "defaultMessage": "No se ha podido guardar tu reacción.",
+    "description": "Error shown on a comment in a lab Comments panel when adding or removing a reaction failed."
+  },
+  "@astryx.comments.reactionLaugh": {
+    "defaultMessage": "Me divierte",
+    "description": "Name of the laughing reaction offered by default on comments in a lab Comments panel."
+  },
+  "@astryx.comments.reactionLike": {
+    "defaultMessage": "Me gusta",
+    "description": "Name of the thumbs-up reaction offered by default on comments in a lab Comments panel."
+  },
+  "@astryx.comments.reactionLove": {
+    "defaultMessage": "Me encanta",
+    "description": "Name of the red-heart reaction offered by default on comments in a lab Comments panel."
+  },
+  "@astryx.comments.reactionSad": {
+    "defaultMessage": "Me entristece",
+    "description": "Name of the crying reaction offered by default on comments in a lab Comments panel."
+  },
+  "@astryx.comments.reactionWow": {
+    "defaultMessage": "Me sorprende",
+    "description": "Name of the surprised reaction offered by default on comments in a lab Comments panel."
+  },
+  "@astryx.comments.reopen": {
+    "defaultMessage": "Reabrir",
+    "description": "Button on a resolved comment thread in a lab Comments panel that reopens it."
+  },
+  "@astryx.comments.reopenFailed": {
+    "defaultMessage": "No se ha podido reabrir este hilo.",
+    "description": "Error shown on a comment thread in a lab Comments panel when reopening it failed."
+  },
+  "@astryx.comments.reply": {
+    "defaultMessage": "Responder",
+    "description": "Button on a comment in a lab Comments panel that opens a reply to it."
+  },
+  "@astryx.comments.replyFailed": {
+    "defaultMessage": "No se ha podido publicar tu respuesta.",
+    "description": "Error shown above a reply composer in a lab Comments panel when posting failed; the draft is kept."
+  },
+  "@astryx.comments.replyPlaceholder": {
+    "defaultMessage": "Responder a {name}…",
+    "description": "Placeholder of the reply composer in a lab Comments panel comment thread. `name` is the author of the comment being answered."
+  },
+  "@astryx.comments.replyingContext": {
+    "defaultMessage": "Respondiendo a {name}",
+    "description": "Accessible context for the reply composer in a lab Comments panel comment thread. `name` is the author of the comment being answered."
+  },
+  "@astryx.comments.resolve": {
+    "defaultMessage": "Marcar como resuelto",
+    "description": "Button on a comment thread in a lab Comments panel that marks the thread resolved."
+  },
+  "@astryx.comments.resolveFailed": {
+    "defaultMessage": "No se pudo marcar este hilo como resuelto.",
+    "description": "Error shown on a comment thread in a lab Comments panel when marking it resolved failed."
+  },
+  "@astryx.comments.resolved": {
+    "defaultMessage": "Resuelto",
+    "description": "Text beside a comment thread's time in a lab Comments panel marking the thread resolved."
+  },
+  "@astryx.comments.resolvedBy": {
+    "defaultMessage": "Resuelto por {name}",
+    "description": "Tooltip of the Resolved text on a comment thread in a lab Comments panel. `name` is the person who resolved it."
+  },
+  "@astryx.comments.errorAnnouncement": {
+    "defaultMessage": "{title} {description}",
+    "description": "Screen-reader announcement for an error Banner in a lab Comments panel that has a title and a description, read once when the Banner appears. `title` is the Banner's title (for example `Couldn't send this comment.`) and `description` its description (for example `Retrying didn't work.`). Reorder or punctuate as the language needs."
+  },
+  "@astryx.comments.retryFailed": {
+    "defaultMessage": "El reintento no ha funcionado.",
+    "description": "Error shown on a comment in a lab Comments panel that failed to post when retrying it failed too."
+  },
+  "@astryx.comments.sendFailed": {
+    "defaultMessage": "No se ha podido enviar este comentario.",
+    "description": "Error Banner title on a comment in a lab Comments panel that failed to post, when the host gave no message of its own."
+  },
+  "@astryx.comments.threadLabel": {
+    "defaultMessage": "Hilo de {name}",
+    "description": "Accessible name of the toggle that opens or closes a comment thread in a lab Comments panel. `name` is the author of the thread's first comment."
+  },
+  "@astryx.comments.unread": {
+    "defaultMessage": "Nuevo",
+    "description": "Badge on a comment in a lab Comments panel the viewer hasn't read yet."
+  },
+  "@astryx.comments.unsavedDraft": {
+    "defaultMessage": "Borrador sin guardar. Vuelve a cerrar para descartarlo.",
+    "description": "Announced to screen readers when a lab CommentThread refuses its first dismissal because a reply or edit holds unsaved text; a second press outside the thread or a second Escape discards the draft."
+  },
+  "@astryx.comments.versionAuthor": {
+    "defaultMessage": "por {name}",
+    "description": "Byline beside the time of one version in the edit history dialog of a lab Comments panel. `name` is who saved that version."
+  },
+  "@astryx.comments.viewHistory": {
+    "defaultMessage": "Ver historial de ediciones",
+    "description": "Accessible name of the Edited text button on a comment in a lab Comments panel, which opens the comment's earlier versions."
+  },
+  "@astryx.comments.viewReplies": {
+    "defaultMessage": "Ver {count, plural, one {# respuesta} many {# respuestas} other {# respuestas}}",
+    "description": "Text button under a collapsed comment thread in a lab Comments panel that opens it. `count` is the number of replies."
+  },
+  "@astryx.comments.commentsLabel": {
+    "defaultMessage": "Hilos en {label}",
+    "description": "Accessible name of the scrolling list of comment threads in a lab Comments panel. `label` is the panel's own accessible name, e.g. \"Comments\" or \"Launch plan\"."
+  },
+  "@astryx.comments.emptyDescription": {
+    "defaultMessage": "Inicia la conversación con un comentario.",
+    "description": "Description under the empty-state title of a lab Comments panel when the viewer can comment."
+  },
+  "@astryx.comments.emptyReadOnlyDescription": {
+    "defaultMessage": "No hay comentarios sobre este elemento.",
+    "description": "Description under the empty-state title of a lab Comments panel the viewer can only read."
+  },
+  "@astryx.comments.emptyTitle": {
+    "defaultMessage": "Aún no hay comentarios",
+    "description": "Title of the empty state of a lab Comments panel with no comments or activity."
+  },
+  "@astryx.comments.label": {
+    "defaultMessage": "Comentarios",
+    "description": "Default accessible name of the lab Comments region, which holds the comment threads about one item. Hosts usually override it with the item's own noun."
+  },
+  "@astryx.comments.loadFailed": {
+    "defaultMessage": "No se han podido cargar los comentarios",
+    "description": "Error Banner title in a lab Comments panel when its comments failed to load."
+  },
+  "@astryx.comments.loadOlder": {
+    "defaultMessage": "Cargar comentarios anteriores",
+    "description": "Button above the threads of a lab Comments panel that loads the previous page of comments."
+  },
+  "@astryx.comments.loading": {
+    "defaultMessage": "Cargando comentarios",
+    "description": "Visually hidden text read by screen readers while a lab Comments panel shows comment-shaped loading placeholders."
+  },
+  "@astryx.comments.olderFailed": {
+    "defaultMessage": "No se han podido cargar los comentarios anteriores",
+    "description": "Error Banner title in a lab Comments panel when the page of earlier comments failed to load; a Retry action follows."
+  },
+  "@astryx.comments.postFailed": {
+    "defaultMessage": "No se ha podido publicar tu comentario.",
+    "description": "Error shown above the new-comment composer of a lab Comments panel when posting failed; the draft is kept and a Retry action follows."
+  },
+  "@astryx.infoTip.label": {
+    "defaultMessage": "Más información",
+    "description": "Default accessible name of an InfoTip, the small info-icon button whose press reveals help about the label, value, or metric beside it."
+  },
+  "@astryx.mediaPlayer.play": {
+    "defaultMessage": "Reproducir",
+    "description": "Accessible name and tooltip of the button that starts playback in a lab media player (video or audio)."
+  },
+  "@astryx.mediaPlayer.pause": {
+    "defaultMessage": "Pausar",
+    "description": "Accessible name and tooltip of the button that pauses playback in a lab media player."
+  },
+  "@astryx.mediaPlayer.replay": {
+    "defaultMessage": "Volver a reproducir",
+    "description": "Accessible name and tooltip of the play button in a lab media player after the media has ended; pressing it plays from the start."
+  },
+  "@astryx.mediaPlayer.skipBack": {
+    "defaultMessage": "Retroceder {seconds, plural, one {# segundo} many {# segundos} other {# segundos}}",
+    "description": "Accessible name and tooltip of the button that moves playback back in a lab media player. `seconds` is how far it moves, e.g. 15."
+  },
+  "@astryx.mediaPlayer.skipForward": {
+    "defaultMessage": "Avanzar {seconds, plural, one {# segundo} many {# segundos} other {# segundos}}",
+    "description": "Accessible name and tooltip of the button that moves playback forward in a lab media player. `seconds` is how far it moves, e.g. 30."
+  },
+  "@astryx.mediaPlayer.mute": {
+    "defaultMessage": "Silenciar",
+    "description": "Accessible name and tooltip of the button that silences a lab media player."
+  },
+  "@astryx.mediaPlayer.unmute": {
+    "defaultMessage": "Activar sonido",
+    "description": "Accessible name and tooltip of the button that turns sound back on in a lab media player."
+  },
+  "@astryx.mediaPlayer.volume": {
+    "defaultMessage": "Volumen",
+    "description": "Accessible name of the volume slider in a lab media player."
+  },
+  "@astryx.mediaPlayer.seek": {
+    "defaultMessage": "Posición de reproducción",
+    "description": "Accessible name of the timeline slider in a lab media player; moving it changes the playback position."
+  },
+  "@astryx.mediaPlayer.timeValue": {
+    "defaultMessage": "{current} de {duration}",
+    "description": "Spoken value of the timeline slider in a lab media player. `current` is the playback position and `duration` the total length, both already written as words, e.g. \"1 minute, 5 seconds\"."
+  },
+  "@astryx.mediaPlayer.timeValueContext": {
+    "defaultMessage": "{value}, {context}",
+    "description": "Spoken value of the timeline slider in a lab media player when the position is inside a chapter or at a marker. `value` is the spoken time, e.g. \"1 minute, 5 seconds of 3 minutes\", and `context` is the chapter title or the marker label, e.g. \"Pollen\"."
+  },
+  "@astryx.mediaPlayer.timeReadout": {
+    "defaultMessage": "{current} / {duration}",
+    "description": "Visible elapsed and total time of a lab media player, e.g. \"0:42 / 1:35\". {current} and {duration} are already-formatted clock times; keep their order unless the language reads time differently."
+  },
+  "@astryx.mediaPlayer.timeRemaining": {
+    "defaultMessage": "-{remaining}",
+    "description": "Visible remaining time of a lab media player, e.g. \"-0:53\". {remaining} is an already-formatted clock time. The sign is a hyphen-minus, as the player's design shows; a language may use its own minus sign or wording."
+  },
+  "@astryx.mediaPlayer.previousTrack": {
+    "defaultMessage": "Pista anterior",
+    "description": "Name and tooltip of the button in a lab audio player that goes to the previous track or episode in the product's queue."
+  },
+  "@astryx.mediaPlayer.nextTrack": {
+    "defaultMessage": "Pista siguiente",
+    "description": "Name and tooltip of the button in a lab audio player that goes to the next track or episode in the product's queue."
+  },
+  "@astryx.mediaPlayer.live": {
+    "defaultMessage": "En directo",
+    "description": "Shown instead of the playback time in a lab media player when the media is a live stream."
+  },
+  "@astryx.mediaPlayer.captions": {
+    "defaultMessage": "Subtítulos",
+    "description": "Accessible name and tooltip of the toggle button that turns captions on and off in a lab video player."
+  },
+  "@astryx.mediaPlayer.enterFullscreen": {
+    "defaultMessage": "Pantalla completa",
+    "description": "Accessible name and tooltip of the button that shows a lab video player over the whole screen."
+  },
+  "@astryx.mediaPlayer.exitFullscreen": {
+    "defaultMessage": "Salir de pantalla completa",
+    "description": "Accessible name and tooltip of the button that leaves full screen in a lab video player."
+  },
+  "@astryx.mediaPlayer.playbackSpeed": {
+    "defaultMessage": "Velocidad de reproducción",
+    "description": "Tooltip of the button that opens the playback speed menu of a lab media player, and the name of the list of speeds in that menu."
+  },
+  "@astryx.mediaPlayer.playbackSpeedValue": {
+    "defaultMessage": "Velocidad de reproducción, {rate}×",
+    "description": "Accessible name of the button that opens the playback speed menu of a lab media player. {rate} is the current speed as a number, such as 1.5; × means times normal speed."
+  },
+  "@astryx.mediaPlayer.playbackRate": {
+    "defaultMessage": "{rate}×",
+    "description": "Visible label of the playback speed menu button in a lab media player, and of each speed in its menu. `rate` is the speed, already formatted as a number, e.g. \"1.5\"; × means times normal speed."
+  },
+  "@astryx.mediaPlayer.error": {
+    "defaultMessage": "Este contenido no se puede reproducir.",
+    "description": "Message a lab media player shows when the browser cannot play its video or audio; a Try again button follows."
+  },
+  "@astryx.mediaPlayer.retry": {
+    "defaultMessage": "Volver a intentarlo",
+    "description": "Label of the button that loads the media again after a lab media player failed to play it."
+  },
+  "@astryx.mediaPlayer.announceMuted": {
+    "defaultMessage": "Silenciado",
+    "description": "Screen reader announcement after a keyboard shortcut silences a lab media player."
+  },
+  "@astryx.mediaPlayer.announceUnmuted": {
+    "defaultMessage": "Sonido activado",
+    "description": "Screen reader announcement after a keyboard shortcut turns sound back on in a lab media player."
+  },
+  "@astryx.mediaPlayer.announceCaptionsOn": {
+    "defaultMessage": "Subtítulos activados",
+    "description": "Screen reader announcement after a keyboard shortcut turns captions on in a lab video player."
+  },
+  "@astryx.mediaPlayer.announceCaptionsOff": {
+    "defaultMessage": "Subtítulos desactivados",
+    "description": "Screen reader announcement after a keyboard shortcut turns captions off in a lab video player."
+  },
+  "@astryx.mediaPlayer.announceVolume": {
+    "defaultMessage": "Volumen {percent}",
+    "description": "Screen reader announcement after a keyboard shortcut changes the volume of a lab media player. `percent` is already formatted, e.g. \"40%\"."
+  },
+  "@astryx.mediaPlayer.announceSpeed": {
+    "defaultMessage": "Velocidad {rate}×",
+    "description": "Screen reader announcement after a keyboard shortcut changes how fast a lab media player plays. `rate` is already formatted, e.g. \"1.5\"; × means times normal speed."
+  },
+  "@astryx.navigationStack.back": {
+    "defaultMessage": "Atrás",
+    "description": "Label of the back button in a lab NavigationStack's bar when the screen it returns to has no title of its own. Returns to the previous screen; keep it short, as on an iOS navigation bar."
+  },
+  "@astryx.rating.starLabel": {
+    "defaultMessage": "{value, number} de {max, plural, one {# estrella} many {# estrellas} other {# estrellas}}",
+    "description": "Accessible name of a Rating star or fractional read-only rating. value is the rating and max is the total number of stars; max picks the plural form of star."
+  },
+  "@astryx.rating.readOnlyLabel": {
+    "defaultMessage": "{label}: {rating}",
+    "description": "Complete accessible name of a read-only Rating. label is the caller-supplied group name and rating is the localized rating text, or the caller override. Translators may reorder both parts."
+  },
+  "@astryx.searchField.cancel": {
+    "defaultMessage": "Cancelar",
+    "description": "Accessible name of a lab SearchField's close button, which ends the search: it clears the query, ends editing and deactivates the field."
   }
 }

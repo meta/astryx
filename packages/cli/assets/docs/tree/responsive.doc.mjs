@@ -70,7 +70,7 @@ export const docs = {
             'Divide: how many regions survive at each width',
             'Reveal: which regions earn their width only when there is room, and open on demand below that',
             'Resize: content flexes while fixed regions hold their budgets, and text stays capped by contentWidth so line length holds',
-            'Swap: navigation becomes MobileNav at the AppShell mobileNav breakpoint; the side panel becomes a Dialog or BottomSheet, driven by useMediaQuery',
+            'Swap: navigation becomes `MobileNav` at the `AppShell` mobileNav breakpoint; the side panel becomes a `Dialog` or `BottomSheet`, driven by `useMediaQuery`',
           ],
         },
         {

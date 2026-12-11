@@ -245,7 +245,7 @@ export function drawQuarterlyBars(svg: SVGSVGElement, rows: Row[]) {
       content: [
         {
           type: 'prose',
-          text: 'In a React component, call `useTheme()` and read each data color with `token()`. It returns the concrete value for the nearest Theme and its color mode. Draw again when that value changes.',
+          text: 'In a React component, call `useTheme()` and read each data color with `token()`. It returns the concrete value for the nearest `Theme` and its color mode. Draw again when that value changes.',
         },
         {
           type: 'code',
