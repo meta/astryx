@@ -4186,6 +4186,11 @@
       "aliases": []
     },
     {
+      "name": "example-use-table-activation-master-detail-rows",
+      "path": "examples/use-table-activation/master-detail-rows",
+      "aliases": []
+    },
+    {
       "name": "example-use-table-column-resize-draggable-columns",
       "path": "examples/use-table-column-resize/draggable-columns",
       "aliases": []
@@ -4785,6 +4790,11 @@
     {
       "name": "hook-use-tab-list-context",
       "path": "hooks/use-tab-list-context",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-table-activation",
+      "path": "hooks/use-table-activation",
       "aliases": []
     },
     {

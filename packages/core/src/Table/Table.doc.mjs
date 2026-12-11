@@ -320,6 +320,7 @@ export const docs = {
     {name: 'TableHeaderCell'},
     {name: 'useTableSelection'},
     {name: 'useTableSelectionState'},
+    {name: 'useTableActivation'},
     {name: 'TableSelectionToolbar'},
     {name: 'useTableSortable'},
     {name: 'useTableTreeData'},
@@ -347,6 +348,11 @@ export const docs = {
         guidance: true,
         description:
           'A sortable column header can hold its own control, such as a button or link. The control sits beside the Sort control, not inside it, so assistive technology can operate it, and a press on it does not sort when it is a button, link, form field or similar control the shared click rule recognizes.',
+      },
+      {
+        guidance: true,
+        description:
+          'Drive adjacent detail content from useTableActivation rather than hand-rolled row click handlers: the active row stays visibly anchored, keyboard users get Enter/Space parity, and nested cell controls keep working without activating the row.',
       },
       {
         guidance: true,
