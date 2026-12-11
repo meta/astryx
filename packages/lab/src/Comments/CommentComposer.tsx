@@ -487,7 +487,8 @@ export function CommentComposerBase({
         width="100%"
         aria-busy={isBusy || undefined}
         // A composer can sit inside a list's log. The viewer's own typing
-        // must not reach the log's announcements.
+        // must not reach the log's announcements, so the composer's error
+        // Banner announces itself.
         aria-live="off"
         {...restRootProps}
         {...mergeProps(
@@ -534,6 +535,7 @@ export function CommentComposerBase({
             <ErrorBanner
               key={error != null ? 'error' : `action-${actionErrorSerial}`}
               content={errorBanner}
+              announcesItself
               // The Banner unmounts once the retry starts; keep focus in the input.
               onBeforeAction={() => inputRef.current?.focus()}
               data-composer-error="banner"

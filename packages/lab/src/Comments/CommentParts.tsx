@@ -280,12 +280,18 @@ export function ErrorBanner({
   actionRef,
   content,
   onBeforeAction,
+  announcesItself = false,
   ...dataProps
 }: {
   actionRef?: Ref<HTMLButtonElement>;
   content: ErrorBannerContent;
   /** Runs before the action, e.g. to move focus off a Banner about to unmount. */
   onBeforeAction?: () => void;
+  /**
+   * Announces through the shared channel even inside a live container: the
+   * Banner sits in a part that turns live announcements off.
+   */
+  announcesItself?: boolean;
   [dataAttribute: `data-${string}`]: string | undefined;
 }) {
   const {actionLabel, description, isActionDisabled, onAction, title} = content;
@@ -298,7 +304,7 @@ export function ErrorBanner({
         ? t('@astryx.comments.errorAnnouncement', {title, description})
         : title,
     'assertive',
-    {ref: bannerRef},
+    {ref: announcesItself ? undefined : bannerRef},
   );
   return (
     <Banner
