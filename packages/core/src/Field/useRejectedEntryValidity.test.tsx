@@ -313,6 +313,42 @@ describe('useRejectedEntryValidity', () => {
     expect(screen.getByRole('alert').textContent).toBe('Rejected\u00A0');
   });
 
+  it('records no press for a secondary button or a canceled pointer: a later blur to nowhere belongs to no press', () => {
+    const tree = (message: string | null) => (
+      <form>
+        <Member label="First" message={message} />
+        <button type="submit">Save</button>
+      </form>
+    );
+    const alertAfter = (press: (save: HTMLElement) => void) => {
+      const {rerender, unmount} = render(tree(null));
+      const control = input('First');
+      const save = screen.getByRole('button', {name: 'Save'});
+      act(() => control.focus());
+      press(save);
+      commitRejectedEntryValidity(control, 'Rejected', null);
+      rerender(tree('Rejected'));
+      fireEvent.click(save);
+      const text = screen.getByRole('alert').textContent;
+      unmount();
+      return text;
+    };
+    expect(alertAfter(save => fireEvent.pointerDown(save))).toBe('');
+    expect(
+      alertAfter(save =>
+        save.dispatchEvent(
+          new MouseEvent('pointerdown', {bubbles: true, button: 2}),
+        ),
+      ),
+    ).toBe('Rejected\u00A0');
+    expect(
+      alertAfter(save => {
+        fireEvent.pointerDown(save);
+        fireEvent.pointerCancel(save);
+      }),
+    ).toBe('Rejected\u00A0');
+  });
+
   it('handles no validation that script runs after a press whose default action an app prevented, or on a form that skips validation', () => {
     render(
       <form onSubmit={event => event.preventDefault()}>

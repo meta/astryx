@@ -296,16 +296,20 @@ function retainFormListeners(form: HTMLFormElement): () => void {
   let listeners = formListeners.get(form);
   if (listeners == null) {
     const root = form.getRootNode();
+    // A pointer press ends at its click, or when the browser cancels it, so a
+    // later blur is not its blur.
+    const endPress = () => {
+      const retained = formListeners.get(form);
+      if (retained != null) {
+        retained.pressedSubmitter = null;
+      }
+    };
     const handleClick = (event: Event) => {
       const submitter = submitButtonOf(event.target, form);
       if (submitter != null) {
         startPersonSubmission(form, submitter, event);
       }
-      // A pointer press ends at its click, so a later blur is not its blur.
-      const retained = formListeners.get(form);
-      if (retained != null) {
-        retained.pressedSubmitter = null;
-      }
+      endPress();
     };
     const handleKey = (event: Event) => {
       const key = event as KeyboardEvent;
@@ -324,7 +328,9 @@ function retainFormListeners(form: HTMLFormElement): () => void {
       }
     };
     const handlePointerDown = (event: Event) => {
-      const pressed = submitButtonOf(event.target, form);
+      // Only a press of the primary button ends in a click.
+      const isPrimary = ((event as Partial<MouseEvent>).button ?? 0) === 0;
+      const pressed = isPrimary ? submitButtonOf(event.target, form) : null;
       if (pressed != null || isInForm(event.target, form)) {
         startGesture(form, pressed);
       }
@@ -333,6 +339,7 @@ function retainFormListeners(form: HTMLFormElement): () => void {
       stopRejectedSubmission(event as SubmitEvent, form);
     root.addEventListener('click', handleClick, true);
     root.addEventListener('pointerdown', handlePointerDown, true);
+    root.addEventListener('pointercancel', endPress, true);
     root.addEventListener('keydown', handleKey, true);
     // An engine can run the key's default action, which validates, in the
     // task of `keypress`.
@@ -345,6 +352,7 @@ function retainFormListeners(form: HTMLFormElement): () => void {
       remove: () => {
         root.removeEventListener('click', handleClick, true);
         root.removeEventListener('pointerdown', handlePointerDown, true);
+        root.removeEventListener('pointercancel', endPress, true);
         root.removeEventListener('keydown', handleKey, true);
         root.removeEventListener('keypress', handleKey, true);
         form.removeEventListener('submit', handleSubmit, true);
