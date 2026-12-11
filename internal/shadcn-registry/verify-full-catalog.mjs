@@ -33,6 +33,7 @@ import {
 } from '../../packages/cli/authoring/shadcn/source-variants.mjs';
 import {
   parseRegistryReceipt,
+  receiptSchemaVersionFor,
   registryContentHash,
 } from '../../packages/cli/authoring/shadcn/receipt.mjs';
 import {DEMO_CONTENT_MODULE} from '../../packages/cli/foundation/discovery/template-adapter.mjs';
@@ -203,8 +204,13 @@ function verifyItemFileShape(item) {
         );
       }
     }
-    if (receipt.schemaVersion !== 3) {
-      fail(`${item.name} receipt is not schema version 3`);
+    const expectedSchemaVersion = receiptSchemaVersionFor(
+      receipt.source.version,
+    );
+    if (receipt.schemaVersion !== expectedSchemaVersion) {
+      fail(
+        `${item.name} receipt is not schema version ${expectedSchemaVersion}, which a ${receipt.source.version} registry writes`,
+      );
     }
     if (
       source.content.includes('/template-assets/') ||

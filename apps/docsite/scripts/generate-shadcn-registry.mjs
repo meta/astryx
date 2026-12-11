@@ -12,7 +12,8 @@
  * source that already imports published package paths and add adjacent receipts
  * so Astryx can reconcile later releases without taking ownership of user edits.
  * An install is a copy: it replaces demo content and demo media as `template
- * copy` does. The item description and the receipt's counts disclose that.
+ * copy` does. The item description discloses that, and so does the receipt a
+ * canary or 0.8.0-on registry writes (`receiptSchemaVersionFor`).
  */
 
 import * as fs from 'node:fs';

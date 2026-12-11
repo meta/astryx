@@ -998,9 +998,7 @@ describe('buildShadcnRegistry', () => {
       });
       const receipt = parseRegistryReceipt(JSON.parse(receiptFile.content));
       expect(receipt).toMatchObject({
-        schemaVersion: 3,
-        demoMediaReplaced: 0,
-        demoContentReplaced: 0,
+        schemaVersion: 2,
         item: {
           name: item.name,
           path: item.astryx.path,
@@ -1216,30 +1214,72 @@ describe('buildShadcnRegistry', () => {
         'utf8',
       );
       expect(installedSource).toBe(block.files[0].content);
+      // A registry for a release before 0.8.0 keeps version 2: that release's
+      // reader validates it strictly, so an extra field would break its upgrade.
       const installedReceipt = JSON.parse(
         readFileSync(
           path.join(showcases, '.astryx', 'showcase-button-variants.json'),
           'utf8',
         ),
       );
+      expect(Object.keys(installedReceipt).sort()).toEqual([
+        'files',
+        'item',
+        'schemaVersion',
+        'source',
+      ]);
       expect(parseRegistryReceipt(installedReceipt)).toMatchObject({
-        schemaVersion: 3,
-        demoMediaReplaced: 2,
-        demoContentReplaced: 1,
-      });
-      const pageReceipt = page.files.find(file =>
-        file.target.includes('/.astryx/'),
-      );
-      expect(
-        parseRegistryReceipt(JSON.parse(pageReceipt.content)),
-      ).toMatchObject({
-        schemaVersion: 3,
-        demoMediaReplaced: 1,
-        demoContentReplaced: 0,
+        schemaVersion: 2,
       });
     } finally {
       rmSync(project, {recursive: true, force: true});
     }
+  });
+
+  it('writes a version 3 receipt with the replacement counts for canary and for 0.8.0 on, and version 2 before', () => {
+    const [base] = fixture().blocks;
+    const blocks = [
+      {
+        ...base,
+        source:
+          "import {Button} from '@astryxdesign/core/Button';\n" +
+          'export default function ButtonShowcase() {\n' +
+          '  return <><Button label="Save" /><img src="/template-assets/hero.jpg" alt="" /></>;\n' +
+          '}\n',
+      },
+    ];
+    const receiptOf = overrides => {
+      const {items} = buildShadcnRegistry(fixture({blocks, ...overrides}));
+      const block = items.find(
+        item => item.name === 'showcase-button-variants',
+      );
+      const carrier = block.files.find(file =>
+        file.target.includes('/.astryx/'),
+      );
+      return parseRegistryReceipt(JSON.parse(carrier.content));
+    };
+
+    expect(receiptOf({dependencyTag: 'canary'})).toMatchObject({
+      schemaVersion: 3,
+      source: {version: 'canary'},
+      demoMediaReplaced: 1,
+      demoContentReplaced: 0,
+    });
+    expect(
+      receiptOf({packages: packages.map(pkg => ({...pkg, version: '0.8.0'}))}),
+    ).toMatchObject({
+      schemaVersion: 3,
+      source: {version: '0.8.0'},
+      demoMediaReplaced: 1,
+      demoContentReplaced: 0,
+    });
+    const released = receiptOf({});
+    expect(released).toMatchObject({
+      schemaVersion: 2,
+      source: {version: '0.6.0'},
+    });
+    expect(released).not.toHaveProperty('demoMediaReplaced');
+    expect(released).not.toHaveProperty('demoContentReplaced');
   });
 
   it('installs an integration-package block from its authored file, so it discloses its replacements', () => {

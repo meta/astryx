@@ -214,6 +214,23 @@ export function registryReceiptTarget(sourceTarget, itemName) {
 }
 
 /**
+ * The receipt version a registry built for `sourceVersion` writes. A CLI
+ * released before 0.8.0 validates a version 2 receipt strictly and refuses
+ * version 3, so a registry that serves such a release keeps version 2.
+ * Canary and 0.8.0 on, prereleases included, get version 3.
+ * @param {string} sourceVersion `canary` or an exact semantic version
+ * @returns {2 | 3}
+ */
+export function receiptSchemaVersionFor(sourceVersion) {
+  if (sourceVersion === 'canary') return REGISTRY_RECEIPT_SCHEMA_VERSION;
+  const [major, minor] = sourceVersion.split('.').map(Number);
+  return major > 0 || minor >= 8 ? REGISTRY_RECEIPT_SCHEMA_VERSION : 2;
+}
+
+/**
+ * The receipt for one installed item, at the version
+ * {@link receiptSchemaVersionFor} picks for `sourceVersion`. Only version 3
+ * records the replacement counts.
  * @param {{
  *   item: {name: string, path: string, aliases: string[], kind: 'showcase'|'example'|'block'|'page'},
  *   sourceVersion: string,
@@ -231,15 +248,20 @@ export function registryReceiptTarget(sourceTarget, itemName) {
  */
 export function createRegistryReceipt(input) {
   const receiptDir = path.posix.dirname(input.receiptTarget);
+  const schemaVersion = receiptSchemaVersionFor(input.sourceVersion);
   const receipt = {
-    schemaVersion: REGISTRY_RECEIPT_SCHEMA_VERSION,
+    schemaVersion,
     item: input.item,
     source: {
       package: '@astryxdesign/cli',
       version: input.sourceVersion,
     },
-    demoMediaReplaced: input.demoMediaReplaced,
-    demoContentReplaced: input.demoContentReplaced,
+    ...(schemaVersion === REGISTRY_RECEIPT_SCHEMA_VERSION
+      ? {
+          demoMediaReplaced: input.demoMediaReplaced,
+          demoContentReplaced: input.demoContentReplaced,
+        }
+      : {}),
     files: input.files.map(file => ({
       id: file.id,
       target: path.posix.relative(receiptDir, file.target),
