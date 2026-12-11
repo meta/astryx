@@ -244,13 +244,13 @@ export const docs = {
           name: 'selectedThreadId',
           type: 'string | null',
           description:
-            'The open thread, controlled, for hosts that sync threads with a document. A host-selected thread opens its body and replies and scrolls into view without moving focus or opening the reply composer. Optional; read from CommentsProvider when omitted.',
+            'The open thread, controlled, for hosts that sync threads with a document. A host-selected thread opens its body and replies and scrolls into view without moving focus or opening the reply composer. Ignored inside a CommentsProvider, which owns selection and drafts: pass it to the provider there.',
         },
         {
           name: 'onSelectedThreadChange',
           type: '(threadId: string | null) => void',
           description:
-            'Called when the viewer opens a thread or closes the open one. Optional; read from CommentsProvider when omitted.',
+            'Called when the viewer opens a thread or closes the open one. Ignored inside a CommentsProvider, which owns selection and drafts: pass it to the provider there.',
         },
         {
           name: 'highlightColor',

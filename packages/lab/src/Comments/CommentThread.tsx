@@ -277,9 +277,8 @@ export interface CommentThreadProps
    * it to let the thread own selection; set it to open a thread from elsewhere,
    * such as its highlight in a document. Host selection does not move focus or
    * open the reply composer; a viewer Reply action does. Inside a
-   * `CommentList` or `CommentsProvider`, it wins over their selection for this
-   * thread, which then has a selection of its own; prefer their
-   * `selectedThreadId`.
+   * `CommentList` or `CommentsProvider`, which owns selection and drafts, it
+   * is ignored, with a development warning: use their `selectedThreadId`.
    */
   isSelected?: boolean;
   /** Called when the viewer opens or closes the thread. */
@@ -484,6 +483,11 @@ function CommentThreadView({
   );
 }
 
+const THREAD_SELECTION_PROPS = {
+  component: 'CommentThread',
+  names: '`isSelected` and `onSelectedChange`',
+};
+
 /**
  * One comment thread: its first comment, one level of replies, reactions,
  * edit history, and a reply composer, on a selectable Card, or a Section on a
@@ -547,6 +551,7 @@ export function CommentThread({
   return (
     <CommentsScopeBoundary
       rootRef={rootRef}
+      selectionProps={THREAD_SELECTION_PROPS}
       behavior={{
         currentUser,
         mode,

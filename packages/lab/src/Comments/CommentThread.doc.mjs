@@ -137,12 +137,13 @@ export const docs = {
       name: 'isSelected',
       type: 'boolean',
       description:
-        'Whether the thread is open, controlled: body unclamped and replies shown. Omit it to let the thread own selection. Host-controlled selection never moves focus or opens the reply composer; a viewer Reply action does.',
+        'Whether the thread is open, controlled: body unclamped and replies shown. Omit it to let the thread own selection. Host-controlled selection never moves focus or opens the reply composer; a viewer Reply action does. Ignored, with a development warning, inside a CommentsProvider or CommentList, which owns selection and drafts: use their `selectedThreadId` there.',
     },
     {
       name: 'onSelectedChange',
       type: '(isSelected: boolean) => void',
-      description: 'Called when the viewer opens or closes the thread.',
+      description:
+        'Called when the viewer opens or closes the thread. Ignored inside a CommentsProvider or CommentList, like `isSelected`.',
     },
     {
       name: 'onDismiss',

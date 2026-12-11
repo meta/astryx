@@ -329,6 +329,122 @@ describe('every behavior prop is optional', () => {
     });
   });
 
+  describe('selection and drafts have one owner inside a provider', () => {
+    const MAYA: CommentUser = {id: 'maya', name: 'Maya Chen'};
+    const NOAH: CommentUser = {id: 'noah', name: 'Noah Williams'};
+    const A: CommentThreadData = {
+      id: 'a',
+      author: MAYA,
+      body: 'Thread A',
+      createdAt: '2026-09-30T19:00:00Z',
+    };
+    const B: CommentThreadData = {
+      id: 'b',
+      author: NOAH,
+      body: 'Thread B',
+      createdAt: '2026-09-30T19:30:00Z',
+    };
+    const isOpen = (name: string) =>
+      screen
+        .getByRole('button', {name: `Thread by ${name}`})
+        .getAttribute('aria-pressed');
+
+    function silenceWarnings() {
+      return vi.spyOn(console, 'warn').mockImplementation(() => {});
+    }
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('keeps one thread open when a thread passes its own isSelected', async () => {
+      render(
+        <CommentsProvider currentUser={VIEWER} onSubmit={vi.fn()}>
+          <CommentThread comment={A} isSelected onSelectedChange={vi.fn()} />
+          <CommentThread comment={B} />
+        </CommentsProvider>,
+      );
+      // The provider owns selection, so A's own isSelected opens nothing.
+      expect(isOpen('Maya Chen')).toBe('false');
+      await click(
+        screen.getByRole('button', {name: 'Thread by Noah Williams'}),
+      );
+      expect(isOpen('Noah Williams')).toBe('true');
+      expect(isOpen('Maya Chen')).toBe('false');
+    });
+
+    it('keeps a half-written reply when a thread’s own isSelected changes', async () => {
+      const {rerender} = render(
+        <CommentsProvider currentUser={VIEWER} onSubmit={vi.fn()}>
+          <CommentThread comment={A} />
+          <CommentThread comment={B} />
+        </CommentsProvider>,
+      );
+      await click(
+        within(
+          screen.getByText('Thread A').closest<HTMLElement>('article')!,
+        ).getByRole('button', {name: 'Reply'}),
+      );
+      await typeInto('Reply to Maya Chen…', 'Half-written reply');
+      // The host tries to close A from the part: the provider keeps it open,
+      // with the draft.
+      rerender(
+        <CommentsProvider currentUser={VIEWER} onSubmit={vi.fn()}>
+          <CommentThread
+            comment={A}
+            isSelected={false}
+            onSelectedChange={vi.fn()}
+          />
+          <CommentThread comment={B} />
+        </CommentsProvider>,
+      );
+      expect(isOpen('Maya Chen')).toBe('true');
+      expect(
+        screen.getByRole('textbox', {name: 'Reply to Maya Chen…'}).textContent,
+      ).toBe('Half-written reply');
+    });
+
+    it('warns once in development about selection props it ignores', () => {
+      const warn = silenceWarnings();
+      const {rerender} = render(
+        <CommentsProvider>
+          <CommentThread comment={A} isSelected />
+          <CommentList comments={[B]} selectedThreadId="b" />
+        </CommentsProvider>,
+      );
+      rerender(
+        <CommentsProvider>
+          <CommentThread comment={A} isSelected={false} />
+          <CommentList comments={[B]} selectedThreadId={null} />
+        </CommentsProvider>,
+      );
+      const messages = warn.mock.calls.map(call => String(call[0]));
+      expect(
+        messages.filter(message =>
+          message.startsWith(
+            'CommentThread: `isSelected` and `onSelectedChange` are ignored inside a CommentsProvider',
+          ),
+        ),
+      ).toHaveLength(1);
+      expect(
+        messages.filter(message =>
+          message.startsWith(
+            'CommentList: `selectedThreadId` and `onSelectedThreadChange` are ignored inside a CommentsProvider',
+          ),
+        ),
+      ).toHaveLength(1);
+    });
+
+    it('does not warn about selection props with no provider around the part', () => {
+      const warn = silenceWarnings();
+      render(
+        <CommentThread comment={A} isSelected onSelectedChange={vi.fn()} />,
+      );
+      expect(warn).not.toHaveBeenCalled();
+      expect(isOpen('Maya Chen')).toBe('true');
+    });
+  });
+
   it('keeps one scope: a part’s own prop does not split the provider’s drafts', async () => {
     render(
       <CommentsProvider currentUser={VIEWER} onSubmit={vi.fn()}>
