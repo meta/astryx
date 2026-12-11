@@ -85,10 +85,7 @@ function isObjectIds(value: unknown): value is ObjectIds {
   );
 }
 
-/**
- * Every copy of this module in the page shares one id per object, so caches
- * in two copies key the same model or icon the same way.
- */
+/** Every copy of this module in the page shares one id per object. */
 const objectIds = realmValue(
   Symbol.for('@astryxdesign/lab/topoicon/object-ids/v1'),
   (): ObjectIds => ({next: 1, ids: new WeakMap()}),
@@ -315,22 +312,8 @@ export function create<Result>(
   };
 }
 
-function isIconCache(value: unknown): value is IconCache<RenderResult> {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    typeof (value as {render?: unknown}).render === 'function' &&
-    typeof (value as {warm?: unknown}).warm === 'function' &&
-    typeof (value as {key?: unknown}).key === 'function'
-  );
-}
-
 /**
- * One cache for the whole page. Every copy of this module in the page uses
- * the same cache.
+ * One cache for the page's use of this copy. Each copy keeps its own, so each
+ * copy renders with its own code.
  */
-export const shared = realmValue(
-  Symbol.for('@astryxdesign/lab/topoicon/render-cache/v1'),
-  () => create(),
-  isIconCache,
-);
+export const shared = create();

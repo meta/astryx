@@ -40,12 +40,12 @@ function sameWinding(loops: Loop[]): Loop[] {
 // repetition and no redundant separators. The browser rebuilds the same
 // 0.01u points. Its float accumulation can move an anti-aliased edge pixel
 // by a few levels, never the geometry.
-// The two coordinate buffers are scratch space: each loop writes them before
-// it reads them, so no value crosses calls, and a copy per module copy is safe.
+// The coordinate buffers are scratch space. Each loop writes them before it
+// reads them, so each module copy can keep its own.
 let emitX = new Float64Array(512);
 let emitY = new Float64Array(512);
-/** The previous number in a path run: -1 none, 0 without '.', 1 with '.'. */
 interface NumberRun {
+  /** The previous number in the run: -1 none, 0 without '.', 1 with '.'. */
   lastDot: number;
 }
 
