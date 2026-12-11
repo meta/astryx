@@ -278,20 +278,17 @@ function buildDocSchemas() {
    * with an image. The schema matches only its kind; every field is checked
    * where the doc is read (`problemsInTopic`, foundation/discovery/doc-images.mjs),
    * which knows the doc's name and names each mistake and its fix.
-   * @param {unknown} value
    */
-  const isRecord = value =>
-    value != null && typeof value === 'object' && !Array.isArray(value);
   const ImageBlockSchema = z.looseObject({type: z.literal('image')});
+  // Any item that is not a non-empty string passes the schema, so that the read
+  // names the mistake ("expected a string", "only an item of a do or dont list
+  // may carry an image") instead of the schema's "Invalid input".
   const ImageItemSchema =
     /** @type {z.ZodType<Exclude<import('./reference/cli-doc.js').GuidanceItem, string>>} */ (
-      z.custom(isRecord)
+      z.custom(() => true)
     );
-  // An object item in an ordered or unordered list passes here, so that the
-  // read names the mistake ("only an item of a do or dont list may carry an
-  // image") instead of the schema's "Invalid input".
   const MisplacedItemSchema = /** @type {z.ZodType<never>} */ (
-    /** @type {unknown} */ (z.custom(isRecord))
+    /** @type {unknown} */ (z.custom(() => true))
   );
   const CliListBlockSchema = z.discriminatedUnion('style', [
     z

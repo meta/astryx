@@ -734,6 +734,16 @@ describe('a mistake in another block of a doc the CLI ships', () => {
       {type: 'list', style: 'numbered', items: ['One.']},
       "content.0.style: Invalid discriminator value. Expected 'ordered' | 'unordered' | 'do' | 'dont'",
     ],
+    [
+      'a list item that is a number',
+      {type: 'list', style: 'ordered', items: [3]},
+      'items[0]: expected a string',
+    ],
+    [
+      'a list item that is an empty string',
+      {type: 'list', style: 'do', items: ['']},
+      'items[0]: expected a non-empty string',
+    ],
   ])) {
     it(
       `names the field and the value expected for ${mistake}`,
