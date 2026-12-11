@@ -312,8 +312,8 @@ shared icon names under FR17.
   FR5 gap: `./navigation-legacy/core` is marked for removal no earlier than
   the minor after Android's native stack host ships, not in 0.2.0.
 
-  FR5 gap: the shell manifest's deprecated `astryx.stage` field, its types,
-  and its reader carry `@deprecated` with no removal release, and the
+  FR5 gap: the shell manifest's one deprecated configuration block, its
+  types, and its reader carry `@deprecated` with no removal release, and the
   deprecation check does not read the shell manifest.
 
 - **FR7 — One capability shape.**
