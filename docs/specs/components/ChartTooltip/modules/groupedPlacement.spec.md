@@ -46,11 +46,12 @@ This table is a review projection; the body below is authoritative.
 
 ## Intent
 
-A tooltip card sits beside the value it describes and does not cover it when
-it fits. This module owns which side grouped (x-group) `auto` prefers and when
-it prefers the left, and it describes the clamp that follows. Both modes use
-the same margin-aware fit policy: point mode measures from the picked point's
-highlight, grouped mode from the hovered x.
+A grouped tooltip card sits one card gap from the hovered x when it fits on its
+side; the hovered x is the centre of a band, so on a band wider than two gaps
+the card still covers part of the band. This module owns which side grouped
+(x-group) `auto` prefers and when it prefers the left, and it describes the
+clamp that follows. Both modes use the same margin-aware fit policy: point mode
+measures from the picked point's highlight, grouped mode from the hovered x.
 
 This record contracts grouped `auto`'s preferred horizontal coordinate. It
 describes the existing horizontal clamp so that the `auto` rule can be read

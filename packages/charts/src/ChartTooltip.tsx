@@ -236,8 +236,8 @@ function sameOverlayStack(
 
 /**
  * Whether a card that starts at `rightX` fits on the right. The test keeps the
- * same viewport margin as the clamp that follows, so a card that fits is not
- * moved into its gap.
+ * clamp's viewport margin. Then the clamp does not move a card that fits into
+ * its gap.
  */
 function fitsOnRight(
   rightX: number,
