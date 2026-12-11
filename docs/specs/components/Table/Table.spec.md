@@ -160,8 +160,9 @@ public behavior and evidence, without privately replacing the Table renderer.
   `scrollContainer="table"` makes a Table whose parent bounds its block size
   scroll its rows in its own Scroll region, so scroll events for its rows come
   from that region instead of the caller's pane. `scrollContainer="page"` and a
-  ref move row scrolling, sticking and windowing to the page or to the caller's
-  element; pinned columns stay in the Table's own Scroll region for `"page"` and
+  ref move row scrolling, sticking and row windowing to the page or to the
+  caller's element; a columns capability renders every column under a ref whose
+  element also takes the inline axis (FR37 limit); pinned columns stay in the Table's own Scroll region for `"page"` and
   for a ref whose element does not scroll inline (FR37, DEC-14), and the header
   and footer stay in flow while that region scrolls its columns (FR38 limit).
 - Migration decision: DEC-1/DEC-2 govern those retained corrections; DEC-4/DEC-5
@@ -356,12 +357,13 @@ Consumer data, columns, props, module signatures and usage remain documented in
 - FR37 gap: only a `useScrollableArea` viewport publishes the scroll geometry
   row windowing reads, so no code measures the page, or a referenced element
   that is not a ScrollableArea viewport, for the window.
-- FR37 gap: column windowing is not measured in the element of a ref that also
-  takes the inline axis, so a columns capability there renders every column.
 - FR38 gap: Table has no sticky header or footer: shipped `TableHeader` and
   `TableFooter` render a plain `<thead>` and `<tfoot>`, and every sticky
   position under `Table/` is on the inline axis, so the column headings scroll
   out of view with the rows in every configured container.
+- FR37 limit: a columns capability renders every column under a ref whose
+  element also takes the inline axis; column windowing measured in that element
+  is outside this record.
 - FR38 limit: the header sticks at the configured container's block-start edge
   with no offset, so a sticky bar of the page or pane at the same edge, such as
   an app header, covers it.

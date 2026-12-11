@@ -81,6 +81,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 - Columns, widths, pinned runs, resizing, column settings, identity, rendering mode and the viewport: `component:Table` and their plugin modules.
 - Block-axis windowing: `module:Table/useTableRowsVirtualization`.
 - The visible range, internal overscan, inline gap geometry, the first-visible-key anchor math, the focus-column retention and the offset helpers: the shared windowing module, `architecture:list-windowing`. This module supplies Table's column pitches, pinned runs and admission to it.
+- Column windowing measured in the element of a Table `scrollContainer` ref that also takes the inline axis (`component:Table` FR37 limit).
 - Header rows other than Table's group header rows (`component:Table` FR28-FR31), other cells that span columns, detail or custom rows, vertical writing modes, page-level horizontal scrolling, an overscan setting or a `scrollToColumn` API.
 
 ## Public API and concepts
@@ -122,10 +123,6 @@ browser, accessibility and performance verification remain release requirements.
 | FR13 | Mounting or unmounting a column changes no row's height: unspecified `textOverflow` defaults to single-line truncation, and explicit `wrap` or a custom cell renderer without fixed-height admission renders every column.                                                                                                                                                                                                                                                                                                                                                                                    | Rows module FR14; DEC-2           | Required for release |
 | FR14 | A columns-only Table keeps the block sizing and block scrolling it has without windowing; only a rows capability gives the Table a parent-sized block viewport (`component:Table` FR19).                                                                                                                                                                                                                                                                                                                                                                                                                      | Parent FR1/FR19                   | Required for release |
 | FR15 | A row that `component:Table` FR27 fails keeps one error cell spanning the row, as a row gap does, with `aria-colindex` 1; FR4 does not apply to that row, and FR11's spanning-cell fallback does not count that cell.                                                                                                                                                                                                                                                                                                                                                                                         | `component:Table` FR27            | Required for release |
-
-FR11 gap: column windowing is not measured in the element of a Table
-`scrollContainer` ref that also takes the inline axis (`component:Table` FR37),
-so every column renders there.
 
 ### Performance and resources
 
