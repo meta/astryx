@@ -103,7 +103,7 @@ they are separately named.
   | `node-tooling`      | admitted operational Node tooling whose consumers are covered by Node contract tests                                                                                             | Node Vitest, repository guardrails, and ESLint                                                                                                                                                                                                                                                       |
   | `node-times`        | the recorded test times of the Node legs (`scripts/vitest-node-durations*.json`) and the interaction legs (`.github/playwright-leg-durations.json`)                              | the Node leg plan's check (budget, and a record it cannot read), the Vitest tests that read the times, and the test join                                                                                                                                                                             |
   | `docs`              | Markdown at the repository root, the license, documentation under `docs/` other than the knowledge schemas, templates and the component import-boundaries record, and Changesets | none: a change only to these, with or without spec records, builds and tests nothing, and `test`, `build` and `docsite-test` pass at once as not affected; knowledge validation, the repository guardrails, formatting of changed files, and the Vitest tests that read a changed document still run |
-  | `runtime:<package>` | public source and package contract for Core, Lab, Charts, Rich Text, Vega, CLI, and Build                                                                                        | the package's unit/type checks plus current broad build and downstream consumer checks; Build's owner includes production CSS-layer browser behavior                                                                                                                                                 |
+  | `runtime:<package>` | public source and package contract for Core, Lab, Charts, Rich Text, Vega, CLI, Build, and the two React Native packages                                                         | the package's unit/type checks plus current broad build and downstream consumer checks; Build's owner includes production CSS-layer browser behavior; the React Native packages' owner is the React Native jobs (FR33)                                                                               |
   | `theme-build`       | shipped theme packages and theme compilation outputs                                                                                                                             | theme tests, theme package builds, theme-family browser behavior, and stable visual evidence where applicable                                                                                                                                                                                        |
   | `storybook-visual`  | Storybook stories/configuration and visual, accessibility, or RTL audit infrastructure                                                                                           | Storybook build, preview/visual-report publication, and the applicable browser, visual, accessibility, and RTL checks                                                                                                                                                                                |
   | `shared-or-unknown` | shared configuration, dependency graphs, workflows, classifiers, generated ownership, ambiguous paths, and every unclassified path                                               | all applicable pull-request CI checks                                                                                                                                                                                                                                                                |
@@ -112,14 +112,16 @@ they are separately named.
   Until every selected surface has an admitted, complete specialized owner route,
   that surface set uses the broad check set. `shared-or-unknown` always uses the
   broad check set, except a Changeset or a carried Lab component's entry file
-  beside a Lab-only change, which keeps the Lab-only route (FR26). A change
+  beside a Lab-only change, which keeps the Lab-only route (FR26), and a React
+  Native package's own manifest, configuration or root script beside a React
+  Native-only change, which keeps the React Native-only route (FR33). A change
   that touches no package or docsite code (`docs`, with or without
   `knowledge`) is docs-only: it rides the spec-only lane, is never deferred
   (FR20), and its required contexts say "Not affected: no package or docsite
   changes". Beside package or docsite code, `docs` never forces the full
   suite: the change runs broad CI scoped to that code, so a docsite-only
-  change with any document, or a Lab-only change with a document other than a
-  Changeset, runs broad CI rather than its own lane.
+  change with any document, or a Lab-only or React Native-only change with a
+  document other than a Changeset, runs broad CI rather than its own lane.
 
 - **FR3 — Classification uses trusted base policy.** Pull-request code MUST NOT
   choose its own lane. The workflow MUST load the classifier and every classifier
@@ -139,7 +141,8 @@ they are separately named.
   surfaces MUST run the union of their checks. It MUST NOT run specialized lanes
   for untouched surfaces. A set containing `shared-or-unknown` (apart from a
   Changeset or a carried Lab component's entry file beside a Lab-only change,
-  FR26), a fail-closed
+  FR26, or a React Native package's own manifest, configuration or root script
+  beside a React Native-only change, FR33), a fail-closed
   condition from FR3–FR4, or any selected surface without a complete admitted
   specialized owner route MUST use broad CI. A specification beside runtime code
   does not hide the runtime surface.
@@ -345,7 +348,8 @@ they are separately named.
   change they run the full suite, and
   keep a labelled visual plan broad, as test configuration. Changesets are excepted, and so, in a Lab-only
   change, are a carried Lab component's entry files (FR26), the route lock
-  under `internal/` included. The interaction harness
+  under `internal/` included, and, in a React Native-only change, the React
+  Native packages' own manifests, configuration and root scripts (FR33). The interaction harness
   (`internal/interaction-harness/`) and the repository's lint plugin
   (`internal/eslint-plugin-astryx/`) narrow only the Vitest test owner, to the
   tests whose module graph reaches the change and every test that reads
@@ -366,7 +370,13 @@ they are separately named.
   fails when a part reads a package its list leaves out. Every fail-closed
   condition of FR3–FR4 also runs the full suite. `main`, release branches,
   merge-group entries and `release-check` dispatches always run the full suite,
-  and release checks keep FR12's full scope.
+  and release checks keep FR12's full scope. The React Native jobs are the one
+  exception to every full-suite rule here: they follow their own path rules
+  (FR33), so `main`, `release-check` dispatches, the generated version pull
+  request and a pull request into `main` that touches none of those paths run
+  none of them, and a merge-group
+  entry, a non-generated release-branch candidate (FR30) or a scope that
+  cannot be decided runs all three.
 - **FR14 — Every workflow declares when it runs, as an allowlist.** Each
   workflow in `.github/workflows` states the positive condition that makes it
   relevant, and runs only when that condition holds. A workflow whose push or
@@ -518,7 +528,7 @@ they are separately named.
   it fails no check.
 
 - **FR20 — A push runs the fast checks; the heavy suites run when review
-  passes and before merge.** A push to a pull request into `main`, from any author (the shared agent login, engineering owners and forks alike), runs only typecheck in the CI workflow in its run's first attempt; lint keeps its own workflow. This holds unless the push's trusted classification is spec-only, docs-only (FR2) or Lab-only (FR26). The path-filtered workflows (FR14) are unaffected. Its heavy jobs
+  passes and before merge.** A push to a pull request into `main`, from any author (the shared agent login, engineering owners and forks alike), runs only typecheck in the CI workflow in its run's first attempt; lint keeps its own workflow. This holds unless the push's trusted classification is spec-only, docs-only (FR2), Lab-only (FR26) or React Native-only (FR33). The path-filtered workflows (FR14) are unaffected. Its heavy jobs
   skip, and the required contexts `test`, `build` and `docsite-test` (FR7)
   report failure with "Heavy CI deferred: runs when review passes and before
   merge", never success, so nothing merges on that run; the PR report says the
@@ -689,8 +699,8 @@ they are separately named.
 - **FR30 — A non-generated release-branch candidate runs broad CI.** The
   generated version pull request keeps its narrow bookkeeping lane only when
   every changed path is one of its generated outputs. Any other pull request to
-  a `release/v*` base runs every normal product and test lane and still requires
-  the `release-bump` context. That context applies the trusted base branch's
+  a `release/v*` base runs every normal product and test lane, all three React
+  Native jobs included (FR33), and still requires the `release-bump` context. That context applies the trusted base branch's
   release validator and may admit only the release test-repair class that
   `spec:AST-017/FR61` defines. An empty, unavailable, or truncated file list
   also runs broad CI and records undecided scope; uncertainty never grants the
@@ -727,7 +737,8 @@ they are separately named.
   such an import selects as a touched component, and a graph that cannot be
   computed runs the full suite. FR13's theme sources stay shared.
   Selection changes no required context (FR7) and none of FR16's limits. FR26
-  keeps the Lab-only rule, and the WebKit lane keeps its own touch and gesture
+  keeps the Lab-only rule, a React Native-only change runs no interaction
+  proof (FR33), and the WebKit lane keeps its own touch and gesture
   scope (DEC-24), with a release check running WebKit's full suite (FR28). An
   escape is a regression in an interaction spec that a selective run did not
   run and that a full run, a release check or `main` then caught. Every escape
@@ -752,6 +763,59 @@ they are separately named.
   ids and pages on the served Storybook; it maps no sandbox path to a
   component folder.
 
+- **FR33 — A React Native-only pull request runs the React Native jobs.** A
+  pull request into `main` that changes the React Native packages
+  (`packages/react-native/` and `packages/react-native-expo/`) and no other
+  path except Changesets runs the React Native jobs, the two packages' one
+  test lane (FR11): the JavaScript checks (the package's typecheck, generated-file
+  checks, source rules and Jest tests, and the Expo plugin's tests), an iOS
+  compile and an Android compile. Each compile builds an app shell that the
+  package's own `create` command writes: Xcode builds it for the iOS Simulator
+  SDK with its XCTest targets, and Gradle builds it and runs its JVM unit
+  tests. No job starts a simulator, an emulator or a device. The JavaScript
+  job runs on every such change. The iOS compile runs when the package's
+  `platform/ios/`, `platform/common/`, `platform/include/`, `platform/shell/`
+  or `platform/scripts/podfile/` sources, `AstryxPlatform.podspec` or
+  `Package.swift` change, and the Android compile when its `platform/android/`,
+  `platform/common/`, `platform/include/` or `platform/shell/` sources change.
+  Each compile may take up to forty-five minutes, past the fifteen-minute
+  pull-request job budget (DEC-16, DEC-33).
+
+  Such a pull request runs no docsite build, docsite tests or docsite browser
+  contracts, no full typecheck, no Build-package contracts and no isolated
+  Markdown benchmark. No path-scoped job applies to it, so the interaction
+  proofs and the touched-components check do no work. It still runs what
+  checks the whole repository, as a scoped pull request does (FR13): full
+  lint, which lints the two packages with their own ESLint block; the UI and
+  Node legs' scoped run of the tests the change reaches and the source-reading
+  guard tests; the UI lane's copyright, package-exports, CLI API type,
+  token-docs, Lab readiness and knowledge-schema checks; and the Storybook
+  build job, whose export check covers every published entry, the two
+  packages' canary entries included. A push defers nothing, whoever the
+  author is (FR20, DEC-33); merging still waits for the review gate
+  (`architecture:knowledge-contracts` DEC-25). An outside contributor's pull
+  request still needs `ci:run` (FR17).
+
+  `build`, `test` and `docsite-test` report on it as on any pull request
+  (FR7). `test` waits on the React Native jobs: it fails when a job that
+  applies fails or does not run, or when the decision of which jobs apply
+  fails. A job that does not apply leaves it green.
+
+  On every other pull request into `main` the same path rules add the React
+  Native jobs to its CI, and the JavaScript job also runs for a lockfile
+  change. A change
+  to the lane's script (`.github/scripts/react-native.sh`) or to the scope
+  action runs all three, and so does a merge-queue entry, a non-generated
+  release-branch candidate (FR30) or a scope that cannot be decided; the
+  generated version pull request runs none. A pull request into
+  `main` that touches none of these paths runs none of them (FR13), and
+  neither do `main`'s full runs or the release-check. A change beside any other path than a Changeset, a rename into or out
+  of the two packages, an incomplete file list, or a base whose classifier has
+  no React Native-only lane runs CI as for any pull request. In such a change
+  the packages' own manifests, configuration and root scripts are shared
+  configuration (FR2). FR33 gap: a change to the two React Native packages
+  runs CI as for any pull request, and `test` waits on no React Native job.
+
 ### Platform support
 
 - Supported feature/engine floor: GitHub pull-request and merge-group workflows
@@ -774,7 +838,8 @@ Implementation begins by preserving those existing singleton surface sets and
 making their ownership model reusable. Existing package, theme/build, and
 Storybook/visual surfaces remain on broad CI until their dedicated owners are
 admitted. Within broad CI, a pull request runs what its change reaches (FR13),
-while `main`, merge-group entries and release checks run everything. The current
+while merge-group entries run everything, and `main` and release checks run
+everything but the React Native jobs (FR33). The current
 broad workflow may dispatch surface-owned jobs; their names
 describe implementation, but they do not receive a specialized route until the
 classifier and join contract are complete. New surfaces may add lanes only through
@@ -853,6 +918,8 @@ The daily minimum-Node run and the daily platform-only run, which runs path-safe
 | FR31                 | `playwright-legs.test.mjs` story-mapping cases and the Chromium selection                                                                                                                     | a story that imports a component; a package-root name no folder in its package holds; a whole-package import; a shared subpath; a removed story; a story whose meta names no id; a spec that opens a story id no story file makes; an inline meta and a data row's title; an unfilled template whose whole prefix could name the story; the `ChatVirtualizer` story; a `TextInput` story change and the spec in `Field` that opens it                                                                                                                                                                                                                                                                                                                                                                                                                                 | a changed story that runs the full suite when its scope resolves, misses its components' or openers' specs, or adds a shared subpath                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | FR31                 | a replay of the `vjeux` lane's spike set: each selective plan against its full run's failures. FR31 gap: the replay validation has no committed record yet                                    | every failure a full run caught in that set                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | a failure that a full run caught is outside the selective plan                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | FR32                 | workflow contract tests for the `release-specs (changed)` job                                                                                                                                 | an added, a changed, and an unchanged release spec; a changed module a release spec imports; a spec tagged `@pr-a11y release-only`; a changed component a spec visits by story id or sandbox path, and an unresolvable visit; a Lab-only pull request; merge-guard's required-when-triggered check with a missing, skipped, and stale-head result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | a changed release spec not run, a skipped or stale result that passes, or a timing miss retried automatically                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| FR33                 | `change-scope.test.mjs` React Native-only cases; `test-scope-action.test.mjs` React Native-only case                                                                                          | a change only to the two packages, their manifests and configuration included, with and without a Changeset; a Changeset alone; the packages beside Core, Lab, the lane's script, a workflow, the lockfile, the root manifest, root configuration, another package (one whose folder name begins with `react-native` included) and a spec record; a rename from Core into the packages; an incomplete and an empty list; the scope step on a React Native-only change and on a mixed one                                                                                                                                                                                                                                                                                                                                                                              | a mixed, renamed-in, incomplete or empty change, or a Changeset alone, takes the lane; a React Native-only change misses it or runs full CI; a path-scoped job applies on the lane, or the scope step stops reporting what the lane's change touches                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| FR33                 | the CI workflow contract for the React Native jobs, the deferral step and the `test` join                                                                                                     | a React Native-only change to JavaScript only, to iOS sources, to Android sources, to the shared native sources and to the shell generator; a mixed change with and without the packages; a lockfile change; a change to the lane's script; a merge-queue entry; a non-generated release-branch candidate and the generated version pull request; a push; an undecided scope; a failed runner decision; a failing job                                                                                                                                                                                                                                                                                                                                                                                                                                                 | a job runs outside its paths or misses a change in them; the generated version pull request runs one; a React Native-only push defers; a failing job, one that applies and does not run, or a failed runner decision leaves `test` green; or a job that does not apply fails `test`                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 ## Decision log
 
@@ -1019,7 +1086,7 @@ read sources through the file system run whole, because no import reaches what
 they read. Shared infrastructure, uncertainty, `main`, merge-group entries and
 release checks run everything, except where FR13 narrows the Vitest owner for
 the interaction harness and the lint plugin, so no landing or release gate
-narrows; a pull
+narrows; the React Native jobs follow only their own path rules (DEC-33); a pull
 request runs the visual, accessibility and RTL owners at their opted-in scope
 only with the suite's `ci:run-*` label, and otherwise only the touched-components check for the components it touches,
 whose visual part checks a wide change within 120 screenshots (DEC-7, amended
@@ -1223,7 +1290,8 @@ CI can still pass 120 in six bounded ways, the first three rare:
 - A run that has waited its longest (two hours for `main`, twelve minutes for
   a pull request) starts whatever the load, even while a `main` check waits, at
   most one pull-request run in ten minutes. That happens when a job outlives
-  its budget, such as the thirty-minute macOS Swift job, or when a `main` check
+  its budget, such as the thirty-minute macOS Swift job or the
+  forty-five-minute React Native compiles (DEC-33), or when a `main` check
   held the waiting runs until their longest waits; CI is over by at most one
   pull-request run's jobs, and each `main` run's, until they end.
 - Runs that look within the same few seconds can each see room. A random
@@ -1564,7 +1632,7 @@ Most heavy runs are on heads that never merge. So, for every author, the heavy
 suites run only at the heads that can merge: each head whose review and spec
 gates pass, and the pre-merge re-run. Typecheck and lint run on every push.
 Marking ready, opening and reopening start no heavy suite, with one exception:
-a draft or a fork head whose gates already passed gets its review-pass run when it is marked ready or admitted (FR20, amending DEC-14). A `release-critical` pull request is never deferred, since DEC-30 has a release change run its full checks at once. A fork's run
+a draft or a fork head whose gates already passed gets its review-pass run when it is marked ready or admitted (FR20, amending DEC-14). A `release-critical` pull request is never deferred, since DEC-30 has a release change run its full checks at once, and neither is a React Native-only change, whose jobs run at once (DEC-33). A fork's run
 admitted with `ci:run` follows the same rule (FR17, FR29). A head that a
 queued push will replace doesn't re-run its deferred heavy suites while the mark
 is under 30 minutes old; the replacing head runs them.
@@ -1579,6 +1647,59 @@ owner before its heavy suites run, though merging needs that owner anyway. The
 review-pass run clears no gate. The maintainer's label stays the gate for an
 outside author, and the workflow cannot see a reader's repository access.
 **Decider:** `cixzhang`, `2026-11-19 19:49:29 PT`
+
+### DEC-33 — A React Native-only change runs the React Native jobs
+
+**Reference:** `spec:AST-030/DEC-33`
+**Decider:** `imdreamrunner`, `2026-12-10`
+
+The React Native packages are React Native lab
+(`architecture:knowledge-contracts` DEC-25). Both carry canary-only metadata,
+which keeps them out of every stable release (`spec:AST-033` FR4), and no
+other package or application imports them. A change inside them reaches no
+other package or application, so it runs their own checks and skips the work
+that checks the web packages and applications: the docsite, the full
+typecheck, the Build package's contracts and the browser suites. On a pull
+request into `main`, the JavaScript checks run on every change, and the iOS
+and Android compiles run only when their native sources or the shell
+generator change.
+
+What checks the whole repository stays, as for a Lab-only change (DEC-21):
+lint, the repository guards, the source-reading guard tests and the Storybook
+build job, whose export check covers the two packages' canary entries. A
+landed break there would turn every later pull request red.
+
+The React Native jobs feed the required `test` join, so a React Native-only
+pull request cannot merge with a failing React Native check, and a runner
+decision that fails cannot pass as a skip (FR7).
+
+A React Native-only push runs its jobs at once, for every author who may run
+CI (FR17), as a Lab-only push does (FR20). A React Native lab pull request
+from an author who is not an engineering owner waits for an engineering
+owner's approval (`architecture:knowledge-contracts` DEC-25). Under deferral,
+lint would be its only check until then, and its tests and compiles would
+wait. The lane runs them at once and accepts that the compiles, up to
+forty-five minutes each, also run on heads that never merge. Merging still
+waits for the review gate. This is the one lane whose deferral exception runs
+heavy work: DEC-32's rule that heavy suites run only at heads that can merge
+does not hold for it.
+
+Each compile has forty-five minutes: it builds a whole app shell, with
+CocoaPods and Xcode for iOS and Gradle for Android, and keeps no cache between
+runs. The limit is longer than DEC-16's fifteen-minute pull-request job budget
+and the thirty minutes of the macOS Swift job, so while a compile runs past
+fifteen minutes, CI can pass its 120-job ceiling by that job, as DEC-16 allows
+for a job that outlives its budget.
+
+The jobs follow only their own paths. `main` and the release-check run none
+of them, and neither does a pull request into `main` that touches no React
+Native path. A merge rests on the pull request's own run (DEC-25), so
+such a change that breaks them lands, and the next pull request that changes
+them meets the failure.
+
+Rejected: full CI for every React Native change (it spends the web suites on
+packages that no web check reads); React Native jobs outside the required
+join (a failing React Native check would not block a merge).
 
 ## Open questions
 

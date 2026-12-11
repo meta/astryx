@@ -1,5 +1,95 @@
 # @astryxdesign/core
 
+# 0.7.23
+
+#### New Features
+
+- SelectableCardGroup takes `type="singleClearable"`: a single choice where a click, a tap or Space on the chosen card clears it and `onChange` receives `null`. Enter, the arrow keys and focus never clear, the group stays a radio group, and after a clear the cards are one Tab stop.
+- TabList: add `edge` with `padded`, `outset`, `outsetStart`, `outsetEnd` and `bleed`. `edge="outset"` puts the first tab label on the content line of the container around the TabList, and the last one too when the tabs reach the end of the row, so a tab bar lines up with the heading above it and the content below it. That holds when the container's padding is at least the tab's own inset; with less, the label moves only as far as that padding. The selected line moves with the label. The edge tabs keep their padding, so their hover, press and focus paint reaches into the container padding, while the TabList box and its `hasDivider` divider stay on the content line. Nothing else reaches past the edge tabs, so content beside the TabList stays clickable. `outsetStart` and `outsetEnd` do the same at one edge only: use `outsetStart` when other content comes after the tabs in the row, and `outsetEnd` when it comes before them. Outside a padded container, in a `layout="fill"` strip, in a toolbar and in a banner, the outset values place the tabs as before. `edge="bleed"` is the new name of `isFullBleed`, which still works and is deprecated (DEP-0019); run `astryx upgrade` to rename it. In a theme that sets `paddingInline`, `paddingInlineStart` or `paddingInlineEnd` on `tab` or `tab-menu`, two things change. The selected line now spans the label, with or without `edge`; before, it stayed 12px in from each side of the tab. Under the outset values, `bleed` and `isFullBleed`, the edge tabs move by the theme's padding, so their labels reach the content line when the container's padding is at least that padding; before, `isFullBleed` labels sat the theme padding less 12px off the line. A padding set only in a dark or light block sets the tab's own inset and selected line, but not how far the strip reaches, so under the outset values a wider one leaves its edge label the difference inside the line. Under the outset values, a state, size or `tab-menu` padding wider than the base `tab` padding moves its tab only as far as the base padding, so its label stays the difference inside the line. To choose another line inset, set `insetInline` on `tab-indicator`. A `paddingInline` of one or two values, `paddingInlineStart` and `paddingInlineEnd` set the insets that the line and the edge read, each side on its own; a `padding` shorthand moves the label, but the line and the edge keep the 12px inset. The default, `padded`, places the tabs as before.
+
+#### Fixes
+
+- CodeBlock: a screen reader no longer reads the line numbers between the lines of code; they stay visible. A wrapped line now breaks at its ordinary break points (a space, after a hyphen, between CJK characters), and inside a word only when that word alone is wider than the line, instead of splitting words midway. RichText's editor wraps its code blocks the same way, so a code block is as tall while editing as while reading.
+- Field labels draw in the medium weight again. A recent release drew them semibold, which with Arial, Helvetica and Liberation Sans meant bold; CheckboxInput and Switch labels, which share the label style, change back too. With a font that has no medium face, such as Arial, a label draws in that font's regular face.
+- Item: a disabled row with a parent role, such as an option or menu item, no longer runs onClick when clicked. (#14648)
+- A `useLayer` layer in fixed mode now opens at its `x` and `y` coordinates on a page whose document is right to left (`<html dir="rtl">`) and inside a vertical writing mode. Before, the browser drew it against the viewport's right edge on a right-to-left document, and away from its coordinates in a vertical writing mode. Insets that a caller sets on the layer still apply. Charts' and Lab's `ChartTooltip` and Lab's `RadialTooltip` use this mode.
+- For a Selector or MultiSelector rendered in its own page's document, a tap on a container around its open list that takes focus but is no Tab stop, such as a dialog's content box, returns focus to the field also when the browser moves focus to the container after the list has closed, as it can on a busy device. When that container is the host of a closed shadow root that holds the Selector, or sits inside that root, such a tap leaves focus on the container, as before.
+- Table: `useTableStickyColumns` no longer turns off a children-mode Table's scroll edge fade. In children mode the hook pins no cell, so the edges now fade as they do with no plugin.
+- Theme docs: the theme READMEs, Core's Quick Start and `astryx docs use-a-theme` now say that the module `astryx theme add` generates already imports the theme's `theme.css` and `fonts.css`. Import them in your own stylesheet only when you wire the theme by hand, or when your toolchain cannot import CSS from a JavaScript module. An app that did both registered each font face twice.
+
+#### Performance
+
+- A built theme's media surfaces write the base re-declarations both sides share once, apart from font sizes, in one rule for both sides, where each side and each dark-page copy wrote its own full list. The restatements under adaptation queries keep their copy in each side rule and dark-page copy. Neutral's theme CSS is about 20 KB smaller (57.5 KB to 37.2 KB raw). Every surface still gets the same values, with `light-dark()` kept or lowered.
+
+#### Documentation
+
+- Chat, CommandPalette, CommentPin, ComplexSelector, ContextMenu, DateInput, DateRangeInput, DateTimeInput and Dialog docs now match the code, and useChatStreamScroll has a doc (#14650)
+- Core's component docs now list 36 props their code declares that the tables left out, and mark `required` as the code does for 14 more. Every Core doc the drift check can pair with its source now agrees with it; the check still lets a table leave out `className`, `style`, `xstyle`, `data-testid`, `ref`, `key`, `@internal` props, and props inherited from React or the DOM. The new rows include the class name and inline style props of DateRangeInput, DateTimeInput, and TimeInput; TableCell's `scope`, `headers`, `colSpan`, `rowSpan`, and `contextMenuActions`; Table's `scrollWrapper`; TopNavItem's link props and `size`; and the `onKeyDown` of Tokenizer and Typeahead. The `required` flags of 14 props now match the code. Among them, DropdownMenu's `items` and ResizeHandle's `resizable` are optional, and Toast's `type` is required on the card (`useToast()`'s show function sets it to `'info'`).
+- Component docs now match the code: inherited size defaults, SideNavItem collapsing by default, the useCollapsible options object, Calendar and CollapsibleGroup onChange arguments, Avatar shape and tooltip focus, anatomy and placeholder text, and Chinese text that contradicted the English (#14647)
+- Component doc examples that named types they did not import, or left state and callbacks untyped, now compile in a TypeScript app with `strict: true`, and `useImperativeDialog` documents its `defaultOptions` parameter and lists `show`, `hide`, `isOpen` and `element` as its returns. (#14751)
+- Drawer through Link docs now match the code: props, defaults, keyboard and accessibility notes, and the Chinese and dense overlays. (#14654)
+- Hook, theme API, Resizable and Swipe docs now match their TypeScript signatures. 23 public hooks and components that had no doc get one: 18 hooks, such as `useAvatarGroup`, `useTabListContext` and `useIndicator`, get their own `astryx hook` page, and 5 components get an entry in their owning component doc. The theme authoring guide adds a reference table for 18 theme functions and constants. (#14655)
+- Correct ToggleButton's `onPressedChange` event type and Icon Swap block, and match the Token, Tokenizer, Toolbar, Tooltip, TopNav, TransferList, TreeList, Typeahead and VisuallyHidden docs and example blocks to what the components do. (#14646)
+- README: the Next.js + StyleX setup adds the StyleX compiler, the CDN page matches the one `astryx template --cdn` writes, and the CLI lines for `theme build` and `upgrade` take their required arguments. (#14643)
+- Spinner through Toast docs, overlays and examples now say what the components do. (#14656)
+- Stepper: the docs say horizontalOptions takes both minimumStepWidth and collapsedVariant when you pass it, and show a call that compiles. (#14666)
+- Table and TabList docs and blocks now match the code: hook types and callbacks, sub-component props, and the TabList anatomy. (#14670)
+- In the Chinese (`--zh`) and dense (`--dense`) docs, every overlay that translates a doc's props now has an entry for each component and each prop the English doc lists, apart from the standard `ref`, `xstyle`, `className`, `style` and `data-testid` (45 docs, including Stack, PowerSearch's token and editor, MarkdownPluginNodeRenderer and MobileNavToggle); the zh props left in English are translated, ComplexSelector's dense descriptions now print, and dense entries that named no prop are removed. Overlays that translate only usage text are unchanged. (#14745)
+- Toolbar, ToggleButton: the docs say only controls that read the surrounding size take the toolbar size; ToggleButton, ToggleButtonGroup and others such as ComplexSelector and Pagination need their size set explicitly. (#14677)
+- TopNavMenu: the docs say popover items with a non-empty accepted href render a plain anchor that LinkProvider does not reach, while drawer-mode items with an accepted href render through the LinkProvider link. (#14676)
+- `useImperativeAlertDialog` is documented as a hook that takes no parameters and returns `show`, `hide`, `isOpen` and `element`, and the `createSwipe`, `createDragToSnapPoints` and `useDragToSnapPoints` docs mark their `options` object required. (#14752)
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @imdreamrunner
+- @josephfarina
+- @kentonquatman
+- @marie-lucas
+- @nynexman4464
+
+---
+
+# 0.7.22
+
+#### New Features
+
+- DateRangeInput: on a phone or a tablet, the range is picked in a bottom sheet of scrolling months. The new `presentation` prop selects the surface: `'adaptive-bottom-sheet'`, the default, opens the sheet under a coarse primary pointer and the popover otherwise; `'popover'` keeps the popover on every device, as before; `'bottom-sheet'` shows the sheet on every device. Under a coarse pointer the default moves from the popover to the sheet; pass `presentation="popover"` to keep the popover. In the sheet, the first tap marks a start and the second ends the range; Apply reports it through `onChange` and closes the sheet, and closing the sheet without Apply keeps the value. Presets show as one row of chips under the title that scrolls sideways; a chip fills the range, and Apply reports it. The sheet loads on the field's first intent, not with the page.
+
+#### Fixes
+
+- A SideNavItem collapsed through its own toggle or `defaultIsCollapsed` shows its children again when `collapsible` becomes `false`.
+- TabList: every tab's and TabMenu trigger's keyboard focus ring now draws inside the tab. A Card or other container that clips at its padding edge no longer cuts the first or last tab's ring, and every tab's ring looks the same wherever the tab sits. The ring keeps 1 px clear of the selected indicator. A theme's `--focus-outline-offset` no longer moves a tab's or TabMenu trigger's ring; its `--focus-outline-width`, color and style still apply.
+
+#### Other Changes
+
+- `DropdownMenu` and `TransferListSelector` keep their drafts in one shared internal hook: a menu still reopens at its top level after it closes inside a submenu, and a transfer list selector's Cancel still discards the staged draft. No public API changes.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @imdreamrunner
+
+---
+
+# 0.7.21
+
+#### Fixes
+
+- A single-choice `SelectableCardGroup` with nothing chosen stays one Tab stop when it re-renders while a card has focus. In Chromium, each re-render rewrote the radios' `name`, so Tab stopped on the next card instead of leaving the group. The group now takes its other radios out of the Tab order for each Tab press, as `RadioList` already did; `RadioList` shares the same handler.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+
+---
+
 # 0.7.20
 
 #### New Components
@@ -493,6 +583,8 @@ Thanks to everyone who contributed to this release:
 ---
 
 # 0.7.17
+
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### Experimental APIs
 
@@ -2498,6 +2590,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.7.2
 
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 #### Experimental APIs
 
 - Drawer's full-viewport mobile coverage ships as experimental: `experimental={{isFullWidthOnMobile: true}}` fills the viewport below 640px instead of keeping the 56px page reveal. Anything inside Drawer's `experimental` prop may change or be removed in a patch release; omitting it keeps the stable behavior.
@@ -2767,6 +2861,8 @@ Thanks to everyone who contributed to this release:
 ---
 
 # 0.7.0
+
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### Breaking Changes
 
@@ -3580,6 +3676,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.6.0
 
+> **Correction:** Install 0.6.0 first, then run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`. `upgrade` requires `--from`, and it migrates code up to the installed `@astryxdesign/core`, so a run before the update finds nothing to migrate.
+
 #### Breaking Changes
 
 - Remove deprecated focus-direction overrides, the hooks-path `isImeKeyEvent` re-export, and Resizable pixel-bound aliases.
@@ -4208,6 +4306,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.5.0
 
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 #### Breaking Changes
 
 - Banner: the collapse axis moves onto one `collapsible` prop, and content can opt out of collapsing (#5255)
@@ -4775,6 +4875,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.4.0
 
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 #### Breaking Changes
 
 - DropdownMenu's two item modes are peers again. Compound mode gains a `DropdownMenuDivider` component (aliased as `ContextMenuDivider` and `BreadcrumbMenuDivider`), which the data path also renders, so `{type: 'divider'}` and `<DropdownMenuDivider />` produce identical DOM, spacing, and theme target. Data mode gains `endContent` and `description`, so an `items` row can carry a shortcut hint or secondary text without dropping to compound mode. Its `label` widens from `string` to `ReactNode`, matching compound mode: the narrowing existed only because rows were keyed by label, and they no longer are (#4953).
@@ -4931,6 +5033,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.3.0
 
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 #### Breaking Changes
 
 - DropdownMenuRadioGroup now takes a required `label` prop that names the group for assistive tech (applied as aria-label), replacing the previous optional `aria-label`/`aria-labelledby` passthrough -- rename `aria-label="..."` to `label="..."` (pass `aria-labelledby` via base props instead when a visible label already exists). This also covers the ContextMenu/Breadcrumb re-exports (ContextMenuRadioGroup, BreadcrumbMenuRadioGroup). Also fixes ContextMenu to close the menu on Tab per the APG menu pattern.
@@ -5040,6 +5144,8 @@ Thanks to everyone who contributed to this release:
 ---
 
 # 0.2.0
+
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### Breaking Changes
 
@@ -5248,6 +5354,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.1.8
 
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 #### Breaking Changes
 
 - Avatar and AvatarGroup adopt Icon's abbreviated size scale — `size` now takes `xsm`/`sm`/`md`/`lg`/`xl` instead of `tiny`/`xsmall`/`small`/`medium`/`large`. Pixel values are unchanged (20/24/36/48/128px) and the default is now `md` (still 36px, formerly `small`). Avatar's tiers stay larger than Icon's because avatars align with media rather than glyphs. Run `astryx upgrade` to migrate call sites. (#2672)
@@ -5312,6 +5420,8 @@ Thanks to everyone who contributed to this release:
 ---
 
 # 0.1.7
+
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### Breaking Changes
 
@@ -5404,6 +5514,8 @@ Thanks to everyone who contributed to this release:
 ---
 
 # 0.1.5
+
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### New Features
 
@@ -5762,6 +5874,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.1.2
 
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 #### Breaking Changes
 
 - `Text`, `Heading`, `Link`, and `Timestamp` rename the `color="active"` value to `color="accent"`, now mapping to the dedicated `--color-text-accent` token (legible accent text ink) instead of `--color-accent`. Run `astryx upgrade` to migrate call sites automatically. (#2863)
@@ -6002,6 +6116,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.0.15
 
+> **Correction:** `astryx upgrade` requires `--from`, and it has no `--codemod-only` flag. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`. `drop-xds-prefix-imports` is registered under 0.1.0, so it runs only when 0.1.0 or later is installed. `migrate-theme-selectors-to-data-attrs` is optional; run it with `npx @astryxdesign/cli upgrade --from <your previous version> --codemod migrate-theme-selectors-to-data-attrs --apply`.
+
 This release makes **bare component names canonical**: `Button`, `Stack`, `useTheme`, etc. are now first-class, and the `XDS*` / `useXDS*` names become compatibility aliases. Existing prefixed code keeps working through the alias layer — migrate when you're ready with the codemod below. It also lands several prop/component renames for cross-component consistency, each with its own codemod.
 
 #### Breaking Changes
@@ -6100,6 +6216,8 @@ Thanks to everyone who contributed to this release:
 ---
 
 # 0.0.14
+
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### Breaking Changes
 
@@ -6212,6 +6330,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.0.13
 
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 #### Breaking Changes
 
 - **Toolbar `density` → `size`** — `XDSToolbar` replaces the `density` prop with `size`, adds `XDSSizeContext` cascade for child components. (#1448)
@@ -6310,6 +6430,8 @@ List all available codemods: `npx astryx upgrade --list`
 
 # 0.0.12
 
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`. `add-is-icon-only` is optional, so name it: `npx @astryxdesign/cli upgrade --from <your previous version> --codemod add-is-icon-only --apply`.
+
 #### Breaking Changes
 
 - **Button `isIconOnly` required for icon-only mode** — `XDSButton` and `XDSToggleButton` now require explicit `isIconOnly` for icon-only rendering. (#1257)
@@ -6371,6 +6493,8 @@ List all available codemods: `npx astryx upgrade --list`
 
 # 0.0.10
 
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 #### Breaking Changes
 
 - **StatusDot and ProgressBar single size** — Both components now have a single fixed size (8px). The `size` prop has been removed. (#966)
@@ -6408,6 +6532,8 @@ List all available codemods: `npx astryx upgrade --list`
 ---
 
 # 0.0.8
+
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### Breaking Changes
 
@@ -6450,6 +6576,8 @@ List all available codemods: `npx astryx upgrade --list`
 
 # 0.0.7
 
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 #### Breaking Changes
 
 - **Banner `variant` → `container`** — Renamed the `variant` prop on XDSBanner to `container`. Type references `XDSBannerVariant` → `XDSBannerContainer` and `XDSBannerVariantMap` → `XDSBannerContainerMap`. (#814)
@@ -6469,6 +6597,8 @@ List all available codemods: `npx astryx upgrade --list`
 ---
 
 # 0.0.6
+
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### Breaking Changes
 
@@ -6520,6 +6650,8 @@ List all available codemods: `npx astryx upgrade --list`
 
 # 0.0.5
 
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install 0.0.6 or later, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 > **Note:** v0.0.5 was the published version. Codemods for this release are registered under v0.0.6 in the CLI. Use `--to 0.0.6` to run them.
 
 See 0.0.6 above for breaking changes and upgrade instructions.
@@ -6567,6 +6699,8 @@ See 0.0.6 above for breaking changes and upgrade instructions.
 ---
 
 # 0.0.2
+
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### Breaking Changes
 

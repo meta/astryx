@@ -12,6 +12,26 @@ function isSafeSpace(filePath) {
   );
 }
 
+/**
+ * Whether a path is in React Native lab: `packages/react-native/` or
+ * `packages/react-native-expo/`. In React Native lab only an engineering
+ * owner's approval clears a change; the review app's approval does not.
+ */
+function isReactNativeLabPath(filePath) {
+  return /^packages\/react-native(?:-expo)?\//.test(filePath);
+}
+
+/**
+ * Whether any of `paths` (both sides of every rename included) is in React
+ * Native lab.
+ * @param {string[]} paths
+ */
+function touchesReactNativeLab(paths) {
+  return paths.some(
+    filePath => typeof filePath === 'string' && isReactNativeLabPath(filePath),
+  );
+}
+
 function classifyReviewSignalPaths(changedFiles) {
   let hasSafeBoundaryRename = false;
   const files = changedFiles.filter(file => {
@@ -95,6 +115,9 @@ async function readHeadPushedAt({github, owner, repo, sha}) {
  * The code and design review state of a head from its reviews. A review
  * counts only when it names the head and was submitted at or after
  * `headPushedAt` (readHeadPushedAt); without a push time no review counts.
+ * `engineeringOwnerOnly` marks a change only an engineering owner clears (a
+ * change in React Native lab, touchesReactNativeLab): the review app's verdict
+ * then has no effect.
  */
 function resolveReviewApprovals({
   reviews,
@@ -104,6 +127,7 @@ function resolveReviewApprovals({
   designOwners,
   reviewApp = '',
   authorHasWrite = false,
+  engineeringOwnerOnly = false,
 }) {
   const app = normalizeReviewApp(reviewApp);
   const pushedAt = Date.parse(headPushedAt ?? '');
@@ -150,9 +174,11 @@ function resolveReviewApprovals({
   }
 
   // The review app decides the engineering gate only for a write-access
-  // author, only by its latest exact-head verdict, and never over an
-  // engineering owner's exact-head request for changes.
-  const appCounts = Boolean(app) && authorHasWrite === true;
+  // author, only by its latest exact-head verdict, never over an engineering
+  // owner's exact-head request for changes, and never in React Native lab,
+  // where only an engineering owner clears a change.
+  const appCounts =
+    Boolean(app) && authorHasWrite === true && engineeringOwnerOnly !== true;
   const appApproved = appCounts && appState === 'APPROVED' && !ownerWithdrawn;
   const appWithdrawn =
     appCounts && (appState === 'CHANGES_REQUESTED' || appState === 'DISMISSED');
@@ -493,11 +519,13 @@ module.exports = {
   readCodeGate,
   readSpecGate,
   hasWritePermission,
+  isReactNativeLabPath,
   isSafeSpace,
   needsTrainerPass,
   normalizeReviewApp,
   ownerRemovedLabelAtHead,
   readHeadPushedAt,
   resolveReviewApprovals,
+  touchesReactNativeLab,
   trainerPassed,
 };

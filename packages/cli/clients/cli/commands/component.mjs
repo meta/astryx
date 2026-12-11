@@ -259,12 +259,11 @@ export function registerComponent(program) {
       const zh = program.opts().zh || false;
       const dense = program.opts().dense || false;
       const lang = program.opts().lang || null;
-      const detailSource = program.getOptionValueSource('detail');
       const isListView = options.list || options.category || !names?.length;
       // A component read defaults to the short answer (compact), which names
       // the commands that print the rest; list views default to brief.
-      let detail = program.opts().detail || 'full';
-      if (detailSource === 'default') detail = isListView ? 'brief' : 'compact';
+      const detail =
+        program.opts().detail || (isListView ? 'brief' : 'compact');
       const json = program.opts().json || false;
 
       const validDetails = ['full', 'compact', 'brief'];
@@ -415,8 +414,13 @@ export function registerComponent(program) {
                   ? item
                   : {...item, import: `${item.import}  [${item.package}]`},
               );
+              // A description that names an `astryx` command gets the
+              // project's command, as a component read prints it.
               out.push(
-                records(named, {fields: ['name', 'import', 'description']}),
+                records(named, {
+                  fields: ['name', 'import', 'description'],
+                  format: {description: docText},
+                }),
               );
             }
             out.push(listFooter);

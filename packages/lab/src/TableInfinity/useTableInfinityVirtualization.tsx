@@ -5,7 +5,8 @@
 /**
  * @file useTableInfinityVirtualization.tsx
  * @input Row and column providers indexed by position, with fixed or per-item sizes
- * @output Bounded data and an ordinary Table plugin with two logical scroll axes
+ * @output useTableInfinityVirtualization and its TableInfinityOptions type:
+ *   bounded data and an ordinary Table plugin with two logical scroll axes
  * @position Experimental Table windowing in Lab; stable Table stays unchanged
  */
 import {
@@ -92,7 +93,8 @@ function Viewport({
 /** One size in CSS pixels for every item, or each item's size by its zero-based index. */
 type ItemSize = number | ((index: number) => number);
 
-interface TableInfinityOptions<T extends Record<string, unknown>> {
+/** Options of `useTableInfinityVirtualization`. */
+export interface TableInfinityOptions<T extends Record<string, unknown>> {
   rowCount: number;
   columnCount: number;
   rowHeight: ItemSize;
