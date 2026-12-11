@@ -6,7 +6,8 @@
  *   or two Reacts, with the toast viewport chunk failing for one of them
  * @output Proves a toast shows once: a copy whose chunk failed shows its toast
  *   in the viewport another copy on its React loaded or registered (a released
- *   copy too), and one React's waiting toast never shows in another React's
+ *   copy too), even when that viewport registers after the copy's own load
+ *   failed, and one React's waiting toast never shows in another React's
  *   plain fallback
  * @position Unit tests for useToast.tsx's per-React load state. Each test
  *   reloads the modules, so every copy starts fresh.
@@ -15,19 +16,11 @@
 import {act, render, screen, waitFor} from '@testing-library/react';
 import type * as ReactModule from 'react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import type * as UseToastModuleType from './useToast';
 import type {useToast as useToastFn} from './useToast';
 
 await import('./useToast');
 await import('./ToastViewport');
-
-/** Forgets the viewport an earlier test loaded, as a fresh page would. */
-async function forgetLoadedViewport(): Promise<void> {
-  const {sharedKey} = await import('../utils/sharedRealm');
-  Reflect.deleteProperty(
-    globalThis,
-    sharedKey('react/toast/use-toast/viewport-load', 1),
-  );
-}
 
 // The page's shared live regions also hold the words for a moment.
 const ignore = '[data-astryx-live-region], script, style';
@@ -35,12 +28,15 @@ const ignore = '[data-astryx-live-region], script, style';
 beforeEach(async () => {
   vi.resetModules();
   document.body.innerHTML = '';
-  await forgetLoadedViewport();
   const {__resetToastHostForTest} = await import('../Layer/toastHost');
   __resetToastHostForTest();
 });
 
 afterEach(async () => {
+  // Stop each copy's next try and its watch for a registered viewport.
+  for (const copy of copies.splice(0)) {
+    copy.__resetViewportLoadForTest();
+  }
   vi.doUnmock('./ToastViewport');
   vi.doUnmock('react');
   vi.restoreAllMocks();
@@ -49,6 +45,16 @@ afterEach(async () => {
 });
 
 type UseToast = typeof useToastFn;
+type UseToastModule = typeof UseToastModuleType;
+
+const copies: UseToastModule[] = [];
+
+/** Loads a copy of useToast, which the test's end resets. */
+async function loadCopy(): Promise<UseToastModule> {
+  const copy = await import('./useToast');
+  copies.push(copy);
+  return copy;
+}
 
 /**
  * Makes the next copy of Core stand for its own React. Core keys its
@@ -92,7 +98,7 @@ describe('useToast across copies', () => {
   it('a copy whose viewport chunk fails shows its toast once, in the viewport another copy on its React loaded', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     asNewReact();
-    const {useToast: usePackageToast} = await import('./useToast');
+    const {useToast: usePackageToast} = await loadCopy();
     const showFromPackage = renderApp(usePackageToast);
     showFromPackage('From the package');
     await waitFor(() => {
@@ -109,7 +115,7 @@ describe('useToast across copies', () => {
     vi.doMock('./ToastViewport', () => {
       throw new Error('Failed to fetch dynamically imported module');
     });
-    const {useToast: useCopyToast} = await import('./useToast');
+    const {useToast: useCopyToast} = await loadCopy();
     const showFromCopy = renderApp(useCopyToast);
     showFromCopy('From the copy');
     await waitFor(() => {
@@ -129,14 +135,14 @@ describe('useToast across copies', () => {
       throw new Error('Failed to fetch dynamically imported module');
     });
     asNewReact();
-    const {useToast: useToastA} = await import('./useToast');
+    const {useToast: useToastA} = await loadCopy();
     const showFromA = renderApp(useToastA);
     showFromA('From app A');
     await screen.findByText('From app A', {ignore});
 
     vi.resetModules();
     asNewReact();
-    const {useToast: useToastB} = await import('./useToast');
+    const {useToast: useToastB} = await loadCopy();
     const showFromB = renderApp(useToastB);
     showFromB('From app B');
     await screen.findByText('From app B', {ignore});
@@ -158,7 +164,7 @@ describe('useToast across copies', () => {
     vi.doMock('./ToastViewport', () => {
       throw new Error('Failed to fetch dynamically imported module');
     });
-    const {useToast} = await import('./useToast');
+    const {useToast} = await loadCopy();
     const show = renderApp(useToast);
     show('From the current copy');
     await waitFor(() => {
@@ -174,5 +180,36 @@ describe('useToast across copies', () => {
     expect(screen.getAllByText('From the current copy', {ignore})).toHaveLength(
       1,
     );
+  });
+
+  it('a viewport registered after a failed load, before the next try, replaces the plain text at once', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    asNewReact();
+    vi.doMock('./ToastViewport', () => {
+      throw new Error('Failed to fetch dynamically imported module');
+    });
+    const {useToast} = await loadCopy();
+    const show = renderApp(useToast);
+    show('Saved');
+    await screen.findByText('Saved', {ignore});
+    expect(
+      screen.getByText('Saved', {ignore}).closest('[data-toast-id]'),
+    ).toBeNull();
+
+    // Another copy of Core loads its viewport well before the retry at 1 s.
+    vi.resetModules();
+    vi.doUnmock('./ToastViewport');
+    await act(async () => {
+      await import('./ToastViewport');
+    });
+    await waitFor(
+      () => {
+        expect(
+          screen.getByText('Saved', {ignore}).closest('[data-toast-id]'),
+        ).not.toBeNull();
+      },
+      {timeout: 400},
+    );
+    expect(screen.getAllByText('Saved', {ignore})).toHaveLength(1);
   });
 });

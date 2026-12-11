@@ -11,6 +11,7 @@ import {
   createToastQueue,
   findToastNamesake,
   readToastHost,
+  subscribeToToastHost,
   ToastQueueConnector,
   type ToastHostProps,
   type ToastQueue,
@@ -54,14 +55,15 @@ async function importViewport(): Promise<{
   return import('./ToastViewport');
 }
 
-// The viewport load's state, one per React for every copy of Core, as the
-// fallback is: the toasts shown while no viewport serves this React, with the
-// toast context that holds each one, and the next try after a failed load.
+// The viewport load's state, one per React for every copy of Core. It holds
+// the waiting toasts with their contexts, the retry state, and the watch for
+// a viewport that another load registers.
 const viewportLoad = sharedForReact('toast/use-toast/viewport-load', 1, () => ({
   waiting: new Map<string, {entry: ToastEntry; context: ToastContextValue}>(),
   retryTimer: null as ReturnType<typeof setTimeout> | null,
   retryIndex: 0,
   isWaitingForOnline: false,
+  stopWatchingHost: null as (() => void) | null,
 }));
 const waitingForViewport = viewportLoad.waiting;
 
@@ -158,6 +160,31 @@ function retryViewportLater(): void {
   }
 }
 
+/**
+ * Test-only: forget this React's viewport load, as on a fresh page. It stops
+ * the next try and the watch for a registered viewport.
+ */
+export function __resetViewportLoadForTest(): void {
+  if (viewportLoad.retryTimer != null) {
+    clearTimeout(viewportLoad.retryTimer);
+  }
+  viewportLoad.retryTimer = null;
+  viewportLoad.retryIndex = 0;
+  viewportLoad.isWaitingForOnline = false;
+  viewportLoad.stopWatchingHost?.();
+  viewportLoad.stopWatchingHost = null;
+  waitingForViewport.clear();
+}
+
+/** Shows the waiting toasts as cards in `viewport`, in place of plain text. */
+function showInViewport(viewport: ComponentType<ToastHostProps>): void {
+  viewportLoad.stopWatchingHost?.();
+  viewportLoad.stopWatchingHost = null;
+  waitingForViewport.clear();
+  clearPlainToasts();
+  renderFallbackViewport(viewport);
+}
+
 /** Loads the viewport for a toast; LayerProvider's outlet shows it once loaded. */
 function requestViewport(): void {
   void viewportModule.tryLoad().then(isLoaded => {
@@ -168,9 +195,7 @@ function requestViewport(): void {
     const viewport =
       isLoaded && loaded != null ? loaded.ToastViewport : readToastHost();
     if (viewport != null) {
-      waitingForViewport.clear();
-      clearPlainToasts();
-      renderFallbackViewport(viewport);
+      showInViewport(viewport);
       return;
     }
     // Until the viewport loads, each waiting toast shows as plain text, so
@@ -182,6 +207,14 @@ function requestViewport(): void {
         waitingForViewport.delete(id);
       },
     );
+    // The idle preload or another copy of Core can register a viewport
+    // before the next try. The plain text goes as that viewport arrives.
+    viewportLoad.stopWatchingHost ??= subscribeToToastHost(() => {
+      const host = readToastHost();
+      if (host != null) {
+        showInViewport(host);
+      }
+    });
     retryViewportLater();
   });
 }

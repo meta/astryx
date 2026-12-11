@@ -16,10 +16,22 @@
 import type {ReactNode} from 'react';
 import {act, render, screen, waitFor} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import type * as UseToastModuleType from './useToast';
 
 await import('../Layer/LayerProvider');
 await import('./useToast');
 await import('./ToastViewport');
+
+type UseToastModule = typeof UseToastModuleType;
+
+const copies: UseToastModule[] = [];
+
+/** Loads a copy of useToast, which the test's end resets. */
+async function loadCopy(): Promise<UseToastModule> {
+  const copy = await import('./useToast');
+  copies.push(copy);
+  return copy;
+}
 
 beforeEach(async () => {
   vi.resetModules();
@@ -36,6 +48,10 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.doUnmock('./ToastViewport');
+  // Stop the test's next try and its watch for a registered viewport.
+  for (const copy of copies.splice(0)) {
+    copy.__resetViewportLoadForTest();
+  }
   vi.restoreAllMocks();
   const {__resetLiveRegionsForTest} = await import('../hooks/useAnnounce');
   __resetLiveRegionsForTest();
@@ -52,7 +68,7 @@ function liveRegionsWith(text: string): HTMLElement[] {
 
 async function renderApp(children?: ReactNode) {
   const {LayerProvider} = await import('../Layer/LayerProvider');
-  const {useToast} = await import('./useToast');
+  const {useToast} = await loadCopy();
   let show: ReturnType<typeof useToast> | null = null;
   function App() {
     show = useToast();
