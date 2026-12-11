@@ -168,3 +168,73 @@ for (const direction of ['ltr', 'rtl'] as const) {
     });
   });
 }
+
+for (const mode of ['light', 'dark'] as const) {
+  test(`Neutral sheet field color stays out of the filter controls in ${mode} mode`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 390, height: 760});
+    const expectedField =
+      mode === 'light' ? 'rgb(212, 212, 212)' : 'rgb(82, 82, 82)';
+    const expectedControl =
+      mode === 'light' ? 'rgb(132, 132, 132)' : 'rgb(119, 119, 119)';
+    await page.goto(
+      `${storybook.origin}/iframe.html?id=core-powersearch--default&viewMode=story&globals=astryxTheme:neutral;colorMode:${mode}`,
+    );
+    await expect(page.getByRole('combobox').first()).toBeVisible();
+    expect(
+      await page
+        .locator('.astryx-power-search .astryx-tokenizer')
+        .first()
+        .evaluate(el =>
+          [el, ...el.querySelectorAll('*')]
+            .map(node => getComputedStyle(node))
+            .filter(style => parseFloat(style.borderTopWidth) > 0)
+            .map(style => style.borderTopColor),
+        ),
+    ).toContain(expectedField);
+    await expect(page.locator('.astryx-power-search-sheet-field')).toHaveCount(
+      0,
+    );
+
+    for (const [filter, choice, role] of [
+      ['Status', 'In Review', 'checkbox'],
+      ['Priority', 'P0 - Critical', 'radio'],
+    ] as const) {
+      await page.goto(
+        `${storybook.origin}/iframe.html?id=core-powersearch--sheet-presentation&viewMode=story&globals=astryxTheme:neutral;colorMode:${mode}`,
+      );
+      const field = page.locator('.astryx-power-search-sheet-field');
+      await expect(field).toHaveCSS('border-top-color', expectedField);
+      await field.locator('button[aria-haspopup="dialog"]').click();
+      await page
+        .getByRole('dialog', {name: 'Filters', exact: true})
+        .getByRole('button', {name: new RegExp(`^${filter} `)})
+        .click();
+      const editor = page.locator('dialog[open]').last();
+      const option = editor.getByRole(role, {name: choice, exact: true});
+      await expect(option).not.toBeChecked();
+      const bounds = await option.boundingBox();
+      if (bounds == null) {
+        throw new Error(`No visible row for ${choice}`);
+      }
+      const colors = await editor
+        .locator(`.astryx-${role}-indicator`)
+        .evaluateAll(
+          (indicators, bounds) =>
+            indicators
+              .filter(indicator => {
+                const rect = indicator.getBoundingClientRect();
+                return (
+                  rect.width > 0 &&
+                  rect.top >= bounds.y - 1 &&
+                  rect.bottom <= bounds.y + bounds.height + 1
+                );
+              })
+              .map(indicator => getComputedStyle(indicator).borderTopColor),
+          bounds,
+        );
+      expect(colors).toEqual([expectedControl]);
+    }
+  });
+}
