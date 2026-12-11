@@ -29,8 +29,8 @@ import {subscribeInput} from '../utils/inputStream';
 import {layoutViewportHeight} from '../utils/layoutViewport';
 import {isDocument, isNode} from '../utils/nodeType';
 import {observeResize} from '../utils/sharedResizeObserver';
-import {sharedState} from '../utils/sharedRealm';
 import {TOUCH_QUERY} from '../utils/touchPresentation';
+import {isIosWebKit} from '../utils/touchQueries';
 import {
   KEYBOARD_EPSILON,
   findTextEntryControl,
@@ -106,26 +106,6 @@ interface KeyboardGeometry {
 
 function getObstructionTop(): number {
   return layoutViewportHeight(window) - getKeyboardHeight(window);
-}
-
-// Windows whose browser revealed a focused field itself right after the
-// keyboard's report, by panning the visual viewport to it. Firefox for
-// Android does so 54 to 143 ms after the report while the field is under the
-// keyboard. The module learns this from the behavior, never from the user
-// agent.
-// From then on, a sheet there reveals its field at once, in the report's own
-// frame.
-const reveals = sharedState(
-  'keyboard/use-mobile-keyboard/reveals-at-report',
-  1,
-  () => ({
-    atReport: new WeakSet<Window>(),
-  }),
-);
-
-/** Forgets every window's recorded reveal, for tests. */
-export function __resetRevealsAtReportForTest(): void {
-  reveals.atReport = new WeakSet<Window>();
 }
 
 // How far the body runs under the keyboard's top, CSS px. The keyboard's top
@@ -611,9 +591,12 @@ export function useMobileKeyboard(
             : 0;
         writeInset(inset);
 
+        // On iOS the field rises on the browser's smooth scroll, beside the
+        // keyboard's slide. Elsewhere it lands in the frame the keyboard's
+        // size is reported, so a browser's own pan cannot stop it short.
         scrollControlIntoSafeArea(
           focusedControl,
-          overlap > 0 && !reveals.atReport.has(window),
+          overlap > 0 && isIosWebKit(body.ownerDocument.defaultView),
           overlap > 0 ? showOnSlide(atReport) : null,
         );
       };
@@ -941,8 +924,7 @@ export function useMobileKeyboard(
       // field. Such a pan moves the visual viewport down within the layout
       // viewport, with no touch, document scroll or zoom since the report. Once
       // the sheet lands the field itself, the hook puts the pan back: it scrolls
-      // the full-viewport dialog's top into view. On every later report, the field
-      // lands at once.
+      // the full-viewport dialog's top into view.
       let lastHeight = getKeyboardHeight(window);
       // Under a coarse primary pointer only: the watch reads touches, and an
       // on-screen keyboard's pan comes with a touch screen.
@@ -971,13 +953,11 @@ export function useMobileKeyboard(
           return;
         }
         if (revealPan?.isRevealPan(event.height) === true) {
-          reveals.atReport.add(window);
           cancelAnimationFrame(animationFrame);
-          // A smooth reveal still under way lands the field where it is going.
-          // Another scroll on top of it would overshoot in Firefox, which keeps
-          // adding a smooth scrollBy's distance after an instant scroll. The
-          // field ended 244 px too high there. With none under way, the field
-          // lands at once.
+          // A smooth reveal still under way (iOS) lands the field itself.
+          // A second scroll on top can overshoot: Firefox keeps adding a smooth
+          // scrollBy's distance after an instant scroll.
+          // With none under way, the field lands at once.
           const distanceLeft = smoothDistanceLeft();
           if (distanceLeft === 0) {
             revealFocusedControl();
