@@ -12,7 +12,7 @@
 // that folder's codemods, and its sites stop working when the props go away.
 import migrateItemSwipeActionsToSwipe, {
   meta as migrateItemSwipeActionsToSwipeMeta,
-} from '../v0.7.17/migrate-item-swipe-actions-to-swipe.mjs';
+} from './migrate-item-swipe-actions-to-swipe.mjs';
 
 export default [
   {
