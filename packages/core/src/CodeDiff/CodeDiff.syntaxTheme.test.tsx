@@ -256,6 +256,26 @@ describe('CodeDiff syntax themes', () => {
     );
   });
 
+  it('repaints remounted rows when a syntaxTheme is added where none was set', () => {
+    const {rerender} = render(<CodeDiff patch={patchOf(FILE)} />);
+    const added = codeCell('Added');
+    expect(paint(added, 'background-image')).toBe(
+      tint(undefined, '--color-syntax-added'),
+    );
+
+    rerender(<CodeDiff patch={patchOf(FILE)} syntaxTheme={dracula} />);
+    // The theme wrapper is new, so the rows are new nodes.
+    const remounted = codeCell('Added');
+    expect(remounted).not.toBe(added);
+    const keyword = remounted.querySelector('.astryx-token-keyword') as Element;
+    expect(paint(keyword, 'color')).toBe(
+      slotValue(dracula, '--color-syntax-keyword'),
+    );
+    expect(paint(remounted, 'background-image')).toBe(
+      tint(dracula, '--color-syntax-added'),
+    );
+  });
+
   it('repaints the same rows when an enclosing SyntaxTheme switches', () => {
     const {rerender} = render(
       <SyntaxTheme theme={dracula}>
