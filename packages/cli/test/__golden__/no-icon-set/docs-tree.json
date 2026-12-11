@@ -1471,6 +1471,8 @@
     "type": "docs.node",
     "children": [
       "visualization/visualization-overview",
+      "visualization/choose-a-chart",
+      "visualization/chart-anatomy",
       "visualization/chart-types-and-anatomy",
       "visualization/foundations",
       "visualization/layout-and-interactions",
@@ -1493,16 +1495,7 @@
     ],
     "mentions": []
   },
-  "visualization/chart-types-and-anatomy": {
-    "type": "docs.node",
-    "children": [
-      "visualization/chart-types-and-anatomy/choose-a-chart",
-      "visualization/chart-types-and-anatomy/chart-anatomy",
-      "visualization/chart-types-and-anatomy/chart-types"
-    ],
-    "mentions": []
-  },
-  "visualization/chart-types-and-anatomy/chart-anatomy": {
+  "visualization/chart-anatomy": {
     "type": "docs.detail",
     "sections": [
       "anatomy",
@@ -1512,6 +1505,13 @@
       "legends",
       "tooltips",
       "annotations"
+    ],
+    "mentions": []
+  },
+  "visualization/chart-types-and-anatomy": {
+    "type": "docs.node",
+    "children": [
+      "visualization/chart-types-and-anatomy/chart-types"
     ],
     "mentions": []
   },
@@ -1527,7 +1527,7 @@
     ],
     "mentions": []
   },
-  "visualization/chart-types-and-anatomy/choose-a-chart": {
+  "visualization/choose-a-chart": {
     "type": "docs.detail",
     "sections": [
       "choose-a-chart",

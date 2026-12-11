@@ -2096,10 +2096,10 @@ async function generateDocsRegistry() {
       throw new Error(`docs: "${slug}" is both a page and a redirect.`);
     }
   }
-  // Saved links to a moved guide's sections on its old root page.
+  // Saved links to a moved guide's sections on its old page.
   /** @type {Record<string, Record<string, string>>} */
   const docAnchorRedirects = {};
-  for (const [rootSlug, routes] of MOVED_GUIDE_ANCHORS) {
+  for (const [oldSlug, routes] of MOVED_GUIDE_ANCHORS) {
     for (const route of routes) {
       const href = docRedirects[routeSlug(route)];
       const [pagePath, firstAnchor] = (href ?? '').split('#');
@@ -2109,7 +2109,7 @@ async function generateDocsRegistry() {
       }
       const guide = await readDocs(route);
       Object.assign(
-        (docAnchorRedirects[rootSlug] ??= {}),
+        (docAnchorRedirects[oldSlug] ??= {}),
         movedAnchorRedirects(guide.data.sections, page, firstAnchor),
       );
     }

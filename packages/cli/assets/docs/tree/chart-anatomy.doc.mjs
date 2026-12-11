@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file `astryx docs visualization/chart-types-and-anatomy/chart-anatomy`: the parts of a chart and what each does: title and subtitle, text alternative, axes and grid, legends, tooltips, and annotations.
+ * @file `astryx docs visualization/chart-anatomy`: the parts of a chart and what each does: title and subtitle, text alternative, axes and grid, legends, tooltips, and annotations.
  */
 
 /** @type {import('@astryxdesign/cli/authoring').ReferenceDoc} */
@@ -9,11 +9,7 @@ export const docs = {
   type: 'generic',
   name: 'chart-anatomy',
   title: 'Anatomy',
-  placement: {
-    parent: 'namespace:chart-types-and-anatomy',
-    slot: 'guides',
-    order: 20,
-  },
+  placement: {parent: 'namespace:visualization', slot: 'guides', order: 6},
   category: 'guide',
   description:
     'What each part of a chart does: the title and subtitle, the text alternative, axes and grid lines, the legend, the tooltip, annotations, and the data marks.',

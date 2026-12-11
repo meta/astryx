@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file `astryx docs visualization/chart-types-and-anatomy/choose-a-chart`: decide whether you need a chart, match the data to a chart type, and keep the number of series readable.
+ * @file `astryx docs visualization/choose-a-chart`: decide whether you need a chart, match the data to a chart type, and keep the number of series readable.
  */
 
 /** @type {import('@astryxdesign/cli/authoring').ReferenceDoc} */
@@ -9,11 +9,7 @@ export const docs = {
   type: 'generic',
   name: 'choose-a-chart',
   title: 'Choose a chart',
-  placement: {
-    parent: 'namespace:chart-types-and-anatomy',
-    slot: 'guides',
-    order: 10,
-  },
+  placement: {parent: 'namespace:visualization', slot: 'guides', order: 3},
   category: 'guide',
   description:
     'Decide whether you need a chart, match the shape of your data to a chart type, and avoid showing more than 8 series on a chart.',

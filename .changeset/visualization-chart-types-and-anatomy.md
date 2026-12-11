@@ -2,5 +2,5 @@
 '@astryxdesign/cli': patch
 ---
 
-[docs] The "Chart types & anatomy" page under `visualization` now has its guidance: decide whether you need a chart, match the data to a chart type, learn what each part of a chart does (title, text alternative, axes and grid, legends, tooltips, annotations), and when to use bar, line, area, and scatter charts.
+[docs] The `visualization` docs now have their chart guidance. The Data visualization page covers whether you need a chart, how to match the data to a chart type, and what each part of a chart does (title, text alternative, axes and grid, legends, tooltips, annotations). The "Chart types & anatomy" page is now "Chart types", at the same address, and covers when to use bar, line, area, and scatter charts.
 @marie-lucas
