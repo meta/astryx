@@ -74,7 +74,7 @@ afterEach(() => {
 
 type Pointer = 'fine' | 'coarse';
 type Surface = 'native' | 'sheet' | 'popover';
-type PresentationProps = Pick<DateInputProps, 'presentation' | 'nativePicker'>;
+type PresentationProps = Pick<DateInputProps, 'presentation'>;
 
 /** The surface on screen, read from the date control the field renders. */
 function surfaceShown(): Surface {
@@ -118,30 +118,6 @@ const MATRIX: ReadonlyArray<
   [
     'adaptive-bottom-sheet',
     {presentation: 'adaptive-bottom-sheet'},
-    'popover',
-    'sheet',
-    'popover',
-    'sheet',
-  ],
-  [
-    'nativePicker="touch"',
-    {nativePicker: 'touch'},
-    'popover',
-    'native',
-    'popover',
-    'sheet',
-  ],
-  [
-    'nativePicker="always"',
-    {nativePicker: 'always'},
-    'native',
-    'native',
-    'popover',
-    'sheet',
-  ],
-  [
-    'nativePicker="never"',
-    {nativePicker: 'never'},
     'popover',
     'sheet',
     'popover',
@@ -234,7 +210,6 @@ describe('DateInput surface in a calendar', () => {
 
   it.each([
     ['the default', {}],
-    ['nativePicker="always"', {nativePicker: 'always'}],
     ['an explicit native in Gregorian', {presentation: 'native'}],
   ] as const)('does not warn for %s', (_name, props) => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

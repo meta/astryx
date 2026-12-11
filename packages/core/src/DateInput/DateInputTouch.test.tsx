@@ -243,11 +243,11 @@ function Controlled({
   return (
     <DateInput
       label="Event date"
-      // This suite is about Astryx's own touch surface, which is now opt-out:
-      // `nativePicker` defaults to 'touch', so a coarse pointer gets the
+      // This suite is about Astryx's own touch surface. `presentation`
+      // defaults to 'adaptive-native', so a coarse pointer gets the
       // platform's picker unless a field says otherwise. Tests that assert on
       // the surface selection itself pass their own value over this.
-      nativePicker="never"
+      presentation="adaptive-bottom-sheet"
       {...DEFAULT_RANGE}
       {...props}
       value={value}
@@ -381,9 +381,9 @@ describe('DateInput — open-sheet disablement', () => {
 
 describe('DateInput — surface selection', () => {
   it('hands a touch device to the platform picker by default', () => {
-    // `nativePicker` defaults to 'touch': the OS draws the picker unless a
-    // field opts out. Everything else in this file passes 'never', so this is
-    // the one place the default itself is asserted.
+    // `presentation` defaults to 'adaptive-native': the OS draws the picker
+    // unless a field opts out. Everything else in this file passes another
+    // value, so this is the one place the default itself is asserted.
     stubMedia({pointer: 'coarse', width: 393});
     render(<DateInput label="Event date" onChange={() => {}} />);
     const input = document.querySelector('input');
@@ -435,7 +435,7 @@ describe('DateInput — surface selection', () => {
     const onChange = vi.fn();
     render(
       <DateInput
-        nativePicker="never"
+        presentation="adaptive-bottom-sheet"
         label="Event date"
         onChange={onChange}
         min={undefined}
@@ -542,7 +542,7 @@ describe('DateInput — field parity', () => {
       <div dir="rtl">
         <InternationalizationProvider locale={locale}>
           <DateInput
-            nativePicker="never"
+            presentation="adaptive-bottom-sheet"
             label="Ship date"
             value="2026-03-21"
             onChange={() => {}}
@@ -555,13 +555,17 @@ describe('DateInput — field parity', () => {
 
   it('shows a placeholder until a date is chosen, then the formatted value', () => {
     const {rerender} = render(
-      <DateInput nativePicker="never" label="Ship date" onChange={() => {}} />,
+      <DateInput
+        presentation="adaptive-bottom-sheet"
+        label="Ship date"
+        onChange={() => {}}
+      />,
     );
     expect(field()).toHaveValue('');
     expect(field()).toHaveAttribute('placeholder', 'Select a date');
     rerender(
       <DateInput
-        nativePicker="never"
+        presentation="adaptive-bottom-sheet"
         label="Ship date"
         value="2026-03-21"
         onChange={() => {}}
@@ -573,7 +577,7 @@ describe('DateInput — field parity', () => {
   it('honors a named format', () => {
     render(
       <DateInput
-        nativePicker="never"
+        presentation="adaptive-bottom-sheet"
         label="Ship date"
         value="2026-03-21"
         format="system_date"
@@ -586,7 +590,7 @@ describe('DateInput — field parity', () => {
   it('honors a function format', () => {
     render(
       <DateInput
-        nativePicker="never"
+        presentation="adaptive-bottom-sheet"
         label="Ship date"
         value="2026-03-21"
         format={iso => `ISO:${iso}`}
@@ -599,7 +603,7 @@ describe('DateInput — field parity', () => {
   it('honors a custom placeholder', () => {
     render(
       <DateInput
-        nativePicker="never"
+        presentation="adaptive-bottom-sheet"
         label="Ship date"
         placeholder="Pick a day"
         onChange={() => {}}
@@ -612,7 +616,7 @@ describe('DateInput — field parity', () => {
     const onChange = vi.fn();
     render(
       <DateInput
-        nativePicker="never"
+        presentation="adaptive-bottom-sheet"
         label="Ship date"
         value="2026-03-21"
         hasClear
@@ -636,7 +640,7 @@ describe('DateInput — field parity', () => {
     try {
       render(
         <DateInput
-          nativePicker="never"
+          presentation="adaptive-bottom-sheet"
           label="Ship date"
           value="2026-03-21"
           hasClear
@@ -664,7 +668,7 @@ describe('DateInput — field parity', () => {
     withLayout(() => {
       render(
         <DateInput
-          nativePicker="never"
+          presentation="adaptive-bottom-sheet"
           label="Ship date"
           onChange={() => {}}
         />,
@@ -688,7 +692,7 @@ describe('DateInput — field parity', () => {
   it('is not openable while disabled', () => {
     render(
       <DateInput
-        nativePicker="never"
+        presentation="adaptive-bottom-sheet"
         label="Ship date"
         isDisabled
         onChange={() => {}}
@@ -709,7 +713,7 @@ describe('DateInput — field parity', () => {
     const onClick = vi.fn();
     render(
       <DateInput
-        nativePicker="never"
+        presentation="adaptive-bottom-sheet"
         label="Ship date"
         isDisabled
         onClick={onClick}
@@ -723,7 +727,7 @@ describe('DateInput — field parity', () => {
   it('stays focusable and explains itself when disabled with a reason', () => {
     render(
       <DateInput
-        nativePicker="never"
+        presentation="adaptive-bottom-sheet"
         label="Ship date"
         isDisabled
         disabledMessage="You need the Editor role"
@@ -740,7 +744,7 @@ describe('DateInput — field parity', () => {
   it('renders label, description and status through Field', () => {
     render(
       <DateInput
-        nativePicker="never"
+        presentation="adaptive-bottom-sheet"
         label="Ship date"
         description="When it leaves the warehouse"
         status={{type: 'error', message: 'Pick a date'}}
@@ -759,7 +763,7 @@ describe('DateInput — field parity', () => {
   it('marks required for assistive technology', () => {
     render(
       <DateInput
-        nativePicker="never"
+        presentation="adaptive-bottom-sheet"
         label="Ship date"
         isRequired
         onChange={() => {}}
@@ -770,7 +774,11 @@ describe('DateInput — field parity', () => {
 
   it('associates the label natively, so the field is named without ARIA', () => {
     render(
-      <DateInput nativePicker="never" label="Ship date" onChange={() => {}} />,
+      <DateInput
+        presentation="adaptive-bottom-sheet"
+        label="Ship date"
+        onChange={() => {}}
+      />,
     );
     expect(screen.getByLabelText('Ship date')).toBe(field());
   });
@@ -786,7 +794,7 @@ describe('DateInput — field parity', () => {
     withLayout(() => {
       render(
         <DateInput
-          nativePicker="never"
+          presentation="adaptive-bottom-sheet"
           label="Ship date"
           value="2026-03-10"
           min="2026-03-01"
@@ -821,7 +829,7 @@ describe('DateInput — field parity', () => {
     withLayout(() => {
       render(
         <DateInput
-          nativePicker="never"
+          presentation="adaptive-bottom-sheet"
           label="Ship date"
           value="2026-03-10"
           min="2026-03-01"
@@ -854,7 +862,11 @@ describe('DateInput — field parity', () => {
   it('drops the Field wrapper inside an InputGroup', () => {
     render(
       <InputGroup label="Range">
-        <DateInput nativePicker="never" label="Start" onChange={() => {}} />
+        <DateInput
+          presentation="adaptive-bottom-sheet"
+          label="Start"
+          onChange={() => {}}
+        />
       </InputGroup>,
     );
     // Named by the group label plus its own, the way core's inputs are.
@@ -941,7 +953,7 @@ describe('DateInput — calendar surface', () => {
     withLayout(() => {
       render(
         <DateInput
-          nativePicker="never"
+          presentation="adaptive-bottom-sheet"
           label="Ship date"
           onChange={onChange}
         />,
@@ -2075,7 +2087,7 @@ describe('DateInput — month/year wheels', () => {
     });
     renderAndOpen(
       <DateInput
-        nativePicker="never"
+        presentation="adaptive-bottom-sheet"
         label="Ship date"
         value="2026-03-21"
         {...ONE_YEAR}
@@ -3465,7 +3477,7 @@ describe('DateInput — scroll CSS (definition-level)', () => {
   });
 
   it('sizes the closed field the same on both surfaces', () => {
-    // `DateInput` picks a surface from the pointer and `nativePicker`, so a
+    // `DateInput` picks a surface from the pointer and `presentation`, so a
     // field that sizes itself differently on one of them changes height for
     // a reason the call site never asked about.
     //

@@ -247,8 +247,7 @@ These requirements apply to the text fields of `DateInput` and
   other than `gregory` or `iso8601`, every presentation that shows the native
   control uses the Astryx surface instead: the popover on a fine pointer and the
   bottom sheet on a coarse pointer. This covers `adaptive-native`, the default,
-  the deprecated `nativePicker` values, and an explicit `presentation="native"`,
-  which also warns in development.
+  and an explicit `presentation="native"`, which also warns in development.
 - **FR16 — The bottom sheet follows the calendar.** Its scrolling month calendar
   shows calendar months, labels, and digits as FR6 requires for `Calendar`, and
   keeps one fixed pane height. Its month wheel lists the months of the selected
@@ -356,10 +355,10 @@ These requirements apply to the text fields of `DateInput` and
 - `component:Timestamp` and `component:PowerSearch` follow FR18 and record the
   `spec:AST-013` FR12 exception. Schedule follows FR18, and the chart formatters
   take FR18's optional `calendar` argument.
-- `spec:AST-043` FR1–FR3 name the calendar exception: under a calendar other
-  than `gregory` or `iso8601`, `adaptive-native`, the deprecated `nativePicker`
-  values, and an explicit `presentation="native"` use the Astryx surface for
-  `DateInput` and `DateTimeInput` (FR15).
+- `spec:AST-043` FR1–FR2 name the calendar exception: under a calendar other
+  than `gregory` or `iso8601`, `adaptive-native` and an explicit
+  `presentation="native"` use the Astryx surface for `DateInput` and
+  `DateTimeInput` (FR15).
 - `architecture:public-component-api` INV16, where a caller's explicit
   presentation choice wins over the default, names the same calendar exception:
   under a calendar other than `gregory` or `iso8601`, an explicit

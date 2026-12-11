@@ -70,20 +70,23 @@ describe('DateTimeInput presentation', () => {
     expect(document.querySelectorAll('input[readonly]').length).toBe(2);
   });
 
-  it('presentation wins over nativePicker (FR4)', () => {
+  it('no longer reads the removed nativePicker prop', () => {
     stubPointer(false);
+    // The unknown prop reaches the input element, which React reports.
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     render(
       <DateTimeInput
         label="Event"
-        presentation="bottom-sheet"
+        // @ts-expect-error -- DateTimeInput has no `nativePicker` prop.
         nativePicker="always"
         onChange={() => {}}
       />,
     );
-    // A sheet on a fine pointer can only come from `presentation`: the
-    // deprecated `always` alone would have rendered both native controls.
+    // The default `adaptive-native` keeps Astryx's typed fields on a fine
+    // pointer.
     expect(document.querySelector('input[type="date"]')).toBeNull();
     expect(document.querySelector('input[type="time"]')).toBeNull();
-    expect(document.querySelectorAll('input[readonly]').length).toBe(2);
+    expect(document.querySelectorAll('input[readonly]').length).toBe(0);
+    error.mockRestore();
   });
 });

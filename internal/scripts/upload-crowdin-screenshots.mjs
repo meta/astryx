@@ -1348,7 +1348,7 @@ const TARGETS = [
     interact: async () => {},
     selector: null,
     manualTags: [
-      t('astryx.timeInput.openPicker', 'ariaLabel', "Open nativePicker='always'"),
+      t('astryx.timeInput.openPicker', 'ariaLabel', "Open presentation='native'"),
     ],
   },
   {

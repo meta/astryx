@@ -226,13 +226,6 @@ export const docs = {
       default: "'adaptive-native'",
     },
     {
-      name: 'nativePicker',
-      type: "'touch' | 'always' | 'never'",
-      description:
-        "Deprecated: use presentation ('touch' = 'adaptive-native', 'always' = 'native', 'never' = 'text-input'). Still works exactly as released; presentation wins when both are set.",
-      default: "'touch'",
-    },
-    {
       name: 'placeholder',
       type: 'string',
       description:
@@ -457,13 +450,6 @@ export const docsZh = {
       description:
         "选择时间所用的界面。'adaptive-native'（默认）在精细指针上使用 Astryx 文本字段、在粗指针上使用浏览器/操作系统 input type=time——但 hasSeconds 或 increment 不为 1 时保留文本字段；'native' 始终使用浏览器/操作系统控件且不回退；'adaptive-bottom-sheet' 在精细指针上用文本字段、在粗指针上用 Astryx 底部滚轮选择器；'bottom-sheet' 在任何指针上强制使用滚轮；'text-input'（与无独立界面的 'popover' 相同）只保留文本字段。原生模式会传递 min/max 并在提交时强制校验。hourFormat 控制关闭状态的显示；打开的系统选择器遵循设备区域设置。",
       default: "'adaptive-native'",
-    },
-    {
-      name: 'nativePicker',
-      type: "'touch' | 'always' | 'never'",
-      description:
-        "已弃用：请使用 presentation（'touch'='adaptive-native'、'always'='native'、'never'='text-input'）。仍按已发布行为工作；同时设置时以 presentation 为准。",
-      default: "'touch'",
     },
     {
       name: 'placeholder',
@@ -727,8 +713,6 @@ export const docsDense = {
       'Minutes to add/subtract on arrow up/down in the typed field. Whole minutes only; a fractional value leaves the time unchanged. No value: first press steps from now. Bottom-sheet wheels ignore it.',
     presentation:
       "picker surface: 'adaptive-native' (default) = typed field fine / browser/OS coarse (hasSeconds or increment!=1 retains typed); 'native' = browser/OS always, no fallback; 'adaptive-bottom-sheet' = typed fine / Astryx wheel sheet coarse; 'bottom-sheet' = sheet always; 'text-input'/'popover' = typed field only.",
-    nativePicker:
-      "deprecated, use presentation: 'touch'='adaptive-native', 'always'='native', 'never'='text-input'. still works as released; presentation wins if both set.",
     placeholder:
       'Placeholder when empty. Typed field focused+empty+enabled shows a format hint instead; native + bottom-sheet surfaces never do.',
     size: 'Input element height; defaults to the surrounding SizeProvider size, else md.',

@@ -4,7 +4,7 @@
 
 /**
  * @file useCalendarPresentation.ts
- * @input A date component's `calendar`, `presentation`, and `nativePicker`
+ * @input A date component's `calendar` and `presentation`
  * @output The resolved calendar and the presentation policy it allows
  * @position DateInput helper hook; used by DateInput and DateTimeInput to
  *   choose a surface. Warns once when an explicit `native` cannot apply.
@@ -18,10 +18,9 @@ import {
 } from '../utils/calendarSystem';
 import {warnOnce} from '../utils/devWarning';
 import {
-  type LegacyNativePicker,
+  DEFAULT_INPUT_PRESENTATION,
   type PickerPresentation,
   calendarPickerPresentation,
-  effectivePickerPresentation,
 } from '../utils/inputPresentation';
 
 export interface CalendarPresentation {
@@ -35,7 +34,6 @@ export function useCalendarPresentation(
   source: string,
   calendarProp: CalendarSystem | undefined,
   presentation: PickerPresentation | undefined,
-  nativePicker: LegacyNativePicker | undefined,
 ): CalendarPresentation {
   const calendar = useCalendarSystem(calendarProp, source);
   const isNativeCalendar = isGregorianCalendar(calendar);
@@ -57,7 +55,7 @@ export function useCalendarPresentation(
   return {
     calendar,
     presentation: calendarPickerPresentation(
-      effectivePickerPresentation(presentation, nativePicker),
+      presentation ?? DEFAULT_INPUT_PRESENTATION,
       isNativeCalendar,
     ),
   };

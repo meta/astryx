@@ -167,27 +167,22 @@ describe('TimeInput presentation', () => {
     );
   });
 
-  it('deprecated nativePicker="never" maps to text-input, not a sheet (FR3)', () => {
-    stubPointer(true);
-    render(
-      <TimeInput label="Start" nativePicker="never" onChange={() => {}} />,
-    );
-    const input = screen.getByRole('textbox', {name: 'Start'});
-    expect(input).not.toHaveAttribute('readonly');
-  });
-
-  it('presentation wins over nativePicker (FR4)', () => {
+  it('no longer reads the removed nativePicker prop', () => {
     stubPointer(false);
+    // The unknown prop reaches the input element, which React reports.
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     render(
       <TimeInput
         label="Start"
-        presentation="text-input"
+        // @ts-expect-error -- TimeInput has no `nativePicker` prop.
         nativePicker="always"
         onChange={() => {}}
       />,
     );
+    // The default `adaptive-native` keeps the typed field on a fine pointer.
     expect(screen.getByRole('textbox', {name: 'Start'})).toBeInTheDocument();
     expect(document.querySelector('input[type="time"]')).toBeNull();
+    error.mockRestore();
   });
 });
 

@@ -128,7 +128,6 @@ import {
   type PickerPresentation,
 } from '../utils/inputPresentation';
 import {useCalendarPresentation} from '../DateInput/useCalendarPresentation';
-import {useDevWarning} from '../hooks/useDevWarning';
 import {
   registerEnglishFallback,
   useComponentTranslator,
@@ -141,9 +140,6 @@ export type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
 export type ISODateTimeString = string & {
   readonly __brand: 'ISODateTimeString';
 };
-
-/** @deprecated Use {@link DateTimeInputPresentation} via the `presentation` prop. */
-export type DateTimeInputNativePicker = 'touch' | 'always' | 'never';
 
 /** Which surfaces collect the date and time (`spec:AST-043` FR1; no `text-input` — TimeInput-only). */
 export type DateTimeInputPresentation = PickerPresentation;
@@ -443,8 +439,8 @@ export interface DateTimeInputProps extends Omit<
    * still be typed.
    *
    * Setting this prop retains Astryx's typed/combobox time field even when
-   * `nativePicker` otherwise selects native controls, because the OS picker has
-   * no equivalent preset list. The Astryx touch sheet uses wheels instead.
+   * `presentation="adaptive-native"` otherwise selects native controls, because
+   * the OS picker has no equivalent preset list. The Astryx touch sheet uses wheels instead.
    * Independent of `timeIncrement`, which governs arrow-key stepping.
    */
   timeOptionInterval?: DateTimeInputTimeOptionInterval;
@@ -585,38 +581,6 @@ export interface DateTimeInputProps extends Omit<
   weekStartsOn?: DayOfWeek | DayOfWeekName;
 
   /**
-   * When date and time picking are handed to the browser/OS instead of Astryx's
-   * calendar and time surfaces.
-   *
-   * - `'touch'` (default): native date and time inputs on a coarse primary
-   *   pointer; Astryx's typed fields and popovers otherwise
-   * - `'always'`: native date and time inputs wherever the browser supports them
-   * - `'never'`: Astryx's own surfaces everywhere — typed fields on a fine
-   *   pointer and the coordinated Date/Time bottom sheet on a coarse pointer
-   *
-   * Native pickers cannot express `numberOfMonths`, `weekStartsOn`,
-   * `dateConstraints`, or `timeOptionInterval`. Calendar-only options are
-   * ignored in native mode and constraints are enforced on commit. The native
-   * time control is used for the default minute-precision contract; requesting
-   * `hasSeconds`, a non-default `timeIncrement`, or `timeOptionInterval` keeps
-   * Astryx's time field because iOS cannot represent those behaviors faithfully.
-   * `min` / `max` are forwarded to each native control as hints and enforced in
-   * JavaScript. `hourFormat` formats the closed value; the OS picker follows the
-   * user's locale.
-   *
-   * In a calendar other than `gregory` or `iso8601`, `'touch'` and `'always'`
-   * use Astryx's popovers on a fine pointer and the bottom sheet on a coarse
-   * pointer.
-   *
-   * @default 'touch'
-   * @deprecated Use `presentation` (`spec:AST-043` FR3):
-   * `'touch'` → `'adaptive-native'`, `'always'` → `'native'`,
-   * `'never'` → `'adaptive-bottom-sheet'`. Still works exactly as released;
-   * `presentation` wins when both are set.
-   */
-  nativePicker?: DateTimeInputNativePicker;
-
-  /**
    * Which surfaces collect the date and time (`spec:AST-043` FR1). Every
    * value opens pickers; the typed-fields-only `'text-input'` belongs to
    * `TimeInput`.
@@ -634,6 +598,13 @@ export interface DateTimeInputProps extends Omit<
    *   fallbacks (seconds, non-default `timeIncrement`, `timeOptionInterval`)
    *   where a native control cannot express the value (FR2), and the bottom
    *   sheet in a calendar other than `gregory` or `iso8601`
+   *
+   * Native pickers cannot express `numberOfMonths`, `weekStartsOn`,
+   * `dateConstraints`, or `timeOptionInterval`. On a native surface the
+   * calendar-only options do not apply, and constraints are enforced on
+   * commit. `min` and `max` go to each native control as hints and are
+   * enforced in JavaScript. `hourFormat` formats the closed value; the OS
+   * picker follows the user's locale.
    *
    * @default 'adaptive-native'
    */
@@ -733,7 +704,7 @@ function PointerDateTimeField({
   nativeMode = 'off',
   ...restProps
 }: DateTimeInputProps & {
-  nativeMode?: 'off' | 'adaptive' | 'forced' | 'legacy';
+  nativeMode?: 'off' | 'adaptive' | 'forced';
 }) {
   const {rest, container} = useFieldInputStyling('DateTimeInput', restProps, {
     containerXstyle,
@@ -760,13 +731,12 @@ function PointerDateTimeField({
   const textDirection = getLocaleDirection(locale);
   const usesNativePicker = nativeMode !== 'off';
   // `forced` (`presentation="native"`, FR2): no Astryx fallback. `adaptive`
-  // (`adaptive-native` coarse) and `legacy` (deprecated `always`):
-  // iOS's native time picker has no seconds wheel, treats step as validation
-  // rather than picker cadence, and cannot express our preset-time list, so
-  // those keep the Astryx time field — exactly as released.
+  // (`adaptive-native` coarse): iOS's native time picker has no seconds
+  // wheel, treats step as validation rather than picker cadence, and cannot
+  // express our preset-time list, so it keeps the Astryx time field.
   const usesNativeTimePicker =
     nativeMode === 'forced' ||
-    ((nativeMode === 'adaptive' || nativeMode === 'legacy') &&
+    (nativeMode === 'adaptive' &&
       !hasSeconds &&
       timeIncrement === 1 &&
       timeOptionInterval === undefined);
@@ -2151,8 +2121,7 @@ PointerDateTimeField.displayName = 'PointerDateTimeField';
 /**
  * A combined date and time picker whose `presentation` prop chooses both
  * surfaces (`spec:AST-043`). Native modes use OS-owned date and time controls
- * in Astryx field chrome; the deprecated `nativePicker` maps to the same
- * surfaces (FR3).
+ * in Astryx field chrome.
  *
  * Base props (`ref`, `id`, `data-*`, `aria-*`, DOM event handlers) go to the date input.
  * A DOM handler runs after the component's own handler for the same event
@@ -2161,23 +2130,13 @@ PointerDateTimeField.displayName = 'PointerDateTimeField';
  */
 export function DateTimeInput(props: DateTimeInputProps) {
   const isTouch = useMediaQuery(TOUCH_POINTER_QUERY);
-  useDevWarning(
-    'DateTimeInput',
-    '`nativePicker` is deprecated; use `presentation` instead (`touch` → `adaptive-native`, `always` → `native`, `never` → `adaptive-bottom-sheet`). `presentation` wins when both are set.',
-    props.nativePicker !== undefined,
-  );
   const {calendar, presentation: effective} = useCalendarPresentation(
     'DateTimeInput',
     props.calendar,
     props.presentation,
-    props.nativePicker,
   );
   const locale = useLocale();
-  const {
-    presentation: _presentation,
-    nativePicker: _nativePicker,
-    ...surfaceProps
-  } = props;
+  const {presentation: _presentation, ...surfaceProps} = props;
   // Every surface gets the resolved hour format, so typed text, the native
   // field's resting text, preset times, and the sheet wheels agree.
   const rest = {
@@ -2186,16 +2145,7 @@ export function DateTimeInput(props: DateTimeInputProps) {
     hourFormat: resolveHourFormat(locale, props.hourFormat),
   };
   if (effective === 'native') {
-    return (
-      <PointerDateTimeField
-        {...rest}
-        nativeMode={
-          props.presentation === undefined && props.nativePicker === 'always'
-            ? 'legacy'
-            : 'forced'
-        }
-      />
-    );
+    return <PointerDateTimeField {...rest} nativeMode="forced" />;
   }
   switch (resolvePickerPresentation(effective, isTouch)) {
     case 'native':
