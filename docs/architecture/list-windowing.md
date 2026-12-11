@@ -25,15 +25,15 @@ deciding_specs: []
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                                                          |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Governing contract      | None. Each consumer's record owns what a person sees and hears in its long list; this record owns only which module computes the window.                                                                          |
-| System behavior         | One shared internal windowing module owns long-list windowing in Core. The module is not public API (INV1, INV2).                                                                                                 |
-| End-user impact         | People opening a long windowed list wait less, and every windowed list behaves the same way, inside a container scroll area or on a scrolling page; Table windows only inside its own bounded scroll area (INV4). |
-| Builder impact          | A Core component that windows a long list calls the one module instead of building its own. No public windowing hook exists while OQ1 is open.                                                                    |
-| Compatibility/readiness | Additive and internal. The module is `packages/core/src/virtualization/`. Table's public virtualization hooks keep their shape except for DEC-6's one rename (INV3).                                              |
-| Review checks           | Reject a second windowing implementation in Core, a public export of the module, or a change to Table's public virtualization shape made to adopt it, other than DEC-6's one rename.                              |
-| Governing rules         | DEC-1, DEC-2, DEC-3, DEC-4, DEC-6.                                                                                                                                                                                |
+| Area                    | Contract                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Governing contract      | None. Each consumer's record owns what a person sees and hears in its long list; this record owns only which module computes the window.                                                                                                                                                                                                                                                                                                                    |
+| System behavior         | One shared internal windowing module owns long-list windowing in Core. The module is not public API (INV1, INV2).                                                                                                                                                                                                                                                                                                                                           |
+| End-user impact         | People opening a long windowed list wait less, and every windowed list behaves the same way, inside a container scroll area or on a scrolling page; Table's row windowing runs in the scroll container its `scrollContainer` names: its own bounded scroll area by default, the page, or a referenced element; a columns capability renders every column under a ref whose element also takes the inline axis (`component:Table` FR37 limit) (INV4, DEC-7). |
+| Builder impact          | A Core component that windows a long list calls the one module instead of building its own. No public windowing hook exists while OQ1 is open.                                                                                                                                                                                                                                                                                                              |
+| Compatibility/readiness | Additive and internal. The module is `packages/core/src/virtualization/`. Table's public virtualization hooks keep their shape except for DEC-6's one rename (INV3).                                                                                                                                                                                                                                                                                        |
+| Review checks           | Reject a second windowing implementation in Core, a public export of the module, or a change to Table's public virtualization shape made to adopt it, other than DEC-6's one rename.                                                                                                                                                                                                                                                                        |
+| Governing rules         | DEC-1, DEC-2, DEC-3, DEC-4, DEC-6, DEC-7.                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 This table is a review projection; the body below is authoritative.
 
@@ -104,9 +104,11 @@ row-position accuracy (DEC-3).
   module internally.
 - **INV4 — Container and page scroll.** Every virtualizer, the shared engine
   and each consumer, works both inside a container scroll area and with page
-  (document) scroll. One exception: Table's virtualization windows inside
-  Table's own bounded scroll area (`component:Table` FR19) until a later
-  decision moves it to page or container scroll (INV4 gap).
+  (document) scroll. Table's row windowing runs inside the scroll container
+  Table's own option names (`component:Table` FR37): Table's own bounded
+  scroll area by default, the page, or the element a ref in `scrollContainer`
+  holds. Table's column windowing stays in Table's own scroll area, and
+  a columns capability renders every column under a ref whose element also takes the inline axis (`component:Table` FR37 limit).
 - **INV5 — Size budget.** The shared windowing engine stays at or under 4.9 KB minified and gzipped (esbuild, ESM, minified, React external, gzip -9), the size of the smallest comparable full-featured virtualizer library on that measure. Each component's adapter stays at or under 2 KB on the same measure. An adapter's size is what windowing adds to a bundle that already holds its host component and the engine: its own code plus the wiring it adds inside the host component, with the engine, React and Core helpers the host already uses left out. A change over either budget needs the owner's decision.
 
 ## Current-state impact
@@ -121,8 +123,9 @@ row-position accuracy (DEC-3).
   row; the end (follow) and given-item anchors are not available.
 - **FR3 gap:** the shared module positions block-axis rows at one shared
   pitch.
-- **INV4 gap:** Table windows only inside its own bounded viewport; when the
-  page or an outer container is its scroller, it renders every row.
+- **INV4 gap:** Table windows only inside its own bounded viewport; with
+  `scrollContainer="page"` or a ref (`component:Table` FR37), it
+  renders every row.
 - **INV5 gap:** Table's adapter (its virtualization plugin and column
   windowing, with their wiring) measures over 2 KB.
 - **INV5 gap:** Lab's `ChatVirtualizer` measures about 5 KB in its own code. It
@@ -166,7 +169,10 @@ module stays private while OQ1 is open.
 Every virtualizer works inside a container scroll area and with page
 (document) scroll (INV4, FR4). No scroll-ref API is required.
 
-Rejected: a caller-provided scroll ref.
+Rejected: a caller-provided scroll ref that a virtualizer requires.
+
+Amended by DEC-7: Table takes an optional ref through `scrollContainer`
+(`component:Table` FR37); no virtualizer requires one.
 
 ### DEC-3 — Common engine requirements
 
@@ -204,6 +210,19 @@ Rejected: adding those options to Table's public API now.
 The option stays required. The rename also stops it from setting Table's
 height: the hook reads the measured height of Table's scroll area and never
 defines it.
+
+### DEC-7 — Table's windowing follows Table's scroll container
+
+**Reference:** `architecture:list-windowing/DEC-7`
+**Decider:** `cixzhang`, `2026-12-09 10:07 PT`
+
+> Table virtualizer scroller will need to account for scrollers that are not the table container
+
+Table's row windowing measures the one scroll container Table's option names
+(`component:Table` FR36, FR37, DEC-13, DEC-14): its own scroll area, the page, or a caller's
+element through a ref in `scrollContainer`. The engine attaches to whichever element that is.
+The option is optional, so DEC-2's rule that no scroll-ref API is required
+holds; for Table, a caller may name the scroller with a ref.
 
 ## Open questions
 
