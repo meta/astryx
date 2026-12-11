@@ -139,6 +139,8 @@ one pending load per module, caches a success, and resets after a failure.
   (`scripts/core-single-bundle.test.mjs`). The list grows only by the rule above: a tooltip or a layer that is not immediately visible joins it in the pull request that adds its load, which reports the payload work first (DEC-6, fourth amendment).
   Every other surface, apart from Item's deprecated swipe layer above, loads
   statically with its trigger, and INV10 holds its cost where it is unused.
+  Two shared runtimes, not surfaces, also load on demand: the touch runtime
+  and the motion engine, by INV12's rules (DEC-6, fifth amendment).
 - **INV2 — Intent starts the load.** For a surface INV1 lists, the load
   starts at the trigger's first `pointerenter` from a mouse or pen, `focus`,
   `pointerdown` from any pointer, or open request (a controlled open, a
@@ -281,7 +283,7 @@ one pending load per module, caches a success, and resets after a failure.
   engineering owner accepts its cost, 2026-12-07 (`component:BottomSheet`
   DEC-5).
 
-- **INV11 — Core defers no load outside INV1's list.** Outside INV1's list, a Core
+- **INV11 — Core defers no load outside INV1's list and INV12's runtimes.** Outside INV1's list and INV12's two runtimes, a Core
   module reaches every module it uses through a static import. Core has no
   `import()`, `React.lazy`, or shared module-loader call outside that list.
   No Core module load waits for the page's first paint or for idle time,
@@ -299,6 +301,28 @@ one pending load per module, caches a success, and resets after a failure.
   shared modules. Deferring a load is not the first tool: only a tooltip or
   a layer that is not immediately visible may load on demand, and only by
   joining INV1's list (DEC-6, fourth amendment).
+
+- **INV12 — The touch runtime and the motion engine load at first need.**
+  The touch runtime is the gesture host with its arena and recognizers
+  (`gestures/`), the part of the input hold that acts only under a finger
+  (`Layer/inputHold`), the touch hit area (`utils/hitArea`), and the
+  on-screen keyboard modules (`keyboard/`). The motion engine is the animator
+  (`motion/animator`) and the animated layout (`motion/animatedLayout`). Each
+  runtime loads through one module behind the shared module loader, and no
+  Core module outside a runtime's own graph imports it statically. The touch
+  runtime loads after the render that hydrates server markup when the primary
+  pointer is coarse, and otherwise at the first `pointerdown` from a touch or
+  a pen. The motion engine loads at the first intent (INV2) on a component
+  that animates, or at its first animation request, whichever comes first.
+  Neither loads during server render or the render that hydrates server
+  markup (`spec:AST-013` FR9). Before the touch runtime arrives, a touch acts
+  as the browser's own tap and scroll; a drag, a swipe, or a long press starts
+  with the next touch. An animation requested before the motion engine
+  arrives lands at its end state at once; the next animation plays. A runtime
+  load moves no box (INV5). A failed runtime load leaves the page working
+  (INV6): touches stay the browser's taps and scrolls, animations land at
+  their end states, development builds warn once, and the next need asks the
+  loader again.
 
 ### Allowlist
 
@@ -639,6 +663,19 @@ neither tooltips nor layers that are not immediately visible, and it replaces
 the third amendment's rule that the list grows only by an owner decision
 recorded in DEC-6 with this rule.
 
+**Fifth amendment decider:** pending
+
+The touch runtime and the motion engine load at first need, each through
+one module behind the shared module loader (INV12). An app on a fine pointer
+that never animates downloads neither. In a production app route that
+renders menus, popovers, dialogs, switches, and an app shell, deferring both
+takes about 50 to 70 KB gzip off the first load. Rejected: deferring only the
+touch runtime, which leaves the motion engine (about 12 to 24 KB on such a
+route) in every first load; and loading both statically, which keeps that cost on every
+page that renders a menu, a popover, a dialog, a switch, or an app shell.
+This narrows the fourth amendment: besides tooltips and layers that are not
+immediately visible, these two runtimes, and no other module, load on demand.
+
 ## Open questions
 
 - **OQ1 — Is 0.3 KB the right wiring allowance for INV7?** Proposed from the
@@ -662,3 +699,4 @@ recorded in DEC-6 with this rule.
 | INV9       | The check's own tests: a stale allowlist row, an unlisted crossing, an allowed Tooltip-path or cell-menu crossing with no row, and the printed import chain                                                                                                                                                                                                                                                                                                                                                                      | A crossing outside the allowed set passes unlisted; an allowed crossing fails; a stale row passes; a failure without its import chain                                                                                                                                                                                                   |
 | INV10      | The per-page first-load report from `pnpm size:pages` on INV10's four reference pages (docs, form, menu, table, each defined by its component set), base against head, for a page that renders each changed component without its optional feature; the entry-boundary check (INV9) against the "Must not reach" table, with its own tests: a fixture entry that reaches a listed module, a row for an entry the check does not build, and a removed row reported against the base                                               | An unused optional feature with no named entry adds more than 0.3 KB gzip of first-load JavaScript, a named entry adds more than its stated bound, or a pull request that grows a shared module reports no per-page delta; an entry reaches a module its "Must not reach" row lists and the check passes; a removed row is not reported |
 | INV11      | The entry-boundary check's closed list of `import()` calls in Core source (`DEFERRED_LOADS`), with its own tests: a call outside the list fails, a listed call that is gone fails, and a row the base revision's list lacks is reported. Evidence gap: no check fails on a new `import()` added with its own list row (the report goes to review), on a new call to an existing module-loader function, or on a load that waits for the first paint or for idle time outside a listed surface's named moment; review holds those | A deferred load outside INV1's list and INV11's Item exception merges; a new list row merges without being reported; a load waits for the first paint or for idle time outside a listed surface's named moment                                                                                                                          |
+| INV12      | The entry-boundary check: no Core module outside the two runtime graphs imports `gestures/`, `Layer/inputHold`'s touch part, `utils/hitArea`, `keyboard/`, `motion/animator` or `motion/animatedLayout` statically; tests with a deferred loader: a first touch and a first animation before load, a coarse primary pointer at hydration, and a rejecting loader                                                                                                                                                                 | A runtime module in an entry's eager graph; a drag started by the touch that loaded the runtime; an animation that waits for the engine instead of landing; a failed load that breaks taps or leaves a surface hidden                                                                                                                   |
