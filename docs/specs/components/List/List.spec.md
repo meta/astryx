@@ -207,7 +207,7 @@ Consumer migration instructions belong in consumer docs and release notes.
   measurement, or animation under a fine pointer, and FR12 measures rows only
   with a handle. Every motion runs on transform and opacity. FR12's layout
   calls come with the handle, so a List given no handle loads only its own
-  row-update glue, not the shared layout-motion module
+  row-update code and row tracker (DEC-8), not the shared layout-motion module
   (`architecture:component-import-boundaries` INV7). The handle carries them
   under `LIST_LAYOUT`, a registered key in the internal leaf module
   `motion/listLayoutKey.ts`: `motion/animatedLayout.ts` writes it on the
@@ -421,9 +421,9 @@ pseudo-element, under a fine and a coarse pointer alike.
 
 List's row tracker (`List/listLayoutTracker.ts`), which FR12's row motion
 uses, loads with every List, as List's own import. The shared
-`useAnimatedLayout` handle carries no List code, so a page that gives a
-handle only to a TreeList, a Collapsible or a Table row expansion does not
-load it. A List with no handle pays about 2.0 KB gzip of first load for the
+`useAnimatedLayout` handle carries no List code, so a page that renders no
+List and gives a handle only to a TreeList or a Collapsible does not load it;
+a Table loads it on demand, with its touch row menu's sheet. A List with no handle pays about 2.0 KB gzip of first load for the
 tracker; that is `architecture:component-import-boundaries` INV10's named
 entry for it.
 

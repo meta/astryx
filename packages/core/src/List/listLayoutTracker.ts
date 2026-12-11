@@ -14,7 +14,7 @@
  * List/__tests__/ListUpdates.interaction.browser.spec.ts.
  */
 
-// - The module exits only rows it measured, so `measure` reports each row in
+// - The module exits only rows it measured, so `measureListLayout` reports each row in
 //   view. It also reports the last row, so content after the list glides when
 //   no row is in view.
 // - The module's walk reads rows only within its band around the visible

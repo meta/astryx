@@ -538,6 +538,9 @@ this allowance. INV10 names it.
 Amended: `component:BottomSheet` DEC-5 accepts BottomSheet's asking before a
 close over this allowance. INV10 names it.
 
+Amended: `component:List` DEC-8 accepts List's row tracker over this
+allowance. INV10 names it.
+
 ### DEC-6 — Core loads statically; only listed tooltips and layers that are not immediately visible load on demand
 
 **Reference:** `architecture:component-import-boundaries/DEC-6`
