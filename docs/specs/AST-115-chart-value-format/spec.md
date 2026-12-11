@@ -9,7 +9,7 @@ superseded_by: null
 approved_by: cixzhang
 approved_at: 2026-11-11
 phase: accepted
-owners: [cixzhang]
+owners: [cixzhang, marie-lucas]
 affects_architecture: []
 affects_families: []
 affects_contributing: []
