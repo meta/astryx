@@ -12,6 +12,8 @@
 export {CommentsProvider} from './CommentsProvider';
 export {CommentList} from './CommentList';
 export type {CommentListProps} from './CommentList';
+export {CommentLayout} from './CommentLayout';
+export type {CommentLayoutProps} from './CommentLayout';
 export {CommentThread} from './CommentThread';
 export type {CommentThreadProps} from './CommentThread';
 export {useCommentThread} from './useCommentThread';

@@ -10,7 +10,10 @@ export default {
   exampleFor: 'CommentList',
   isReady: true,
   aspectRatio: 3 / 4,
+  alsoExampleFor: ['CommentLayout'],
   componentsUsed: [
+    'CommentsProvider',
+    'CommentLayout',
     'CommentList',
     'CommentComposer',
     'CommentComposerFooter',

@@ -34,12 +34,15 @@ export {
   type EmojiCategory,
 } from './EmojiPicker';
 
-// Comments family — composed from parts: a list, threads, comments, and a
-// composer, with the provider that holds their behavior
+// Comments family — composed from parts: a pane layout, a list, threads,
+// comments, and a composer, with the optional provider that shares their
+// behavior
 export {
   CommentsProvider,
   CommentList,
   type CommentListProps,
+  CommentLayout,
+  type CommentLayoutProps,
   CommentThread,
   type CommentThreadProps,
   useCommentThread,

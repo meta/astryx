@@ -37,6 +37,7 @@ import {ChatTypingIndicator} from '../Chat/ChatTypingIndicator';
 import {Comment} from './Comment';
 import {CommentActions} from './CommentActions';
 import {CommentComposer} from './CommentComposer';
+import {CommentLayout} from './CommentLayout';
 import {CommentList} from './CommentList';
 import {CommentsProvider} from './CommentsProvider';
 import {CommentThread} from './CommentThread';
@@ -191,6 +192,7 @@ describe('the family exports its parts and hooks', () => {
       'Comment',
       'CommentThread',
       'CommentList',
+      'CommentLayout',
       'CommentComposer',
       'CommentsProvider',
       'CommentActions',
@@ -207,6 +209,15 @@ describe('the family exports its parts and hooks', () => {
       expect(lab).toHaveProperty(name);
     }
     expect(lab).not.toHaveProperty('Comments');
+  });
+
+  it('takes no layout or composer position on the list', () => {
+    // @ts-expect-error The shell is CommentLayout; a list alone is embedded.
+    void (<CommentList layout="pane" />);
+    // @ts-expect-error A composer before the list is its first child.
+    void (<CommentList composerPosition="top" />);
+    // @ts-expect-error The composer slot belongs to CommentLayout.
+    void (<CommentList composer={null} />);
   });
 });
 
@@ -420,7 +431,23 @@ describe('a product piece is a child of its part', () => {
     expect(screen.queryByText('Markdown')).toBeNull();
   });
 
-  it('places a product control in the composer footer (composerControls)', () => {
+  it('places a product control after the composer footer (composerControls, controls)', () => {
+    render(
+      <CommentsProvider onSubmit={vi.fn()}>
+        <CommentComposer
+          controls={<button type="button">Pin to moment</button>}
+        />
+      </CommentsProvider>,
+    );
+    const pin = screen.getByRole('button', {name: 'Pin to moment'});
+    const post = screen.getByRole('button', {name: 'Send'});
+    expect(pin.closest('.astryx-comment-composer')).not.toBeNull();
+    expect(
+      pin.compareDocumentPosition(post) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('places a product piece in the composer footer', () => {
     render(
       <CommentsProvider onSubmit={vi.fn()}>
         <CommentComposer>
@@ -463,50 +490,90 @@ describe('a product piece is a child of its part', () => {
     expect(onSubmit).toHaveBeenCalledWith('From my input', undefined);
   });
 
-  it('docks the composer, or leaves it out (composerPosition)', () => {
+  it('docks the layout’s composer after the log, or leaves it out (composerPosition bottom, none)', () => {
     const {rerender} = render(
-      <CommentList
-        comments={[THREAD]}
-        onSubmit={vi.fn()}
-        composer={<CommentComposer />}
-      />,
+      <CommentsProvider onSubmit={vi.fn()}>
+        <CommentLayout composer={<CommentComposer />}>
+          <CommentList comments={[THREAD]} />
+        </CommentLayout>
+      </CommentsProvider>,
     );
     const textbox = screen.getByRole('textbox', {name: 'Write a comment…'});
+    const log = screen.getByRole('log');
     expect(textbox.closest('[role="log"]')).toBeNull();
-    rerender(<CommentList comments={[THREAD]} onSubmit={vi.fn()} />);
+    expect(
+      log.compareDocumentPosition(textbox) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    rerender(
+      <CommentsProvider onSubmit={vi.fn()}>
+        <CommentLayout>
+          <CommentList comments={[THREAD]} />
+        </CommentLayout>
+      </CommentsProvider>,
+    );
     expect(
       screen.queryByRole('textbox', {name: 'Write a comment…'}),
     ).toBeNull();
   });
 
-  it('places a composer above an embedded list in the same provider (composerPosition top)', () => {
+  it('places a composer before the threads as the list’s first child (composerPosition top)', () => {
+    const onSubmit = vi.fn();
     render(
-      <CommentsProvider onSubmit={vi.fn()}>
+      <CommentList comments={[THREAD]} onSubmit={onSubmit}>
         <CommentComposer />
-        <CommentList comments={[THREAD]} layout="embedded" />
-      </CommentsProvider>,
+        <CommentThread comment={THREAD} />
+      </CommentList>,
     );
     const textbox = screen.getByRole('textbox', {name: 'Write a comment…'});
-    const list = screen.getByRole('region', {name: 'Comments'});
+    const thread = document.querySelector('[data-thread-id="root"]');
     expect(
-      textbox.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
+      textbox.compareDocumentPosition(thread as Node) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+    expect(textbox.closest('[role="log"]')).toBeNull();
   });
 
-  it('shows the product’s empty content as the list’s child (emptyState)', () => {
-    render(
-      <CommentList comments={[]} layout="embedded">
-        <Text>Nothing to review</Text>
-      </CommentList>,
+  it('scrolls the list in a layout as a log, and leaves a list alone at its content height (layout)', () => {
+    const {rerender} = render(
+      <CommentLayout>
+        <CommentList comments={[THREAD]} />
+      </CommentLayout>,
+    );
+    const region = screen.getByRole('region', {name: 'Comments'});
+    expect(within(region).getByRole('log')).toBeTruthy();
+    rerender(<CommentList comments={[THREAD]} />);
+    expect(
+      within(screen.getByRole('region', {name: 'Comments'})).queryByRole('log'),
+    ).toBeNull();
+  });
+
+  it('shows the layout’s empty state while the list is empty (emptyState)', () => {
+    const {rerender} = render(
+      <CommentLayout emptyState={<Text>Nothing to review</Text>}>
+        <CommentList comments={[]} />
+      </CommentLayout>,
     );
     expect(screen.getByText('Nothing to review')).toBeTruthy();
     expect(screen.queryByText('No comments yet')).toBeNull();
+    rerender(
+      <CommentLayout emptyState={null}>
+        <CommentList comments={[]} />
+      </CommentLayout>,
+    );
+    expect(screen.queryByText('Nothing to review')).toBeNull();
+    expect(screen.queryByText('No comments yet')).toBeNull();
+    rerender(
+      <CommentLayout emptyState={<Text>Nothing to review</Text>}>
+        {null}
+      </CommentLayout>,
+    );
+    expect(screen.getByText('Nothing to review')).toBeTruthy();
   });
 
   it('draws an activity row as CommentEvent’s child (renderEvent)', () => {
     const event = {id: 'status', label: 'Status changed', createdAt: 1};
     render(
-      <CommentList layout="embedded">
+      <CommentList>
         <CommentEvent event={event}>
           <Text>A product row</Text>
         </CommentEvent>
@@ -590,12 +657,14 @@ describe('a composed typing line is announced once', () => {
       const [thread] = useState({...THREAD, replies: [], typingUsers: [OTHER]});
       return (
         <div style={{height: 600}}>
-          <CommentList comments={[thread]} selectedThreadId="root">
-            <CommentThread comment={thread}>
-              <Comment comment={thread} />
-              <TypingLine />
-            </CommentThread>
-          </CommentList>
+          <CommentLayout>
+            <CommentList comments={[thread]} selectedThreadId="root">
+              <CommentThread comment={thread}>
+                <Comment comment={thread} />
+                <TypingLine />
+              </CommentThread>
+            </CommentList>
+          </CommentLayout>
         </div>
       );
     }

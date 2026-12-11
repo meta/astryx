@@ -13,7 +13,7 @@ export const docs = {
     'A comment composer: an input that grows to five lines, with typeahead triggers and pasted or dropped images, above its footer and Post. Standalone it is controlled: your app owns the draft. Inside a CommentList or CommentsProvider it writes new comments, and inside a CommentThread the thread’s replies.',
   usage: {
     description:
-      'A comment composer writes a new comment. Pass it to a CommentList as `composer`, place it in a CommentThread for replies, or use it on its own where comments start elsewhere, such as a new margin comment on a text selection. Add an emoji button and your own controls by composing a CommentComposerFooter.',
+      'A comment composer writes a new comment. Pass it to a CommentLayout as `composer` to dock it after the list, place it in a CommentList or a CommentThread, or use it on its own where comments start elsewhere, such as a new margin comment on a text selection. Add an emoji button by composing a CommentComposerFooter, and one control of your own as `controls`.',
     anatomy: [
       {
         name: 'Quoted passage',
@@ -143,7 +143,13 @@ export const docs = {
       name: 'children',
       type: 'ReactNode',
       description:
-        'The composer’s footer, usually a CommentComposerFooter with an emoji button or your own controls. Without it, the footer holds the attach button alone.',
+        'The composer’s footer, usually a CommentComposerFooter with an emoji button. Without it, the footer holds the attach button alone.',
+    },
+    {
+      name: 'controls',
+      type: 'ReactNode',
+      description:
+        'Your own control after the footer, before Post, such as a choice your app reads when the comment posts. Keep it to one short control: the footer does not wrap.',
     },
   ],
   examples: [
@@ -181,6 +187,20 @@ export default function Example() {
     </CommentComposer>
   );
 }`,
+    },
+    {
+      label: 'With a control of your own',
+      code: `import {Switch} from '@astryxdesign/core/Switch';
+import {CommentComposer} from '@astryxdesign/lab';
+
+<CommentComposer
+  value={draft}
+  onChange={setDraft}
+  onSubmit={body => post(body, {notify})}
+  controls={
+    <Switch label="Notify the team" value={notify} onChange={setNotify} />
+  }
+/>`,
     },
   ],
 };

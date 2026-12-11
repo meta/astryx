@@ -11,7 +11,8 @@
  * @output Exports the public parts CommentQuote, CommentEvent,
  *   CommentHistoryVersion and CommentAvatarColumn, and the internal pieces of
  *   a comment: author name and avatar, metadata, progress, clamped body, error
- *   banner, reply rail, edit history dialog, and loading skeletons
+ *   banner, reply rail, edit history dialog, empty state, and loading
+ *   skeletons
  * @position Building blocks of the Comments family
  */
 
@@ -226,9 +227,6 @@ export const partStyles = stylex.create({
   },
   eventRow: {
     paddingInlineStart: spacingVars['--spacing-3'],
-  },
-  loadingComposer: {
-    borderRadius: radiusVars['--radius-container'],
   },
   fullWidth: {
     width: '100%',
@@ -793,6 +791,25 @@ function LoadingCommentRow({
   );
 }
 
+/**
+ * The localized empty state of a list or layout with no comments yet. It
+ * invites a first comment only where the viewer can post one.
+ */
+export function CommentsEmptyState({canCompose}: {canCompose: boolean}) {
+  const t = useTranslator();
+  return (
+    <EmptyState
+      title={t('@astryx.comments.emptyTitle')}
+      description={
+        canCompose
+          ? t('@astryx.comments.emptyDescription')
+          : t('@astryx.comments.emptyReadOnlyDescription')
+      }
+      isCompact
+    />
+  );
+}
+
 /** Comment-shaped placeholders in the same Card or Section the threads use. */
 export function CommentThreadLoadingSkeleton({
   container,
@@ -810,51 +827,5 @@ export function CommentThreadLoadingSkeleton({
         <LoadingCommentRow key={index} container={container} index={index} />
       ))}
     </VStack>
-  );
-}
-
-/** The two-row composer's shape: the input, then its buttons and Post. */
-export function CommentComposerLoadingSkeleton({
-  actionCount,
-}: {
-  actionCount: number;
-}) {
-  const actionSize = spacingVars['--spacing-8'];
-  return (
-    <Card
-      variant="default"
-      elevation="none"
-      padding={2}
-      width="100%"
-      xstyle={partStyles.loadingComposer}
-      data-comments-loading="composer">
-      <VStack gap={2} width="100%">
-        <Skeleton
-          width="42%"
-          height={spacingVars['--spacing-4']}
-          radius={1}
-          index={22}
-        />
-        <HStack gap={1} align="center" justify="between" width="100%">
-          <HStack gap={0.5} align="center">
-            {Array.from({length: actionCount}, (_, offset) => (
-              <Skeleton
-                key={offset}
-                width={actionSize}
-                height={actionSize}
-                radius={2}
-                index={23 + offset}
-              />
-            ))}
-          </HStack>
-          <Skeleton
-            width={actionSize}
-            height={actionSize}
-            radius={2}
-            index={23 + actionCount}
-          />
-        </HStack>
-      </VStack>
-    </Card>
   );
 }
