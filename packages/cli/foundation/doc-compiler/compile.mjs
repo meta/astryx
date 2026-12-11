@@ -379,9 +379,9 @@ function applyOverlay(docs, translation, {cli = false} = {}) {
             if (tb.type === 'prose' && block.type === 'prose')
               return {...block, text: tb.text};
             if (tb.type === 'list' && block.type === 'list') {
-              return (block.items ?? []).some(isImageItem)
+              return cli || (block.items ?? []).some(isImageItem)
                 ? {...block, items: translatedItems(block.items, tb.items)}
-                : {...block, items: withoutTranslatedImages(tb.items, cli)};
+                : {...block, items: withoutTranslatedImages(tb.items)};
             }
             if (tb.type === 'image' && block.type === 'image') {
               return {
@@ -404,33 +404,24 @@ function applyOverlay(docs, translation, {cli = false} = {}) {
 }
 
 /**
- * A translation's items over a list with no image, with any image a
- * translated entry writes left out: a picture comes only from the base doc,
- * so such an entry reads as its text. In a doc the CLI ships, whose
- * translation type accepts `{text}` for any item, every such entry reads as
- * its text; elsewhere every other entry is kept as written.
+ * An integration translation's items over a list with no image, with any
+ * image a translated entry writes left out: a picture comes only from the
+ * base doc, so such an entry reads as its text. Every other entry is kept as
+ * written.
  * @param {unknown} items
- * @param {boolean} cli
  * @returns {unknown}
  */
-function withoutTranslatedImages(items, cli) {
+function withoutTranslatedImages(items) {
   if (!Array.isArray(items)) return items;
-  return items.map(entry =>
-    isImageItem(entry) ||
-    (cli &&
-      entry != null &&
-      typeof entry === 'object' &&
-      typeof (/** @type {any} */ (entry).text) === 'string')
-      ? itemText(entry)
-      : entry,
-  );
+  return items.map(entry => (isImageItem(entry) ? itemText(entry) : entry));
 }
 
 /**
- * A translation's items over a list whose items may carry images, by index:
- * a string replaces an item's text, `{text, alt?}` also replaces its image's
- * `alt`, and an index the translation leaves out or sets to `null` keeps the
- * base item. The image's file and `decorative` always come from the base.
+ * A translation's items by index, over a list whose items may carry images or
+ * any list of a doc the CLI ships: a string replaces an item's text,
+ * `{text, alt?}` also replaces its image's `alt`, and an index the
+ * translation leaves out, sets to `null` or leaves blank keeps the base item.
+ * The image's file and `decorative` always come from the base.
  * @param {any[]} base
  * @param {unknown} translated
  * @returns {any[]}
@@ -440,12 +431,10 @@ function translatedItems(base, translated) {
   return base.map((item, i) => {
     const entry = entries[i];
     if (entry == null) return item;
+    const given =
+      typeof entry === 'string' ? entry : /** @type {any} */ (entry).text;
     const text =
-      typeof entry === 'string'
-        ? entry
-        : typeof (/** @type {any} */ (entry).text) === 'string'
-          ? /** @type {any} */ (entry).text
-          : itemText(item);
+      typeof given === 'string' && given.trim() !== '' ? given : itemText(item);
     if (!isImageItem(item)) return text;
     const alt = /** @type {any} */ (entry).alt;
     return {

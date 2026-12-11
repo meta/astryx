@@ -947,6 +947,54 @@ describe("a CLI doc's translation with an object list item", () => {
     },
     SLOW,
   );
+
+  it(
+    'keeps the base item where an entry is null or blank',
+    async () => {
+      scaffold({
+        '@cli-stand-in/steps': {
+          'steps.doc.mjs': {
+            type: 'generic',
+            name: 'steps',
+            title: 'Steps',
+            description: 'Some steps.',
+            sections: [
+              {
+                id: 'steps',
+                title: 'Steps',
+                content: [
+                  {
+                    type: 'list',
+                    style: 'ordered',
+                    items: ['One.', 'Two.', 'Three.'],
+                  },
+                ],
+              },
+            ],
+          },
+          'steps.doc.zh.mjs': zh({
+            description: '一些步骤。',
+            sections: [
+              {
+                section: 'Steps',
+                title: '步骤',
+                content: [{type: 'list', items: ['一。', null, '  ']}],
+              },
+            ],
+          }),
+        },
+      });
+      for (const images of [false, true]) {
+        const doc = await read('steps', undefined, {zh: true, images});
+        expect(doc.sections[0].content[0].items).toEqual([
+          '一。',
+          'Two.',
+          'Three.',
+        ]);
+      }
+    },
+    SLOW,
+  );
 });
 
 describe('an integration doc that authors an image', () => {
