@@ -100,8 +100,9 @@ Consumer migration instructions belong in consumer docs and release notes.
   arrow-key stepping with its announcement.
 - The internal hook `useTypedTime`
   (`packages/core/src/TimeInput/useTypedTime.ts`). It owns the typed draft, its point of completion, its commit at Enter and
-  blur, the kept draft and the form value it posts, and the rejection of the
-  native time control (FR11, FR14). DateTimeInput's time segment uses it,
+  blur, the kept draft and the form value it posts, the rejection of the
+  native time control, and the validity of the control that holds a rejected
+  entry (FR11, FR14, FR16). DateTimeInput's time segment uses it,
   because `component:DateTimeInput` FR16 gives the segment FR14's rules, as it
   uses the native time control. The family hook `useEntryErrorReport` owns
   only the status, alert, and report of a rejection, and `useTypedDate` reads
