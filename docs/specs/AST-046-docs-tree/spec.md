@@ -283,7 +283,10 @@ and references from other packages are an open question (OQ2).
   or placed guide whose text writes a doc token (`{@command …}`, `{@pm …}`,
   `{@pm-only …}`; an escaped `{@@…}` is not one) needs the range from the
   first CLI that renders tokens, since an older one shows them as written;
-  `integration verify` warns without it (`doc_tokens_need_cli`). Component
+  `integration verify` warns without it (`doc_tokens_need_cli`). A swatch tag
+  (FR17) needs the range from the first CLI that renders swatch tags, a later
+  release, and `integration verify` reports that floor under the same code, so
+  a package that writes both needs the later floor. Component
   docs, template docs and `agentDocs.append` lines get no such warning.
 - **FR12 — Every doc has a named home.** Every flat topic, the CLI's and
   each integration's, MUST sit in the generated level for its category, in the
@@ -559,9 +562,8 @@ skill `<name>`: <description> Read it with `astryx docs skills/<name>`.``,
     project, `astryx doctor` MUST warn on one, as FR8's doc checks warn. For
     an integration, `astryx doctor integration docs` MUST warn on one, as
     FR11's link check warns, and `integration check` reports it as a
-    `doc_token` note under `architecture:cli-surface` DEC-12: it fails
-    `--strict --next` from the release that ships FR17, and `--strict` from
-    the next minor release.
+    `doc_token` note, which fails strict runs on the schedule
+    `architecture:cli-surface` DEC-12 sets for doc-syntax notes.
   - **Reads.** `astryx docs`, `docs()` in text and in `--json`, every
     language and every depth of a topic, a section, or a root or nested
     namespace, a token reference that includes the section, and search show
@@ -578,15 +580,15 @@ skill `<name>`: <description> Read it with `astryx docs skills/<name>`.``,
     is decorative and hidden from assistive technology; the value text
     carries the color. The swatch shows the color over
     `--color-background-body` of the neutral theme in the tag's mode, inside
-    a 1px outline in `--color-border-emphasized` of the neutral theme in that
-    mode, so a translucent token looks as it does in that mode and a pale
-    one stays visible. In a forced-colors mode
+    a 1px outline in `--color-border-gray` of the neutral theme in that
+    mode, the border the docsite's color token tables draw around their
+    swatches, so a translucent token looks as it does in that mode. In a
+    forced-colors mode
     the swatch may not show; the value text stays.
   - **Integrations.** An integration's doc MAY write a tag. A topic or placed
-    guide that writes one needs a `@astryxdesign/cli` peer range that admits
-    only CLIs from the release that ships FR17, since an older CLI shows the
-    tag as written and its doctor reports it as an unknown token;
-    `integration verify` warns without that range (`doc_tokens_need_cli`).
+    guide that writes one needs the CLI peer range FR11 states, since an
+    older CLI shows the tag as written and its doctor reports it as an
+    unknown token.
   - FR17 limit: a read shows a tag's value without naming its mode.
 
 ### Platform support
@@ -833,7 +835,7 @@ a forgotten one.
 ### DEC-12 — A color token's value is an inline doc token, read from the theme
 
 **Reference:** `spec:AST-046/DEC-12`
-**Decider:** pending `josephfarina` approval
+**Decider:** `marie-lucas`, `2026-12-10`
 
 A doc that names a color token shows the token's color where it names it, in
 any table cell or sentence, beside the words that explain it. The value comes
@@ -844,14 +846,20 @@ renders the tag as text, as it renders every doc token, so an agent reads the
 same value a person sees. Problem tags take the severity every other doc check
 has on each surface, so a project or package that passes today keeps passing.
 The swatch sits on its mode's page color, because a translucent value drawn on
-the reader's page would show another mode's result, and a 1px outline keeps a
-pale color visible against that page color.
+the reader's page would show another mode's result. A 1px outline in the
+border the docsite's color token tables draw around their swatches marks its
+edge, so a doc's swatches look like the token pages' own. That outline is faint,
+about 1.3:1 against the page color in light mode and 1.1:1 in dark, so a pale
+color's swatch can be hard to see; the swatch is decorative, and the value text
+beside it carries the color.
 
 Rejected: a rule that adds light and dark columns to a marked table.
 Rejected: hex values written in the doc.
 Rejected: a picture of each swatch.
 Rejected: an outline with no backdrop; a translucent value would then show
 over the reader's page instead of its own mode's.
+Rejected: an outline in `--color-border-control`; that role is for the edges of
+form controls (`architecture:theme-tokens` INV13).
 
 ## Open questions
 
