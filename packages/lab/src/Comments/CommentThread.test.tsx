@@ -34,12 +34,7 @@ import {focusVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {EmojiPicker} from '../EmojiPicker/EmojiPicker';
 import {Comment} from './Comment';
 import {CommentActions} from './CommentActions';
-import {
-  CommentComposer,
-  CommentComposerEmojiButton,
-  CommentComposerFooter,
-  useCommentComposer,
-} from './CommentComposer';
+import {CommentComposer} from './CommentComposer';
 import {CommentThread, type CommentThreadProps} from './CommentThread';
 import {
   unsavedDraftOf,
@@ -47,6 +42,9 @@ import {
   type UnsavedDraft,
 } from './useCommentThreadDismissal';
 import type {CommentThreadData, CommentUser} from './types';
+import {CommentComposerEmojiButton} from './CommentComposerEmojiButton';
+import {CommentComposerFooter} from './CommentComposerFooter';
+import {useCommentComposer} from './useCommentComposer';
 
 /** The product's picker in the composer's emoji button. */
 function Picker() {

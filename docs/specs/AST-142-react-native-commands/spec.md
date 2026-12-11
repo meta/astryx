@@ -29,7 +29,8 @@ a new app, generate or check the app's native projects, write the declarations
 its capabilities need into projects the app keeps, and put the app on a
 simulator, an emulator, or a device. They follow the CLI's rules, so an agent
 learns one help, one output, and one error-code contract, and they release
-with the package.
+with the package. While the CLI has no command extension point, the package's
+own bin, `astryx-react-native`, runs these commands (FR1).
 
 ## Non-goals
 
@@ -197,10 +198,23 @@ with the package.
   - No command writes a key into `astryx.config`. `@astryxdesign/cli`
     contains no React Native command code, so a web project installs nothing
     for these commands.
+  - While the CLI runs no package's commands (OQ1, `spec:AST-114`), the
+    package's own bin, `astryx-react-native <command>`, is the React Native
+    command line, run in an app through the package manager's runner, such
+    as `npx astryx-react-native <command>`. It runs `create`, `shell`,
+    `apply`, `run`, and `doctor`, `--help` lists them, and
+    `astryx docs react-native` names the bin. The release in which
+    `astryx rn` runs these commands through the CLI drops the bin.
 
   FR1 gap: the CLI has no command extension point, so `astryx rn` does not
-  exist, and the package carries a command of its own,
-  `astryx-react-native <command>`.
+  exist. The bin takes options and exit codes of its own rather than FR1's:
+  the app folder as `--app`, the target as `--simulator`, `--device`, or
+  `--emulator`, arguments after `--` passed on to React Native's CLI, exit
+  codes 2 and 3 beside 0 and 1, and `ASTRYX_SHELL_PROFILE`,
+  `ASTRYX_MAX_WORKERS`, and `ASTRYX_WATCHMAN` as settings. Its `doctor` is its
+  own check rather than the shared `astryx doctor`. The package exports the
+  bin's dispatcher as `./cli` rather than a `./commands` entry, and declares
+  no peer dependency on `@astryxdesign/cli`.
 
 ### Platform support
 

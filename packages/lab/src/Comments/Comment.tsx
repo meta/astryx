@@ -56,14 +56,13 @@ import {
   CollapsedThreadRail,
   CommentAvatarFrame,
   CommentProgressStatus,
-  CommentQuote,
   ErrorBanner,
   MetadataActionLink,
   MetadataSeparator,
+  partStyles,
   RESOLVED_TEXT_STYLE,
   ResolvedLabel,
   ThreadRailSegment,
-  partStyles,
 } from './CommentParts';
 import {CommentsDialogsOutlet, CommentsScopeBoundary} from './CommentsProvider';
 import {useCommentsContext} from './CommentsScope';
@@ -76,6 +75,7 @@ import type {
   CommentThreadData,
   CommentsBehaviorProps,
 } from './types';
+import {CommentQuote} from './CommentQuote';
 
 /** One avatar tall (StyleX resolves only same-file constants). */
 const HEADER_HEIGHT = `calc(${spacingVars['--spacing-6']} + ${spacingVars['--spacing-1']})`;

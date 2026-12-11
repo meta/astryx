@@ -36,22 +36,19 @@ import * as lab from '../index';
 import {ChatTypingIndicator} from '../Chat/ChatTypingIndicator';
 import {Comment} from './Comment';
 import {CommentActions} from './CommentActions';
-import {
-  CommentComposer,
-  CommentComposerFooter,
-  useCommentComposer,
-} from './CommentComposer';
+import {CommentComposer} from './CommentComposer';
 import {CommentList} from './CommentList';
-import {
-  CommentAvatarColumn,
-  CommentEvent,
-  CommentHistoryVersion,
-  CommentQuote,
-} from './CommentParts';
 import {CommentsProvider} from './CommentsProvider';
-import {CommentThread, useCommentThread} from './CommentThread';
+import {CommentThread} from './CommentThread';
 import {useCommentHistory} from './useCommentHistory';
 import type {CommentData, CommentThreadData, CommentUser} from './types';
+import {useCommentThread} from './useCommentThread';
+import {CommentAvatarColumn} from './CommentAvatarColumn';
+import {CommentEvent} from './CommentEvent';
+import {CommentHistoryVersion} from './CommentHistoryVersion';
+import {CommentQuote} from './CommentQuote';
+import {CommentComposerFooter} from './CommentComposerFooter';
+import {useCommentComposer} from './useCommentComposer';
 
 const VIEWER: CommentUser = {id: 'avery', name: 'Avery Kim'};
 const OTHER: CommentUser = {id: 'maya', name: 'Maya Chen'};

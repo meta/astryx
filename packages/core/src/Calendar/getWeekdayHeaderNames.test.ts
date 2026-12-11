@@ -104,7 +104,7 @@ describe('getWeekdayHeaderNames', () => {
   });
 
   it('uses the platform narrow names where an unshipped language abbreviates past four characters', () => {
-    // sw abbreviates with whole words (Jumapili), fa with up to eight letters.
+    // sw and my abbreviate with whole words (Jumapili; တနင်္ဂနွေ, Sunday).
     expect(getWeekdayHeaderNames('sw-KE')).toEqual([
       'S',
       'M',
@@ -114,14 +114,14 @@ describe('getWeekdayHeaderNames', () => {
       'F',
       'S',
     ]);
-    expect(getWeekdayHeaderNames('fa-IR')).toEqual([
-      'ی',
-      'د',
-      'س',
-      'چ',
-      'پ',
-      'ج',
-      'ش',
+    expect(getWeekdayHeaderNames('my-MM')).toEqual([
+      'တ',
+      'တ',
+      'အ',
+      'ဗ',
+      'က',
+      'သ',
+      'စ',
     ]);
   });
 

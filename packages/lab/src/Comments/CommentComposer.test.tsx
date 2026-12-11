@@ -39,13 +39,10 @@ vi.mock('../EmojiPicker/emojiData', () => ({
 
 import {InternationalizationProvider} from '@astryxdesign/core/i18n';
 import {EmojiPicker} from '../EmojiPicker/EmojiPicker';
-import {
-  CommentComposer,
-  CommentComposerBase,
-  CommentComposerEmojiButton,
-  CommentComposerFooter,
-  useCommentComposer,
-} from './CommentComposer';
+import {CommentComposer, CommentComposerBase} from './CommentComposer';
+import {CommentComposerEmojiButton} from './CommentComposerEmojiButton';
+import {CommentComposerFooter} from './CommentComposerFooter';
+import {useCommentComposer} from './useCommentComposer';
 
 /** The product's picker in the composer's emoji button. */
 function Picker() {

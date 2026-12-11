@@ -475,11 +475,7 @@ export const docs = {
       label: 'Comments panel',
       code: `import {useState} from 'react';
 import {VStack} from '@astryxdesign/core/Layout';
-import {
-  CommentComposer,
-  CommentList,
-  type CommentThreadData,
-} from '@astryxdesign/lab';
+import {CommentComposer, CommentList, type CommentThreadData} from '@astryxdesign/lab';
 
 const viewer = {id: 'avery', name: 'Avery Kim'};
 
@@ -613,11 +609,7 @@ function TypingLine() {
 } from '@astryxdesign/lab';
 
 <CommentList
-  comments={
-    showResolved
-      ? comments
-      : comments.filter((c: CommentThreadData) => !c.isResolved)
-  }
+  comments={showResolved ? comments : comments.filter((c: CommentThreadData) => !c.isResolved)}
   currentUser={viewer}
   onSubmit={post}
   onResolveThread={id => setResolved(id, true)}

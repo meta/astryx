@@ -19,15 +19,15 @@
  */
 
 import {
-  use,
-  useCallback,
-  useRef,
-  useState,
   type CSSProperties,
   type MouseEvent,
   type ReactNode,
   type Ref,
   type RefObject,
+  use,
+  useCallback,
+  useRef,
+  useState,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '@astryxdesign/core';
@@ -56,7 +56,6 @@ import {CommentsDialogsOutlet, CommentsScopeBoundary} from './CommentsProvider';
 import {useCommentsContext} from './CommentsScope';
 import {
   CommentThreadContext,
-  useOptionalCommentThreadContext,
   type CommentThreadContextValue,
 } from './CommentThreadContext';
 import {CommentListContext, useCommentSurface} from './commentSurface';
@@ -64,12 +63,13 @@ import {
   unsavedDraftOf,
   useCommentThreadDismissal,
 } from './useCommentThreadDismissal';
-import {activationSourceOf, type ActivationSource} from './utils';
+import {type ActivationSource, activationSourceOf} from './utils';
 import type {
+  CommentsBehaviorProps,
   CommentThreadData,
   CommentUser,
-  CommentsBehaviorProps,
 } from './types';
+import {NO_REPLIES} from './useCommentThread';
 
 export type ThreadDivider = 'top' | 'bottom';
 
@@ -292,47 +292,6 @@ export interface CommentThreadProps
    * Popover. Omit it and the thread never dismisses anything.
    */
   onDismiss?: () => void;
-}
-
-/** What a thread's pieces read, such as a typing line placed in it. */
-export interface UseCommentThreadReturn {
-  /** The thread: its first comment, which carries its replies. */
-  thread: CommentThreadData;
-  /** Whether the thread is open: its body unclamped and its replies shown. */
-  isOpen: boolean;
-  /** Its replies, oldest first. */
-  replies: NonNullable<CommentThreadData['replies']>;
-  /** Other people typing in the thread, each once, without the viewer. */
-  typingUsers: readonly CommentUser[];
-}
-
-const NO_REPLIES: NonNullable<CommentThreadData['replies']> = [];
-
-/**
- * The thread around the caller: its open state, its replies, and the people
- * typing in it. Call it from a piece you place in a `CommentThread`.
- *
- * @example
- * ```
- * function TypingLine() {
- *   const {isOpen, typingUsers} = useCommentThread();
- *   return isOpen && typingUsers.length > 0 ? (
- *     <ChatTypingIndicator names={typingUsers.map(user => user.name)} />
- *   ) : null;
- * }
- * ```
- */
-export function useCommentThread(): UseCommentThreadReturn {
-  const context = useOptionalCommentThreadContext();
-  if (context == null) {
-    throw new Error('Call useCommentThread inside a CommentThread.');
-  }
-  return {
-    thread: context.thread,
-    isOpen: context.isOpen,
-    replies: context.thread.replies ?? NO_REPLIES,
-    typingUsers: context.typingUsers,
-  };
 }
 
 function CommentThreadView({

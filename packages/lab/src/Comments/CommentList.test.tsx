@@ -105,8 +105,9 @@ import {ChatTypingIndicator} from '../Chat/ChatTypingIndicator';
 import {Comment} from './Comment';
 import {CommentComposer} from './CommentComposer';
 import {CommentList} from './CommentList';
-import {CommentThread, useCommentThread} from './CommentThread';
+import {CommentThread} from './CommentThread';
 import type {CommentThreadData, CommentUser} from './types';
+import {useCommentThread} from './useCommentThread';
 
 const VIEWER: CommentUser = {id: 'avery', name: 'Avery Kim'};
 const OTHER: CommentUser = {id: 'maya', name: 'Maya Chen'};

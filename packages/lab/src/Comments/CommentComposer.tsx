@@ -22,17 +22,15 @@
  */
 
 import {
-  createContext,
-  use,
+  type CSSProperties,
+  type ReactNode,
+  type Ref,
   useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
-  type ReactNode,
-  type Ref,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '@astryxdesign/core';
@@ -41,15 +39,14 @@ import {Card} from '@astryxdesign/core/Card';
 import {
   ChatComposer,
   ChatComposerInput,
-  ChatSendButton,
   type ChatComposerInputHandle,
   type ChatComposerTrigger,
   type ChatComposerTriggerItem,
+  ChatSendButton,
 } from '@astryxdesign/core/Chat';
 import {Icon} from '@astryxdesign/core/Icon';
 import {IconButton} from '@astryxdesign/core/IconButton';
 import {HStack, StackItem, VStack} from '@astryxdesign/core/Layout';
-import {Popover} from '@astryxdesign/core/Popover';
 import {Text} from '@astryxdesign/core/Text';
 import {createStaticSource} from '@astryxdesign/core/Typeahead';
 import {radiusVars, spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
@@ -60,14 +57,13 @@ import {
   AvatarSpacer,
   CommentAvatarFrame,
   ErrorBanner,
+  type ErrorBannerContent,
   MetadataActionLink,
   MetadataSeparator,
   QuotedPassage,
-  type ErrorBannerContent,
 } from './CommentParts';
 import {useOptionalCommentsContext} from './CommentsScope';
 import {useOptionalCommentThreadContext} from './CommentThreadContext';
-import {CommentIcon} from './icons';
 import {
   appendDraftBlock,
   appendDraftInline,
@@ -81,6 +77,8 @@ import type {
   CommentHighlightColor,
   CommentUploadedImage,
 } from './types';
+import {ComposerContext, type ComposerScope} from './useCommentComposer';
+import {CommentComposerFooter} from './CommentComposerFooter';
 
 const styles = stylex.create({
   // Concentric with the composer: its container radius less its compact
@@ -102,12 +100,6 @@ const COMPOSER_RADIUS_STYLE: CSSProperties & Record<`--${string}`, string> = {
   '--_chat-composer-radius': radiusVars['--radius-container'],
 };
 
-/* The picker's width is the Popover's, which the Popover clamps to the room
-   beside its trigger; the picker fills whatever it gets. */
-const PICKER_WIDTH = `calc(${spacingVars['--spacing-8']} * 11)`;
-
-/* Clicks on these keep their own meaning inside the composer; a click anywhere
-   else in it focuses the input. */
 const COMPOSER_CONTROL_SELECTOR = [
   'a[href]',
   'button',
@@ -195,28 +187,6 @@ function useAgentCommandTrigger(
     };
   }, [agents, agentsLabel, noAgentsText]);
 }
-
-/** What the parts inside a composer, and `useCommentComposer`, read. */
-interface ComposerScope {
-  value: string;
-  setValue: (value: string) => void;
-  insertText: (text: string) => void;
-  submit: () => void;
-  isSubmitting: boolean;
-  isBusy: boolean;
-  context: CommentComposerContext;
-  canUploadImages: boolean;
-  chooseImages: () => void;
-  rememberCaret: () => void;
-  focusInput: () => void;
-}
-
-const ComposerContext = createContext<ComposerScope | null>(null);
-
-/** Set by an emoji button around its picker: an insert closes the picker. */
-const PickerInsertContext = createContext<((text: string) => void) | null>(
-  null,
-);
 
 /** Props the family's threads and comments pass to their composers. */
 export interface CommentComposerBaseProps {
@@ -661,222 +631,6 @@ export function CommentComposerBase({
       </VStack>
     </ComposerContext>
   );
-}
-
-export interface CommentComposerFooterProps extends BaseProps<HTMLDivElement> {
-  /**
-   * Your own controls after the attach button, such as an emoji button or a
-   * choice the host reads when the comment posts. Keep them short: the footer
-   * does not wrap.
-   */
-  children?: ReactNode;
-}
-
-/**
- * A comment composer's footer, before Post: the attach button when the
- * composer uploads images, then your own controls. Place it as the
- * `CommentComposer`'s child.
- *
- * @example
- * ```
- * <CommentComposer>
- *   <CommentComposerFooter>
- *     <Switch label="Notify the team" value={notify} onChange={setNotify} />
- *   </CommentComposerFooter>
- * </CommentComposer>
- * ```
- */
-export function CommentComposerFooter({
-  children,
-  xstyle,
-  className,
-  style,
-  ...rest
-}: CommentComposerFooterProps) {
-  const t = useTranslator();
-  const composer = use(ComposerContext);
-  if (composer == null) {
-    throw new Error('Render CommentComposerFooter inside a CommentComposer.');
-  }
-  return (
-    <HStack
-      gap={0.5}
-      align="center"
-      {...rest}
-      {...mergeProps(
-        themeProps('comment-composer-footer'),
-        stylex.props(xstyle),
-        className,
-        style,
-      )}>
-      {composer.canUploadImages && (
-        <IconButton
-          label={t('@astryx.commentComposer.attachImages')}
-          tooltip={t('@astryx.commentComposer.attachImages')}
-          variant="ghost"
-          size="sm"
-          icon={<CommentIcon name="attach" color="inherit" />}
-          isDisabled={composer.isBusy}
-          onClick={composer.chooseImages}
-        />
-      )}
-      {children}
-    </HStack>
-  );
-}
-
-CommentComposerFooter.displayName = 'CommentComposerFooter';
-
-export interface CommentComposerEmojiButtonProps {
-  /**
-   * Your emoji picker, shown in a popover while the button is pressed. Insert
-   * its pick with `useCommentComposer().insertText`, which closes the
-   * popover. The popover is a fixed width with no padding, so the picker
-   * brings its own.
-   */
-  children: ReactNode;
-}
-
-/**
- * The Add emoji button of a comment composer: it opens your emoji picker in
- * a popover above it, and inserts the picked emoji at the viewer's caret.
- * Place it in a `CommentComposerFooter`.
- *
- * @example
- * ```
- * function Picker() {
- *   const {insertText} = useCommentComposer();
- *   return <EmojiPicker onSelect={insertText} />;
- * }
- *
- * <CommentComposerEmojiButton><Picker /></CommentComposerEmojiButton>
- * ```
- */
-export function CommentComposerEmojiButton({
-  children,
-}: CommentComposerEmojiButtonProps) {
-  const t = useTranslator();
-  const composer = use(ComposerContext);
-  const [isOpen, setIsOpen] = useState(false);
-  if (composer == null) {
-    throw new Error(
-      'Render CommentComposerEmojiButton inside a CommentComposer.',
-    );
-  }
-  const insertAndClose = (text: string) => {
-    composer.insertText(text);
-    setIsOpen(false);
-    composer.focusInput();
-  };
-  return (
-    <Popover
-      isOpen={isOpen}
-      onOpenChange={setIsOpen}
-      placement="above"
-      alignment="start"
-      label={t('@astryx.commentComposer.addEmoji')}
-      // The Popover's own autofocus lands on the picker's first control once
-      // the Popover shows.
-      width={PICKER_WIDTH}
-      // The picker brings its own padding, so its content runs edge to edge.
-      padding={0}
-      content={
-        isOpen ? (
-          <PickerInsertContext value={insertAndClose}>
-            {children}
-          </PickerInsertContext>
-        ) : null
-      }>
-      {triggerProps => (
-        <IconButton
-          ref={element => triggerProps.ref(element)}
-          label={t('@astryx.commentComposer.addEmoji')}
-          tooltip={t('@astryx.commentComposer.addEmoji')}
-          variant="ghost"
-          size="sm"
-          icon={<CommentIcon name="emoji" color="inherit" />}
-          isDisabled={composer.isBusy}
-          aria-haspopup={triggerProps['aria-haspopup']}
-          aria-expanded={triggerProps['aria-expanded']}
-          aria-controls={triggerProps['aria-controls']}
-          onPointerDown={composer.rememberCaret}
-          onKeyDown={composer.rememberCaret}
-          onClick={event => {
-            if (!composer.isBusy) {
-              triggerProps.onClick(event);
-            }
-          }}
-        />
-      )}
-    </Popover>
-  );
-}
-
-CommentComposerEmojiButton.displayName = 'CommentComposerEmojiButton';
-
-/** What `useCommentComposer` gives a piece inside a composer. */
-export interface UseCommentComposerReturn {
-  /** The draft. */
-  value: string;
-  /** Replaces the draft. */
-  setValue: (value: string) => void;
-  /**
-   * Inserts text at the viewer's caret, or after the draft when the caret is
-   * gone. Inside an emoji button's popover it also closes the popover.
-   */
-  insertText: (text: string) => void;
-  /** Posts the draft; an empty or busy draft never posts. */
-  submit: () => void;
-  /** Whether a post is in flight. */
-  isSubmitting: boolean;
-  /** Which composer this is: a new comment, a reply, or an edit. */
-  context: CommentComposerContext;
-}
-
-/**
- * The composer around the caller: its draft, an insert at the caret, and
- * posting. Call it from a piece you place in a `CommentComposer`, such as
- * the emoji picker inside its emoji button. Outside a composer but inside a
- * `CommentsProvider` or `CommentList`, it gives the new-comment draft, for an
- * input you draw yourself.
- *
- * @example
- * ```
- * const {insertText} = useCommentComposer();
- * ```
- */
-export function useCommentComposer(): UseCommentComposerReturn {
-  const composer = use(ComposerContext);
-  const pickerInsert = use(PickerInsertContext);
-  const scope = useOptionalCommentsContext();
-  if (composer != null) {
-    return {
-      value: composer.value,
-      setValue: composer.setValue,
-      insertText: pickerInsert ?? composer.insertText,
-      submit: composer.submit,
-      isSubmitting: composer.isSubmitting,
-      context: composer.context,
-    };
-  }
-  if (scope == null) {
-    throw new Error(
-      'Call useCommentComposer inside a CommentComposer or a CommentsProvider.',
-    );
-  }
-  const context: CommentComposerContext = {kind: 'comment'};
-  return {
-    value: scope.commentDraft,
-    setValue: value => scope.changeCommentDraft(value, context),
-    insertText: text =>
-      scope.changeCommentDraft(
-        appendDraftInline(scope.commentDraft, text),
-        context,
-      ),
-    submit: () => scope.submitComment(scope.commentDraft, context),
-    isSubmitting: scope.isSubmitting,
-    context,
-  };
 }
 
 export interface CommentComposerProps extends Omit<

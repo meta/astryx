@@ -13,18 +13,14 @@ import {changelogPage, defaultChangelogSlug} from '../lib/changelogPages';
 import {ChangelogNotes} from './ChangelogView';
 
 export function ChangelogRelease({slug, page}: {slug: string; page: number}) {
-  const release = changelogPage(
-    changelogEntries,
-    changelogComponentNames,
-    slug,
-    page,
-  );
+  const release = changelogPage(changelogEntries, slug, page);
   if (release == null) {
     notFound();
   }
   return (
     <ChangelogNotes
       markdown={release.markdown}
+      componentNames={changelogComponentNames}
       page={release.page}
       pageCount={release.package.pageCount}
       slug={release.package.slug}

@@ -39,7 +39,6 @@ import {mergeProps, themeProps} from '@astryxdesign/core/utils';
 import {useTranslator} from '@astryxdesign/core/i18n';
 import {
   CommentComposerLoadingSkeleton,
-  CommentEvent,
   CommentThreadLoadingSkeleton,
   ErrorBanner,
 } from './CommentParts';
@@ -58,6 +57,7 @@ import type {
   CommentThreadData,
   CommentsBehaviorProps,
 } from './types';
+import {CommentEvent} from './CommentEvent';
 
 export interface CommentListProps
   extends

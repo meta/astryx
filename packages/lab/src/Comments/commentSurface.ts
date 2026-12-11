@@ -4,7 +4,7 @@
 
 /**
  * @file commentSurface.ts
- * @input Uses React context, Core's shared context registry
+ * @input Uses React context and Core's layout container entry
  * @output Exports useCommentSurface and the list context that hands each
  *   thread its rules
  * @position How a thread learns where it sits: on a card or another surface,
@@ -13,28 +13,22 @@
  */
 
 import {createContext, use} from 'react';
-import {createSharedContext} from '@astryxdesign/core/internal/shared-context';
+import {
+  LayoutContainerContext,
+  useLayerDepth,
+} from '@astryxdesign/core/internal/layout-container';
 import type {ThreadDivider} from './CommentThread';
-
-// Core's Card, Dialog, and BottomSheet name themselves to the content inside
-// them through this shared context. A layer resets it, so a Popover counts
-// through its layer depth instead.
-const LayoutContainerContext = createSharedContext<
-  'card' | 'dialog' | 'bottom-sheet' | null
->('LayoutContainerContext', 1, null);
-const LayerDepthContext = createSharedContext<number>(
-  'LayerDepthContext',
-  1,
-  0,
-);
 
 /**
  * `card` on a surface that draws its own background and border: a Card, a
  * Dialog, a BottomSheet, or a Popover. `section` on the page.
  */
 export function useCommentSurface(): 'card' | 'section' {
+  // Core's Card, Dialog and BottomSheet name themselves to the content inside
+  // them. A layer resets that name, so a Popover counts through its layer
+  // depth instead.
   const container = use(LayoutContainerContext);
-  const layerDepth = use(LayerDepthContext);
+  const layerDepth = useLayerDepth();
   return container != null || layerDepth > 0 ? 'card' : 'section';
 }
 
