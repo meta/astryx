@@ -54,8 +54,9 @@ follows the same rules, so they live once, here.
   `spec:AST-112/FR5` and `spec:AST-112/FR7`.
 - Which capabilities link by default and which an app opts in, and how
   linking relates to the app's build settings: `spec:AST-112/FR3`.
-- Packages outside the core that carry native code, their roles, the host
-  interface, and the version pin: `spec:AST-112/FR4`.
+- Where the package's native code lives and the host entry each app shell
+  calls: `spec:AST-112/FR4`; native modules in a module package of their own:
+  `spec:AST-112/FR20`.
 
 ## Non-goals
 
@@ -201,10 +202,15 @@ follows the same rules, so they live once, here.
     whose JavaScript updates apart from its native binary relies on that
     pairing (DEC-3).
 
-  FR5 gap: modules report their growth as a behavior revision number
-  (`getConstants().version`) rather than as named features, several
-  contracts report revisions above 1, and some report different revisions on
-  iOS and Android.
+  FR5 gap: a binary lists only the named features it has, as
+  `<Contract>.<feature>` in the platform info module's constants, with no
+  `isSupported` flag or note for one its platform lacks. The package-wide read
+  is `AstryxPlatformInfo.contractFeatures`, the binary's whole sorted list, or
+  `null` without the module or the list; no `contractFeatures(contract)`
+  exists.
+
+  FR5 gap: a capability's `supports(feature)` answers from the binary's
+  methods, platform, and constants rather than from the named-feature list.
 
 - **FR6 — UI work and motion run on the UI thread; long work runs in the
   background.**
@@ -338,8 +344,17 @@ follows the same rules, so they live once, here.
     capability: an app that did not opt in has no Astryx subscriber, and an
     app that did has exactly one (DEC-10).
 
-  FR9 gap: on iOS, VideoView's full-screen presentation uses React Native's
-  `Modal` instead of the presentation host.
+  FR9 gap: on iOS, a library modal surface opens in React Native's `Modal`
+  when no presentation host is mounted or the binary predates the native modal
+  host.
+
+  FR9 gap: no compatibility test runs Astryx components beside the listed
+  libraries, so no release waits for one, and nothing checks Astryx's insets
+  against another inset provider.
+
+  FR9 gap: on iOS the app opts in to the MetricKit subscriber with an
+  app-owned setting in its configuration rather than its capability list, and
+  an app that also opts in to crash reports has a second Astryx subscriber.
 
 - **FR11 — Native seam.** Astryx's native views and modules are exposed
   through a seam generated from the contracts; React Native's glue and other
@@ -437,6 +452,16 @@ follows the same rules, so they live once, here.
 
   FR11 gap: some native implementations send fields their spec does not
   declare, and those fields reach JavaScript outside the seam.
+
+  FR11 gap: on iOS, `AstryxDragSnap`, `AstryxGestureOwnerView`,
+  `AstryxGestureRootView`, `AstryxPanZoomView`, `AstryxPinchScaleView`,
+  `AstryxSwipeRow`, `AstryxZoomPager`, `AstryxSafeAreaProvider`,
+  `AstryxSafeAreaView`, `AstryxTouchShieldView`, `AstryxPhotoThumbnailView`,
+  `AstryxCrashReports`, `AstryxFrameRecorder`, and `AstryxPageSnapshots` do
+  not adopt their seam, and on Android `AstryxPhotoThumbnailView` does not.
+
+  FR11 gap: on Android, an optional spec method's default body throws instead
+  of resolving `error` with reason `unsupported`.
 
 ### Platform support
 
