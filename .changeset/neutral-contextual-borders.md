@@ -1,4 +1,5 @@
 ---
+'@astryxdesign/core': patch
 '@astryxdesign/theme-neutral': patch
 '@astryxdesign/cli': patch
 ---

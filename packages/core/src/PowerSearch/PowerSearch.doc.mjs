@@ -96,7 +96,7 @@ export const docs = {
       name: 'startIcon',
       type: 'ReactNode | IconType',
       description:
-        'Icon to display at the start of the input, before any filter tokens; pass a built-in meaning such as \'search\' (see `astryx docs icons`), an icon component, or an icon element. Forwarded to the internal Tokenizer.',
+        "Icon to display at the start of the input, before any filter tokens; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element. Forwarded to the internal Tokenizer.",
       slotElements: [{__element: 'Icon', props: {icon: 'search', size: 'sm'}}],
     },
     {
@@ -309,6 +309,11 @@ const config = {
       'PowerSearch is a structured filter bar where each token represents a field, operator, and value. Use it for complex multi-dimensional filtering when users need to combine multiple search criteria. For simple single-field search, use a text input instead. Host `data-*` attributes, `data-testid` included, reach the primary control: the combobox input in the popover presentation and the trigger button in the sheet presentation. The `components.Token` and `components.Editor` defaults, `PowerSearchToken` and `PowerSearchFilterEditor`, pass them to the token and the editor root.',
     anatomy: [
       {
+        name: 'PowerSearch root',
+        required: true,
+        description: 'The outer wrapper of either presentation.',
+      },
+      {
         name: 'Label',
         required: false,
         description:
@@ -345,10 +350,16 @@ const config = {
           'The result count, endContent and the status icon, at the end of the field.',
       },
       {
-        name: 'Sheet trigger and sheets',
+        name: 'Sheet field',
         required: false,
         description:
-          'In the bottom-sheet presentation the field is one button with display-only tokens. It opens the Filters sheet when a filter exists or the field is read-only, otherwise the Add filter sheet; a value step opens above them.',
+          'The outlined field in the bottom-sheet presentation. Its button shows the current filters or the placeholder and opens the filter sheets.',
+      },
+      {
+        name: 'Filter sheets',
+        required: false,
+        description:
+          'The Filters and Add filter sheets list current filters and available fields. A value editor opens above them.',
       },
     ],
     bestPractices: [
@@ -375,7 +386,10 @@ const config = {
     ],
   },
   theming: {
-    targets: [{className: 'astryx-power-search'}],
+    targets: [
+      {className: 'astryx-power-search'},
+      {className: 'astryx-power-search-sheet-field'},
+    ],
     vars: [
       {
         name: '--_power-search-sheet-hit-inset',
@@ -482,7 +496,7 @@ export const docsZh = {
       name: 'startIcon',
       type: 'ReactNode | IconType',
       description:
-        '在输入框开头（筛选 token 之前）显示的图标，转发给内部的 Tokenizer；可传内置含义（如 \'search\'，见 `astryx docs icons`）、图标组件或图标元素。',
+        "在输入框开头（筛选 token 之前）显示的图标，转发给内部的 Tokenizer；可传内置含义（如 'search'，见 `astryx docs icons`）、图标组件或图标元素。",
     },
     {
       name: 'statusVariant',
@@ -746,7 +760,7 @@ export const docsDense = {
     isDisabled: 'Disables entire component.',
     status: 'Validation status object w/ type + optional message.',
     startIcon:
-      'Icon at input start, before filter tokens. Forwarded to internal Tokenizer; built-in meaning OK, e.g. \'search\' (`astryx docs icons`), or icon component/element.',
+      "Icon at input start, before filter tokens. Forwarded to internal Tokenizer; built-in meaning OK, e.g. 'search' (`astryx docs icons`), or icon component/element.",
     statusVariant:
       'How status message is placed: attached overlaps below input; detached floats below w/ spacing; tooltip shows on status icon.',
     maxTokenLength: 'Max char length for filter value display in tokens.',

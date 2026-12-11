@@ -42,7 +42,7 @@ describe('neutral input and selection colors', () => {
       'complex-selector',
       'typeahead',
       'tokenizer',
-      'power-search',
+      'power-search-sheet-field',
       'input-group-text',
       'file-input',
     ];
@@ -63,6 +63,40 @@ describe('neutral input and selection colors', () => {
     expect(neutralTheme.tokens['--color-border-emphasized']).toBe(
       lightDark('#d4d4d4', '#525252'),
     );
+  });
+
+  it('measures the subtle input edge and selected fill against Neutral surfaces', () => {
+    const tokens = neutralTheme.tokens;
+    const readPair = (value: unknown) => {
+      const pair = /^light-dark\((#[0-9a-f]{6}), (#[0-9a-f]{6})\)$/i.exec(
+        String(value),
+      );
+      if (pair == null) {
+        throw new Error(`Expected theme color pair, got ${value}`);
+      }
+      return pair.slice(1);
+    };
+    const edge = readPair(tokens['--color-border-emphasized']);
+    const fill = readPair(
+      neutralTheme.components?.item?.selected?.backgroundColor,
+    );
+    const surface = readPair(tokens['--color-background-surface']);
+    const body = readPair(tokens['--color-background-body']);
+    // These measurements identify where the subtle paint cannot be the only cue.
+    const measure = (colors: string[]) =>
+      [surface, body].map(backgrounds =>
+        colors.map((color, mode) =>
+          Number(contrastRatio(color, backgrounds[mode]).toFixed(2)),
+        ),
+      );
+    expect(measure(edge)).toEqual([
+      [1.48, 1.94],
+      [1.31, 2.2],
+    ]);
+    expect(measure(fill)).toEqual([
+      [1.13, 1],
+      [1, 1.14],
+    ]);
   });
 
   it('restores only the selected fill on list, tree, and command rows', () => {

@@ -103,8 +103,10 @@ and neutral roles; Neutral adds no component override for any of them. Every new
 rendered light/dark evidence; shared color alone is not enough.
 
 Neutral's mapped Core input shells and input-group add-ons use the
-emphasized-border color
-for their resting outlines: `neutral.light[85]` / `neutral.dark[35]`. Input
+emphasized-border color for their resting outlines: `neutral.light[85]` /
+`neutral.dark[35]`. The PowerSearch sheet field uses that color on its own
+outline; the filter sheets do not inherit it from the PowerSearch root. The
+popover field uses Tokenizer's mapping. Input
 shells that draw an inset on hover use the same color for that inset. The
 mapping does not depend on label visibility. Focus and status use the
 component's own state colors. The global control-edge role remains unchanged,
