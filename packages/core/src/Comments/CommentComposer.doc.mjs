@@ -83,13 +83,13 @@ export const docs = {
       name: 'onSubmit',
       type: '(value: string) => void',
       description:
-        'Posts the draft from Enter or Post. Empty drafts never post.',
+        'Posts the draft from Enter or Post. Empty drafts never post. Optional; read from CommentsProvider when omitted.',
     },
     {
       name: 'placeholder',
       type: 'string',
       description:
-        'Placeholder, and the input’s accessible name unless `label` is set. Defaults to the localized "Write a comment…".',
+        'Placeholder, and the input’s accessible name unless `label` is set. Defaults to the localized "Write a comment…". Optional; read from CommentsProvider when omitted.',
     },
     {
       name: 'label',
@@ -101,7 +101,7 @@ export const docs = {
       type: 'boolean',
       default: 'false',
       description:
-        'Holds the attach and emoji buttons while a post is in flight, and makes Post refuse a second press. The composer reports busy.',
+        'Holds the attach and emoji buttons while a post is in flight, and makes Post refuse a second press. The composer reports busy. Optional; read from CommentsProvider when omitted.',
     },
     {
       name: 'error',
@@ -130,23 +130,25 @@ export const docs = {
       type: "'blue' | 'cyan' | 'gray' | 'green' | 'orange' | 'pink' | 'purple' | 'red' | 'teal' | 'yellow'",
       default: "'yellow'",
       description:
-        'The palette color your app highlights passages in; the quote draws its rule in it.',
+        'The palette color your app highlights passages in; the quote draws its rule in it. Optional; read from CommentsProvider when omitted.',
     },
     {
       name: 'onUploadImages',
       type: '(files: readonly File[]) => CommentUploadedImage[] | Promise<CommentUploadedImage[]>',
       description:
-        'Uploads attached, pasted, or dropped images and appends them to the draft as Markdown. Adds the attach button.',
+        'Uploads attached, pasted, or dropped images and appends them to the draft as Markdown. Adds the attach button. Optional; read from CommentsProvider when omitted.',
     },
     {
       name: 'triggers',
       type: 'readonly ChatComposerTrigger[]',
-      description: 'Typeahead triggers, such as an `@` people search.',
+      description:
+        'Typeahead triggers, such as an `@` people search. Optional; read from CommentsProvider when omitted.',
     },
     {
       name: 'agentCommands',
       type: 'readonly CommentAgentCommand[]',
-      description: 'Agents the comment can address: typing `/` lists them.',
+      description:
+        'Agents the comment can address: typing `/` lists them. Optional; read from CommentsProvider when omitted.',
     },
     {
       name: 'children',

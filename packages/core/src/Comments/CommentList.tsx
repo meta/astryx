@@ -465,6 +465,11 @@ function CommentListView({
   );
 }
 
+const LIST_SELECTION_PROPS = {
+  component: 'CommentList',
+  names: '`selectedThreadId` and `onSelectedThreadChange`',
+};
+
 /**
  * The comments on one item: comment threads with one level of replies,
  * reactions, edit history, inline-comment quotes, and activity events in
@@ -542,6 +547,7 @@ export function CommentList({
   return (
     <CommentsScopeBoundary
       rootRef={rootRef}
+      selectionProps={LIST_SELECTION_PROPS}
       behavior={{
         currentUser,
         mode,

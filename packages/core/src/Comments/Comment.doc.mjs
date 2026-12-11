@@ -14,7 +14,7 @@ export const docs = {
     'One comment: its author, avatar, time, edited, unread and resolved state, quoted passage, body, reactions, and actions, as an article named by its author and creation time. Stands on its own, or renders inside a CommentThread or CommentList.',
   usage: {
     description:
-      'A comment shows one person’s or agent’s message in a discussion. On its own it offers only the actions whose callbacks it receives; inside a CommentThread it takes them from the thread, which shows and hides its replies. Give it children to draw the content under its author line yourself: start with CommentActions to keep the actions, add CommentQuote for a passage, then your own body.',
+      'A comment shows one person’s or agent’s message in a discussion. It takes every CommentsProvider behavior prop, each optional. On its own, with no provider, it shows its content and offers only the actions whose callbacks it receives; inside a CommentsProvider or CommentThread it reads each behavior it does not get from them, and a prop you pass wins over theirs for this comment. Give it children to draw the content under its author line yourself: start with CommentActions to keep the actions, add CommentQuote for a passage, then your own body.',
     bestPractices: [
       {
         guidance: true,
@@ -54,13 +54,13 @@ export const docs = {
       name: 'currentUser',
       type: 'CommentUser',
       description:
-        'The viewer, when no CommentsProvider surrounds the comment: their own comments get Edit and Delete.',
+        'The viewer: their own comments get Edit and Delete. Optional; read from CommentsProvider when omitted.',
     },
     {
       name: 'onReact',
       type: '(commentId: string, reactionKey: string, option?: CommentReactionOption) => void | Promise<void>',
       description:
-        'Adds Add reaction and makes reactions toggles, when no CommentsProvider surrounds the comment. Every other CommentsProvider prop works the same way.',
+        'Adds Add reaction and makes reactions toggles. Optional; read from CommentsProvider when omitted.',
     },
     {
       name: 'mode',

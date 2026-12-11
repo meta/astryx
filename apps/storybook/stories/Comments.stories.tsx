@@ -274,6 +274,19 @@ export const ComposedPieces: Story = {
   ),
 };
 
+/**
+ * A Comment with no provider. With only its content it is read-only; it
+ * offers only the actions whose props it gets, here reactions.
+ */
+export const CommentWithoutProvider: Story = {
+  render: () => (
+    <VStack width={480} gap={4}>
+      <Comment comment={COMMENTS[1]} />
+      <Comment comment={COMMENTS[0]} currentUser={VIEWER} onReact={() => {}} />
+    </VStack>
+  ),
+};
+
 /** One comment on its own, with a product action that opens its edit history. */
 export const CommentOnItsOwn: Story = {
   render: () => <CommentShowcase />,
