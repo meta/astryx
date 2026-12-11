@@ -80,7 +80,9 @@ prop only for behavior it owns (`architecture:public-component-api/INV33`).
   the props it gets: it shows its content, and it offers only the behavior
   whose props it gets, so a standalone `Comment` or `CommentThread` needs no
   provider. A prop passed to a part wins over the provider's value for that
-  part. `CommentsProvider` stays optional: it holds one scope for parts that a
+  part, except for the state the provider shares across its parts: inside a
+  provider, the provider alone owns selection and drafts, so a part ignores
+  its own selection props there and warns in development. `CommentsProvider` stays optional: it holds one scope for parts that a
   product places apart and that share one viewer, set of actions, drafts and
   selection, such as threads in a document's margin beside a side list, or
   many markers on
@@ -292,7 +294,10 @@ component on it's own should be possible as well". The provider cannot be part
 of `CommentList` or `CommentLayout`, because a standalone `Comment` or
 `CommentThread` (FR2) still needs the viewer, the actions and drafts, with no
 list around it. A prop passed to a part wins over the provider's value, so a
-product can change one part without a second provider.
+product can change one part without a second provider. Shared state is the
+exception: selection and drafts have one owner inside a provider, because a
+part that kept its own selection there left two threads open and lost a
+half-written reply when the provider moved selection.
 
 ## Open questions
 
