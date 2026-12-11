@@ -90,6 +90,8 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 - Speech recognition support detection, lifecycle, transcripts, errors, and
   microphone permission — owned by the `dictation` state owner.
+- Where `useChatDictation` draws its partial transcript, including the
+  focused-editor fallback — owned by `component:ChatComposerInput` FR23.
 - Activation, focus, disabled semantics, and icon-only presentation — owned by
   `component:Button`.
 - Placement in ChatComposer — the caller's composition.
@@ -166,6 +168,8 @@ migration, so the map is deferred.
 - `component:Button` owns activation, focus, disabled semantics, and icon-only
   presentation.
 - `architecture:theme-tokens` owns the accent and error roles the bars use.
+- `component:ChatComposerInput` FR23 owns where `useChatDictation` draws its
+  partial transcript.
 - `design:reduced-motion` owns the reduced-motion rule FR6 follows.
 - The glyph and centered bars are direction-neutral; the RTL audit records
   this as not applicable.
