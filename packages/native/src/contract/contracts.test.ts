@@ -93,6 +93,22 @@ describe('native contracts', () => {
       content: 'auto',
       fill: '100%',
     });
+    // Core Button's icon, icon-only form, visible-text override and trailing
+    // content are portable, so every platform carries them.
+    expect(byName.get('Button')!.core.icon?.type).toEqual({kind: 'icon'});
+    expect(byName.get('Button')!.core.isIconOnly?.type).toEqual({
+      kind: 'boolean',
+    });
+    expect(byName.get('Button')!.core.children?.type).toEqual({
+      kind: 'string',
+    });
+    expect(byName.get('Button')!.core.endContent?.type).toEqual({
+      kind: 'content',
+    });
+    const buttonWebOnly = byName.get('Button')!.webOnly.map(prop => prop.name);
+    for (const name of ['icon', 'isIconOnly', 'children', 'endContent']) {
+      expect(buttonWebOnly).not.toContain(name);
+    }
     expect(byName.get('Heading')!.core.children?.type).toEqual({
       kind: 'string',
     });

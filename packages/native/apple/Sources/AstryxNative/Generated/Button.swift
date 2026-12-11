@@ -32,11 +32,14 @@ public struct ButtonProps {
   public var isLoading: Bool?
   public var isInterruptible: Bool?
   public var isDisabled: Bool?
+  public var icon: IconName?
+  public var isIconOnly: Bool?
   public var width: ButtonWidth?
+  public var children: String?
   public var tooltip: String?
   public var onClick: (() -> Void)?
   public var href: String?
-  public init(label: String, variant: ButtonVariant? = nil, size: ButtonSize? = nil, elevation: ButtonElevation? = nil, isLoading: Bool? = nil, isInterruptible: Bool? = nil, isDisabled: Bool? = nil, width: ButtonWidth? = nil, tooltip: String? = nil, onClick: (() -> Void)? = nil, href: String? = nil, base: AstryxBaseProps = AstryxBaseProps()) {
+  public init(label: String, variant: ButtonVariant? = nil, size: ButtonSize? = nil, elevation: ButtonElevation? = nil, isLoading: Bool? = nil, isInterruptible: Bool? = nil, isDisabled: Bool? = nil, icon: IconName? = nil, isIconOnly: Bool? = nil, width: ButtonWidth? = nil, children: String? = nil, tooltip: String? = nil, onClick: (() -> Void)? = nil, href: String? = nil, base: AstryxBaseProps = AstryxBaseProps()) {
     self.label = label
     self.variant = variant
     self.size = size
@@ -44,7 +47,10 @@ public struct ButtonProps {
     self.isLoading = isLoading
     self.isInterruptible = isInterruptible
     self.isDisabled = isDisabled
+    self.icon = icon
+    self.isIconOnly = isIconOnly
     self.width = width
+    self.children = children
     self.tooltip = tooltip
     self.onClick = onClick
     self.href = href
@@ -60,7 +66,11 @@ public struct ButtonNode: Decodable, Equatable, Sendable {
     public var isLoading: Bool?
     public var isInterruptible: Bool?
     public var isDisabled: Bool?
+    public var icon: IconName?
+    public var isIconOnly: Bool?
     public var width: ButtonWidth?
+    public var children: String?
+    public var endContent: [AstryxNode]?
     public var tooltip: String?
     public var href: String?
   }
@@ -83,7 +93,10 @@ public struct ButtonNode: Decodable, Equatable, Sendable {
       isLoading: props.isLoading,
       isInterruptible: props.isInterruptible,
       isDisabled: props.isDisabled,
+      icon: props.icon,
+      isIconOnly: props.isIconOnly,
       width: props.width,
+      children: props.children,
       tooltip: props.tooltip,
       onClick: listens("onClick") ? { send(AstryxAction(key: key, component: "Button", event: "onClick", args: [])) } : nil,
       href: props.href,
@@ -104,11 +117,14 @@ public struct ButtonProps {
   public var isLoading: Bool?
   public var isInterruptible: Bool?
   public var isDisabled: Bool?
+  public var icon: IconName?
+  public var isIconOnly: Bool?
   public var width: ButtonWidth?
+  public var children: String?
   public var tooltip: String?
   public var onClick: (() -> Void)?
   public var href: String?
-  public init(label: String, variant: ButtonVariant? = nil, size: ButtonSize? = nil, elevation: ButtonElevation? = nil, isLoading: Bool? = nil, isInterruptible: Bool? = nil, isDisabled: Bool? = nil, width: ButtonWidth? = nil, tooltip: String? = nil, onClick: (() -> Void)? = nil, href: String? = nil, base: AstryxBaseProps = AstryxBaseProps()) {
+  public init(label: String, variant: ButtonVariant? = nil, size: ButtonSize? = nil, elevation: ButtonElevation? = nil, isLoading: Bool? = nil, isInterruptible: Bool? = nil, isDisabled: Bool? = nil, icon: IconName? = nil, isIconOnly: Bool? = nil, width: ButtonWidth? = nil, children: String? = nil, tooltip: String? = nil, onClick: (() -> Void)? = nil, href: String? = nil, base: AstryxBaseProps = AstryxBaseProps()) {
     self.label = label
     self.variant = variant
     self.size = size
@@ -116,7 +132,10 @@ public struct ButtonProps {
     self.isLoading = isLoading
     self.isInterruptible = isInterruptible
     self.isDisabled = isDisabled
+    self.icon = icon
+    self.isIconOnly = isIconOnly
     self.width = width
+    self.children = children
     self.tooltip = tooltip
     self.onClick = onClick
     self.href = href
@@ -132,7 +151,11 @@ public struct ButtonNode: Decodable, Equatable, Sendable {
     public var isLoading: Bool?
     public var isInterruptible: Bool?
     public var isDisabled: Bool?
+    public var icon: IconName?
+    public var isIconOnly: Bool?
     public var width: ButtonWidth?
+    public var children: String?
+    public var endContent: [AstryxNode]?
     public var tooltip: String?
     public var href: String?
   }
@@ -155,7 +178,10 @@ public struct ButtonNode: Decodable, Equatable, Sendable {
       isLoading: props.isLoading,
       isInterruptible: props.isInterruptible,
       isDisabled: props.isDisabled,
+      icon: props.icon,
+      isIconOnly: props.isIconOnly,
       width: props.width,
+      children: props.children,
       tooltip: props.tooltip,
       onClick: listens("onClick") ? { send(AstryxAction(key: key, component: "Button", event: "onClick", args: [])) } : nil,
       href: props.href,
