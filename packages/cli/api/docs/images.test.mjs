@@ -722,6 +722,44 @@ describe('a mistake in an image of a doc the CLI ships', () => {
   }
 });
 
+describe('a mistake in another block of a doc the CLI ships', () => {
+  for (const [mistake, block, message] of /** @type {const} */ ([
+    [
+      'a prose block whose text is not a string',
+      {type: 'prose', text: 3},
+      'content.0.text: Invalid input: expected string, received number',
+    ],
+    [
+      'a list with an unknown style',
+      {type: 'list', style: 'numbered', items: ['One.']},
+      "content.0.style: Invalid discriminator value. Expected 'ordered' | 'unordered' | 'do' | 'dont'",
+    ],
+  ])) {
+    it(
+      `names the field and the value expected for ${mistake}`,
+      async () => {
+        scaffold({
+          '@cli-stand-in/pics': {
+            'pics-guide.doc.mjs': {
+              ...PICTURES,
+              sections: [
+                {id: 'chart', title: 'Read the chart', content: [block]},
+              ],
+            },
+          },
+        });
+        const doctor = await runCli(
+          ['doctor', 'integration', 'docs', '@cli-stand-in/pics'],
+          tmpDir,
+        );
+        expect(doctor.stdout + doctor.stderr).toContain(message);
+        expect(doctor.status).not.toBe(0);
+      },
+      SLOW,
+    );
+  }
+});
+
 describe('an unstamped guide', () => {
   // A guide written before docs carried `type` (most of the CLI's tree).
   const {type: _stamp, ...UNSTAMPED} = PICTURES;

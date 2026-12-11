@@ -282,14 +282,7 @@ function buildDocSchemas() {
    */
   const isRecord = value =>
     value != null && typeof value === 'object' && !Array.isArray(value);
-  const ImageBlockSchema =
-    /** @type {z.ZodType<import('./reference/cli-doc.js').ImageDocBlock>} */ (
-      z.custom(
-        value =>
-          isRecord(value) &&
-          /** @type {{type?: unknown}} */ (value).type === 'image',
-      )
-    );
+  const ImageBlockSchema = z.looseObject({type: z.literal('image')});
   const ImageItemSchema =
     /** @type {z.ZodType<Exclude<import('./reference/cli-doc.js').GuidanceItem, string>>} */ (
       z.custom(isRecord)
@@ -300,7 +293,7 @@ function buildDocSchemas() {
   const MisplacedItemSchema = /** @type {z.ZodType<never>} */ (
     /** @type {unknown} */ (z.custom(isRecord))
   );
-  const CliListBlockSchema = z.union([
+  const CliListBlockSchema = z.discriminatedUnion('style', [
     z
       .object({
         type: z.literal('list'),
@@ -317,8 +310,11 @@ function buildDocSchemas() {
       .strict(),
   ]);
 
-  /** A section block of a doc the CLI ships: the section blocks, and images. */
-  const CliSectionContentBlockSchema = z.union([
+  /**
+   * A section block of a doc the CLI ships: the section blocks, and images.
+   * Keyed by `type`, so a mistake names its field and the value expected.
+   */
+  const CliSectionContentBlockKeyed = z.discriminatedUnion('type', [
     ProseBlockSchema,
     HeadingBlockSchema,
     CodeBlockSchema,
@@ -328,6 +324,10 @@ function buildDocSchemas() {
     ReferenceBlockSchema,
     ImageBlockSchema,
   ]);
+  const CliSectionContentBlockSchema =
+    /** @type {z.ZodType<Exclude<z.infer<typeof CliSectionContentBlockKeyed>, {type: 'image'}> | import('./reference/cli-doc.js').ImageDocBlock>} */ (
+      /** @type {unknown} */ (CliSectionContentBlockKeyed)
+    );
 
   /**
    * @typedef {import('../_shared/contract.js').Expect<
