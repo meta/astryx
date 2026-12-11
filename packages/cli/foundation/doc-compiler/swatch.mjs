@@ -37,6 +37,17 @@ const CODE_SPAN = /(`[^`]*`)/;
 const ESCAPED = /\{@@(@*)swatch/g;
 
 /**
+ * The tag grammar and its escape as regular-expression sources, for a surface
+ * that draws tags: the docsite builds its renderer on them, so the page and
+ * the checks read one grammar. `tag` captures the token and the mode;
+ * `escaped` captures the `@`s after the first two.
+ */
+export const SWATCH_GRAMMAR = Object.freeze({
+  tag: TAG.source,
+  escaped: ESCAPED.source,
+});
+
+/**
  * One parsed tag.
  * @typedef {{token: string, mode: 'light' | 'dark'}} SwatchTag
  */
@@ -231,7 +242,9 @@ export function swatchTexts(doc) {
   /** @type {{text: string, section: string | null}[]} */
   const out = [];
   for (const section of Array.isArray(doc?.sections) ? doc.sections : []) {
-    const title = typeof section?.title === 'string' ? section.title : null;
+    // A translation's section names the doc section it translates.
+    const named = section?.section ?? section?.title;
+    const title = typeof named === 'string' ? named : null;
     /** @param {unknown} text */
     const add = text => {
       if (typeof text === 'string') out.push({text, section: title});

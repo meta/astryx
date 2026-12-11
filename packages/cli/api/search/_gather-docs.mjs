@@ -13,6 +13,7 @@ import {
   projectTree,
   holdsOwnName,
 } from '../docs/_adapter.mjs';
+import {swatchesInBlocks} from '../../foundation/doc-compiler/swatch.mjs';
 import {nodeView} from '../docs/node/node.mjs';
 import {
   sectionKey,
@@ -356,7 +357,11 @@ function topicCandidates(
         ...headings(section),
         ...codeTerms(section),
       ],
-      description: sectionSummary(section),
+      // A hit's description shows each swatch tag as its value.
+      description: sectionSummary({
+        ...section,
+        content: swatchesInBlocks(section.content ?? []),
+      }),
       prose: sectionProse(section),
       titles: [section.title, ...headings(section)].filter(Boolean),
       _topic: name,

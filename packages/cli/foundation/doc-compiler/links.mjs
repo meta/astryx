@@ -76,6 +76,9 @@ const CODE_SPAN = /(`[^`]*`)/;
  * @property {string} [section] the key of the section the link sits in
  * @property {string} [field] the field the link sits in, outside any section:
  *   `description`, or a path such as `props[2].description`
+ * @property {true} [swatch] the problem is a swatch tag's (swatch.mjs)
+ * @property {string} [lang] the translation the problem sits in, for one that
+ *   only a translation writes
  * @property {true} [include] the problem is in a `reference` block, which
  *   includes content rather than linking to it: a reader loses that content,
  *   so the authoring check fails on it
@@ -377,12 +380,18 @@ export async function linkBlocks(blocks, resolve, at = {}, include) {
    * @returns {Promise<any>}
    */
   const linkText = async text => {
-    // The swatch module and its color table load only for a text that
-    // writes a tag: commands that read no doc stay small.
+    // Linking loads the swatch module only for a text that writes a tag.
+    // The reads and checks that render or report tags import it themselves;
+    // `astryx -V` loads none of it.
     if (typeof text === 'string' && text.includes('{@swatch')) {
       const {swatchProblemsIn} = await import('./swatch.mjs');
       for (const {written, problem} of swatchProblemsIn(text)) {
-        problems.push({target: written, message: problem, ...where});
+        problems.push({
+          target: written,
+          message: problem,
+          swatch: true,
+          ...where,
+        });
       }
     }
     return resolveInline(text, find, SWATCH_TEXT);

@@ -9,6 +9,7 @@
 
 import {describe, expect, it} from 'vitest';
 import {
+  SWATCH_GRAMMAR,
   renderSwatches,
   swatchesInBlocks,
   swatchProblemsIn,
@@ -227,5 +228,22 @@ describe('unescapeSwatches', () => {
     expect(unescapeSwatches('{@@swatch --color-border light}')).toBe(
       '{@swatch --color-border light}',
     );
+  });
+});
+
+describe('SWATCH_GRAMMAR', () => {
+  it("captures a tag's token and mode, and an escape's extra @s", () => {
+    const tag = new RegExp(SWATCH_GRAMMAR.tag, 'g');
+    expect(
+      [...'a {@swatch --color-border dark} b'.matchAll(tag)].map(m => [
+        m[1],
+        m[2],
+      ]),
+    ).toEqual([['--color-border', 'dark']]);
+    expect('{@swatch--color-border dark}'.match(tag)).toBeNull();
+    const escaped = new RegExp(SWATCH_GRAMMAR.escaped, 'g');
+    expect([...'{@@@swatch x}'.matchAll(escaped)].map(m => m[1])).toEqual([
+      '@',
+    ]);
   });
 });

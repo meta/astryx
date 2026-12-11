@@ -455,7 +455,60 @@ const MISTAKE = {
   ],
 };
 
+/** A translation of SWATCHES whose only tag is a problem tag. */
+const MISTAKEN_ZH = overlay('docsZh', {
+  sections: [
+    {
+      section: 'Colors',
+      content: [
+        {type: 'prose', text: '文字 {@swatch --color-text-primry light}'},
+      ],
+    },
+  ],
+});
+
 describe('a problem tag', () => {
+  it(
+    'in a translation warns in doctor and doctor integration docs, and is a doc_token note in integration check',
+    async () => {
+      const dirs = scaffold({
+        '@acme/kit': {
+          'swatch-guide.doc.mjs': SWATCHES,
+          'swatch-guide.doc.zh.mjs': MISTAKEN_ZH,
+        },
+      });
+      const doctor = await runCli(['doctor', '--json'], tmpDir);
+      const warned = JSON.parse(doctor.stdout).data.checks.find(
+        (/** @type {any} */ check) =>
+          typeof check.message === 'string' &&
+          check.message.includes('--color-text-primry'),
+      );
+      expect(warned?.status).toBe('warn');
+      expect(warned.message).toContain('zh translation');
+      const integration = await runCli(
+        ['doctor', 'integration', 'docs', '@acme/kit'],
+        tmpDir,
+      );
+      expect(integration.stdout + integration.stderr).toContain(
+        '--color-text-primry',
+      );
+      const found = await findDocCommands({
+        records: [
+          {
+            name: 'swatch-guide',
+            path: path.join(dirs['@acme/kit'], 'docs', 'swatch-guide.doc.mjs'),
+          },
+        ],
+      });
+      const notes = found.filter(each => each.code === 'doc_token');
+      expect(notes.map(each => each.command)).toEqual([
+        '{@swatch --color-text-primry light}',
+      ]);
+      expect(notes[0].file).toMatch(/swatch-guide\.doc\.zh\.mjs$/);
+    },
+    SLOW,
+  );
+
   it(
     'reads as written, and the project doctor warns without failing',
     async () => {
@@ -504,6 +557,76 @@ describe('a problem tag', () => {
           .filter(each => each.code === 'doc_token')
           .map(each => each.command),
       ).toEqual(['{@swatch --color-text-primry light}']);
+    },
+    SLOW,
+  );
+});
+
+/** A guide whose section summaries start with a tag and an escaped tag. */
+const SUMMARIES = {
+  type: 'generic',
+  name: 'swatch-summaries',
+  title: 'Summaries',
+  description: 'Section summaries with swatch tags.',
+  sections: [
+    {
+      id: 'grid',
+      title: 'Grid',
+      content: [
+        {type: 'prose', text: `Grid lines are ${BORDER_DARK} in dark mode.`},
+      ],
+    },
+    {
+      id: 'escape',
+      title: 'Escape',
+      content: [
+        {
+          type: 'prose',
+          text: 'Write {@@swatch --color-border light} for a tag.',
+        },
+      ],
+    },
+  ],
+};
+
+describe('a section summary', () => {
+  it(
+    'shows a tag as its value in an --index read',
+    async () => {
+      scaffold({'@acme/kit': {'swatch-summaries.doc.mjs': SUMMARIES}});
+      const index = await read('swatch-summaries', undefined, {index: true});
+      expect(
+        index.sections.map((/** @type {any} */ entry) => entry.summary),
+      ).toEqual([
+        'Grid lines are #FFFFFF1A in dark mode.',
+        'Write {@swatch --color-border light} for a tag.',
+      ]);
+    },
+    SLOW,
+  );
+
+  it(
+    'shows a tag as its value in a search hit',
+    async () => {
+      scaffold({'@acme/kit': {'swatch-summaries.doc.mjs': SUMMARIES}});
+      const found = JSON.stringify(
+        await search('grid lines', {cwd: tmpDir, type: 'doc'}),
+      );
+      expect(found).toContain('Grid lines are #FFFFFF1A in dark mode.');
+      expect(found).not.toContain(BORDER_DARK);
+    },
+    SLOW,
+  );
+});
+
+describe('a typed doc', () => {
+  it(
+    'shows an escaped tag with one @ fewer',
+    async () => {
+      scaffold({});
+      const result = await runCli(['docs', 'cli/api/functions/docs'], tmpDir);
+      expect(result.stdout).toContain('({@swatch <token> <mode>})');
+      expect(result.stdout).not.toContain('{@@swatch');
     },
     SLOW,
   );

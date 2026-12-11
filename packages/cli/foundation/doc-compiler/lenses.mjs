@@ -73,12 +73,18 @@ export function detailView(node, read = {}) {
 
 /**
  * `docs.index`: what the topic is, and each section's key, title and summary.
- * The index leaf adds the moves.
+ * The index leaf adds the moves. A summary shows each swatch tag as its value.
  * @param {import('./compile.mjs').CompiledReferenceNode} node
  * @returns {Omit<import('../../api/docs/docs.type.mjs').DocsIndex, 'links' | 'sections'> & {sections: import('../../api/docs/docs.type.mjs').DocsIndexEntry[]}}
  */
 export function indexView(node) {
-  return buildDocsIndexData(node.doc);
+  return buildDocsIndexData({
+    ...node.doc,
+    sections: node.doc.sections.map((/** @type {any} */ section) => ({
+      ...section,
+      content: swatchesInBlocks(section.content ?? []),
+    })),
+  });
 }
 
 /**
