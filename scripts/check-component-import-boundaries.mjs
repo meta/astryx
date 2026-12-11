@@ -532,6 +532,7 @@ export async function measureEntry(
  */
 export const DEFERRED_LOADS = [
   ['DateRangeInput/DateRangeCalendar.tsx', '../Calendar/Calendar'],
+  ['DateRangeInput/DateRangeSheet.tsx', './DateRangeSheetFrame'],
   ['DropdownMenu/lazyMenuBottomSheet.ts', './MenuBottomSheetActionList'],
   ['DropdownMenu/lazyMenuBottomSheet.ts', './MenuBottomSheet'],
   ['Item/Item.tsx', '../Swipe/SwipeActionsLayer'],

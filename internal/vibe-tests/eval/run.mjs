@@ -14,7 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
-import {safeFetchError} from '../../../.github/scripts/lib/fetch-error.js';
+import {safeFetchError} from './lib/fetch-error.mjs';
 import {killAllAgents, runClaudeCode} from './lib/agent-claude-code.mjs';
 import {resolveArms} from './lib/arms.mjs';
 import {gradeWorkspace, launchBrowser} from './lib/grade.mjs';

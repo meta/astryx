@@ -30,23 +30,23 @@ export const docs = {
     },
     {
       name: 'type',
-      type: "'single' | 'multiple'",
+      type: "'single' | 'singleClearable' | 'multiple'",
       description:
-        '`single`: a radio group with one value. `multiple`: a group of checkboxes with any number of values.',
+        '`single`: a radio group with one value. `singleClearable`: the same, and a click, a tap or Space on the chosen card clears it, so `onChange` receives `null`; Enter, the arrow keys and focus never clear. `multiple`: a group of checkboxes with any number of values.',
       default: "'single'",
     },
     {
       name: 'value',
       type: 'string | null | ReadonlyArray<string>',
       description:
-        'The chosen value (`single`, `null` while none is chosen) or values (`multiple`).',
+        'The chosen value (`single` and `singleClearable`, `null` while none is chosen) or values (`multiple`).',
       required: true,
     },
     {
       name: 'onChange',
-      type: '(value: string) => void | (value: string[]) => void',
+      type: '(value: string) => void | (value: string | null) => void | (value: string[]) => void',
       description:
-        'Called with the chosen value (`single`) or the new list of values (`multiple`).',
+        'Called with the chosen value (`single`), the chosen value or `null` when the chosen card is cleared (`singleClearable`), or the new list of values (`multiple`).',
       required: true,
     },
     {
@@ -174,22 +174,23 @@ export const docsZh = {
     },
     {
       name: 'type',
-      type: "'single' | 'multiple'",
+      type: "'single' | 'singleClearable' | 'multiple'",
       description:
-        '`single`：单选按钮组，一个值。`multiple`：复选框组，任意多个值。',
+        '`single`：单选按钮组，一个值。`singleClearable`：同上，并且在已选卡片上点击、点按或按 Space 会清除选择，`onChange` 收到 `null`；Enter、方向键和焦点移动不会清除。`multiple`：复选框组，任意多个值。',
       default: "'single'",
     },
     {
       name: 'value',
       type: 'string | null | ReadonlyArray<string>',
       description:
-        '选中的值（`single`，未选择时为 `null`）或值列表（`multiple`）。',
+        '选中的值（`single` 和 `singleClearable`，未选择时为 `null`）或值列表（`multiple`）。',
       required: true,
     },
     {
       name: 'onChange',
-      type: '(value: string) => void | (value: string[]) => void',
-      description: '以选中的值（`single`）或新的值列表（`multiple`）调用。',
+      type: '(value: string) => void | (value: string | null) => void | (value: string[]) => void',
+      description:
+        '以选中的值（`single`），选中的值或清除时的 `null`（`singleClearable`），或新的值列表（`multiple`）调用。',
       required: true,
     },
     {
@@ -327,9 +328,11 @@ export const docsDense = {
   },
   propDescriptions: {
     label: "group's visible label and accessible name",
-    type: "'single' (radio group, default) | 'multiple' (checkboxes)",
-    value: 'chosen value (single, null while none) or values (multiple)',
-    onChange: 'called w/ the chosen value (single) or the new list (multiple)',
+    type: "'single' (radio group, default) | 'singleClearable' (same; a click, tap or Space on the chosen card clears it) | 'multiple' (checkboxes)",
+    value:
+      'chosen value (single, singleClearable; null while none) or values (multiple)',
+    onChange:
+      'called w/ the chosen value (single), the value or null on a clear (singleClearable), or the new list (multiple)',
     isLabelHidden: 'hides the label visually; it still names the group',
     description: 'helper text under the label, linked to the group',
     htmlName: 'name the value submits under; default: generated',

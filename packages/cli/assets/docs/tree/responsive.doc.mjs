@@ -70,7 +70,7 @@ export const docs = {
             'Divide: how many regions survive at each width',
             'Reveal: which regions earn their width only when there is room, and open on demand below that',
             'Resize: content flexes while fixed regions hold their budgets, and text stays capped by contentWidth so line length holds',
-            'Swap: navigation becomes MobileNav at the AppShell mobileNav breakpoint; the side panel becomes a Dialog or BottomSheet, driven by useMediaQuery',
+            'Swap: navigation becomes `MobileNav` at the `AppShell` mobileNav breakpoint; the side panel becomes a `Dialog` or `BottomSheet`, driven by `useMediaQuery`',
           ],
         },
         {
@@ -84,7 +84,7 @@ export const docs = {
 //   <=768  nav collapses to MobileNav   (mobileNav "md")
 const isNarrow = useMediaQuery('(max-width: 1024px)');
 
-<AppShell sideNav={<SideNav />} mobileNav={{breakpoint: 'md'}}>
+<AppShell sideNav={<SideNav><SideNavItem label="Rows" href="/rows" /></SideNav>} mobileNav={{breakpoint: 'md'}}>
   <Layout
     content={<LayoutContent>{/* rows */}</LayoutContent>}
     end={isNarrow ? undefined : <LayoutPanel width={380} hasDivider />}
@@ -109,14 +109,16 @@ const isNarrow = useMediaQuery('(max-width: 1024px)');
           type: 'code',
           lang: 'tsx',
           label: 'Reflowing stat row versus a fixed week row',
-          code: `// Reflows: 4 columns on desktop, 3 in a 768px-wide grid, 1 on a phone.
+          code: `type Stat = {id: string; label: string; value: string};
+
+// Reflows: 4 columns on desktop, 3 in a 768px-wide grid, 1 on a phone.
 <Grid columns={{minWidth: 240, max: 4}} gap={3}>
-  {stats.map(stat => <StatCard key={stat.id} {...stat} />)}
+  {stats.map((stat: Stat) => <StatCard key={stat.id} {...stat} />)}
 </Grid>
 
 // Fixed: exactly 7 columns at every width (a number never reflows).
 <Grid columns={7} gap={1}>
-  {days.map(day => <DayCell key={day} day={day} />)}
+  {days.map((day: string) => <DayCell key={day} day={day} />)}
 </Grid>`,
         },
         {

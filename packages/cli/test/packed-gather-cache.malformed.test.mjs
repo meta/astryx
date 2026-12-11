@@ -95,7 +95,7 @@ const BREAKS = {
 
 const ASKS = [
   ['search', 'running', 'totals'],
-  ['build', 'a', 'ledger', 'page', 'with', 'totals'],
+  ['build', 'a ledger page with totals'],
   // A block request, so build keeps its block catalog too.
   ['build', 'a dashboard with a chart and a table'],
   ['template', '--list'],

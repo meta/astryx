@@ -13,7 +13,7 @@
  * // { type: 'component.detail', data: { name: 'Button', ... } }
  *
  * const list = await component(undefined, { list: true });
- * // { type: 'component.list', data: { Layout: [...], ... } }
+ * // { type: 'component.list', data: { detail: 'names', components: { Layout: [...], ... } } }
  *
  * const useMediaQuery = await hook('useMediaQuery');
  * // { type: 'hook.detail', data: { name: 'useMediaQuery', ... } }

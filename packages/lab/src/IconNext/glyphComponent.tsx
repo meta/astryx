@@ -36,10 +36,39 @@ export interface GlyphDrawing {
 /** Drawings kept per glyph and set. Past this count the oldest is dropped. */
 const MAX_DRAWINGS = 64;
 
-const cache = new WeakMap<
+type DrawingCache = WeakMap<
   TopoiconGlyph,
   WeakMap<IconSet<AxisTypes>, Map<string, GlyphDrawing>>
->();
+>;
+
+/**
+ * The value under `key` in this JavaScript realm, created on first use.
+ * Core has the same helper, but no package entry exposes it to Lab.
+ */
+function realmValue<T>(
+  key: symbol,
+  create: () => T,
+  accepts: (value: unknown) => value is T,
+): T {
+  const realm = globalThis as typeof globalThis & {[key: symbol]: unknown};
+  if (Object.hasOwn(realm, key)) {
+    const existing = realm[key];
+    return accepts(existing) ? existing : create();
+  }
+  const value = create();
+  realm[key] = value;
+  return value;
+}
+
+/**
+ * Every copy of IconNext in the page shares one cache. A glyph that one copy
+ * draws is not drawn again by another copy.
+ */
+const cache = realmValue(
+  Symbol.for('@astryxdesign/lab/icon-next/glyph-drawings/v1'),
+  (): DrawingCache => new WeakMap(),
+  (value): value is DrawingCache => value instanceof WeakMap,
+);
 
 /** The drawing for a glyph and request, built once and then reused. */
 export function glyphDrawing(
