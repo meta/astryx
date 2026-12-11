@@ -1099,6 +1099,14 @@ export function apiDeltaInput({base, reportOutcome, text}) {
   return {apiChanges};
 }
 
+/** The failure line for an unavailable API delta, with how to recover. */
+export function unavailableMessage(reason) {
+  return (
+    `✗ API delta unavailable; cannot judge breaking changes: ${reason}. ` +
+    "Re-run CI; if the merge base's surface still can't be built, ask CI & Release."
+  );
+}
+
 const CODEMOD_PATH = /^packages\/cli\/assets\/codemods\/transforms\//;
 
 /**
@@ -1232,9 +1240,7 @@ function main(argv) {
           : null,
     });
     if (input.unavailable) {
-      console.error(
-        `✗ API delta unavailable; cannot judge breaking changes: ${input.unavailable}.`,
-      );
+      console.error(unavailableMessage(input.unavailable));
       return 1;
     }
     const {apiChanges} = input;

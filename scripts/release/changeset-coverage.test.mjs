@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
 import {
   apiDeltaInput,
+  unavailableMessage,
   checkApiDelta,
   classifyPath,
   cliJsonIds,
@@ -1357,6 +1358,13 @@ describe('rule 4 — the API delta fails closed when it is unavailable', () => {
         text: '{"version": 2,',
       }),
     ).toBe('api-changes.json is not valid JSON');
+  });
+
+  it('says how to recover when the delta is unavailable', () => {
+    expect(unavailableMessage('api-changes.json is missing')).toBe(
+      '✗ API delta unavailable; cannot judge breaking changes: api-changes.json is missing. ' +
+        "Re-run CI; if the merge base's surface still can't be built, ask CI & Release.",
+    );
   });
 
   it('fails a pull request with no merge base', () => {
