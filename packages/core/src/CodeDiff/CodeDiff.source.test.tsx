@@ -1,36 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {render} from '@testing-library/react';
-import {describe, expect, it, vi} from 'vitest';
+import {render, screen} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import {describe, expect, it} from 'vitest';
 
 import {CodeDiff, type CodeDiffSource} from './CodeDiff';
-import type * as DiffTextsModule from './diffTexts';
-import type * as ReadUnifiedDiffModule from './readUnifiedDiff';
 import {splitUnifiedDiff} from './splitUnifiedDiff';
-
-const reads = vi.hoisted(() => ({texts: 0, patches: 0}));
-
-vi.mock('./diffTexts', async importOriginal => {
-  const actual = await importOriginal<typeof DiffTextsModule>();
-  return {
-    ...actual,
-    diffTexts: (...args: Parameters<typeof actual.diffTexts>) => {
-      reads.texts++;
-      return actual.diffTexts(...args);
-    },
-  };
-});
-
-vi.mock('./readUnifiedDiff', async importOriginal => {
-  const actual = await importOriginal<typeof ReadUnifiedDiffModule>();
-  return {
-    ...actual,
-    readUnifiedDiff: (...args: Parameters<typeof actual.readUnifiedDiff>) => {
-      reads.patches++;
-      return actual.readUnifiedDiff(...args);
-    },
-  };
-});
 
 const GIT_DIFF = `diff --git a/src/math.ts b/src/math.ts
 index 3b18e51..a9c2f7d 100644
@@ -70,35 +45,49 @@ index e69de29..0000000
 `;
 
 describe('CodeDiff source', () => {
-  it('diffs two texts again only when a field value changes', () => {
-    reads.texts = 0;
-    const {rerender} = render(
-      <CodeDiff source={{before: 'a\n', after: 'b\n', path: 'a.ts'}} />,
-    );
-    expect(reads.texts).toBe(1);
-    // A new object with the same values.
-    rerender(<CodeDiff source={{before: 'a\n', after: 'b\n', path: 'a.ts'}} />);
-    expect(reads.texts).toBe(1);
-    rerender(<CodeDiff source={{before: 'a\n', after: 'c\n', path: 'a.ts'}} />);
-    expect(reads.texts).toBe(2);
-    rerender(
-      <CodeDiff
-        source={{before: 'a\n', after: 'c\n', path: 'a.ts', contextLines: 1}}
-      />,
-    );
-    expect(reads.texts).toBe(3);
-  });
+  // A file with more than 2,000 changed lines starts folded behind
+  // "Show full diff", from two texts or from a patch.
+  const LINES = Array.from({length: 2001}, (_, i) => `line ${i}`);
+  const TEXTS = {
+    before: null,
+    after: `${LINES.join('\n')}\n`,
+    path: 'generated.txt',
+  };
+  const PATCH = [
+    '--- /dev/null',
+    '+++ b/generated.txt',
+    '@@ -0,0 +1,2001 @@',
+    ...Array.from({length: 2001}, (_, i) => `+line ${i}`),
+    '',
+  ].join('\n');
+  const showFullDiff = () =>
+    screen.queryByRole('button', {name: 'Show full diff'});
 
-  it('reads a patch again only when a field value changes', () => {
-    const [file] = splitUnifiedDiff(GIT_DIFF);
-    reads.patches = 0;
-    const {rerender} = render(<CodeDiff source={{...file}} />);
-    expect(reads.patches).toBe(1);
-    rerender(<CodeDiff source={{...file}} />);
-    expect(reads.patches).toBe(1);
-    rerender(<CodeDiff source={{...file, path: 'src/sum.ts'}} />);
-    expect(reads.patches).toBe(2);
-  });
+  it('keeps an opened fold open when a new two-texts source has the same values', async () => {
+    const user = userEvent.setup();
+    const {rerender} = render(<CodeDiff source={{...TEXTS}} />);
+    await user.click(showFullDiff() as HTMLElement);
+    expect(showFullDiff()).toBeNull();
+    // A new object with the same values is the same input.
+    rerender(<CodeDiff source={{...TEXTS}} />);
+    expect(showFullDiff()).toBeNull();
+    // A changed value is a new input, which folds again.
+    rerender(
+      <CodeDiff source={{...TEXTS, after: `${TEXTS.after}line 2001\n`}} />,
+    );
+    expect(showFullDiff()).not.toBeNull();
+  }, 30_000);
+
+  it('keeps an opened fold open when a new patch source has the same values', async () => {
+    const user = userEvent.setup();
+    const {rerender} = render(<CodeDiff source={{patch: PATCH}} />);
+    await user.click(showFullDiff() as HTMLElement);
+    expect(showFullDiff()).toBeNull();
+    rerender(<CodeDiff source={{patch: PATCH}} />);
+    expect(showFullDiff()).toBeNull();
+    rerender(<CodeDiff source={{patch: `${PATCH}+line 2001\n`}} />);
+    expect(showFullDiff()).not.toBeNull();
+  }, 30_000);
 
   it('takes each splitUnifiedDiff entry as it stands, shown as its patch alone', () => {
     const files = splitUnifiedDiff(GIT_DIFF);

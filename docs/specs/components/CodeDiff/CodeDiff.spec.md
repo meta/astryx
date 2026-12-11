@@ -16,6 +16,7 @@ verified_by:
     packages/core/src/CodeDiff/CodeDiff.test.tsx,
     packages/core/src/CodeDiff/CodeDiff.syntaxTheme.test.tsx,
     packages/core/src/CodeDiff/CodeDiff.replacedBlock.test.tsx,
+    packages/core/src/CodeDiff/CodeDiff.source.test.tsx,
     packages/core/src/CodeDiff/diffTexts.test.ts,
     packages/core/src/CodeDiff/readUnifiedDiff.test.ts,
     packages/core/src/CodeDiff/splitUnifiedDiff.test.ts,

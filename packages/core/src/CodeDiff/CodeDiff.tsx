@@ -1393,9 +1393,8 @@ export function CodeDiff({
     ensureHighlightStyles();
   }, []);
 
-  // Keyed on the source's field values, not the object: a caller that
-  // builds a new source object on every render with the same values does
-  // not diff again.
+  // Memoize on the source's field values, not the object. A new object
+  // with the same values does not diff again.
   const {
     before,
     after,

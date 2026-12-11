@@ -1143,8 +1143,13 @@ describe('CodeDiff', () => {
       void (<CodeDiff source={{path: 'a.ts'}} />);
       // @ts-expect-error: contextLines belongs to two texts.
       void (<CodeDiff source={{patch: '@@ -1 +1 @@', contextLines: 1}} />);
-      // @ts-expect-error: the input goes in source, not on CodeDiff.
-      void (<CodeDiff before="a" after="b" />);
+      void (
+        <CodeDiff
+          source={{before: 'a', after: 'b'}}
+          // @ts-expect-error: the input goes in source, not on CodeDiff.
+          before="a"
+        />
+      );
       expect(true).toBe(true);
     });
   });
