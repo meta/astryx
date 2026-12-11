@@ -3,6 +3,7 @@
 import {useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
 import {NumberInput} from '@astryxdesign/core/NumberInput';
+import {InputGroup} from '@astryxdesign/core/InputGroup';
 import {InternationalizationProvider} from '@astryxdesign/core/i18n';
 import {HashtagIcon, CurrencyDollarIcon} from '@heroicons/react/24/outline';
 
@@ -729,6 +730,50 @@ export const StatusVariantComparison: Story = {
           statusVariant="detached"
         />
       </div>
+    );
+  },
+};
+
+/**
+ * A native form. A rejected entry stops the submission, and the first
+ * rejected field takes focus; whole numbers submit. Save sits beside the
+ * fields, so a message that appears under a field does not move it.
+ */
+export const InAForm: Story = {
+  render: function InAFormStory() {
+    const [seats, setSeats] = useState<number | null>(null);
+    const [tables, setTables] = useState<number | null>(null);
+    const [submissions, setSubmissions] = useState(0);
+    return (
+      <form
+        style={{display: 'flex', gap: 16, alignItems: 'flex-start'}}
+        onSubmit={event => {
+          event.preventDefault();
+          setSubmissions(count => count + 1);
+        }}>
+        <div style={{display: 'grid', gap: 16, width: 200}}>
+          <NumberInput
+            label="Seats"
+            htmlName="seats"
+            isIntegerOnly
+            value={seats}
+            onChange={setSeats}
+          />
+          <InputGroup label="Tables">
+            <NumberInput
+              label="Table count"
+              htmlName="tables"
+              isIntegerOnly
+              value={tables}
+              onChange={setTables}
+            />
+          </InputGroup>
+        </div>
+        <div style={{display: 'grid', gap: 8}}>
+          <button type="submit">Save</button>
+          <output>Submissions: {submissions}</output>
+        </div>
+      </form>
     );
   },
 };

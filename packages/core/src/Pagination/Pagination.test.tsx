@@ -916,6 +916,37 @@ describe('Pagination', () => {
       expect(box).not.toHaveAttribute('aria-invalid');
     });
 
+    it('inside a form, a rejected page entry stops the submission, and the page box takes focus', async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn((event: {preventDefault(): void}) =>
+        event.preventDefault(),
+      );
+      render(
+        <form onSubmit={onSubmit}>
+          <Pagination
+            page={3}
+            onChange={() => {}}
+            totalItems={100}
+            pageSize={10}
+            variant="input"
+          />
+          <button type="submit">Save</button>
+        </form>,
+      );
+      const box = screen.getByRole('spinbutton', {name: 'Go to page'});
+      await user.clear(box);
+      await user.type(box, '2.5');
+      await user.click(screen.getByRole('button', {name: 'Save'}));
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(box).toHaveFocus();
+      expect(box).toHaveAttribute('aria-invalid', 'true');
+
+      await user.clear(box);
+      await user.type(box, '4');
+      await user.click(screen.getByRole('button', {name: 'Save'}));
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
+
     it('commits a typed page on Enter and clamps an over-range entry', async () => {
       const user = userEvent.setup();
       const onChange = vi.fn();

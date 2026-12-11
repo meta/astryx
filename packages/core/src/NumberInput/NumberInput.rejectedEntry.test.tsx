@@ -12,14 +12,16 @@
  */
 
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {useState, type ReactElement} from 'react';
+import {useState, type FormEvent, type ReactElement} from 'react';
 import {
+  act,
   fireEvent,
   render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
+import {describeRejectedEntrySubmission} from '../Field/rejectedEntrySubmission.render-testing';
 import {FormLayout} from '../FormLayout/FormLayout';
 import {InputGroup} from '../InputGroup';
 import {InputGroupText} from '../InputGroup/InputGroupText';
@@ -981,4 +983,76 @@ describe('NumberInput entryErrorBehavior', () => {
     expect(getInput()).not.toHaveAttribute('entryerrorbehavior');
     expect(getInput()).not.toHaveAttribute('entryErrorBehavior');
   });
+});
+
+it("keeps a caller's callback ref attached while the person types and a rejection shows and clears", () => {
+  const ref = vi.fn();
+  const {unmount} = render(
+    <NumberInput
+      label="Seats"
+      value={2}
+      onChange={() => {}}
+      isIntegerOnly
+      ref={ref}
+    />,
+  );
+  const input = screen.getByRole<HTMLInputElement>('spinbutton');
+  fireEvent.change(input, {target: {value: '1.5'}});
+  fireEvent.keyDown(input, {key: 'Enter'});
+  expect(input.validationMessage).toBe(MESSAGE);
+  fireEvent.blur(input);
+  fireEvent.change(input, {target: {value: '7'}});
+  expect(input.validity.valid).toBe(true);
+  expect(ref.mock.calls).toEqual([[input]]);
+  unmount();
+  expect(ref.mock.calls).toEqual([[input], [null]]);
+});
+
+it('does not stop a submission for a draft that a read-only field cannot commit, or when isWheelEnabled changes', () => {
+  const onSubmit = vi.fn((event: FormEvent) => event.preventDefault());
+  const tree = (props: Partial<NumberInputProps>) => (
+    <form onSubmit={onSubmit}>
+      <NumberInput
+        label="Seats"
+        value={2}
+        onChange={() => {}}
+        isIntegerOnly
+        {...props}
+      />
+    </form>
+  );
+  const {container, rerender} = render(tree({}));
+  const form = container.querySelector('form') as HTMLFormElement;
+  const input = screen.getByRole<HTMLInputElement>('spinbutton');
+  const lateListener = vi.fn();
+  form.addEventListener('submit', lateListener, true);
+  fireEvent.change(input, {target: {value: '1.5'}});
+  // A change of `isWheelEnabled` attaches the input's ref again.
+  rerender(tree({isWheelEnabled: false}));
+  act(() => form.requestSubmit());
+  expect(onSubmit).not.toHaveBeenCalled();
+  expect(lateListener).not.toHaveBeenCalled();
+  expect(input.validationMessage).toBe(MESSAGE);
+
+  fireEvent.change(input, {target: {value: '1.6'}});
+  rerender(tree({isWheelEnabled: false, isReadOnly: true}));
+  expect(input.willValidate).toBe(false);
+  act(() => form.requestSubmit());
+  expect(onSubmit).toHaveBeenCalledTimes(1);
+});
+
+describeRejectedEntrySubmission({
+  renderMember: props => (
+    <NumberInput
+      label="Seats"
+      value={2}
+      onChange={() => {}}
+      isIntegerOnly
+      {...props}
+    />
+  ),
+  role: 'spinbutton',
+  rejectedText: '1.5',
+  validText: '7',
+  message: MESSAGE,
 });

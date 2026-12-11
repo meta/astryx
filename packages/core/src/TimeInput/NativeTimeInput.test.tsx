@@ -9,6 +9,7 @@
 
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {act, fireEvent, render, screen} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import {TimeInput} from './TimeInput';
 import {InternationalizationProvider} from '../i18n';
 import {InputGroup, InputGroupText} from '../InputGroup';
@@ -499,6 +500,95 @@ describe('TimeInput native rejected entries', () => {
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(statusText(container)).toBeNull();
     expect(fieldAlert(container)).toHaveTextContent('Invalid time');
+  });
+
+  describe('in a native form', () => {
+    function renderInForm(props: Parameters<typeof nativeField>[0] = {}) {
+      const onSubmit = vi.fn((event: React.FormEvent) =>
+        event.preventDefault(),
+      );
+      const tree = (fieldProps: typeof props) => (
+        <form onSubmit={onSubmit}>
+          {nativeField(fieldProps)}
+          <button type="submit">Save</button>
+        </form>
+      );
+      const view = render(tree(props));
+      const rerender = (next: typeof props) => view.rerender(tree(next));
+      return {...view, rerender, onSubmit, input: getNativeTimeInput()};
+    }
+
+    it('fails validation with its message while the control holds a refused time, and Enter there stops the submission and repeats the message', async () => {
+      const {container, onSubmit, input} = renderInForm();
+      const user = userEvent.setup();
+      await user.click(input);
+      fireEvent.change(input, {target: {value: '18:00'}});
+      expect(input.validity.customError).toBe(true);
+      expect(input.validationMessage).toBe('Invalid time');
+
+      const events: Event[] = [];
+      input.addEventListener('invalid', event => events.push(event));
+      await user.keyboard('{Enter}');
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(events.map(event => event.defaultPrevented)).toEqual([true]);
+      expect(input).toHaveFocus();
+      expect(fieldAlert(container)?.textContent).toBe('Invalid time\u00A0');
+    });
+
+    it('does not stop a submission once blur restores the committed time, though the message stays', async () => {
+      const {container, rerender, onSubmit, input} = renderInForm();
+      const user = userEvent.setup();
+      await user.click(input);
+      fireEvent.change(input, {target: {value: '18:00'}});
+      await user.click(screen.getByRole('button', {name: 'Save'}));
+      expect(input.value).toBe('09:00');
+      expect(input.validity.valid).toBe(true);
+      expect(statusText(container)).toBe('Invalid time');
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+      // A later render keeps the restored control valid.
+      rerender({status: {type: 'error', message: 'Outside office hours'}});
+      expect(input.validity.valid).toBe(true);
+    });
+
+    it("leaves a refused time that waits for a commit to the browser's own range check, and marks it at Enter", () => {
+      const {input} = renderInForm({entryErrorBehavior: 'blur-or-enter'});
+      fireEvent.focus(input);
+      fireEvent.change(input, {target: {value: '18:00'}});
+      expect(input.validity.customError).toBe(false);
+      expect(input.validity.rangeOverflow).toBe(true);
+      let atKeyDown = '';
+      act(() => {
+        fireEvent.keyDown(input, {key: 'Enter'});
+        atKeyDown = input.validationMessage;
+      });
+      expect(atKeyDown).toBe('Invalid time');
+      expect(input.validity.customError).toBe(true);
+    });
+
+    it('carries no custom error once a new value ends the rejection, also after Enter in the control', () => {
+      const {rerender, input} = renderInForm();
+      fireEvent.focus(input);
+      fireEvent.change(input, {target: {value: '18:00'}});
+      expect(input.validity.customError).toBe(true);
+      rerender({value: '10:00' as ISOTimeString});
+      expect(input).not.toHaveAttribute('aria-invalid');
+      expect(input.validity.customError).toBe(false);
+      fireEvent.keyDown(input, {key: 'Enter'});
+      expect(input.validity.customError).toBe(false);
+    });
+
+    it('carries no custom error while busy or disabled', () => {
+      const {rerender, input} = renderInForm();
+      fireEvent.focus(input);
+      fireEvent.change(input, {target: {value: '18:00'}});
+      expect(input.validity.customError).toBe(true);
+      rerender({isLoading: true});
+      expect(input.validity.customError).toBe(false);
+      rerender({});
+      expect(input.validity.customError).toBe(true);
+      rerender({isDisabled: true});
+      expect(input.validity.customError).toBe(false);
+    });
   });
 
   it('never reports a native rejection through onEntryErrorChange, and keeps the prop and the name on the native input', () => {

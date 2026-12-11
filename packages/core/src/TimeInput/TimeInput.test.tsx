@@ -16,6 +16,7 @@ import React, {useState} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars} from '../theme/tokens.stylex';
 import {TimeInput, type TimeInputEntryError} from './TimeInput';
+import {describeRejectedEntrySubmission} from '../Field/rejectedEntrySubmission.render-testing';
 import {InputGroup, InputGroupText} from '../InputGroup';
 import {InternationalizationProvider} from '../i18n';
 import type {ISOTimeString} from '../utils';
@@ -1170,10 +1171,11 @@ describe('TimeInput rejected entries', () => {
 
   describe('in a form', () => {
     const named = {name: 'start'} as object;
-    function renderInForm(props: Props) {
+    function renderInForm(props: Props, formProps: object = {}) {
       const posted: FormDataEntryValue[] = [];
       const view = render(
         <form
+          {...formProps}
           onSubmit={event => {
             event.preventDefault();
             posted.push(new FormData(event.currentTarget).get('start') ?? '');
@@ -1186,10 +1188,10 @@ describe('TimeInput rejected entries', () => {
       return {...view, posted, formValue};
     }
 
-    it('Enter commits and submits with a valid draft, no draft, or a rejected draft, which posts its typed text', async () => {
+    it('Enter commits, and a noValidate form posts a valid draft, no draft, or the typed text of a rejected draft', async () => {
       const user = userEvent.setup();
       const onChange = vi.fn();
-      const {container, posted} = renderInForm({onChange});
+      const {container, posted} = renderInForm({onChange}, {noValidate: true});
       const input = screen.getByRole('textbox');
       await user.type(input, '2:30 PM{Enter}');
       expect(onChange).toHaveBeenLastCalledWith('14:30');
@@ -1516,5 +1518,62 @@ describe('TimeInput rejected entries', () => {
       rerender(native('complete'));
       expect(input).toHaveAttribute('aria-invalid', 'true');
     });
+  });
+});
+
+describeRejectedEntrySubmission({
+  renderMember: props => (
+    <TimeInput label="Time" onChange={() => {}} {...props} />
+  ),
+  role: 'textbox',
+  rejectedText: '25:99',
+  validText: '2:30 PM',
+  message: 'Invalid time',
+  busyProps: {isLoading: true},
+});
+
+describe('TimeInput rejected entry validity', () => {
+  it("keeps a caller's callback ref attached while a rejection shows and clears", () => {
+    const ref = vi.fn();
+    const {unmount} = render(
+      <TimeInput label="Time" onChange={() => {}} ref={ref} />,
+    );
+    const input = screen.getByRole<HTMLInputElement>('textbox');
+    fireEvent.change(input, {target: {value: '25:99'}});
+    fireEvent.keyDown(input, {key: 'Enter'});
+    expect(input.validationMessage).toBe('Invalid time');
+    fireEvent.change(input, {target: {value: '2:30 PM'}});
+    expect(input.validity.valid).toBe(true);
+    expect(ref.mock.calls).toEqual([[input]]);
+    unmount();
+    expect(ref.mock.calls).toEqual([[input], [null]]);
+  });
+
+  const ranged = (entryErrorBehavior: 'complete' | 'blur-or-enter') => (
+    <TimeInput
+      label="Time"
+      onChange={() => {}}
+      min={'09:00' as ISOTimeString}
+      max={'17:00' as ISOTimeString}
+      entryErrorBehavior={entryErrorBehavior}
+    />
+  );
+
+  it('fails validation at once for a complete time outside the range, and only at a commit under blur-or-enter', () => {
+    const {rerender} = render(ranged('complete'));
+    const input = screen.getByRole<HTMLInputElement>('textbox');
+    fireEvent.change(input, {target: {value: '6:00'}});
+    expect(input.validity.valid).toBe(true);
+    fireEvent.change(input, {target: {value: '6:00 PM'}});
+    expect(input.validationMessage).toBe('Invalid time');
+
+    rerender(ranged('blur-or-enter'));
+    fireEvent.change(input, {target: {value: '7:00 PM'}});
+    expect(input.validationMessage).toBe('Invalid time');
+    fireEvent.change(input, {target: {value: ''}});
+    fireEvent.change(input, {target: {value: '7:00 PM'}});
+    expect(input.validity.valid).toBe(true);
+    fireEvent.keyDown(input, {key: 'Enter'});
+    expect(input.validationMessage).toBe('Invalid time');
   });
 });

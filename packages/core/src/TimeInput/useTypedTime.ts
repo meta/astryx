@@ -320,8 +320,12 @@ export function useTypedTime({
     pendingInput,
     /** A rejection is revealed: it sets `aria-invalid`. */
     isRejected,
+    /** A commit of the typed text keeps it as a rejected draft. */
+    isDraftRejected: draft.rejection != null,
     /** A native control's rejection shows: a locked field hides it. */
     isSurfaceRejectionShown,
+    /** A native control's rejection stands, shown or waiting for a commit. */
+    hasSurfaceRejection: surfaceRejection !== 'none',
     setSurfaceRejected,
     /** Shows a native control's rejection that waits, at Enter or blur. */
     commitSurface,
