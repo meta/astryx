@@ -2,12 +2,12 @@
 
 /**
  * @file ChartTooltip.tsx
- * @output Chart tooltip. On a chart whose primary series are all dot or
- *         dotGL marks, a hovering mouse or pen gets the nearest eligible
- *         dot's tooltip, within the dot's radius plus 8 px. A chart with any
- *         other primary series, touch and a pen in contact show all series
- *         values at the hovered x-position. Composable: drop into
- *         `<Chart tooltip>` or render directly inside a chart.
+ * @output Chart tooltip. On a chart whose primary series are all dot marks
+ *         (dot, dotGL, dotGLInteractive), a hovering mouse or pen gets the
+ *         nearest eligible dot's tooltip, within the dot's radius plus 8 px.
+ *         A chart with any other primary series, touch and a pen in contact
+ *         show all series values at the hovered x-position. Composable: drop
+ *         into `<Chart tooltip>` or render directly inside a chart.
  * @position Reads from ChartContext — must render inside an <Chart>.
  *
  * @example
@@ -101,9 +101,9 @@ export interface ChartTooltipProps {
    * - **vertical crosshair line** for line / area / dot charts
    *
    * Applies to the grouped (x-group) tooltip only. On a chart whose primary
-   * series are all dot or dotGL marks, a hovering mouse or pen gets the
-   * nearest eligible dot's tooltip, within its radius plus 8 px (point mode),
-   * and this prop draws nothing.
+   * series are all dot marks (dot, dotGL, dotGLInteractive), a hovering mouse
+   * or pen gets the nearest eligible dot's tooltip, within its radius plus
+   * 8 px (point mode), and this prop draws nothing.
    *
    * Default: `true`.
    */
