@@ -35,7 +35,7 @@ export function useBrowsedMonth(
   );
   // A hydrated sheet learns its opening month after the first render. It
   // stores that month as soon as it is known, as a browser-rendered sheet does
-  // in its first render, so a range that narrows and then widens keeps the
+  // in its first render. Then a range that narrows and widens again keeps the
   // month it moved to.
   const knownMonthIndex = chosenMonthIndex ?? anchoredMonthIndex;
   const clampedChosenMonthIndex =
