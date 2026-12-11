@@ -25,25 +25,22 @@ export const docs = {
       content: [
         {
           type: 'table',
-          headers: ['Element', 'Tokens', 'Treatment', 'Spacing'],
+          headers: ['Part', 'Appearance', 'Spacing'],
           rows: [
             [
               'Axis line and zero line',
-              '`--color-border-emphasized`',
-              'Draw the line on the bottom axis; side axes show none unless they show ticks. When the domain spans zero, draw it at zero instead of at the bottom edge. Keep it stronger than the grid.',
-              'Position follows the chart domain.',
+              'Use `--color-border-emphasized` so the axis stands out from the grid. Draw it at the bottom, or at zero when the scale crosses zero. Draw side axes only if they show ticks.',
+              'Follow the chart scale.',
             ],
             [
               'Tick labels and axis titles',
-              '`--color-text-secondary`',
-              'See {@link generic:chart-typography-tokens} for text style.',
-              '`--spacing-2` between a label and its axis',
+              'Use `--color-text-secondary`. See {@link generic:chart-typography-tokens}.',
+              '`--spacing-2` between the label and axis.',
             ],
             [
-              'Other grid lines',
-              '`--color-border`',
-              'Use quieter guides so the axis stays distinct.',
-              'Position follows the data scale.',
+              'Gridlines',
+              'Use `--color-border` so the grid stays quieter than the axis.',
+              'Follow the data scale.',
             ],
           ],
         },

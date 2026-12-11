@@ -49,7 +49,7 @@ export const docs = {
             [
               'Title and description',
               'See {@link generic:chart-typography-tokens} for text styles.',
-              'Leave 4 px between them and `--spacing-4` before the plot.',
+              'Use `--spacing-1` between the title and description and `--spacing-4` before the plot.',
             ],
           ],
         },

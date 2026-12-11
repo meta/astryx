@@ -90,6 +90,16 @@ export function TableBlock({
   });
 
   const isAppearanceTable = showColorSwatches && headers.includes('Appearance');
+  const isChartTypographyTable =
+    headers.length === 3 &&
+    headers[0] === 'Chart text' &&
+    headers[1] === 'Typography' &&
+    headers[2] === 'Color';
+  const wideColumn = isAppearanceTable
+    ? 'Appearance'
+    : isChartTypographyTable
+      ? 'Typography'
+      : undefined;
   const columns: TableColumn<Record<string, unknown>>[] = headers.map(h => ({
     key: h,
     header: h,
@@ -97,18 +107,20 @@ export function TableBlock({
     // one, text-heavy columns squish to near-zero and character-wrap on narrow
     // viewports; with a floor, the table's horizontal scroll wrapper takes over
     // on mobile instead. The `Name` column is a fixed reference column.
-    width:
-      h === 'Name'
-        ? pixel(220)
-        : proportional(isAppearanceTable && h === 'Appearance' ? 2 : 1),
+    width: h === 'Name' ? pixel(220) : proportional(h === wideColumn ? 2 : 1),
     renderCell: item => {
       const value = (item[h] as string) ?? '';
       const content =
         isAppearanceTable && h === 'Appearance'
-          ? value.replace(
-              /`[^`]+ docs visualization\/references\/chart-typography-tokens`/g,
-              '[Typography](#typography)',
-            )
+          ? value
+              .replace(
+                /`[^`]+ docs visualization\/references\/chart-typography-tokens`/g,
+                '[Typography](#typography)',
+              )
+              .replace(
+                /`[^`]+ docs visualization\/references\/chart-reference-colors`/g,
+                '[Reference colors](#reference)',
+              )
           : value;
       return renderCellContent(content, h);
     },

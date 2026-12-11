@@ -2,6 +2,8 @@
 
 'use client';
 
+import {Banner} from '@astryxdesign/core/Banner';
+import {Button} from '@astryxdesign/core/Button';
 import {VStack} from '@astryxdesign/core/Layout';
 import {AnchorHeading} from './AnchorHeading';
 import {AnchorRedirect} from './AnchorRedirect';
@@ -88,6 +90,21 @@ export function ReferenceDocView({
         const override = sectionOverrides?.[section.title];
         return (
           <VStack gap={4} key={section.title}>
+            {showColorSwatches && id === 'chart-surface' ? (
+              <Banner
+                status="warning"
+                title="For review: Chart surface and the sections below"
+                description="Should any of the guidance below live in Chart types & anatomy instead?"
+                endContent={
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    label="Chart types & anatomy"
+                    href="/docs/visualization-chart-types-and-anatomy"
+                  />
+                }
+              />
+            ) : null}
             {override ? (
               override(section, id)
             ) : isBestPracticesSection(section) ? (
