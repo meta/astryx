@@ -1,6 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import fs from 'node:fs';
+import {createRequire} from 'node:module';
+import os from 'node:os';
 import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import {
@@ -30,7 +32,7 @@ describe('swift-ios localized strings', () => {
     );
   });
 
-  it('carries the field messages TextInput speaks, falling back to English where a catalog lacks one', () => {
+  it('carries the field messages TextInput speaks', () => {
     const files = renderSwiftIOSStrings();
     const english = files['en.lproj/Localizable.strings'] ?? '';
     for (const line of [
@@ -42,10 +44,39 @@ describe('swift-ios localized strings', () => {
     ]) {
       expect(english).toContain(line);
     }
-    // af-ZA has no clear tip yet; the app reads the English value in code.
-    expect(files['af.lproj/Localizable.strings']).not.toContain(
-      '@astryx.inputClearButton.tooltip',
+  });
+
+  it('leaves a message out of a locale whose catalog lacks it', () => {
+    const coreLocales = path.dirname(
+      createRequire(import.meta.url).resolve(
+        '@astryxdesign/core/locales/en.json',
+      ),
     );
+    const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'swift-ios-'));
+    try {
+      fs.copyFileSync(
+        path.join(coreLocales, 'en.json'),
+        path.join(fixture, 'en.json'),
+      );
+      const german = JSON.parse(
+        fs.readFileSync(path.join(coreLocales, 'de-DE.json'), 'utf8'),
+      );
+      delete german['@astryx.inputClearButton.tooltip'];
+      fs.writeFileSync(
+        path.join(fixture, 'de-DE.json'),
+        JSON.stringify(german),
+      );
+      const files = renderSwiftIOSStrings(fixture);
+      // The app reads the English value in code for a missing message.
+      expect(files['de.lproj/Localizable.strings']).not.toContain(
+        '@astryx.inputClearButton.tooltip',
+      );
+      expect(files['en.lproj/Localizable.strings']).toContain(
+        '@astryx.inputClearButton.tooltip',
+      );
+    } finally {
+      fs.rmSync(fixture, {recursive: true, force: true});
+    }
   });
 
   it("keeps the committed files in sync with core's catalogs", () => {

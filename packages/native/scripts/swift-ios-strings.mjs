@@ -65,10 +65,10 @@ function quote(text) {
 
 /**
  * The generated `.strings` files, keyed by their path under
- * `core/Resources/`. Core's pseudo-locale is left out.
+ * `core/Resources/`. Core's pseudo-locale is left out. `dir` defaults to
+ * core's published catalogs.
  */
-export function renderSwiftIOSStrings() {
-  const dir = localesDir();
+export function renderSwiftIOSStrings(dir = localesDir()) {
   const locales = fs
     .readdirSync(dir)
     .filter(file => file.endsWith('.json') && file !== 'pseudo.json')
