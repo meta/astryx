@@ -98,10 +98,13 @@ import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {devPropError, warnOnce} from '../utils/devWarning';
 import {useSize} from '../SizeContext/SizeContext';
 import {
+  useCallerControlPartsWarning,
   useFieldInputStyling,
   type FieldInputBaseProps,
+  type FieldPartStyleProps,
 } from '../Field/fieldParts';
 import {composeEventHandlers} from '../utils/composeEventHandlers';
+import {mergeRefs} from '../utils/mergeRefs';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useInteractionModalityTracking} from '../utils/interactionModality';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
@@ -643,6 +646,80 @@ export type SelectorPresentation = AdaptivePresentation;
 
 export type SelectorStatusType = 'warning' | 'error' | 'success';
 
+/**
+ * Props the `renderTrigger` render prop hands to the control the caller
+ * renders.
+ * Spread them onto that control: it becomes the popup's anchor, the element
+ * focus returns to, and the control that announces the popup's state, with
+ * the same role, state and name the built-in trigger has.
+ */
+export interface SelectorRenderTriggerProps extends Omit<
+  FieldInputBaseProps,
+  | keyof FieldPartStyleProps
+  | 'id'
+  | 'onClick'
+  | 'onKeyDown'
+  | 'onFocus'
+  | 'onPointerDownCapture'
+  | 'role'
+  | 'aria-label'
+  | 'aria-labelledby'
+  | 'aria-describedby'
+  | 'aria-haspopup'
+  | 'aria-expanded'
+  | 'aria-controls'
+  | 'aria-activedescendant'
+  | 'aria-readonly'
+  | 'aria-disabled'
+  | 'aria-required'
+  | 'aria-invalid'
+  | 'aria-busy'
+> {
+  /**
+   * Attaches the control as the popup's anchor and focus-return target, and
+   * forwards it to the selector's own `ref`.
+   */
+  ref: (element: HTMLElement | null) => void;
+  /** The id the field would have given its own trigger. */
+  id: string;
+  onClick: (event: React.MouseEvent<HTMLElement>) => void;
+  onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void;
+  onFocus: (event: React.FocusEvent<HTMLElement>) => void;
+  /**
+   * Start loading the bottom sheet's code before it opens, then run your own
+   * handler of the same name.
+   */
+  onPointerDownCapture?: (event: React.PointerEvent<HTMLElement>) => void;
+  /**
+   * `combobox`, as on the built-in trigger. With `hasSearch` and an editable
+   * selector it is absent: the search input in the popup is the combobox.
+   */
+  role?: 'combobox';
+  /** Your own `aria-label`, passed through as the built-in trigger gets it. */
+  'aria-label'?: string;
+  /** Ids that give the control the accessible name the built-in trigger has. */
+  'aria-labelledby'?: string;
+  /**
+   * The disabled reason, the read-only text, the required text and a caller
+   * `aria-describedby`. The field's `description` and status message do not
+   * render, so they are not referenced.
+   */
+  'aria-describedby'?: string;
+  /**
+   * The popup's kind. A read-only selector has no popup, so this is absent.
+   */
+  'aria-haspopup'?: 'listbox' | 'dialog';
+  'aria-expanded': boolean;
+  /** The listbox, or in the bottom sheet the sheet's dialog. */
+  'aria-controls'?: string;
+  'aria-activedescendant'?: string;
+  'aria-readonly'?: boolean;
+  'aria-disabled'?: 'true';
+  'aria-required'?: 'true';
+  'aria-invalid'?: 'true';
+  'aria-busy'?: boolean;
+}
+
 export interface SelectorStatus {
   /**
    * The type of status to display.
@@ -666,9 +743,10 @@ interface SelectorPropsBase<
    * Ref to the trigger button: the element that shows the value and carries
    * the accessible name. It also carries the combobox role, except with
    * `hasSearch` on a selector that is not read-only, where the search input
-   * in the open list is the combobox.
+   * in the open list is the combobox. With `renderTrigger`, the ref receives
+   * the control you render.
    */
-  ref?: React.Ref<HTMLButtonElement>;
+  ref?: React.Ref<HTMLElement>;
 
   /**
    * Click handler on the trigger button. It runs before the selector toggles
@@ -927,6 +1005,44 @@ interface SelectorPropsBase<
    * select serializes.
    */
   htmlName?: string;
+
+  /**
+   * Renders your own control as the selector's only opener, in place of the
+   * Field and the built-in trigger. Spread the given props onto one element:
+   * it gets the role, popup state and name the built-in trigger has in the
+   * same state, opens the list, anchors it, and gets focus back when the list closes on a pick, Escape or a press outside it,
+   * while it is in the document. Tab and Shift+Tab close the list and move
+   * focus on. Its accessible name is the one
+   * the built-in trigger has with the same props, for example the label with
+   * its Required or Optional marker. `description`, the status message, the clear action, the spinner and the
+   * chevron do not render, and `container*` and `control*` have no effect.
+   * `htmlName` still submits the selected value.
+   *
+   * Hover and pressed paint stay yours. The open state reaches your control
+   * as `aria-expanded` on the given props, so style it from the rendered
+   * attribute. A pressed look keyed to `:active` is not a substitute:
+   * `:active` does not behave the same under a coarse pointer.
+   *
+   * @example
+   * ```
+   * <Selector
+   *   label="Status"
+   *   options={statusOptions}
+   *   value={status}
+   *   onChange={setStatus}
+   *   renderTrigger={props => (
+   *     <FilterPill {...props}>Status: {status}</FilterPill>
+   *   )}
+   * />
+   * ```
+   *
+   * @example
+   * ```
+   * // Styling the open state from the rendered attribute:
+   * // .filter-pill[aria-expanded='true'] { background: var(--color-overlay-pressed); }
+   * ```
+   */
+  renderTrigger?: (props: SelectorRenderTriggerProps) => ReactNode;
 
   /**
    * Test ID for testing frameworks.
@@ -1236,6 +1352,7 @@ export function Selector<T extends SelectorOptionType>(
     'aria-labelledby': ariaLabelledByProp,
     hasClear: hasClearProp,
     id,
+    renderTrigger,
     ...restProps
   } = props as SelectorPropsClearable<T>;
   if (process.env.NODE_ENV !== 'production' && !Array.isArray(options)) {
@@ -1245,6 +1362,15 @@ export function Selector<T extends SelectorOptionType>(
       "must be an array of options, for example options={[{value: 'nyc', label: 'New York'}]}. Selector does not read <option> children.",
     );
   }
+  const hasCallerTrigger = renderTrigger != null;
+  useCallerControlPartsWarning('Selector', hasCallerTrigger, {
+    containerXstyle,
+    containerClassName,
+    containerStyle,
+    controlXstyle,
+    controlClassName,
+    controlStyle,
+  });
   const inputGroup = useInputGroup();
   const inputGroupState = use(InputGroupInternalContext);
   const isDisabled = isDisabledProp || inputGroupState.isDisabled;
@@ -1256,6 +1382,7 @@ export function Selector<T extends SelectorOptionType>(
   const {
     isRequired: isEffectivelyRequired,
     showsRequiredMarker: isLabelRequiredMarkerShown,
+    showsOptionalMarker: isLabelOptionalMarkerShown,
   } = useResolvedOptionality({isRequired, isOptional});
   const placeholder = placeholderFromProps ?? t('@astryx.selector.placeholder');
   const searchPlaceholder =
@@ -1290,6 +1417,7 @@ export function Selector<T extends SelectorOptionType>(
   const requiredDescriptionId = useId();
   const searchId = useId();
   const valueTextId = useId();
+  const sheetDialogId = useId();
   // Measure from the same outer control that usePopover anchors to; using the
   // shorter inner button makes every size's selected row land too low.
   const anchorRef = useRef<HTMLDivElement>(null);
@@ -1298,7 +1426,7 @@ export function Selector<T extends SelectorOptionType>(
   const triggerButtonRef = useMergedRefs<HTMLButtonElement>(
     triggerRef as React.Ref<HTMLButtonElement>,
     triggerModality.ref,
-    ref,
+    ref as React.Ref<HTMLButtonElement> | undefined,
   );
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -1337,11 +1465,16 @@ export function Selector<T extends SelectorOptionType>(
   const {ariaLabelledBy, ariaDescribedBy} = getInputARIA(
     inputLabelId,
     [
-      description ? descriptionId : null,
-      !inputGroup && effectiveStatusVariant !== 'tooltip' && status?.message
+      description && !hasCallerTrigger ? descriptionId : null,
+      !inputGroup &&
+      !hasCallerTrigger &&
+      effectiveStatusVariant !== 'tooltip' &&
+      status?.message
         ? statusMessageId
         : null,
-      effectiveStatusVariant === 'tooltip' && status?.message
+      effectiveStatusVariant === 'tooltip' &&
+      !hasCallerTrigger &&
+      status?.message
         ? statusTooltip.describedBy
         : null,
       showsDisabledMessage ? disabledMessageTooltip.describedBy : null,
@@ -1351,10 +1484,16 @@ export function Selector<T extends SelectorOptionType>(
   );
   // A caller aria-labelledby names the trigger together with the field's own
   // label (the Field label standalone, the group and input labels in a group).
+  // A caller-rendered control has no `<label for>`, so the label names it by
+  // reference unless a caller aria-label does.
+  const callerAriaLabel = (rest as {'aria-label'?: string})['aria-label'];
   const triggerLabelledBy =
     ariaLabelledByProp != null
       ? joinAriaIDs(ariaLabelledBy ?? fieldLabelId, ariaLabelledByProp)
-      : ariaLabelledBy;
+      : (ariaLabelledBy ??
+        (hasCallerTrigger && callerAriaLabel == null
+          ? fieldLabelId
+          : undefined));
 
   // Flatten options for keyboard navigation
   const selectableEntries = useMemo(
@@ -1442,6 +1581,9 @@ export function Selector<T extends SelectorOptionType>(
   const remeasureOverlayRef = useRef<(() => void) | null>(null);
   const surface = useSelectorPresentation({
     presentation,
+    // A caller's control gets focus back when the list closes, even when a
+    // press already moved focus to another field.
+    isFocusReturnAlways: hasCallerTrigger,
     onHide: handleLayerHide,
     onShow: handleLayerShow,
     triggerRef,
@@ -2163,7 +2305,6 @@ export function Selector<T extends SelectorOptionType>(
   // needs an id for this reference. A caller aria-label stays the name's first
   // part: the trigger refers to itself. A caller aria-labelledby outranks it,
   // as it does on the combobox shape.
-  const callerAriaLabel = (rest as {'aria-label'?: string})['aria-label'];
   const triggerNameLabelId =
     callerAriaLabel != null && ariaLabelledByProp == null
       ? triggerId
@@ -2252,6 +2393,7 @@ export function Selector<T extends SelectorOptionType>(
           onOpenChange={surface.onSheetOpenChange}
           finalFocusRef={triggerRef}
           initialFocusRef={hasSearch ? searchRef : listboxRef}
+          dialogId={hasCallerTrigger ? sheetDialogId : undefined}
           label={label}>
           {panelContent}
         </SelectorBottomSheet>
@@ -2314,25 +2456,125 @@ export function Selector<T extends SelectorOptionType>(
         surface.preloadSheet();
       }
     },
-    tabIndex: 0,
-    ...stylex.props(
-      styles.trigger,
-      isEffectivelyReadOnly && styles.triggerReadOnly,
-      inputGroup && styles.triggerButtonInGroup,
-    ),
   };
+  // The tooltip's listeners check isEnabled, so attaching them always is safe.
+  const attachAnchor = (el: HTMLElement | null) => {
+    anchorRef.current = el as HTMLDivElement | null;
+    popover.triggerRef(el);
+    disabledMessageTooltip.ref(el);
+  };
+  // A disabled selector submits no value.
+  const submittedValue = htmlName != null && !isDisabled && (
+    <input type="hidden" name={htmlName} value={value ?? ''} />
+  );
+  const disabledReasonTooltip =
+    showsDisabledMessage &&
+    disabledMessageTooltip.renderTooltip(disabledMessage);
+  const inputLabelPart = inputGroup && (
+    <VisuallyHidden id={inputLabelId}>{label}</VisuallyHidden>
+  );
+  const descriptionParts = (
+    <>
+      {isEffectivelyReadOnly && (
+        <VisuallyHidden id={readOnlyDescriptionId}>
+          {t('@astryx.input.readOnly')}
+        </VisuallyHidden>
+      )}
+      {hasRequiredDescription && (
+        <VisuallyHidden id={requiredDescriptionId}>
+          {t('@astryx.field.required')}
+        </VisuallyHidden>
+      )}
+    </>
+  );
+  const triggerStateProps = {
+    // The read-only trigger stays a combobox even when hasSearch is set:
+    // no search input is rendered in that state, and preserving the role
+    // keeps the control's programmatic identity stable. Editable search
+    // mode still moves combobox semantics to the popup input.
+    role:
+      isEffectivelyReadOnly || !hasSearch ? ('combobox' as const) : undefined,
+    'aria-haspopup': isEffectivelyReadOnly
+      ? undefined
+      : surface.activePresentation === 'bottom-sheet'
+        ? ('dialog' as const)
+        : ('listbox' as const),
+    'aria-expanded': isExpanded,
+    'aria-controls': isListboxReferable ? listboxId : undefined,
+    'aria-readonly': isEffectivelyReadOnly || undefined,
+    'aria-activedescendant':
+      !isEffectivelyReadOnly &&
+      !hasSearch &&
+      surface.isOpen &&
+      surface.isListboxMounted &&
+      highlightedIndex >= 0
+        ? getItemId(highlightedIndex)
+        : undefined,
+    // A disabled trigger keeps its tab stop and says so through
+    // aria-disabled (`spec:AST-085` FR1); the isDisabled guards in
+    // useCombobox block every way of opening it.
+    'aria-disabled': isDisabled ? ('true' as const) : undefined,
+  };
+
+  if (hasCallerTrigger) {
+    const triggerProps = {
+      ...triggerSharedProps,
+      ...triggerStateProps,
+      // In the sheet, `aria-haspopup` announces the sheet's dialog, so the
+      // control names that dialog rather than the listbox inside it.
+      'aria-controls':
+        isListboxReferable && surface.activePresentation === 'bottom-sheet'
+          ? sheetDialogId
+          : triggerStateProps['aria-controls'],
+      ref: mergeRefs<HTMLElement>(attachAnchor, triggerButtonRef),
+      // A press starts loading the touch sheet's code before the caller's own
+      // handler runs, as on the built-in trigger's box.
+      onPointerDownCapture: composeEventHandlers<
+        React.PointerEvent<HTMLElement>
+      >(
+        canOpenSurface ? surface.preloadSheet : undefined,
+        callerProps.onPointerDownCapture,
+      ),
+      // A caller `onClick` runs first, as on the built-in trigger, where the
+      // press reaches the toggle only by bubbling: stopping propagation keeps
+      // the list closed.
+      onClick: (event: React.MouseEvent<HTMLElement>) => {
+        triggerSharedProps.onClick?.(event);
+        if (!event.isPropagationStopped()) {
+          onTriggerClick();
+        }
+      },
+    };
+    return (
+      <>
+        {/* The shared trigger props are typed as plain HTML attributes; their
+            values are the narrower ones SelectorRenderTriggerProps states. */}
+        {renderTrigger(triggerProps as SelectorRenderTriggerProps)}
+        {/* The parts the props name and describe the control with. The page
+            does not show them; a screen reader reads them through the
+            references. The label holds the marker the Field label shows. */}
+        {inputLabelPart}
+        <span hidden id={fieldLabelId}>
+          {label}
+          {isLabelOptionalMarkerShown
+            ? t('@astryx.field.optional')
+            : isLabelRequiredMarkerShown
+              ? t('@astryx.field.required')
+              : null}
+        </span>
+        {isValueInTriggerName && <span hidden>{valueContent}</span>}
+        {descriptionParts}
+        {submittedValue}
+        {selectionSurface}
+        {disabledReasonTooltip}
+      </>
+    );
+  }
 
   const selectorContent = (
     <>
       <div
-        ref={el => {
-          anchorRef.current = el;
-          popover.triggerRef(el);
-          // Anchor + hover/focus listeners for the disabled-message tooltip.
-          // Handlers are gated internally by isEnabled, and anchor names
-          // compose, so attaching unconditionally is safe.
-          disabledMessageTooltip.ref(el);
-        }}
+        ref={attachAnchor}
         onClick={onTriggerClick}
         onPointerDownCapture={canOpenSurface ? surface.preloadSheet : undefined}
         onPointerEnter={
@@ -2395,58 +2637,23 @@ export function Selector<T extends SelectorOptionType>(
         )}>
         {startIcon &&
           renderIconSlot(startIcon, {size: 'sm', color: 'secondary'})}
-        {inputGroup && (
-          <VisuallyHidden id={inputLabelId}>{label}</VisuallyHidden>
-        )}
-        {isEffectivelyReadOnly && (
-          <VisuallyHidden id={readOnlyDescriptionId}>
-            {t('@astryx.input.readOnly')}
-          </VisuallyHidden>
-        )}
-        {hasRequiredDescription && (
-          <VisuallyHidden id={requiredDescriptionId}>
-            {t('@astryx.field.required')}
-          </VisuallyHidden>
-        )}
+        {inputLabelPart}
+        {descriptionParts}
         <button
           {...triggerSharedProps}
+          tabIndex={0}
+          {...stylex.props(
+            styles.trigger,
+            isEffectivelyReadOnly && styles.triggerReadOnly,
+            inputGroup && styles.triggerButtonInGroup,
+          )}
           ref={triggerButtonRef}
           {...focusOwnerProps}
           type="button"
-          // The read-only trigger stays a combobox even when hasSearch is set:
-          // no search input is rendered in that state, and preserving the role
-          // keeps the control's programmatic identity stable. Editable search
-          // mode still moves combobox semantics to the popup input.
-          role={isEffectivelyReadOnly || !hasSearch ? 'combobox' : undefined}
-          aria-haspopup={
-            isEffectivelyReadOnly
-              ? undefined
-              : surface.activePresentation === 'bottom-sheet'
-                ? 'dialog'
-                : 'listbox'
-          }
-          aria-expanded={isExpanded}
-          aria-controls={isListboxReferable ? listboxId : undefined}
-          aria-readonly={isEffectivelyReadOnly || undefined}
-          aria-activedescendant={
-            !isEffectivelyReadOnly &&
-            !hasSearch &&
-            surface.isOpen &&
-            surface.isListboxMounted &&
-            highlightedIndex >= 0
-              ? getItemId(highlightedIndex)
-              : undefined
-          }
-          // A disabled trigger keeps its tab stop and says so through
-          // aria-disabled (`spec:AST-085` FR1); the isDisabled guards in
-          // useCombobox block every way of opening it.
-          aria-disabled={isDisabled ? 'true' : undefined}>
+          {...triggerStateProps}>
           {valueContent}
         </button>
-        {/* A disabled selector submits no value (`spec:AST-085` FR3). */}
-        {htmlName != null && !isDisabled && (
-          <input type="hidden" name={htmlName} value={value ?? ''} />
-        )}
+        {submittedValue}
         {isBusy && <Spinner size="sm" aria-hidden="true" />}
         {hasClear && value != null && !isDisabled && !isEffectivelyReadOnly && (
           <InternalInputClearButton
@@ -2519,8 +2726,7 @@ export function Selector<T extends SelectorOptionType>(
       {showStatusTooltip &&
         statusTooltip.renderTooltip(withTextDirection(status?.message ?? ''))}
 
-      {showsDisabledMessage &&
-        disabledMessageTooltip.renderTooltip(disabledMessage)}
+      {disabledReasonTooltip}
     </>
   );
 
