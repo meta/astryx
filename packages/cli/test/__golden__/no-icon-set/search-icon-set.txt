@@ -73,6 +73,12 @@ package:     @astryxdesign/cli
 command:     pnpm exec astryx docs icons available-names
 parent:      pnpm exec astryx docs icons --index
 name:        icons
+section:     custom-icons
+domain:      doc
+package:     @astryxdesign/cli
+command:     pnpm exec astryx docs icons custom-icons
+parent:      pnpm exec astryx docs icons --index
+name:        icons
 section:     component-icon-slots
 domain:      doc
 package:     @astryxdesign/cli
@@ -98,8 +104,3 @@ domain:      component
 package:     @astryxdesign/core
 import:      @astryxdesign/core/Carousel
 command:     pnpm exec astryx component Carousel
-name:        ChatLayout
-domain:      component
-package:     @astryxdesign/core
-import:      @astryxdesign/core/Chat
-command:     pnpm exec astryx component ChatLayout

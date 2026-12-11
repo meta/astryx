@@ -17,14 +17,14 @@ export const docs = {
     "order": 30
   },
   "category": "foundations",
-  "description": "Code highlighting colors used by CodeBlock. Each defaults to a palette token, so syntax colors follow the theme; defineTheme({syntax}) sets a syntax theme instead.",
+  "description": "Code highlighting colors used by `CodeBlock`. Each defaults to a palette token, so syntax colors follow the theme; defineTheme({syntax}) sets a syntax theme instead.",
   "sections": [
     {
       "title": "Syntax Tokens",
       "content": [
         {
           "type": "prose",
-          "text": "Code highlighting colors used by CodeBlock. Each defaults to a palette token, so syntax colors follow the theme; defineTheme({syntax}) sets a syntax theme instead."
+          "text": "Code highlighting colors used by `CodeBlock`. Each defaults to a palette token, so syntax colors follow the theme; defineTheme({syntax}) sets a syntax theme instead."
         },
         {
           "type": "table",
