@@ -1,12 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import fs from 'node:fs';
-import {createRequire} from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import {
   SWIFT_IOS_STRINGS_DIR,
+  readCoreCatalog,
   renderSwiftIOSStrings,
 } from '../../scripts/swift-ios-strings.mjs';
 
@@ -47,21 +47,14 @@ describe('swift-ios localized strings', () => {
   });
 
   it('leaves a message out of a locale whose catalog lacks it', () => {
-    const coreLocales = path.dirname(
-      createRequire(import.meta.url).resolve(
-        '@astryxdesign/core/locales/en.json',
-      ),
-    );
     const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'swift-ios-'));
     try {
-      fs.copyFileSync(
-        path.join(coreLocales, 'en.json'),
-        path.join(fixture, 'en.json'),
-      );
-      const german = JSON.parse(
-        fs.readFileSync(path.join(coreLocales, 'de-DE.json'), 'utf8'),
-      );
+      const german = readCoreCatalog('de-DE');
       delete german['@astryx.inputClearButton.tooltip'];
+      fs.writeFileSync(
+        path.join(fixture, 'en.json'),
+        JSON.stringify(readCoreCatalog('en')),
+      );
       fs.writeFileSync(
         path.join(fixture, 'de-DE.json'),
         JSON.stringify(german),

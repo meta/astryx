@@ -59,6 +59,13 @@ function localesDir() {
   return path.dirname(require.resolve('@astryxdesign/core/locales/en.json'));
 }
 
+/** One of core's locale catalogs, parsed, by its file name without `.json`. */
+export function readCoreCatalog(locale) {
+  return JSON.parse(
+    fs.readFileSync(path.join(localesDir(), `${locale}.json`), 'utf8'),
+  );
+}
+
 function quote(text) {
   return `"${text.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
 }
