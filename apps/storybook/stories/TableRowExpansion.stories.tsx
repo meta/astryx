@@ -316,6 +316,11 @@ type LongTableArgs = {
     | 'dividersNone'
     | 'separateBorders'
     | 'cvAuto';
+  /**
+   * SCRATCH (do not merge): comma-separated parts of the divider swap to
+   * skip: rowVars, rowAttr, borders, zIndex, cellAttr.
+   */
+  swapSkip?: string;
 };
 
 /**
@@ -325,8 +330,9 @@ type LongTableArgs = {
  * renders fewer rows, to measure how a cost grows with the table's size.
  */
 export const GlidingRowsLongTable: StoryObj<LongTableArgs> = {
-  args: {glide: true, rows: 2000, glideVariant: 'default'},
+  args: {glide: true, rows: 2000, glideVariant: 'default', swapSkip: ''},
   argTypes: {
+    swapSkip: {control: 'text'},
     rows: {control: 'select', options: [250, 500, 1000, 2000]},
     glideVariant: {
       control: 'select',
@@ -342,9 +348,10 @@ export const GlidingRowsLongTable: StoryObj<LongTableArgs> = {
       ],
     },
   },
-  render: ({glide, rows = 2000, glideVariant = 'default'}) => {
+  render: ({glide, rows = 2000, glideVariant = 'default', swapSkip = ''}) => {
     (globalThis as {__astryxGlideVariant?: string}).__astryxGlideVariant =
       glideVariant;
+    (globalThis as {__astryxSwapSkip?: string}).__astryxSwapSkip = swapSkip;
     const containerRef = useRef<HTMLDivElement>(null);
     const animatedLayout = useAnimatedLayout({containerRef});
     const [expandedKeys, setExpandedKeys] = useState<Set<string>>(

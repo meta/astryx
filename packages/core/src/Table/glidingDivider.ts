@@ -251,6 +251,12 @@ export async function markGlidingRows(
     return;
   }
   const batch = Symbol('glide');
+  // SCRATCH (do not merge): comma-separated parts of the swap to skip.
+  const skip = new Set(
+    String(
+      (globalThis as {__astryxSwapSkip?: string}).__astryxSwapSkip ?? '',
+    ).split(','),
+  );
   // Where each row's divider rests, read before any write.
   const offsets = new Map<Element, number>();
   for (const row of rows.keys()) {
@@ -269,10 +275,14 @@ export async function markGlidingRows(
   for (const row of rows.keys()) {
     const edge = edges.get(row);
     if (edge != null && !row.hasAttribute(GLIDING_ATTRIBUTE)) {
-      row.style.setProperty(GLIDE_DIVIDER_WIDTH, `${edge.width}px`);
-      row.style.setProperty(GLIDE_DIVIDER_STYLE, edge.style);
-      row.style.setProperty(GLIDE_DIVIDER_COLOR, edge.color);
-      row.setAttribute(GLIDING_ATTRIBUTE, '');
+      if (!skip.has('rowVars')) {
+        row.style.setProperty(GLIDE_DIVIDER_WIDTH, `${edge.width}px`);
+        row.style.setProperty(GLIDE_DIVIDER_STYLE, edge.style);
+        row.style.setProperty(GLIDE_DIVIDER_COLOR, edge.color);
+      }
+      if (!skip.has('rowAttr')) {
+        row.setAttribute(GLIDING_ATTRIBUTE, '');
+      }
       // Every edge the collapse could take the divider from is painted by the
       // table at the row's static place: the row's own border, the row
       // below's top and its cells' tops, and at a section edge the row
@@ -283,13 +293,17 @@ export async function markGlidingRows(
       for (const element of sources.bottoms) {
         if (!inlineColorOf.has(element)) {
           inlineColorOf.set(element, element.style.borderBottomColor);
-          element.style.borderBottomColor = 'transparent';
+          if (!skip.has('borders')) {
+            element.style.borderBottomColor = 'transparent';
+          }
         }
       }
       for (const element of sources.tops) {
         if (!inlineTopOf.has(element)) {
           inlineTopOf.set(element, element.style.borderTopColor);
-          element.style.borderTopColor = 'transparent';
+          if (!skip.has('borders')) {
+            element.style.borderTopColor = 'transparent';
+          }
         }
       }
       row.style.setProperty(
@@ -301,21 +315,27 @@ export async function markGlidingRows(
       // row above. Each moving row is its own layer; the last one stays
       // under the others so it cannot cover the divider above it. Both stay
       // under a sticky header (z-index 3).
-      row.style.zIndex = row.nextElementSibling == null ? '0' : '1';
+      if (!skip.has('zIndex')) {
+        row.style.zIndex = row.nextElementSibling == null ? '0' : '1';
+      }
       // The first cell that scrolls with the row draws the line; a pinned
       // cell is positioned (the line would be its width) and draws its own.
       let hasLine = false;
       for (const cell of row.children) {
         const isLine: boolean =
           !hasLine && !cell.hasAttribute(PINNED_ATTRIBUTE);
-        cell.setAttribute(CELL_ATTRIBUTE, isLine ? 'line' : '');
+        if (!skip.has('cellAttr')) {
+          cell.setAttribute(CELL_ATTRIBUTE, isLine ? 'line' : '');
+        }
         hasLine ||= isLine;
         // Inline, so a theme's `table-cell` color or an app's stylesheet on
         // the cells, which outrank the stylesheet's rule, cannot keep the
         // line at the row's static place.
         if (cell instanceof HTMLElement) {
           inlineColorOf.set(cell, cell.style.borderBottomColor);
-          cell.style.borderBottomColor = 'transparent';
+          if (!skip.has('borders')) {
+            cell.style.borderBottomColor = 'transparent';
+          }
         }
       }
     }
