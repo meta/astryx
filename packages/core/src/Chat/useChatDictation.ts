@@ -16,6 +16,10 @@
 import {useState, useCallback, useEffect, useRef} from 'react';
 import type {ChatComposerInputHandle} from './ChatComposerInput';
 import {useSpeechRecognition} from './useSpeechRecognition';
+import {
+  getComposerInputEditable,
+  refreshComposerInput,
+} from './composerInputEditable';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 
 // =============================================================================
@@ -296,6 +300,8 @@ export function useChatDictation(
   const analyserRef = useRef<VolumeAnalyser | null>(null);
   const rafRef = useRef<number>(0);
   const interimSpanRef = useRef<HTMLSpanElement | null>(null);
+  // The handle whose editor holds the partial transcript.
+  const interimHandleRef = useRef<ChatComposerInputHandle | null>(null);
 
   const callbacksRef = useRef({
     onTranscriptProp,
@@ -346,6 +352,19 @@ export function useChatDictation(
   }, []);
 
   const getEditable = useCallback((): HTMLDivElement | null => {
+    // The editor behind inputRef gets the partial transcript. Focus is on
+    // the microphone button at start, and the page can hold more than one
+    // composer.
+    const handle = inputRef?.current;
+    const linked = handle ? getComposerInputEditable(handle) : undefined;
+    if (linked != null) {
+      // A disabled composer takes no final transcript, so it shows no
+      // partial one.
+      return linked.getAttribute('contenteditable') === 'true' ? linked : null;
+    }
+    // For a handle that ChatComposerInput did not make, or one whose input is
+    // not mounted, use the focused editor, else the first composer on the
+    // page.
     const active = document.activeElement;
     if (active?.getAttribute('contenteditable') === 'true') {
       return active as HTMLDivElement;
@@ -353,7 +372,7 @@ export function useChatDictation(
     return document.querySelector<HTMLDivElement>(
       '.astryx-chat-composer-input [contenteditable="true"], [role="textbox"][contenteditable="true"]',
     );
-  }, []);
+  }, [inputRef]);
 
   const insertInterimSpan = useCallback(() => {
     const editable = getEditable();
@@ -370,11 +389,20 @@ export function useChatDictation(
     span.style.pointerEvents = 'none';
     editable.appendChild(span);
     interimSpanRef.current = span;
-    editable.dispatchEvent(new Event('input', {bubbles: true}));
-  }, [getEditable]);
+    const handle = inputRef?.current ?? null;
+    interimHandleRef.current = handle;
+    // The editor hides its placeholder. A new empty span leaves the value as
+    // it is, so the input behind inputRef emits no change.
+    if (handle && getComposerInputEditable(handle) === editable) {
+      refreshComposerInput(handle, 'add');
+    } else {
+      editable.dispatchEvent(new Event('input', {bubbles: true}));
+    }
+  }, [getEditable, inputRef]);
 
   const removeInterimSpan = useCallback(() => {
     const span = interimSpanRef.current;
+    const editable = span?.parentElement;
     if (span?.isConnected) {
       try {
         span.remove();
@@ -383,6 +411,16 @@ export function useChatDictation(
       }
     }
     interimSpanRef.current = null;
+    const handle = interimHandleRef.current;
+    interimHandleRef.current = null;
+    if (!editable) {
+      return;
+    }
+    if (handle && getComposerInputEditable(handle) === editable) {
+      refreshComposerInput(handle, 'remove');
+    } else {
+      editable.dispatchEvent(new Event('input', {bubbles: true}));
+    }
   }, []);
 
   const transformTranscript = useCallback(
@@ -428,14 +466,15 @@ export function useChatDictation(
           callbacksRef.current.onResultProp?.(transcript);
           insertInterimSpan();
         } else {
-          const span = interimSpanRef.current;
-          if (span) {
-            span.textContent = transcript;
-          } else {
+          // The editor behind inputRef can change, or become disabled,
+          // between results.
+          const editable = getEditable();
+          if (interimSpanRef.current?.parentElement !== editable) {
+            removeInterimSpan();
             insertInterimSpan();
-            if (interimSpanRef.current) {
-              interimSpanRef.current.textContent = transcript;
-            }
+          }
+          if (interimSpanRef.current) {
+            interimSpanRef.current.textContent = transcript;
           }
         }
       }
@@ -465,10 +504,6 @@ export function useChatDictation(
       }
       if (inputRef) {
         removeInterimSpan();
-        const editable = getEditable();
-        if (editable) {
-          editable.dispatchEvent(new Event('input', {bubbles: true}));
-        }
       }
       callbacksRef.current.onEndProp?.();
     },
