@@ -100,8 +100,6 @@ const SPELLED_NAME_WORDS = 3;
  * @property {string[]} [weakKeywords]
  * @property {string[]} [_uses] - The components a block's doc lists as used
  *   (`componentsUsed`), also among its keywords as gathered.
- * @property {string[]} [weakKeywordBound] - Every name `weakKeywords` can
- *   hold, for a page whose weak keywords cost a parse to read.
  * @property {string} [description]
  * @property {string[]} [prose]
  * @property {string[]} [guidance]
