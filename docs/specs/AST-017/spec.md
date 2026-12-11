@@ -256,7 +256,14 @@ one removal merged ahead of the decision to allow it.
   Existing Changesets keep their current tag and validated bump semantics and MUST NOT
   be mass-migrated. `pnpm changeset:new` remains the authoring path, and
   `pnpm check:changesets` validates tag, bump, contributors, and the declared tier;
-  the migration text is reviewed under FR8. Classify each published package update in
+  the migration text is reviewed under FR8. Changeset coverage also reads the pull
+  request's generated public API delta (`architecture:public-component-api` INV24):
+  a removed public row, a type that loses a union member, an optional member that
+  becomes required, or a new required component prop needs a `[breaking]` Changeset
+  naming that package, so the change ships only in the next breaking version
+  (DEC-36). Rows tagged internal or experimental are not judged. Whether any other
+  signature change breaks callers, and whether a codemod applies (FR8), stays with
+  review. Classify each published package update in
   multi-package work. A fixed-group version-only co-bump needs no Changeset entry by
   itself, but a generated dependency or peer-range edit is part of that package's
   update and must be classified and named. When primary tags differ, use separate
@@ -1737,6 +1744,19 @@ one import path (`component:InfoTip` FR4, DEC-2).
 
 Rejected: a Lab alias that re-exports the Core component for one release, because it
 gives one component two import paths.
+
+### DEC-36 — A removed or narrowed public API lands only with a breaking Changeset
+
+**Reference:** `spec:AST-017/DEC-36`
+**Decider:** `cixzhang`, `2026-12-11`, stating "For example, we should block landing
+breaking changes unless the next targetted version is a breaking version" (13:55:38 PT)
+
+A pull request whose generated public API delta removes or narrows public API carries
+a `[breaking]` Changeset naming the package (FR7). `pnpm check:changesets` admits
+that Changeset only when main declares the next minor while `0.x` (FR46, FR48), so
+the change cannot land in a patch. The delta decides only these mechanical
+cases; codemods stay with review under FR8, because whether a rewrite is mechanical
+cannot be checked by a machine.
 
 ## Open questions
 

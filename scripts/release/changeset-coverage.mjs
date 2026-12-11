@@ -23,14 +23,21 @@
  * 3. Previous release merge-back: only the immediately previous tag's exact
  *    squash title plus a fresh structural replay against that immutable tag is
  *    exempt. A title mismatch fails closed; it never broadens trust.
+ * 4. Public API delta (`api-delta` mode): a pull request whose API changes
+ *    (CI's `api-changes.json`) remove a public row, narrow a type, make an
+ *    optional member required, or add a required component prop needs a
+ *    `[breaking]` Changeset naming that package. Rows tagged internal or
+ *    experimental are not judged. A missing codemod is a note for review.
  *
  * @input  git revisions: a pull request's base and head, or a release range
  * @output problems naming each package or id and the Changeset that resolves it
  * @position scripts/release — run by the lint workflow on every pull request
- *   and by the release coverage audit over the cut range
+ *   and by the release coverage audit over the cut range; `api-delta` by the
+ *   CI workflow after it writes the API changes
  */
 
 import {execFileSync} from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {isDeepStrictEqual, parseArgs} from 'node:util';
@@ -943,6 +950,172 @@ export function newestStableTag(root) {
   );
 }
 
+/** A row's tags (` @experimental`, ` @internal`, …) and the text before them. */
+function untagged(line) {
+  const tags = new Set();
+  let text = String(line ?? '').trim();
+  for (
+    let m;
+    (m = / @(\w+)$/.exec(text));
+    text = text.slice(0, m.index).trimEnd()
+  )
+    tags.add(m[1]);
+  return {text, tags};
+}
+
+/** `text` split at the first ` = ` where no bracket is open: [before, after|null]. */
+function splitAssignment(text) {
+  let depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if ('{[(<'.includes(char)) depth++;
+    else if ('}])>'.includes(char) && text[i - 1] !== '=') depth--;
+    else if (depth === 0 && text.startsWith(' = ', i))
+      return [text.slice(0, i), text.slice(i + 3)];
+  }
+  return [text, null];
+}
+
+/**
+ * A member row (`prop size?: ChipSize = 'md'`) or a type alias row
+ * (`type ChipSize = 'sm' | 'md'`): whether it is optional, its type, and its
+ * documented default.
+ */
+function rowShape(row, line) {
+  const {text} = untagged(line);
+  if (row.member) {
+    const m = /^(?:[\w-]+ )?[^\s:?]+(\?)?: ([\s\S]*)$/.exec(text);
+    if (!m) return null;
+    const [type, fallback] = splitAssignment(m[2]);
+    return {optional: m[1] === '?', type: type.trim(), fallback};
+  }
+  if (/^type /.test(row.item)) {
+    const [, type] = splitAssignment(text);
+    return type == null
+      ? null
+      : {optional: false, type: type.trim(), fallback: null};
+  }
+  return null;
+}
+
+const LITERAL =
+  /^(?:'[^']*'|"[^"]*"|`[^`]*`|-?\d+(?:\.\d+)?|true|false|null|undefined)$/;
+
+/**
+ * Why a changed row breaks callers, or null when this check cannot tell. It
+ * tells two cases: an optional member that becomes required, and a union that
+ * loses a member while every member it loses is a literal or every member it
+ * keeps was already there. Any other signature change goes to review.
+ * @returns {string|null}
+ */
+export function narrowingOf(row) {
+  const before = rowShape(row, row.before);
+  const after = rowShape(row, row.line);
+  if (!before || !after) return null;
+  if (before.optional && !after.optional) return 'is now required';
+  const was = splitTopLevel(before.type, '|');
+  const now = splitTopLevel(after.type, '|');
+  const lost = was.filter(member => !now.includes(member));
+  if (lost.length === 0) return null;
+  const onlyLiterals = lost.every(member => LITERAL.test(member));
+  const subset = now.every(member => was.includes(member));
+  if (!onlyLiterals && !subset) return null;
+  return `no longer accepts ${lost.join(', ')}`;
+}
+
+const INTERNAL_ROWS = 'Reachable members tagged internal';
+
+/**
+ * Rule 4. The public API rows a change removes or makes incompatible, from the
+ * merge base to the head (CI's `api-changes.json`, written by
+ * scripts/api-report/cli.mjs). Rows tagged internal or experimental, and
+ * packages with no comparison, are not judged.
+ * @param {{baseRecord: string|null, packages: Array<object>}} apiChanges
+ * @returns {Array<{pkg: string, label: string, reason: string}>}
+ */
+export function incompatibleApiRows(apiChanges) {
+  if (!apiChanges?.baseRecord) return [];
+  const rows = [];
+  for (const entry of apiChanges.packages ?? []) {
+    if (entry.baseline || entry.baseUnknown) continue;
+    for (const row of entry.rows ?? []) {
+      if (row.entry === INTERNAL_ROWS) continue;
+      const tags = new Set([
+        ...untagged(row.line).tags,
+        ...untagged(row.before).tags,
+      ]);
+      if (tags.has('internal') || tags.has('experimental')) continue;
+      const label = [row.entry, row.section, row.item, row.member]
+        .filter(Boolean)
+        .join(' · ');
+      let reason = null;
+      if (row.change === 'removed') reason = 'removed';
+      else if (row.change === 'changed') reason = narrowingOf(row);
+      else if (
+        row.change === 'added' &&
+        row.member &&
+        /^component /.test(row.item) &&
+        rowShape(row, row.line)?.optional === false &&
+        !/^(?:inherits|overload )/.test(row.member)
+      )
+        reason = 'is a new required prop';
+      if (reason) rows.push({pkg: entry.pkg, label, reason});
+    }
+  }
+  return rows;
+}
+
+const CODEMOD_PATH = /^packages\/cli\/assets\/codemods\/transforms\//;
+
+/**
+ * Rule 4. A package whose public API this change removes or narrows needs a
+ * `[breaking]` Changeset, added or edited by the change, naming it; while 0.x
+ * check:changesets then admits that Changeset only when main declares the next
+ * minor. Whether a codemod can rewrite callers is a review call, so a missing
+ * codemod is a note, not a problem.
+ * @param {object} input
+ * @param {{baseRecord: string|null, packages: Array<object>}} input.apiChanges
+ * @param {Array<{file: string, text: string}>} input.changesets  Changesets this change adds or edits
+ * @param {ReturnType<typeof parseNameStatus>} input.changes
+ * @returns {{incompatible: ReturnType<typeof incompatibleApiRows>, problems: string[], notes: string[]}}
+ */
+export function checkApiDelta({apiChanges, changesets, changes}) {
+  const incompatible = incompatibleApiRows(apiChanges);
+  const breaking = new Set();
+  for (const {text} of changesets) {
+    const fm = parseFrontmatter(text);
+    if (!fm || parseEntry(fm.summary).category !== 'breaking') continue;
+    for (const [name, bump] of Object.entries(fm.releases))
+      if (bump !== 'none') breaking.add(name);
+  }
+  const byPkg = new Map();
+  for (const row of incompatible) {
+    if (!byPkg.has(row.pkg)) byPkg.set(row.pkg, []);
+    byPkg.get(row.pkg).push(row);
+  }
+  const problems = [];
+  for (const [pkg, rows] of byPkg) {
+    if (breaking.has(pkg)) continue;
+    problems.push(
+      `${pkg}: this change removes or narrows public API, and no [breaking] Changeset it adds names '${pkg}':\n` +
+        rows.map(r => `        - ${r.label}: ${r.reason}`).join('\n') +
+        `\n      Removing or narrowing public API breaks callers, so it ships only in the next\n` +
+        `      breaking version (the next minor while 0.x). Add a [breaking] Changeset naming\n` +
+        `      '${pkg}' (pnpm changeset:new); check:changesets admits it once main declares that minor.`,
+    );
+  }
+  const notes = [];
+  const addsCodemod = changes.some(
+    change => change.status?.[0] !== 'D' && CODEMOD_PATH.test(change.filename),
+  );
+  if (incompatible.length && !addsCodemod)
+    notes.push(
+      'This change removes or narrows public API and adds no codemod under packages/cli/assets/codemods/transforms/. ' +
+        'If callers can be rewritten mechanically, add one; review decides.',
+    );
+  return {incompatible, problems, notes};
+}
+
 function diffChanges(root, from, to) {
   return parseNameStatus(git(root, ['diff', '--name-status', '-M', from, to]));
 }
@@ -1008,10 +1181,49 @@ function main(argv) {
       since: {type: 'string'},
       until: {type: 'string', default: 'origin/main'},
       explain: {type: 'boolean', default: false},
+      changes: {type: 'string'},
     },
   });
   const [mode] = positionals;
   const root = path.resolve(values.root);
+
+  if (mode === 'api-delta' && values.base && values.changes) {
+    if (!fs.existsSync(values.changes)) {
+      console.log(
+        `No API changes at ${values.changes}; no public API delta to judge.`,
+      );
+      return 0;
+    }
+    const apiChanges = JSON.parse(fs.readFileSync(values.changes, 'utf8'));
+    if (!apiChanges.baseRecord) {
+      console.log(
+        "The merge base's API surface was not compared; no public API delta to judge.",
+      );
+      return 0;
+    }
+    const mergeBase = git(root, [
+      'merge-base',
+      values.base,
+      values.head,
+    ]).trim();
+    const changes = diffChanges(root, mergeBase, values.head);
+    const result = checkApiDelta({
+      apiChanges,
+      changesets: changedChangesets(changes, gitTree(root, values.head)),
+      changes,
+    });
+    for (const note of result.notes) console.log(`note: ${note}`);
+    if (result.problems.length) {
+      console.error('\n✗ Public API delta needs a [breaking] Changeset:\n');
+      for (const problem of result.problems) console.error(`  - ${problem}`);
+      console.error('\nSee "When CI requires one" in CONTRIBUTING.md.\n');
+      return 1;
+    }
+    console.log(
+      `✓ Public API delta — ${result.incompatible.length ? `${result.incompatible.length} removed or narrowed row(s), each package has a [breaking] Changeset` : 'nothing removed or narrowed'}`,
+    );
+    return 0;
+  }
   const releasedRef = values.released ?? newestStableTag(root);
   const released = releasedRef ? gitTree(root, releasedRef) : null;
   if (!released || released.read('package.json') === null) {
@@ -1114,7 +1326,8 @@ function main(argv) {
 
   console.error(
     'usage: changeset-coverage.mjs pr --base <ref> [--head <ref>] [--released <ref>] [--explain]\n' +
-      '       changeset-coverage.mjs release [--since <tag>] [--until <ref>] [--released <ref>] [--explain]',
+      '       changeset-coverage.mjs release [--since <tag>] [--until <ref>] [--released <ref>] [--explain]\n' +
+      '       changeset-coverage.mjs api-delta --base <ref> [--head <ref>] --changes <api-changes.json>',
   );
   return 2;
 }

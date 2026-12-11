@@ -13,6 +13,7 @@
 import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
 import {
+  checkApiDelta,
   classifyPath,
   cliJsonIds,
   consumerManifestDelta,
@@ -26,6 +27,7 @@ import {
   memoryTree,
   typedefFields,
 } from './changeset-coverage.mjs';
+import {validateChangeset} from '../check-changesets.mjs';
 
 const WORKSPACE = `packages:
   - 'apps/*'
@@ -1092,5 +1094,239 @@ describe('lint workflow', () => {
     expect(workflow).toContain(
       'node packages/cli/scripts/generate-cli-readme.mjs --check',
     );
+  });
+});
+
+describe('rule 4 — a public API delta that removes or narrows needs [breaking]', () => {
+  const changeset = (category, pkg = '@astryxdesign/core', bump = 'patch') => ({
+    file: '.changeset/change.md',
+    text: `---\n'${pkg}': ${bump}\n---\n\n[${category}] Change the API\n@person\n`,
+  });
+  const apiChanges = rows => ({
+    version: 2,
+    baseRecord: 'main',
+    packages: [
+      {
+        pkg: '@astryxdesign/core',
+        baseline: false,
+        baseSource: 'build',
+        counts: {},
+        rows,
+      },
+    ],
+  });
+  const row = (change, item, member, line, before) => ({
+    change,
+    entry: '.',
+    section: member ? 'Components' : 'Types',
+    item,
+    member,
+    line,
+    ...(before == null ? {} : {before}),
+  });
+  const removedExport = row(
+    'removed',
+    'component Chip',
+    null,
+    'component Chip',
+  );
+  const removedProp = row(
+    'removed',
+    'component Button',
+    'tone',
+    "prop tone?: 'neutral' | 'accent'",
+  );
+  const narrowedType = row(
+    'changed',
+    'type ChipSize',
+    null,
+    "type ChipSize = 'sm' | 'md'",
+    "type ChipSize = 'sm' | 'md' | 'lg'",
+  );
+  const addedProp = row(
+    'added',
+    'component Button',
+    'loading',
+    'prop loading?: boolean',
+  );
+  const judge = (rows, changesets, changes = []) =>
+    checkApiDelta({apiChanges: apiChanges(rows), changesets, changes});
+
+  it('fails a removed export with only a [fix] Changeset, and names the removed item', () => {
+    const result = judge([removedExport], [changeset('fix')]);
+    expect(result.problems).toHaveLength(1);
+    expect(result.problems[0]).toContain(
+      '@astryxdesign/core: this change removes or narrows public API',
+    );
+    expect(result.problems[0]).toContain('. · Types · component Chip: removed');
+  });
+
+  it('fails a removed prop with only a [feat] Changeset', () => {
+    const result = judge([removedProp], [changeset('feat')]);
+    expect(result.problems).toHaveLength(1);
+    expect(result.problems[0]).toContain('component Button · tone: removed');
+  });
+
+  it('passes a narrowed type with a [breaking] Changeset naming the package', () => {
+    const result = judge(
+      [narrowedType],
+      [changeset('breaking', '@astryxdesign/core', 'minor')],
+    );
+    expect(result.incompatible).toEqual([
+      {
+        pkg: '@astryxdesign/core',
+        label: '. · Types · type ChipSize',
+        reason: "no longer accepts 'lg'",
+      },
+    ]);
+    expect(result.problems).toEqual([]);
+  });
+
+  it('leaves that [breaking] Changeset to check:changesets, which refuses it while main declares a patch', () => {
+    const entry = changeset('breaking', '@astryxdesign/core', 'minor');
+    expect(judge([narrowedType], [entry]).problems).toEqual([]);
+    const names = new Set(['@astryxdesign/core']);
+    expect(
+      validateChangeset('change.md', entry.text, {
+        pre1: true,
+        pubNames: names,
+        allNames: names,
+        declaredTier: 'patch',
+        declaredVersion: '0.7.24',
+      }),
+    ).toContain(
+      'change.md: [breaking] cannot merge while main declares patch 0.7.24. ' +
+        'Plan the minor first, or keep the change compatible through deprecation.',
+    );
+  });
+
+  it('passes an additive-only delta with a [feat] Changeset', () => {
+    const widened = row(
+      'changed',
+      'type ChipSize',
+      null,
+      "type ChipSize = 'sm' | 'md' | 'lg'",
+      "type ChipSize = 'sm' | 'md'",
+    );
+    const result = judge([addedProp, widened], [changeset('feat')]);
+    expect(result).toEqual({incompatible: [], problems: [], notes: []});
+  });
+
+  it('changes nothing for a pull request with no API change', () => {
+    expect(judge([], [])).toEqual({incompatible: [], problems: [], notes: []});
+    expect(
+      checkApiDelta({
+        apiChanges: {version: 2, baseRecord: null, packages: []},
+        changesets: [],
+        changes: [],
+      }),
+    ).toEqual({
+      incompatible: [],
+      problems: [],
+      notes: [],
+    });
+  });
+
+  it('fails an optional prop that becomes required, and a new required prop', () => {
+    const required = row(
+      'changed',
+      'component Button',
+      'label',
+      'prop label: string',
+      'prop label?: string',
+    );
+    const newRequired = row(
+      'added',
+      'component Button',
+      'onPress',
+      'prop onPress: () => void',
+    );
+    const result = judge([required, newRequired], [changeset('feat')]);
+    expect(result.incompatible.map(r => r.reason)).toEqual([
+      'is now required',
+      'is a new required prop',
+    ]);
+    expect(result.problems).toHaveLength(1);
+  });
+
+  it('wants the [breaking] Changeset to name the package that lost API', () => {
+    const result = judge(
+      [removedExport],
+      [changeset('breaking', '@astryxdesign/cli', 'minor')],
+    );
+    expect(result.problems).toHaveLength(1);
+  });
+
+  it('does not judge rows tagged internal or experimental, or the internal list', () => {
+    const experimental = row(
+      'removed',
+      'component Badge',
+      'glow',
+      'prop glow?: boolean @experimental',
+    );
+    const internal = row(
+      'removed',
+      'function helper',
+      null,
+      'function helper: () => void @internal',
+    );
+    const internalList = {
+      ...row('removed', 'function other', null, 'function other'),
+      entry: 'Reachable members tagged internal',
+    };
+    expect(
+      judge([experimental, internal, internalList], [changeset('fix')])
+        .incompatible,
+    ).toEqual([]);
+  });
+
+  it('leaves a signature change it cannot classify, and a new default, to review', () => {
+    const signature = row(
+      'changed',
+      'hook useChip',
+      null,
+      'hook useChip: (id: string) => Chip',
+      'hook useChip: (id: number) => Chip',
+    );
+    const fallback = row(
+      'changed',
+      'component Chip',
+      'size',
+      "prop size?: ChipSize = 'sm'",
+      "prop size?: ChipSize = 'md'",
+    );
+    expect(
+      judge([signature, fallback], [changeset('fix')]).incompatible,
+    ).toEqual([]);
+  });
+
+  it('reminds about a codemod for a removal that adds none, without failing', () => {
+    const breaking = [changeset('breaking', '@astryxdesign/core', 'minor')];
+    const without = judge([removedProp], breaking);
+    expect(without.problems).toEqual([]);
+    expect(without.notes).toEqual([expect.stringContaining('adds no codemod')]);
+    const withCodemod = judge([removedProp], breaking, [
+      {
+        status: 'A',
+        filename:
+          'packages/cli/assets/codemods/transforms/v0.8/button-tone.mjs',
+      },
+    ]);
+    expect(withCodemod.notes).toEqual([]);
+  });
+
+  it('runs in the CI workflow after the API changes are written', () => {
+    const workflow = fs.readFileSync(
+      new URL('../../.github/workflows/ci.yml', import.meta.url),
+      'utf8',
+    );
+    const report = workflow.indexOf(
+      'node scripts/api-report/cli.mjs --changes',
+    );
+    const gate = workflow.indexOf(
+      'node scripts/release/changeset-coverage.mjs api-delta',
+    );
+    expect(report).toBeGreaterThan(-1);
+    expect(gate).toBeGreaterThan(report);
   });
 });
