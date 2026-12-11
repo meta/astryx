@@ -379,11 +379,11 @@ shared icon names under FR17.
   canaries.** `@astryxdesign/react-native` (`packages/react-native`) and
   `@astryxdesign/react-native-expo` (`packages/react-native-expo`) are in lab.
   - A package is in lab while its `package.json` marks it canary-only,
-    `"astryx": {"canaryOnly": true}` with `"private": true`, as for
-    `@astryxdesign/lab` and `@astryxdesign/native`, and it leaves lab only
-    when it drops both marks (`architecture:knowledge-contracts` DEC-25). The
-    canary-only metadata owns the package's release channel
-    (`spec:AST-033/FR4`).
+    `"astryx": {"canaryOnly": true}`, beside `"private": true`, as for
+    `@astryxdesign/lab` and `@astryxdesign/native`. It leaves lab when it
+    drops the canary-only metadata, and that change drops `private` with it
+    (`architecture:knowledge-contracts` DEC-25). The canary-only metadata
+    owns the package's release channel (`spec:AST-033/FR4`).
   - While in lab, the packages offer no stability guarantee: any canary may
     break their API, their entries (FR5), capability shape (FR7), and
     contracts (DEC-14) included. They carry no deprecated aliases, and no
