@@ -32,16 +32,16 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'A region can pin a header or footer while its body scrolls. Both are Layout slots, and padding set once on Layout reaches all three, so header, body, and footer share one content line.',
+          text: 'A region can pin a header or footer while its body scrolls. Both are `Layout` slots, and padding set once on `Layout` reaches all three, so header, body, and footer share one content line.',
         },
         {
           type: 'list',
           style: 'unordered',
           items: [
-            'LayoutHeader in the header slot: the region title and its primary action',
-            'Toolbar instead of LayoutHeader when the header carries interactive controls',
-            'LayoutFooter in the footer slot: actions that commit the work and must stay reachable',
-            'defaultHasDividers on Layout fences both at once, rather than hasDivider per slot',
+            '`LayoutHeader` in the header slot: the region title and its primary action',
+            '`Toolbar` instead of `LayoutHeader` when the header carries interactive controls',
+            '`LayoutFooter` in the footer slot: actions that commit the work and must stay reachable',
+            'defaultHasDividers on `Layout` fences both at once, rather than hasDivider per slot',
           ],
         },
         {
