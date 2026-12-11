@@ -131,6 +131,29 @@ diff -ruN a/two.txt b/two.txt
     ]);
   });
 
+  it("keeps a git binary patch's data with its file", () => {
+    const binary = `diff --git a/logo.png b/logo.png
+index 1111111..2222222 100644
+GIT binary patch
+literal 12
+TcmZ?wbhEHbWMp7q;b6!B0RPWb
+
+literal 10
+RcmZ?wbhEHbWMp7q1ONv{0J8u9
+`;
+    const text = `diff --git a/a.txt b/a.txt
+index 3b18e51..a9c2f7d 100644
+--- a/a.txt
++++ b/a.txt
+@@ -1 +1 @@
+-a
++b
+`;
+    expect(
+      splitUnifiedDiff(`${binary}\n${text}`).map(file => file.patch),
+    ).toEqual([binary, text]);
+  });
+
   it('returns a bare hunk as one file with no paths', () => {
     expect(splitUnifiedDiff('@@ -1 +1 @@\n-a\n+b\n')).toEqual([
       {oldPath: null, newPath: null, patch: '@@ -1 +1 @@\n-a\n+b\n'},

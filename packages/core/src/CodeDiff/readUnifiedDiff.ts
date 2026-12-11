@@ -190,6 +190,8 @@ interface MutableFile {
   lineStart: number;
   /** Index just past the last input line read as part of this file. */
   contentEnd: number;
+  /** Opened by a `diff --git` header, whose extended header runs to the first hunk or the next file. */
+  gitHeader: boolean;
   oldPath: string | null;
   newPath: string | null;
   status: DiffFileStatus | null;
@@ -201,6 +203,7 @@ function emptyFile(lineStart: number, contentEnd: number): MutableFile {
   return {
     lineStart,
     contentEnd,
+    gitHeader: false,
     oldPath: null,
     newPath: null,
     status: null,
@@ -359,6 +362,7 @@ export function readUnifiedDiff(text: string): UnifiedDiffEntry[] {
     if (gitPaths != null) {
       flush();
       file = emptyFile(i, i + 1);
+      file.gitHeader = true;
       file.oldPath = gitPaths.oldPath;
       file.newPath = gitPaths.newPath;
       continue;
@@ -442,8 +446,14 @@ export function readUnifiedDiff(text: string): UnifiedDiffEntry[] {
     }
     const current: MutableFile = file;
     // Before its first hunk, every non-empty line of a text file is part of
-    // its header (`index`, mode and similarity lines included).
-    if (line !== '' && !current.isBinary && current.hunks.length === 0) {
+    // its header (`index`, mode and similarity lines included). So is every
+    // line of a git binary patch (its `literal` and `delta` data); a GNU
+    // `diff -r` binary report is one line, and what follows is not its own.
+    if (
+      line !== '' &&
+      current.hunks.length === 0 &&
+      (current.gitHeader || !current.isBinary)
+    ) {
       keep(i);
     }
     if (line.startsWith('new file mode')) {
