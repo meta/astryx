@@ -1167,11 +1167,12 @@ export function BottomSheetPanel({
   const paddingToken = spacingStepToToken[effectivePadding] as SpacingToken;
 
   const isNamedHeight = typeof height === 'string' && height in HEIGHT_BUDGETS;
+  // A caller's number or CSS length can be taller than the viewport. The
+  // tallest named budget caps it, so the grab bar and the first content stay
+  // on screen.
   const budget = isNamedHeight
     ? HEIGHT_BUDGETS[height as BottomSheetHeight]
-    : typeof height === 'number'
-      ? `${height}px`
-      : height;
+    : `min(${typeof height === 'number' ? `${height}px` : height}, ${HEIGHT_BUDGETS.tall})`;
   const hasMeasuredSheet = sheetHeight > 0;
   let gestureTransform = contentProps.style.transform;
   let resizedHeight: string | undefined;
