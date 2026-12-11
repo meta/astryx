@@ -24,53 +24,32 @@ export const docs = {
       title: 'Typography',
       content: [
         {
+          type: 'prose',
+          text: 'Chart body text uses the theme’s body font (`--font-family-body`).',
+        },
+        {
           type: 'table',
-          headers: ['Text', 'Tokens and style', 'Use'],
+          headers: ['Chart text', 'Typography', 'Color'],
           rows: [
             [
-              'Font family',
-              '`--font-family-body`',
-              'Use the active theme’s body font and regular UI text size.',
-            ],
-            [
-              'Title',
-              '`--color-text-primary`. Astryx Heading; choose a style that fits the page hierarchy',
-              'Use primary text for the title.',
+              'Chart title',
+              'Choose an Astryx Heading style that fits the page hierarchy. Heading uses `--font-family-heading` and the selected style’s size, weight, and line-height tokens.',
+              '`--color-text-primary`',
             ],
             [
               'Exact values',
+              '`--text-body-size`, `--text-body-weight`, `--text-body-leading`',
               '`--color-text-primary`',
-              'Use primary text for exact values.',
             ],
             [
-              'Subtitle',
-              '`--color-text-secondary`, `--text-body-size`',
-              'Use secondary text for these supporting labels.',
+              'Supporting text: subtitles, axis titles and tick labels, legend labels, reference line labels, and annotations',
+              '`--text-body-size`, `--text-body-weight`, `--text-body-leading`',
+              '`--color-text-secondary`',
             ],
             [
-              'Tick labels and axis titles',
-              '`--color-text-secondary`, `--text-body-size`',
-              'Use secondary text for these supporting labels.',
-            ],
-            [
-              'Legend labels',
-              '`--color-text-secondary`, `--text-body-size`',
-              'Use the regular UI text size for legend labels.',
-            ],
-            [
-              'Tooltip text',
-              'Title and values: `--color-text-primary`. Series labels: `--color-text-secondary`. `--text-body-size`; title and key values in `--font-weight-semibold`',
-              'Use semibold for tooltip titles and key values.',
-            ],
-            [
-              'Reference line label',
-              '`--color-text-secondary`, `--text-body-size`',
-              'Use the regular UI text size for supporting labels.',
-            ],
-            [
-              'Annotation labels',
-              '`--color-text-secondary`, `--text-body-size`',
-              'Use the regular UI text size for supporting labels.',
+              'Tooltips',
+              '`--text-body-size`, `--text-body-leading`. Use `--font-weight-semibold` for the title and key values, and `--text-body-weight` for other text.',
+              'Title and values: `--color-text-primary`. Series labels: `--color-text-secondary`.',
             ],
           ],
         },

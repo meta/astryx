@@ -40,18 +40,21 @@ const styles = stylex.create({
   },
 });
 
-function ContextSwatch({
+export function ContextSwatch({
   value,
   surface,
+  radius,
 }: {
   value: string;
   surface: 'light' | 'dark';
+  radius?: string;
 }) {
   return (
     <div
       style={{
         backgroundColor: surface === 'light' ? '#FFFFFF' : '#1C1C1E',
         colorScheme: surface,
+        borderRadius: radius,
       }}
       {...stylex.props(styles.surface)}>
       <div

@@ -64,13 +64,15 @@ export function ReferenceDocView({
   sections,
   sectionOverrides,
   movedAnchors,
+  showColorSwatches,
 }: {
   title: string;
-  description: string;
+  description: ReactNode;
   sections: DocSection[];
   sectionOverrides?: SectionOverrides;
   /** Saved anchors whose sections moved to another page, each to its new URL. */
   movedAnchors?: Record<string, string>;
+  showColorSwatches?: boolean;
 }) {
   const {sectionIds, blockIds, outline} = buildOutline(sections);
   const headings = showsSectionHeadings(sections);
@@ -142,7 +144,13 @@ export function ReferenceDocView({
                     );
                   }
                   return (
-                    <ContentBlockRenderer key={blockIndex} block={block} />
+                    <ContentBlockRenderer
+                      key={blockIndex}
+                      block={block}
+                      showColorSwatches={
+                        showColorSwatches && id !== 'typography'
+                      }
+                    />
                   );
                 })}
               </>

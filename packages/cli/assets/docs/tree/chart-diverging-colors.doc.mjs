@@ -35,7 +35,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Blue is colder than normal, the light neutral is normal, and red is warmer than normal.',
+          text: 'Use blue for temperatures below normal and red for temperatures above normal. Mark the baseline with a light neutral.',
         },
         {
           type: 'table',
@@ -82,7 +82,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Use red and green when the chart shows the sign without color, such as bars on either side of zero with + and − labels. For a heatmap, where color does more of the work, consider blue and orange: they are easier to tell apart in red–green color-blindness simulations, although their palest shades are still close.',
+          text: 'Use red and green when the chart shows the sign without color, such as bars on either side of zero with + and − labels.',
         },
       ],
     },

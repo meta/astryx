@@ -10,6 +10,7 @@
  * Theme packages are NOT served here — they live at /themes/<name>.
  */
 
+import {Link} from '@astryxdesign/core/Link';
 import type {Metadata} from 'next';
 import {notFound} from 'next/navigation';
 import {
@@ -104,6 +105,39 @@ export default async function DocPage({
   if (topic) {
     const isTokenTopic =
       topic.category === 'foundations' && TOKEN_TOPICS.has(topic.topic);
+    const isTokenReference = topic.topic === 'visualization-references';
+    const sections = isTokenReference
+      ? topic.sections.map(section => ({
+          ...section,
+          content: section.content.filter(
+            block =>
+              block.type !== 'prose' ||
+              !/^Each (?:color )?token’s light and dark value is in `[^`]+ docs tokens\/tokens-(?:data|color)`\.$/.test(
+                block.text ?? '',
+              ),
+          ),
+        }))
+      : topic.sections;
+    const foundationsLabel = 'Foundations';
+    const foundationsIndex = isTokenReference
+      ? topic.description.indexOf(foundationsLabel)
+      : -1;
+    const description =
+      foundationsIndex === -1 ? (
+        topic.description
+      ) : (
+        <>
+          {topic.description.slice(0, foundationsIndex)}
+          <Link
+            href="/docs/visualization-foundations"
+            type="inherit"
+            hasUnderline>
+            {foundationsLabel}
+          </Link>
+          {topic.description.slice(foundationsIndex + foundationsLabel.length)}
+        </>
+      );
+
     return isTokenTopic ? (
       <TokensDocView
         title={topic.title}
@@ -114,9 +148,10 @@ export default async function DocPage({
     ) : (
       <ReferenceDocView
         title={topic.title}
-        description={topic.description}
-        sections={topic.sections}
+        description={description}
+        sections={sections}
         movedAnchors={docAnchorRedirects[topic.topic]}
+        showColorSwatches={isTokenReference}
       />
     );
   }

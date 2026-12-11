@@ -148,7 +148,7 @@ describe('route resolution', () => {
       ['visualization-foundations', 'Foundations'],
       ['visualization-layout-and-interactions', 'Layout & interactions'],
       ['visualization-accessibility', 'Accessibility'],
-      ['visualization-references', 'References'],
+      ['visualization-references', 'Token reference'],
     ];
     for (const [slug, title] of subpages) {
       const page = pageBySlug.get(slug);
@@ -171,7 +171,6 @@ describe('route resolution', () => {
       ['chart-categorical-colors', 'Categorical'],
       ['chart-sequential-colors', 'Sequential'],
       ['chart-reference-colors', 'Reference'],
-      ['chart-semantic-colors', 'Semantic'],
       ['chart-diverging-colors', 'Diverging'],
       ['chart-surface-tokens', 'Chart surface'],
       ['chart-typography-tokens', 'Typography'],

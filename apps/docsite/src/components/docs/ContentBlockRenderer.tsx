@@ -9,7 +9,13 @@ import {ListBlock} from './ListBlock';
 import {Heading} from '@astryxdesign/core/Text';
 import type {ContentBlock} from '../../generated/docsRegistry';
 
-export function ContentBlockRenderer({block}: {block: ContentBlock}) {
+export function ContentBlockRenderer({
+  block,
+  showColorSwatches,
+}: {
+  block: ContentBlock;
+  showColorSwatches?: boolean;
+}) {
   switch (block.type) {
     case 'prose':
       return <ProseBlock text={block.text ?? ''} />;
@@ -33,7 +39,11 @@ export function ContentBlockRenderer({block}: {block: ContentBlock}) {
       );
     case 'table':
       return (
-        <TableBlock headers={block.headers ?? []} rows={block.rows ?? []} />
+        <TableBlock
+          headers={block.headers ?? []}
+          rows={block.rows ?? []}
+          showColorSwatches={showColorSwatches}
+        />
       );
     case 'list':
       return <ListBlock items={block.items ?? []} listStyle={block.style} />;
