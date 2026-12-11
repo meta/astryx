@@ -353,7 +353,7 @@ describe('readPublicExports', () => {
     });
   });
 
-  it('leaves out type-only exports and a module it cannot find', () => {
+  it('leaves out type-only exports and names a star module it cannot read', () => {
     expect(
       kinds({
         'pkg/src/index.ts': [
@@ -366,7 +366,7 @@ describe('readPublicExports', () => {
         'pkg/src/mode.ts':
           'export type Mode = 1;\nexport function useMode() {}',
       }),
-    ).toEqual({useMode: 'hook'});
+    ).toEqual({useMode: 'hook', 'pkg/src/missing': 'unreadable'});
   });
 
   it('records the declaring file and local name of an alias', () => {

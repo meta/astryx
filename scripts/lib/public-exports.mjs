@@ -27,14 +27,15 @@ const EXTENSIONS = ['.ts', '.tsx', '/index.ts', '/index.tsx'];
 /**
  * @typedef {object} ExportedValue
  * @property {string} name the exported name
- * @property {'hook' | 'component' | 'value'} kind
+ * @property {'hook' | 'component' | 'value' | 'unreadable'} kind `unreadable`:
+ *   an `export *` of a module the reader cannot read, named by its path
  * @property {string} file repo-relative file that declares it
  * @property {string} local its name in that file
  */
 
 /**
  * @typedef {object} Binding
- * @property {'type' | 'value' | 'unknown'} space
+ * @property {'type' | 'value' | 'unknown' | 'unread'} space
  * @property {string} file
  * @property {string} local
  * @property {ts.Node | null} node the declaration, when this file declares it
@@ -57,6 +58,19 @@ const PASS_THROUGH = /^Object\.freeze$/;
  */
 function isPackageSpecifier(spec) {
   return spec != null && !spec.startsWith('.') && !spec.startsWith('/');
+}
+
+/**
+ * The identity of a module the reader cannot read: another package's
+ * specifier, or a relative module's path from the repository root.
+ * @param {string} file the file that names the module
+ * @param {string} spec
+ * @returns {string}
+ */
+function unreadModule(file, spec) {
+  return isPackageSpecifier(spec)
+    ? spec
+    : path.posix.join(path.posix.dirname(file), spec);
 }
 
 /**
@@ -242,7 +256,7 @@ export function readPublicExports(reader, entries) {
     if (!texts.has(file)) texts.set(file, reader.read(file));
     return texts.get(file) ?? null;
   };
-  /** @type {Map<string, {exports: Map<string, Binding>, locals: Map<string, Binding>, imports: Map<string, {from: string | null, source: string, name: string, typeOnly: boolean}>, stars: string[], named: Array<{from: string | null, source: string | null, external: boolean, name: string, exported: string, typeOnly: boolean}>, defaultExpression: ts.Expression | null}>} */
+  /** @type {Map<string, {exports: Map<string, Binding>, locals: Map<string, Binding>, imports: Map<string, {from: string | null, source: string, name: string, typeOnly: boolean}>, stars: string[], unreadStars: string[], named: Array<{from: string | null, source: string | null, external: boolean, name: string, exported: string, typeOnly: boolean}>, defaultExpression: ts.Expression | null}>} */
   const modules = new Map();
   /** @type {Map<string, Map<string, Binding>>} */
   const resolved = new Map();
@@ -277,6 +291,7 @@ export function readPublicExports(reader, entries) {
       locals: new Map(),
       imports: new Map(),
       stars: [],
+      unreadStars: [],
       named: [],
       /** @type {ts.Expression | null} */
       defaultExpression: null,
@@ -387,6 +402,9 @@ export function readPublicExports(reader, entries) {
         const clause = statement.exportClause;
         if (clause == null) {
           if (from && !statement.isTypeOnly) info.stars.push(from);
+          if (!from && spec?.startsWith('.') && !statement.isTypeOnly) {
+            info.unreadStars.push(unreadModule(file, spec));
+          }
         } else if (ts.isNamespaceExport(clause)) {
           if (!statement.isTypeOnly) {
             declare(clause.name.text, 'value', null, true);
@@ -426,6 +444,10 @@ export function readPublicExports(reader, entries) {
         if (name !== 'default' && !out.has(name)) out.set(name, binding);
       }
     }
+    // A path is never an export name, so it cannot collide with one.
+    for (const module of info.unreadStars) {
+      out.set(module, {space: 'unread', file: module, local: '*', node: null});
+    }
     for (const [name, binding] of info.exports) out.set(name, binding);
     const expression = info.defaultExpression;
     if (expression) {
@@ -454,14 +476,10 @@ export function readPublicExports(reader, entries) {
           binding = {space: 'type', file, local: item.name, node: null};
         } else if (!binding && imported?.from) {
           binding = exportsOf(imported.from, visiting).get(imported.name);
-        } else if (
-          !binding &&
-          imported &&
-          isPackageSpecifier(imported.source)
-        ) {
+        } else if (!binding && imported) {
           binding = {
             space: 'unknown',
-            file: imported.source,
+            file: unreadModule(file, imported.source),
             local: imported.name,
             node: null,
           };
@@ -469,10 +487,10 @@ export function readPublicExports(reader, entries) {
       }
       binding ??= {
         space: 'unknown',
-        // Another package's export is one export, whichever file re-exports
-        // it.
+        // A module the reader cannot read has one identity, whichever file
+        // re-exports from it.
         file:
-          item.from ?? (isPackageSpecifier(item.source) ? item.source : file),
+          item.from ?? (item.source ? unreadModule(file, item.source) : file),
         local: item.name,
         node: null,
       };
@@ -510,7 +528,10 @@ export function readPublicExports(reader, entries) {
     if (binding.space === 'type') continue;
     values.push({
       name,
-      kind: classify(name, binding, lookup),
+      kind:
+        binding.space === 'unread'
+          ? 'unreadable'
+          : classify(name, binding, lookup),
       file: binding.file,
       local: binding.local,
     });

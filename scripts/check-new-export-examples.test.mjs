@@ -59,6 +59,13 @@ const TILE_BASE = {
   'packages/core/src/index.ts': "export {Tile} from 'tile-kit';\n",
 };
 
+/** A base whose entry re-exports Tile from a JavaScript module. */
+const JS_BASE = {
+  ...BASE,
+  'packages/core/src/index.ts': "export {Tile} from './legacy/a.js';\n",
+  'packages/core/src/legacy/a.js': 'export function Tile() { return null; }\n',
+};
+
 /**
  * The docsite example index, as the generator writes it.
  * @param {Record<string, {isHook?: boolean, live?: number, setup?: number}>} pages
@@ -227,6 +234,37 @@ describe('new public components and hooks need a docsite example', () => {
         TILE_BASE,
       ),
     ).toEqual([]);
+  });
+
+  it('fails a new star re-export of a module it cannot read', () => {
+    expect(
+      gapsFor(
+        {
+          'packages/core/src/index.ts':
+            "export * from './Button/Button';\nexport * from './legacy/widget.js';\n",
+          'packages/core/src/legacy/widget.js':
+            'export function Widget() { return null; }\n',
+        },
+        {},
+      ),
+    ).toEqual([
+      'module packages/core/src/legacy/widget.js: the check cannot read it, so it cannot list what it exports',
+    ]);
+  });
+
+  it('tells re-exports from two unread modules apart by their paths', () => {
+    expect(
+      gapsFor(
+        {
+          'packages/core/src/index.ts':
+            "export {Tile} from './legacy/a.js';\nexport {Tile as Card} from './legacy/b.js';\n",
+          'packages/core/src/legacy/b.js':
+            'export function Tile() { return null; }\n',
+        },
+        {},
+        JS_BASE,
+      ),
+    ).toEqual(['component Card: no docsite page']);
   });
 
   it('reads every exports entry with a source except ./internal/*', () => {

@@ -110,11 +110,16 @@ export function readExampleIndex(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8')).packages;
 }
 
+const UNREADABLE =
+  'the check cannot read it, so it cannot list what it exports: make it a ' +
+  '.ts or .tsx module, or re-export its names one by one';
+
 /**
  * @typedef {object} Gap
  * @property {string} pkg package name
  * @property {string} name
- * @property {'component' | 'hook'} kind
+ * @property {'component' | 'hook' | 'module'} kind `module`: a module the
+ *   check cannot read, so it cannot list the module's exports
  * @property {string} problem what the docsite lacks, and how to add it
  */
 
@@ -211,6 +216,10 @@ export function findNewExportGaps(root, base, index) {
     for (const item of head) {
       if (item.kind === 'value' || baseNames.has(item.name)) continue;
       if (baseDeclarations.has(`${item.file}#${item.local}`)) continue;
+      if (item.kind === 'unreadable') {
+        gaps.push({pkg, name: item.name, kind: 'module', problem: UNREADABLE});
+        continue;
+      }
       const problem = exampleProblem(item, pkg, packageDir, index, root);
       if (problem) gaps.push({pkg, name: item.name, kind: item.kind, problem});
     }
@@ -237,6 +246,10 @@ export function findAllExportGaps(root, index) {
     const pkg = found.name;
     for (const item of readPublicExports(reader, found.entries)) {
       if (item.kind === 'value') continue;
+      if (item.kind === 'unreadable') {
+        gaps.push({pkg, name: item.name, kind: 'module', problem: UNREADABLE});
+        continue;
+      }
       const problem = exampleProblem(item, pkg, packageDir, index, root);
       if (problem) gaps.push({pkg, name: item.name, kind: item.kind, problem});
     }
