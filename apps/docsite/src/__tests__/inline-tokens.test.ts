@@ -76,6 +76,46 @@ describe('tokenizeInline', () => {
     expect(tokenizeInline('a ` b')).toEqual([{type: 'text', value: 'a ` b'}]);
   });
 
+  it('splits a swatch tag out of the surrounding text', () => {
+    expect(
+      tokenizeInline(
+        '{@swatch --color-data-gray-1 dark} Fill, {@swatch  --color-border  light } outline',
+      ),
+    ).toEqual([
+      {type: 'swatch', token: '--color-data-gray-1', mode: 'dark'},
+      {type: 'text', value: ' Fill, '},
+      {type: 'swatch', token: '--color-border', mode: 'light'},
+      {type: 'text', value: ' outline'},
+    ]);
+  });
+
+  it('keeps a swatch tag in a code span as code', () => {
+    expect(tokenizeInline('write `{@swatch --color-border light}`')).toEqual([
+      {type: 'text', value: 'write '},
+      {type: 'code', value: '{@swatch --color-border light}'},
+    ]);
+  });
+
+  it('shows an escaped swatch tag as text with one @ fewer', () => {
+    expect(tokenizeInline('or {@@swatch --color-border light}.')).toEqual([
+      {type: 'text', value: 'or {@swatch --color-border light}.'},
+    ]);
+    expect(tokenizeInline('{@@@swatch x}')).toEqual([
+      {type: 'text', value: '{@@swatch x}'},
+    ]);
+  });
+
+  it('keeps a malformed swatch tag as text', () => {
+    for (const text of [
+      '{@swatch --color-border}',
+      '{@swatch --color-border dim}',
+      '{@swatch --color-border light extra}',
+      '{@swatch --spacing-1 light}',
+    ]) {
+      expect(tokenizeInline(text)).toEqual([{type: 'text', value: text}]);
+    }
+  });
+
   it('keeps external and internal hrefs verbatim', () => {
     expect(
       tokenizeInline('[MDN](https://developer.mozilla.org/en-US/)'),

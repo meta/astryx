@@ -85,6 +85,18 @@ export function useResolveTokenForMode(): (
   };
 }
 
+/**
+ * A token's value in one mode in a theme, over Core's defaults, as the token
+ * tables resolve it.
+ */
+export function themeTokenForMode(
+  rawTheme: Parameters<typeof buildTokenMap>[0],
+  name: string,
+  mode: 'light' | 'dark',
+): string {
+  return buildTokenMap(rawTheme, mode)[name] ?? '';
+}
+
 export function hasDualMode(_theme: UseThemeReturn): boolean {
   return true;
 }
