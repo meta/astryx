@@ -34,7 +34,7 @@ export class PathSafetyError extends Error {
     super(message);
     this.name = 'PathSafetyError';
     this.code = code;
-    /** True when the path is inside the root but a symlink in it leads out. */
+    /** True when the path is inside the root and a symlink leads out or cannot be canonicalized. */
     this.viaSymlink = viaSymlink;
   }
 }
@@ -286,7 +286,7 @@ function canonicalPath(target, hops = 0) {
   }
   const link = fs.readlinkSync(target);
   return canonicalPath(
-    path.resolve(canonicalPath(path.dirname(target), hops + 1), link),
+    path.resolve(fs.realpathSync.native(path.dirname(target)), link),
     hops + 1,
   );
 }
