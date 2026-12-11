@@ -39,10 +39,6 @@ import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
 
 registerEnglishFallback(english);
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export type KeyboardHintOrientation = 'horizontal' | 'vertical' | 'both';
 
 export interface UseKeyboardHintOptions {
@@ -102,10 +98,6 @@ export interface UseKeyboardHintReturn {
   onKeyDown: (e: React.KeyboardEvent) => void;
 }
 
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
-
 const ARROW_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 
 const ARROW_HINT_KEYS: Record<
@@ -116,10 +108,6 @@ const ARROW_HINT_KEYS: Record<
   vertical: ['up', 'down'],
   both: ['left', 'right', 'up', 'down'],
 };
-
-// ---------------------------------------------------------------------------
-// Hook
-// ---------------------------------------------------------------------------
 
 /**
  * Shows an ephemeral visual hint ("← → to navigate") anchored to the focused
@@ -185,7 +173,6 @@ export function useKeyboardHint(
   });
   layerAnchorRef.current = layer.ref;
 
-  // Hide + mark dismissed (won't re-show for this instance)
   const dismiss = useCallback(() => {
     dismissedRef.current = true;
     clearDismissTimeout();
@@ -201,7 +188,6 @@ export function useKeyboardHint(
     }
   }, [dismiss, isEnabled, layer.isOpen]);
 
-  // Show the layer anchored to the focused element
   const show = useCallback(
     (anchor: HTMLElement) => {
       if (dismissedRef.current || !isEnabled) {
@@ -241,14 +227,11 @@ export function useKeyboardHint(
     [clearDismissTimeout],
   );
 
-  // --- Handlers ---
-
   const onFocus = useCallback(
     (e: React.FocusEvent) => {
       if (dismissedRef.current || !isEnabled) {
         return;
       }
-      // Only show on keyboard focus (focus-visible)
       const target = e.target as HTMLElement;
       if (!target.matches(':focus-visible')) {
         return;
@@ -260,7 +243,6 @@ export function useKeyboardHint(
       if (!container.contains(target)) {
         return;
       }
-      // Only show when focus enters from outside the container
       if (
         e.relatedTarget instanceof Node &&
         container.contains(e.relatedTarget)
@@ -278,12 +260,10 @@ export function useKeyboardHint(
         return;
       }
       const container = e.currentTarget as HTMLElement;
-      // Only dismiss when focus leaves the container entirely
       if (
         e.relatedTarget instanceof Node &&
         container.contains(e.relatedTarget)
       ) {
-        // Focus moved within — re-anchor to the new target
         if (!dismissedRef.current && e.relatedTarget instanceof HTMLElement) {
           layerAnchorRef.current(e.relatedTarget);
         }
@@ -305,8 +285,6 @@ export function useKeyboardHint(
     },
     [dismiss],
   );
-
-  // --- Render the hint element ---
 
   const arrowContent = (
     <span {...stylex.props(anchoredHintStyles.keys)}>

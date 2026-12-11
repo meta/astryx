@@ -42,7 +42,6 @@ const styles = stylex.create({
     borderWidth: 0,
     borderStyle: 'none',
 
-    // Surface
     backgroundColor: colorVars['--color-background-popover'],
     borderRadius: radiusVars['--radius-element'],
     boxShadow: shadowVars['--shadow-low'],
@@ -51,13 +50,11 @@ const styles = stylex.create({
     paddingInlineStart: spacingVars['--spacing-2'],
     paddingInlineEnd: spacingVars['--spacing-2'],
 
-    // Typography
     fontSize: typeScaleVars['--text-supporting-size'],
     lineHeight: typeScaleVars['--text-supporting-leading'],
     color: colorVars['--color-text-secondary'],
     whiteSpace: 'nowrap',
 
-    // Animation
     opacity: {
       default: 0,
       ':popover-open': 1,
