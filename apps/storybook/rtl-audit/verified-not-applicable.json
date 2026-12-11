@@ -384,7 +384,11 @@
   },
   {
     "component": "lab/CommentList",
-    "reason": "CommentList is a block-axis timeline of CommentThread and CommentEvent rows inside the core ChatLayout and ChatMessageList, with the composer docked on the block axis. It adds no horizontal positioning, directional glyphs, or arrow-key behavior of its own: rows, rails, and dividers use logical properties, and the load-earlier control and error Banners are centered or full width."
+    "reason": "CommentList is a block-axis timeline of CommentThread and CommentEvent rows, inside the core ChatMessageList when a CommentLayout holds it. It adds no horizontal positioning, directional glyphs, or arrow-key behavior of its own: rows, rails, and dividers use logical properties, and the load-earlier control and error Banners are centered or full width."
+  },
+  {
+    "component": "lab/CommentLayout",
+    "reason": "CommentLayout is the core ChatLayout with a block-axis log and a composer docked on the block axis, plus a logical inline inset on the dock. It adds no horizontal positioning, directional glyphs, or arrow-key behavior of its own; the core audit covers ChatLayout."
   },
   {
     "component": "lab/Comment",

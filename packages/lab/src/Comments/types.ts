@@ -241,9 +241,12 @@ type MaybePromise = void | Promise<void>;
 /**
  * The behavior every part of the family shares: the viewer, the mode, the
  * actions, drafts, selection, and edit history. `CommentsProvider` holds it.
- * A `CommentList`, `CommentThread` or `Comment` that no provider surrounds
- * takes the same props and holds it itself; inside a provider, a part takes it
- * from the provider.
+ * Every prop is optional on every part. A `CommentList`, `CommentThread` or
+ * `Comment` that no provider surrounds holds it from its own props and offers
+ * only the behavior whose props it gets. Inside a provider, a part reads each
+ * prop it does not get from the provider, and each prop it gets wins over the
+ * provider's for that part, except selection: the provider alone owns
+ * selection and drafts.
  */
 export interface CommentsProviderProps {
   /** The parts that share this behavior. */
@@ -334,14 +337,23 @@ export interface CommentsProviderProps {
    * highlight the selected thread's passage, or select a thread from its
    * highlight. Host selection opens the body and replies and scrolls the
    * thread into view without moving focus or opening the reply composer. Omit
-   * it to let the family own selection.
+   * it to let the family own selection. A `CommentList` inside a
+   * `CommentsProvider` ignores it, with a development warning: the provider
+   * owns selection and drafts.
    */
   selectedThreadId?: string | null;
-  /** Called when the viewer selects (`threadId`) or deselects (`null`) a thread. */
+  /**
+   * Called when the viewer selects (`threadId`) or deselects (`null`) a
+   * thread. Ignored on a `CommentList` inside a `CommentsProvider`, like
+   * `selectedThreadId`.
+   */
   onSelectedThreadChange?: (threadId: string | null) => void;
 }
 
-/** The shared behavior a part takes when no `CommentsProvider` surrounds it. */
+/**
+ * The shared behavior a part takes. Each prop is optional: it is read from a
+ * surrounding `CommentsProvider` when omitted.
+ */
 export type CommentsBehaviorProps = Omit<
   CommentsProviderProps,
   'children' | 'selectedThreadId' | 'onSelectedThreadChange'

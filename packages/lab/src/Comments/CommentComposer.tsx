@@ -62,7 +62,11 @@ import {
   MetadataSeparator,
   QuotedPassage,
 } from './CommentParts';
-import {useOptionalCommentsContext} from './CommentsScope';
+import {
+  hasBehavior,
+  useOptionalCommentsContext,
+  type CommentsBehavior,
+} from './CommentsScope';
 import {useOptionalCommentThreadContext} from './CommentThreadContext';
 import {
   appendDraftBlock,
@@ -213,6 +217,8 @@ export interface CommentComposerBaseProps {
   agentCommands: readonly CommentAgentCommand[];
   /** The footer's content; the default footer holds the attach button. */
   children?: ReactNode;
+  /** Product controls after the footer's content. */
+  controls?: ReactNode;
   /** Focuses the input whenever it changes, e.g. when Reply opens it. */
   focusKey?: string;
   /** Reports an upload in flight, so a thread can hold its other actions. */
@@ -228,6 +234,7 @@ export function CommentComposerBase({
   children,
   context,
   contextLabel,
+  controls,
   error,
   focusKey,
   highlightColor,
@@ -483,6 +490,10 @@ export function CommentComposerBase({
         gap={2}
         width="100%"
         aria-busy={isBusy || undefined}
+        // A composer can sit inside a list's log. The viewer's own typing
+        // must not reach the log's announcements, so the composer's error
+        // Banner announces itself.
+        aria-live="off"
         {...restRootProps}
         {...mergeProps(
           themeProps('comment-composer'),
@@ -528,6 +539,7 @@ export function CommentComposerBase({
             <ErrorBanner
               key={error != null ? 'error' : `action-${actionErrorSerial}`}
               content={errorBanner}
+              announcesItself
               // The Banner unmounts once the retry starts; keep focus in the input.
               onBeforeAction={() => inputRef.current?.focus()}
               data-composer-error="banner"
@@ -610,6 +622,7 @@ export function CommentComposerBase({
                   />
                 )}
                 {children ?? <CommentComposerFooter />}
+                {controls}
               </>
             }
             sendButton={
@@ -643,17 +656,30 @@ export interface CommentComposerProps extends Omit<
    * The draft, controlled. Pass it with `onChange` and `onSubmit` for a
    * composer you run yourself. Omit it inside a `CommentsProvider` or
    * `CommentList`, which then owns the new-comment draft, or inside a
-   * `CommentThread`, which owns the reply draft.
+   * `CommentThread`, which owns the reply draft. Inside a provider, list or
+   * thread, each other prop you pass wins over theirs for this composer, and
+   * each one you omit is read from them.
    */
   value?: string;
   onChange?: (value: string) => void;
-  /** Posts the draft: Enter, or the Post button. Empty drafts never post. */
+  /**
+   * Posts the draft: Enter, or the Post button. Empty drafts never post.
+   * Optional; read from a surrounding `CommentsProvider` (`onSubmit`) when
+   * omitted.
+   */
   onSubmit?: (value: string) => void;
-  /** Placeholder of the input. Defaults to the localized "Write a comment…". */
+  /**
+   * Placeholder of the input. Optional; read from a surrounding
+   * `CommentsProvider` (`composerPlaceholder`) when omitted, else the
+   * localized "Write a comment…".
+   */
   placeholder?: string;
   /** Accessible name of the input. Defaults to the placeholder. */
   label?: string;
-  /** Holds Post and the footer's buttons while a post is in flight. */
+  /**
+   * Holds Post and the footer's buttons while a post is in flight. Optional;
+   * read from a surrounding `CommentsProvider` when omitted.
+   */
   isSubmitting?: boolean;
   /** Shows an error Banner above the composer. */
   error?: string;
@@ -666,25 +692,42 @@ export interface CommentComposerProps extends Omit<
   anchor?: CommentAnchor;
   /** Adds Remove quoted text to the quoted passage. */
   onAnchorDismiss?: () => void;
-  /** The palette color the host highlights passages in. @default 'yellow' */
+  /**
+   * The palette color the host highlights passages in. Optional; read from a
+   * surrounding `CommentsProvider` when omitted. @default 'yellow'
+   */
   highlightColor?: CommentHighlightColor;
   /**
    * Uploads images attached, pasted, or dropped in the input, and appends the
    * stored images to the draft as Markdown. Adds the attach button.
+   * Optional; read from a surrounding `CommentsProvider` when omitted.
    */
   onUploadImages?: (
     files: readonly File[],
   ) =>
     readonly CommentUploadedImage[] | Promise<readonly CommentUploadedImage[]>;
-  /** Typeahead triggers, such as an `@` people search. */
+  /**
+   * Typeahead triggers, such as an `@` people search. Optional; read from a
+   * surrounding `CommentsProvider` (`composerTriggers`) when omitted.
+   */
   triggers?: readonly ChatComposerTrigger[];
-  /** Agents the comment can address: typing `/` lists them. */
+  /**
+   * Agents the comment can address: typing `/` lists them. Optional; read
+   * from a surrounding `CommentsProvider` when omitted.
+   */
   agentCommands?: readonly CommentAgentCommand[];
   /**
-   * The composer's footer, usually a `CommentComposerFooter` with your own
-   * controls. Without it, the footer holds the attach button alone.
+   * The composer's footer, usually a `CommentComposerFooter` with the pieces
+   * you compose, such as an emoji button. Without it, the footer holds the
+   * attach button alone.
    */
   children?: ReactNode;
+  /**
+   * Your own controls after the footer, before Post, such as a choice your
+   * app reads when the comment posts. Keep it to one short control: the
+   * footer does not wrap.
+   */
+  controls?: ReactNode;
 }
 
 function useMountedAnchorFocusKey(anchor: CommentAnchor | undefined) {
@@ -719,7 +762,7 @@ export function CommentComposer({
   onSubmit,
   placeholder,
   label,
-  isSubmitting = false,
+  isSubmitting,
   error,
   onRetry,
   anchor,
@@ -729,17 +772,33 @@ export function CommentComposer({
   triggers,
   agentCommands,
   children,
+  controls,
   ref,
   ...rootProps
 }: CommentComposerProps) {
   const t = useTranslator();
-  const scope = useOptionalCommentsContext();
+  const providerScope = useOptionalCommentsContext();
   const thread = useOptionalCommentThreadContext();
   const focusKey = useMountedAnchorFocusKey(anchor);
   const commentContext: CommentComposerContext =
     anchor != null ? {kind: 'comment', anchor} : {kind: 'comment'};
+  // Each prop this composer gets wins over its provider's value for it.
+  const ownBehavior: CommentsBehavior = {
+    composerPlaceholder: placeholder,
+    highlightColor,
+    composerTriggers: triggers,
+    agentCommands,
+    isSubmitting,
+    onUploadImages:
+      onUploadImages == null ? undefined : files => onUploadImages(files),
+    onSubmit: onSubmit == null ? undefined : content => onSubmit(content),
+  };
+  const scope =
+    providerScope != null && hasBehavior(ownBehavior)
+      ? providerScope.withBehavior(ownBehavior)
+      : providerScope;
 
-  if (value !== undefined || scope == null) {
+  if (scope == null) {
     return (
       <CommentComposerBase
         value={value ?? ''}
@@ -747,7 +806,7 @@ export function CommentComposer({
         onSubmit={onSubmit ?? (() => {})}
         placeholder={placeholder ?? t('@astryx.commentComposer.placeholder')}
         label={label}
-        isSubmitting={isSubmitting}
+        isSubmitting={isSubmitting ?? false}
         error={error}
         onRetryError={onRetry}
         context={commentContext}
@@ -758,6 +817,45 @@ export function CommentComposer({
         triggers={triggers ?? NO_TRIGGERS}
         agentCommands={agentCommands ?? NO_AGENT_COMMANDS}
         focusKey={focusKey}
+        controls={controls}
+        rootRef={ref}
+        rootProps={rootProps}>
+        {children}
+      </CommentComposerBase>
+    );
+  }
+
+  const placeholderFor = (fallback: string) =>
+    scope.composerPlaceholder ?? fallback;
+  const uploadImagesFor = (context: CommentComposerContext) =>
+    scope.onUploadImages == null
+      ? undefined
+      : (files: readonly File[]) =>
+          scope.onUploadImages?.(files, context) ?? [];
+
+  if (value !== undefined) {
+    // The host owns this draft; the provider gives what the composer lacks.
+    return (
+      <CommentComposerBase
+        value={value}
+        onChange={onChange ?? (() => {})}
+        onSubmit={
+          onSubmit ?? (next => scope.submitComment(next, commentContext))
+        }
+        placeholder={placeholderFor(t('@astryx.commentComposer.placeholder'))}
+        label={label}
+        isSubmitting={scope.isSubmitting}
+        error={error}
+        onRetryError={onRetry}
+        context={commentContext}
+        anchor={anchor}
+        onAnchorDismiss={onAnchorDismiss}
+        highlightColor={scope.highlightColor}
+        onUploadImages={uploadImagesFor(commentContext)}
+        triggers={scope.composerTriggers ?? NO_TRIGGERS}
+        agentCommands={scope.agentCommands}
+        focusKey={focusKey}
+        controls={controls}
         rootRef={ref}
         rootProps={rootProps}>
         {children}
@@ -802,13 +900,11 @@ export function CommentComposer({
             value={scope.replyDraft}
             onChange={scope.changeReplyDraft}
             onSubmit={next => scope.submitReply(thread.thread.id, next)}
-            placeholder={
-              placeholder ??
-              scope.composerPlaceholder ??
+            placeholder={placeholderFor(
               t('@astryx.comments.replyPlaceholder', {
                 name: target.comment.author.name,
-              })
-            }
+              }),
+            )}
             label={label}
             contextLabel={t('@astryx.comments.replyingContext', {
               name: target.comment.author.name,
@@ -821,19 +917,18 @@ export function CommentComposer({
             isSubmitting={scope.isSubmitting}
             error={error ?? scope.replyError}
             onRetryError={
-              scope.replyError != null
-                ? () => scope.submitReply(thread.thread.id, scope.replyDraft)
-                : onRetry
+              error != null
+                ? onRetry
+                : scope.replyError != null
+                  ? () => scope.submitReply(thread.thread.id, scope.replyDraft)
+                  : undefined
             }
-            highlightColor={highlightColor ?? scope.highlightColor}
-            triggers={triggers ?? scope.composerTriggers ?? NO_TRIGGERS}
-            agentCommands={agentCommands ?? scope.agentCommands}
+            highlightColor={scope.highlightColor}
+            triggers={scope.composerTriggers ?? NO_TRIGGERS}
+            agentCommands={scope.agentCommands}
             onActionPendingChange={scope.composerActionPendingChange}
-            onUploadImages={
-              scope.onUploadImages == null
-                ? onUploadImages
-                : files => scope.onUploadImages?.(files, replyContext) ?? []
-            }
+            onUploadImages={uploadImagesFor(replyContext)}
+            controls={controls}
             rootRef={ref}
             rootProps={rootProps}>
             {children}
@@ -852,28 +947,23 @@ export function CommentComposer({
       value={scope.commentDraft}
       onChange={next => scope.changeCommentDraft(next, commentContext)}
       onSubmit={next => scope.submitComment(next, commentContext)}
-      placeholder={
-        placeholder ??
-        scope.composerPlaceholder ??
-        t('@astryx.commentComposer.placeholder')
-      }
+      placeholder={placeholderFor(t('@astryx.commentComposer.placeholder'))}
       label={label}
       isSubmitting={scope.isSubmitting}
-      error={scope.commentError ?? error}
+      error={error ?? scope.commentError}
       onRetryError={
-        scope.commentError != null
-          ? () => scope.submitComment(scope.commentDraft, commentContext)
-          : onRetry
+        error != null
+          ? onRetry
+          : scope.commentError != null
+            ? () => scope.submitComment(scope.commentDraft, commentContext)
+            : undefined
       }
-      highlightColor={highlightColor ?? scope.highlightColor}
-      triggers={triggers ?? scope.composerTriggers ?? NO_TRIGGERS}
-      agentCommands={agentCommands ?? scope.agentCommands}
+      highlightColor={scope.highlightColor}
+      triggers={scope.composerTriggers ?? NO_TRIGGERS}
+      agentCommands={scope.agentCommands}
       onActionPendingChange={scope.composerActionPendingChange}
-      onUploadImages={
-        scope.onUploadImages == null
-          ? onUploadImages
-          : files => scope.onUploadImages?.(files, commentContext) ?? []
-      }
+      onUploadImages={uploadImagesFor(commentContext)}
+      controls={controls}
       rootRef={ref}
       rootProps={rootProps}>
       {children}

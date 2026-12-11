@@ -137,12 +137,13 @@ export const docs = {
       name: 'isSelected',
       type: 'boolean',
       description:
-        'Whether the thread is open, controlled: body unclamped and replies shown. Omit it to let the thread own selection. Host-controlled selection never moves focus or opens the reply composer; a viewer Reply action does.',
+        'Whether the thread is open, controlled: body unclamped and replies shown. Omit it to let the thread own selection. Host-controlled selection never moves focus or opens the reply composer; a viewer Reply action does. Ignored, with a development warning, inside a CommentsProvider or CommentList, which owns selection and drafts: use their `selectedThreadId` there.',
     },
     {
       name: 'onSelectedChange',
       type: '(isSelected: boolean) => void',
-      description: 'Called when the viewer opens or closes the thread.',
+      description:
+        'Called when the viewer opens or closes the thread. Ignored inside a CommentsProvider or CommentList, like `isSelected`.',
     },
     {
       name: 'onDismiss',
@@ -153,121 +154,132 @@ export const docs = {
     {
       name: 'currentUser',
       type: 'CommentUser',
-      description: 'The viewer, for own-comment actions and the reply avatar.',
+      description:
+        'The viewer, for own-comment actions and the reply avatar. Optional; read from CommentsProvider when omitted.',
     },
     {
       name: 'mode',
       type: "'interactive' | 'non-editable' | 'read-only'",
       default: "'interactive'",
-      description: 'Which actions show, as on CommentList.',
+      description:
+        'Which actions show, as on CommentList. Optional; read from CommentsProvider when omitted.',
     },
     {
       name: 'onSubmit',
       type: '(content: string, parentCommentId?: string) => void | Promise<void>',
       description:
-        'Posts a reply, always with the thread’s first comment as the parent. A rejected Promise restores the draft and shows an error with Retry.',
+        'Posts a reply, always with the thread’s first comment as the parent. A rejected Promise restores the draft and shows an error with Retry. Optional; read from CommentsProvider when omitted.',
     },
     {
       name: 'onComposerDraftChange',
       type: '(value: string, context: CommentComposerContext) => void',
       description:
-        'Reports internally owned reply and edit drafts, including seeds and an empty value after submit, cancel, or a target switch. Route updates by `context` and own transport timing in your app.',
+        'Reports internally owned reply and edit drafts, including seeds and an empty value after submit, cancel, or a target switch. Route updates by `context` and own transport timing in your app. Optional; read from CommentsProvider when omitted.',
     },
     {
       name: 'onSaveEdit',
       type: '(commentId: string, content: string) => void | Promise<void>',
       description:
-        'Adds Edit to the viewer’s own comments and saves the new Markdown.',
+        'Adds Edit to the viewer’s own comments and saves the new Markdown. Optional; read from CommentsProvider when omitted.',
     },
     {
       name: 'onDelete',
       type: '(commentId: string) => void | Promise<void>',
       description:
-        'Adds Delete to the viewer’s own comments, confirmed in a dialog first.',
+        'Adds Delete to the viewer’s own comments, confirmed in a dialog first. Optional; read from CommentsProvider when omitted.',
     },
     {
       name: 'onReact',
       type: '(commentId: string, reactionKey: string, option?: CommentReactionOption) => void | Promise<void>',
-      description: 'Toggles the viewer’s reaction by its stable key.',
+      description:
+        'Toggles the viewer’s reaction by its stable key. Optional; read from CommentsProvider when omitted.',
     },
     {
       name: 'onRetryComment',
       type: '(commentId: string) => void | Promise<void>',
-      description: 'Adds Retry to a comment whose `status` is `error`.',
+      description:
+        'Adds Retry to a comment whose `status` is `error`. Optional; read from CommentsProvider when omitted.',
     },
     {
       name: 'onResolveThread',
       type: '(commentId: string) => void | Promise<void>',
-      description: 'Adds Mark as resolved to an open thread.',
+      description:
+        'Adds Mark as resolved to an open thread. Optional; read from CommentsProvider when omitted.',
     },
     {
       name: 'onReopenThread',
       type: '(commentId: string) => void | Promise<void>',
-      description: 'Adds Reopen to a resolved thread.',
+      description:
+        'Adds Reopen to a resolved thread. Optional; read from CommentsProvider when omitted.',
     },
     {
       name: 'loadVersions',
       type: '(commentId: string) => readonly CommentVersion[] | Promise<readonly CommentVersion[]>',
       description:
-        'Returns a comment’s full edit history, newest first, current version included, at once or as a Promise.',
+        'Returns a comment’s full edit history, newest first, current version included, at once or as a Promise. Optional; read from CommentsProvider when omitted.',
     },
     {
       name: 'onUploadImages',
       type: '(files: readonly File[], context: CommentComposerContext) => CommentUploadedImage[] | Promise<CommentUploadedImage[]>',
       description:
-        'Uploads images attached, pasted, or dropped in the reply composer and appends them as Markdown images.',
+        'Uploads images attached, pasted, or dropped in the reply composer and appends them as Markdown images. Optional; read from CommentsProvider when omitted.',
     },
     {
       name: 'isSubmitting',
       type: 'boolean',
       default: 'false',
-      description: 'Host-controlled pending state for the reply composer.',
+      description:
+        'Host-controlled pending state for the reply composer. Optional; read from CommentsProvider when omitted.',
     },
     {
       name: 'composerPlaceholder',
       type: 'string',
       description:
-        'Placeholder of the reply composer. Defaults to the localized "Reply to <name>…".',
+        'Placeholder of the reply composer. Defaults to the localized "Reply to <name>…". Optional; read from CommentsProvider when omitted.',
     },
     {
       name: 'highlightColor',
       type: "'blue' | 'cyan' | 'gray' | 'green' | 'orange' | 'pink' | 'purple' | 'red' | 'teal' | 'yellow'",
       default: "'yellow'",
       description:
-        'The palette color your app highlights the thread’s passage in.',
+        'The palette color your app highlights the thread’s passage in. Optional; read from CommentsProvider when omitted.',
     },
     {
       name: 'reactionOptions',
       type: 'readonly CommentReactionOption[]',
       default: 'DEFAULT_COMMENT_REACTIONS',
-      description: 'The reactions Add reaction offers.',
+      description:
+        'The reactions Add reaction offers. Optional; read from CommentsProvider when omitted.',
     },
     {
       name: 'agentCommands',
       type: 'readonly CommentAgentCommand[]',
-      description: 'Agents a reply can address with a `/` command.',
+      description:
+        'Agents a reply can address with a `/` command. Optional; read from CommentsProvider when omitted.',
     },
     {
       name: 'composerTriggers',
       type: 'readonly ChatComposerTrigger[]',
       description:
-        'Typeahead triggers for the reply composer, such as an `@` people search.',
+        'Typeahead triggers for the reply composer, such as an `@` people search. Optional; read from CommentsProvider when omitted.',
     },
     {
       name: 'markdownPlugins',
       type: 'readonly MarkdownPluginEntry[]',
-      description: 'Block Markdown plugins for comment bodies.',
+      description:
+        'Block Markdown plugins for comment bodies. Optional; read from CommentsProvider when omitted.',
     },
     {
       name: 'markdownInlinePlugins',
       type: 'readonly MarkdownInlinePlugin[]',
       description:
-        'Inline Markdown plugins for comment bodies, such as mentions.',
+        'Inline Markdown plugins for comment bodies, such as mentions. Optional; read from CommentsProvider when omitted.',
     },
     {
       name: 'getReplyMention',
       type: '(author: CommentUser) => string | undefined',
-      description: 'Seeds a reply to a reply with a mention of its author.',
+      description:
+        'Seeds a reply to a reply with a mention of its author. Optional; read from CommentsProvider when omitted.',
     },
   ],
   examples: [

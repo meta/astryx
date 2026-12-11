@@ -13,6 +13,8 @@ export default {
   componentsUsed: [
     'Button',
     'Card',
+    'CommentsProvider',
+    'CommentLayout',
     'CommentList',
     'CommentComposer',
     'CommentComposerFooter',

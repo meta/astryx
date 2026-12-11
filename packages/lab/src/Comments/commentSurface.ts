@@ -5,14 +5,15 @@
 /**
  * @file commentSurface.ts
  * @input Uses React context and Core's layout container entry
- * @output Exports useCommentSurface and the list context that hands each
- *   thread its rules
+ * @output Exports useCommentSurface, the list context that hands each
+ *   thread its rules, and the layout context that tells a list it is a pane
  * @position How a thread learns where it sits: on a card or another surface,
  *   where it is a divider-bounded Section so cards never nest, or on the page,
- *   where it is an outlined Card
+ *   where it is an outlined Card. How a list learns that a CommentLayout holds
+ *   it.
  */
 
-import {createContext, use} from 'react';
+import {createContext, use, type ReactNode} from 'react';
 import {
   LayoutContainerContext,
   useLayerDepth,
@@ -41,3 +42,17 @@ export interface CommentListContextValue {
 export const CommentListContext = createContext<CommentListContextValue | null>(
   null,
 );
+
+export type CommentDensity = 'compact' | 'balanced';
+
+/** What a CommentLayout tells the CommentList it holds. */
+export interface CommentLayoutContextValue {
+  density: CommentDensity;
+  /** The layout's `emptyState`: `undefined` asks for the localized default. */
+  emptyState: ReactNode | undefined;
+  /** Whether the layout docks a composer, which the empty state invites. */
+  hasComposer: boolean;
+}
+
+export const CommentLayoutContext =
+  createContext<CommentLayoutContextValue | null>(null);

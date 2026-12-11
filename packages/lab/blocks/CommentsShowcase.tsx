@@ -3,8 +3,9 @@
 'use client';
 
 /**
- * @input Controlled comments, events, and every CommentList callback
- * @output A working comment list composed from parts: threads with replies,
+ * @input Controlled comments, events, and every CommentsProvider callback
+ * @output A working comments pane composed from parts, a CommentLayout
+ *   holding a CommentList and a docked composer: threads with replies,
  *   reactions, edit history, inline comments, a typing line, an emoji picker
  *   in every composer, a non-interrupting unread-reply reveal, an agent's
  *   reply in progress, a failed comment, activity events, and earlier
@@ -21,7 +22,9 @@ import {
   CommentComposerEmojiButton,
   CommentComposerFooter,
   CommentEvent,
+  CommentLayout,
   CommentList,
+  CommentsProvider,
   CommentThread,
   DEFAULT_COMMENT_REACTIONS,
   EmojiPicker,
@@ -353,26 +356,10 @@ export default function CommentsShowcase() {
 
   return (
     <VStack width="100%" height="100%">
-      <CommentList
-        comments={comments}
-        events={EVENTS}
+      <CommentsProvider
         currentUser={VIEWER}
         selectedThreadId={selectedThreadId}
         onSelectedThreadChange={setSelectedThreadId}
-        density="compact"
-        hasOlderComments={hasOlderComments}
-        onLoadOlder={() => {
-          setComments(current => [
-            {
-              id: 'older',
-              author: NOAH,
-              body: 'Earlier context loads above the threads.',
-              createdAt: '2026-09-30T17:45:00Z',
-            },
-            ...current,
-          ]);
-          setHasOlderComments(false);
-        }}
         agentCommands={[
           {
             command: 'ask',
@@ -398,29 +385,49 @@ export default function CommentsShowcase() {
             })),
           )
         }
-        loadVersions={loadVersions}
-        composer={
-          <CommentComposer>
-            <EmojiFooter />
-          </CommentComposer>
-        }>
-        {timeline.map(entry =>
-          entry.kind === 'event' ? (
-            <CommentEvent key={entry.event.id} event={entry.event} />
-          ) : (
-            <CommentThread key={entry.thread.id} comment={entry.thread}>
-              <Comment comment={entry.thread} />
-              {entry.thread.replies?.map(reply => (
-                <Comment key={reply.id} comment={reply} />
-              ))}
-              <TypingLine />
-              <CommentComposer>
-                <EmojiFooter />
-              </CommentComposer>
-            </CommentThread>
-          ),
-        )}
-      </CommentList>
+        loadVersions={loadVersions}>
+        <CommentLayout
+          density="compact"
+          composer={
+            <CommentComposer>
+              <EmojiFooter />
+            </CommentComposer>
+          }>
+          <CommentList
+            comments={comments}
+            events={EVENTS}
+            hasOlderComments={hasOlderComments}
+            onLoadOlder={() => {
+              setComments(current => [
+                {
+                  id: 'older',
+                  author: NOAH,
+                  body: 'Earlier context loads above the threads.',
+                  createdAt: '2026-09-30T17:45:00Z',
+                },
+                ...current,
+              ]);
+              setHasOlderComments(false);
+            }}>
+            {timeline.map(entry =>
+              entry.kind === 'event' ? (
+                <CommentEvent key={entry.event.id} event={entry.event} />
+              ) : (
+                <CommentThread key={entry.thread.id} comment={entry.thread}>
+                  <Comment comment={entry.thread} />
+                  {entry.thread.replies?.map(reply => (
+                    <Comment key={reply.id} comment={reply} />
+                  ))}
+                  <TypingLine />
+                  <CommentComposer>
+                    <EmojiFooter />
+                  </CommentComposer>
+                </CommentThread>
+              ),
+            )}
+          </CommentList>
+        </CommentLayout>
+      </CommentsProvider>
     </VStack>
   );
 }

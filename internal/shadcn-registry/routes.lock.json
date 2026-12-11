@@ -650,6 +650,11 @@
       "aliases": []
     },
     {
+      "name": "component-lab-comment-layout",
+      "path": "components/lab/comment-layout",
+      "aliases": []
+    },
+    {
       "name": "component-lab-comment-list",
       "path": "components/lab/comment-list",
       "aliases": []

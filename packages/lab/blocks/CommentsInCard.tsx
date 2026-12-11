@@ -4,9 +4,10 @@
 
 /**
  * @input Controlled comments and a post callback
- * @output A compact comment list filling a Card, its threads divider-bounded
- *   Sections so cards never nest
- * @position Copyable Lab CommentList example
+ * @output A compact comments pane filling a Card: a CommentLayout holding a
+ *   CommentList, its threads divider-bounded Sections so cards never nest,
+ *   and a docked composer
+ * @position Copyable Lab CommentList and CommentLayout example
  */
 
 import {useState} from 'react';
@@ -15,7 +16,9 @@ import {
   CommentComposer,
   CommentComposerEmojiButton,
   CommentComposerFooter,
+  CommentLayout,
   CommentList,
+  CommentsProvider,
   EmojiPicker,
   useCommentComposer,
   type CommentThreadData,
@@ -75,22 +78,21 @@ export default function CommentsInCard() {
 
   return (
     <Card padding={0} width={380} height={460}>
-      <CommentList
-        label="Rollout plan"
-        comments={comments}
-        currentUser={VIEWER}
-        density="compact"
-        onSubmit={post}
-        composer={
-          <CommentComposer>
-            <CommentComposerFooter>
-              <CommentComposerEmojiButton>
-                <Picker />
-              </CommentComposerEmojiButton>
-            </CommentComposerFooter>
-          </CommentComposer>
-        }
-      />
+      <CommentsProvider currentUser={VIEWER} onSubmit={post}>
+        <CommentLayout
+          density="compact"
+          composer={
+            <CommentComposer>
+              <CommentComposerFooter>
+                <CommentComposerEmojiButton>
+                  <Picker />
+                </CommentComposerEmojiButton>
+              </CommentComposerFooter>
+            </CommentComposer>
+          }>
+          <CommentList label="Rollout plan" comments={comments} />
+        </CommentLayout>
+      </CommentsProvider>
     </Card>
   );
 }
