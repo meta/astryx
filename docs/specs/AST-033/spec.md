@@ -597,9 +597,7 @@ Rejected: a docs-only duplicate of each example, which adds documents to keep in
 
 A `/docs` page links a component name only where its author wrote the name as
 code or as a link, so ordinary words that spell a component name, such as the
-Tab key, read as words. Changelog release sections above each package's
-cutoff follow the same rule; sections at or below it keep linking bare
-component names (FR24, DEC-12).
+Tab key, read as words. DEC-12 decides which changelog text links (FR24).
 
 Rejected: linking every whole word that spells a component or hook name on `/docs` pages.
 
@@ -615,8 +613,8 @@ author links a component by writing its name as code, and words such as the
 Tab key stay text in new release notes. The docsite records the cutoff of
 each of the five packages FR24 names; any other package follows the `/docs`
 rule in every section. The cutoff of core, cli and richtext is a stable npm
-release. Lab and charts have no stable npm release, only canary builds, so
-their cutoff is a release heading in their own changelogs.
+release; the cutoff of lab and charts is a release heading in their own
+changelogs, not a stable npm release.
 
 Rejected: rewriting the released notes as code spans so one rule covers every release.
 
