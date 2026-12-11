@@ -155,9 +155,7 @@ spacing tokens.
   "Container": {"target": "field"},
   "Label": {"target": "field-label"},
   "Ordinary description": {
-    "none": {
-      "reason": "reachability-gap: The ordinary-layout description paints supporting text outside the field-label target and has no current public target of its own."
-    }
+    "delegatesTo": {"owner": "component:Text", "target": "text"}
   },
   "Horizontal-label description": {
     "delegatesTo": {"owner": "component:Text", "target": "text"}
@@ -183,7 +181,7 @@ spacing tokens.
 }
 ```
 
-The ordinary description remains stable consumer anatomy without a Field-owned target. A visible horizontal-label description delegates to `Text/text`; when `isLabelHidden` is true, the same content delegates to `VisuallyHidden` and exposes no painted target. The label tooltip splits its `component:InfoTip` trigger button, which has no public target yet, from its layer-hosted `Tooltip/tooltip` surface.
+A visible description, ordinary or horizontal-label, delegates to `Text/text` and has no Field-owned target. When `isLabelHidden` is true, the description is visually hidden and exposes no painted target. The label tooltip splits its `component:InfoTip` trigger button, which has no public target yet, from its layer-hosted `Tooltip/tooltip` surface.
 
 ## Family and system relationships
 

@@ -52,6 +52,37 @@ describe('FieldLabel', () => {
     expect(declaredValue(marker, 'color')).toBe('var(--color-text-secondary)');
   });
 
+  it('paints a visible description as Text, so a theme rule on Text/text reaches it', () => {
+    render(
+      <FieldLabel
+        label="Email"
+        inputID="email-input"
+        description="We never share it"
+        descriptionID="email-desc"
+      />,
+    );
+    const description = document.getElementById('email-desc');
+    expect(description).toHaveClass('astryx-text');
+    expect(description).toHaveAttribute('data-type', 'supporting');
+    expect(description).toHaveTextContent('We never share it');
+  });
+
+  it('keeps a hidden description out of the Text target', () => {
+    // A hidden description paints nothing, so no theme rule has a box to style.
+    render(
+      <FieldLabel
+        label="Email"
+        inputID="email-input"
+        description="We never share it"
+        descriptionID="email-desc"
+        isLabelHidden
+      />,
+    );
+    const description = document.getElementById('email-desc');
+    expect(description).not.toHaveClass('astryx-text');
+    expect(description).toHaveTextContent('We never share it');
+  });
+
   it('renders label text', () => {
     render(<FieldLabel label="Email" inputID="email-input" />);
     expect(screen.getByText('Email')).toBeInTheDocument();
