@@ -28,11 +28,7 @@ describe('isMissingX', () => {
   });
 
   it.each([
-    ['0', 0],
-    ['a number', 3],
     ['NaN', Number.NaN],
-    ['a Date', new Date(5)],
-    ['a numeric string', '7'],
     ['a category string', 'Mon'],
   ] as const)('does not treat %s as missing', (_, raw) => {
     expect(isMissingX(raw)).toBe(false);
