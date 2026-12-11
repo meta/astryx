@@ -247,8 +247,8 @@ one removal merged ahead of the decision to allow it.
   incompatible tier is minor; compatible work is patch. A Changeset's bump states the
   tier its change requires; it never sets the release version, which is the version
   main declares under FR46.
-  Documentation-only, test-only, and private-package-only changes need no Changeset;
-  a change only to a package in lab is one of them (FR26).
+  Documentation-only, test-only, and private-package-only changes need no Changeset,
+  nor does a change only to a package in lab (FR26).
   Translation-catalog updates and newly added languages need no Changeset, nor
   English-catalog description or formatting edits that preserve every message key
   and default message. This exemption never covers removal of a released locale
@@ -479,12 +479,11 @@ one removal merged ahead of the decision to allow it.
   not weaken this rule; Core's `./internal/*` subpaths are outside it (FR21).
 - **FR26 — Public lifecycle state is explicit.** Each public surface is
   `experimental`, `stable`, `deprecated`, or `removed`; private and unreleased surfaces
-  remain outside the published lifecycle. A package is in lab while its `package.json`
-  marks it `private` and canary-only (`spec:AST-033` FR4). While a package is in lab,
-  it needs no Changeset, codemod or migration note and is outside the published
-  release lifecycle; it leaves lab only when its `package.json` marks it neither
-  `private` nor canary-only, and from then on follows FR7, FR25, FR28 and FR31 like
-  any published package. Stable cannot become experimental. Deprecated
+  remain outside the published lifecycle. A package is in lab from when its
+  `package.json` marks it `private` and canary-only (`spec:AST-033` FR4) until it marks
+  neither. While a package is in lab, it needs no Changeset, codemod or migration note
+  and is outside the published release lifecycle; once it marks neither, it follows
+  FR7, FR25, FR28 and FR31 like any published package. Stable cannot become experimental. Deprecated
   behavior remains supported until a `[breaking]` removal merges for a declared minor
   (FR31).
 - **FR27 — Experimental isolation covers every surface kind.** Whole experimental
