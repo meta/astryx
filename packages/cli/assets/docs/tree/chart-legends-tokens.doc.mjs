@@ -45,7 +45,7 @@ export const docs = {
               'Filled legend keys',
               'The same data token as the series',
               '`--radius-element`',
-              'Match the series color and non-color cue. Apply the shared corner limit. An 8×8px key with 4px corners becomes a circle; use a smaller visual cap when the key needs to remain a rounded square.',
+              'Match the series color and non-color cue. Apply the shared corner limit (guidance coming in Foundations). An 8×8px key with 4px corners becomes a circle; use a smaller visual cap when the key needs to remain a rounded square.',
               '—',
               'Matches series',
             ],

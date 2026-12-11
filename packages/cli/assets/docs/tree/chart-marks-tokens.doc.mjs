@@ -64,7 +64,7 @@ export const docs = {
               'Bar',
               'Series data token',
               '`--radius-element`',
-              'Use the series token fill. Round the end away from the baseline and keep the baseline square. Apply the shared corner limit; this changes the corners, not the bar’s length.',
+              'Use the series token fill. Round the end away from the baseline and keep the baseline square. Apply the shared corner limit, which Foundations will define; this changes the corners, not the bar’s length.',
               'Matches series',
             ],
             [
@@ -90,7 +90,7 @@ export const docs = {
             ],
             [
               'Crosshair on line charts',
-              '`--color-text-primary`, 1px',
+              '`--color-text-primary`, `--border-width`',
               'Not applicable',
               'A vertical line at the hovered x.',
               '`--color-text-primary`',

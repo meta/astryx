@@ -51,7 +51,7 @@ export const docs = {
               'See {@link generic:chart-typography-tokens}',
               'Not applicable',
               'Keep the title and its description together.',
-              '4px from title to description; `--spacing-4` to the plot',
+              '`--spacing-1` from title to description; `--spacing-4` to the plot',
               '—',
             ],
             [
