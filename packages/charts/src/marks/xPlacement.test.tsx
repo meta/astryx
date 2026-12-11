@@ -54,7 +54,7 @@ function contextFor(
 // One missing value per mark proves that each mark places x through the
 // shared helper; the helper's own tests cover every missing value.
 const MARKS: ReadonlyArray<[string, () => SeriesDef, unknown]> = [
-  ['dot', () => dot('v'), null],
+  ['dot', () => dot('v'), '\t\n'],
   ['line', () => line('v'), true],
   ['area', () => area('v'), false],
   ['band', () => band({upper: 'hi', lower: 'lo'}), ''],
