@@ -34,6 +34,7 @@ import {Icon} from '../Icon';
 import {mergeProps} from '../utils';
 import {isRenderable} from '../utils/isRenderable';
 import {useLinkComponent} from '../Link/useLinkComponent';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {useInteractiveRole} from '../hooks/useInteractiveRole';
 import {TokenLink} from './TokenLink';
 import type {BaseProps} from '../BaseProps';
@@ -476,7 +477,7 @@ export function Token({
         {...labellingProps}
         {...disabledInteractionProps(rest.onKeyDown)}
         {...sharedProps}>
-        {content}
+        <InteractiveHostContext value={true}>{content}</InteractiveHostContext>
       </DisabledAnchor>,
     );
   }
@@ -511,7 +512,9 @@ export function Token({
           {...labellingProps}
           {...(isDisabled ? {'aria-disabled': true} : {})}
           {...sharedProps}>
-          {content}
+          <InteractiveHostContext value={true}>
+            {content}
+          </InteractiveHostContext>
         </LinkComponent>,
       );
     }
@@ -546,7 +549,9 @@ export function Token({
               labelDirection.dir != null && truncatedTextStyles.pageAlign,
               isLabelHidden && styles.labelHidden,
             )}>
-            {label}
+            <InteractiveHostContext value={true}>
+              {label}
+            </InteractiveHostContext>
           </Label>
         }
         {...mergeProps(
@@ -652,7 +657,9 @@ export function Token({
               labelDirection.dir != null && truncatedTextStyles.pageAlign,
               isLabelHidden && styles.labelHidden,
             )}>
-            {label}
+            <InteractiveHostContext value={true}>
+              {label}
+            </InteractiveHostContext>
           </Label>
         </button>
         {endSlot}

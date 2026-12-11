@@ -29,6 +29,8 @@ import {
 } from 'react';
 import type {BaseProps} from '../BaseProps';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
+import {StaticInteractiveHost} from '../internal/StaticInteractiveHost';
 import {avatarRing} from './avatarRing.stylex';
 import {
   colorVars,
@@ -904,7 +906,9 @@ export function Avatar({
         data-testid={testId}
         onClick={onClick}
         {...rootStylexProps}>
-        {visualContent}
+        <InteractiveHostContext value={true}>
+          {visualContent}
+        </InteractiveHostContext>
       </LinkComponent>
     );
   } else if (renderAsButton) {
@@ -919,7 +923,9 @@ export function Avatar({
         data-testid={testId}
         onClick={onClick}
         {...rootStylexProps}>
-        {visualContent}
+        <InteractiveHostContext value={true}>
+          {visualContent}
+        </InteractiveHostContext>
       </button>
     );
   } else {
@@ -936,7 +942,7 @@ export function Avatar({
         data-testid={testId}
         {...describedByProp}
         {...rootStylexProps}>
-        {visualContent}
+        <StaticInteractiveHost>{visualContent}</StaticInteractiveHost>
       </div>
     );
   }

@@ -28,6 +28,7 @@ import {
 } from '../theme/tokens.stylex';
 import {navItemStyles} from '../NavItem/navItemStyles.stylex';
 import {useLinkComponent} from '../Link/useLinkComponent';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import type {LinkComponentType} from '../Link/types';
 import {useTopNavRenderMode} from './TopNavRenderContext';
 import {TopNavMegaMenuCloseContext, pickCloses} from './TopNavContext';
@@ -244,17 +245,19 @@ export function TopNavMegaMenuItem({
           className,
           style,
         )}>
-        {isRenderable(icon) && (
-          <div {...stylex.props(styles.drawerItemIcon)}>{icon}</div>
-        )}
-        <div {...stylex.props(styles.drawerItemContent)}>
-          {title}
-          {description && (
-            <span {...stylex.props(styles.drawerItemDescription)}>
-              {description}
-            </span>
+        <InteractiveHostContext value={true}>
+          {isRenderable(icon) && (
+            <div {...stylex.props(styles.drawerItemIcon)}>{icon}</div>
           )}
-        </div>
+          <div {...stylex.props(styles.drawerItemContent)}>
+            {title}
+            {description && (
+              <span {...stylex.props(styles.drawerItemDescription)}>
+                {description}
+              </span>
+            )}
+          </div>
+        </InteractiveHostContext>
       </Element>
     );
   }
@@ -295,17 +298,19 @@ export function TopNavMegaMenuItem({
         className,
         style,
       )}>
-      {isRenderable(icon) && (
-        <div {...stylex.props(styles.desktopIcon)}>{icon}</div>
-      )}
-      <div {...stylex.props(styles.desktopContent)}>
-        <span {...stylex.props(styles.desktopTitle)}>{title}</span>
-        {description && (
-          <span {...stylex.props(styles.desktopDescription)}>
-            {description}
-          </span>
+      <InteractiveHostContext value={Element !== 'div'}>
+        {isRenderable(icon) && (
+          <div {...stylex.props(styles.desktopIcon)}>{icon}</div>
         )}
-      </div>
+        <div {...stylex.props(styles.desktopContent)}>
+          <span {...stylex.props(styles.desktopTitle)}>{title}</span>
+          {description && (
+            <span {...stylex.props(styles.desktopDescription)}>
+              {description}
+            </span>
+          )}
+        </div>
+      </InteractiveHostContext>
     </Element>
   );
 }

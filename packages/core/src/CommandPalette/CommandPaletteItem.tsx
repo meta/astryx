@@ -30,6 +30,7 @@ import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 
 const styles = stylex.create({
   item: {
@@ -221,7 +222,7 @@ export function CommandPaletteItem({
         className,
         style,
       )}>
-      {children}
+      <InteractiveHostContext value={true}>{children}</InteractiveHostContext>
     </div>
   );
 }

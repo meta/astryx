@@ -27,6 +27,7 @@ import React, {
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import {
   useFieldInputStyling,
@@ -1021,7 +1022,11 @@ export function ComplexSelector<Value>({
           onClick={isDisabled ? swallowDisabledPress : handleTriggerButtonClick}
           onKeyDown={handleTriggerButtonKeyDown}
           {...stylex.props(styles.trigger)}>
-          <span {...stylex.props(styles.triggerText)}>{triggerContent}</span>
+          <span {...stylex.props(styles.triggerText)}>
+            <InteractiveHostContext value={true}>
+              {triggerContent}
+            </InteractiveHostContext>
+          </span>
         </button>
         {isBusy && <Spinner size="sm" aria-hidden="true" />}
         {isRenderable(statusTip) &&

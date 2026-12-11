@@ -75,6 +75,7 @@ import {ButtonHitAreaContext} from './buttonHitArea';
 import {createSharedContext} from '../utils/sharedContext';
 import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {useLinkComponent} from '../Link/useLinkComponent';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import type {LinkComponentType} from '../Link/types';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {
@@ -1162,7 +1163,9 @@ export function Button({
         onBlur={composeEventHandlers(props.onBlur, cutLabel.onBlur)}
         onClick={handleClick}
         onKeyDown={handleKeyDown}>
-        {buttonContent}
+        <InteractiveHostContext value={true}>
+          {buttonContent}
+        </InteractiveHostContext>
       </LinkComponent>
     );
   } else {
@@ -1194,7 +1197,9 @@ export function Button({
         onBlur={composeEventHandlers(props.onBlur, cutLabel.onBlur)}
         onClick={handleClick}
         onKeyDown={handleKeyDown}>
-        {buttonContent}
+        <InteractiveHostContext value={true}>
+          {buttonContent}
+        </InteractiveHostContext>
       </button>
     );
   }
