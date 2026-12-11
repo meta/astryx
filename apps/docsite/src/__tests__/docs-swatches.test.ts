@@ -41,6 +41,31 @@ describe('swatchProblemsInPages', () => {
     ]);
   });
 
+  it('names a problem tag in an image caption and an image item', () => {
+    const image = {src: 'docs/x.png', alt: 'A chart'};
+    expect(
+      swatchProblemsInPages([
+        page([
+          {
+            type: 'image',
+            ...image,
+            caption: 'Fill {@swatch --color-bordr dark}',
+          },
+          {
+            type: 'list',
+            style: 'do',
+            items: [{text: 'Use {@swatch --color-border dim}', image}],
+          },
+        ]),
+      ]),
+    ).toEqual([
+      'colors § Colors: {@swatch --color-bordr dark}: --color-bordr is not a color token',
+      expect.stringMatching(
+        /^colors § Colors: \{@swatch --color-border dim\}: .*not a mode/,
+      ),
+    ]);
+  });
+
   it('names each problem tag in prose, a list item, and a table cell', () => {
     expect(
       swatchProblemsInPages([
@@ -95,6 +120,31 @@ describe('swatchColorsSource', () => {
       '--color-border-gray': ['#D4D4D4', '#262626'],
       '--color-text-primary': ['#000000', '#FFFFFF'],
     });
+  });
+});
+
+describe('swatchColorsSource for images', () => {
+  it('holds a token named only in a caption or an image item', () => {
+    const image = {src: 'docs/x.png', alt: 'A chart'};
+    const source = swatchColorsSource([
+      page([
+        {type: 'image', ...image, caption: '{@swatch --color-border dark}'},
+        {
+          type: 'list',
+          items: [{text: '{@swatch --color-text-primary light}', image}],
+        },
+      ]),
+    ]);
+    const body = source.slice(
+      source.indexOf('= ') + 2,
+      source.lastIndexOf(';'),
+    );
+    expect(Object.keys(JSON.parse(body))).toEqual([
+      '--color-background-body',
+      '--color-border',
+      '--color-border-gray',
+      '--color-text-primary',
+    ]);
   });
 });
 
