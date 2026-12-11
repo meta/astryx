@@ -14,6 +14,7 @@
 
 import {act, render, screen, waitFor} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import type * as UseToastModuleType from './useToast';
 
 // The modules load once while the file is collected, so a cold transform
 // never runs inside a timed test.
@@ -21,19 +22,40 @@ await import('../Layer/LayerProvider');
 await import('./useToast');
 await import('./ToastViewport');
 
+type UseToastModule = typeof UseToastModuleType;
+
+const copies: UseToastModule[] = [];
+
+/** Loads a copy of useToast, which the test's end resets. */
+async function loadCopy(): Promise<UseToastModule> {
+  const copy = await import('./useToast');
+  copies.push(copy);
+  return copy;
+}
+
 beforeEach(async () => {
   vi.resetModules();
   const {__resetToastHostForTest} = await import('../Layer/toastHost');
   __resetToastHostForTest();
+  // Forget the viewport an earlier test loaded, as a fresh page would.
+  const {sharedKey} = await import('../utils/sharedRealm');
+  Reflect.deleteProperty(
+    globalThis,
+    sharedKey('react/toast/use-toast/viewport-load', 1),
+  );
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.doUnmock('./ToastViewport');
+  // Stop the test's next try and its watch for a registered viewport.
+  for (const copy of copies.splice(0)) {
+    copy.__resetViewportLoadForTest();
+  }
 });
 
 async function renderApp() {
   const {LayerProvider} = await import('../Layer/LayerProvider');
-  const {useToast} = await import('./useToast');
+  const {useToast} = await loadCopy();
   let show: ReturnType<typeof useToast> | null = null;
   function App() {
     show = useToast();
@@ -64,7 +86,7 @@ describe('useToast deferred viewport', () => {
 
   it('shows a first toast without a LayerProvider once the fallback viewport loads', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const {useToast} = await import('./useToast');
+    const {useToast} = await loadCopy();
     let show: ReturnType<typeof useToast> | null = null;
     function App() {
       show = useToast();

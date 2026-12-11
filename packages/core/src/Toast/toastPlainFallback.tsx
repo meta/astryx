@@ -57,8 +57,8 @@ const styles = stylex.create({
   },
 });
 
-// One strip per React for every copy of Core, so a swizzled copy's toasts
-// and the package's show in one place and each is announced once.
+// One strip per React for every copy of Core. A swizzled copy's toasts show
+// beside the package's, and each is announced once.
 const plain = sharedForReact('toast/plain-fallback', 1, () => ({
   container: null as HTMLDivElement | null,
   root: null as Root | null,

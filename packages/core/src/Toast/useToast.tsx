@@ -2,7 +2,7 @@
 
 'use client';
 
-import {useCallback, use} from 'react';
+import {useCallback, use, type ComponentType} from 'react';
 import {createRoot, type Root} from 'react-dom/client';
 import {dataAttr} from '../naming';
 import {ToastContext, type ToastContextValue} from './ToastContext';
@@ -10,7 +10,10 @@ import type {ToastViewport as ToastViewportComponent} from './ToastViewport';
 import {
   createToastQueue,
   findToastNamesake,
+  readToastHost,
+  subscribeToToastHost,
   ToastQueueConnector,
+  type ToastHostProps,
   type ToastQueue,
 } from '../Layer/toastHost';
 import {ThemeSourceContext} from '../theme/useTheme';
@@ -29,7 +32,7 @@ import type {
   ToastEntry,
 } from './types';
 import {sharedForReact} from '../utils/sharedForReact';
-import {sharedSequence, sharedState} from '../utils/sharedRealm';
+import {sharedSequence} from '../utils/sharedRealm';
 
 /**
  * The same registered context that `Theme` declares. It keeps `theme/Theme`
@@ -64,14 +67,15 @@ async function importViewport(): Promise<{
   return import('./ToastViewport');
 }
 
-// The viewport load's state, one per page for every copy of Core: the toasts
-// shown while the viewport has not loaded, with the toast context that holds
-// each one, and the next try after a failed load.
-const viewportLoad = sharedState('toast/use-toast/viewport-load', 1, () => ({
+// The viewport load's state, one per React for every copy of Core. It holds
+// the waiting toasts with their contexts, the retry state, and the watch for
+// a viewport that another load registers.
+const viewportLoad = sharedForReact('toast/use-toast/viewport-load', 1, () => ({
   waiting: new Map<string, {entry: ToastEntry; context: ToastContextValue}>(),
   retryTimer: null as ReturnType<typeof setTimeout> | null,
   retryIndex: 0,
   isWaitingForOnline: false,
+  stopWatchingHost: null as (() => void) | null,
 }));
 const waitingForViewport = viewportLoad.waiting;
 
@@ -93,7 +97,7 @@ const viewportModule = createModuleLoader(importViewport, {
 });
 
 function renderFallbackViewport(
-  ToastViewport: typeof ToastViewportComponent,
+  ToastViewport: ComponentType<ToastHostProps>,
 ): void {
   const {root, queue} = fallback;
   if (root == null || queue == null || fallback.isRendered === true) {
@@ -168,14 +172,42 @@ function retryViewportLater(): void {
   }
 }
 
+/**
+ * Test-only: forget this React's viewport load, as on a fresh page. It stops
+ * the next try and the watch for a registered viewport.
+ */
+export function __resetViewportLoadForTest(): void {
+  if (viewportLoad.retryTimer != null) {
+    clearTimeout(viewportLoad.retryTimer);
+  }
+  viewportLoad.retryTimer = null;
+  viewportLoad.retryIndex = 0;
+  viewportLoad.isWaitingForOnline = false;
+  viewportLoad.stopWatchingHost?.();
+  viewportLoad.stopWatchingHost = null;
+  waitingForViewport.clear();
+}
+
+/** Shows the waiting toasts as cards in `viewport`, in place of plain text. */
+function showInViewport(viewport: ComponentType<ToastHostProps>): void {
+  viewportLoad.stopWatchingHost?.();
+  viewportLoad.stopWatchingHost = null;
+  waitingForViewport.clear();
+  clearPlainToasts();
+  renderFallbackViewport(viewport);
+}
+
 /** Loads the viewport for a toast; LayerProvider's outlet shows it once loaded. */
 function requestViewport(): void {
   void viewportModule.tryLoad().then(isLoaded => {
     const loaded = viewportModule.loaded();
-    if (isLoaded && loaded != null) {
-      waitingForViewport.clear();
-      clearPlainToasts();
-      renderFallbackViewport(loaded.ToastViewport);
+    // Any copy of Core on this React, a released one too, registers its
+    // viewport as it loads, and that viewport serves this React's queues. So
+    // a copy whose own chunk failed still shows its toasts as cards.
+    const viewport =
+      isLoaded && loaded != null ? loaded.ToastViewport : readToastHost();
+    if (viewport != null) {
+      showInViewport(viewport);
       return;
     }
     // Until the viewport loads, each waiting toast shows as plain text, so
@@ -187,6 +219,14 @@ function requestViewport(): void {
         waitingForViewport.delete(id);
       },
     );
+    // The idle preload or another copy of Core can register a viewport
+    // before the next try. The plain text goes as that viewport arrives.
+    viewportLoad.stopWatchingHost ??= subscribeToToastHost(() => {
+      const host = readToastHost();
+      if (host != null) {
+        showInViewport(host);
+      }
+    });
     retryViewportLater();
   });
 }
@@ -311,7 +351,7 @@ export function useToast(): ShowToastFn {
           : null),
       };
       ctx.addToast(entry);
-      if (viewportModule.loaded() == null) {
+      if (viewportModule.loaded() == null && readToastHost() == null) {
         // A waiting toast meets a namesake as its queue does: an ignored one
         // never waits, and an overwrite takes the old one's place.
         const held = [...waitingForViewport.values()]
