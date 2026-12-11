@@ -182,7 +182,9 @@ describe('route resolution', () => {
   it('shows the chart-types guide on the Chart types page, with its guide slug redirecting into it', () => {
     const page = pageBySlug.get('visualization-chart-types-and-anatomy');
     const titles = page?.sections.map(section => section.title) ?? [];
-    // The page opens with the guide; the namespace has no intro.
+    // The page opens with the guide; the namespace has no intro. Its first
+    // section repeats the page title, so the page shows it with no heading.
+    expect(page?.title).toBe('Chart types');
     expect(titles).toEqual([
       'Chart types',
       'Bar charts',

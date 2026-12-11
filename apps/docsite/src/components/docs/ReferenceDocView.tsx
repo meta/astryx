@@ -13,6 +13,7 @@ import {
   isBestPracticesSection,
   isGuidanceList,
   normalizeHeadingLevel,
+  opensWithPageTitle,
   showsSectionHeadings,
 } from './docOutline';
 import type {DocSection} from '../../generated/docsRegistry';
@@ -74,16 +75,21 @@ export function ReferenceDocView({
 }) {
   const {sectionIds, blockIds, outline} = buildOutline(sections);
   const headings = showsSectionHeadings(sections);
+  const titled = opensWithPageTitle(sections, title);
+  const pageOutline = titled
+    ? outline.filter(item => item.id !== sectionIds[0])
+    : outline;
 
   return (
     <DocPageLayout
       title={title}
       description={description}
-      outline={headings ? outline : []}>
+      outline={headings ? pageOutline : []}>
       {movedAnchors ? <AnchorRedirect anchors={movedAnchors} /> : null}
       {sections.map((section, i) => {
         const id = sectionIds[i];
         const override = sectionOverrides?.[section.title];
+        const showHeading = headings && !(titled && i === 0);
         return (
           <VStack gap={4} key={section.title}>
             {override ? (
@@ -92,11 +98,11 @@ export function ReferenceDocView({
               <BestPracticesSection
                 section={section}
                 id={id}
-                showHeading={headings}
+                showHeading={showHeading}
               />
             ) : (
               <>
-                {headings ? (
+                {showHeading ? (
                   <AnchorHeading id={id} level={2} type="display-3">
                     {section.title}
                   </AnchorHeading>
