@@ -530,10 +530,13 @@ describe('a product piece is a child of its part', () => {
       textbox.compareDocumentPosition(thread as Node) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(textbox.closest('[role="log"]')).toBeNull();
+    // The viewer's typing stays out of the list's log.
+    expect(
+      textbox.closest('[aria-live], [role="log"]')?.getAttribute('aria-live'),
+    ).toBe('off');
   });
 
-  it('scrolls the list in a layout as a log, and leaves a list alone at its content height (layout)', () => {
+  it('is a log in a layout, which scrolls it, and on its own at its content height (layout)', () => {
     const {rerender} = render(
       <CommentLayout>
         <CommentList comments={[THREAD]} />
@@ -541,10 +544,11 @@ describe('a product piece is a child of its part', () => {
     );
     const region = screen.getByRole('region', {name: 'Comments'});
     expect(within(region).getByRole('log')).toBeTruthy();
+    expect(region.getAttribute('data-layout')).toBe('pane');
     rerender(<CommentList comments={[THREAD]} />);
-    expect(
-      within(screen.getByRole('region', {name: 'Comments'})).queryByRole('log'),
-    ).toBeNull();
+    const alone = screen.getByRole('region', {name: 'Comments'});
+    expect(within(alone).getByRole('log')).toBeTruthy();
+    expect(alone.getAttribute('data-layout')).toBe('embedded');
   });
 
   it('shows the layout’s empty state while the list is empty (emptyState)', () => {

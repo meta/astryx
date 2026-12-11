@@ -192,6 +192,23 @@ function Pane({
   );
 }
 
+/**
+ * How a screen reader hears changes to `element`: the nearest live setting
+ * decides, so a composer's aria-live="off" keeps its typing out of a log.
+ */
+function liveness(element: Element): string {
+  const container = element.closest(
+    '[aria-live], [role="log"], [role="status"], [role="alert"]',
+  );
+  if (container == null) {
+    return 'none';
+  }
+  return (
+    container.getAttribute('aria-live') ??
+    (container.getAttribute('role') === 'alert' ? 'assertive' : 'polite')
+  );
+}
+
 /** An inline failure Banner by its data attribute; it carries no live role. */
 function bannerByData(attribute: string): HTMLElement {
   const banner = document.querySelector<HTMLElement>(`[${attribute}]`);
@@ -604,7 +621,7 @@ describe('Comments rendering', () => {
     );
   });
 
-  it('renders embedded at content height, without the chat layout', () => {
+  it('renders embedded at content height as a labelled log, without the chat layout', () => {
     render(
       <Card padding={0}>
         <CommentList comments={COMMENTS} />
@@ -612,7 +629,80 @@ describe('Comments rendering', () => {
     );
     const region = screen.getByRole('region', {name: 'Comments'});
     expect(region.getAttribute('data-layout')).toBe('embedded');
-    expect(region.querySelector('[role="log"]')).toBeNull();
+    expect(region.querySelector('.astryx-chat-message-list')).toBeNull();
+    const log = within(region).getByRole('log', {name: 'Threads in Comments'});
+    expect(liveness(articleByAuthor('Avery Kim'))).toBe('polite');
+    expect(log.contains(articleByAuthor('Avery Kim'))).toBe(true);
+  });
+
+  it('keeps an embedded log mounted while empty, holding the empty state', () => {
+    render(
+      <CommentList comments={[]} currentUser={VIEWER} onSubmit={vi.fn()} />,
+    );
+    const log = screen.getByRole('log', {name: 'Threads in Comments'});
+    expect(within(log).getByText('No comments yet')).toBeTruthy();
+  });
+
+  it('keeps the typing in a composer placed in an embedded list out of its log', async () => {
+    const onSubmit = vi.fn().mockRejectedValue(new Error('offline'));
+    render(
+      <CommentList comments={COMMENTS} currentUser={VIEWER} onSubmit={onSubmit}>
+        <CommentComposer />
+        {COMMENTS.map(thread => (
+          <CommentThread key={thread.id} comment={thread} />
+        ))}
+      </CommentList>,
+    );
+    const input = textbox(NEW_COMMENT);
+    expect(liveness(input)).toBe('off');
+    await typeInto(NEW_COMMENT, 'Draft that nobody hears');
+    expect(announce).not.toHaveBeenCalled();
+    // The composer's own failure is not the log's to deliver: it is
+    // announced once through the shared channel.
+    await postFrom(NEW_COMMENT);
+    await flush();
+    expect(announce.mock.calls).toEqual([
+      [
+        expect.stringContaining("Your comment couldn't be posted."),
+        'assertive',
+      ],
+    ]);
+  });
+
+  it('delivers a new comment through an embedded log, and announces nothing itself', async () => {
+    function Host() {
+      const [threads, setThreads] =
+        useState<readonly CommentThreadData[]>(COMMENTS);
+      return (
+        <CommentList
+          comments={threads}
+          currentUser={VIEWER}
+          onSubmit={body =>
+            setThreads(current => [
+              ...current,
+              {
+                id: 'posted',
+                author: OTHER,
+                body,
+                createdAt: '2026-09-30T20:00:00Z',
+              },
+            ])
+          }>
+          <CommentComposer />
+          {threads.map(thread => (
+            <CommentThread key={thread.id} comment={thread} />
+          ))}
+        </CommentList>
+      );
+    }
+    render(<Host />);
+    const log = screen.getByRole('log', {name: 'Threads in Comments'});
+    await typeInto(NEW_COMMENT, 'A new thread');
+    await postFrom(NEW_COMMENT);
+    await flush();
+    const added = within(log).getByText('A new thread');
+    expect(liveness(added)).toBe('polite');
+    expect(announce).not.toHaveBeenCalled();
   });
 
   it('shows the loading shape while loading, and keeps the docked composer', () => {
@@ -1999,10 +2089,21 @@ describe('Comments status announcements (spec:AST-086)', () => {
     expect(announce).not.toHaveBeenCalled();
   });
 
-  it('announces a failure itself when no chat log wraps it', async () => {
+  it('leaves an in-timeline failure to the log of a list on its own', async () => {
     render(
       <Sized>
         <CommentList comments={[FAILED_COMMENT]} currentUser={VIEWER} />
+      </Sized>,
+    );
+    const banner = bannerByData('data-comment-delivery-error');
+    expect(banner.closest('[role="log"]')).not.toBeNull();
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('announces a failure itself when no chat log wraps it', async () => {
+    render(
+      <Sized>
+        <CommentThread comment={FAILED_COMMENT} currentUser={VIEWER} />
       </Sized>,
     );
     const banner = bannerByData('data-comment-delivery-error');
@@ -2016,8 +2117,8 @@ describe('Comments status announcements (spec:AST-086)', () => {
     const onRetryComment = vi.fn().mockRejectedValue(new Error('offline'));
     render(
       <Sized>
-        <CommentList
-          comments={[FAILED_COMMENT]}
+        <CommentThread
+          comment={FAILED_COMMENT}
           currentUser={VIEWER}
           onRetryComment={onRetryComment}
         />
@@ -2049,7 +2150,7 @@ describe('Comments status announcements (spec:AST-086)', () => {
     render(
       <Sized>
         <CommentsProvider currentUser={VIEWER} onSubmit={onSubmit}>
-          <CommentList comments={[FAILED_COMMENT]} />
+          <CommentThread comment={FAILED_COMMENT} />
           <CommentComposer />
         </CommentsProvider>
       </Sized>,
@@ -2066,16 +2167,14 @@ describe('Comments status announcements (spec:AST-086)', () => {
   it('announces a comment still being written, politely, outside a chat log', async () => {
     render(
       <Sized>
-        <CommentList
-          comments={[
-            {
-              id: 'agent',
-              author: AGENT,
-              body: '',
-              createdAt: '2026-09-30T19:00:00Z',
-              progress: {label: 'Checking the rollout…'},
-            },
-          ]}
+        <CommentThread
+          comment={{
+            id: 'agent',
+            author: AGENT,
+            body: '',
+            createdAt: '2026-09-30T19:00:00Z',
+            progress: {label: 'Checking the rollout…'},
+          }}
           currentUser={VIEWER}
         />
       </Sized>,

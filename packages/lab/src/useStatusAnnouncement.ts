@@ -12,15 +12,18 @@
  * A live region that mounts already holding its text may not be announced, so
  * the visible element carries no live role. This hook says the words once
  * through the shared channel instead, unless a live container such as a chat
- * log already delivers content added inside it.
+ * log already delivers content added inside it. An element that turns live
+ * off between them, such as a composer, keeps that delivery from happening.
  */
 
 import {useEffect, useRef, type RefObject} from 'react';
 import {useAnnounce} from '@astryxdesign/core/hooks';
 import type {AnnouncePoliteness} from '@astryxdesign/core/hooks';
 
+// The nearest of these decides. An element with aria-live="off", such as a
+// composer inside a chat log, keeps the log from delivering its content.
 const LIVE_CONTAINER_SELECTOR =
-  '[role="log"], [role="status"], [role="alert"], [aria-live="polite"], [aria-live="assertive"]';
+  '[role="log"], [role="status"], [role="alert"], [aria-live]';
 
 /**
  * Announce `message` once per occasion: when the element first shows it, and
@@ -61,8 +64,11 @@ export function useStatusAnnouncement(
     if (skipPageLoad && document.readyState !== 'complete') {
       return;
     }
+    const container = ref?.current?.parentElement?.closest(
+      LIVE_CONTAINER_SELECTOR,
+    );
     const isInsideLiveContainer =
-      ref?.current?.parentElement?.closest(LIVE_CONTAINER_SELECTOR) != null;
+      container != null && container.getAttribute('aria-live') !== 'off';
     if (!isInsideLiveContainer) {
       announce(message, politeness);
     }

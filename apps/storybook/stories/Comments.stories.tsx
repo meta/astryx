@@ -1,5 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
+import {useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
 import {Card} from '@astryxdesign/core/Card';
 import {EmptyState} from '@astryxdesign/core/EmptyState';
@@ -405,16 +406,38 @@ export const EmbeddedInAPopover: Story = {
   ),
 };
 
-/** A composer before the log: the list's first child. */
-export const ComposerBeforeTheList: Story = {
-  render: () => (
+function ComposerBeforeTheListExample() {
+  const [threads, setThreads] =
+    useState<readonly CommentThreadData[]>(COMMENTS);
+  return (
     <VStack width={480}>
-      <CommentList comments={COMMENTS} currentUser={VIEWER} onSubmit={() => {}}>
+      <CommentList
+        comments={threads}
+        currentUser={VIEWER}
+        onSubmit={body =>
+          setThreads(current => [
+            ...current,
+            {
+              id: `posted-${current.length}`,
+              author: VIEWER,
+              body,
+              createdAt: '2026-09-30T20:00:00Z',
+            },
+          ])
+        }>
         {COMPOSER}
-        {COMMENTS.map(thread => (
+        {threads.map(thread => (
           <CommentThread key={thread.id} comment={thread} />
         ))}
       </CommentList>
     </VStack>
-  ),
+  );
+}
+
+/**
+ * A composer before the threads, as the list's first child. The list is a
+ * log: a posted comment is announced, and the viewer's typing is not.
+ */
+export const ComposerBeforeTheList: Story = {
+  render: () => <ComposerBeforeTheListExample />,
 };

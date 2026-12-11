@@ -56,6 +56,14 @@ export const docs = {
           'Put long instructions in the placeholder. It disappears as the viewer types; keep guidance in surrounding text.',
       },
     ],
+    accessibility: [
+      {
+        name: 'Typing stays quiet',
+        category: 'Content',
+        description:
+          "The composer turns live announcements off for its own content, so a composer inside a comment list or thread never has the viewer's typing read out by the list's log. Its error Banner is announced once through the shared announcement channel.",
+      },
+    ],
   },
   props: [
     {

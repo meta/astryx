@@ -9,7 +9,7 @@
  * @output Exports CommentList and CommentListProps
  * @position The comments on one item: its threads and activity events in
  *   time order, in a labelled log region. Inside a CommentLayout it is the
- *   pane's log; alone it takes its content's height.
+ *   pane's scrolling log; alone it is a log at its content's height.
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/lab/src/Comments/index.ts (exports)
@@ -423,15 +423,22 @@ function CommentListView({
         )}
 
         {isEmbedded ? (
-          isLoading ? (
-            loadingStack
-          ) : isEmpty ? (
-            loadError != null ? null : (
-              emptyState
-            )
-          ) : (
-            timelineStack
-          )
+          // The log stays mounted while empty, so it announces the first
+          // comment that arrives.
+          <VStack
+            role="log"
+            aria-live="polite"
+            aria-busy={isLoading || undefined}
+            aria-label={t('@astryx.comments.commentsLabel', {label})}
+            width="100%">
+            {isLoading
+              ? loadingStack
+              : isEmpty
+                ? loadError != null
+                  ? null
+                  : emptyState
+                : timelineStack}
+          </VStack>
         ) : (
           // The log stays mounted while empty, so it announces the first
           // comment that arrives.

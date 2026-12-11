@@ -486,6 +486,9 @@ export function CommentComposerBase({
         gap={2}
         width="100%"
         aria-busy={isBusy || undefined}
+        // A composer can sit inside a list's log. The viewer's own typing
+        // must not reach the log's announcements.
+        aria-live="off"
         {...restRootProps}
         {...mergeProps(
           themeProps('comment-composer'),

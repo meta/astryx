@@ -86,7 +86,7 @@ export const docs = {
         name: 'Composer',
         required: false,
         description:
-          'A CommentComposer. A CommentLayout docks the one you pass as its `composer` after the log. Without a layout, place it where you need it; as the list’s first child, it sits before the threads.',
+          'A CommentComposer. A CommentLayout docks the one you pass as its `composer` after the log. Without a layout, place it where you need it; as the list’s first child, it sits before the threads, and the log never reads out the viewer’s typing.',
       },
     ],
     bestPractices: [
@@ -131,7 +131,7 @@ export const docs = {
         name: 'Comment list',
         category: 'Semantics',
         description:
-          'The threads sit in a log named after the region, such as "Threads in Launch plan", so screen readers hear new comments politely. Each comment is an article named by its author and its creation time, to the minute, and the region reports busy while comments load.',
+          'The threads sit in a log named after the region, such as "Threads in Launch plan", in a pane and on its own, so screen readers hear new comments politely. A composer placed in the list keeps the viewer\'s typing out of the log. Each comment is an article named by its author and its creation time, to the minute, and the region reports busy while comments load.',
       },
       {
         name: 'Live updates',
