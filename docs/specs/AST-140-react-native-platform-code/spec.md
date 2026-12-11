@@ -194,9 +194,10 @@ follows the same rules, so they live once, here.
   - From a contract's baseline on, a shipped method keeps its name,
     arguments, and result, and a shipped prop keeps its name, type, and
     meaning. Shipped members stay in the native interface.
-  - A binary of any earlier release and the JavaScript of a later release
-    work together: every behavior the JavaScript uses on that binary is
-    either in the contract's baseline or a feature the binary reports. An app
+  - From a contract's baseline on, a binary of any earlier release and the
+    JavaScript of a later release work together: every behavior the
+    JavaScript uses on that binary is either in the contract's baseline or a
+    feature the binary reports. An app
     whose JavaScript updates apart from its native binary relies on that
     pairing (DEC-3).
 
@@ -502,7 +503,7 @@ caller handles every outcome with a type-checked branch.
 **Decider:** imdreamrunner, 2026-11-17
 
 An app whose JavaScript updates apart from its native binary pairs newer
-JavaScript with an older binary. A shipped
+JavaScript with an older binary. From a contract's baseline on, a shipped
 member keeps its shape, because an older binary in the field is not upgraded
 with its JavaScript. Each addition is a named feature the binary reports, so
 JavaScript asks for the behavior it is about to use and every pairing works or
