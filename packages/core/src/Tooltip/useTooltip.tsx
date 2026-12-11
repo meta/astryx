@@ -509,6 +509,7 @@ function useTooltip(
     clearTapOpen,
     armOutsideDismiss,
     answerTap,
+    notePointerKind,
   } = useTouchTriggerInternal(
     {
       touchTrigger,
@@ -952,7 +953,7 @@ function useTooltip(
       } = takePresentInterest(latest.presentInterest?.current);
       if (isTouchPointer != null) {
         // The trigger part saw the last pointer before this tooltip mounted.
-        isTouchPointerRef.current = isTouchPointer;
+        notePointerKind(isTouchPointer);
       }
       if (isArrivalUnmoved && interest == null) {
         // The pointer arrived before this tooltip mounted and has not moved
@@ -991,7 +992,7 @@ function useTooltip(
         }
       }
     },
-    [handlersRef, latestRef, isTouchPointerRef],
+    [handlersRef, latestRef, notePointerKind],
   );
 
   // The trigger's ref callback owns every trigger listener, and reads the

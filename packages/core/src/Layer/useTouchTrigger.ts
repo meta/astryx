@@ -299,6 +299,11 @@ export interface UseTouchTriggerInternalReturn extends UseTouchTriggerReturn {
    * rules as a tap it sees, and arms the outside dismissal when it opens.
    */
   answerTap: (tapEvent: Event | null) => void;
+  /**
+   * Records the pointer kind (`true` for a finger or a pen) that the trigger
+   * saw before the layer mounted, so the layer reads a later focus by it.
+   */
+  notePointerKind: (isTouch: boolean) => void;
 }
 
 /**
@@ -558,6 +563,11 @@ export function useTouchTriggerInternal(
     (tapEvent: Event | null) => answerTapRef.current(tapEvent),
     [answerTapRef],
   );
+  // Records the pointer kind that another listener saw before this hook had
+  // the trigger.
+  const notePointerKind = useCallback((isTouch: boolean) => {
+    isTouchPointerRef.current = isTouch;
+  }, []);
 
   return {
     isTouchPointerRef,
@@ -567,5 +577,6 @@ export function useTouchTriggerInternal(
     clearTapOpen: disarmOutsideDismiss,
     armOutsideDismiss,
     answerTap,
+    notePointerKind,
   };
 }
