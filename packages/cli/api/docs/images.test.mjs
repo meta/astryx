@@ -993,6 +993,35 @@ describe("a CLI doc's translation with an object list item", () => {
   }
 
   it(
+    'keeps the base items a shorter entry leaves out over a list with a picture',
+    async () => {
+      scaffold({
+        '@cli-stand-in/pics': {
+          'pics-guide.doc.mjs': PICTURES,
+          'pics-guide.doc.zh.mjs': zh({
+            description: '带图的指南。',
+            sections: [
+              {
+                section: 'Guidance',
+                title: '指南',
+                content: [{type: 'list', items: ['从零开始。']}],
+              },
+            ],
+          }),
+        },
+      });
+      const doc = await read('pics-guide', undefined, {zh: true, images: true});
+      const base = await read('pics-guide', undefined, {images: true});
+      const [items, baseItems] = [doc, base].map(
+        d => d.sections[1].content[0].items,
+      );
+      expect(items[0]).toBe('从零开始。');
+      expect(items.slice(1)).toEqual(baseItems.slice(1));
+    },
+    SLOW,
+  );
+
+  it(
     'keeps the base item where an entry is null or blank',
     async () => {
       scaffold({

@@ -450,8 +450,8 @@ function translatedItems(base, translated) {
 
 /**
  * What a translation of a doc the CLI ships says that it may not: an `alt`
- * for a decorative image or for an item that carries no image, or a list
- * whose entries do not match the list's items one for one.
+ * for a decorative image or for an item that carries no image, or, over a
+ * list with no item image, entries that do not match its items one for one.
  * @param {any} doc the base doc
  * @param {any} translation
  * @returns {string[]}
@@ -480,8 +480,11 @@ function overlayImageProblems(doc, translation) {
           block?.type === 'list' &&
           Array.isArray(tb.items)
         ) {
+          // Over a list with an item image, an item the entry leaves out keeps
+          // the base item; any other list takes one entry per item.
           const count = (block.items ?? []).length;
-          if (tb.items.length !== count) {
+          const withImage = (block.items ?? []).some(isImageItem);
+          if (!withImage && tb.items.length !== count) {
             problems.push(
               `${at}.items: the translation has ${tb.items.length} items and the list has ${count}; give one entry per item, null to keep an item`,
             );
