@@ -7,7 +7,7 @@
  * @input Authored docs prose containing the inline markdown subset.
  * @output React nodes: plain text, code chips via InlineCode, links
  *   carrying the shared prose-link treatment from proseLink.ts, and swatch
- *   tags via InlineSwatch.
+ *   tags via InlineSwatch, in link labels too.
  * @position Inline renderer for /docs page prose, lists, and table cells.
  */
 
@@ -17,9 +17,26 @@ import {Code} from '@astryxdesign/core/CodeBlock';
 import {InlineCode} from '../InlineCode';
 import {InlineSwatch} from './InlineSwatch';
 import {proseLinkStyles} from '../proseLink';
-import {tokenizeInline, type InlineToken} from './inlineTokens';
+import {
+  tokenizeInline,
+  tokenizeLinkLabel,
+  type InlineToken,
+  type SwatchTextToken,
+} from './inlineTokens';
 
 type LinkToken = Extract<InlineToken, {type: 'link'}>;
+
+function renderSwatchText(tokens: SwatchTextToken[]): ReactNode[] {
+  return tokens.map((token, i) => (
+    <Fragment key={i}>
+      {token.type === 'swatch' ? (
+        <InlineSwatch token={token.token} mode={token.mode} />
+      ) : (
+        token.value
+      )}
+    </Fragment>
+  ));
+}
 
 function renderLink(token: LinkToken): ReactNode {
   const isExternal = /^https?:\/\//.test(token.href);
@@ -39,7 +56,7 @@ function renderLink(token: LinkToken): ReactNode {
         // Code's default `primary` would read as body text inside the anchor.
         <Code color="inherit">{token.label}</Code>
       ) : (
-        token.label
+        renderSwatchText(tokenizeLinkLabel(token.label))
       )}
     </a>
   );

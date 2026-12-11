@@ -33,6 +33,17 @@ export type InlineToken =
       isCodeLabel: boolean;
     };
 
+/**
+ * A new pattern for a whole swatch tag (groups: token, mode) and for an
+ * escaped tag (group: the `@`s past the first two), from the CLI's grammar.
+ */
+export function swatchPatterns(): {tag: RegExp; escaped: RegExp} {
+  return {
+    tag: new RegExp(SWATCH_GRAMMAR.tag, 'g'),
+    escaped: new RegExp(SWATCH_GRAMMAR.escaped, 'g'),
+  };
+}
+
 /** How an escaped tag shows: with one `@` fewer. */
 export function unescapedSwatch(extraAts: string): string {
   return `{@${extraAts}swatch`;
@@ -94,5 +105,33 @@ export function tokenizeInline(text: string): InlineToken[] {
     pushText(text.slice(lastIndex));
   }
 
+  return tokens;
+}
+
+/**
+ * A link label that is not one code span, as text and swatch tags. A code
+ * span in the label stays text with its backticks, as before, and a tag in
+ * it stays as written.
+ */
+export function tokenizeLinkLabel(label: string): SwatchTextToken[] {
+  const tokens: SwatchTextToken[] = [];
+  const pushText = (value: string) => {
+    const last = tokens[tokens.length - 1];
+    if (last?.type === 'text') {
+      last.value += value;
+    } else {
+      tokens.push({type: 'text', value});
+    }
+  };
+  // A label holds no `]`, so it holds no link: only text, code and tags.
+  for (const token of tokenizeInline(label)) {
+    if (token.type === 'swatch') {
+      tokens.push(token);
+    } else if (token.type === 'code') {
+      pushText(`\`${token.value}\``);
+    } else if (token.type === 'text') {
+      pushText(token.value);
+    }
+  }
   return tokens;
 }

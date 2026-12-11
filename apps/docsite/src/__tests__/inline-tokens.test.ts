@@ -11,7 +11,10 @@ import {
   renderSwatches,
   swatchValue,
 } from '../../../../packages/cli/foundation/doc-compiler/swatch.mjs';
-import {tokenizeInline} from '../components/docs/inlineTokens';
+import {
+  tokenizeInline,
+  tokenizeLinkLabel,
+} from '../components/docs/inlineTokens';
 
 describe('tokenizeInline', () => {
   it('returns a single text token for plain prose', () => {
@@ -130,6 +133,51 @@ describe('tokenizeInline', () => {
         label: 'MDN',
         isCodeLabel: false,
       },
+    ]);
+  });
+
+  it('keeps a swatch tag in a link label for the label to draw', () => {
+    expect(
+      tokenizeInline(
+        'see [{@swatch --color-border dark} outline](/docs/color)',
+      ),
+    ).toEqual([
+      {type: 'text', value: 'see '},
+      {
+        type: 'link',
+        href: '/docs/color',
+        label: '{@swatch --color-border dark} outline',
+        isCodeLabel: false,
+      },
+    ]);
+  });
+});
+
+describe('tokenizeLinkLabel', () => {
+  it('splits each swatch tag out of the label', () => {
+    expect(
+      tokenizeLinkLabel(
+        'the {@swatch --color-border dark} outline and {@swatch --color-text-primary light}',
+      ),
+    ).toEqual([
+      {type: 'text', value: 'the '},
+      {type: 'swatch', token: '--color-border', mode: 'dark'},
+      {type: 'text', value: ' outline and '},
+      {type: 'swatch', token: '--color-text-primary', mode: 'light'},
+    ]);
+  });
+
+  it('shows an escaped tag in a label with one @ fewer', () => {
+    expect(tokenizeLinkLabel('write {@@swatch --color-border dark}')).toEqual([
+      {type: 'text', value: 'write {@swatch --color-border dark}'},
+    ]);
+  });
+
+  it('keeps a code span in a label as written, a tag in it included', () => {
+    expect(
+      tokenizeLinkLabel('the `{@swatch --color-border dark}` tag'),
+    ).toEqual([
+      {type: 'text', value: 'the `{@swatch --color-border dark}` tag'},
     ]);
   });
 });

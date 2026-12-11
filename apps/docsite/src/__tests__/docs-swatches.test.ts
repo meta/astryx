@@ -25,6 +25,22 @@ const page = (content: unknown[]) => ({
 });
 
 describe('swatchProblemsInPages', () => {
+  it("names a problem tag in a Do or Don't list item", () => {
+    expect(
+      swatchProblemsInPages([
+        page([
+          {
+            type: 'list',
+            style: 'do',
+            items: ['Use {@swatch --color-bordr dark}.'],
+          },
+        ]),
+      ]),
+    ).toEqual([
+      'colors § Colors: {@swatch --color-bordr dark}: --color-bordr is not a color token',
+    ]);
+  });
+
   it('names each problem tag in prose, a list item, and a table cell', () => {
     expect(
       swatchProblemsInPages([
