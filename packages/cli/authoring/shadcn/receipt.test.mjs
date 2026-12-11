@@ -25,6 +25,8 @@ function receipt() {
     },
     sourceVersion: '0.6.0',
     receiptTarget,
+    demoMediaReplaced: 2,
+    demoContentReplaced: 1,
     files: [
       {
         id: 'primary',
@@ -57,7 +59,7 @@ describe('ShadCN registry receipts', () => {
 
   it('records the installed base bytes and a relative target', () => {
     const value = receipt();
-    expect(value.schemaVersion).toBe(2);
+    expect(value.schemaVersion).toBe(3);
     expect(value.files[0]).toMatchObject({
       id: 'primary',
       target: '../ButtonExample.tsx',
@@ -91,6 +93,8 @@ describe('ShadCN registry receipts', () => {
       },
       sourceVersion: '0.6.0',
       receiptTarget: registryReceiptTarget(target, 'example-compiled'),
+      demoMediaReplaced: 0,
+      demoContentReplaced: 0,
       files: [
         {
           id: 'primary',
@@ -106,8 +110,44 @@ describe('ShadCN registry receipts', () => {
     expect(parseRegistryReceipt(value).files[0].variants).toEqual([]);
   });
 
+  it('records the demo media and demo content the copy replaced', () => {
+    expect(receipt()).toMatchObject({
+      schemaVersion: 3,
+      demoMediaReplaced: 2,
+      demoContentReplaced: 1,
+    });
+  });
+
+  it('refuses a version 3 receipt whose counts are missing or not whole', () => {
+    const {demoContentReplaced: _content, ...withoutContent} = receipt();
+    expect(() => parseRegistryReceipt(withoutContent)).toThrow();
+    for (const demoMediaReplaced of [-1, 1.5, '2']) {
+      expect(() =>
+        parseRegistryReceipt({...receipt(), demoMediaReplaced}),
+      ).toThrow();
+    }
+  });
+
+  it('continues to parse version 2 receipts, which carry no counts', () => {
+    const {
+      demoMediaReplaced: _media,
+      demoContentReplaced: _content,
+      ...released
+    } = receipt();
+    expect(parseRegistryReceipt({...released, schemaVersion: 2})).toMatchObject(
+      {schemaVersion: 2, files: [{id: 'primary'}]},
+    );
+    expect(() =>
+      parseRegistryReceipt({...receipt(), schemaVersion: 2}),
+    ).toThrow();
+  });
+
   it('continues to parse version 1 receipts without variants', () => {
-    const value = receipt();
+    const {
+      demoMediaReplaced: _media,
+      demoContentReplaced: _content,
+      ...value
+    } = receipt();
     const {variants: _variants, ...legacyFile} = value.files[0];
     expect(
       parseRegistryReceipt({

@@ -55,6 +55,8 @@ function receipt(content, overrides = {}) {
     item,
     sourceVersion: overrides.version ?? '0.5.0',
     receiptTarget,
+    demoMediaReplaced: overrides.demoMediaReplaced ?? 0,
+    demoContentReplaced: overrides.demoContentReplaced ?? 0,
     files: [
       {
         id: 'primary',
@@ -65,6 +67,16 @@ function receipt(content, overrides = {}) {
       },
     ],
   });
+}
+
+/** The receipt without the counts, as versions 1 and 2 record it. */
+function withoutCounts(value) {
+  const {
+    demoMediaReplaced: _media,
+    demoContentReplaced: _content,
+    ...released
+  } = value;
+  return released;
 }
 
 function seed({
@@ -108,6 +120,8 @@ function remote(latest, overrides = {}) {
     item: itemIdentity,
     sourceVersion: overrides.version ?? '0.6.0',
     receiptTarget: receiptBaseTarget,
+    demoMediaReplaced: overrides.demoMediaReplaced ?? 0,
+    demoContentReplaced: overrides.demoContentReplaced ?? 0,
     files: receiptFiles,
   });
   const item = {
@@ -189,6 +203,8 @@ describe('registry composition upgrades', () => {
         item,
         sourceVersion: '0.5.0',
         receiptTarget,
+        demoMediaReplaced: 0,
+        demoContentReplaced: 0,
         files: [
           {
             id: 'primary',
@@ -202,6 +218,8 @@ describe('registry composition upgrades', () => {
         item,
         sourceVersion: '0.6.0',
         receiptTarget,
+        demoMediaReplaced: 0,
+        demoContentReplaced: 0,
         files: [
           {
             id: 'primary',
@@ -338,6 +356,55 @@ describe('registry composition upgrades', () => {
     ).toBe('0.6.0');
   });
 
+  it('advances a version 2 receipt to version 3 with the counts the registry records', async () => {
+    const {sourcePath, receiptPath} = seed({
+      base: 'old\n',
+      receiptValue: {...withoutCounts(receipt('old\n')), schemaVersion: 2},
+    });
+    const result = await reconcile(
+      {apply: true},
+      {
+        fetchImpl: remote('new\n', {
+          demoMediaReplaced: 2,
+          demoContentReplaced: 1,
+        }),
+      },
+    );
+
+    expect(result.summary).toMatchObject({updated: 1, invalid: 0});
+    expect(fs.readFileSync(sourcePath, 'utf8')).toBe('new\n');
+    expect(JSON.parse(fs.readFileSync(receiptPath, 'utf8'))).toMatchObject({
+      schemaVersion: 3,
+      demoMediaReplaced: 2,
+      demoContentReplaced: 1,
+      source: {version: '0.6.0'},
+    });
+  });
+
+  it('refreshes only the receipt of a current version 2 install', async () => {
+    const {sourcePath, receiptPath} = seed({
+      base: 'same\n',
+      receiptValue: {...withoutCounts(receipt('same\n')), schemaVersion: 2},
+    });
+    const result = await reconcile(
+      {apply: true},
+      {
+        fetchImpl: remote('same\n', {
+          version: '0.5.0',
+          demoMediaReplaced: 1,
+        }),
+      },
+    );
+
+    expect(result.summary).toMatchObject({receiptsRefreshed: 1, updated: 0});
+    expect(fs.readFileSync(sourcePath, 'utf8')).toBe('same\n');
+    expect(JSON.parse(fs.readFileSync(receiptPath, 'utf8'))).toMatchObject({
+      schemaVersion: 3,
+      demoMediaReplaced: 1,
+      demoContentReplaced: 0,
+    });
+  });
+
   it('updates the JavaScript install variant selected by stock ShadCN', async () => {
     const base = "export const value: string = 'old';\n";
     const latest = "export const value: string = 'new';\n";
@@ -370,7 +437,7 @@ describe('registry composition upgrades', () => {
     );
     expect(fs.existsSync(path.join(root, SOURCE_TARGET))).toBe(false);
     const nextReceipt = JSON.parse(fs.readFileSync(receiptPath, 'utf8'));
-    expect(nextReceipt.schemaVersion).toBe(2);
+    expect(nextReceipt.schemaVersion).toBe(3);
     expect(nextReceipt.files[0].variants[0].registryTarget).toBe(
       JAVASCRIPT_TARGET,
     );
@@ -454,7 +521,7 @@ describe('registry composition upgrades', () => {
   it('repairs a version 1 JavaScript install on its first upgrade', async () => {
     const base = "export const value: string = 'old';\n";
     const latest = "export const value: string = 'new';\n";
-    const currentReceipt = receipt(base);
+    const currentReceipt = withoutCounts(receipt(base));
     const {variants: _variants, ...legacyFile} = currentReceipt.files[0];
     const legacyReceipt = {
       ...currentReceipt,
@@ -486,7 +553,7 @@ describe('registry composition upgrades', () => {
       transformShadcnJavaScriptSource(latest),
     );
     expect(JSON.parse(fs.readFileSync(receiptPath, 'utf8')).schemaVersion).toBe(
-      2,
+      3,
     );
   });
 
@@ -498,7 +565,9 @@ describe('registry composition upgrades', () => {
       "export default function CompiledExample() { return 'old'; }\n";
     const latest =
       "export default function CompiledExample() { return 'new'; }\n";
-    const currentReceipt = receipt(base, {target, registryPath, receiptTarget});
+    const currentReceipt = withoutCounts(
+      receipt(base, {target, registryPath, receiptTarget}),
+    );
     const {variants: _variants, ...legacyFile} = currentReceipt.files[0];
     const legacyReceipt = {
       ...currentReceipt,
@@ -540,7 +609,7 @@ describe('registry composition upgrades', () => {
     );
     expect(result.writtenFiles).toContain(path.join(root, typesTarget));
     const nextReceipt = JSON.parse(fs.readFileSync(receiptPath, 'utf8'));
-    expect(nextReceipt.schemaVersion).toBe(2);
+    expect(nextReceipt.schemaVersion).toBe(3);
     expect(nextReceipt.files.map(file => file.id)).toEqual([
       'primary',
       'types',
@@ -553,7 +622,9 @@ describe('registry composition upgrades', () => {
     const receiptTarget = registryReceiptTarget(target, ITEM.name);
     const base =
       "export default function CompiledExample() { return 'old'; }\n";
-    const currentReceipt = receipt(base, {target, registryPath, receiptTarget});
+    const currentReceipt = withoutCounts(
+      receipt(base, {target, registryPath, receiptTarget}),
+    );
     const {variants: _variants, ...legacyFile} = currentReceipt.files[0];
     seed({
       base,
@@ -696,8 +767,14 @@ describe('registry composition upgrades', () => {
   }
 
   it('does not send a dry run to review a conflict file it has not written', async () => {
-    const {sourcePath} = seed({base: 'value = 1\n', current: 'value = local\n'});
-    const result = await reconcile({}, {fetchImpl: remote('value = upstream\n')});
+    const {sourcePath} = seed({
+      base: 'value = 1\n',
+      current: 'value = local\n',
+    });
+    const result = await reconcile(
+      {},
+      {fetchImpl: remote('value = upstream\n')},
+    );
     const conflictFile = `${SOURCE_TARGET}.astryx-conflict`;
 
     // The file is not there, and the result says where an apply would put it.
@@ -714,7 +791,10 @@ describe('registry composition upgrades', () => {
   });
 
   it('sends an apply to review the conflict file it wrote', async () => {
-    const {sourcePath} = seed({base: 'value = 1\n', current: 'value = local\n'});
+    const {sourcePath} = seed({
+      base: 'value = 1\n',
+      current: 'value = local\n',
+    });
     const result = await reconcile(
       {apply: true},
       {fetchImpl: remote('value = upstream\n')},

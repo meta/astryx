@@ -203,8 +203,8 @@ function verifyItemFileShape(item) {
         );
       }
     }
-    if (receipt.schemaVersion !== 2) {
-      fail(`${item.name} receipt is not schema version 2`);
+    if (receipt.schemaVersion !== 3) {
+      fail(`${item.name} receipt is not schema version 3`);
     }
     if (
       source.content.includes('/template-assets/') ||

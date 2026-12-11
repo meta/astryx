@@ -998,7 +998,9 @@ describe('buildShadcnRegistry', () => {
       });
       const receipt = parseRegistryReceipt(JSON.parse(receiptFile.content));
       expect(receipt).toMatchObject({
-        schemaVersion: 2,
+        schemaVersion: 3,
+        demoMediaReplaced: 0,
+        demoContentReplaced: 0,
         item: {
           name: item.name,
           path: item.astryx.path,
@@ -1214,22 +1216,26 @@ describe('buildShadcnRegistry', () => {
         'utf8',
       );
       expect(installedSource).toBe(block.files[0].content);
-      // The released reader validates a version 2 receipt strictly, so an
-      // extra field would break `astryx upgrade` on an older CLI.
       const installedReceipt = JSON.parse(
         readFileSync(
           path.join(showcases, '.astryx', 'showcase-button-variants.json'),
           'utf8',
         ),
       );
-      expect(Object.keys(installedReceipt).sort()).toEqual([
-        'files',
-        'item',
-        'schemaVersion',
-        'source',
-      ]);
       expect(parseRegistryReceipt(installedReceipt)).toMatchObject({
-        schemaVersion: 2,
+        schemaVersion: 3,
+        demoMediaReplaced: 2,
+        demoContentReplaced: 1,
+      });
+      const pageReceipt = page.files.find(file =>
+        file.target.includes('/.astryx/'),
+      );
+      expect(
+        parseRegistryReceipt(JSON.parse(pageReceipt.content)),
+      ).toMatchObject({
+        schemaVersion: 3,
+        demoMediaReplaced: 1,
+        demoContentReplaced: 0,
       });
     } finally {
       rmSync(project, {recursive: true, force: true});
