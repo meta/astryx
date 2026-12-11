@@ -33,7 +33,9 @@ export function sectionProse(section) {
       }
     } else if (block.type === 'image') {
       if (typeof block.alt === 'string') prose.push(block.alt);
-      if (typeof block.caption === 'string') prose.push(block.caption);
+      if (typeof block.caption === 'string') {
+        prose.push(renderSwatches(block.caption));
+      }
     } else if (block.type === 'table' && Array.isArray(block.rows)) {
       // A header cell is found only by the value a swatch tag in it stands
       // for; its other words name a column.

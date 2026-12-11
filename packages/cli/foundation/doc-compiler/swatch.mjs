@@ -201,9 +201,24 @@ export function unescapeSwatches(text) {
 }
 
 /**
+ * A list item that carries an image: its `text` holds what the item says.
+ * @param {unknown} item
+ * @returns {item is {text: string}}
+ */
+function isTextItem(item) {
+  return (
+    item != null &&
+    typeof item === 'object' &&
+    typeof (/** @type {{text?: unknown}} */ (item).text) === 'string'
+  );
+}
+
+/**
  * A section's content blocks as a read shows them: each tag in prose, a
- * list item, or a table cell becomes its value, unless `keep` leaves them
- * for a surface that draws them. Headings and code are literal for a tag.
+ * list item (the text of an item with an image included), a table cell, or
+ * an image's caption becomes its value, unless `keep` leaves them for a
+ * surface that draws them. Headings, code, and an image's alt are literal
+ * for a tag.
  * @param {any[]} blocks
  * @param {{keep?: boolean}} [options]
  * @returns {any[]}
@@ -216,7 +231,18 @@ export function swatchesInBlocks(blocks, options = {}) {
       case 'prose':
         return {...block, text: render(block.text)};
       case 'list':
-        return {...block, items: (block.items ?? []).map(render)};
+        return {
+          ...block,
+          items: (block.items ?? []).map((/** @type {unknown} */ item) =>
+            isTextItem(item)
+              ? {...item, text: render(item.text)}
+              : render(item),
+          ),
+        };
+      case 'image':
+        return block.caption == null
+          ? block
+          : {...block, caption: render(block.caption)};
       case 'table':
         return {
           ...block,
@@ -233,8 +259,9 @@ export function swatchesInBlocks(blocks, options = {}) {
 
 /**
  * Each text in a doc's sections that a swatch tag can sit in: a prose
- * block's text, a list item, and a table cell, with the title of the section
- * that holds it. Translations are read the same way.
+ * block's text, a list item (the text of an item with an image included), a
+ * table cell, and an image's caption, with the title of the section that
+ * holds it. Translations are read the same way.
  * @param {any} doc a reference doc or a translation of one
  * @returns {{text: string, section: string | null}[]}
  */
@@ -253,8 +280,11 @@ export function swatchTexts(doc) {
       ? section.content
       : []) {
       if (block?.type === 'prose') add(block.text);
+      else if (block?.type === 'image') add(block.caption);
       else if (block?.type === 'list') {
-        for (const item of block.items ?? []) add(item);
+        for (const item of block.items ?? []) {
+          add(isTextItem(item) ? item.text : item);
+        }
       } else if (block?.type === 'table') {
         for (const cell of block.headers ?? []) add(cell);
         for (const row of block.rows ?? []) for (const cell of row) add(cell);

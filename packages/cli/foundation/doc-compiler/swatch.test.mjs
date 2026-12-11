@@ -247,3 +247,46 @@ describe('SWATCH_GRAMMAR', () => {
     ]);
   });
 });
+
+describe('a tag beside an image', () => {
+  const blocks = [
+    {
+      type: 'image',
+      src: 'guide/a.png',
+      alt: 'A chart.',
+      caption: 'Lines {@swatch --color-border dark}.',
+    },
+    {
+      type: 'list',
+      style: 'do',
+      items: [
+        {
+          text: 'Text {@swatch --color-text-primary light}.',
+          image: {src: 'guide/b.png', alt: 'Text.'},
+        },
+      ],
+    },
+  ];
+
+  it("renders in a caption and an item's text, never in an alt", () => {
+    expect(swatchesInBlocks(blocks)).toEqual([
+      {...blocks[0], caption: 'Lines #FFFFFF1A.'},
+      {
+        ...blocks[1],
+        items: [
+          {text: 'Text #000000.', image: {src: 'guide/b.png', alt: 'Text.'}},
+        ],
+      },
+    ]);
+    expect(swatchesInBlocks(blocks, {keep: true})).toEqual(blocks);
+  });
+
+  it("is a text the checks read in a caption and an item's text", () => {
+    expect(
+      swatchTexts({sections: [{title: 'S', content: blocks}]}).map(t => t.text),
+    ).toEqual([
+      'Lines {@swatch --color-border dark}.',
+      'Text {@swatch --color-text-primary light}.',
+    ]);
+  });
+});

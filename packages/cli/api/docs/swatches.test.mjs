@@ -19,6 +19,7 @@ import {search} from '../search/search.mjs';
 import {runCli} from '../../test-utils/run-cli.mjs';
 import {REPO_ROOT} from '../../test-utils/repo-root.mjs';
 import {findDocCommands} from '../../foundation/discovery/runner-commands.mjs';
+import {addCliDocRoot} from '../../foundation/discovery/name-roots.mjs';
 import {
   SWATCH_TAGS_CLI,
   swatchTagsCliProblem,
@@ -144,6 +145,11 @@ function scaffold(packages, cliRange = `>=${SWATCH_TAGS_CLI}`) {
       path.join(dir, 'astryx.integration.mjs'),
       "export default {docs: './docs'};\n",
     );
+    // A package under the @cli-stand-in scope stands in for the CLI's docs,
+    // the only docs that may hold images.
+    if (name.startsWith('@cli-stand-in/')) {
+      addCliDocRoot(path.join(dir, 'docs'));
+    }
     for (const [file, doc] of Object.entries(files)) {
       fs.writeFileSync(
         path.join(dir, 'docs', file),
@@ -627,6 +633,125 @@ describe('a typed doc', () => {
       const result = await runCli(['docs', 'cli/api/functions/docs'], tmpDir);
       expect(result.stdout).toContain('({@swatch <token> <mode>})');
       expect(result.stdout).not.toContain('{@@swatch');
+    },
+    SLOW,
+  );
+});
+
+/** A CLI doc with a tag in an image's caption and in an item's text. */
+const PICTURED = {
+  type: 'generic',
+  name: 'swatch-pictured',
+  title: 'Pictured',
+  description: 'Swatch tags beside images.',
+  sections: [
+    {
+      id: 'colors',
+      title: 'Colors',
+      content: [
+        {
+          type: 'image',
+          src: 'swatch-pictured/grid.png',
+          alt: 'Grid lines behind four bars.',
+          caption: `Grid lines are ${BORDER_DARK}, bars {@swatch --color-data-categorical-blue light}.`,
+        },
+        {
+          type: 'list',
+          style: 'do',
+          items: [
+            {
+              text: `Draw text in ${PRIMARY_LIGHT}.`,
+              image: {
+                src: 'swatch-pictured/text-do.png',
+                alt: 'Dark text on a light page.',
+              },
+            },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+describe('a tag beside an image', () => {
+  it(
+    "reads as its value in a caption and an item's text, with images read as text or kept",
+    async () => {
+      scaffold({'@cli-stand-in/kit': {'swatch-pictured.doc.mjs': PICTURED}});
+      expect((await read('swatch-pictured', 'colors')).content).toEqual([
+        {type: 'prose', text: 'Image: Grid lines behind four bars.'},
+        {type: 'prose', text: 'Grid lines are #FFFFFF1A, bars #0171E3.'},
+        {
+          type: 'list',
+          style: 'do',
+          items: ['Draw text in #000000. (Image: Dark text on a light page.)'],
+        },
+      ]);
+      const kept = (await read('swatch-pictured', 'colors', {images: true}))
+        .content;
+      expect(kept[0]).toMatchObject({
+        type: 'image',
+        caption: 'Grid lines are #FFFFFF1A, bars #0171E3.',
+      });
+      expect(kept[1].items[0]).toMatchObject({text: 'Draw text in #000000.'});
+    },
+    SLOW,
+  );
+
+  it(
+    'keeps the images and the tags as written with images: true and swatches: true',
+    async () => {
+      scaffold({'@cli-stand-in/kit': {'swatch-pictured.doc.mjs': PICTURED}});
+      const both = (
+        await read('swatch-pictured', 'colors', {images: true, swatches: true})
+      ).content;
+      expect(both[0]).toMatchObject({
+        type: 'image',
+        alt: 'Grid lines behind four bars.',
+        caption: PICTURED.sections[0].content[0].caption,
+      });
+      expect(both[1].items[0]).toMatchObject({
+        text: `Draw text in ${PRIMARY_LIGHT}.`,
+        image: {alt: 'Dark text on a light page.'},
+      });
+    },
+    SLOW,
+  );
+
+  it(
+    'is found by its value in a caption',
+    async () => {
+      scaffold({'@cli-stand-in/kit': {'swatch-pictured.doc.mjs': PICTURED}});
+      const found = await search('0171E3', {cwd: tmpDir, type: 'doc'});
+      expect(JSON.stringify(found)).toContain('swatch-pictured');
+    },
+    SLOW,
+  );
+
+  it(
+    'in an alt fails to load',
+    async () => {
+      const content = structuredClone(PICTURED.sections[0].content);
+      content[0].alt = `Grid lines in ${BORDER_DARK}.`;
+      scaffold({
+        '@cli-stand-in/kit': {
+          'swatch-pictured.doc.mjs': {
+            ...PICTURED,
+            sections: [{...PICTURED.sections[0], content}],
+          },
+        },
+      });
+      const doctor = await runCli(
+        ['doctor', 'integration', 'docs', '@cli-stand-in/kit'],
+        tmpDir,
+      );
+      expect(doctor.stdout + doctor.stderr).toContain(
+        '.alt: holds a {@link} target or a doc token',
+      );
+      expect(doctor.status).not.toBe(0);
+      await expect(read('swatch-pictured', 'colors')).rejects.toThrow(
+        /Unknown topic "swatch-pictured"/,
+      );
     },
     SLOW,
   );
