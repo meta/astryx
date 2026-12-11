@@ -212,8 +212,8 @@ shared icon names under FR17.
 
 - **FR5 — The public surface is deliberate.** Each package declares its entries
   in its `exports` map, and an import outside the map is unsupported. While the
-  package is canary-only, its public entries, `./testing` included, may change
-  in any canary (`spec:AST-140/FR5`, FR14).
+  package is in lab (FR14), its public entries, `./testing` included, may
+  change in any canary (`spec:AST-140/FR5`).
   - How native modules and native components are exposed to JavaScript is
     `spec:AST-140/FR1`'s; this requirement owns the package's entries.
   - `.` is the app API: the library layer's components, themes, and hooks,
@@ -249,15 +249,15 @@ shared icon names under FR17.
     `spec:AST-140/FR7`), and a Jest setup file
     (`./testing/jest-setup`), the package's only module with side effects. It
     is public and documented.
-  - The package has three API tiers. While the package is canary-only, no entry
-    carries a compatibility promise; once it leaves the canary channel, public
-    entries do (FR14). One `./unstable/*` namespace holds names that may change
-    in any release; each carries `@experimental` in its declaration and
-    `stability: 'experimental'` in its documentation (`spec:AST-017` FR21,
-    FR22), since the path alone conveys no status. Everything else is
-    package-internal: it is not exported, or it is exported only through an
-    internal entry, which carries no compatibility promise. Every public
-    addition is reviewed.
+  - The package has three API tiers, which take effect when it leaves lab
+    (FR14); while it is in lab, no entry carries a compatibility promise. Out of
+    lab, public entries carry the compatibility promise. One `./unstable/*`
+    namespace holds names that may change in any release; each carries
+    `@experimental` in its declaration and `stability: 'experimental'` in its
+    documentation (`spec:AST-017` FR21, FR22), since the path alone conveys no
+    status. Everything else is package-internal: it is not exported, or it is
+    exported only through an internal entry, which carries no compatibility
+    promise. Every public addition is reviewed.
     The documentation site's examples
     and coverage data are generated from the package's source when the site
     builds (FR15), so no entry exports them.
@@ -286,8 +286,8 @@ shared icon names under FR17.
   - `@astryxdesign/react-native-expo` exports its configuration plugin as
     `./app.plugin.js`, so an Expo app names that package in its plugin list.
     `@astryxdesign/react-native` exports no `./app.plugin.js`.
-  - While canary-only, the packages carry no deprecated aliases: a canary
-    renames or drops a name outright.
+  - While in lab, the packages carry no deprecated aliases: a canary renames
+    or drops a name outright (FR14).
 
   FR5 gap: number formatting builds `Intl.NumberFormat` with no fallback, and
   on a runtime without `Intl.PluralRules` the package installs one as a
@@ -316,9 +316,9 @@ shared icon names under FR17.
     `on<Event>(event)` with one object argument, `is` and `has` booleans, and
     string unions for closed sets. A call takes its subject first and one
     options object, with defaults for every option.
-  - While the package is canary-only, this shape is an internal convention
-    that may change in any canary; the public promise is decided when the
-    package leaves the canary channel (FR14). It follows the web's current
+  - While the package is in lab, this shape is an internal convention that
+    may change in any canary; the public promise is decided when it leaves
+    lab (FR14). It follows the web's current
     conventions (`architecture:public-component-api`) and changes when they
     change.
 
@@ -375,18 +375,17 @@ shared icon names under FR17.
 
   FR11 gap: the package logs no warning on an unsupported platform.
 
-- **FR14 — The React Native packages are in lab status and publish only as
+- **FR14 — The React Native packages are in lab and publish only as
   canaries.** `@astryxdesign/react-native` (`packages/react-native`) and
-  `@astryxdesign/react-native-expo` (`packages/react-native-expo`) are in lab
-  status.
-  - Lab status comes from each package's metadata, as for `@astryxdesign/lab`
-    and `@astryxdesign/native`: its `package.json` sets `"private": true` and
-    `"astryx": {"canaryOnly": true}`. The canary-only metadata owns the
-    package's release channel (`spec:AST-033/FR4`).
-  - The React Native lab packages offer no stability guarantee: any canary may
+  `@astryxdesign/react-native-expo` (`packages/react-native-expo`) are in lab.
+  - A package is in lab while its `package.json` sets `"private": true` and
+    `"astryx": {"canaryOnly": true}`, as for `@astryxdesign/lab` and
+    `@astryxdesign/native`. The canary-only metadata owns the package's
+    release channel (`spec:AST-033/FR4`).
+  - While in lab, the packages offer no stability guarantee: any canary may
     break their API, their entries (FR5), capability shape (FR7), and
-    contracts (DEC-14) included, and no deprecation period, codemod,
-    Changeset, or migration note is required while they are canary-only
+    contracts (DEC-14) included. They carry no deprecated aliases, and no
+    deprecation period, codemod, Changeset, or migration note is required
     (`spec:AST-017` FR7, FR26).
   - Only canaries publish. The repository's canary publication, at most once
     an hour from main's tip or on demand from main (`spec:AST-017` FR46),
@@ -404,12 +403,24 @@ shared icon names under FR17.
     not exist. Before a package's first canary, the npm organization's owner
     claims its name and registers the repository's release workflow as its
     trusted publisher.
-  - A package leaves lab status when a platform is supported
+  - Leaving lab: a package leaves lab when a platform is supported
     (`spec:AST-082/FR15`, DEC-8). In a planned minor it drops `private` and
     the canary-only metadata and joins the fixed package group
-    (`spec:AST-017` FR46). From then on it releases with that group: each
-    release's changelog comes from its release branch (`spec:AST-017` FR47),
-    and every removal names its migration (`spec:AST-017` FR8).
+    (`spec:AST-017` FR46), and it releases with that group from then on. The
+    following start then, with their details decided as part of leaving lab;
+    none of them applies while the package is in lab:
+    - The three API tiers take effect: public entries carry the
+      compatibility promise, `./unstable/*` names stay experimental, and
+      internal entries such as `./internal` carry none (FR5).
+    - A renamed or dropped public name goes through a deprecation path, with
+      its period decided as part of leaving lab.
+    - Each release's changelog comes from its release branch
+      (`spec:AST-017` FR47) and lists renamed or removed names, and every
+      removal names its migration (`spec:AST-017` FR8).
+    - Contract interface checks run from each contract's baseline
+      (`spec:AST-140/FR5`).
+    - Changesets and codemods follow `spec:AST-017` as for every published
+      package.
 - **FR15 — Evidence matches the claim.**
   - Evidence for native behavior comes from the iOS Simulator, the Android
     emulator, and devices. The Simulator and the emulator are the source of
@@ -612,7 +623,7 @@ only one.
 Every failure is data in one shape with a closed reason, so a caller handles it
 with a type-checked branch, and a cancel is told apart from an error. A test
 step is the exception: `./testing`'s `recordFrames` throws, so a failed test
-stops at the step (`spec:AST-140/FR7`). While the package is canary-only, the
+stops at the step (`spec:AST-140/FR7`). While the package is in lab, the
 result shape is an internal convention that may change in any canary
 (`spec:AST-140/DEC-5`).
 
@@ -735,11 +746,11 @@ source falls back to the system photo picker, which needs no permission.
 **Decider:** imdreamrunner, 2026-11-17
 
 A contract's baseline is its shape in the first release that carries it after
-the package leaves the canary channel. Behavior added after that baseline is a named
+the package leaves lab. Behavior added after that baseline is a named
 feature. A named feature says which behavior a binary has, so JavaScript asks
 for the behavior it is about to use and an older binary answers with a fallback
 or a loud refusal. A canary release is not
-a baseline: while the package is canary-only, a contract is not a frozen shape
+a baseline: while the package is in lab, a contract is not a frozen shape
 and may change in any canary (`spec:AST-140/FR5`, FR14).
 
 ### DEC-16 — The package covers Astryx's own needs

@@ -36,10 +36,9 @@ A contributor who writes a native piece follows these rules, and a reviewer chec
 against them. An app reaches the platform through its JavaScript API
 (`spec:AST-112/FR5`).
 
-While the package is on the canary channel (`spec:AST-112/FR14`), the rules
-here are the platform's conventions for its native layer. The public promise
-for these interfaces is set when the package leaves the canary channel
-(`spec:AST-082/FR15`).
+While the package is in lab (`spec:AST-112/FR14`), the rules here are the
+platform's conventions for its native layer. The public promise for these
+interfaces is set when the package leaves lab (`spec:AST-112/FR14`).
 
 ## Why this exists
 
@@ -164,9 +163,9 @@ follows the same rules, so they live once, here.
 
 - **FR5 — Contracts grow by named features.**
   - Each contract starts from its baseline: its shape in the first release
-    that carries it after the package leaves the canary channel
-    (`spec:AST-112/DEC-14`). While the package is on the
-    canary channel, each canary may reshape a contract (`spec:AST-112/FR14`).
+    that carries it after the package leaves lab (`spec:AST-112/DEC-14`).
+    While the package is in lab, each canary may reshape a contract
+    (`spec:AST-112/FR14`).
   - Every behavior added after the baseline is a new optional method, a new
     optional prop, or a new value in a closed set, and it is a named feature,
     `<Contract>.<feature>`. Each contract's named features live in one list,
@@ -517,15 +516,15 @@ answers loudly (`spec:AST-112/DEC-14`).
 The JavaScript thread is busiest when an app renders. Running motion on the UI
 thread keeps gestures and transitions at the display's rate.
 
-### DEC-5 — Conventions while on the canary channel
+### DEC-5 — Conventions while in lab
 
 **Reference:** `spec:AST-140/DEC-5`
 **Decider:** imdreamrunner, 2026-11-17
 
-Apps reach the platform through its JavaScript API, so while the package is on
-the canary channel its native interfaces serve the package itself, and these
-rules are the platform's conventions. The promise to apps and other hosts
-about those interfaces is set when the package leaves the canary channel.
+Apps reach the platform through its JavaScript API, so while the package is in
+lab its native interfaces serve the package itself, and these rules are the
+platform's conventions. The promise to apps and other hosts about those
+interfaces is set when the package leaves lab (`spec:AST-112/FR14`).
 
 ### DEC-6 — Astryx's native code works through its own prefixed objects
 
