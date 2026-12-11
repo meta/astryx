@@ -637,7 +637,7 @@ export default function CommandPaletteDrillIn() {
     onSelect: value => {
       const row = rows.find(each => each.id === value);
       if (row != null) {
-        openJob(row.job);
+        openActions(row.job);
       }
     },
     listboxId: listId,
@@ -792,12 +792,7 @@ export default function CommandPaletteDrillIn() {
       rows.length === 0 ? (
         <StatusLine>
           {notes.isPending ? (
-            <>
-              <Spinner size="sm" aria-label="Searching" />
-              <Text type="supporting" color="secondary" aria-hidden>
-                Searching…
-              </Text>
-            </>
+            <Spinner size="sm" label="Searching…" />
           ) : (
             <Text type="supporting" color="secondary">
               Nothing matches
@@ -857,28 +852,14 @@ export default function CommandPaletteDrillIn() {
                       <StackItem size="static">
                         <HStack
                           width={sizeVars['--size-element-sm']}
-                          height={sizeVars['--size-element-sm']}>
+                          height={sizeVars['--size-element-sm']}
+                          justify="center"
+                          align="center">
                           {isHighlighted || isTouch ? (
-                            <IconButton
-                              label={`Actions for ${job.id}`}
-                              tooltip="Actions"
-                              variant="ghost"
-                              size="sm"
-                              tabIndex={-1}
-                              icon={
-                                <Icon
-                                  icon="chevronRight"
-                                  color="secondary"
-                                  xstyle={rtlStyles.mirror}
-                                />
-                              }
-                              onPointerDown={event => {
-                                event.stopPropagation();
-                              }}
-                              onClick={event => {
-                                event.stopPropagation();
-                                openActions(job);
-                              }}
+                            <Icon
+                              icon="chevronRight"
+                              color="secondary"
+                              xstyle={rtlStyles.mirror}
                             />
                           ) : null}
                         </HStack>
