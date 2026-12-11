@@ -28,7 +28,7 @@ import {
 import {createPortal} from 'react-dom';
 import {useCommittedRef} from '../hooks/useCommittedRef';
 import {getNodeText} from '../utils/getNodeText';
-import {holdMouseMoves, isMouseMove} from '../utils/inputStream';
+import {createMouseMoveHold, isMouseMove} from '../utils/inputStream';
 import {createStore, type SharedStore} from '../utils/sharedRealm';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {
@@ -897,24 +897,15 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
   // (isMouseMove) while a hover can open this tooltip. A hover can open it
   // when a trigger is attached, the tooltip is enabled, and `isOpen` does not
   // control it.
-  const mouseMoveHoldRef = useRef<{
-    view: Window;
-    release: () => void;
-  } | null>(null);
+  const [holdMouseMovesIn] = useState(() => createMouseMoveHold());
   const syncMouseMoveHold = useCallback(() => {
     const latest = handlersRef.current;
-    const view =
+    holdMouseMovesIn(
       latest.isEnabled && latest.isOpen === undefined
         ? (triggerRef.current?.ownerDocument.defaultView ?? null)
-        : null;
-    const held = mouseMoveHoldRef.current;
-    if ((held?.view ?? null) === view) {
-      return;
-    }
-    held?.release();
-    mouseMoveHoldRef.current =
-      view == null ? null : {view, release: holdMouseMoves(view)};
-  }, [handlersRef]);
+        : null,
+    );
+  }, [handlersRef, holdMouseMovesIn]);
   const opensOnHover = isEnabled && isOpen === undefined;
   // Effect: follows a change to `isEnabled` or `isOpen` after the trigger
   // attached.
@@ -922,13 +913,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     syncMouseMoveHold();
   }, [opensOnHover, syncMouseMoveHold]);
   // Effect: releases the hold when the hook unmounts.
-  useEffect(
-    () => () => {
-      mouseMoveHoldRef.current?.release();
-      mouseMoveHoldRef.current = null;
-    },
-    [],
-  );
+  useEffect(() => () => holdMouseMovesIn(null), [holdMouseMovesIn]);
 
   // The trigger's ref callback owns every trigger listener, and reads the
   // trigger's state when it attaches and detaches.

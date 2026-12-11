@@ -26,6 +26,7 @@ import {
   getTouches,
   getLastMousePoint,
   getLastPointerType,
+  createMouseMoveHold,
   holdMouseMoves,
   isMouseMove,
   subscribeInput,
@@ -89,6 +90,30 @@ describe('inputStream', () => {
     releases[2]();
     expect(removed.map(r => r.type)).toEqual(['pointermove']);
     unsubscribers.splice(0);
+  });
+
+  it('moves a following hold from one window to another, and releases it with null', () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const frameWindow = frame.contentWindow as Window & typeof globalThis;
+    const pageAdds = vi.spyOn(window, 'addEventListener');
+    const pageRemoves = vi.spyOn(window, 'removeEventListener');
+    const frameAdds = vi.spyOn(frameWindow, 'addEventListener');
+    const frameRemoves = vi.spyOn(frameWindow, 'removeEventListener');
+    const holdIn = createMouseMoveHold();
+
+    holdIn(window);
+    holdIn(window);
+    expect(pageAdds.mock.calls.map(([type]) => type)).toEqual(['pointermove']);
+    holdIn(frameWindow);
+    expect(pageRemoves.mock.calls.map(([type]) => type)).toEqual([
+      'pointermove',
+    ]);
+    expect(frameAdds.mock.calls.map(([type]) => type)).toEqual(['pointermove']);
+    holdIn(null);
+    expect(frameRemoves.mock.calls.map(([type]) => type)).toEqual([
+      'pointermove',
+    ]);
   });
 
   it('registers one capture listener per event type, however many subscribe, and removes it with the last', () => {
