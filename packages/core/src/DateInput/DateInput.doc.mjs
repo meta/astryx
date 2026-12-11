@@ -371,7 +371,7 @@ export const docsZh = {
       {
         guidance: true,
         description:
-          '在原生表单中，被拒绝的日期会阻止提交。字段显示错误并保留文本期间，提交按钮、requestSubmit() 以及会发起提交的 Enter 都不会调用 onSubmit；用于提交所输入文本的那次 Enter 不会发起提交。用户按下表单的提交按钮或在字段中按 Enter 后，第一个这样的字段会获得焦点，且不显示浏览器气泡，除非表单中另有无效控件，或表单的 onInvalid 取消了该事件。若要照常提交并在自己的代码中校验，请在表单上设置 noValidate、在提交按钮上设置 formNoValidate，或调用 form.submit()；输入框的 validity 和 validationMessage 仍会报告该拒绝。原生控件仅在仍保留被拒绝的日期时阻止提交；失焦会恢复已提交的日期，之后即可提交。',
+          '在原生表单中，被拒绝的日期会阻止提交。字段显示错误并保留文本期间，提交按钮、requestSubmit() 以及会发起提交的 Enter 都不会调用 onSubmit；用于确认所输入文本的那次 Enter 不会发起提交。用户按下表单的提交按钮或在字段中按 Enter 后，第一个这样的字段会获得焦点，且不显示浏览器气泡，除非表单中另有无效控件，或表单的 onInvalid 取消了该事件。若要照常提交并在自己的代码中校验，请在表单上设置 noValidate、在提交按钮上设置 formNoValidate，或调用 form.submit()；输入框的 validity 和 validationMessage 仍会报告该拒绝。原生控件仅在仍保留被拒绝的日期时阻止提交；失焦会恢复已提交的日期，之后即可提交。',
       },
       {
         guidance: true,
