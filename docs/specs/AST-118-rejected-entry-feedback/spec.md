@@ -230,8 +230,9 @@ interface TimeInputEntryError {
   rejection sets `aria-invalid="true"` on the member's own input. When more than
   one member of a group holds a rejection, the group's status shows the message
   of the first of them in tree order that FR7 does not leave to its own `error`
-  status; each other one sets `aria-invalid` on its input. Tree order is the
-  members' document order, read each time a member starts or stops showing a
+  status, unless the group's own `error` status with a message shows in its
+  place (FR7); each other one sets `aria-invalid` on its input. Tree order is
+  the members' document order, read each time a member starts or stops showing a
   rejection to its group, or its message changes; rejected members that change
   places keep the shown message until then, because InputGroup adds no observer
   or listener (`component:InputGroup` PR1). Only a member's own group shows its
@@ -261,7 +262,8 @@ interface TimeInputEntryError {
   rejection, except a `value` that the caller passes in the same update as an
   Enter or blur that keeps the entry or its rejection, which leaves the entry
   and its rejection in place (FR4, DEC-14). When a grouped member's rejection
-  clears, its message leaves its group's status at once, and the status shows
+  clears, its message leaves its group's status at once. Unless the group's own
+  `error` status with a message shows in its place (FR7), the status then shows
   the message of the first member in tree order that still holds a rejection and
   that FR7 does not leave to its own `error` status, or else the group's own
   `status`. A message that changes the status's words is announced by the
