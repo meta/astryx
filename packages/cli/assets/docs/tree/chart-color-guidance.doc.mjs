@@ -15,57 +15,27 @@ export const docs = {
   keywords: ['chart themes', 'palette choice', 'chart contrast'],
   sections: [
     {
-      id: 'guidelines-overview',
-      title: 'Overview',
-      content: [
-        {
-          type: 'prose',
-          text: 'Choose data colors and style charts with Astryx’s tokens.',
-        },
-        {
-          type: 'prose',
-          text: 'See [Data Visualization - Reference](/docs/visualization-references) for token details.',
-        },
-        {
-          type: 'prose',
-          text: 'See [Anatomy](/docs/visualization-chart-types-and-anatomy) for chart-part usage and [Layouts & Interactions](/docs/visualization-layout-and-interactions) for behavior and data presentation.',
-        },
-      ],
-    },
-    {
       id: 'guidelines-use-colors-across-themes',
-      title: 'Use colors across themes',
+      title: 'Use theme colors in charts',
       content: [
         {
           type: 'prose',
-          text: 'Use the app’s selected theme and its colors for the current light or dark mode. A mode change should not change which category or value range a color represents.',
+          text: 'Use the app’s active theme and its data colors for the current light or dark mode.',
         },
         {
           type: 'prose',
-          text: 'For a scale, keep the same stop positions, numeric ranges, and legend order in both modes. Switch to the corresponding colors; do not automatically invert them or reverse the scale.',
+          text: 'When the theme or mode changes, keep each category and value range tied to the same color role. Keep scale stops, numeric ranges, and legend order fixed. Use the colors for the new theme or mode rather than inverting the colors or reversing the scale.',
         },
         {
           type: 'prose',
-          text: 'In Core’s default data colors, the colored ramps use the same hex values in light and dark mode. The gray ramp and neutral reference color use different values. Themes can override these defaults; the data-color tokens do not automatically use a theme’s separate tonal palette.',
+          text: 'To use colors from your theme’s palette in charts, assign them to data tokens. The palette does not make those assignments for you. See [Use your own colors](/docs/visualization-foundations?tab=implementation#use-your-own-colors) for setup and [Token reference](/docs/visualization-references) for light and dark values.',
         },
       ],
     },
     {
-      id: 'guidelines-custom-colors',
-      title: 'Custom colors',
+      id: 'guidelines-color-sets',
+      title: 'Color sets',
       content: [
-        {
-          type: 'prose',
-          text: 'To customize your chart colors, choose from the selected theme’s color palette. Keep each color’s meaning consistent, and use the corresponding light or dark palette colors when the mode changes.',
-        },
-        {
-          type: 'prose',
-          text: 'Follow the [Accessibility](/docs/visualization-foundations?tab=accessibility) guidance when choosing colors. See [Use your own colors](/docs/visualization-foundations?tab=implementation#use-your-own-colors) for implementation.',
-        },
-        {
-          type: 'prose',
-          text: 'Use the table below to help you choose the right color set for your data.',
-        },
         {
           type: 'table',
           headers: ['What you want to show', 'Use'],
@@ -83,10 +53,6 @@ export const docs = {
               '[Diverging](/docs/visualization-foundations?tab=guidelines#color-sets-diverging)',
             ],
             [
-              'Show a status',
-              '[Semantic](/docs/visualization-foundations?tab=guidelines#color-sets-semantic)',
-            ],
-            [
               'Show a target, threshold, or comparison value',
               '[Reference](/docs/visualization-foundations?tab=guidelines#color-sets-reference)',
             ],
@@ -100,15 +66,9 @@ export const docs = {
             ],
           ],
         },
-      ],
-    },
-    {
-      id: 'guidelines-color-sets',
-      title: 'Color sets',
-      content: [
         {
           type: 'heading',
-          level: 4,
+          level: 3,
           text: 'Categorical',
         },
         {
@@ -121,21 +81,18 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'See [Categorical token reference](/docs/visualization-references#categorical) for the colors.',
+          text: '**Color:** Use [categorical colors](/docs/visualization-references#categorical).',
         },
         {
           type: 'heading',
           level: 5,
-          text: 'Examples',
-        },
-        {
-          type: 'heading',
-          level: 6,
           text: 'Compare revenue and costs',
         },
         {
-          type: 'prose',
-          text: '![](/images/chart-example-placeholder.png)',
+          type: 'code',
+          lang: 'tsx',
+          label: 'Compare revenue and costs',
+          code: "'use client';\n\nimport {bar, Chart, ChartAxis, ChartGrid} from '@astryxdesign/charts';\nimport {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';\n\nconst data = [\n  {quarter: 'Q1', revenue: 128, costs: 82},\n  {quarter: 'Q2', revenue: 156, costs: 94},\n  {quarter: 'Q3', revenue: 143, costs: 88},\n  {quarter: 'Q4', revenue: 184, costs: 102},\n];\n\nexport default function FoundationsRevenueExample() {\n  return (\n    <div style={{width: 'min(400px, calc(100vw - 64px))'}}>\n      <Chart\n        data={data}\n        xKey=\"quarter\"\n        title=\"Quarterly revenue and costs\"\n        height={240}\n        grid={<ChartGrid horizontal />}\n        axes={\n          <>\n            <ChartAxis position=\"bottom\" />\n            <ChartAxis position=\"left\" />\n          </>\n        }\n        legend\n        series={[\n          bar('revenue', {\n            label: 'Revenue',\n            color: dataVars['--color-data-categorical-blue'],\n          }),\n          bar('costs', {\n            label: 'Costs',\n            color: dataVars['--color-data-categorical-orange'],\n          }),\n        ]}\n      />\n    </div>\n  );\n}",
         },
         {
           type: 'prose',
@@ -143,12 +100,12 @@ export const docs = {
         },
         {
           type: 'heading',
-          level: 4,
+          level: 3,
           text: 'Sequential',
         },
         {
           type: 'prose',
-          text: 'Use a sequential palette to show how values vary from low to high.',
+          text: 'Use one sequential ramp, not separate categorical colors, to show one measure from low to high, such as page-load times or the share of retail sales made online.',
         },
         {
           type: 'prose',
@@ -156,46 +113,26 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: '**Use the existing stops** when the five supplied colors give you enough levels.',
+          text: '**Color:** Use [sequential colors](/docs/visualization-references#sequential).',
         },
         {
-          type: 'prose',
-          text: '**Generate additional stops** when you need more levels between the existing colors. Extend the selected theme’s palette using its recorded recipe and colors. Matching endpoints alone does not preserve existing middle colors. See [Generate additional stops](/docs/visualization-foundations?tab=implementation#assign-colors-to-numeric-ranges-generate-additional-stops) for setup and code.',
-        },
-        {
-          type: 'prose',
-          text: 'See [Sequential token reference](/docs/visualization-references#sequential) for the nine color ramps.',
+          type: 'list',
+          style: 'unordered',
+          items: [
+            '**Use the existing stops** when the five supplied colors give you enough levels.',
+            '**Need more than five stops?** Use a ramp from the active theme’s palette if it has enough stops. Otherwise, use the [Astryx palette generator](/docs/visualization-foundations?tab=implementation#assign-colors-to-numeric-ranges-generate-additional-stops) to add stops. If you’re extending an existing ramp, preserve its recipe and existing colors, not just the endpoints.',
+          ],
         },
         {
           type: 'heading',
           level: 5,
-          text: 'Examples',
-        },
-        {
-          type: 'prose',
-          text: 'Use a sequential ramp whenever color shows one measure from less to more, such as a rate on a map or a count in a grid.',
-        },
-        {
-          type: 'heading',
-          level: 6,
-          text: 'Geographic map',
-        },
-        {
-          type: 'prose',
-          text: '![Image placeholder for Geographic map](/images/chart-example-placeholder.png)',
-        },
-        {
-          type: 'prose',
-          text: 'Color shows a rate or percentage for each area. Compare standardized rates, not raw totals that follow population. About five bands is typical.',
-        },
-        {
-          type: 'heading',
-          level: 6,
           text: 'Performance table',
         },
         {
-          type: 'prose',
-          text: '![Image placeholder for Performance table](/images/chart-example-placeholder.png)',
+          type: 'code',
+          lang: 'tsx',
+          label: 'Performance table',
+          code: '\'use client\';\n\nimport {Table, proportional} from \'@astryxdesign/core/Table\';\nimport {HStack, VStack} from \'@astryxdesign/core/Layout\';\nimport {Text} from \'@astryxdesign/core/Text\';\nimport {dataVars} from \'@astryxdesign/core/theme/dataTokens.stylex\';\n\nconst colors = [dataVars[\'--color-data-blue-1\'], dataVars[\'--color-data-blue-2\'], dataVars[\'--color-data-blue-3\'], dataVars[\'--color-data-blue-4\'], dataVars[\'--color-data-blue-5\']];\nconst boundaries = [\n  500,\n  1000,\n  1500,\n  2000\n];\nconst ranges = [\n  "0–500",\n  "500–1000",\n  "1000–1500",\n  "1500–2000",\n  "2000+"\n];\nconst data = [\n  {\n    "name": "Homepage",\n    "p75": 320\n  },\n  {\n    "name": "Search",\n    "p75": 1100\n  },\n  {\n    "name": "Details",\n    "p75": 1850\n  },\n  {\n    "name": "Checkout",\n    "p75": 2400\n  }\n];\nconst measures = [\n  "p75"\n] as const;\n\nexport default function Example() {\n  return (\n    <VStack gap={3} width="min(640px, calc(100vw - 72px))">\n      <Table\n        aria-label="Performance table"\n        data={data}\n        columns={[\n          {key: \'name\', header: \'Page\', width: proportional(1), renderCell: row => row.name},\n          ...measures.map(key => ({\n            key,\n            header: key,\n            width: proportional(1),\n            renderCell: (row: (typeof data)[number]) => {\n              const value = row[key];\n              const bin = boundaries.findIndex(boundary => value < boundary);\n              return <HStack gap={2} vAlign="center">\n                <span aria-hidden="true" style={{display: \'inline-block\', flexShrink: 0, width: 14, height: 14, backgroundColor: colors[bin < 0 ? colors.length - 1 : bin]}} />\n                <Text>{value} ms</Text>\n              </HStack>;\n            },\n          })),\n        ]}\n      />\n      <div aria-label="Color ranges in ms" style={{display: \'flex\', flexWrap: \'wrap\', gap: \'0.5rem 1rem\'}}>\n        {ranges.map((range, i) => (\n          <HStack key={range} gap={1} vAlign="center">\n            <span aria-hidden="true" style={{display: \'inline-block\', width: 14, height: 14, backgroundColor: colors[i]}} />\n            <Text type="supporting">{range}</Text>\n          </HStack>\n        ))}\n      </div>\n    </VStack>\n  );\n}',
         },
         {
           type: 'prose',
@@ -203,72 +140,27 @@ export const docs = {
         },
         {
           type: 'heading',
-          level: 6,
-          text: 'Click-density grid',
+          level: 5,
+          text: 'Share of U.S. retail sales online',
+        },
+        {
+          type: 'code',
+          lang: 'tsx',
+          label: 'Share of U.S. retail sales online',
+          code: "'use client';\n\nimport {bar, Chart, ChartAxis, ChartGrid} from '@astryxdesign/charts';\nimport {HStack, VStack} from '@astryxdesign/core/Layout';\nimport {Text} from '@astryxdesign/core/Text';\nimport {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';\n\n// U.S. Census Bureau, via FRED (ECOMPCTSA), seasonally adjusted.\nconst data = [\n  {quarter: '2019 Q1', share: 9.9},\n  {quarter: '2019 Q2', share: 10.1},\n  {quarter: '2019 Q3', share: 10.6},\n  {quarter: '2019 Q4', share: 10.9},\n  {quarter: '2020 Q1', share: 11.7},\n  {quarter: '2020 Q2', share: 16.0},\n  {quarter: '2020 Q3', share: 14.5},\n  {quarter: '2020 Q4', share: 14.7},\n];\n\nconst ranges = [\n  {upper: 10, label: 'Under 10%', color: dataVars['--color-data-blue-2']},\n  {upper: 12, label: '10% to <12%', color: dataVars['--color-data-blue-3']},\n  {upper: 15, label: '12% to <15%', color: dataVars['--color-data-blue-4']},\n  {upper: Infinity, label: '15% or more', color: dataVars['--color-data-blue-5']},\n];\n\nexport default function OnlineRetailShare() {\n  return (\n    <VStack gap={3} width=\"min(640px, calc(100vw - 72px))\">\n      <Chart\n        aria-label=\"Online share of U.S. retail sales by quarter, 2019–2020\"\n        data={data}\n        xKey=\"quarter\"\n        yDomain={[0, 20]}\n        height={240}\n        margin={{left: 64}}\n        grid={<ChartGrid horizontal />}\n        axes={\n          <>\n            <ChartAxis position=\"bottom\" />\n            <ChartAxis position=\"left\" formatTick={value => `${value}%`} />\n          </>\n        }\n        tooltip\n        series={[\n          bar('share', {\n            label: 'Share of retail sales online',\n            formatValue: value => `${Number(value).toFixed(1)}%`,\n            color: row => ranges.find(range => Number(row.share) < range.upper)?.color ?? ranges[0].color,\n          }),\n        ]}\n      />\n      <div style={{display: 'flex', flexWrap: 'wrap', columnGap: 16, rowGap: 8}}>\n        {ranges.map(({label, color}) => (\n          <HStack key={label} gap={1} vAlign=\"center\">\n            <span aria-hidden=\"true\" style={{width: 12, height: 12, backgroundColor: color}} />\n            <Text type=\"supporting\">{label}</Text>\n          </HStack>\n        ))}\n      </div>\n    </VStack>\n  );\n}",
         },
         {
           type: 'prose',
-          text: '![Image placeholder for Click-density grid](/images/chart-example-placeholder.png)',
-        },
-        {
-          type: 'prose',
-          text: 'Color shows number of clicks in each equally sized region. Use the same observation window and cell size. Show the count ranges.',
+          text: 'Each bar shows the percentage of U.S. retail sales made online in one quarter. Darker blue marks a higher share. In Q2 2020, online sales accounted for 16% of retail sales. Source: [U.S. Census Bureau, via FRED](https://fred.stlouisfed.org/series/ECOMPCTSA), seasonally adjusted.',
         },
         {
           type: 'heading',
-          level: 6,
-          text: 'Ordered usage tiers',
-        },
-        {
-          type: 'prose',
-          text: '![Image placeholder for Ordered usage tiers](/images/chart-example-placeholder.png)',
-        },
-        {
-          type: 'prose',
-          text: 'Color shows very low through very high usage. If bars show team counts, color shows only the tier. Label both measures.',
-        },
-        {
-          type: 'prose',
-          text: 'When the series are ordered steps of one measure, such as usage tiers, use one sequential ramp instead of several categorical colors.',
-        },
-        {
-          type: 'heading',
-          level: 6,
-          text: 'Resource-utilization table',
-        },
-        {
-          type: 'prose',
-          text: '![Image placeholder for Resource-utilization table](/images/chart-example-placeholder.png)',
-        },
-        {
-          type: 'prose',
-          text: 'Color shows percent of available CPU, storage, or memory used. Use a consistent 0-100% range. A separate threshold decides whether action is needed.',
-        },
-        {
-          type: 'heading',
-          level: 6,
-          text: 'Request counts',
-        },
-        {
-          type: 'prose',
-          text: '![Image placeholder for Request counts](/images/chart-example-placeholder.png)',
-        },
-        {
-          type: 'prose',
-          text: 'Cell shading shows request counts, with labeled numeric ranges and exact counts available.',
-        },
-        {
-          type: 'prose',
-          text: 'A heatmap is a display method: its data calls for a sequential or diverging scale, not a separate set of opacity tokens.',
-        },
-        {
-          type: 'heading',
-          level: 4,
+          level: 3,
           text: 'Reference',
         },
         {
           type: 'prose',
-          text: 'Use `--color-data-neutral` for a target, threshold, or comparison value. Draw reference lines dashed and label their values. Gray 1–5 belong to the sequential gray ramp, not a separate reference palette.',
+          text: 'Draw reference lines dashed and label their values.',
         },
         {
           type: 'prose',
@@ -276,21 +168,18 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'See [Reference token](/docs/visualization-references#reference) for the comparison color.',
+          text: '**Color:** Use [`--color-data-neutral`](/docs/visualization-references#reference) for a target, threshold, or comparison value.',
         },
         {
           type: 'heading',
           level: 5,
-          text: 'Examples',
-        },
-        {
-          type: 'heading',
-          level: 6,
           text: 'Compare revenue with a target',
         },
         {
-          type: 'prose',
-          text: '![Image placeholder for Compare revenue with a target](/images/chart-example-placeholder.png)',
+          type: 'code',
+          lang: 'tsx',
+          label: 'Compare revenue with a target',
+          code: '\'use client\';\n\nimport {bar, Chart, ChartAxis, ChartGrid, referenceLine} from \'@astryxdesign/charts\';\nimport {dataVars} from \'@astryxdesign/core/theme/dataTokens.stylex\';\n\nconst data = [\n  {\n    "quarter": "Q1",\n    "revenue": 128\n  },\n  {\n    "quarter": "Q2",\n    "revenue": 156\n  },\n  {\n    "quarter": "Q3",\n    "revenue": 143\n  },\n  {\n    "quarter": "Q4",\n    "revenue": 184\n  }\n];\n\nexport default function Example() {\n  return (\n    <div style={{width: \'min(560px, calc(100vw - 72px))\'}}>\n      <Chart\n        data={data}\n        xKey="quarter"\n        title="Compare revenue with a target"\n        height={260}\n        grid={<ChartGrid horizontal />}\n        axes={<><ChartAxis position="bottom" /><ChartAxis position="left" /></>}\n        series={[\n          bar(\'revenue\', {label: \'Revenue\', color: dataVars[\'--color-data-categorical-blue\']}),\n          referenceLine({y: 150, label: \'Target 150\', color: dataVars[\'--color-data-neutral\']}),\n        ]}\n      />\n    </div>\n  );\n}',
         },
         {
           type: 'prose',
@@ -298,42 +187,7 @@ export const docs = {
         },
         {
           type: 'heading',
-          level: 4,
-          text: 'Semantic',
-        },
-        {
-          type: 'prose',
-          text: 'Use color to show a status, such as positive, warning, or negative, and state the status in text.',
-        },
-        {
-          type: 'prose',
-          text: '**Legend:** Use a labeled legend key for each status, such as “On track,” “Needs attention,” or “Over budget.”',
-        },
-        {
-          type: 'prose',
-          text: 'See [Status color examples](/docs/visualization-foundations?tab=guidelines#color-sets-semantic) for token choices.',
-        },
-        {
-          type: 'heading',
-          level: 5,
-          text: 'Examples',
-        },
-        {
-          type: 'heading',
-          level: 6,
-          text: 'Show budget status',
-        },
-        {
-          type: 'prose',
-          text: '![Image placeholder for Show budget status](/images/chart-example-placeholder.png)',
-        },
-        {
-          type: 'prose',
-          text: 'A bar labeled “Over budget” uses the negative color; labels make the status clear.',
-        },
-        {
-          type: 'heading',
-          level: 4,
+          level: 3,
           text: 'Diverging',
         },
         {
@@ -346,29 +200,26 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'See [Diverging color examples](/docs/visualization-references#diverging) for the Warm / Cold and Negative / Positive sets.',
+          text: '**Color:** Use [diverging colors](/docs/visualization-references#diverging).',
         },
         {
           type: 'heading',
           level: 5,
-          text: 'Examples',
+          text: 'Global temperature above and below average',
         },
         {
-          type: 'heading',
-          level: 6,
-          text: 'Compare values above and below a target',
-        },
-        {
-          type: 'prose',
-          text: '![Image placeholder for Compare values above and below a target](/images/chart-example-placeholder.png)',
+          type: 'code',
+          lang: 'tsx',
+          label: 'Global temperature above and below average',
+          code: "'use client';\n\nimport {bar, Chart, ChartAxis, ChartGrid, referenceLine} from '@astryxdesign/charts';\nimport {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';\n\n// NASA GISTEMP v4, annual global land–ocean temperature anomalies (°C).\nconst data = [\n  {year: '1971', anomaly: -0.08},\n  {year: '1972', anomaly: 0.01},\n  {year: '1973', anomaly: 0.16},\n  {year: '1974', anomaly: -0.07},\n  {year: '1975', anomaly: -0.01},\n  {year: '1976', anomaly: -0.10},\n  {year: '1977', anomaly: 0.18},\n  {year: '1978', anomaly: 0.07},\n  {year: '1979', anomaly: 0.16},\n  {year: '1980', anomaly: 0.26},\n];\n\nfunction formatAnomaly(value: unknown) {\n  const n = Number(value);\n  return `${n < 0 ? '−' : n > 0 ? '+' : ''}${Math.abs(n).toFixed(2)} °C`;\n}\n\nexport default function GlobalTemperatureExample() {\n  return (\n    <div style={{width: 'min(650px, calc(100vw - 72px))'}}>\n      <Chart\n        data={data}\n        xKey=\"year\"\n        title=\"Global temperature compared with the 1951–1980 average\"\n        height={280}\n        margin={{left: 82}}\n        yDomain={[-0.3, 0.3]}\n        grid={<ChartGrid horizontal />}\n        axes={\n          <>\n            <ChartAxis position=\"bottom\" />\n            <ChartAxis position=\"left\" formatTick={formatAnomaly} />\n          </>\n        }\n        tooltip\n        series={[\n          bar('anomaly', {\n            label: 'Temperature difference',\n            formatValue: formatAnomaly,\n            color: ({anomaly}) => {\n              const n = Number(anomaly);\n              if (n === 0) return dataVars['--color-data-neutral'];\n              if (n < 0) {\n                return n <= -0.1 ? dataVars['--color-data-blue-4'] : dataVars['--color-data-blue-3'];\n              }\n              return n >= 0.1 ? dataVars['--color-data-red-4'] : dataVars['--color-data-red-3'];\n            },\n          }),\n          referenceLine({\n            y: 0,\n            color: dataVars['--color-data-neutral'],\n            strokeDasharray: 'none',\n          }),\n        ]}\n      />\n    </div>\n  );\n}",
         },
         {
           type: 'prose',
-          text: 'Different hues show values above and below a labeled target. Choose the colors to match what the chart measures: spending below budget can be a good result, while revenue below target can be a poor result.',
+          text: 'Blue bars extend below zero for cooler years; red bars extend above zero for warmer years. Zero is the 1951–1980 global average. Source: [NASA GISTEMP v4](https://data.giss.nasa.gov/gistemp/data_v4.html), annual global land–ocean temperatures for 1971–1980.',
         },
         {
           type: 'heading',
-          level: 4,
+          level: 3,
           text: 'Spectrum',
         },
         {
@@ -377,38 +228,22 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: '**Legend:** Use the ordered color legend described under [Sequential](/docs/visualization-foundations?tab=guidelines#color-sets-sequential); label numeric values or ranges, not the hue names.',
+          text: '**Legend:** Arrange the colors from low to high. Use a continuous color strip for a smooth scale or separate bands for grouped values. Label the strip with numeric values or each band with its range, and include the unit. Don’t label the hues themselves.',
         },
         {
           type: 'prose',
-          text: 'See [Spectrum color examples](/docs/visualization-references#sequential) for the Yellow–green–blue and Yellow–orange–red sets.',
+          text: '**Color:** Use a [multi-hue sequential ramp](/docs/visualization-references#sequential).',
         },
         {
           type: 'heading',
           level: 5,
-          text: 'Examples',
-        },
-        {
-          type: 'heading',
-          level: 6,
-          text: 'Daily rainfall by weather station',
-        },
-        {
-          type: 'prose',
-          text: '![Image placeholder for Daily rainfall by weather station](/images/chart-example-placeholder.png)',
-        },
-        {
-          type: 'prose',
-          text: 'A grid compares daily rainfall at weather stations over one week. Yellow–green–blue bands show rainfall in millimeters. The stepped legend labels eight ranges: 0–5, 5–10, 10–20, 20–30, 30–40, 40–60, 60–80, and 80+ mm. Each boundary starts the next range.',
-        },
-        {
-          type: 'heading',
-          level: 6,
           text: 'Hourly electricity use by building',
         },
         {
-          type: 'prose',
-          text: '![Image placeholder for Hourly electricity use by building](/images/chart-example-placeholder.png)',
+          type: 'code',
+          lang: 'tsx',
+          label: 'Hourly electricity use by building',
+          code: '\'use client\';\n\nimport {Table, proportional} from \'@astryxdesign/core/Table\';\nimport {HStack, VStack} from \'@astryxdesign/core/Layout\';\nimport {Text} from \'@astryxdesign/core/Text\';\nimport {dataVars} from \'@astryxdesign/core/theme/dataTokens.stylex\';\n\nconst colors = [dataVars[\'--color-data-yellow-1\'], dataVars[\'--color-data-yellow-2\'], dataVars[\'--color-data-orange-2\'], dataVars[\'--color-data-orange-3\'], dataVars[\'--color-data-categorical-orange\'], dataVars[\'--color-data-orange-4\'], dataVars[\'--color-data-red-4\'], dataVars[\'--color-data-red-5\']];\nconst boundaries = [\n  10,\n  20,\n  30,\n  40,\n  50,\n  60,\n  70\n];\nconst ranges = [\n  "0–10",\n  "10–20",\n  "20–30",\n  "30–40",\n  "40–50",\n  "50–60",\n  "60–70",\n  "70+"\n];\nconst data = [\n  {\n    "name": "North",\n    "08:00": 8,\n    "09:00": 14,\n    "10:00": 28,\n    "11:00": 36,\n    "12:00": 44,\n    "13:00": 55,\n    "14:00": 64,\n    "15:00": 74\n  },\n  {\n    "name": "South",\n    "08:00": 6,\n    "09:00": 12,\n    "10:00": 23,\n    "11:00": 39,\n    "12:00": 48,\n    "13:00": 54,\n    "14:00": 61,\n    "15:00": 68\n  }\n];\nconst measures = [\n  "08:00",\n  "09:00",\n  "10:00",\n  "11:00",\n  "12:00",\n  "13:00",\n  "14:00",\n  "15:00"\n] as const;\n\nexport default function Example() {\n  return (\n    <VStack gap={3} width="min(640px, calc(100vw - 72px))">\n      <Table\n        aria-label="Hourly electricity use by building"\n        data={data}\n        columns={[\n          {key: \'name\', header: \'Building\', width: proportional(1), renderCell: row => row.name},\n          ...measures.map(key => ({\n            key,\n            header: key,\n            width: proportional(1),\n            renderCell: (row: (typeof data)[number]) => {\n              const value = row[key];\n              const bin = boundaries.findIndex(boundary => value < boundary);\n              return <HStack gap={2} vAlign="center">\n                <span aria-hidden="true" style={{display: \'inline-block\', flexShrink: 0, width: 14, height: 14, backgroundColor: colors[bin < 0 ? colors.length - 1 : bin]}} />\n                <Text>{value} kWh</Text>\n              </HStack>;\n            },\n          })),\n        ]}\n      />\n      <div aria-label="Color ranges in kWh" style={{display: \'flex\', flexWrap: \'wrap\', gap: \'0.5rem 1rem\'}}>\n        {ranges.map((range, i) => (\n          <HStack key={range} gap={1} vAlign="center">\n            <span aria-hidden="true" style={{display: \'inline-block\', width: 14, height: 14, backgroundColor: colors[i]}} />\n            <Text type="supporting">{range}</Text>\n          </HStack>\n        ))}\n      </div>\n    </VStack>\n  );\n}',
         },
         {
           type: 'prose',
@@ -416,56 +251,35 @@ export const docs = {
         },
         {
           type: 'heading',
-          level: 4,
+          level: 3,
           text: 'Heatmap',
         },
         {
           type: 'prose',
-          text: 'Use cell colors to show how values vary across a table or grid. For an ordered measure, follow the [Sequential](/docs/visualization-foundations?tab=guidelines#color-sets-sequential) guidance and choose the number of steps the heatmap needs. For values on either side of a midpoint, use a [Diverging](/docs/visualization-foundations?tab=guidelines#color-sets-diverging) scale. Do not define a fixed token for every heatmap step.',
+          text: 'Use a heatmap to show how values vary across a table or grid.',
         },
         {
           type: 'prose',
-          text: '**Legend:** Use the legend for the underlying sequential or diverging scale, not a separate key for every cell.',
-        },
-        {
-          type: 'table',
-          headers: ['Scale input', 'How to use it'],
-          rows: [
-            [
-              'Start color',
-              'The color for the low end of the scale. It can come from a theme token.',
-            ],
-            [
-              'End color',
-              'The color for the high end of the scale. It can come from a theme token.',
-            ],
-            [
-              'Number of steps',
-              'Generate the intermediate colors for the number of ranges the heatmap needs. Keep the value ranges and legend in agreement.',
-            ],
-          ],
+          text: '**Color:** For values that run from low to high, use one ordered ramp. For values above and below a meaningful midpoint, such as zero or a target, use a different hue on each side and a neutral color at the midpoint. Choose the value ranges you need, then use an existing theme ramp or the [Astryx palette generator](/docs/visualization-foundations?tab=implementation#assign-colors-to-numeric-ranges-generate-additional-stops) if you need more stops.',
         },
         {
           type: 'prose',
-          text: 'For theme and mode behavior, follow [Use colors across themes](/docs/visualization-foundations?tab=guidelines#use-colors-across-themes). The same steps apply to a heatmap.',
+          text: '**Legend:** Show one key for the scale, not one per cell. Label the ranges and unit, and make sure the legend uses the same colors and boundaries as the grid.',
         },
         {
           type: 'heading',
           level: 5,
-          text: 'Examples',
+          text: 'Online orders by day and time of day',
         },
         {
-          type: 'heading',
-          level: 6,
-          text: 'Show values in a grid',
-        },
-        {
-          type: 'prose',
-          text: '![Image placeholder for Show values in a grid](/images/chart-example-placeholder.png)',
+          type: 'code',
+          lang: 'tsx',
+          label: 'Online orders by day and time of day',
+          code: "'use client';\n\nimport {Chart, ChartAxis, heatmapGL} from '@astryxdesign/charts';\nimport {HStack, VStack} from '@astryxdesign/core/Layout';\nimport {Text} from '@astryxdesign/core/Text';\nimport {useTheme} from '@astryxdesign/core/theme';\n\nconst days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];\nconst rows = [\n  {window: 'Morning', orders: [24, 32, 29, 39, 52]},\n  {window: 'Afternoon', orders: [48, 57, 51, 65, 84]},\n  {window: 'Evening', orders: [31, 38, 44, 59, 96]},\n];\nconst data = rows.flatMap(({window, orders}) =>\n  orders.map((count, index) => ({day: days[index], window, count})),\n);\nconst domain: [number, number] = [0, 100];\n\nexport default function OrdersHeatmap() {\n  const {token} = useTheme();\n  const colorRange = [\n    token('--color-data-blue-1'),\n    token('--color-data-blue-2'),\n    token('--color-data-blue-3'),\n    token('--color-data-blue-4'),\n    token('--color-data-blue-5'),\n  ];\n\n  return (\n    <VStack gap={3} width=\"min(560px, calc(100vw - 72px))\">\n      <Chart\n        title=\"Online orders by day and time of day\"\n        data={data}\n        xKey=\"day\"\n        height={230}\n        margin={{left: 92}}\n        axes={\n          <>\n            <ChartAxis position=\"bottom\" />\n            <ChartAxis position=\"left\" />\n          </>\n        }\n        series={[\n          heatmapGL({xKey: 'day', yKey: 'window', valueKey: 'count', colorRange, domain}),\n        ]}\n      />\n      <VStack gap={1}>\n        <div aria-hidden=\"true\" style={{height: 12, background: `linear-gradient(90deg in srgb, ${colorRange.join(', ')})`}} />\n        <HStack justify=\"between\">\n          <Text type=\"supporting\">0 orders</Text>\n          <Text type=\"supporting\">50 orders</Text>\n          <Text type=\"supporting\">100 orders</Text>\n        </HStack>\n      </VStack>\n      <details>\n        <summary>View exact order counts</summary>\n        <table>\n          <caption>Sample online orders by day and time of day</caption>\n          <thead>\n            <tr>\n              <th scope=\"col\">Time of day</th>\n              {days.map(day => <th key={day} scope=\"col\">{day}</th>)}\n            </tr>\n          </thead>\n          <tbody>\n            {rows.map(({window, orders}) => (\n              <tr key={window}>\n                <th scope=\"row\">{window}</th>\n                {orders.map((count, index) => <td key={days[index]}>{count}</td>)}\n              </tr>\n            ))}\n          </tbody>\n        </table>\n      </details>\n    </VStack>\n  );\n}",
         },
         {
           type: 'prose',
-          text: 'Choose start and end colors, then generate the intermediate colors for the number of heatmap steps.',
+          text: 'Each cell shows the number of online orders in a time window. Darker blue means more orders. The legend and the heatmap share the same scale, and the table lists the exact sample counts.',
         },
       ],
     },
@@ -481,10 +295,6 @@ export const docs = {
           type: 'heading',
           level: 4,
           text: 'Chart surface',
-        },
-        {
-          type: 'prose',
-          text: '![Image placeholder for Show values in a grid](/images/chart-example-placeholder.png)',
         },
         {
           type: 'table',
@@ -516,10 +326,6 @@ export const docs = {
           type: 'heading',
           level: 4,
           text: 'Typography',
-        },
-        {
-          type: 'prose',
-          text: '![Image placeholder for Show values in a grid](/images/chart-example-placeholder.png)',
         },
         {
           type: 'table',
@@ -573,10 +379,6 @@ export const docs = {
           text: 'Axes and gridlines',
         },
         {
-          type: 'prose',
-          text: '![Image placeholder for Show values in a grid](/images/chart-example-placeholder.png)',
-        },
-        {
           type: 'table',
           headers: ['Element', 'Guidance'],
           rows: [
@@ -602,10 +404,6 @@ export const docs = {
           type: 'heading',
           level: 4,
           text: 'Chart marks',
-        },
-        {
-          type: 'prose',
-          text: '![Image placeholder for Show values in a grid](/images/chart-example-placeholder.png)',
         },
         {
           type: 'table',
@@ -648,10 +446,6 @@ export const docs = {
           text: 'Legends',
         },
         {
-          type: 'prose',
-          text: '![Image placeholder for Show values in a grid](/images/chart-example-placeholder.png)',
-        },
-        {
           type: 'table',
           headers: ['Element', 'Guidance'],
           rows: [
@@ -679,10 +473,6 @@ export const docs = {
           text: 'Tooltips',
         },
         {
-          type: 'prose',
-          text: '![Image placeholder for Show values in a grid](/images/chart-example-placeholder.png)',
-        },
-        {
           type: 'table',
           headers: ['Element', 'Guidance'],
           rows: [
@@ -708,10 +498,6 @@ export const docs = {
           type: 'heading',
           level: 4,
           text: 'Annotations',
-        },
-        {
-          type: 'prose',
-          text: '![Image placeholder for Show values in a grid](/images/chart-example-placeholder.png)',
         },
         {
           type: 'table',

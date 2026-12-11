@@ -1518,9 +1518,7 @@
   "visualization/foundations/chart-color-guidance": {
     "type": "docs.detail",
     "sections": [
-      "guidelines-overview",
       "guidelines-use-colors-across-themes",
-      "guidelines-custom-colors",
       "guidelines-color-sets",
       "guidelines-chart-styling",
       "implementation-use-astryx-data-colors-in-chart-renderers",

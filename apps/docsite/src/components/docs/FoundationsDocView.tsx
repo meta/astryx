@@ -7,7 +7,14 @@ import {usePathname, useRouter, useSearchParams} from 'next/navigation';
 import {Tab, TabList} from '@astryxdesign/core/TabList';
 import type {DocSection} from '../../generated/docsRegistry';
 import {buildOutline} from './docOutline';
-import {ReferenceDocView} from './ReferenceDocView';
+import {FoundationsColorSets} from './FoundationsColorSets';
+import {ReferenceDocView, type SectionOverrides} from './ReferenceDocView';
+
+const sectionOverrides: SectionOverrides = {
+  'Color sets': (section, id) => (
+    <FoundationsColorSets section={section} id={id} />
+  ),
+};
 
 const tabs = [
   {id: 'guidelines', label: 'Guidelines'},
@@ -84,6 +91,7 @@ function FoundationsTabs({
       title={title}
       description={description}
       sections={tabSections[tab]}
+      sectionOverrides={sectionOverrides}
       rich
       navigation={
         <TabList
@@ -117,7 +125,12 @@ export function FoundationsDocView(props: FoundationsDocViewProps) {
   return (
     <Suspense
       fallback={
-        <ReferenceDocView {...props} sections={fallbackSections} rich />
+        <ReferenceDocView
+          {...props}
+          sections={fallbackSections}
+          sectionOverrides={sectionOverrides}
+          rich
+        />
       }>
       <FoundationsTabs {...props} />
     </Suspense>
