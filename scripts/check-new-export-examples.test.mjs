@@ -53,6 +53,12 @@ const HEAD = {
   'packages/core/src/Chip/useChip.ts': 'export function useChip() {}\n',
 };
 
+/** A base whose entry re-exports another package's Tile. */
+const TILE_BASE = {
+  ...BASE,
+  'packages/core/src/index.ts': "export {Tile} from 'tile-kit';\n",
+};
+
 /**
  * The docsite example index, as the generator writes it.
  * @param {Record<string, {isHook?: boolean, live?: number, setup?: number}>} pages
@@ -67,15 +73,16 @@ const index = pages => ({
 });
 
 /**
- * Commits `BASE`, writes `head` over it in the working tree, and returns the
+ * Commits `base`, writes `head` over it in the working tree, and returns the
  * new exports that fail against `pages`.
  * @param {Record<string, string>} head
  * @param {Parameters<typeof index>[0]} pages
+ * @param {Record<string, string>} [base]
  */
-function gapsFor(head, pages) {
+function gapsFor(head, pages, base = BASE) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'new-export-examples-'));
   roots.push(root);
-  write(root, BASE);
+  write(root, base);
   const git = (/** @type {string[]} */ ...args) =>
     execFileSync('git', ['-C', root, ...args], {encoding: 'utf8'}).trim();
   git('init', '-q');
@@ -165,6 +172,39 @@ describe('new public components and hooks need a docsite example', () => {
             "export * from './Button/Button';\nexport {Button as LegacyButton} from './Button/Button';\n",
         },
         {},
+      ),
+    ).toEqual([]);
+  });
+
+  it('fails a new name for a same-named export from a second package', () => {
+    expect(
+      gapsFor(
+        {
+          'packages/core/src/index.ts':
+            "export {Tile} from 'tile-kit';\nexport {Tile as Card} from 'card-kit';\n",
+        },
+        {},
+        TILE_BASE,
+      ),
+    ).toEqual(['component Card: no docsite page']);
+  });
+
+  it('ignores a new name for the same package export in another entry', () => {
+    expect(
+      gapsFor(
+        {
+          'packages/core/package.json': JSON.stringify({
+            name: '@astryxdesign/core',
+            exports: {
+              '.': {source: './src/index.ts'},
+              './Extra': {source: './src/Extra/index.ts'},
+            },
+          }),
+          'packages/core/src/Extra/index.ts':
+            "export {Tile as Tiles} from 'tile-kit';\n",
+        },
+        {},
+        TILE_BASE,
       ),
     ).toEqual([]);
   });

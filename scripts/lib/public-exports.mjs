@@ -51,6 +51,15 @@ const VALUE_FACTORY =
 const PASS_THROUGH = /^Object\.freeze$/;
 
 /**
+ * Whether a module specifier names another package, not a file.
+ * @param {string | null} spec
+ * @returns {spec is string}
+ */
+function isPackageSpecifier(spec) {
+  return spec != null && !spec.startsWith('.') && !spec.startsWith('/');
+}
+
+/**
  * The expression inside any parentheses, `as`, `satisfies` and type
  * assertions.
  * @param {ts.Expression} expression
@@ -233,7 +242,7 @@ export function readPublicExports(reader, entries) {
     if (!texts.has(file)) texts.set(file, reader.read(file));
     return texts.get(file) ?? null;
   };
-  /** @type {Map<string, {exports: Map<string, Binding>, locals: Map<string, Binding>, imports: Map<string, {from: string | null, name: string, typeOnly: boolean}>, stars: string[], named: Array<{from: string | null, external: boolean, name: string, exported: string, typeOnly: boolean}>, defaultExpression: ts.Expression | null}>} */
+  /** @type {Map<string, {exports: Map<string, Binding>, locals: Map<string, Binding>, imports: Map<string, {from: string | null, name: string, typeOnly: boolean}>, stars: string[], named: Array<{from: string | null, source: string | null, external: boolean, name: string, exported: string, typeOnly: boolean}>, defaultExpression: ts.Expression | null}>} */
   const modules = new Map();
   /** @type {Map<string, Map<string, Binding>>} */
   const resolved = new Map();
@@ -382,6 +391,7 @@ export function readPublicExports(reader, entries) {
           for (const el of clause.elements) {
             info.named.push({
               from,
+              source: spec,
               external: spec != null && from == null,
               name: (el.propertyName ?? el.name).text,
               exported: el.name.text,
@@ -444,7 +454,10 @@ export function readPublicExports(reader, entries) {
       }
       binding ??= {
         space: 'unknown',
-        file: item.from ?? file,
+        // Another package's export is one export, whichever file re-exports
+        // it.
+        file:
+          item.from ?? (isPackageSpecifier(item.source) ? item.source : file),
         local: item.name,
         node: null,
       };
