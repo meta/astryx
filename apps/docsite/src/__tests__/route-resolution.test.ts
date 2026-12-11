@@ -213,6 +213,46 @@ describe('route resolution', () => {
     ).toBe(false);
   });
 
+  it('shows the Accessibility guides on its page, with each guide slug redirecting into it', () => {
+    const page = pageBySlug.get('visualization-accessibility');
+    const titles = page?.sections.map(section => section.title) ?? [];
+    // The page opens with its first guide; the namespace has no intro.
+    expect(titles).toEqual([
+      'What every chart needs',
+      'Screen-reader structure',
+      'Keyboard',
+      'Announcements',
+      'Data table and text alternative',
+      'Pointer, touch, and gestures',
+      'Color and contrast',
+      'Motion and display modes',
+      'Motion',
+      'Forced colors and high-contrast modes',
+      'Zoom, reflow, and text settings',
+      'Check before you ship',
+    ]);
+    const ids = buildOutline(page?.sections ?? []).sectionIds;
+    for (const [guide, anchor] of [
+      ['what-every-chart-needs', 'what-every-chart-needs'],
+      ['chart-screen-reader-structure', 'screen-reader-structure'],
+      ['chart-keyboard', 'keyboard'],
+      ['chart-announcements', 'announcements'],
+      [
+        'chart-data-table-and-text-alternative',
+        'data-table-and-text-alternative',
+      ],
+      ['chart-pointer-touch-and-gestures', 'pointer-touch-and-gestures'],
+      ['chart-color-and-contrast', 'color-and-contrast'],
+      ['chart-motion-and-display-modes', 'motion-and-display-modes'],
+      ['chart-accessibility-checklist', 'check-before-you-ship'],
+    ]) {
+      expect(ids).toContain(anchor);
+      expect(docRedirects[`visualization-accessibility-${guide}`]).toBe(
+        `/docs/visualization-accessibility#${anchor}`,
+      );
+    }
+  });
+
   it('shows Calendars as its own guide page, under Internationalization in the sidebar', () => {
     const calendars = pageBySlug.get('calendars');
     expect(calendars?.category).toBe('guide');

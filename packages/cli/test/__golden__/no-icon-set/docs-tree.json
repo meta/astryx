@@ -1482,14 +1482,81 @@
   "visualization/accessibility": {
     "type": "docs.node",
     "children": [
-      "visualization/accessibility/accessibility-about"
+      "visualization/accessibility/what-every-chart-needs",
+      "visualization/accessibility/chart-screen-reader-structure",
+      "visualization/accessibility/chart-keyboard",
+      "visualization/accessibility/chart-announcements",
+      "visualization/accessibility/chart-data-table-and-text-alternative",
+      "visualization/accessibility/chart-pointer-touch-and-gestures",
+      "visualization/accessibility/chart-color-and-contrast",
+      "visualization/accessibility/chart-motion-and-display-modes",
+      "visualization/accessibility/chart-accessibility-checklist"
     ],
     "mentions": []
   },
-  "visualization/accessibility/accessibility-about": {
+  "visualization/accessibility/chart-accessibility-checklist": {
     "type": "docs.detail",
     "sections": [
-      "accessibility-about"
+      "check-before-you-ship"
+    ],
+    "mentions": []
+  },
+  "visualization/accessibility/chart-announcements": {
+    "type": "docs.detail",
+    "sections": [
+      "announcements"
+    ],
+    "mentions": []
+  },
+  "visualization/accessibility/chart-color-and-contrast": {
+    "type": "docs.detail",
+    "sections": [
+      "color-and-contrast"
+    ],
+    "mentions": []
+  },
+  "visualization/accessibility/chart-data-table-and-text-alternative": {
+    "type": "docs.detail",
+    "sections": [
+      "data-table-and-text-alternative"
+    ],
+    "mentions": []
+  },
+  "visualization/accessibility/chart-keyboard": {
+    "type": "docs.detail",
+    "sections": [
+      "keyboard"
+    ],
+    "mentions": []
+  },
+  "visualization/accessibility/chart-motion-and-display-modes": {
+    "type": "docs.detail",
+    "sections": [
+      "motion-and-display-modes",
+      "motion-and-flashing",
+      "forced-colors-and-high-contrast-modes",
+      "zoom-reflow-and-text-settings"
+    ],
+    "mentions": []
+  },
+  "visualization/accessibility/chart-pointer-touch-and-gestures": {
+    "type": "docs.detail",
+    "sections": [
+      "pointer-touch-and-gestures"
+    ],
+    "mentions": []
+  },
+  "visualization/accessibility/chart-screen-reader-structure": {
+    "type": "docs.detail",
+    "sections": [
+      "screen-reader-structure"
+    ],
+    "mentions": []
+  },
+  "visualization/accessibility/what-every-chart-needs": {
+    "type": "docs.detail",
+    "sections": [
+      "what-every-chart-needs"
     ],
     "mentions": []
   },
