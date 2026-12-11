@@ -8,8 +8,9 @@
  * @output Real-engine proof that the layer's position marker takes no layout:
  *   under a normal and an important chip-style rule on every child, the app's
  *   display wins, the marker stays fixed and hidden, the item after the
- *   trigger sits one gap away, a press on its start reaches it, and neither a
- *   clipping nor a scrolling row makes the page wider
+ *   trigger sits one gap away, a press on its start reaches it, a clipping
+ *   row leaves the page's width alone, and a scrolling row's own scroll width
+ *   does not grow
  * @position Run with `pnpm test:a11y-contract`. jsdom applies no rule inside
  *   a cascade layer and lays nothing out, so only a real engine can show the
  *   marker taking no space
@@ -110,18 +111,19 @@ for (const important of [false, true]) {
   });
 }
 
-for (const overflow of ['hidden', 'auto']) {
-  test(`the layer marker adds no page overflow from an overflow: ${overflow} row`, async ({
-    page,
-  }) => {
-    await page.goto(
-      `${storybook.origin}/iframe.html?id=core-hovercard--default&viewMode=story`,
-      {waitUntil: 'load'},
-    );
-    await expect(
-      page.locator('#storybook-root template').first(),
-    ).toBeAttached();
-    const {withMarker, withoutMarker} = await page.evaluate(overflow => {
+const HOVERCARD = '/iframe.html?id=core-hovercard--default&viewMode=story';
+
+/**
+ * Puts the marker's row in a 120 px frame with wide content and the chip
+ * rule, and returns `measure()` read with and without the marker.
+ */
+async function withAndWithoutMarker(
+  page: Page,
+  overflow: string,
+  measure: 'page' | 'row',
+): Promise<{withMarker: number; withoutMarker: number}> {
+  return page.evaluate(
+    ({overflow, measure}) => {
       const marker = document.querySelector('#storybook-root template');
       const row = marker?.parentElement;
       if (marker == null || row == null) {
@@ -138,12 +140,40 @@ for (const overflow of ['hidden', 'auto']) {
       sheet.textContent =
         '[data-marker-row] > * { display: inline-flex; padding: 4px 8px; }';
       document.head.append(sheet);
-      const scroller = document.scrollingElement ?? document.documentElement;
-      const withMarker = scroller.scrollWidth;
+      const read = () =>
+        measure === 'row'
+          ? row.scrollWidth
+          : (document.scrollingElement ?? document.documentElement).scrollWidth;
+      const withMarker = read();
       marker.remove();
-      const withoutMarker = scroller.scrollWidth;
-      return {withMarker, withoutMarker};
-    }, overflow);
-    expect(withMarker).toBe(withoutMarker);
-  });
+      return {withMarker, withoutMarker: read()};
+    },
+    {overflow, measure},
+  );
 }
+
+test('the layer marker adds no page overflow from a clipping row', async ({
+  page,
+}) => {
+  await page.goto(`${storybook.origin}${HOVERCARD}`, {waitUntil: 'load'});
+  await expect(page.locator('#storybook-root template').first()).toBeAttached();
+  const {withMarker, withoutMarker} = await withAndWithoutMarker(
+    page,
+    'hidden',
+    'page',
+  );
+  expect(withMarker).toBe(withoutMarker);
+});
+
+test('the layer marker adds nothing to a scrolling row’s own scroll width', async ({
+  page,
+}) => {
+  await page.goto(`${storybook.origin}${HOVERCARD}`, {waitUntil: 'load'});
+  await expect(page.locator('#storybook-root template').first()).toBeAttached();
+  const {withMarker, withoutMarker} = await withAndWithoutMarker(
+    page,
+    'auto',
+    'row',
+  );
+  expect(withMarker).toBe(withoutMarker);
+});
