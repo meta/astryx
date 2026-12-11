@@ -321,11 +321,29 @@ export async function markGlidingRows(
       // The first cell that scrolls with the row draws the line; a pinned
       // cell is positioned (the line would be its width) and draws its own.
       let hasLine = false;
+      // SCRATCH: lineShadow draws the line as each cell's inset shadow;
+      // lineInCell has every scrolling cell draw its own ::after segment.
+      const lineMode = skip.has('lineShadow')
+        ? 'shadow'
+        : skip.has('lineInCell')
+          ? 'inCell'
+          : 'row';
       for (const cell of row.children) {
+        const isPinned = cell.hasAttribute(PINNED_ATTRIBUTE);
         const isLine: boolean =
-          !hasLine && !cell.hasAttribute(PINNED_ATTRIBUTE);
+          lineMode === 'inCell' ? !isPinned : !hasLine && !isPinned;
         if (!skip.has('cellAttr')) {
-          cell.setAttribute(CELL_ATTRIBUTE, isLine ? 'line' : '');
+          cell.setAttribute(
+            CELL_ATTRIBUTE,
+            isLine && lineMode !== 'shadow' ? 'line' : '',
+          );
+        }
+        if (cell instanceof HTMLElement && !isPinned) {
+          if (lineMode === 'shadow' && edge != null) {
+            cell.style.boxShadow = `inset 0 -${edge.width}px 0 ${edge.color}`;
+          } else if (lineMode === 'inCell') {
+            cell.style.position = 'relative';
+          }
         }
         hasLine ||= isLine;
         // Inline, so a theme's `table-cell` color or an app's stylesheet on
@@ -371,6 +389,10 @@ export async function markGlidingRows(
     row.style.removeProperty('--_table-row-glide-offset');
     for (const cell of row.children) {
       cell.removeAttribute(CELL_ATTRIBUTE);
+      if (cell instanceof HTMLElement && !cell.hasAttribute(PINNED_ATTRIBUTE)) {
+        cell.style.removeProperty('box-shadow');
+        cell.style.removeProperty('position');
+      }
       if (cell instanceof HTMLElement && inlineColorOf.has(cell)) {
         cell.style.borderBottomColor = inlineColorOf.get(cell) ?? '';
         inlineColorOf.delete(cell);

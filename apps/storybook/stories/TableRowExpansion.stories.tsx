@@ -318,7 +318,9 @@ type LongTableArgs = {
     | 'cvAuto';
   /**
    * SCRATCH (do not merge): comma-separated parts of the divider swap to
-   * skip: rowVars, rowAttr, borders, zIndex, cellAttr.
+   * skip: rowVars, rowAttr, borders, zIndex, cellAttr. Also lineShadow (the
+   * line as each cell's inset shadow) and lineInCell (each cell draws its
+   * own line segment).
    */
   swapSkip?: string;
 };
