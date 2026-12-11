@@ -16,8 +16,14 @@ export const docs = {
   },
   category: 'guide',
   description:
-    'The sequential data color ramps, from 5 (darkest) to 1 (lightest).',
-  keywords: ['sequential colors', 'color ramps', 'heatmap colors'],
+    'The sequential data color ramps, from 5 (darkest) to 1 (lightest), and examples of multi-hue ramps built from them.',
+  keywords: [
+    'sequential colors',
+    'color ramps',
+    'heatmap colors',
+    'multi-hue ramp',
+    'spectrum',
+  ],
   sections: [
     {
       id: 'sequential',
@@ -165,6 +171,53 @@ export const docs = {
             ['`--color-data-gray-3`'],
             ['`--color-data-gray-2`'],
             ['`--color-data-gray-1`'],
+          ],
+        },
+        {
+          type: 'heading',
+          level: 3,
+          text: 'Multi-hue ramps',
+        },
+        {
+          type: 'prose',
+          text: 'Astryx has no dedicated spectrum palette. You can build a multi-hue ramp from the existing data colors, as in these two examples.',
+        },
+        {
+          type: 'heading',
+          level: 4,
+          text: 'Yellow–green–blue',
+        },
+        {
+          type: 'table',
+          headers: ['Token'],
+          rows: [
+            ['`--color-data-yellow-1`'],
+            ['`--color-data-yellow-2`'],
+            ['`--color-data-shamrock-2`'],
+            ['`--color-data-teal-2`'],
+            ['`--color-data-teal-3`'],
+            ['`--color-data-blue-3`'],
+            ['`--color-data-categorical-blue`'],
+            ['`--color-data-blue-4`'],
+          ],
+        },
+        {
+          type: 'heading',
+          level: 4,
+          text: 'Yellow–orange–red',
+        },
+        {
+          type: 'table',
+          headers: ['Token'],
+          rows: [
+            ['`--color-data-yellow-1`'],
+            ['`--color-data-yellow-2`'],
+            ['`--color-data-orange-2`'],
+            ['`--color-data-orange-3`'],
+            ['`--color-data-categorical-orange`'],
+            ['`--color-data-orange-4`'],
+            ['`--color-data-red-4`'],
+            ['`--color-data-red-5`'],
           ],
         },
       ],

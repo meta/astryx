@@ -1547,7 +1547,6 @@
       "visualization/references/chart-reference-colors",
       "visualization/references/chart-semantic-colors",
       "visualization/references/chart-diverging-colors",
-      "visualization/references/chart-spectrum-colors",
       "visualization/references/chart-surface-tokens",
       "visualization/references/chart-typography-tokens",
       "visualization/references/chart-axes-and-gridlines-tokens",
@@ -1618,13 +1617,6 @@
     "type": "docs.detail",
     "sections": [
       "sequential"
-    ],
-    "mentions": []
-  },
-  "visualization/references/chart-spectrum-colors": {
-    "type": "docs.detail",
-    "sections": [
-      "spectrum"
     ],
     "mentions": []
   },

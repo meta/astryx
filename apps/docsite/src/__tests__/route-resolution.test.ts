@@ -173,7 +173,6 @@ describe('route resolution', () => {
       ['chart-reference-colors', 'Reference'],
       ['chart-semantic-colors', 'Semantic'],
       ['chart-diverging-colors', 'Diverging'],
-      ['chart-spectrum-colors', 'Spectrum'],
       ['chart-surface-tokens', 'Chart surface'],
       ['chart-typography-tokens', 'Typography'],
       ['chart-axes-and-gridlines-tokens', 'Axes and gridlines'],

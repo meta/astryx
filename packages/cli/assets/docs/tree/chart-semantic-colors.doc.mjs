@@ -37,6 +37,10 @@ export const docs = {
             ['`--color-data-neutral`', 'Neutral'],
           ],
         },
+        {
+          type: 'prose',
+          text: 'Keep a visible Warning label or icon, so color is not the only cue.',
+        },
       ],
     },
   ],
