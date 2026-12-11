@@ -909,6 +909,46 @@ describe('a translation that writes a picture the base doc does not have', () =>
   }
 });
 
+describe("a CLI doc's translation with an object list item", () => {
+  it(
+    'reads the item as its text, by default and with images: true',
+    async () => {
+      scaffold({
+        '@cli-stand-in/steps': {
+          'steps.doc.mjs': {
+            type: 'generic',
+            name: 'steps',
+            title: 'Steps',
+            description: 'Some steps.',
+            sections: [
+              {
+                id: 'steps',
+                title: 'Steps',
+                content: [{type: 'list', style: 'do', items: ['One.', 'Two.']}],
+              },
+            ],
+          },
+          'steps.doc.zh.mjs': zh({
+            description: '一些步骤。',
+            sections: [
+              {
+                section: 'Steps',
+                title: '步骤',
+                content: [{type: 'list', items: [{text: '一。'}, '二。']}],
+              },
+            ],
+          }),
+        },
+      });
+      for (const images of [false, true]) {
+        const doc = await read('steps', undefined, {zh: true, images});
+        expect(doc.sections[0].content[0].items).toEqual(['一。', '二。']);
+      }
+    },
+    SLOW,
+  );
+});
+
 describe('an integration doc that authors an image', () => {
   /** @param {object} doc */
   const kitWith = doc =>

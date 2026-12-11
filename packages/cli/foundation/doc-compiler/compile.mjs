@@ -332,7 +332,7 @@ function readAuthoredFile(file, {placement = false} = {}) {
   }
   if ('overlayError' in file) throw file.overlayError;
   if (!file.overlay) return parsed;
-  const localized = applyOverlay(parsed, file.overlay);
+  const localized = applyOverlay(parsed, file.overlay, {cli});
   // A translation can change an image's text, so each image is checked again
   // as that language's read shows it.
   const translated = cli ? overlayImageProblems(parsed, file.overlay) : [];
@@ -354,9 +354,10 @@ function readAuthoredFile(file, {placement = false} = {}) {
  * content.
  * @param {any} docs
  * @param {any} translation
+ * @param {{cli?: boolean}} [options] `cli`: the doc is one the CLI ships
  * @returns {any}
  */
-function applyOverlay(docs, translation) {
+function applyOverlay(docs, translation, {cli = false} = {}) {
   /** @type {Map<string, any>} */
   const bySection = new Map();
   for (const ts of translation.sections ?? []) {
@@ -380,7 +381,7 @@ function applyOverlay(docs, translation) {
             if (tb.type === 'list' && block.type === 'list') {
               return (block.items ?? []).some(isImageItem)
                 ? {...block, items: translatedItems(block.items, tb.items)}
-                : {...block, items: withoutTranslatedImages(tb.items)};
+                : {...block, items: withoutTranslatedImages(tb.items, cli)};
             }
             if (tb.type === 'image' && block.type === 'image') {
               return {
@@ -405,13 +406,24 @@ function applyOverlay(docs, translation) {
 /**
  * A translation's items over a list with no image, with any image a
  * translated entry writes left out: a picture comes only from the base doc,
- * so such an entry reads as its text. Every other entry is kept as written.
+ * so such an entry reads as its text. In a doc the CLI ships, whose
+ * translation type accepts `{text}` for any item, every such entry reads as
+ * its text; elsewhere every other entry is kept as written.
  * @param {unknown} items
+ * @param {boolean} cli
  * @returns {unknown}
  */
-function withoutTranslatedImages(items) {
+function withoutTranslatedImages(items, cli) {
   if (!Array.isArray(items)) return items;
-  return items.map(entry => (isImageItem(entry) ? itemText(entry) : entry));
+  return items.map(entry =>
+    isImageItem(entry) ||
+    (cli &&
+      entry != null &&
+      typeof entry === 'object' &&
+      typeof (/** @type {any} */ (entry).text) === 'string')
+      ? itemText(entry)
+      : entry,
+  );
 }
 
 /**
