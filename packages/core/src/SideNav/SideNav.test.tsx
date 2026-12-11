@@ -5113,3 +5113,30 @@ describe('SideNavItem disabled parent', () => {
     expect(trigger).not.toHaveAttribute('aria-disabled');
   });
 });
+
+describe('SideNavItem collapsible={false} (component:SideNav FR1)', () => {
+  it.each([
+    ['uncontrolled', {defaultIsCollapsed: true}],
+    ['controlled', {isCollapsed: true, onCollapsedChange: () => {}}],
+  ] as const)(
+    'shows the children of an item that was collapsed (%s) before collapsible became false',
+    (_mode, collapsedConfig) => {
+      const {rerender} = render(
+        <SideNavItem label="Project" collapsible={collapsedConfig}>
+          <SideNavItem label="Session" href="/project/session" />
+        </SideNavItem>,
+      );
+      expect(screen.queryByRole('link', {name: 'Session'})).toBeNull();
+
+      rerender(
+        <SideNavItem label="Project" collapsible={false}>
+          <SideNavItem label="Session" href="/project/session" />
+        </SideNavItem>,
+      );
+      const group = screen.getByRole('group', {name: 'Project'});
+      expect(group).not.toHaveAttribute('inert');
+      expect(group).not.toHaveAttribute('aria-hidden', 'true');
+      expect(screen.getByRole('link', {name: 'Session'})).toBeInTheDocument();
+    },
+  );
+});

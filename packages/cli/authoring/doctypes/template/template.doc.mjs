@@ -38,7 +38,7 @@ export const doc = {
       name: 'displayName',
       type: 'string',
       description:
-        "Human-readable label for the gallery. The CLI prints `name` instead; `astryx template --list --json` also returns an integration template's `displayName`. Spaces out block names that mirror a PascalCase component ('ChatMessageMetadata' → 'Chat Message Metadata').",
+        "Human-readable label for the gallery. The CLI prints `name` instead; `astryx template --list --json` also returns an integration template's `displayName`. Spaces out block names that mirror a PascalCase component (`ChatMessageMetadata` → 'Chat Message Metadata').",
       required: true,
     },
     {
