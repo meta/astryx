@@ -143,24 +143,24 @@ another implementation helper.
   signal that changes at each such commit.
 - The internal hook `useRejectedEntryValidity`
   (`packages/core/src/Field/useRejectedEntryValidity.ts`) owns the shared part
-  of FR16 for each member: the custom validity of the control
-  that holds a rejected entry, the form's listeners that mark a person's
-  submission and judge an entry that is not committed at the `submit` event,
-  and the member's handling of its control's `invalid` event (`spec:AST-120`
-  FR1–FR4). Each member passes the message of the rejected entry its control
-  holds and its judgment of an entry that is not committed, attaches the
-  hook's two refs to its control and to an element beside it, renders the
-  alert text the hook returns, and writes the validity in its Enter and blur
-  handlers with `commitRejectedEntryValidity`; `rejectedEntryMessage` gives
-  the message FR15 puts on the control. When an entry is rejected stays with
-  the member. The members of one form share the hook's state: one set of
-  listeners for the form and one record of a person's submission, so the
-  first rejected field of the form reports once, whichever members the form
-  holds; a copy in each member cannot do that. No shared engine of
-  `architecture:react-component-runtime` INV19 handles constraint validation
-  or form submission, and `useEntryErrorReport` owns what the field shows and
-  reports, not its control's validity or its form's events, so this hook is
-  its own module.
+  of FR16 for each member: the custom validity of the control that holds a
+  rejected entry, the form's listeners that mark a person's submission and judge
+  an entry that is not committed at the `submit` event, and the member's
+  handling of its control's `invalid` event (`spec:AST-120` FR1–FR4). Each
+  member passes the message of the rejected entry its control holds and its
+  judgment of an entry that is not committed, attaches the hook's two refs to
+  its control and to an element beside it, renders the alert text the hook
+  returns, and writes the validity in its Enter, blur, and `submit` handlers
+  with the hook's `commitValidity`, or with `commitRejectedEntryValidity` where
+  the member holds the control's ref; `rejectedEntryMessage` gives the message
+  FR15 puts on the control. When an entry is rejected stays with the member. The
+  members of one form share the hook's state: one set of listeners for the form
+  and one record of a person's submission, so the first rejected field of the
+  form reports once, whichever members the form holds; a copy in each member
+  cannot do that. No shared engine of `architecture:react-component-runtime`
+  INV19 handles constraint validation or form submission, and
+  `useEntryErrorReport` owns what the field shows and reports, not its control's
+  validity or its form's events, so this hook is its own module.
 - The internal hook `useEntryErrorBehavior`
   (`packages/core/src/Field/useEntryErrorBehavior.ts`) resolves FR14 for
   DateInput, DateTimeInput, and TimeInput: the field's own
