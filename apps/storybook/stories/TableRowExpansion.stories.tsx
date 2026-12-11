@@ -320,9 +320,12 @@ type LongTableArgs = {
    * SCRATCH (do not merge): comma-separated parts of the divider swap to
    * skip: rowVars, rowAttr, borders, zIndex, cellAttr. Also lineShadow (the
    * line as each cell's inset shadow) and lineInCell (each cell draws its
-   * own line segment).
+   * own line segment), lineRowSpan (each cell's segment, positioned against
+   * the row, so no cell clips it).
    */
   swapSkip?: string;
+  /** SCRATCH (do not merge): the Table's textOverflow. */
+  textOverflow?: 'wrap' | 'truncate';
 };
 
 /**
@@ -335,6 +338,7 @@ export const GlidingRowsLongTable: StoryObj<LongTableArgs> = {
   args: {glide: true, rows: 2000, glideVariant: 'default', swapSkip: ''},
   argTypes: {
     swapSkip: {control: 'text'},
+    textOverflow: {control: 'select', options: ['truncate', 'wrap']},
     rows: {control: 'select', options: [250, 500, 1000, 2000]},
     glideVariant: {
       control: 'select',
@@ -350,7 +354,13 @@ export const GlidingRowsLongTable: StoryObj<LongTableArgs> = {
       ],
     },
   },
-  render: ({glide, rows = 2000, glideVariant = 'default', swapSkip = ''}) => {
+  render: ({
+    glide,
+    rows = 2000,
+    glideVariant = 'default',
+    swapSkip = '',
+    textOverflow,
+  }) => {
     (globalThis as {__astryxGlideVariant?: string}).__astryxGlideVariant =
       glideVariant;
     (globalThis as {__astryxSwapSkip?: string}).__astryxSwapSkip = swapSkip;
@@ -390,6 +400,7 @@ export const GlidingRowsLongTable: StoryObj<LongTableArgs> = {
           idKey="id"
           plugins={{expansion}}
           dividers={glideVariant === 'dividersNone' ? 'none' : undefined}
+          textOverflow={textOverflow}
         />
       </div>
     );

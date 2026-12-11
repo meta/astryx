@@ -73,7 +73,15 @@ export const glidingDividerStyles = stylex.create({
     '::after': {
       content: {default: null, [CELL_LINE]: '""'},
       position: {default: null, [CELL_LINE]: 'absolute'},
-      insetInline: {default: null, [CELL_LINE]: 0},
+      // SCRATCH: per-cell insets for swapSkip lineRowSpan.
+      insetInlineStart: {
+        default: null,
+        [CELL_LINE]: 'var(--_scratch-line-start, 0px)',
+      },
+      insetInlineEnd: {
+        default: null,
+        [CELL_LINE]: 'var(--_scratch-line-end, 0px)',
+      },
       // Where the collapsed edge rests below the row's padding box (a wide
       // border, or the row's own): measured when the row is marked.
       bottom: {
@@ -257,6 +265,25 @@ export async function markGlidingRows(
       (globalThis as {__astryxSwapSkip?: string}).__astryxSwapSkip ?? '',
     ).split(','),
   );
+  // SCRATCH: lineRowSpan reads each scrolling cell's span in its row here,
+  // before any write.
+  const spans = new Map<HTMLElement, [number, number]>();
+  if (skip.has('lineRowSpan')) {
+    for (const row of rows.keys()) {
+      const rowRect = row.getBoundingClientRect();
+      const padStart = rowRect.left + row.clientLeft;
+      const padEnd = padStart + row.clientWidth;
+      for (const cell of row.children) {
+        if (
+          cell instanceof HTMLElement &&
+          !cell.hasAttribute(PINNED_ATTRIBUTE)
+        ) {
+          const rect = cell.getBoundingClientRect();
+          spans.set(cell, [rect.left - padStart, padEnd - rect.right]);
+        }
+      }
+    }
+  }
   // Where each row's divider rests, read before any write.
   const offsets = new Map<Element, number>();
   for (const row of rows.keys()) {
@@ -327,11 +354,15 @@ export async function markGlidingRows(
         ? 'shadow'
         : skip.has('lineInCell')
           ? 'inCell'
-          : 'row';
+          : skip.has('lineRowSpan')
+            ? 'rowSpan'
+            : 'row';
       for (const cell of row.children) {
         const isPinned = cell.hasAttribute(PINNED_ATTRIBUTE);
         const isLine: boolean =
-          lineMode === 'inCell' ? !isPinned : !hasLine && !isPinned;
+          lineMode === 'inCell' || lineMode === 'rowSpan'
+            ? !isPinned
+            : !hasLine && !isPinned;
         if (!skip.has('cellAttr')) {
           cell.setAttribute(
             CELL_ATTRIBUTE,
@@ -343,6 +374,12 @@ export async function markGlidingRows(
             cell.style.boxShadow = `inset 0 -${edge.width}px 0 ${edge.color}`;
           } else if (lineMode === 'inCell') {
             cell.style.position = 'relative';
+          } else if (lineMode === 'rowSpan') {
+            const span = spans.get(cell);
+            if (span != null) {
+              cell.style.setProperty('--_scratch-line-start', `${span[0]}px`);
+              cell.style.setProperty('--_scratch-line-end', `${span[1]}px`);
+            }
           }
         }
         hasLine ||= isLine;
@@ -392,6 +429,8 @@ export async function markGlidingRows(
       if (cell instanceof HTMLElement && !cell.hasAttribute(PINNED_ATTRIBUTE)) {
         cell.style.removeProperty('box-shadow');
         cell.style.removeProperty('position');
+        cell.style.removeProperty('--_scratch-line-start');
+        cell.style.removeProperty('--_scratch-line-end');
       }
       if (cell instanceof HTMLElement && inlineColorOf.has(cell)) {
         cell.style.borderBottomColor = inlineColorOf.get(cell) ?? '';
