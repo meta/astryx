@@ -331,8 +331,10 @@ Consumer data, columns, props, module signatures and usage remain documented in
 - While rows glide, WebKit can draw a row's divider (FR14) one pixel higher or
   lower under a pinned cell than under the scrolling cells: at some fractional
   positions of the gliding row, the two parts round to different pixels. The step
-  lasts only while the row glides; at rest the divider is level. This contract
-  records the gap and does not correct it.
+  lasts only while the row glides; at rest the divider is level. In a table
+  that truncates text, each cell clips its content, so a gliding row's divider
+  is drawn inside the cell, up to one pixel above its place at rest, until the
+  glide ends. This contract records both gaps and does not correct them.
 
 ### Allowed variation
 

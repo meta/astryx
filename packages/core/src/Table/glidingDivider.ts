@@ -12,9 +12,9 @@
  * @position Table internals. With collapsed borders the table paints every
  *   border at its cell's static place, so a row that moves leaves its divider
  *   behind. For the glide only, the moving row's cells are marked: their
- *   borders go transparent (their width stays, so nothing reflows) and one of
- *   them draws the same divider across the whole row in its ::after, which
- *   moves with the row. A pinned cell draws its own over it
+ *   borders go transparent (their width stays, so nothing reflows) and each
+ *   cell that scrolls draws its part of the same divider in its ::after,
+ *   which moves with the row. A pinned cell draws its own
  *   (plugins/stickyColumns).
  *
  * SYNC: When modified, update TableCell.tsx, plugins/rowExpansion and
@@ -57,17 +57,20 @@ export const GLIDE_DIVIDER_COLOR = '--_table-row-glide-color';
 export const glidingDividerStyles = stylex.create({
   /**
    * On every cell with a row divider: it goes transparent while the row
-   * moves, and the row's line cell draws the divider across the row's bottom
-   * edge, where the collapsed border sits. The line is positioned against the
-   * row (the cell is not positioned), so the cell's own overflow does not clip
-   * it, and it is a box inside a cell, not a box in the row, so the table's
-   * column widths do not change.
+   * moves, and each line cell draws its part of the divider at its bottom
+   * edge, where the collapsed border sits. The line is positioned against its
+   * own cell: in WebKit, a line positioned against the moving row froze a long
+   * table for seconds. The line is a box inside a cell, not a box in the row,
+   * so the table's column widths do not change.
    */
   cell: {
     borderBottomColor: {
       default: colorVars['--color-border'],
       [CELL_GLIDING]: 'transparent',
     },
+    // The line's containing block. A pinned cell is already positioned and
+    // never draws this line.
+    position: {default: null, [CELL_LINE]: 'relative'},
     // Every declaration only on the line cell: a pinned cell's own ::after
     // (its scroll shadow) stays untouched.
     '::after': {
@@ -107,9 +110,9 @@ export const glidingDividerStyles = stylex.create({
     },
   },
   /**
-   * On every row: while it moves it is the line's containing block. Its
-   * motion (a `translate`) makes it one; `position: relative` keeps it so
-   * for a panel playing in, which does not move.
+   * On every row: while it moves, its stacking order (`markGlidingRows`)
+   * needs it positioned. Its motion (a `translate`) does that;
+   * `position: relative` does it for a panel playing in, which does not move.
    */
   row: {
     position: {
@@ -181,11 +184,12 @@ export function rowEdge(row: Element): BottomEdge | null {
 }
 
 /**
- * How far `row`'s divider hangs from the bottom of the row's padding box. The
- * line hangs from that padding box (its containing block), which a row's own
- * border shortens. The collapsed edge starts at a cell's padding-box bottom,
- * which a wide border puts below it. The table paints that edge from the
- * whole pixel at or above it, so the line starts there too.
+ * How far `row`'s divider hangs below the bottom of a cell's padding box. The
+ * line hangs from that padding box (its containing block). The collapsed
+ * edge starts there, and the table paints it from the whole pixel at or above
+ * it, so the line starts there too. A cell that clips its content (a
+ * truncating table) would cut a line below its padding box, so there the line
+ * stays inside it.
  */
 export function dividerOffset(row: Element, edge: BottomEdge): number | null {
   const cell = row.lastElementChild;
@@ -194,9 +198,10 @@ export function dividerOffset(row: Element, edge: BottomEdge): number | null {
   }
   const cellEdge =
     cell.getBoundingClientRect().top + cell.clientTop + cell.clientHeight;
-  const rowPaddingEdge =
-    row.getBoundingClientRect().top + row.clientTop + row.clientHeight;
-  return Math.floor(cellEdge) + edge.width - rowPaddingEdge;
+  const offset = Math.floor(cellEdge) + edge.width - cellEdge;
+  return getComputedStyle(cell).overflowY === 'visible'
+    ? offset
+    : Math.min(offset, 0);
 }
 
 /**
@@ -302,14 +307,13 @@ export async function markGlidingRows(
       // under the others so it cannot cover the divider above it. Both stay
       // under a sticky header (z-index 3).
       row.style.zIndex = row.nextElementSibling == null ? '0' : '1';
-      // The first cell that scrolls with the row draws the line; a pinned
-      // cell is positioned (the line would be its width) and draws its own.
-      let hasLine = false;
+      // Each cell that scrolls with the row draws its part of the line; a
+      // pinned cell draws its own.
       for (const cell of row.children) {
-        const isLine: boolean =
-          !hasLine && !cell.hasAttribute(PINNED_ATTRIBUTE);
-        cell.setAttribute(CELL_ATTRIBUTE, isLine ? 'line' : '');
-        hasLine ||= isLine;
+        cell.setAttribute(
+          CELL_ATTRIBUTE,
+          cell.hasAttribute(PINNED_ATTRIBUTE) ? '' : 'line',
+        );
         // Inline, so a theme's `table-cell` color or an app's stylesheet on
         // the cells, which outrank the stylesheet's rule, cannot keep the
         // line at the row's static place.

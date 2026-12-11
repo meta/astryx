@@ -258,9 +258,10 @@ describe('markGlidingRows', () => {
     expect(rows[2].style.getPropertyValue('--_table-row-glide-width')).toBe(
       '0px',
     );
-    // The first cell that scrolls draws the line; the pinned one draws its
-    // own; the nested table's cell is not marked.
-    expect(cellMarks(rows[2])).toEqual(['', 'line', '']);
+    // Each cell that scrolls draws its part of the line, positioned against
+    // the cell, not the row; the pinned one draws its own; the nested table's
+    // cell is not marked.
+    expect(cellMarks(rows[2])).toEqual(['', 'line', 'line']);
     expect(cellMarks(rows[4])).toEqual([null, null, null]);
     expect(
       nested.querySelector('td')?.hasAttribute('data-astryx-cell-gliding'),
