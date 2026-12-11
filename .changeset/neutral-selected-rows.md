@@ -3,5 +3,5 @@
 '@astryxdesign/cli': patch
 ---
 
-[fix] Restore Neutral's previous soft selected-row colors in light and dark mode. List, tree, and command rows keep their existing text weight, indicators, borders, and interaction. Other muted-accent consumers retain their existing colors.
+[fix] Neutral's selected list, tree, and command rows use a fill that stands out at 3:1 from the surface and page in light and dark mode, with dark text that keeps 4.5:1 on it. Text weight, indicators, borders, and interaction are unchanged. Other muted-accent consumers retain their existing colors.
 @rubyycheung

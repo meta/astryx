@@ -117,8 +117,10 @@ under `design:non-text-contrast` DR2, DR3, and DR6.
 Neutral's shared muted-accent fill, `--color-accent-muted`, is
 `neutral.light[85]` / `neutral.dark[30]` (`#d4d4d4` / `#474747`). Selected
 `item`, `tree-list-item`, and `command-palette-item` rows use
-`neutral.light[95]` / `neutral.dark[15]` (`#f1f1f1` / `#262626`). Text weight,
-indicators, borders, layout, and interaction follow each component's contract.
+`neutral.light[55]` / `neutral.dark[50]` (`#848484` / `#777777`), with primary
+text and icons at `neutral.light[0]` / `neutral.dark[0]` and secondary text
+and icons at `neutral.light[5]` / `neutral.dark[0]`. Text weight, indicators,
+borders, layout, and interaction follow each component's contract.
 Other muted-accent consumers use the shared role.
 
 Selection evidence assesses the complete row and the interface author's chosen
@@ -131,10 +133,10 @@ component contract; no particular fill, text weight, or marker is mandated by
 Selection-cue qualification, including any background exemption and chosen
 font-weight treatment, follows `design:non-text-contrast` DR3, DR4, DR7, and
 DR8. Neutral does not add or require a weight change or a particular state cue.
-The row fill alone does not meet the state-cue threshold against the Neutral
-surface or page in either mode. A presentation without another qualifying cue
-has an unmet DR4 requirement. Evidence names each actual presentation and its
-chosen cue; sharing this mapping is not a blanket exemption or failure.
+The selected row fill meets the 3:1 state-cue threshold against the Neutral
+surface and page in both modes (3.74:1 and 3.31:1 light, 3.38:1 and 3.85:1
+dark), so it is a qualifying cue under DR4 on its own. Its text keeps 4.5:1 on
+the fill. Evidence names each actual presentation and its chosen cue.
 
 Text on the shared fill reads at 4.5:1 or more
 in both modes. In dark mode Neutral lifts `--color-text-secondary` to

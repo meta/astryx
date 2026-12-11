@@ -14,8 +14,18 @@ const withAlpha = (color: string, alpha: string) => `${color}${alpha}`;
 const inputEdge = {
   base: {'--color-border-control': 'var(--color-border-emphasized)'},
 };
+// A selected row's fill meets 3:1 against the surface and the page, so the
+// fill alone identifies the row. Its text moves to the darkest stops, which
+// keep 4.5:1 on that fill.
+const selectedRowPrimary = `light-dark(${neutral.light[0]}, ${neutral.dark[0]})`;
+const selectedRowSecondary = `light-dark(${neutral.light[5]}, ${neutral.dark[0]})`;
 const selectedRow = {
-  backgroundColor: `light-dark(${neutral.light[95]}, ${neutral.dark[15]})`,
+  backgroundColor: `light-dark(${neutral.light[55]}, ${neutral.dark[50]})`,
+  '--color-text-primary': selectedRowPrimary,
+  // Icons that paint in currentColor follow the row's text.
+  color: 'var(--color-text-primary)',
+  '--color-icon-primary': selectedRowPrimary,
+  '--color-icon-secondary': selectedRowSecondary,
 };
 
 const neutralSyntax = defineSyntaxTheme({
@@ -299,18 +309,16 @@ export const neutralTheme = defineTheme({
     tokenizer: inputEdge,
     'power-search-sheet-field': inputEdge,
     'input-group-text': inputEdge,
-    // In dark mode, secondary text falls under 4.5:1 on the selected fill
-    // and under its hover. Selected rows use the next stop that clears both.
     item: {
       selected: {
         ...selectedRow,
-        '--color-text-secondary': `light-dark(${neutral.light[30]}, ${neutral.dark[80]})`,
+        '--color-text-secondary': selectedRowSecondary,
       },
     },
     'tree-list-item': {
       selected: {
         ...selectedRow,
-        '--color-text-secondary': `light-dark(${neutral.light[30]}, ${neutral.dark[80]})`,
+        '--color-text-secondary': selectedRowSecondary,
       },
     },
     'command-palette-item': {
