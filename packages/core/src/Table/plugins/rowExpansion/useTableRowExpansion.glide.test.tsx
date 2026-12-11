@@ -262,9 +262,11 @@ describe('markGlidingRows', () => {
     // the cell, not the row; the pinned one draws its own; the nested table's
     // cell is not marked.
     expect(cellMarks(rows[2])).toEqual(['', 'line', 'line']);
-    expect(rows[2].cells[1].style.position).toBe('relative');
-    expect(rows[2].cells[1].style.overflowX).toBe('clip');
-    expect(rows[2].cells[1].style.overflowY).toBe('visible');
+    for (const cell of [rows[2].cells[1], rows[2].cells[2]]) {
+      expect(cell.style.position).toBe('relative');
+      expect(cell.style.overflowX).toBe('clip');
+      expect(cell.style.overflowY).toBe('visible');
+    }
     expect(cellMarks(rows[4])).toEqual([null, null, null]);
     expect(
       nested.querySelector('td')?.hasAttribute('data-astryx-cell-gliding'),
@@ -277,8 +279,11 @@ describe('markGlidingRows', () => {
     );
     expect(rows[2].style.getPropertyValue('--_table-row-glide-width')).toBe('');
     expect(cellMarks(rows[2])).toEqual([null, null, null]);
-    expect(rows[2].cells[1].style.position).toBe('');
-    expect(rows[2].cells[1].style.overflowX).toBe('');
+    for (const cell of [rows[2].cells[1], rows[2].cells[2]]) {
+      expect(cell.style.position).toBe('');
+      expect(cell.style.overflowX).toBe('');
+      expect(cell.style.overflowY).toBe('');
+    }
     body.remove();
   });
 });

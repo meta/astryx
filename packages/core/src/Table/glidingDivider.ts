@@ -204,10 +204,17 @@ export function dividerOffset(row: Element, edge: BottomEdge): number | null {
 
 /**
  * How far `row`'s divider hangs below the bottom of a cell's padding box (a
- * moving row's line part, whose containing block is that padding box).
+ * moving row's line part, whose containing block is that padding box). It is
+ * read on the first scrolling column's cell: a pinned cell draws its own, and
+ * a column window's spacer has no border, so its padding box can end lower.
  */
 function cellDividerOffset(row: Element, edge: BottomEdge): number | null {
-  const cell = row.lastElementChild;
+  const cell =
+    [...row.children].find(
+      child =>
+        !child.hasAttribute(PINNED_ATTRIBUTE) &&
+        child.getAttribute('aria-hidden') !== 'true',
+    ) ?? row.lastElementChild;
   if (!(cell instanceof HTMLElement)) {
     return null;
   }
@@ -328,11 +335,11 @@ export async function markGlidingRows(
       // under the others so it cannot cover the divider above it. Both stay
       // under a sticky header (z-index 3).
       row.style.zIndex = row.nextElementSibling == null ? '0' : '1';
-      // Each cell that scrolls with a moving row draws its part of the line,
-      // positioned against the cell: in WebKit, a line positioned against a
-      // moving row froze a long table for seconds. A panel playing in does
-      // not move, so its first scrolling cell draws the whole line against
-      // the row and it stays on whole pixels. A pinned cell draws its own.
+      // Each scrolling cell of a moving row draws its part of the line against
+      // the cell. In WebKit, a line positioned against a moving row makes a
+      // long table freeze. A panel playing in does not move, so its first
+      // scrolling cell draws the whole line against the row, on whole pixels.
+      // A pinned cell draws its own.
       const isEntering = row === entering?.row;
       let hasLine = false;
       for (const cell of row.children) {
@@ -342,9 +349,9 @@ export async function markGlidingRows(
         cell.setAttribute(CELL_ATTRIBUTE, isLine ? 'line' : '');
         if (isLine && !isEntering && cell instanceof HTMLElement) {
           // The cell is the line's containing block. The line hangs below the
-          // cell's padding box, where the cell's own `overflow: hidden` would
-          // cut it; clipping only the inline axis keeps a truncating cell's
-          // ellipsis. Inline, as the border colors below are.
+          // padding box, where `overflow: hidden` cuts it. Clipping only
+          // `overflow-x` keeps the ellipsis. Inline, as the border colors
+          // below are.
           inlineBoxOf.set(cell, {
             position: cell.style.position,
             overflowX: cell.style.overflowX,
