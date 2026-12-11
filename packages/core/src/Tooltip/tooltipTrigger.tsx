@@ -287,9 +287,8 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
         startLoad();
       }
       const view = el.ownerDocument.defaultView;
-      // A scroll that moves the trigger out from under the pointer ends a
-      // held hover, and any scroll ends a held focus, as the layer's
-      // dismissal ends an open tooltip. A scroll event comes in the frame
+      // A scroll ends a held hover or focus, as the layer's dismissal ends
+      // an open tooltip. A scroll event comes in the frame
       // after its scroll, before that frame's animation frame callbacks. So
       // only a scroll event after the first animation frame of an intent
       // reports a scroll during the intent. An earlier one reports a scroll
@@ -302,9 +301,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
         if (!isScrollWatchArmed) {
           return;
         }
-        if (!el.matches(':hover')) {
-          forget('hover');
-        }
+        forget('hover');
         forget('focus');
       };
       const watchScroll = (scrollView: Window) => {

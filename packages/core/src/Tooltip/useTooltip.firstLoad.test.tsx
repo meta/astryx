@@ -185,7 +185,7 @@ describe('useTooltip — first load', () => {
     expect(openTooltip()).toBeNull();
   });
 
-  it('keeps a held hover when a scroll before the layer loads leaves the trigger under the pointer', async () => {
+  it('drops a held hover when a scroll before the layer loads leaves the trigger under the pointer', async () => {
     const onShow = vi.fn();
     rtl.render(<Harness onShow={onShow} />);
     rtl.fireEvent.mouseEnter(trigger());
@@ -195,7 +195,8 @@ describe('useTooltip — first load', () => {
     rtl.fireEvent.scroll(window);
     await settleLoad();
     tick(1000);
-    expect(onShow).toHaveBeenCalledTimes(1);
+    expect(onShow).not.toHaveBeenCalled();
+    expect(openTooltip()).toBeNull();
   });
 
   it('drops a held keyboard focus when the page scrolls before the layer loads', async () => {
