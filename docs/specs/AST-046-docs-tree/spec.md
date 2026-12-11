@@ -473,11 +473,9 @@ skill `<name>`: <description> Read it with `astryx docs skills/<name>`.``,
     responses whose sections, at any depth, may hold the image block and
     `do` and `dont` lists whose items may hold an image; and with a
     `boolean` known only when the program runs, the union of the two. A
-    call that does not ask for images sees no new member. TypeScript reads
-    the last overload for `typeof docs`, so `ReturnType<typeof docs>` is
-    that union and `Parameters<typeof docs>` names all three arguments; a
-    program that needs the released types names `DocsResponse` and
-    `DocsOptions`, which the package exports. A depth read (FR14) MUST pass the option to
+    program that does not ask for images sees no new member. The released
+    signature is also the last overload, so `typeof docs`, and the
+    `ReturnType` and `Parameters` read from it, keep the released types. A depth read (FR14) MUST pass the option to
     every guide below the node it reads, so a root or nested namespace page
     carries its guides' images. No CLI option asks for images. Search MUST
     index each `alt` and `caption` as the section's text, and FR8's size
