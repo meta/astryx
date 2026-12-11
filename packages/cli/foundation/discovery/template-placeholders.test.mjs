@@ -207,23 +207,22 @@ describe('placeholders in template search', () => {
     );
   });
 
-  it('the pre-parse bound holds the library icon a placeholder tag draws', async () => {
-    const {componentNameBound, parsedComponents} =
-      await import('./template-adapter.mjs');
-    const bound = componentNameBound(raw) ?? [];
-    for (const name of parsedComponents(raw)) expect(bound).toContain(name);
-    expect(bound).toContain(placeholderSource('delete', '24/outline')?.export);
+  it('search reads the library icon a placeholder tag draws', async () => {
+    const {componentsInSource} = await import('./template-adapter.mjs');
+    expect(componentsInSource(raw)).toContain(
+      placeholderSource('delete', '24/outline')?.export,
+    );
   });
 });
 
-describe('an aliased placeholder in the pre-parse bound', () => {
-  it('holds the library icon the imported placeholder draws', async () => {
-    const {componentNameBound, parsedComponents} =
-      await import('./template-adapter.mjs');
+describe('an aliased placeholder in template search', () => {
+  it('reads as the library icon the imported placeholder draws', async () => {
+    const {componentsInSource} = await import('./template-adapter.mjs');
     const raw =
       "import {DeleteIcon as Del} from '@astryxdesign/template-icons';\nexport default () => <Del />;\n";
-    const bound = componentNameBound(raw) ?? [];
-    for (const name of parsedComponents(raw)) expect(bound).toContain(name);
+    expect(componentsInSource(raw)).toEqual([
+      /** @type {string} */ (placeholderSource('delete', '24/outline')?.export),
+    ]);
   });
 });
 
