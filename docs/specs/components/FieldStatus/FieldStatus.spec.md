@@ -13,6 +13,7 @@ review_triggers: [public-api, behavior, theming, accessibility]
 verified_by:
   [
     packages/core/src/FieldStatus/FieldStatus.test.tsx,
+    packages/core/src/FieldStatus/FieldStatus.variants.test.ts,
     packages/core/src/FieldStatus/__tests__/StatusMessage.a11y.test.tsx,
     packages/core/src/FieldStatus/__tests__/StatusMessage.a11y.chromium.spec.ts,
     scripts/check-knowledge.mjs,
@@ -37,14 +38,15 @@ detached presentations; consumer usage remains documented in
 ## Compatibility and migration
 
 - Released default preserved: `yes`
-- Compatibility class: additive documentation only; runtime, DOM, styling, and
-  public API remain unchanged, except that delivery inside a mounted live
-  container follows `spec:AST-086` FR4
+- Compatibility class: breaking type change: `FieldStatusVariantMap` and
+  `FieldStatusVariant` carry no `tooltip`, so a direct `variant="tooltip"` fails
+  to type-check (FR7, CLN-0033). Runtime, DOM, and styling are unchanged, and
+  delivery inside a mounted live container follows `spec:AST-086` FR4
 - Controlled/uncontrolled behavior: not applicable
-- Migration decision: direct `FieldStatus variant="tooltip"` support is rejected.
-  `tooltip` remains a field-family sentinel that MUST be handled before rendering
-  FieldStatus. Narrowing the currently permissive type/runtime path requires a
-  separate compatibility-aware implementation change.
+- Migration decision: `tooltip` is not a FieldStatus presentation (DEC-2). A
+  caller sets `statusVariant="tooltip"` on the field control instead; the field
+  family's `FieldStatusPlacement` keeps `tooltip`, and the field consumes it
+  before rendering FieldStatus (CLN-0033).
 
 Consumer migration instructions belong in consumer docs and release notes.
 
@@ -67,30 +69,31 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Public concepts
 
-| Concept      | Closed values or states       | Meaning                                            | Availability by variant/orientation/state                                                                  | Default    | Owner                   | Stability | Invalid-value behavior                                                                                                          |
-| ------------ | ----------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------- | ----------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Status type  | `error`, `warning`, `success` | Selects the message tone and announcement channel. | All rendered presentations.                                                                                | Required   | `component:FieldStatus` | Stable    | TypeScript rejects unsupported values.                                                                                          |
-| Presentation | `attached`, `detached`        | Selects the message presentation.                  | All direct FieldStatus usage. The field family's `tooltip` sentinel is handled before FieldStatus renders. | `attached` | `component:FieldStatus` | Stable.   | TypeScript rejects values absent from the extensible variant map; its current acceptance of `tooltip` is an implementation gap. |
+| Concept      | Closed values or states       | Meaning                                            | Availability by variant/orientation/state                                                                   | Default    | Owner                   | Stability | Invalid-value behavior                                                                |
+| ------------ | ----------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------- | ----------------------- | --------- | ------------------------------------------------------------------------------------- |
+| Status type  | `error`, `warning`, `success` | Selects the message tone and announcement channel. | All rendered presentations.                                                                                 | Required   | `component:FieldStatus` | Stable    | TypeScript rejects unsupported values.                                                |
+| Presentation | `attached`, `detached`        | Selects the message presentation.                  | All direct FieldStatus usage. The field family's `tooltip` placement is handled before FieldStatus renders. | `attached` | `component:FieldStatus` | Stable.   | TypeScript rejects values absent from the extensible variant map, `tooltip` included. |
 
 The field family's `tooltip` status presentation suppresses FieldStatus and
 surfaces the message from the control's on-field icon. `tooltip` is not a
-FieldStatus presentation. The public extensible variant map currently permits a
-direct `tooltip` value; that is an implementation gap, not supported behavior.
+FieldStatus presentation: the extensible variant map and `FieldStatusVariant`
+carry only `attached` and `detached`, and `tooltip` belongs to the field
+family's `FieldStatusPlacement`.
 
 ## Behavioral and layout contract
 
 Draft requirements identify their basis so observed code is not mistaken for an
 intentional decision.
 
-| ID  | Candidate invariant                                                                                                                                        | Basis                                               | Draft review state                                      |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------- |
-| FR1 | FieldStatus MUST render the provided message in one visible message box when mounted.                                                                      | Documented promise and current tests.               | Settled intent.                                         |
-| FR2 | The attached presentation MUST render the message without a leading glyph; the detached presentation MUST render its status glyph before the message text. | Documented promise, current DOM, and current tests. | Settled intent.                                         |
-| FR3 | Status type MUST select distinct error, warning, or success treatment and MUST be reflected on the message-box target.                                     | Current behavior and theming tests.                 | Settled intent.                                         |
-| FR4 | The detached glyph MUST reflect status type on its own target; the target MUST be absent from attached presentation.                                       | Current behavior and target tests.                  | Settled intent.                                         |
-| FR5 | The root MUST continue to forward its ref, ID, supported DOM props, and consumer styling escape hatches.                                                   | Current behavior and tests.                         | Current compatibility behavior; verify before changing. |
-| FR6 | Message and status-type updates MUST update the visible output without replacing the component contract.                                                   | Current behavior and tests.                         | Current compatibility behavior; verify before changing. |
-| FR7 | Direct FieldStatus usage MUST support only `attached` and `detached`; the Field family MUST consume its `tooltip` sentinel before rendering FieldStatus.   | Approved component boundary.                        | Settled intent; current type acceptance is a gap.       |
+| ID  | Candidate invariant                                                                                                                                                                                      | Basis                                               | Draft review state                                      |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------- |
+| FR1 | FieldStatus MUST render the provided message in one visible message box when mounted.                                                                                                                    | Documented promise and current tests.               | Settled intent.                                         |
+| FR2 | The attached presentation MUST render the message without a leading glyph; the detached presentation MUST render its status glyph before the message text.                                               | Documented promise, current DOM, and current tests. | Settled intent.                                         |
+| FR3 | Status type MUST select distinct error, warning, or success treatment and MUST be reflected on the message-box target.                                                                                   | Current behavior and theming tests.                 | Settled intent.                                         |
+| FR4 | The detached glyph MUST reflect status type on its own target; the target MUST be absent from attached presentation.                                                                                     | Current behavior and target tests.                  | Settled intent.                                         |
+| FR5 | The root MUST continue to forward its ref, ID, supported DOM props, and consumer styling escape hatches.                                                                                                 | Current behavior and tests.                         | Current compatibility behavior; verify before changing. |
+| FR6 | Message and status-type updates MUST update the visible output without replacing the component contract.                                                                                                 | Current behavior and tests.                         | Current compatibility behavior; verify before changing. |
+| FR7 | Direct FieldStatus usage MUST support only `attached` and `detached`, and TypeScript MUST reject a direct `tooltip`; the Field family MUST consume its `tooltip` placement before rendering FieldStatus. | Approved component boundary.                        | Settled intent.                                         |
 
 ### Allowed variation
 
@@ -181,16 +184,17 @@ change either presentation.
 
 ## Verification map
 
-| Contract            | Verification                                                            | Representative states                                         | Mutation or failure expectation                                                                                                       | Audit section                     |
-| ------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| FR1, FR2, AR3, AR4  | `FieldStatus.test.tsx` rendering and detached-icon suites               | Attached and detached; all status types                       | Removing or reordering presentation parts fails DOM and accessibility assertions.                                                     | `audit:FieldStatus/anatomy`       |
-| FR3, FR4            | `FieldStatus.test.tsx` theme target suites                              | Attached/detached; error/warning/success                      | Removing a target or status reflection fails class/data-attribute assertions.                                                         | `audit:FieldStatus/theming`       |
-| FR5, FR6            | `FieldStatus.test.tsx` forwarding and update suites                     | Initial render and rerender                                   | Breaking the released root or update behavior fails compatibility assertions.                                                         | `audit:FieldStatus/behavior`      |
-| AR1                 | `StatusMessage.a11y.test.tsx` and `StatusMessage.a11y.chromium.spec.ts` | Error, warning, and success; post-mount message replacement   | Removing the persistent channel, changing its role/urgency, or dropping a post-mount update fails the shared status-message contract. | `audit:FieldStatus/accessibility` |
-| AR1                 | `FieldStatus.test.tsx` channel-routing suite                            | First non-empty mount; same-instance message and type changes | Breaking FieldStatus's first-use hook call or severity rerouting fails component-specific assertions.                                 | `audit:FieldStatus/accessibility` |
-| AR5                 | Recommended real-AT follow-up under `spec:AST-009`                      | First mount; message replacement; type/urgency change         | Spoken and braille output stay unverified until a real-AT receipt exists; this does not block merge or release.                       | `audit:FieldStatus/accessibility` |
-| AR2                 | `FieldStatus.test.tsx`                                                  | Attached/detached visible message and empty message           | The visible description becomes a second live region or is hidden from assistive technology.                                          | `audit:FieldStatus/accessibility` |
-| Theming anatomy map | `scripts/check-knowledge.mjs`                                           | Consumer anatomy and current targets                          | Missing, extra, duplicated, prefixed, or stale mappings fail repository validation.                                                   | `audit:FieldStatus/theming`       |
+| Contract            | Verification                                                            | Representative states                                                                                                     | Mutation or failure expectation                                                                                                       | Audit section                     |
+| ------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| FR1, FR2, AR3, AR4  | `FieldStatus.test.tsx` rendering and detached-icon suites               | Attached and detached; all status types                                                                                   | Removing or reordering presentation parts fails DOM and accessibility assertions.                                                     | `audit:FieldStatus/anatomy`       |
+| FR3, FR4            | `FieldStatus.test.tsx` theme target suites                              | Attached/detached; error/warning/success                                                                                  | Removing a target or status reflection fails class/data-attribute assertions.                                                         | `audit:FieldStatus/theming`       |
+| FR5, FR6            | `FieldStatus.test.tsx` forwarding and update suites                     | Initial render and rerender                                                                                               | Breaking the released root or update behavior fails compatibility assertions.                                                         | `audit:FieldStatus/behavior`      |
+| AR1                 | `StatusMessage.a11y.test.tsx` and `StatusMessage.a11y.chromium.spec.ts` | Error, warning, and success; post-mount message replacement                                                               | Removing the persistent channel, changing its role/urgency, or dropping a post-mount update fails the shared status-message contract. | `audit:FieldStatus/accessibility` |
+| AR1                 | `FieldStatus.test.tsx` channel-routing suite                            | First non-empty mount; same-instance message and type changes                                                             | Breaking FieldStatus's first-use hook call or severity rerouting fails component-specific assertions.                                 | `audit:FieldStatus/accessibility` |
+| AR5                 | Recommended real-AT follow-up under `spec:AST-009`                      | First mount; message replacement; type/urgency change                                                                     | Spoken and braille output stay unverified until a real-AT receipt exists; this does not block merge or release.                       | `audit:FieldStatus/accessibility` |
+| FR7                 | `FieldStatus.variants.test.ts`                                          | A direct `tooltip`; `attached`, `detached`, and a `FieldStatusVariant` value; a field control's `statusVariant="tooltip"` | A direct `tooltip` that type-checks, or a supported variant or field placement that does not, fails.                                  | `audit:FieldStatus/behavior`      |
+| AR2                 | `FieldStatus.test.tsx`                                                  | Attached/detached visible message and empty message                                                                       | The visible description becomes a second live region or is hidden from assistive technology.                                          | `audit:FieldStatus/accessibility` |
+| Theming anatomy map | `scripts/check-knowledge.mjs`                                           | Consumer anatomy and current targets                                                                                      | Missing, extra, duplicated, prefixed, or stale mappings fail repository validation.                                                   | `audit:FieldStatus/theming`       |
 
 ## Decision log
 
@@ -219,6 +223,21 @@ the control's on-field status treatment instead.
 Rejected: defining direct `FieldStatus variant="tooltip"` rendering semantics.
 That would expose a field-composition mechanism as a third FieldStatus
 presentation and preserve currently unintentional output.
+
+## Deprecation and cleanup records
+
+### CLN-0033 — Remove FieldStatus's `tooltip` variant
+
+| Field       | Value                                                                                                                                                                                                                                                                                                                                                                                |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| id          | `CLN-0033`                                                                                                                                                                                                                                                                                                                                                                           |
+| lifecycle   | No `DEP-*` record: 0.7.6 marks a direct `variant="tooltip"` `@deprecated` in the declarations (FR7, DEC-2)                                                                                                                                                                                                                                                                           |
+| authority   | FR7 and DEC-2. Owners: `cixzhang`, `imdreamrunner`                                                                                                                                                                                                                                                                                                                                   |
+| delta       | `FieldStatusVariantMap` has no `tooltip` entry, so `FieldStatusVariant` is `'attached' \| 'detached'` plus any augmented key, and FieldStatus has no overload for a direct `variant="tooltip"`. A direct `<FieldStatus variant="tooltip">` fails to type-check. `FieldStatusPlacement`, every field control's `statusVariant`, and RichTextEditor's `statusVariant` keep `'tooltip'` |
+| replacement | `statusVariant="tooltip"` on the field control, which shows the message from its on-field status icon                                                                                                                                                                                                                                                                                |
+| codemod     | None: the replacement moves the status from a FieldStatus element to the field control it describes. A codemod cannot find that control or prove that it shows the same status, so it cannot make the move safely                                                                                                                                                                    |
+| rollback    | Restore the `tooltip` map entry and the deprecated overload from the final-patch baseline                                                                                                                                                                                                                                                                                            |
+| state       | `complete`                                                                                                                                                                                                                                                                                                                                                                           |
 
 ## Open questions
 

@@ -429,14 +429,11 @@
   "packages/core/src/FieldStatus/FieldStatus.tsx": [
     "FR3",
     "FR7",
-    "FR7",
     "INV11",
     "architecture:theme-tokens",
     "component:FieldStatus",
-    "component:FieldStatus",
     "spec quote"
   ],
-  "packages/core/src/FieldStatus/index.ts": ["FR7", "component:FieldStatus"],
   "packages/core/src/FileInput/FileInput.tsx": [
     "FR1",
     "FR10",
