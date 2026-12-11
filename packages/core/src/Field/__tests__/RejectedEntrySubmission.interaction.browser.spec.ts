@@ -2,9 +2,10 @@
 
 /**
  * @file RejectedEntrySubmission.interaction.browser.spec.ts
- * @input The built "In A Form" stories of NumberInput and TimeInput: one
- *   field, a second field in an InputGroup, a Save button, and a count of
- *   the form's submissions
+ * @input The built "In A Form" stories of NumberInput, TimeInput, DateInput,
+ *   and DateTimeInput: one field, a second field (in an InputGroup where the
+ *   input is InputGroup-compatible), a Save button, and a count of the
+ *   form's submissions
  * @output Proof in a browser that a rejected entry stops a native submission,
  *   that after a person's press or Enter the field cancels the browser's
  *   report and the first rejected field takes focus, that a script call
@@ -12,7 +13,8 @@
  *   press announces once, and that a valid entry, a noValidate form, and
  *   form.submit() submit
  * @position Interaction tests of Field/useRejectedEntryValidity.ts through
- *   NumberInput.tsx and TimeInput.tsx, run by `pnpm test:interaction`
+ *   NumberInput.tsx, TimeInput.tsx, DateInput.tsx, and DateTimeInput.tsx, run
+ *   by `pnpm test:interaction`
  */
 
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
@@ -20,7 +22,26 @@ import {withStorybook} from '@astryxdesign/interaction-harness';
 
 const storybook = withStorybook(test);
 
-const members = [
+interface Member {
+  name: string;
+  story: string;
+  role: 'spinbutton' | 'textbox' | 'combobox';
+  label: string;
+  rejected: string;
+  valid: string;
+  message: string;
+  /** The name that the story's field posts its text under, when it has one. */
+  posted: string | null;
+  /**
+   * The field holds back the Enter that commits typed text, so that Enter
+   * starts no submission. The next Enter starts one.
+   */
+  holdsEnterBack?: boolean;
+  /** The field is not InputGroup-compatible; its story has two plain fields. */
+  isOutsideGroups?: boolean;
+}
+
+const members: ReadonlyArray<Member> = [
   {
     name: 'NumberInput',
     story: 'core-numberinput--in-a-form',
@@ -42,7 +63,41 @@ const members = [
     // TimeInput types no `name` prop, so its story posts no time.
     posted: null,
   },
-] as const;
+  {
+    name: 'DateInput',
+    story: 'core-dateinput--in-a-form&args=presentation:popover',
+    role: 'combobox',
+    label: 'Start date',
+    rejected: 'tomorrowish',
+    valid: '01/15/2024',
+    message: 'Invalid date',
+    posted: null,
+    holdsEnterBack: true,
+  },
+  {
+    name: 'DateTimeInput date segment',
+    story: 'core-datetimeinput--in-a-form&args=presentation:popover',
+    role: 'combobox',
+    label: 'Starts',
+    rejected: 'tomorrowish',
+    valid: '01/15/2024',
+    message: 'Invalid date',
+    posted: null,
+    holdsEnterBack: true,
+    isOutsideGroups: true,
+  },
+  {
+    name: 'DateTimeInput time segment',
+    story: 'core-datetimeinput--in-a-form&args=presentation:popover',
+    role: 'textbox',
+    label: 'Starts time',
+    rejected: '25:99',
+    valid: '2:30 PM',
+    message: 'Invalid time',
+    posted: null,
+    isOutsideGroups: true,
+  },
+];
 
 /** Records whether each `invalid` event of the page was canceled. */
 async function recordInvalid(page: Page): Promise<() => Promise<boolean[]>> {
@@ -81,6 +136,13 @@ for (const member of members) {
     const groupedField = (page: Page) => page.getByRole(member.role).nth(1);
     const save = (page: Page) => page.getByRole('button', {name: 'Save'});
     const submissions = (page: Page) => page.locator('output');
+    /** Starts a submission with Enter in the field. */
+    const submitWithEnter = async (page: Page) => {
+      if (member.holdsEnterBack) {
+        await field(page).press('Enter');
+      }
+      await field(page).press('Enter');
+    };
     const alertText = async (input: ReturnType<typeof field>) =>
       input
         .locator('xpath=following-sibling::*[@role="alert"]')
@@ -93,11 +155,13 @@ for (const member of members) {
       await field(page).pressSequentially(member.rejected);
       await field(page).press('Enter');
       await expect(page.getByText(member.message).first()).toBeVisible();
-      expect(await canceled()).toEqual([true]);
+      // An Enter that the field holds back validates nothing.
+      const afterEnter = member.holdsEnterBack ? [] : [true];
+      expect(await canceled()).toEqual(afterEnter);
 
       await save(page).click();
       await expect(field(page)).toBeFocused();
-      expect(await canceled()).toEqual([true, true]);
+      expect(await canceled()).toEqual([...afterEnter, true]);
       await expect(submissions(page)).toHaveText('Submissions: 0');
     });
 
@@ -143,6 +207,7 @@ for (const member of members) {
     test('inside an InputGroup, a press on Save repeats the message after Tab revealed the rejection', async ({
       page,
     }) => {
+      test.skip(member.isOutsideGroups === true, 'not InputGroup-compatible');
       const grouped = groupedField(page);
       await grouped.pressSequentially(member.rejected);
       await grouped.press('Tab');
@@ -164,6 +229,7 @@ for (const member of members) {
     test('inside an InputGroup, Space on Save repeats the message after Tab revealed the rejection', async ({
       page,
     }) => {
+      test.skip(member.isOutsideGroups === true, 'not InputGroup-compatible');
       const grouped = groupedField(page);
       await grouped.pressSequentially(member.rejected);
       await grouped.press('Tab');
@@ -369,14 +435,14 @@ for (const member of members) {
       page,
     }) => {
       await field(page).pressSequentially(member.valid);
-      await field(page).press('Enter');
+      await submitWithEnter(page);
       await expect(submissions(page)).toHaveText('Submissions: 1');
 
       await field(page).fill(member.rejected);
       await page.evaluate(() => {
         (document.querySelector('form') as HTMLFormElement).noValidate = true;
       });
-      await field(page).press('Enter');
+      await submitWithEnter(page);
       await expect(submissions(page)).toHaveText('Submissions: 2');
 
       await page.evaluate(() => {
@@ -395,3 +461,54 @@ for (const member of members) {
     });
   });
 }
+
+test.describe('DateTimeInput: two segments in a native form', () => {
+  test('with both segments rejected, each segment fails validation with its own message and focus moves to the date segment', async ({
+    page,
+  }) => {
+    await page.goto(
+      `${storybook()}/iframe.html?id=core-datetimeinput--in-a-form&args=presentation:popover&viewMode=story`,
+    );
+    const date = page.getByRole('combobox', {name: 'Starts'});
+    const time = page.getByRole('textbox', {name: 'Starts time'});
+    const save = page.getByRole('button', {name: 'Save'});
+    await date.pressSequentially('tomorrowish');
+    await time.pressSequentially('25:99');
+    await save.click();
+    await expect(date).toBeFocused();
+    const validationMessage = (input: HTMLInputElement) =>
+      input.validationMessage;
+    expect(await date.evaluate(validationMessage)).toBe('Invalid date');
+    expect(await time.evaluate(validationMessage)).toBe('Invalid time');
+    await expect(page.locator('output')).toHaveText('Submissions: 0');
+  });
+});
+
+test.describe('DateInput: the native date control in a native form', () => {
+  test('Enter stops the submission for a date outside max, and a press on Save submits once blur restores the committed date', async ({
+    page,
+  }) => {
+    await page.goto(
+      `${storybook()}/iframe.html?id=core-dateinput--in-a-form&args=presentation:native;max:2026-12-31&viewMode=story`,
+    );
+    const canceled = await recordInvalid(page);
+    const control = page.locator('input[type="date"]').first();
+    await control.fill('2027-01-05');
+    await control.press('Enter');
+    await expect(
+      page.getByText(/^Enter a date on or before/).first(),
+    ).toBeVisible();
+    expect(await canceled()).toEqual([true]);
+    await expect(control).toBeFocused();
+    expect(
+      await control.evaluate(
+        (input: HTMLInputElement) => input.validity.customError,
+      ),
+    ).toBe(true);
+    await expect(page.locator('output')).toHaveText('Submissions: 0');
+
+    await page.getByRole('button', {name: 'Save'}).click();
+    await expect(page.locator('output')).toHaveText('Submissions: 1');
+    await expect(control).toHaveValue('');
+  });
+});

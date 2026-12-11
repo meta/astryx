@@ -7,10 +7,12 @@
  * @input Provider locale, a time field's hour format, seconds, bounds, the
  *   caller's status, the shared time parser, Field/useEntryErrorReport for
  *   the rejection status, alert and report, Field/useValueReplacesEntry for
- *   when a new value replaces the kept draft, and the field's resolved entry
- *   error behavior
- * @output useTypedTime, the typed-time draft and its rejection that TimeInput
- *   and DateTimeInput's time segment share, and TimeInputEntryError
+ *   when a new value replaces the kept draft, Field/useRejectedEntryValidity
+ *   for the constraint validation of a rejected entry, and the field's
+ *   resolved entry error behavior
+ * @output useTypedTime, the typed-time draft, its rejection, and its
+ *   control's validity that TimeInput and DateTimeInput's time segment share,
+ *   and TimeInputEntryError
  * @position TimeInput helper hook; used by TimeInput and DateTimeInput
  */
 
@@ -22,6 +24,10 @@ import {
   useEntryErrorReport,
 } from '../Field/useEntryErrorReport';
 import {useValueReplacesEntry} from '../Field/useValueReplacesEntry';
+import {
+  rejectedEntryMessage,
+  useRejectedEntryValidity,
+} from '../Field/useRejectedEntryValidity';
 import {useLocale} from '../i18n/useLocale';
 import {isTimeInRange, type ISOTimeString} from '../utils/timeParser';
 import {
@@ -76,6 +82,8 @@ export interface UseTypedTimeOptions {
   errorMessage: string;
   /** Whether the shown status announces itself, as Field's status does. */
   isStatusAnnounced: boolean;
+  /** Inside an InputGroup the field shows no message of its own. */
+  isInGroup: boolean;
   /** The caller's status. */
   status?: InputStatus;
   onEntryErrorChange?: (error: TimeInputEntryError | null) => void;
@@ -99,6 +107,10 @@ type SurfaceRejection = 'none' | 'held' | 'shown';
  * reported.
  * `handleChange` and `commit` return the time for the owner to commit:
  * `undefined` for emptied text, null for none.
+ * The control that `controlRef` names fails constraint validation while it
+ * holds a rejected entry: typed text whose rejection shows, or a refused time
+ * that a native control holds from its edit until blur restores the
+ * committed time.
  */
 export function useTypedTime({
   value,
@@ -111,6 +123,7 @@ export function useTypedTime({
   hasTypedField,
   errorMessage,
   isStatusAnnounced,
+  isInGroup,
   status,
   onEntryErrorChange,
   entryErrorBehavior,
@@ -273,7 +286,7 @@ export function useTypedTime({
     reportEntryError(null);
   }, [drop, reportEntryError]);
 
-  const commit = useCallback(
+  const commitDraft = useCallback(
     (trigger: 'enter' | 'blur') => {
       if (pendingInput === null || isDisabled) {
         return null;
@@ -310,28 +323,89 @@ export function useTypedTime({
       }),
     [revealsComplete],
   );
-  const commitSurface = useCallback(() => {
-    if (!isDisabled) {
-      setSurfaceRejection(prev => (prev === 'held' ? 'shown' : prev));
-    }
-  }, [isDisabled]);
+
+  const validityMessage = rejectedEntryMessage(errorMessage, status);
+  const [isRefusedTimeHeld, setIsRefusedTimeHeld] = useState(false);
+  const holdsRejectedEntry = hasTypedField
+    ? isRejected
+    : isSurfaceRejectionShown && isRefusedTimeHeld;
+  const hasRejectedDraft = draft.rejection != null && !isLocked;
+  const validity = useRejectedEntryValidity({
+    message: holdsRejectedEntry ? validityMessage : null,
+    isInGroup,
+    alertMessage,
+    commitRejectedEntry: () => {
+      if (!hasTypedField || !hasRejectedDraft) {
+        return false;
+      }
+      commitDraft('enter');
+      return true;
+    },
+  });
+  const {commitValidity} = validity;
+
+  // A commit reveals the rejection of a draft that it keeps.
+  const commit = useCallback(
+    (trigger: 'enter' | 'blur', focusTarget: EventTarget | null = null) => {
+      const time = commitDraft(trigger);
+      commitValidity(hasRejectedDraft ? validityMessage : null, focusTarget);
+      return time;
+    },
+    [commitDraft, commitValidity, hasRejectedDraft, validityMessage],
+  );
+
+  const holdSurfaceRejection = useCallback(
+    (isRejected: boolean) => {
+      setSurfaceRejected(isRejected);
+      setIsRefusedTimeHeld(isRejected);
+    },
+    [setSurfaceRejected],
+  );
+  const hasSurfaceRejection = surfaceRejection !== 'none';
+  // Enter shows a rejection that waits for a commit. Blur restores the
+  // committed time, so the control then holds no rejected entry.
+  const commitSurface = useCallback(
+    (trigger: 'enter' | 'blur') => {
+      if (!isDisabled) {
+        setSurfaceRejection(prev => (prev === 'held' ? 'shown' : prev));
+      }
+      if (trigger === 'blur') {
+        setIsRefusedTimeHeld(false);
+        commitValidity(null);
+      } else if (isRefusedTimeHeld && hasSurfaceRejection && !isLocked) {
+        commitValidity(validityMessage);
+      }
+    },
+    [
+      isDisabled,
+      commitValidity,
+      isRefusedTimeHeld,
+      hasSurfaceRejection,
+      isLocked,
+      validityMessage,
+    ],
+  );
 
   return {
     pendingInput,
     /** A rejection is revealed: it sets `aria-invalid`. */
     isRejected,
-    /** A commit of the typed text keeps it as a rejected draft. */
-    isDraftRejected: draft.rejection != null,
     /** A native control's rejection shows: a locked field hides it. */
     isSurfaceRejectionShown,
-    /** A native control's rejection stands, shown or waiting for a commit. */
-    hasSurfaceRejection: surfaceRejection !== 'none',
-    setSurfaceRejected,
+    /** Records a native control's edit outside the range, and its end. */
+    setSurfaceRejected: holdSurfaceRejection,
     /** Shows a native control's rejection that waits, at Enter or blur. */
     commitSurface,
     fieldStatus,
-    /** The rejection message that no shown status announces. */
-    alertMessage,
+    /**
+     * The rejection message that no shown status announces, and the message
+     * that a stopped submission repeats.
+     */
+    alertMessage: validity.alertMessage,
+    /** The ref of the typed input or the native control. */
+    controlRef: validity.controlRef,
+    /** The ref of an element that the field renders around its control. */
+    validityRef: validity.validityRef,
     /** Blur kept a rejected draft: a hidden input posts the committed time. */
     isNameOnHiddenInput: committedBy === 'blur' && pendingInput !== null,
     handleChange,

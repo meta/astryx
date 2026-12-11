@@ -7,21 +7,26 @@
  * @input Provider locale and calendar, a field's format, bounds and constraints;
  *   calendarDateParser, parseDateInput for other Gregorian text,
  *   Field/useEntryErrorReport for the rejection status, alert and report,
- *   Field/useValueReplacesEntry for when a new value replaces a kept entry, and
- *   the field's resolved entry error behavior
+ *   Field/useValueReplacesEntry for when a new value replaces a kept entry,
+ *   Field/useRejectedEntryValidity for the constraint validation of a
+ *   rejected entry, and the field's resolved entry error behavior
  * @output Typed-date reading, committed text, the format hint, the calendar
  *   description and rejection messages for a date text field, the typed
  *   entry state that DateInput and DateTimeInput share, the
- *   DateInputEntryError that the field reports to its caller, and the
- *   rejection state of a native date control
+ *   DateInputEntryError that the field reports to its caller, the rejection
+ *   state of a native date control, and the validity of each control
  * @position DateInput helper hook; used by DateInput and DateTimeInput
  */
 
-import {useCallback, useMemo, useState} from 'react';
+import {useCallback, useMemo, useState, type RefCallback} from 'react';
 import type {InputStatus} from '../Field/types';
 import type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
 import {useEntryErrorReport} from '../Field/useEntryErrorReport';
 import {useValueReplacesEntry} from '../Field/useValueReplacesEntry';
+import {
+  rejectedEntryMessage,
+  useRejectedEntryValidity,
+} from '../Field/useRejectedEntryValidity';
 import {useLocale} from '../i18n/useLocale';
 import {useCalendarSystem} from '../i18n/useCalendarSystem';
 import {
@@ -346,6 +351,8 @@ export interface UseTypedDateFieldOptions extends UseTypedDateOptions {
   status?: InputStatus;
   /** Whether the shown status announces itself, as Field's status does. */
   isStatusAnnounced: boolean;
+  /** Inside an InputGroup the field shows no message of its own. */
+  isInGroup: boolean;
   /**
    * Reports each change of the typed rejection, and null when it ends or when
    * the field unmounts while it stands.
@@ -380,13 +387,23 @@ export interface TypedDateField {
   isInvalid: boolean;
   /** The status the field shows. */
   fieldStatus: InputStatus | undefined;
-  /** The rejection message that the field status does not announce. */
+  /**
+   * The rejection message that the field status does not announce, and the
+   * message that a stopped submission repeats.
+   */
   alertMessage: string;
+  /**
+   * The ref of the text input. The input fails constraint validation while
+   * the field shows the rejection of its text.
+   */
+  controlRef: RefCallback<HTMLInputElement>;
+  /** The ref of an element that the field renders after its input. */
+  validityRef: RefCallback<Element>;
   handleChange: (text: string) => void;
   /** Commits typed text, on Enter or blur. */
-  commit: () => void;
+  commit: (focusTarget?: EventTarget | null) => void;
   handleFocus: () => void;
-  handleBlur: () => void;
+  handleBlur: (event?: {relatedTarget: EventTarget | null}) => void;
   /** Drops typed text after a date is picked another way. */
   reset: () => void;
 }
@@ -401,6 +418,7 @@ export function useTypedDateField({
   isDisabled,
   status,
   isStatusAnnounced,
+  isInGroup,
   onEntryErrorChange,
   hasPlaceholder,
   entryErrorBehavior,
@@ -595,14 +613,15 @@ export function useTypedDateField({
     ],
   );
 
-  const commit = useCallback(() => {
+  // Commits the typed text. Returns the message of text that it keeps.
+  const commitText = useCallback((): string | null => {
     if (pendingInput === null || isDisabled) {
-      return;
+      return null;
     }
     if (!pendingInput.trim()) {
       onClear();
       reset();
-      return;
+      return null;
     }
     const result = typedDate.parse(pendingInput);
     if (
@@ -626,7 +645,7 @@ export function useTypedDateField({
           entryErrorBehavior,
         ),
       );
-      return;
+      return typedDate.errorMessage(result);
     }
     if (result.kind === 'value') {
       report(plainDateToISO(result.date));
@@ -634,6 +653,7 @@ export function useTypedDateField({
     // A new typing session reports a retyped date again.
     setLastFired({date: undefined, epoch: firedEpoch});
     reset();
+    return null;
   }, [
     pendingInput,
     isDisabled,
@@ -648,15 +668,52 @@ export function useTypedDateField({
     firedEpoch,
   ]);
 
+  // The text stays in the input while its rejection shows, so the input
+  // holds a rejected entry for as long as the field shows one.
+  const validity = useRejectedEntryValidity({
+    message:
+      errorMessage != null ? rejectedEntryMessage(errorMessage, status) : null,
+    isInGroup,
+    alertMessage,
+    commitRejectedEntry: () => {
+      // An empty entry and a date are not rejected: Enter or blur commits
+      // them, as before.
+      if (
+        isRejectionCommitted ||
+        typedResult == null ||
+        typedResult.kind === 'value'
+      ) {
+        return false;
+      }
+      commitText();
+      return true;
+    },
+  });
+  const {commitValidity} = validity;
+
+  const commit = useCallback(
+    (focusTarget: EventTarget | null = null) => {
+      const keptMessage = commitText();
+      commitValidity(
+        keptMessage != null ? rejectedEntryMessage(keptMessage, status) : null,
+        focusTarget,
+      );
+    },
+    [commitText, commitValidity, status],
+  );
+
   const handleFocus = useCallback(() => {
     setIsFocused(true);
     typedDate.prepare();
   }, [typedDate]);
 
-  const handleBlur = useCallback(() => {
-    setIsFocused(false);
-    commit();
-  }, [commit]);
+  const handleBlur = useCallback(
+    (event?: {relatedTarget: EventTarget | null}) => {
+      setIsFocused(false);
+      commit(event?.relatedTarget ?? null);
+    },
+    [commit],
+  );
 
   const committedText =
     shownValue != null && /^\d{4}-\d{2}-\d{2}$/.test(shownValue)
@@ -675,7 +732,9 @@ export function useTypedDateField({
     hiddenFormValue: isKeptUnreadable ? committedText : null,
     isInvalid: shown != null,
     fieldStatus,
-    alertMessage,
+    alertMessage: validity.alertMessage,
+    controlRef: validity.controlRef,
+    validityRef: validity.validityRef,
     handleChange,
     commit,
     handleFocus,
@@ -710,6 +769,8 @@ export interface UseNativeDateRejectionOptions {
   onEntryErrorChange?: (error: DateInputEntryError | null) => void;
   /** Whether the shown status announces itself, as Field's status does. */
   isStatusAnnounced: boolean;
+  /** Inside an InputGroup the field shows no message of its own. */
+  isInGroup: boolean;
 }
 
 export interface NativeDateRejection {
@@ -717,8 +778,19 @@ export interface NativeDateRejection {
   message: string | null;
   /** The status the field shows. */
   fieldStatus: InputStatus | undefined;
-  /** The rejection message that the field status does not announce. */
+  /**
+   * The rejection message that the field status does not announce, and the
+   * message that a stopped submission repeats.
+   */
   alertMessage: string;
+  /**
+   * The ref of the native control. The control fails constraint validation
+   * from the Enter that shows a refused date until blur restores the
+   * committed date.
+   */
+  controlRef: RefCallback<HTMLInputElement>;
+  /** The ref of an element that the field renders after its control. */
+  validityRef: RefCallback<Element>;
   /** Whether a refused date waits for the next commit or shows. */
   isRefused: boolean;
   /** Holds a date that the field refuses until the next commit. */
@@ -726,7 +798,7 @@ export interface NativeDateRejection {
   /** Ends the rejection, for an accepted date or an emptied control. */
   clear: () => void;
   /** Shows the rejection of the refused date that waits, on Enter or blur. */
-  commit: () => void;
+  commit: (trigger: 'enter' | 'blur') => void;
 }
 
 const NO_REFUSAL = {held: null, shown: null} as const;
@@ -744,6 +816,7 @@ export function useNativeDateRejection({
   status,
   onEntryErrorChange,
   isStatusAnnounced,
+  isInGroup,
   ...options
 }: UseNativeDateRejectionOptions): NativeDateRejection {
   const typedDate = useTypedDate({...options, calendar: 'gregory'});
@@ -766,23 +839,25 @@ export function useNativeDateRejection({
     setRefusal(prev => (prev.held === held ? prev : {...prev, held}));
   }, []);
   const clear = useCallback(() => setRefusal(NO_REFUSAL), []);
-  const commit = useCallback(() => {
-    if (!isLocked) {
-      setCommits(count => count + 1);
-      setRefusal(prev =>
-        prev.held === null ? prev : {held: null, shown: prev.held},
-      );
-    }
-  }, [isLocked]);
+  const show = useCallback(() => {
+    setCommits(count => count + 1);
+    setRefusal(prev =>
+      prev.held === null ? prev : {held: null, shown: prev.held},
+    );
+  }, []);
 
+  const {errorMessage} = typedDate;
+  const messageOf = useCallback(
+    (refused: ISODateString) =>
+      errorMessage({
+        kind: 'outOfRange',
+        date: plainDateFromISO(refused),
+        isComplete: true,
+      }),
+    [errorMessage],
+  );
   const message =
-    !isLocked && refusal.shown !== null
-      ? typedDate.errorMessage({
-          kind: 'outOfRange',
-          date: plainDateFromISO(refusal.shown),
-          isComplete: true,
-        })
-      : null;
+    !isLocked && refusal.shown !== null ? messageOf(refusal.shown) : null;
   const {fieldStatus, alertMessage} = useEntryErrorReport<DateInputEntryError>({
     entryError: null,
     rejectionMessage: message,
@@ -791,10 +866,50 @@ export function useNativeDateRejection({
     onEntryErrorChange,
   });
 
+  // The control holds the refused date from the Enter that shows its
+  // rejection until blur, which restores the committed date.
+  const [isRefusedDateHeld, setIsRefusedDateHeld] = useState(false);
+  const heldDate = isLocked ? null : refusal.held;
+  const validity = useRejectedEntryValidity({
+    message:
+      message != null && isRefusedDateHeld
+        ? rejectedEntryMessage(message, status)
+        : null,
+    isInGroup,
+    alertMessage,
+    commitRejectedEntry: () => {
+      if (heldDate === null) {
+        return false;
+      }
+      show();
+      setIsRefusedDateHeld(true);
+      return true;
+    },
+  });
+  const {commitValidity} = validity;
+
+  const commit = useCallback(
+    (trigger: 'enter' | 'blur') => {
+      if (!isLocked) {
+        show();
+      }
+      if (trigger === 'blur') {
+        setIsRefusedDateHeld(false);
+        commitValidity(null);
+      } else if (heldDate !== null) {
+        setIsRefusedDateHeld(true);
+        commitValidity(rejectedEntryMessage(messageOf(heldDate), status));
+      }
+    },
+    [isLocked, show, commitValidity, heldDate, messageOf, status],
+  );
+
   return {
     message,
     fieldStatus,
-    alertMessage,
+    alertMessage: validity.alertMessage,
+    controlRef: validity.controlRef,
+    validityRef: validity.validityRef,
     isRefused: refusal !== NO_REFUSAL,
     refuse,
     clear,

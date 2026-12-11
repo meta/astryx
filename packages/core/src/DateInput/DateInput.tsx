@@ -741,6 +741,8 @@ function PointerDateField({
     isInvalid,
     fieldStatus,
     alertMessage,
+    controlRef: validityControlRef,
+    validityRef,
     handleChange: handleTypedChange,
     commit: commitPendingInput,
     handleFocus,
@@ -761,6 +763,7 @@ function PointerDateField({
     isDisabled: isEffectivelyDisabled,
     status,
     isStatusAnnounced: !inputGroup,
+    isInGroup: !!inputGroup,
     onEntryErrorChange,
     hasPlaceholder: placeholderFromProps != null,
     entryErrorBehavior: resolvedEntryErrorBehavior,
@@ -1024,7 +1027,7 @@ function PointerDateField({
       <input
         {...controlProps}
         name={hiddenFormValue === null ? formControl.name : undefined}
-        ref={useMergedRefs(ref, inputRef)}
+        ref={useMergedRefs(ref, inputRef, validityControlRef)}
         id={id}
         type="text"
         role="combobox"
@@ -1075,9 +1078,14 @@ function PointerDateField({
       )}
       {/*
           Announces the rejection message that the field status does not
-          announce. The field status announces the rest.
+          announce, and repeats it after a stopped submission. The field
+          status announces the rest.
         */}
-      <VisuallyHidden as="div" role="alert" aria-live="assertive">
+      <VisuallyHidden
+        as="div"
+        role="alert"
+        aria-live="assertive"
+        ref={validityRef}>
         {alertMessage}
       </VisuallyHidden>
       {isRenderable(typedDate.calendarDescription) && (

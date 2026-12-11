@@ -329,7 +329,6 @@ export function NativeDateField({
   const descriptionID = useId();
   const statusMessageID = useId();
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const mergedInputRef = useMergedRefs(ref, inputRef);
   const inputGroup = useInputGroup();
 
   const [, startTransition] = useTransition();
@@ -368,7 +367,9 @@ export function NativeDateField({
     status,
     onEntryErrorChange,
     isStatusAnnounced: !inputGroup,
+    isInGroup: !!inputGroup,
   });
+  const mergedInputRef = useMergedRefs(ref, inputRef, rejection.controlRef);
   const {fieldStatus} = rejection;
   const isInputValid = rejection.message == null;
 
@@ -582,13 +583,13 @@ export function NativeDateField({
     }
     // The sync effect restores the committed date once focus leaves. The
     // rejection stays shown, so the restore is never silent.
-    rejection.commit();
+    rejection.commit('blur');
   }, [commitValue, nativeValue, rejection]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLInputElement>) => {
       if (e.key === 'Enter') {
-        rejection.commit();
+        rejection.commit('enter');
       }
     },
     [rejection],
@@ -731,9 +732,14 @@ export function NativeDateField({
       </span>
       {/*
           Announces the rejection message that the field status does not
-          announce. The field status announces the rest.
+          announce, and repeats it after a stopped submission. The field
+          status announces the rest.
         */}
-      <VisuallyHidden as="div" role="alert" aria-live="assertive">
+      <VisuallyHidden
+        as="div"
+        role="alert"
+        aria-live="assertive"
+        ref={rejection.validityRef}>
         {rejection.alertMessage}
       </VisuallyHidden>
       {hasClear && value !== undefined && !isEffectivelyDisabled && !isBusy && (

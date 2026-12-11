@@ -69,6 +69,8 @@ function normalizeNativeTime(
 export type NativeTimeSegmentProps = {
   id: string;
   inputRef: React.Ref<HTMLInputElement>;
+  /** The id of the form that the control belongs to from outside it. */
+  form?: string;
   value?: ISOTimeString;
   onChange: (value: ISOTimeString | undefined) => void;
   placeholder: string;
@@ -96,7 +98,7 @@ export type NativeTimeSegmentProps = {
    */
   onRejectedChange: (isRejected: boolean) => void;
   /** Runs at Enter and blur, which show a rejection that waits for them. */
-  onCommit: () => void;
+  onCommit: (trigger: 'enter' | 'blur') => void;
   /** The rejection message that no shown status announces. */
   alertMessage: string;
   /**
@@ -114,6 +116,7 @@ export type NativeTimeSegmentProps = {
 export function NativeTimeSegment({
   id,
   inputRef,
+  form,
   value,
   onChange,
   placeholder,
@@ -290,13 +293,13 @@ export function NativeTimeSegment({
       commitValue(domValue);
     }
     lastCommitRef.current = null;
-    onCommit();
+    onCommit('blur');
   }, [commitValue, nativeValue, isRejected, onCommit]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLInputElement>) => {
       if (e.key === 'Enter') {
-        onCommit();
+        onCommit('enter');
       }
     },
     [onCommit],
@@ -341,6 +344,7 @@ export function NativeTimeSegment({
           {...inputProps}
           ref={mergedInputRef}
           id={id}
+          form={form}
           type="time"
           // UNCONTROLLED on purpose; see initialValueRef and the sync effect.
           defaultValue={initialValueRef.current ?? ''}

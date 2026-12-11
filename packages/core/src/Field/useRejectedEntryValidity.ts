@@ -9,12 +9,14 @@
  * @output The control's custom validity, the member's report of a person's
  *   stopped submission, and the alert text that repeats the message
  * @position Shared internal hook of the input-field family; used by
- *   NumberInput.tsx and TimeInput.tsx
+ *   NumberInput.tsx, TimeInput/useTypedTime.ts (TimeInput, DateTimeInput), and
+ *   DateInput/useTypedDate.ts (DateInput, DateTimeInput)
  *
  * SYNC: When modified, update:
  * - /packages/core/src/Field/useRejectedEntryValidity.test.tsx
  * - /packages/core/src/NumberInput/NumberInput.tsx
- * - /packages/core/src/TimeInput/TimeInput.tsx
+ * - /packages/core/src/TimeInput/useTypedTime.ts
+ * - /packages/core/src/DateInput/useTypedDate.ts
  */
 
 import {useCallback, useRef, useState, type RefCallback} from 'react';
@@ -433,6 +435,14 @@ export interface RejectedEntryValidity {
    * control. It keeps the control's validity right after each render.
    */
   validityRef: RefCallback<Element>;
+  /**
+   * Writes the control's validity in the handler of a commit, as
+   * `commitRejectedEntryValidity` does.
+   */
+  commitValidity: (
+    message: string | null,
+    focusTarget?: EventTarget | null,
+  ) => void;
   /** The text of the field's alert, which repeats a message after a stopped submission. */
   alertMessage: string;
 }
@@ -517,11 +527,21 @@ export function useRejectedEntryValidity(
     [message],
   );
 
+  const commitValidity = useCallback(
+    (committed: string | null, focusTarget: EventTarget | null = null) =>
+      commitRejectedEntryValidity(
+        controlNodeRef.current,
+        committed,
+        focusTarget,
+      ),
+    [],
+  );
+
   const repeatCount =
     message != null && repeat.message === message ? repeat.count : 0;
   let alertText = alertMessage;
   if (message != null && repeatCount > 0) {
     alertText = repeatCount % 2 === 1 ? message + NO_BREAK_SPACE : message;
   }
-  return {controlRef, validityRef, alertMessage: alertText};
+  return {controlRef, validityRef, commitValidity, alertMessage: alertText};
 }

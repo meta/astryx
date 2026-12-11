@@ -1120,3 +1120,45 @@ export const BottomSheetNarrowRange: Story = {
     max: '2027-12-31' as ISODateString,
   },
 };
+
+/**
+ * A native form. A rejected date stops the submission, and the first
+ * rejected field takes focus; dates the fields read submit. Save sits beside
+ * the fields, so a message that appears under a field does not move it.
+ */
+export const InAForm: Story = {
+  render: function InAFormStory(args) {
+    const [start, setStart] = useState<ISODateString | undefined>(undefined);
+    const [end, setEnd] = useState<ISODateString | undefined>(undefined);
+    const [submissions, setSubmissions] = useState(0);
+    return (
+      <form
+        style={{display: 'flex', gap: 16, alignItems: 'flex-start'}}
+        onSubmit={event => {
+          event.preventDefault();
+          setSubmissions(count => count + 1);
+        }}>
+        <div style={{display: 'grid', gap: 16, width: 240}}>
+          <DateInput
+            {...args}
+            label="Start date"
+            value={start}
+            onChange={setStart}
+          />
+          <InputGroup label="Ends">
+            <DateInput
+              {...args}
+              label="End date"
+              value={end}
+              onChange={setEnd}
+            />
+          </InputGroup>
+        </div>
+        <div style={{display: 'grid', gap: 8}}>
+          <button type="submit">Save</button>
+          <output>Submissions: {submissions}</output>
+        </div>
+      </form>
+    );
+  },
+};

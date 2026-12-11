@@ -22,7 +22,7 @@ export interface RejectedEntrySubmissionOptions {
   /** Renders the member with extra props merged into its required props. */
   renderMember: (props: Record<string, unknown>) => ReactElement;
   /** The ARIA role of the member's typed control. */
-  role: 'spinbutton' | 'textbox';
+  role: 'spinbutton' | 'textbox' | 'combobox';
   /** Text that the member rejects at a commit and not before. */
   rejectedText: string;
   /** Text that the member accepts. */
@@ -31,6 +31,13 @@ export interface RejectedEntrySubmissionOptions {
   message: string;
   /** Props that make the member busy, when it has a busy state. */
   busyProps?: Record<string, unknown>;
+  /**
+   * Whether Enter on typed text commits the text and starts no submission,
+   * as a date field's Enter does. The next Enter then submits.
+   */
+  holdsEnterBack?: boolean;
+  /** Whether the member is InputGroup-compatible. Defaults to true. */
+  inGroup?: boolean;
 }
 
 const NO_BREAK_SPACE = '\u00A0';
@@ -49,6 +56,8 @@ export function describeRejectedEntrySubmission({
   validText,
   message,
   busyProps,
+  holdsEnterBack = false,
+  inGroup = true,
 }: RejectedEntrySubmissionOptions): void {
   const control = (index = 0) =>
     screen.getAllByRole<HTMLInputElement>(role)[index];
@@ -188,7 +197,7 @@ export function describeRejectedEntrySubmission({
     it('submits a valid draft', async () => {
       const {save, onSubmit, user} = renderForm(renderMember({label: 'First'}));
       await user.type(control(), validText);
-      await user.keyboard('{Enter}');
+      await user.keyboard(holdsEnterBack ? '{Enter}{Enter}' : '{Enter}');
       expect(onSubmit).toHaveBeenCalledTimes(1);
       await user.click(save);
       expect(onSubmit).toHaveBeenCalledTimes(2);
@@ -399,7 +408,10 @@ export function describeRejectedEntrySubmission({
       expect(onSubmit).not.toHaveBeenCalled();
     });
 
-    it('inside an InputGroup, stops the submission with the rejection message, takes focus, and repeats the message through its alert', async () => {
+    it('inside an InputGroup, stops the submission with the rejection message, takes focus, and repeats the message through its alert', async ({
+      skip,
+    }) => {
+      skip(!inGroup);
       const {save, onSubmit, user} = renderForm(
         <InputGroup label="Group">{renderMember({label: 'First'})}</InputGroup>,
       );
@@ -418,7 +430,10 @@ export function describeRejectedEntrySubmission({
       expect(alertOf(control())?.textContent).toBe(message + NO_BREAK_SPACE);
     });
 
-    it('inside an InputGroup, announces the message once for a press on Save that leaves the button without focus', async () => {
+    it('inside an InputGroup, announces the message once for a press on Save that leaves the button without focus', async ({
+      skip,
+    }) => {
+      skip(!inGroup);
       const {save, onSubmit, user} = renderForm(
         <InputGroup label="Group">{renderMember({label: 'First'})}</InputGroup>,
       );
@@ -434,7 +449,10 @@ export function describeRejectedEntrySubmission({
       expect(alertOf(control())?.textContent).toBe(message);
     });
 
-    it('inside an InputGroup, repeats the message for a press on Save after Tab revealed the rejection', async () => {
+    it('inside an InputGroup, repeats the message for a press on Save after Tab revealed the rejection', async ({
+      skip,
+    }) => {
+      skip(!inGroup);
       const {save, user} = renderForm(
         <InputGroup label="Group">{renderMember({label: 'First'})}</InputGroup>,
       );
@@ -447,7 +465,10 @@ export function describeRejectedEntrySubmission({
       expect(alertOf(control())?.textContent).toBe(message + NO_BREAK_SPACE);
     });
 
-    it('inside an InputGroup, repeats the message for a click on Save that no key or pointer press starts', async () => {
+    it('inside an InputGroup, repeats the message for a click on Save that no key or pointer press starts', async ({
+      skip,
+    }) => {
+      skip(!inGroup);
       const {save, user} = renderForm(
         <InputGroup label="Group">{renderMember({label: 'First'})}</InputGroup>,
       );

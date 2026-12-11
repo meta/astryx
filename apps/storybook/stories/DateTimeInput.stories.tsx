@@ -746,3 +746,40 @@ function PersianDateTimeField() {
 export const CalendarSystems: Story = {
   render: () => <PersianDateTimeField />,
 };
+
+/**
+ * A native form. A rejected date or time stops the submission, and the first
+ * rejected segment takes focus. Save sits beside the fields, so a message
+ * that appears under a field does not move it.
+ */
+export const InAForm: Story = {
+  render: function InAFormStory(args) {
+    const [start, setStart] = useState<ISODateTimeString | undefined>(
+      undefined,
+    );
+    const [end, setEnd] = useState<ISODateTimeString | undefined>(undefined);
+    const [submissions, setSubmissions] = useState(0);
+    return (
+      <form
+        style={{display: 'flex', gap: 16, alignItems: 'flex-start'}}
+        onSubmit={event => {
+          event.preventDefault();
+          setSubmissions(count => count + 1);
+        }}>
+        <div style={{display: 'grid', gap: 16, width: 280}}>
+          <DateTimeInput
+            {...args}
+            label="Starts"
+            value={start}
+            onChange={setStart}
+          />
+          <DateTimeInput {...args} label="Ends" value={end} onChange={setEnd} />
+        </div>
+        <div style={{display: 'grid', gap: 8}}>
+          <button type="submit">Save</button>
+          <output>Submissions: {submissions}</output>
+        </div>
+      </form>
+    );
+  },
+};
