@@ -547,20 +547,14 @@ export const samples = {
         onSubmit: noop,
       }),
     ),
-  lab__DiffViewer: ({C, React, mod, Pkg}) => {
-    const parse = mod.parseUnifiedDiff ?? Pkg.parseUnifiedDiff;
-    const patch = [
-      'diff --git a/a.ts b/a.ts',
-      '--- a/a.ts',
-      '+++ b/a.ts',
-      '@@ -1,2 +1,2 @@',
-      ' const a = 1;',
-      '-const b = 2;',
-      '+const b = 3;',
-      '',
-    ].join('\n');
-    return React.createElement(C, {file: parse(patch)[0]});
-  },
+  core__CodeDiff: ({C, React}) =>
+    React.createElement(C, {
+      source: {
+        before: 'const a = 1;\nconst b = 2;\n',
+        after: 'const a = 1;\nconst b = 3;\n',
+        path: 'a.ts',
+      },
+    }),
   lab__ListInput: ({C, React, Core}) =>
     React.createElement(C, {
       label: 'Tags',

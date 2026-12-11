@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
-// @pr-a11y scope ^apps/storybook/stories/DiffViewer\.stories\.tsx$
+// @pr-a11y scope ^apps/storybook/stories/CodeDiff\.stories\.tsx$
 
 /**
- * @file DiffViewerForcedColors.a11y.chromium.spec.ts
- * @input The built Lab/DiffViewer display-options story in real Chromium,
+ * @file CodeDiffForcedColors.a11y.chromium.spec.ts
+ * @input The built Core/CodeDiff display-options story in real Chromium,
  *   with forced colors on and off
  * @output Evidence that every changed line keeps a visible change marker when
  *   forced colors drop the bars' fill and the row tint: a solid border for an
@@ -20,7 +20,7 @@ import {
   type StaticServer,
 } from '@astryxdesign/a11y-spec/storybook';
 
-const STORY = 'lab-diffviewer--display-options';
+const STORY = 'core-codediff--display-options';
 
 let storybook: StaticServer;
 test.beforeAll(async () => {

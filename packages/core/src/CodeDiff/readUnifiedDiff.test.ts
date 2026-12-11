@@ -1,7 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {describe, it, expect} from 'vitest';
-import {parseUnifiedDiff} from './parseUnifiedDiff';
+import {readUnifiedDiff} from './readUnifiedDiff';
+
+/** The file models alone, in order. */
+function parseUnifiedDiff(text: string) {
+  return readUnifiedDiff(text).map(entry => entry.file);
+}
 
 const GIT_PATCH = `diff --git a/src/math.ts b/src/math.ts
 index 3b18e51..a9c2f7d 100644
@@ -44,7 +49,7 @@ index e69de29..0000000
 -bye
 `;
 
-describe('parseUnifiedDiff', () => {
+describe('readUnifiedDiff', () => {
   it('splits a git patch into one file per diff header', () => {
     const files = parseUnifiedDiff(GIT_PATCH);
     expect(files.map(f => f.status)).toEqual([

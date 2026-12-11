@@ -5,16 +5,19 @@
  * @input Two lines of text: a removed line and the added line that replaced it
  * @output Exports diffInlineRanges and InlineRange: the changed character
  *   ranges on each side, for word- or character-level highlighting
- * @position Lab helper used by DiffViewer's inline change highlighting
+ * @position Core helper used by CodeDiff's inline change highlighting
  *
- * Finds the longest common subsequence of the two lines' tokens (words,
- * whitespace runs and single punctuation characters, or single characters)
- * and reports what falls outside it on each side. Pure and synchronous.
+ * Compares the two lines' tokens (words, whitespace runs and single
+ * punctuation characters, or single characters) with the same edit script
+ * as the line diff, and reports what falls outside the common tokens on each
+ * side. Pure and synchronous.
  *
  * SYNC: When modified, update:
- * - /packages/lab/src/DiffViewer/inlineDiff.test.ts
- * - /packages/lab/src/DiffViewer/DiffViewer.tsx (the caller)
+ * - /packages/core/src/CodeDiff/inlineDiff.test.ts
+ * - /packages/core/src/CodeDiff/CodeDiff.tsx (the caller)
  */
+
+import {editScript} from './diffTexts';
 
 /** Half-open `[start, end)` character range within one line. */
 export type InlineRange = readonly [start: number, end: number];
@@ -30,9 +33,9 @@ export interface InlineDiffResult {
 }
 
 /**
- * Upper bound on the comparison table (tokens × tokens). Beyond it a pair is
- * reported as having no inline ranges, so a very long minified line cannot
- * stall rendering; its row tint still marks it as changed.
+ * Upper bound on tokens × tokens. Beyond it a pair is reported as having no
+ * inline ranges, so a very long minified line cannot stall rendering; its row
+ * tint still marks it as changed.
  */
 const MAX_CELLS = 250_000;
 
@@ -79,7 +82,7 @@ function toRanges(
   changed: boolean[],
   granularity: InlineDiffGranularity,
 ): InlineRange[] {
-  const ranges: Array<[number, number]> = [];
+  const ranges: [number, number][] = [];
   let i = 0;
   while (i < pieces.length) {
     if (!changed[i]) {
@@ -156,36 +159,23 @@ export function diffInlineRanges(
     return EMPTY;
   }
 
-  // lengths[i * (m + 1) + j] = LCS length of a[i..] and b[j..].
-  const width = m + 1;
-  const lengths = new Uint32Array((n + 1) * width);
-  for (let i = n - 1; i >= 0; i--) {
-    for (let j = m - 1; j >= 0; j--) {
-      lengths[i * width + j] =
-        a[i].text === b[j].text
-          ? lengths[(i + 1) * width + j + 1] + 1
-          : Math.max(lengths[(i + 1) * width + j], lengths[i * width + j + 1]);
-    }
+  const script = editScript(
+    a.map(piece => piece.text),
+    b.map(piece => piece.text),
+  );
+  if (script.isReplacedBlock) {
+    return EMPTY;
   }
-
   const oldChanged = new Array<boolean>(n).fill(true);
   const newChanged = new Array<boolean>(m).fill(true);
   let shared = 0;
-  let i = 0;
-  let j = 0;
-  while (i < n && j < m) {
-    if (a[i].text === b[j].text) {
-      oldChanged[i] = false;
-      newChanged[j] = false;
-      if (!isBlank(a[i].text)) {
-        shared += a[i].text.length;
+  for (const op of script.ops) {
+    if (op.kind === 'context') {
+      oldChanged[op.a] = false;
+      newChanged[op.b] = false;
+      if (!isBlank(a[op.a].text)) {
+        shared += a[op.a].text.length;
       }
-      i++;
-      j++;
-    } else if (lengths[(i + 1) * width + j] >= lengths[i * width + j + 1]) {
-      i++;
-    } else {
-      j++;
     }
   }
   const shorter = Math.min(contentLength(a), contentLength(b));

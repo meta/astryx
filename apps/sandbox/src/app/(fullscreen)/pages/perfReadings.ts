@@ -5,7 +5,7 @@
  * @input Measured values, a saved baseline, and the browser's Long Tasks API
  * @output Duration, count and baseline-change text, and a long-task watcher
  * @position Shared readings for the Sandbox performance pages (Animated Layout
- *   Perf, DiffViewer Perf, Markdown Perf), so they show one value the same way
+ *   Perf, CodeDiff Perf, Markdown Perf), so they show one value the same way
  */
 
 export function formatDuration(value: number | null): string {

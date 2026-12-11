@@ -3,59 +3,98 @@
 import type {Meta, StoryObj} from '@storybook/react';
 import {useState} from 'react';
 import {
-  DiffViewer,
-  createDiffFile,
-  parseUnifiedDiff,
-  type DiffViewerLineRef,
-} from '@astryxdesign/lab';
+  CodeDiff,
+  splitUnifiedDiff,
+  type CodeDiffLineRef,
+} from '@astryxdesign/core/CodeDiff';
 import {Button} from '@astryxdesign/core/Button';
 import {Card} from '@astryxdesign/core/Card';
 import {CheckboxInput} from '@astryxdesign/core/CheckboxInput';
 import {HStack, StackItem, VStack} from '@astryxdesign/core/Stack';
 import {Text} from '@astryxdesign/core/Text';
 
-const PATCH = `diff --git a/src/cart/total.ts b/src/cart/total.ts
-index 4c1a2b7..9e0f3d1 100644
+const TOTAL_TAIL = `
+export function isEmpty(items: CartItem[]) {
+  return items.length === 0;
+}
+
+export function itemCount(items: CartItem[]) {
+  return items.reduce((count, item) => count + item.quantity, 0);
+}
+
+export function hasItem(items: CartItem[], sku: string) {
+  return items.some(item => item.sku === sku);
+}
+
+export function withoutItem(items: CartItem[], sku: string) {
+  return items.filter(item => item.sku !== sku);
+}
+
+export function withQuantity(
+  items: CartItem[],
+  sku: string,
+  quantity: number,
+) {
+  return items.map(item => (item.sku === sku ? {...item, quantity} : item));
+}
+
+/** Format a cart total for display. */
+export function formatTotal(total: number, currency: string) {
+  const formatter = new Intl.NumberFormat(undefined, {
+    style: 'currency',
+    currency,
+    maximumFractionDigits: DIGITS,
+  });
+  return formatter.format(total);
+}
+`;
+
+const TOTAL = {
+  path: 'src/cart/total.ts',
+  before: `import type {CartItem} from './types';
+
+/**
+ * Sum the price of every item in the cart.
+ */
+export function cartTotal(items: CartItem[], discount = 0) {
+  let total = 0;
+  for (const item of items) {
+    total += item.price * item.quantity * (1 - discount);
+  }
+  return total;
+}
+${TOTAL_TAIL.replace('DIGITS', '3')}`,
+  after: `import type {CartItem} from './types';
+import {roundCurrency} from '../money';
+
+/**
+ * Sum the price of every item in the cart, applying the discount once
+ * after the subtotal so rounding errors do not compound per item.
+ */
+export function cartTotal(items: CartItem[], discount = 0): number {
+  const subtotal = items.reduce(
+    (sum, item) => sum + item.price * item.quantity,
+    0,
+  );
+  return roundCurrency(subtotal * (1 - discount));
+}
+${TOTAL_TAIL.replace('DIGITS', '2')}`,
+};
+
+/** A change set as `git diff` prints it: an edit, an added file, a rename, and a binary file. */
+const CHANGE_SET = `diff --git a/src/cart/total.ts b/src/cart/total.ts
+index 3b18e51..a9c2f7d 100644
 --- a/src/cart/total.ts
 +++ b/src/cart/total.ts
-@@ -1,16 +1,18 @@
+@@ -1,3 +1,4 @@
  import type {CartItem} from './types';
 +import {roundCurrency} from '../money';
- 
  /**
 - * Sum the price of every item in the cart.
-+ * Sum the price of every item in the cart, applying the discount once
-+ * after the subtotal so rounding errors do not compound per item.
-  */
--export function cartTotal(items: CartItem[], discount = 0) {
--  let total = 0;
--  for (const item of items) {
--    total += item.price * item.quantity * (1 - discount);
--  }
--  return total;
-+export function cartTotal(items: CartItem[], discount = 0): number {
-+  const subtotal = items.reduce(
-+    (sum, item) => sum + item.price * item.quantity,
-+    0,
-+  );
-+  return roundCurrency(subtotal * (1 - discount));
- }
- 
- export function isEmpty(items: CartItem[]) {
-   return items.length === 0;
- }
-@@ -40,7 +42,7 @@ export function formatTotal(total: number, currency: string) {
-   const formatter = new Intl.NumberFormat(undefined, {
-     style: 'currency',
-     currency,
--    maximumFractionDigits: 3,
-+    maximumFractionDigits: 2,
-   });
-   return formatter.format(total);
- }
++ * Sum the price of every item in the cart, rounded to whole cents.
 diff --git a/src/money.ts b/src/money.ts
 new file mode 100644
-index 0000000..b3f1c2e
+index 0000000..e69de29
 --- /dev/null
 +++ b/src/money.ts
 @@ -0,0 +1,4 @@
@@ -68,23 +107,18 @@ similarity index 100%
 rename from src/cart/legacy.ts
 rename to src/cart/legacyTotals.ts
 diff --git a/public/receipt.png b/public/receipt.png
-index 1f2e3d4..5a6b7c8 100644
+index 1111111..2222222 100644
 Binary files a/public/receipt.png and b/public/receipt.png differ
 `;
 
-const FILES = parseUnifiedDiff(PATCH);
-const [TOTAL_FILE] = FILES;
-
-const meta: Meta<typeof DiffViewer> = {
-  title: 'Lab/DiffViewer',
-  component: DiffViewer,
+const meta: Meta<typeof CodeDiff> = {
+  title: 'Core/CodeDiff',
+  component: CodeDiff,
   tags: ['autodocs'],
   parameters: {
     layout: 'padded',
   },
-  args: {
-    file: TOTAL_FILE,
-  },
+  args: {source: TOTAL},
   decorators: [
     Story => (
       <div style={{maxWidth: 1080, padding: 16}}>
@@ -95,7 +129,7 @@ const meta: Meta<typeof DiffViewer> = {
 };
 
 export default meta;
-type Story = StoryObj<typeof DiffViewer>;
+type Story = StoryObj<typeof CodeDiff>;
 
 /** One file, unified view (the default). */
 export const Default: Story = {};
@@ -105,17 +139,19 @@ export const Split: Story = {
   args: {viewMode: 'split'},
 };
 
-const LONG_LINE_FILE =
-  parseUnifiedDiff(`diff --git a/src/cart/discounts.ts b/src/cart/discounts.ts
---- a/src/cart/discounts.ts
-+++ b/src/cart/discounts.ts
-@@ -1,4 +1,4 @@
- import type {CartItem} from './types';
--export const discountFor = (item: CartItem, rules: ReadonlyArray<{sku: string; percent: number}>) => rules.find(rule => rule.sku === item.sku)?.percent ?? 0;
-+export const discountFor = (item: CartItem, rules: ReadonlyArray<{sku: string; percent: number; expiresAt?: number}>) => rules.find(rule => rule.sku === item.sku && (rule.expiresAt == null || rule.expiresAt > Date.now()))?.percent ?? 0;
- 
- export const NO_DISCOUNT = 0;
-`)[0];
+const LONG_LINES = {
+  path: 'src/cart/discounts.ts',
+  before: `import type {CartItem} from './types';
+export const discountFor = (item: CartItem, rules: ReadonlyArray<{sku: string; percent: number}>) => rules.find(rule => rule.sku === item.sku)?.percent ?? 0;
+
+export const NO_DISCOUNT = 0;
+`,
+  after: `import type {CartItem} from './types';
+export const discountFor = (item: CartItem, rules: ReadonlyArray<{sku: string; percent: number; expiresAt?: number}>) => rules.find(rule => rule.sku === item.sku && (rule.expiresAt == null || rule.expiresAt > Date.now()))?.percent ?? 0;
+
+export const NO_DISCOUNT = 0;
+`,
+};
 
 /**
  * Unwrapped split view with lines wider than their side: the split stays
@@ -124,7 +160,7 @@ const LONG_LINE_FILE =
  */
 export const SplitIndependentScroll: Story = {
   args: {
-    file: LONG_LINE_FILE,
+    source: LONG_LINES,
     viewMode: 'split',
     changeIndicator: 'bars',
   },
@@ -195,9 +231,9 @@ export const Wrapped: Story = {
  */
 export const RightToLeft: Story = {
   args: {
-    file: LONG_LINE_FILE,
+    source: LONG_LINES,
     viewMode: 'split',
-    renderLineAnnotation: (ref: DiffViewerLineRef) => {
+    renderLineAnnotation: (ref: CodeDiffLineRef) => {
       if (ref.side === 'old' && ref.lineNumber === 2) {
         return <Text type="body">كان الخصم لا يتحقق من تاريخ الانتهاء.</Text>;
       }
@@ -216,23 +252,32 @@ export const RightToLeft: Story = {
   ],
 };
 
-/** A whole patch: one DiffViewer per file, incl. added, renamed, and binary files. */
+/**
+ * A whole `git diff`: `splitUnifiedDiff` returns one patch per file, and each
+ * file gets its own CodeDiff, incl. added, renamed, and binary files.
+ */
 export const MultiFilePatch: Story = {
-  render: args => (
+  render: ({viewMode, changeIndicator, inlineHighlight}) => (
     <VStack gap={3}>
-      {FILES.map(file => (
-        <DiffViewer key={file.newPath ?? file.oldPath} {...args} file={file} />
+      {splitUnifiedDiff(CHANGE_SET).map(file => (
+        <CodeDiff
+          key={file.path ?? file.oldPath}
+          source={file}
+          viewMode={viewMode}
+          changeIndicator={changeIndicator}
+          inlineHighlight={inlineHighlight}
+        />
       ))}
     </VStack>
   ),
 };
 
-/** Diff two versions of a text with createDiffFile. */
+/** Two versions of a text, passed as `source={{before, after}}`. */
 export const FromTwoTexts: Story = {
   args: {
-    file: createDiffFile({
+    source: {
       path: 'config/flags.yaml',
-      oldValue: [
+      before: [
         'flags:',
         '  checkout_v2: false',
         '  dark_mode: true',
@@ -240,7 +285,7 @@ export const FromTwoTexts: Story = {
         '  # owner: payments',
         '  retries: 3',
       ].join('\n'),
-      newValue: [
+      after: [
         'flags:',
         '  checkout_v2: true',
         '  dark_mode: true',
@@ -249,7 +294,7 @@ export const FromTwoTexts: Story = {
         '  retries: 5',
         '  timeout_ms: 2000',
       ].join('\n'),
-    }),
+    },
   },
 };
 
@@ -259,9 +304,9 @@ export const FromTwoTexts: Story = {
  */
 export const LargeChange: Story = {
   args: {
-    file: createDiffFile({
+    source: {
       path: 'src/generated/schema.ts',
-      oldValue: [
+      before: [
         '// Generated file. Do not edit.',
         ...Array.from(
           {length: 6000},
@@ -269,7 +314,7 @@ export const LargeChange: Story = {
         ),
         'export default {};',
       ].join('\n'),
-      newValue: [
+      after: [
         '// Generated file. Do not edit.',
         ...Array.from(
           {length: 6000},
@@ -277,7 +322,7 @@ export const LargeChange: Story = {
         ),
         'export default {};',
       ].join('\n'),
-    }),
+    },
   },
 };
 
@@ -287,10 +332,10 @@ export const ViewedToggle: Story = {
     const [isViewed, setIsViewed] = useState(false);
     const [isOpen, setIsOpen] = useState(true);
     return (
-      <DiffViewer
+      <CodeDiff
         {...args}
         collapsible={{isOpen, onOpenChange: setIsOpen}}
-        headerEnd={
+        endContent={
           <CheckboxInput
             label="Viewed"
             value={isViewed}
@@ -307,7 +352,7 @@ export const ViewedToggle: Story = {
 
 interface Comment {
   id: number;
-  side: DiffViewerLineRef['side'];
+  side: CodeDiffLineRef['side'];
   lineNumber: number;
 }
 
@@ -337,7 +382,7 @@ export const ReviewComments: Story = {
             }
           />
         </HStack>
-        <DiffViewer
+        <CodeDiff
           {...args}
           viewMode={viewMode}
           onLineNumberClick={ref =>
@@ -393,7 +438,7 @@ export const ReviewComments: Story = {
  */
 export const LongComment: Story = {
   args: {
-    renderLineAnnotation: (ref: DiffViewerLineRef) =>
+    renderLineAnnotation: (ref: CodeDiffLineRef) =>
       ref.side === 'new' && ref.lineNumber === 13 ? (
         <Text type="body">
           Rounding once after the subtotal fixes the drift we saw on large

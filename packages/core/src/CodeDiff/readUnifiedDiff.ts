@@ -1,27 +1,34 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file parseUnifiedDiff.ts
- * @input A unified diff / patch string (`git diff`, `diff -u`, or a bare hunk)
- * @output Exports parseUnifiedDiff(patch) → DiffViewerFile[]
- * @position Lab utility; turns patch text into the structured model DiffViewer
- *   renders
+ * @file readUnifiedDiff.ts
+ * @input Unified-diff text (`git diff`, `diff -u`, or a bare hunk)
+ * @output Exports readUnifiedDiff(text) → UnifiedDiffEntry[]: each file's
+ *   internal model and the input lines it spans
+ * @position Internal to CodeDiff; reads a `patch` prop and serves
+ *   splitUnifiedDiff
  *
  * Tolerant by design: unknown header lines are skipped, a hunk whose counts
  * run short ends where its lines end, and input with no recognizable file or
  * hunk returns an empty array. It never throws.
  *
  * SYNC: When modified, update:
- * - /packages/lab/src/DiffViewer/parseUnifiedDiff.test.ts
- * - /packages/lab/src/DiffViewer/DiffViewer.doc.mjs (utilities section)
+ * - /packages/core/src/CodeDiff/readUnifiedDiff.test.ts
+ * - /packages/core/src/CodeDiff/splitUnifiedDiff.ts
  */
 
-import type {
-  DiffViewerFile,
-  DiffViewerFileStatus,
-  DiffViewerHunk,
-} from './diffTypes';
+import type {DiffFile, DiffFileStatus, DiffHunk} from './diffTypes';
 
+/** One file of a unified diff, with the input lines it spans. */
+export interface UnifiedDiffEntry {
+  file: DiffFile;
+  /** Index of the file's first input line. */
+  lineStart: number;
+  /** Index just past the file's last input line. */
+  lineEnd: number;
+}
+
+const MAIL_START = /^From [0-9a-f]{40} /;
 const HUNK_HEADER = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
 const GIT_HEADER_PREFIX = 'diff --git ';
 const BINARY_PREFIX = 'Binary files ';
@@ -181,15 +188,26 @@ function parseGitHeader(
 }
 
 interface MutableFile {
+  lineStart: number;
+  /** Index just past the last input line read as part of this file. */
+  contentEnd: number;
+  /** Opened by a `diff --git` header, whose extended header runs to the first hunk or the next file. */
+  gitHeader: boolean;
+  /** Set at a mail trailer or the next mail; nothing after it is this file's. */
+  ended: boolean;
   oldPath: string | null;
   newPath: string | null;
-  status: DiffViewerFileStatus | null;
+  status: DiffFileStatus | null;
   isBinary: boolean;
-  hunks: DiffViewerHunk[];
+  hunks: DiffHunk[];
 }
 
-function emptyFile(): MutableFile {
+function emptyFile(lineStart: number, contentEnd: number): MutableFile {
   return {
+    lineStart,
+    contentEnd,
+    gitHeader: false,
+    ended: false,
     oldPath: null,
     newPath: null,
     status: null,
@@ -213,7 +231,7 @@ function cleanPath(raw: string, prefix: 'a/' | 'b/'): string | null {
   return path;
 }
 
-function finalize(file: MutableFile): DiffViewerFile {
+function finalize(file: MutableFile): DiffFile {
   let status = file.status;
   if (status == null) {
     if (file.oldPath == null && file.newPath != null) {
@@ -247,35 +265,44 @@ function hasContent(file: MutableFile): boolean {
 }
 
 /**
- * Parse a unified diff into one {@link DiffViewerFile} per file.
+ * Read unified-diff text into one entry per file, in order.
  *
  * Accepts `git diff` output (with `diff --git`, mode, rename, copy, and
- * binary lines), classic `diff -u` output (`---`/`+++` pairs), several files in one
- * patch, and a bare `@@` hunk with no file header (returned as one file with
- * null paths). Input it cannot read yields `[]`; it never throws.
- *
- * @example
- * ```
- * const files = parseUnifiedDiff(patch);
- * files.map((file) => <DiffViewer key={file.newPath ?? file.oldPath} file={file} />);
- * ```
+ * binary lines), classic `diff -u` output (`---`/`+++` pairs, with the
+ * `diff -ru` command line before a pair as part of that file), several files
+ * in one text, and a bare `@@` hunk with no file header (one file with null
+ * paths). A line between files that belongs to none, such as `diff -r`'s
+ * `Only in` report, is in no entry's span. Text it cannot read yields `[]`;
+ * it never throws.
  */
-export function parseUnifiedDiff(patch: string): DiffViewerFile[] {
-  const lines = patch.split('\n').map(line => line.replace(/\r$/, ''));
-  const files: DiffViewerFile[] = [];
+export function readUnifiedDiff(text: string): UnifiedDiffEntry[] {
+  const lines = text.split('\n').map(line => line.replace(/\r$/, ''));
+  const files: UnifiedDiffEntry[] = [];
   let file: MutableFile | null = null;
-  let hunk: DiffViewerHunk | null = null;
+  let hunk: DiffHunk | null = null;
   let oldRemaining = 0;
   let newRemaining = 0;
   let oldLine = 0;
   let newLine = 0;
+  // A classic `diff -ru` command line waiting for the `---`/`+++` pair it
+  // introduces.
+  let commandLine: number | null = null;
 
   const flush = () => {
     if (file != null && hasContent(file)) {
-      files.push(finalize(file));
+      files.push({
+        file: finalize(file),
+        lineStart: file.lineStart,
+        lineEnd: file.contentEnd,
+      });
     }
     file = null;
     hunk = null;
+  };
+  const keep = (index: number) => {
+    if (file != null) {
+      file.contentEnd = index + 1;
+    }
   };
 
   for (let i = 0; i < lines.length; i++) {
@@ -286,6 +313,7 @@ export function parseUnifiedDiff(patch: string): DiffViewerFile[] {
       const glyph = line[0];
       if (glyph === '\\') {
         // "\ No newline at end of file" — annotates the previous line.
+        keep(i);
         continue;
       }
       if (glyph === '+') {
@@ -296,6 +324,7 @@ export function parseUnifiedDiff(patch: string): DiffViewerFile[] {
           newLineNumber: newLine++,
         });
         newRemaining--;
+        keep(i);
         continue;
       }
       if (glyph === '-') {
@@ -306,6 +335,7 @@ export function parseUnifiedDiff(patch: string): DiffViewerFile[] {
           newLineNumber: null,
         });
         oldRemaining--;
+        keep(i);
         continue;
       }
       if (glyph === ' ' || line === '') {
@@ -321,19 +351,22 @@ export function parseUnifiedDiff(patch: string): DiffViewerFile[] {
         });
         oldRemaining--;
         newRemaining--;
+        keep(i);
         continue;
       }
       // Anything else ends a short hunk; fall through and read it as a header.
       hunk = null;
     }
     if (hunk != null && line.startsWith('\\')) {
+      keep(i);
       continue;
     }
 
     const gitPaths = parseGitHeader(line);
     if (gitPaths != null) {
       flush();
-      file = emptyFile();
+      file = emptyFile(i, i + 1);
+      file.gitHeader = true;
       file.oldPath = gitPaths.oldPath;
       file.newPath = gitPaths.newPath;
       continue;
@@ -348,9 +381,11 @@ export function parseUnifiedDiff(patch: string): DiffViewerFile[] {
       // never takes a pair: in `diff -r` output it was a file of its own.
       if (file == null || file.hunks.length > 0 || file.isBinary) {
         flush();
-        file = emptyFile();
+        file = emptyFile(commandLine ?? i, i);
       }
+      commandLine = null;
       const current: MutableFile = file;
+      current.contentEnd = i + 2;
       current.oldPath = cleanPath(line.slice(4), 'a/');
       current.newPath = cleanPath(lines[i + 1].slice(4), 'b/');
       if (current.oldPath == null && current.status == null) {
@@ -364,12 +399,13 @@ export function parseUnifiedDiff(patch: string): DiffViewerFile[] {
 
     const header = HUNK_HEADER.exec(line);
     if (header) {
-      file ??= emptyFile();
+      file ??= emptyFile(i, i);
+      file.contentEnd = i + 1;
       const oldStart = Number(header[1]);
       const oldLines = header[2] == null ? 1 : Number(header[2]);
       const newStart = Number(header[3]);
       const newLines = header[4] == null ? 1 : Number(header[4]);
-      const next: DiffViewerHunk = {
+      const next: DiffHunk = {
         header: line,
         oldStart,
         oldLines,
@@ -396,7 +432,7 @@ export function parseUnifiedDiff(patch: string): DiffViewerFile[] {
       (file == null || file.hunks.length > 0 || file.isBinary)
     ) {
       flush();
-      const own = emptyFile();
+      const own = emptyFile(i, i + 1);
       own.oldPath = cleanPath(binary.oldPath, 'a/');
       own.newPath = cleanPath(binary.newPath, 'b/');
       own.isBinary = true;
@@ -404,10 +440,35 @@ export function parseUnifiedDiff(patch: string): DiffViewerFile[] {
       continue;
     }
 
+    if (line.startsWith('diff ')) {
+      commandLine = i;
+      continue;
+    }
+    commandLine = null;
     if (file == null) {
       continue;
     }
     const current: MutableFile = file;
+    // In `git format-patch` output, a `-- ` signature or the next mail ends
+    // the last file, which a file without a hunk cannot tell by its counts.
+    if (line === '-- ' || MAIL_START.test(line)) {
+      current.ended = true;
+      continue;
+    }
+    if (current.ended) {
+      continue;
+    }
+    // Before its first hunk, every non-empty line of a text file is part of
+    // its header (`index`, mode and similarity lines included). So is every
+    // line of a git binary patch (its `literal` and `delta` data); a GNU
+    // `diff -r` binary report is one line, and what follows is not its own.
+    if (
+      line !== '' &&
+      current.hunks.length === 0 &&
+      (current.gitHeader || !current.isBinary)
+    ) {
+      keep(i);
+    }
     if (line.startsWith('new file mode')) {
       current.status = 'added';
     } else if (line.startsWith('deleted file mode')) {
@@ -429,6 +490,7 @@ export function parseUnifiedDiff(patch: string): DiffViewerFile[] {
       line === 'GIT binary patch'
     ) {
       current.isBinary = true;
+      keep(i);
     }
   }
 
