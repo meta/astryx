@@ -14,6 +14,9 @@ review_triggers:
 verified_by:
   [
     packages/core/src/Comments/CommentComposer.test.tsx,
+    packages/core/src/Comments/Comment.test.tsx,
+    packages/core/src/Comments/CommentList.test.tsx,
+    packages/core/src/Comments/__tests__/CommentList.a11y.chromium.spec.ts,
     packages/lab/src/commentsComposition.test.tsx,
     apps/storybook/stories/Comments.stories.tsx,
     packages/cli/assets/templates/blocks/components/CommentComposer/CommentComposerShowcase.tsx,
@@ -52,9 +55,9 @@ system_specs: [spec:AST-002, spec:AST-017, spec:AST-085, spec:AST-086]
 | Public contract         | `CommentComposer`, `CommentComposerProps`, `CommentComposerFooter`, `CommentComposerFooterProps`, `CommentComposerEmojiButton`, `CommentComposerEmojiButtonProps`, `useCommentComposer` and `UseCommentComposerReturn` from `@astryxdesign/core`. |
 | Behavior                | An input that grows to five lines above its footer and Post. Standalone it is controlled; inside a provider it writes new comments, and inside a thread the thread's replies.                                                                     |
 | End-user impact         | People write, attach images, insert an emoji at the caret, and post with Enter or Post.                                                                                                                                                           |
-| Builder impact          | Callers compose an emoji button with their picker and their own controls in the footer.                                                                                                                                                           |
+| Builder impact          | Callers compose an emoji button with their picker in the footer, and pass one control of their own as `controls`.                                                                                                                                 |
 | Compatibility/readiness | Additive Core export; Lab does not export it (`component:CommentList` FR12).                                                                                                                                                                      |
-| Review checks           | Reject an insert that loses the caret, a busy Post that loses focus, and a built-in emoji picker.                                                                                                                                                 |
+| Review checks           | Reject an insert that loses the caret, a busy Post that loses focus, a built-in emoji picker, and typing that a surrounding log reads aloud.                                                                                                      |
 | Governing rules         | `architecture:public-component-api`, `spec:AST-085` and `spec:AST-086`.                                                                                                                                                                           |
 
 This table is a review projection; the body below is authoritative.
@@ -81,39 +84,43 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 **Owns**
 
-- The input, its growth, typeahead triggers, pasted and dropped images, the footer and Post, and the busy and error states.
+- The input, its growth, typeahead triggers, pasted and dropped images, the footer, the `controls` slot and Post, and the busy and error states.
+- Keeping the viewer's typing out of a surrounding log: it turns live announcements off for its own content, and its error Banner announces itself once.
 - Inserting text at the caret the viewer left, through `useCommentComposer`.
 
 **Does not own / non-goals**
 
 - The emoji picker — composed by the product as the child of `CommentComposerEmojiButton`.
-- Where the new-comment composer sits — decided by `component:CommentList` (`composer`) or the product.
+- Where the new-comment composer sits — a pane docks it through `component:CommentLayout`'s `composer`; otherwise the product places it, such as the first child of a `CommentList`.
 
 ## Public concepts
 
 Consumer prop syntax and examples remain in `CommentComposer.doc.mjs`.
 
-| Concept | Closed values or states        | Meaning                                                     | Availability by variant/orientation/state | Default                    | Owner   | Stability | Invalid-value behavior              |
-| ------- | ------------------------------ | ----------------------------------------------------------- | ----------------------------------------- | -------------------------- | ------- | --------- | ----------------------------------- |
-| Mode    | standalone, new comment, reply | who owns the draft                                          | every composer                            | standalone without a scope | family  | Stable    | derived from the surrounding parts  |
-| Footer  | default, composed              | the attach button alone, or the controls the product places | every composer                            | default                    | product | Stable    | children replace the default footer |
+| Concept  | Closed values or states        | Meaning                                                                              | Availability by variant/orientation/state | Default                    | Owner   | Stability | Invalid-value behavior              |
+| -------- | ------------------------------ | ------------------------------------------------------------------------------------ | ----------------------------------------- | -------------------------- | ------- | --------- | ----------------------------------- |
+| Mode     | standalone, new comment, reply | who owns the draft                                                                   | every composer                            | standalone without a scope | family  | Stable    | derived from the surrounding parts  |
+| Footer   | default, composed              | the attach button alone, or the pieces the product composes, such as an emoji button | every composer                            | default                    | product | Stable    | children replace the default footer |
+| Controls | present, absent                | one product control after the footer, before Post                                    | every composer                            | absent                     | product | Stable    | absent shows none                   |
 
 ## Behavioral and layout contract
 
 Draft requirements identify their basis so observed code is not mistaken for an
 intentional decision. A `current` contract contains no unresolved rows.
 
-| ID  | Candidate invariant                                                                                                                                                                | Basis                               | Draft review state |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------ |
-| FR1 | Standalone, the composer MUST be controlled by `value`, `onChange` and `onSubmit`; inside a provider it MUST write new comments, and inside a thread the thread's replies.         | composition ruling, pending record  | verify             |
-| FR2 | `useCommentComposer().insertText` MUST insert at the caret the viewer left before a picker took focus, and inside an emoji button's popover close it.                              | composition ruling, pending record  | verify             |
-| FR3 | The composer MUST show an emoji button only when one is composed, and MUST import no emoji picker.                                                                                 | composition ruling, pending record  | human decision     |
-| FR4 | While a post is in flight, Post MUST stay focusable and refuse a second press, and the composer MUST report busy.                                                                  | `spec:AST-085`                      | verify             |
-| FR5 | Each part MUST combine `xstyle`, `className` and `style` on its root and forward its ref; the composer reflects on `comment-composer` and the footer on `comment-composer-footer`. | `architecture:public-component-api` | verify             |
+| ID  | Candidate invariant                                                                                                                                                                                       | Basis                               | Draft review state |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------ |
+| FR1 | Standalone, the composer MUST be controlled by `value`, `onChange` and `onSubmit`; inside a provider it MUST write new comments, and inside a thread the thread's replies.                                | composition ruling, pending record  | verify             |
+| FR2 | `useCommentComposer().insertText` MUST insert at the caret the viewer left before a picker took focus, and inside an emoji button's popover close it.                                                     | composition ruling, pending record  | verify             |
+| FR3 | The composer MUST show an emoji button only when one is composed, and MUST import no emoji picker.                                                                                                        | composition ruling, pending record  | human decision     |
+| FR4 | While a post is in flight, Post MUST stay focusable and refuse a second press, and the composer MUST report busy.                                                                                         | `spec:AST-085`                      | verify             |
+| FR5 | Each part MUST combine `xstyle`, `className` and `style` on its root and forward its ref; the composer reflects on `comment-composer` and the footer on `comment-composer-footer`.                        | `architecture:public-component-api` | verify             |
+| FR6 | The composer MUST show the element it receives as `controls` after its footer and before Post.                                                                                                            | composition ruling, pending record  | verify             |
+| FR7 | The composer MUST turn live announcements off for its own content, so a surrounding log never reads the viewer's typing aloud, and its error Banner MUST announce itself once through the shared channel. | `spec:AST-086` FR1 and FR2          | verify             |
 
 ### Allowed variation
 
-- **AV1 — Footer.** Products place their own short controls in the footer.
+- **AV1 — Footer.** Products place their own pieces in the footer and one short control as `controls`.
 
 ### Representative states
 
@@ -138,28 +145,31 @@ durable constraints and their verification target.
 
 - **AR1 — Name.** The input is named by its placeholder.
 - **AR2 — Busy.** Post stays focusable while busy (`spec:AST-085`).
+- **AR3 — Typing stays quiet.** Inside a list's or a thread's log, the composer's content is not live, so the text a person types is never announced as new content (FR7).
 
 ## Design relationships
 
-| Anatomy or state | Design requirement                                  | Representation authority | Hierarchy role | Component contract |
-| ---------------- | --------------------------------------------------- | ------------------------ | -------------- | ------------------ |
-| Footer           | Attach, then product controls, with Post at the end | current implementation   | supporting     | FR3                |
+| Anatomy or state | Design requirement                                                    | Representation authority | Hierarchy role | Component contract |
+| ---------------- | --------------------------------------------------------------------- | ------------------------ | -------------- | ------------------ |
+| Footer           | Attach, then the footer's pieces and `controls`, with Post at the end | current implementation   | supporting     | FR3, FR6           |
 
 The composer paints the `comment-composer` target; the footer paints
 `comment-composer-footer`.
 
 ## Family and system relationships
 
-- `component:CommentList` docks the composer it receives; `component:CommentThread` renders one for replies.
+- `component:CommentLayout` docks the composer it receives as `composer`; `component:CommentThread` renders one for replies; a product can place one in a `component:CommentList`.
 - `spec:AST-086` owns the upload and error announcements.
 
 ## Verification map
 
-| Contract                | Verification                                                      | Representative states                       | Mutation or failure expectation                     | Audit section                    |
-| ----------------------- | ----------------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------- | -------------------------------- |
-| FR1, FR2, FR4, AR1, AR2 | `CommentComposer.test.tsx`                                        | standalone, new comment, reply, busy, error | a lost caret or a disabled Post during a post fails | `audit:CommentComposer/behavior` |
-| FR3                     | `CommentComposer.test.tsx` and Lab `commentsComposition.test.tsx` | with and without an emoji button            | an emoji button without a composed one fails        | `audit:CommentComposer/api`      |
-| FR5                     | `hostDataAttributes.test.tsx` and the probe theme check           | root passthrough                            | a dropped input fails                               | `audit:CommentComposer/api`      |
+| Contract                | Verification                                                      | Representative states                       | Mutation or failure expectation                                             | Audit section                    |
+| ----------------------- | ----------------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------- | -------------------------------- |
+| FR1, FR2, FR4, AR1, AR2 | `CommentComposer.test.tsx`                                        | standalone, new comment, reply, busy, error | a lost caret or a disabled Post during a post fails                         | `audit:CommentComposer/behavior` |
+| FR3                     | `CommentComposer.test.tsx` and Lab `commentsComposition.test.tsx` | with and without an emoji button            | an emoji button without a composed one fails                                | `audit:CommentComposer/api`      |
+| FR5                     | `hostDataAttributes.test.tsx` and the probe theme check           | root passthrough                            | a dropped input fails                                                       | `audit:CommentComposer/api`      |
+| FR6                     | `Comment.test.tsx`                                                | a product control                           | a control missing or after Post fails                                       | `audit:CommentComposer/api`      |
+| FR7, AR3                | `CommentList.test.tsx` and `CommentList.a11y.chromium.spec.ts`    | a composer as a list's first child          | typing that a log reads aloud, or a failure announced twice or never, fails | `audit:CommentComposer/behavior` |
 
 ## Decision log
 
