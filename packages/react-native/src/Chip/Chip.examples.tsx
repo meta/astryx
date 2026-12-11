@@ -11,10 +11,22 @@ export const examples = defineExamples<ChipProps>({
   catalog: 'library-addition',
   status: 'partial',
   gaps: [
-    'Built over core Token: the variant set and the filter selection pair are this library’s own; Token’s `color` and `isLabelHidden` are not offered.',
-    'No elevated chip style and no avatar slot for input chips (an icon only).',
-    'The filter check replaces the leading icon at once; no check animation.',
-    'Not Compose FilterChip/AssistChip or a UIKit control: drawn with Views.',
+    {
+      kind: 'missing',
+      text: 'Built over core Token: the variant set and the filter selection pair are this library’s own; Token’s `color` and `isLabelHidden` are not offered.',
+    },
+    {
+      kind: 'missing',
+      text: 'No elevated chip style and no avatar slot for input chips (an icon only).',
+    },
+    {
+      kind: 'missing',
+      text: 'The filter check replaces the leading icon at once; no check animation.',
+    },
+    {
+      kind: 'missing',
+      text: 'Not Compose FilterChip/AssistChip or a UIKit control: drawn with Views.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['variant', 'size'],

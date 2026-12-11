@@ -23,10 +23,16 @@ const MENU = (
 
 export const examples = defineExamples<SideNavHeadingProps>({
   name: 'SideNavHeading',
-  status: 'partial',
+  status: 'platform-differences',
   gaps: [
-    'The menu is a Popover (anchored, or a bottom sheet on a compact screen) holding the given content. NavHeadingMenu rows close it on selection (the close context core injects); other controls inside it do not, as in core.',
-    'With links, the menu opens from a separate chevron button rather than from the empty part of the row.',
+    {
+      kind: 'platform',
+      text: 'The menu is a Popover (anchored, or a bottom sheet on a compact screen) holding the given content. NavHeadingMenu rows close it on selection (the close context core injects); other controls inside it do not, as in core.',
+    },
+    {
+      kind: 'platform',
+      text: 'With links, the menu opens from a separate chevron button rather than from the empty part of the row.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

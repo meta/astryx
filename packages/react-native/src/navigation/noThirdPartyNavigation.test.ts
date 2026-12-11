@@ -5,7 +5,7 @@
  * @callstack/liquid-glass, and none of their package.json files depends on them. The router subpath stays out of the
  * library's root entry. (scripts/check-repository.py holds the same rule for every commit.)
  *
- * One exemption until 0.2.0 removes it: src/navigation-legacy (`./navigation-legacy`: aliases plus a router-agnostic
+ * One exemption until 0.8.0 removes it: src/navigation-legacy (`./navigation-legacy`: aliases plus a router-agnostic
  * core that reads safe-area-context), whose safe-area-context peer stays OPTIONAL. It imports no React Navigation (the
  * package dropped it, and react-native-screens; asserted below). Nothing outside it imports it (check:source).
  */

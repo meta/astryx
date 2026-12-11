@@ -5,7 +5,7 @@
  * commands, its last state and a subscription to the next), the picture-in-picture state and the video view's props and
  * handle. `AstryxAudio` and `VideoView` implement them; the library's `useAudioPlayer` and `useVideoPlayer` compose them.
  * `MediaSource`, `MediaPlayerOptions`, `open(source, options?)` and `player.subscribe` —
- * `AudioSource`, `AudioPlayerOptions`, the old option names and the three-argument `open` stay deprecated until 0.2.0.
+ * `AudioSource`, `AudioPlayerOptions`, the old option names and the three-argument `open` stay deprecated until 0.8.0.
  * Audio mode (contract feature `AstryxAudio.audio-mode`): `AstryxAudio.setAudioMode`, `getOutput`, `subscribeSession` and
  * the `resumesAfterInterruption` option.
  * Round 3 (H4, AstryxAudio version 3): volume, mute and loop — `MediaPlayerOptions.volume`/`isMuted`/`isLooping`,
@@ -69,7 +69,7 @@ export interface MediaTrack {
   readonly isSelected: boolean;
 }
 
-/** @deprecated Use `MediaSource`. Removed in 0.2.0. */
+/** @deprecated Use `MediaSource`. Removed in 0.8.0. */
 export type AudioSource = MediaSource;
 
 /**
@@ -189,17 +189,17 @@ export interface MediaPlayerOptions {
   readonly maxBitrate?: number;
   /** Seconds to buffer ahead of the playhead (iOS preferredForwardBufferDuration; Android the load control's maximum). Default: the platform's. Contract feature `AstryxAudio.forward-buffer`. */
   readonly forwardBuffer?: number;
-  /** @deprecated Use `allowsBackground`. Removed in 0.2.0. */
+  /** @deprecated Use `allowsBackground`. Removed in 0.8.0. */
   readonly background?: boolean;
-  /** @deprecated Use `showsNowPlaying`. Removed in 0.2.0. */
+  /** @deprecated Use `showsNowPlaying`. Removed in 0.8.0. */
   readonly nowPlaying?: boolean;
-  /** @deprecated Use `skipIntervalSeconds`. Removed in 0.2.0. */
+  /** @deprecated Use `skipIntervalSeconds`. Removed in 0.8.0. */
   readonly skipInterval?: number;
-  /** @deprecated Use `hasVideo`. Removed in 0.2.0. */
+  /** @deprecated Use `hasVideo`. Removed in 0.8.0. */
   readonly video?: boolean;
 }
 
-/** @deprecated Use `MediaPlayerOptions`. Removed in 0.2.0. */
+/** @deprecated Use `MediaPlayerOptions`. Removed in 0.8.0. */
 export type AudioPlayerOptions = MediaPlayerOptions;
 
 /** A queue's repeat mode: `off`, `one` (the current item again and again) or `all` (back to the first after the last). */
@@ -226,11 +226,11 @@ export interface PictureInPictureState {
   readonly isActive: boolean;
   /** It can start now. */
   readonly isPossible: boolean;
-  /** @deprecated Use `isSupported`. Removed in 0.2.0. */
+  /** @deprecated Use `isSupported`. Removed in 0.8.0. */
   readonly supported?: boolean;
-  /** @deprecated Use `isActive`. Removed in 0.2.0. */
+  /** @deprecated Use `isActive`. Removed in 0.8.0. */
   readonly active: boolean;
-  /** @deprecated Use `isPossible`. Removed in 0.2.0. */
+  /** @deprecated Use `isPossible`. Removed in 0.8.0. */
   readonly possible: boolean;
 }
 
@@ -288,7 +288,7 @@ export interface NativeVideoViewProps extends AbsentViewProps {
   readonly isLooping?: boolean;
   /** The view's handle (React 19: `ref` is a prop). */
   readonly ref?: React.Ref<NativeVideoViewHandle>;
-  /** @deprecated Use `ref`. Removed in 0.2.0. */
+  /** @deprecated Use `ref`. Removed in 0.8.0. */
   readonly handleRef?: React.Ref<NativeVideoViewHandle>;
   readonly style?: StyleProp<ViewStyle>;
   readonly testID?: string;
@@ -380,7 +380,7 @@ export interface MediaPlayer {
   release(): void;
 }
 
-/** @deprecated Use `MediaPlayer`. Removed in 0.2.0. */
+/** @deprecated Use `MediaPlayer`. Removed in 0.8.0. */
 export type AudioPlayerHandle = MediaPlayer;
 
 export type OpenAudioResult = AstryxResult<{readonly player: MediaPlayer}>;
@@ -519,7 +519,7 @@ export type AudioSessionEvent =
 export interface AstryxAudioApi extends AstryxCapability<AudioFeature> {
   /** Whether this binary and host do `feature` (`background`: the host declares the audio mode / service). */
   supports(feature: AudioFeature): boolean;
-  /** @deprecated Use `supports('background')`. Removed in 0.2.0. */
+  /** @deprecated Use `supports('background')`. Removed in 0.8.0. */
   supportsBackground(): boolean;
   /**
    * Opens `source` and starts loading. Synchronous: the player is usable at once (`player.state` is `loading`), its
@@ -530,7 +530,7 @@ export interface AstryxAudioApi extends AstryxCapability<AudioFeature> {
     source: MediaSource | MediaQueue,
     options?: MediaPlayerOptions,
   ): OpenAudioResult;
-  /** @deprecated Pass the listener to `player.subscribe` instead of a third argument. Removed in 0.2.0. */
+  /** @deprecated Pass the listener to `player.subscribe` instead of a third argument. Removed in 0.8.0. */
   open(
     source: MediaSource,
     options: MediaPlayerOptions,

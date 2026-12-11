@@ -90,10 +90,22 @@ export const examples = defineExamples<FloatingTabBarProps>({
   catalog: 'library-addition',
   status: 'partial',
   gaps: [
-    'Core has no app-drawn tab bar; the contract is this library’s own, in core TabList’s words (a tab list, tabs, the selected one).',
-    'The bar does not own navigation: the app keeps the selected tab (a tab navigator draws it through its `tabBar` render prop: TabBar.ForNavigation).',
-    'iOS: drawn on the library’s glass to the system bar’s sizes; it is not UITabBar, so it has no system search tab, no sidebar adaptation on iPad and no customization.',
-    'Android: Material 3’s navigation bar pattern, drawn; the accessory is a floating action button above its end, not a tab.',
+    {
+      kind: 'missing',
+      text: 'Core has no app-drawn tab bar; the contract is this library’s own, in core TabList’s words (a tab list, tabs, the selected one).',
+    },
+    {
+      kind: 'missing',
+      text: 'The bar does not own navigation: the app keeps the selected tab (a tab navigator draws it through its `tabBar` render prop: TabBar.ForNavigation).',
+    },
+    {
+      kind: 'missing',
+      text: 'iOS: drawn on the library’s glass to the system bar’s sizes; it is not UITabBar, so it has no system search tab, no sidebar adaptation on iPad and no customization.',
+    },
+    {
+      kind: 'missing',
+      text: 'Android: Material 3’s navigation bar pattern, drawn; the accessory is a floating action button above its end, not a tab.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

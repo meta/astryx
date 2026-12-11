@@ -39,10 +39,10 @@ import {
   useBarTitleCapsuleStyles,
 } from './BarTitleCapsule.styles';
 
-/** @deprecated BarTitleCapsule is becoming AppHeader's internal capsule title, not a public component: pass it as AppHeader `titleContent` until the AppHeader title option replaces it. Removed in 0.2.0. */
+/** @deprecated BarTitleCapsule is becoming AppHeader's internal capsule title, not a public component: pass it as AppHeader `titleContent` until the AppHeader title option replaces it. Removed in 0.8.0. */
 export type BarTitleCapsuleProps = BarTitleCapsuleCoreProps & RNBaseProps;
 
-/** @deprecated BarTitleCapsule is becoming AppHeader's internal capsule title, not a public component: pass it as AppHeader `titleContent` until the AppHeader title option replaces it. Removed in 0.2.0. */
+/** @deprecated BarTitleCapsule is becoming AppHeader's internal capsule title, not a public component: pass it as AppHeader `titleContent` until the AppHeader title option replaces it. Removed in 0.8.0. */
 export function BarTitleCapsule(
   props: BarTitleCapsuleProps,
 ): React.JSX.Element {

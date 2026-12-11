@@ -14,13 +14,13 @@
  * - `getState()` resolves `{ok: true, isConnected, type, isMetered, isConstrained}` or `{ok: false, reason}`
  *   (`no-module` on web, in Jest and in apps without the package; `unsupported` on a binary that predates it); never
  *   rejects. The native event and result keep the wire keys `connected`/`expensive`/`constrained`; the state object
- *   carries them too as deprecated aliases until 0.2.0.
+ *   carries them too as deprecated aliases until 0.8.0.
  * - `subscribe(listener)` calls `listener` with each change (never with the current state: read that with getState)
  *   and returns the unsubscribe function; a no-op where the module or its event is missing.
  * - `useNetworkState()` gives a component `{status, state}`: `loading` until the first read, `ready` with the state
  *   (then each change), `unavailable` where the module is missing or cannot read the state (`state: null`).
  * - Cookies moved to `AstryxCookies` (src/network/cookies.ts); `cookieNames(url)` and `clearCookies()` stay as
- *   deprecated wrappers over it until 0.2.0.
+ *   deprecated wrappers over it until 0.8.0.
  */
 import {useEffect, useState} from 'react';
 import type {AstryxCapability} from '../capability';
@@ -49,11 +49,11 @@ export interface NetworkState {
   isMetered: boolean;
   /** iOS Low Data Mode; Android Data Saver restricting the app. */
   isConstrained: boolean;
-  /** @deprecated Use `isConnected`. Removed in 0.2.0. */
+  /** @deprecated Use `isConnected`. Removed in 0.8.0. */
   connected: boolean;
-  /** @deprecated Use `isMetered`. Removed in 0.2.0. */
+  /** @deprecated Use `isMetered`. Removed in 0.8.0. */
   expensive: boolean;
-  /** @deprecated Use `isConstrained`. Removed in 0.2.0. */
+  /** @deprecated Use `isConstrained`. Removed in 0.8.0. */
   constrained: boolean;
 }
 
@@ -64,12 +64,12 @@ export interface NetworkState {
  */
 export type NetworkReason = 'unavailable' | 'invalid-url' | 'invalid-host';
 export type NetworkStateResult = AstryxResult<NetworkState, NetworkReason>;
-/** @deprecated Use `AstryxCookies.get` and its `GetCookiesResult`. Removed in 0.2.0. */
+/** @deprecated Use `AstryxCookies.get` and its `GetCookiesResult`. Removed in 0.8.0. */
 export type CookieNamesResult = AstryxResult<
   {names: string[]; namespace: string},
   NetworkReason
 >;
-/** @deprecated Use `AstryxCookies.clear` and its `ClearCookiesResult` from cookies. Removed in 0.2.0. */
+/** @deprecated Use `AstryxCookies.clear` and its `ClearCookiesResult` from cookies. Removed in 0.8.0. */
 export type ClearCookiesResult = AstryxResult<
   {removed: number; namespace: string},
   NetworkReason
@@ -95,7 +95,7 @@ export type DomainInfoResult = AstryxResult<
   },
   NetworkReason
 >;
-/** @deprecated Use `NetworkStateResult`. Removed in 0.2.0. */
+/** @deprecated Use `NetworkStateResult`. Removed in 0.8.0. */
 export type NetworkResult = NetworkStateResult;
 
 const TYPES: ReadonlySet<string> = new Set<NetworkType>([
@@ -164,9 +164,9 @@ export interface AstryxNetworkApi extends AstryxCapability<NetworkFeature> {
   ): Promise<UntrustedFetchResult>;
   /** The current state (`isConnected`, `type`, `isMetered`, `isConstrained`); `unavailable` where the device cannot read it now. */
   getState(): Promise<NetworkStateResult>;
-  /** @deprecated Use `AstryxCookies.get(url)`: the names of the cookies this runtime's jar would send to `url`. Removed in 0.2.0. */
+  /** @deprecated Use `AstryxCookies.get(url)`: the names of the cookies this runtime's jar would send to `url`. Removed in 0.8.0. */
   cookieNames(url: string): Promise<CookieNamesResult>;
-  /** @deprecated Use `AstryxCookies.clear()`: empties this runtime's cookie jar. Removed in 0.2.0. */
+  /** @deprecated Use `AstryxCookies.clear()`: empties this runtime's cookie jar. Removed in 0.8.0. */
   clearCookies(): Promise<ClearCookiesResult>;
   /** Each change of the network state (not the current one); returns the unsubscribe function. */
   subscribe(listener: (state: NetworkState) => void): () => void;

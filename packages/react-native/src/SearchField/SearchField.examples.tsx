@@ -37,11 +37,26 @@ export const examples = defineExamples<SearchFieldProps>({
   catalog: 'library-addition',
   status: 'partial',
   gaps: [
-    'fill="auto" compares against the page’s body colour (a navigation header’s search), so on a card it can match the card: pass muted or surface there. Its faint-fill edge (a hairline in the emphasized border colour) uses an approximate lightness step (about three quarters of iOS’s own search field’s), not a measured contrast judgement on device. iOS: the Increase Contrast edge is on the field itself, so while Cancel slides in it steps to the new width at the layout change instead of following the capsule.',
-    'Core 0.7.17’s search input is TextInput type="search"; this in-content search bar keeps TextInput’s names (label, value, onChange, placeholder, onEnter, isDisabled, hasAutoFocus, onFocus/onBlur) and adds onCancel and trailing.',
-    'Drawn over React Native’s TextInput: not UISearchBar (it lives in a navigation item; use the native header search bar there) and not Compose’s SearchBar; no scope bar, no tokens (use Tokenizer), no suggestions view of its own (the results are the app’s list).',
-    'Cancel (iOS) slides in on the theme’s fast timing; whether that matches UIKit’s animation is not measured. Android’s search bar does not expand into Material’s full-screen search view.',
-    'On iOS the capsule narrows and Cancel slides on the native driver, but the text inside takes its new width at once (as Cancel starts to come, or once it has gone): a long query that scrolls re-flows in one step rather than with the capsule.',
+    {
+      kind: 'missing',
+      text: 'fill="auto" compares against the page’s body colour (a navigation header’s search), so on a card it can match the card: pass muted or surface there. Its faint-fill edge (a hairline in the emphasized border colour) uses an approximate lightness step (about three quarters of iOS’s own search field’s), not a measured contrast judgement on device. iOS: the Increase Contrast edge is on the field itself, so while Cancel slides in it steps to the new width at the layout change instead of following the capsule.',
+    },
+    {
+      kind: 'missing',
+      text: 'Core 0.7.17’s search input is TextInput type="search"; this in-content search bar keeps TextInput’s names (label, value, onChange, placeholder, onEnter, isDisabled, hasAutoFocus, onFocus/onBlur) and adds onCancel and trailing.',
+    },
+    {
+      kind: 'missing',
+      text: 'Drawn over React Native’s TextInput: not UISearchBar (it lives in a navigation item; use the native header search bar there) and not Compose’s SearchBar; no scope bar, no tokens (use Tokenizer), no suggestions view of its own (the results are the app’s list).',
+    },
+    {
+      kind: 'missing',
+      text: 'Cancel (iOS) slides in on the theme’s fast timing; whether that matches UIKit’s animation is not measured. Android’s search bar does not expand into Material’s full-screen search view.',
+    },
+    {
+      kind: 'missing',
+      text: 'On iOS the capsule narrows and Cancel slides on the native driver, but the text inside takes its new width at once (as Cancel starts to come, or once it has gone): a long query that scrolls re-flows in one step rather than with the capsule.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: [],

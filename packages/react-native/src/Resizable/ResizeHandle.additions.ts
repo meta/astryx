@@ -67,7 +67,7 @@ export const additions: RNAdditions = {
     isBackSwipeAllowed: {
       type: {kind: 'boolean'},
       optional: true,
-      doc: "Deprecated: use backGesture (true = 'always'; removed in 0.2.0). The handle owns drags along its axis, also at the screen edge: iOS's back swipes (the screen-edge and the content-wide one) and Android's back gesture leave a drag on the handle alone. True gives a horizontal handle's drags back: the back gestures win. Default false.",
+      doc: "Deprecated: use backGesture (true = 'always'; removed in 0.8.0). The handle owns drags along its axis, also at the screen edge: iOS's back swipes (the screen-edge and the content-wide one) and Android's back gesture leave a drag on the handle alone. True gives a horizontal handle's drags back: the back gestures win. Default false.",
     },
   },
 };

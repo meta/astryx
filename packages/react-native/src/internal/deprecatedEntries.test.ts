@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * The deprecated `./platform` entry (removed in 0.2.0) says so once where an app imports it: one development
+ * The deprecated `./platform` entry (removed in 0.8.0) says so once where an app imports it: one development
  * `console.warn` naming the replacement when the entry's index is evaluated (once per module registry, as in an app's
  * bundle), none in a release build; the package root says nothing. The React Navigation entries are checked in their own
  * Jest project (src/navigation-legacy/deprecatedEntry.test.ts: React Navigation's ESM).
@@ -39,7 +39,7 @@ function withoutDev(run: () => void): void {
 const loadPlatform = (): unknown => require('../platform');
 
 describe('the deprecated ./platform entry', () => {
-  it('warns once in development, naming its replacement and 0.2.0', () => {
+  it('warns once in development, naming its replacement and 0.8.0', () => {
     const warnings = warningsWhile(() => {
       loadPlatform();
       loadPlatform();
@@ -47,7 +47,7 @@ describe('the deprecated ./platform entry', () => {
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toMatch(notice('platform'));
     expect(warnings[0]).toContain('import from @astryxdesign/react-native');
-    expect(warnings[0]).toContain('Removed in 0.2.0');
+    expect(warnings[0]).toContain('Removed in 0.8.0');
   });
 
   it('says nothing in a release build', () => {

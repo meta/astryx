@@ -71,7 +71,7 @@ export interface DragOwnerOptions {
   readonly ownsEdge?: boolean;
   /** When the back gesture may begin on a drag starting on the component (the file comment). Undeclared: `owns` alone. */
   readonly backGesture?: BackGesture | undefined;
-  /** @deprecated `backGesture: 'always'` (true); false = undeclared. Removed in 0.2.0. */
+  /** @deprecated `backGesture: 'always'` (true); false = undeclared. Removed in 0.8.0. */
   readonly isBackSwipeAllowed?: boolean | undefined;
   /** Right-to-left layout (the back direction is then left). Default: the app's (I18nManager). */
   readonly isRTL?: boolean;
@@ -118,7 +118,7 @@ export function resolveBackGesture(
   ) {
     warnedAlias.add(component);
     console.warn(
-      `${component}: isBackSwipeAllowed is deprecated and removed in 0.2.0; use backGesture ('always' for true).`,
+      `${component}: isBackSwipeAllowed is deprecated and removed in 0.8.0; use backGesture ('always' for true).`,
     );
   }
   return backGesture ?? (isBackSwipeAllowed === true ? 'always' : undefined);

@@ -2,13 +2,15 @@
 
 /**
  * @file src/i18n/internal/pluralRulesLite.ts
- * @input CLDR plural data registered by `@formatjs/intl-pluralrules/locale-data/*` modules (`__addLocaleData`)
+ * @input CLDR plural data registered (`__addLocaleData`) by the package's generated plural-data modules
+ *   (`src/shell/plural-data/*`, written by `scripts/generate-plural-data.mjs`)
  * @output `PluralRulesLite`: an `Intl.PluralRules` (ECMA-402) for an engine that has none, with no dependency
  * @position The library installs this class as `Intl.PluralRules` where the engine has none (Hermes in React Native
  *   0.88, desktop Hermes; `../pluralRules.ts`). It replaces the code of `@formatjs/intl-pluralrules`,
  *   whose dependencies (`@formatjs/ecma402-abstract`, `intl-localematcher`, `bigdecimal`) Metro bundles whole for want
- *   of tree shaking (about 110 KB minified in every app); the CLDR data stays that package's locale-data modules, which
- *   call `Intl.PluralRules.__addLocaleData` and so register with this class unchanged.
+ *   of tree shaking (about 110 KB minified in every app); its CLDR data is copied into the package's generated
+ *   plural-data modules (`src/shell/plural-data/*`, `scripts/generate-plural-data.mjs`), which call
+ *   `Intl.PluralRules.__addLocaleData` and so register with this class.
  *   What it implements, as ECMA-402 specifies it: the constructor's options (`type`, `localeMatcher`, the digit options
  *   of SetNumberFormatDigitOptions: `minimumIntegerDigits`, fraction and significant digits, `roundingIncrement`, all
  *   nine `roundingMode`s, `roundingPriority`, `trailingZeroDisplay`), `select`, `selectRange` (CLDR plural ranges),
@@ -30,7 +32,7 @@ export type LitePluralCategory =
   'zero' | 'one' | 'two' | 'few' | 'many' | 'other';
 type PluralType = 'cardinal' | 'ordinal';
 
-/** One locale's data as the `@formatjs/intl-pluralrules/locale-data/*` modules register it. */
+/** One locale's data as the package's generated plural-data modules (`src/shell/plural-data/*`) register it. */
 export interface PluralLocaleData {
   readonly categories: {
     readonly cardinal: readonly string[];

@@ -22,14 +22,36 @@ export const examples = defineExamples<CalendarProps>({
   name: 'Calendar',
   status: 'partial',
   gaps: [
-    'dateConstraints is web-only (an array of predicates that return a value; only void callbacks are portable today), so specific dates such as weekends cannot be disabled; min/max still bound the selection.',
-    'A value is one string: `YYYY-MM-DD`, or the ISO 8601 interval `start/end` in range mode (core’s DateRange object arm mixes kinds); no selection is `’’` (core: null). onChange reports a range once both ends are picked, never the half-picked start.',
-    'weekStartsOn takes the numbers 0–6 only; core’s day names (`’mon’`) mix kinds with them.',
-    'handleRef (navigateTo) is not offered: refs are web element references here and the library forwards a ref only as InputHandle, on text fields; drive the visible month with focusDate/onFocusDateChange.',
-    'The grid is Gregorian: a locale whose default calendar is another (th-TH-u-ca-buddhist) still gets Gregorian months and years, labelled by Intl in its language.',
-    '“today”, the month words, weekday names and day periods come from Intl for the locale; where the engine lacks a form, the strings catalog’s words are used (English unless an app overrides them).',
-    'No arrow-key grid navigation: day buttons are separate screen-reader elements (swipe through them); the month header title is a heading.',
+    {
+      kind: 'missing',
+      text: 'dateConstraints is web-only (an array of predicates that return a value; only void callbacks are portable today), so specific dates such as weekends cannot be disabled; min/max still bound the selection.',
+    },
+    {
+      kind: 'missing',
+      text: 'A value is one string: `YYYY-MM-DD`, or the ISO 8601 interval `start/end` in range mode (core’s DateRange object arm mixes kinds); no selection is `’’` (core: null). onChange reports a range once both ends are picked, never the half-picked start.',
+    },
+    {
+      kind: 'missing',
+      text: 'weekStartsOn takes the numbers 0–6 only; core’s day names (`’mon’`) mix kinds with them.',
+    },
+    {
+      kind: 'missing',
+      text: 'handleRef (navigateTo) is not offered: refs are web element references here and the library forwards a ref only as InputHandle, on text fields; drive the visible month with focusDate/onFocusDateChange.',
+    },
+    {
+      kind: 'missing',
+      text: 'The grid is Gregorian: a locale whose default calendar is another (th-TH-u-ca-buddhist) still gets Gregorian months and years, labelled by Intl in its language.',
+    },
+    {
+      kind: 'platform',
+      text: '“today”, the month words, weekday names and day periods come from Intl for the locale; where the engine lacks a form, the strings catalog’s words are used (English unless an app overrides them).',
+    },
+    {
+      kind: 'missing',
+      text: 'No arrow-key grid navigation: day buttons are separate screen-reader elements (swipe through them); the month header title is a heading.',
+    },
   ],
+  nativeAdditions: ['swipe navigation'],
   platforms: ['ios', 'android'],
   grid: ['mode', 'numberOfMonths'],
   examples: [

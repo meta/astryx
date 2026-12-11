@@ -40,7 +40,7 @@ export interface NativeHostsProviderProps {
   isPlatformEnabled?: boolean;
   /** `false` turns every haptic moment off. */
   isHapticsEnabled?: boolean;
-  /** @deprecated Use `isHapticsEnabled`. Removed in 0.2.0. */
+  /** @deprecated Use `isHapticsEnabled`. Removed in 0.8.0. */
   haptics?: boolean;
   /** Icon glyph source (`theme` masks or `platform` symbols). */
   iconSource?: IconSourcePreference;
@@ -50,7 +50,7 @@ export interface NativeHostsProviderProps {
   nativePresentation?: NativePresentationPreference;
   /** Called with each haptic event the library sends to the platform (a call log). */
   onHaptic?: (event: HapticEvent) => void;
-  /** @deprecated The first build's engine set: `null` is `isPlatformEnabled={false}`; an object is ignored (one development warning). Removed in 0.2.0. */
+  /** @deprecated The first build's engine set: `null` is `isPlatformEnabled={false}`; an object is ignored (one development warning). Removed in 0.8.0. */
   capabilities?: object | null;
   /** Presentation host. Default: the platform's; `null`: the library draws every surface. */
   presentationHost?: PresentationHost | null;
@@ -58,9 +58,9 @@ export interface NativeHostsProviderProps {
   systemMenuHost?: SystemMenuHost | null;
   /** Action sheet host. Default: the platform's; `null`: ActionSheet always draws. */
   actionSheetHost?: ActionSheetHost | null;
-  /** @deprecated Use `systemMenuHost`. Removed in 0.2.0. */
+  /** @deprecated Use `systemMenuHost`. Removed in 0.8.0. */
   systemMenu?: SystemMenuHost | null;
-  /** @deprecated Use `actionSheetHost`. Removed in 0.2.0. */
+  /** @deprecated Use `actionSheetHost`. Removed in 0.8.0. */
   actionSheet?: ActionSheetHost | null;
   children?: React.ReactNode;
 }
@@ -119,12 +119,12 @@ export function NativeHostsProvider({
   );
 }
 
-/** @deprecated The first build's name; use `NativeHostsProvider` (or let `AstryxAppRoot` render it) — keep this import: the platform layer's `AstryxNativeProvider` renders its children only. Removed in 0.2.0. */
+/** @deprecated The first build's name; use `NativeHostsProvider` (or let `AstryxAppRoot` render it) — keep this import: the platform layer's `AstryxNativeProvider` renders its children only. Removed in 0.8.0. */
 export const AstryxNativeProvider = NativeHostsProvider;
-/** @deprecated The first build's props name; use `NativeHostsProviderProps`. Removed in 0.2.0. */
+/** @deprecated The first build's props name; use `NativeHostsProviderProps`. Removed in 0.8.0. */
 export type AstryxNativeProviderProps = NativeHostsProviderProps;
 
-/** @deprecated `AstryxAppRoot` renders the hosts itself; this slot renders them for an older app root. Removed in 0.2.0. */
+/** @deprecated `AstryxAppRoot` renders the hosts itself; this slot renders them for an older app root. Removed in 0.8.0. */
 export function AstryxNativeRoot({
   children,
 }: {
@@ -133,7 +133,7 @@ export function AstryxNativeRoot({
   return <NativeHostsProvider>{children}</NativeHostsProvider>;
 }
 
-/** @deprecated Pass the options to `AstryxAppRoot` (`nativeHosts`) instead. Removed in 0.2.0. */
+/** @deprecated Pass the options to `AstryxAppRoot` (`nativeHosts`) instead. Removed in 0.8.0. */
 export function createAstryxNativeRoot(
   options: Omit<NativeHostsProviderProps, 'children'>,
 ): React.ComponentType<{children?: React.ReactNode}> {

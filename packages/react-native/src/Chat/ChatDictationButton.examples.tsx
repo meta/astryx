@@ -15,8 +15,14 @@ export const examples = defineExamples<ChatDictationButtonProps>({
   name: 'ChatDictationButton',
   status: 'partial',
   gaps: [
-    'No speech runtime is bound: React Native core has no speech recognition and the library adds no dependency, so the dictation state (useChatDictation / useSpeechRecognition) is web-only and the button always renders core’s unsupported form (hidden by default, or disabled).',
-    'No listening state, volume bars, interim transcript or start/stop sounds.',
+    {
+      kind: 'missing',
+      text: 'No speech runtime is bound: React Native core has no speech recognition and the library adds no dependency, so the dictation state (useChatDictation / useSpeechRecognition) is web-only and the button always renders core’s unsupported form (hidden by default, or disabled).',
+    },
+    {
+      kind: 'missing',
+      text: 'No listening state, volume bars, interim transcript or start/stop sounds.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['size'],

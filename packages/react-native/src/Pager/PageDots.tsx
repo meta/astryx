@@ -15,12 +15,12 @@ import {PageDotsView} from '../Carousel/internal/pageDots';
 import type {RNBaseProps} from '../contract/base';
 import type {PageDotsCoreProps} from './PageDots.contract';
 
-/** @deprecated PageDots is not part of the SDK (Carousel's hasPageDots draws the dots). Removed in 0.2.0. */
+/** @deprecated PageDots is not part of the SDK (Carousel's hasPageDots draws the dots). Removed in 0.8.0. */
 export type PageDotsProps = PageDotsCoreProps & RNBaseProps;
 
 /**
  * @deprecated Not part of the SDK: a Carousel shows its page dots with `hasPageDots`; an app that places dots of its own
- * keeps a copy of this component. Removed in 0.2.0.
+ * keeps a copy of this component. Removed in 0.8.0.
  */
 export function PageDots(props: PageDotsProps): React.JSX.Element {
   const {...base} = props;

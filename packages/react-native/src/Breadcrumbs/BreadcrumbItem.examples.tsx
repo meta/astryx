@@ -9,7 +9,10 @@ export const examples = defineExamples<BreadcrumbItemProps>({
   name: 'BreadcrumbItem',
   status: 'partial',
   gaps: [
-    'menu and menuSize are not offered in this exploration: a step cannot open a sibling menu.',
+    {
+      kind: 'missing',
+      text: 'menu and menuSize are not offered in this exploration: a step cannot open a sibling menu.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

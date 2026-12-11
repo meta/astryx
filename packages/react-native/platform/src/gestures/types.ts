@@ -105,11 +105,11 @@ export interface NativeDragSnapHandle {
     readonly index: number;
     readonly isAnimated?: boolean;
   }): void;
-  /** @deprecated Pass one options object: `snapTo({index, isAnimated})`. Removed in 0.2.0. */
+  /** @deprecated Pass one options object: `snapTo({index, isAnimated})`. Removed in 0.8.0. */
   snapTo(index: number, isAnimated?: boolean): void;
   /** Puts the view at `position` (dp, no event) resting on `index`: a displaced start for a following snapTo (a hug sheet that grew). */
   placeAt(options: {readonly position: number; readonly index: number}): void;
-  /** @deprecated Pass one options object: `placeAt({position, index})`. Removed in 0.2.0. */
+  /** @deprecated Pass one options object: `placeAt({position, index})`. Removed in 0.8.0. */
   placeAt(position: number, index: number): void;
 }
 
@@ -156,7 +156,7 @@ export interface NativeDragSnapProps extends AccessibilityProps {
   readonly onThresholdCross?: (event: DragSnapThresholdEvent) => void;
   /** The command handle (React 19: `ref` is a prop). */
   readonly ref?: React.Ref<NativeDragSnapHandle>;
-  /** @deprecated Use `ref`. Removed in 0.2.0. */
+  /** @deprecated Use `ref`. Removed in 0.8.0. */
   readonly handleRef?: React.Ref<NativeDragSnapHandle>;
   readonly onLayout?: (event: LayoutChangeEvent) => void;
   /** The surface's style, Animated values allowed (the component drives its own transform). */
@@ -252,11 +252,11 @@ export interface NativeZoomPagerHandle {
     readonly index: number;
     readonly isAnimated?: boolean;
   }): void;
-  /** @deprecated Pass one options object: `setIndex({index, isAnimated})`. Removed in 0.2.0. */
+  /** @deprecated Pass one options object: `setIndex({index, isAnimated})`. Removed in 0.8.0. */
   setIndex(index: number, isAnimated?: boolean): void;
   /** Zooms the current page back to 1× (a jump when `isAnimated` is false; default true). */
   resetZoom(options?: {readonly isAnimated?: boolean}): void;
-  /** @deprecated Pass one options object: `resetZoom({isAnimated})`. Removed in 0.2.0. */
+  /** @deprecated Pass one options object: `resetZoom({isAnimated})`. Removed in 0.8.0. */
   resetZoom(isAnimated: boolean): void;
   /** Double-tap at `point` (viewport dp): zooms in there, or back out when zoomed. */
   toggleZoom(point: ZoomPoint): void;
@@ -265,7 +265,7 @@ export interface NativeZoomPagerHandle {
     readonly zoom: ZoomState;
     readonly isAnimated?: boolean;
   }): void;
-  /** @deprecated Pass one options object: `zoomTo({zoom, isAnimated})`. Removed in 0.2.0. */
+  /** @deprecated Pass one options object: `zoomTo({zoom, isAnimated})`. Removed in 0.8.0. */
   zoomTo(zoom: ZoomState, isAnimated?: boolean): void;
 }
 
@@ -325,7 +325,7 @@ export interface NativeZoomPagerProps extends AccessibilityProps {
   readonly onSwipeUp?: (event: ZoomPagerSwipeUpEvent) => void;
   /** The command handle (React 19: `ref` is a prop). */
   readonly ref?: React.Ref<NativeZoomPagerHandle>;
-  /** @deprecated Use `ref`. Removed in 0.2.0. */
+  /** @deprecated Use `ref`. Removed in 0.8.0. */
   readonly handleRef?: React.Ref<NativeZoomPagerHandle>;
   /** The viewer's style, Animated values allowed. */
   readonly style?: Animated.WithAnimatedValue<StyleProp<ViewStyle>>;
@@ -607,7 +607,7 @@ export interface SwipeRowCommitEvent {
 export interface NativeSwipeRowHandle {
   /** Moves the row to a rest point (spring; a slide for the out points; a jump under Reduce Motion), then `onSettle`. */
   snapTo(options: {readonly index: SwipeRowSnap}): void;
-  /** @deprecated Pass one options object: `snapTo({index})`. Removed in 0.2.0. */
+  /** @deprecated Pass one options object: `snapTo({index})`. Removed in 0.8.0. */
   snapTo(index: SwipeRowSnap): void;
 }
 
@@ -642,7 +642,7 @@ export interface NativeSwipeRowProps extends AccessibilityProps {
   readonly onCommit: (event: SwipeRowCommitEvent) => void;
   /** The command handle (React 19: `ref` is a prop). */
   readonly ref?: React.Ref<NativeSwipeRowHandle>;
-  /** @deprecated Use `ref`. Removed in 0.2.0. */
+  /** @deprecated Use `ref`. Removed in 0.8.0. */
   readonly handleRef?: React.Ref<NativeSwipeRowHandle>;
   readonly onLayout?: (event: LayoutChangeEvent) => void;
   readonly onTouchStart?: (event: GestureResponderEvent) => void;

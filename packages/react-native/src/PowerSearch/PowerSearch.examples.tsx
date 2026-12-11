@@ -36,18 +36,54 @@ export const examples = defineExamples<PowerSearchProps>({
   name: 'PowerSearch',
   status: 'partial',
   gaps: [
-    'Value types are the portable ones only: free text (string) and a single choice (enum); core’s number, date, entity, list and nested values, aliases and inline content search are not offered, so maxOperatorMenuItems (value typeahead suggestions) and timezoneID (date formatting) have nothing to act on.',
-    'resultCount takes words (its string arm); core’s number arm (formatted as "N results") has no portable union.',
-    'handleRef, onFocus and onBlur are web-only (an element reference and DOM events).',
-    "presentation 'adaptive' (core's default) resolves core's compact coarse-pointer rule from what React Native can see: a compact window (narrower than 768 dp or shorter than 500 dp) until a mouse or trackpad pointer is seen over the field.",
-    'HIG R15 (Sheets: one sheet at a time): the touch flow’s steps — Filters, Add filter, the value step — are pages pushed inside one sheet with Back, instead of core’s sheets stacked above one another; Back, Android back, the VoiceOver escape and a swipe on a later step step back, as a dismissal in core reveals the sheet beneath.',
-    'HIG R18 (Sheets: pair Done with Cancel or Back in the top toolbar): Cancel/Back lead and Done, Add filter or Apply trail the top toolbar; core puts Done beside Clear all in the Filters footer and Cancel beside the confirm action in the value step’s footer, so here the Filters footer holds Clear all alone, the value step has no footer, and Add filter is a trailing (+) under the toolbar.',
-    'HIG R21 and R45: the Clear all and discard confirmations are action sheets whose reading order starts at their title; core’s dialog focuses the safe action first.',
-    'The portable config has no field group, icon or one-tap (`empty`) operator: Add filter lists every field under “General” with a chevron.',
-    'A filter whose field or operator the config no longer has lists with its raw keys, but its value step draws no “This filter is no longer available” state.',
-    'tokenOverflowBehavior "unfocusedInline" and "unfocusedLayer" keep the tokens on one line that scrolls sideways while the field is not focused; no overflow count and no layer.',
-    'No arrow-key highlight or Enter-to-pick in the field list (core’s hardware-keyboard model).',
-    'Without a LayerProvider the panel is drawn in place under the field: no flip, no clamp, no outside-tap dismissal.',
+    {
+      kind: 'missing',
+      text: 'Value types are the portable ones only: free text (string) and a single choice (enum); core’s number, date, entity, list and nested values, aliases and inline content search are not offered, so maxOperatorMenuItems (value typeahead suggestions) and timezoneID (date formatting) have nothing to act on.',
+    },
+    {
+      kind: 'missing',
+      text: 'resultCount takes words (its string arm); core’s number arm (formatted as "N results") has no portable union.',
+    },
+    {
+      kind: 'missing',
+      text: 'handleRef, onFocus and onBlur are web-only (an element reference and DOM events).',
+    },
+    {
+      kind: 'platform',
+      text: "presentation 'adaptive' (core's default) resolves core's compact coarse-pointer rule from what React Native can see: a compact window (narrower than 768 dp or shorter than 500 dp) until a mouse or trackpad pointer is seen over the field.",
+    },
+    {
+      kind: 'platform',
+      text: 'HIG R15 (Sheets: one sheet at a time): the touch flow’s steps — Filters, Add filter, the value step — are pages pushed inside one sheet with Back, instead of core’s sheets stacked above one another; Back, Android back, the VoiceOver escape and a swipe on a later step step back, as a dismissal in core reveals the sheet beneath.',
+    },
+    {
+      kind: 'platform',
+      text: 'HIG R18 (Sheets: pair Done with Cancel or Back in the top toolbar): Cancel/Back lead and Done, Add filter or Apply trail the top toolbar; core puts Done beside Clear all in the Filters footer and Cancel beside the confirm action in the value step’s footer, so here the Filters footer holds Clear all alone, the value step has no footer, and Add filter is a trailing (+) under the toolbar.',
+    },
+    {
+      kind: 'platform',
+      text: 'HIG R21 and R45: the Clear all and discard confirmations are action sheets whose reading order starts at their title; core’s dialog focuses the safe action first.',
+    },
+    {
+      kind: 'missing',
+      text: 'The portable config has no field group, icon or one-tap (`empty`) operator: Add filter lists every field under “General” with a chevron.',
+    },
+    {
+      kind: 'missing',
+      text: 'A filter whose field or operator the config no longer has lists with its raw keys, but its value step draws no “This filter is no longer available” state.',
+    },
+    {
+      kind: 'missing',
+      text: 'tokenOverflowBehavior "unfocusedInline" and "unfocusedLayer" keep the tokens on one line that scrolls sideways while the field is not focused; no overflow count and no layer.',
+    },
+    {
+      kind: 'missing',
+      text: 'No arrow-key highlight or Enter-to-pick in the field list (core’s hardware-keyboard model).',
+    },
+    {
+      kind: 'platform',
+      text: 'Without a LayerProvider the panel is drawn in place under the field: no flip, no clamp, no outside-tap dismissal.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['size'],

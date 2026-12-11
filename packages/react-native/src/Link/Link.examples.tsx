@@ -14,8 +14,14 @@ export const examples = defineExamples<LinkProps>({
   name: 'Link',
   status: 'partial',
   gaps: [
-    "icon is leading only: core's anatomy also has a trailing icon (an arrow after the words), not offered yet",
-    'A Link does not flow inside a paragraph: React Native lays out inline runs only within one Text and library Text takes words only, so a link is its own box (display="inline" shrink-wraps it, "block" takes the line).',
+    {
+      kind: 'missing',
+      text: "icon is leading only: core's anatomy also has a trailing icon (an arrow after the words), not offered yet",
+    },
+    {
+      kind: 'missing',
+      text: 'A Link does not flow inside a paragraph: React Native lays out inline runs only within one Text and library Text takes words only, so a link is its own box (display="inline" shrink-wraps it, "block" takes the line).',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['color'],

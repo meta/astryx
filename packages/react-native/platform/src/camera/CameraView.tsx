@@ -145,7 +145,7 @@ export function isCameraViewAvailable(): boolean {
   return AstryxPlatform.isRegistered(CAMERA_VIEW_COMPONENT_NAME);
 }
 
-/** @deprecated Use `isCameraViewAvailable()`. Removed in 0.2.0. */
+/** @deprecated Use `isCameraViewAvailable()`. Removed in 0.8.0. */
 export const isCameraAvailable = isCameraViewAvailable;
 
 const STATES: ReadonlySet<string> = new Set([
@@ -610,7 +610,7 @@ export const CameraView = React.forwardRef<CameraViewHandle, CameraViewProps>(
           );
           return;
         }
-        // `seed` is the deprecated field (until 0.2.0): a native photo carried its URI there.
+        // `seed` is the deprecated field (until 0.8.0): a native photo carried its URI there.
         entry.resolve({
           ok: true,
           photo: {

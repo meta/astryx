@@ -100,7 +100,7 @@ import {pressHandler} from '../internal/pressProps';
 
 export type TabBarProps = TabBarCoreProps & RNBaseProps;
 
-/** @deprecated The earlier `items` entry: renamed `TabBarItemData`; declare tabs as `<TabBarItem>` children. Removed in 0.2.0. */
+/** @deprecated The earlier `items` entry: renamed `TabBarItemData`; declare tabs as `<TabBarItem>` children. Removed in 0.8.0. */
 export type TabBarItem = TabBarItemData;
 
 /** A tab as the bar draws it: an `items` entry, or a `<TabBarItem>` read into one (an icon element, a string badge). */

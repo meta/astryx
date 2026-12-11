@@ -23,7 +23,10 @@ export const examples = defineExamples<FieldLabelProps>({
   name: 'FieldLabel',
   status: 'partial',
   gaps: [
-    'Tapping the label does not focus or activate the control: React Native has no label-for relation (`inputID`/`isGroupLabel` are web-only); a control names the label with accessibilityLabelledBy={labelID}.',
+    {
+      kind: 'missing',
+      text: 'Tapping the label does not focus or activate the control: React Native has no label-for relation (`inputID`/`isGroupLabel` are web-only); a control names the label with accessibilityLabelledBy={labelID}.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

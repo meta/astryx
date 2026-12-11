@@ -1903,14 +1903,14 @@ export function AppHeaderForNavigation({
 AppHeader.ForNavigation = AppHeaderForNavigation;
 
 export {
-  /** @deprecated Renamed `AppHeader` (props unchanged; `Header.ForNavigation` is `AppHeader.ForNavigation`). Removed in 0.2.0. */
+  /** @deprecated Renamed `AppHeader` (props unchanged; `Header.ForNavigation` is `AppHeader.ForNavigation`). Removed in 0.8.0. */
   AppHeader as Header,
-  /** @deprecated Renamed `AppHeaderForNavigation` (`AppHeader.ForNavigation`). Removed in 0.2.0. */
+  /** @deprecated Renamed `AppHeaderForNavigation` (`AppHeader.ForNavigation`). Removed in 0.8.0. */
   AppHeaderForNavigation as HeaderForNavigation,
 };
 export type {
-  /** @deprecated Renamed `AppHeaderProps`. Removed in 0.2.0. */
+  /** @deprecated Renamed `AppHeaderProps`. Removed in 0.8.0. */
   AppHeaderProps as HeaderProps,
-  /** @deprecated Renamed `AppHeaderForNavigationProps`. Removed in 0.2.0. */
+  /** @deprecated Renamed `AppHeaderForNavigationProps`. Removed in 0.8.0. */
   AppHeaderForNavigationProps as HeaderForNavigationProps,
 };

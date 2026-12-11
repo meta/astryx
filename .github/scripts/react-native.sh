@@ -39,6 +39,17 @@ case "$leg" in
     ;;
   android)
     dir="$(make_shell)"
+    # The wrapper jar is a committed binary that the build runs: it must be the one Gradle publishes for the version
+    # the wrapper names. The wrapper then checks the distribution it downloads against distributionSha256Sum.
+    wrapper="$dir/android/gradle/wrapper"
+    version="$(sed -n 's|^distributionUrl=.*/gradle-\(.*\)-bin\.zip$|\1|p' "$wrapper/gradle-wrapper.properties")"
+    [[ -n "$version" ]] || { echo "react-native.sh: no Gradle version in gradle-wrapper.properties" >&2; exit 1; }
+    grep -q '^distributionSha256Sum=[0-9a-f]\{64\}$' "$wrapper/gradle-wrapper.properties" ||
+      { echo "react-native.sh: gradle-wrapper.properties pins no distributionSha256Sum" >&2; exit 1; }
+    expected="$(curl -fsSL --retry 3 "https://services.gradle.org/distributions/gradle-$version-wrapper.jar.sha256")"
+    actual="$(sha256sum "$wrapper/gradle-wrapper.jar" | cut -d' ' -f1)"
+    [[ "$actual" == "$expected" ]] ||
+      { echo "react-native.sh: gradle-wrapper.jar is not Gradle $version's published wrapper ($actual)" >&2; exit 1; }
     (cd "$dir/android" && ./gradlew --no-daemon assembleDebug testDebugUnitTest)
     ;;
   *)

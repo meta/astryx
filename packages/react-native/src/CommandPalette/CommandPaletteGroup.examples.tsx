@@ -13,9 +13,12 @@ import {CommandPaletteItem} from './CommandPaletteItem';
 // Seeded from the manifest: the heading and three CommandPaletteItem children (built from the root barrel).
 export const examples = defineExamples<CommandPaletteGroupProps>({
   name: 'CommandPaletteGroup',
-  status: 'partial',
+  status: 'platform-differences',
   gaps: [
-    'The group is not named by its heading (React Native has no aria-labelledby): the heading is a header element read before the items.',
+    {
+      kind: 'platform',
+      text: 'The group is not named by its heading (React Native has no aria-labelledby): the heading is a header element read before the items.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

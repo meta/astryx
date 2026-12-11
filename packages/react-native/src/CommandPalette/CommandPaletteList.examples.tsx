@@ -16,10 +16,16 @@ import {COMMAND_PALETTE_LIST_CONTRACT} from './CommandPaletteList.contract';
 // sits in the page's ScrollView, so it renders in flow; as its own scroller it is a FlatList.
 export const examples = defineExamples<CommandPaletteListProps>({
   name: 'CommandPaletteList',
-  status: 'partial',
+  status: 'platform-differences',
   gaps: [
-    'React Native has no listbox role: the container is a list named by label and its rows are buttons.',
-    'Inside an owner’s vertical ScrollView the rows render in flow and do not window (a nested same-orientation FlatList cannot); CommandPalette’s modal panels bound the list so it windows there.',
+    {
+      kind: 'platform',
+      text: 'React Native has no listbox role: the container is a list named by label and its rows are buttons.',
+    },
+    {
+      kind: 'platform',
+      text: 'Inside an owner’s vertical ScrollView the rows render in flow and do not window (a nested same-orientation FlatList cannot); CommandPalette’s modal panels bound the list so it windows there.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

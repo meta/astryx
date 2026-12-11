@@ -40,10 +40,22 @@ export const examples = defineExamples<SearchBarProps>({
   catalog: 'library-addition',
   status: 'partial',
   gaps: [
-    'Core has no bar search field; the contract is this library’s own, in core TextInput’s words.',
-    'iOS: drawn on the chrome glass with React Native’s TextInput; it is not UISearchBar (no scope bar, tokens or system suggestions).',
-    'Without the engine’s glass view the collapse is a crossfade of the capsule and the circle, not one reshaping glass.',
-    'Large text sizes: the capsule grows with its words; the glyph and the collapsed circle keep their size (the circle shows the large content viewer).',
+    {
+      kind: 'missing',
+      text: 'Core has no bar search field; the contract is this library’s own, in core TextInput’s words.',
+    },
+    {
+      kind: 'missing',
+      text: 'iOS: drawn on the chrome glass with React Native’s TextInput; it is not UISearchBar (no scope bar, tokens or system suggestions).',
+    },
+    {
+      kind: 'missing',
+      text: 'Without the engine’s glass view the collapse is a crossfade of the capsule and the circle, not one reshaping glass.',
+    },
+    {
+      kind: 'missing',
+      text: 'Large text sizes: the capsule grows with its words; the glyph and the collapsed circle keep their size (the circle shows the large content viewer).',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

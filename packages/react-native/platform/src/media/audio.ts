@@ -18,7 +18,7 @@
  * `state` and delivers each change to its `subscribe` listeners (and to the deprecated three-argument `open`'s
  * `onState`). `open(source, options?)`: every option has a default (`allowsBackground`, `showsNowPlaying`, `rate` 1,
  * `skipIntervalSeconds` 15, `hasVideo` false, `volume` 1, `isMuted` false, `isLooping` false); the first release's option
- * names are read until 0.2.0.
+ * names are read until 0.8.0.
  *
  * Volume, mute and loop (round 3, H4; AstryxAudio version 3): `player.setVolume({volume})`, `setMuted({isMuted})` and
  * `setLooping({isLooping})` answer an `AstryxResult` at once — `ok` when the native side took the call (the new value
@@ -215,7 +215,7 @@ function route(audio: Spec): void {
   }
 }
 
-/** The options as the native side reads them: the public names first, the first release's names until 0.2.0, then the defaults. */
+/** The options as the native side reads them: the public names first, the first release's names until 0.8.0, then the defaults. */
 export function playerOptionsOf(options: MediaPlayerOptions = {}): {
   allowsBackground: boolean;
   showsNowPlaying: boolean;
@@ -249,7 +249,7 @@ export function openPlayerForId(id: string): MediaPlayer | null {
 }
 
 /**
- * Opens `source` on the native module; see the file comment. `onState` is the deprecated third argument (until 0.2.0):
+ * Opens `source` on the native module; see the file comment. `onState` is the deprecated third argument (until 0.8.0):
  * one more subscriber of the player's state.
  */
 /** Whether this binary's module has the `queue` feature. */

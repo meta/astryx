@@ -78,7 +78,7 @@ export type PlatformInfoResult = AstryxResult<{info: PlatformInfo}>;
  * `features[].isSupported` says which holds here). A newer binary may report more; `supports()` answers null for a
  * name this one does not.
  * @deprecated Use `PlatformFeature` (the same names, generated with the named contract features from the native feature
- * tables). Removed in 0.2.0.
+ * tables). Removed in 0.8.0.
  */
 export type PlatformFeatureName = PlatformFeature;
 

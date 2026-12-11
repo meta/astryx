@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * The deprecated `@astryxdesign/react-native/platform` entry (removed in 0.2.0) against the package root, from the
+ * The deprecated `@astryxdesign/react-native/platform` entry (removed in 0.8.0) against the package root, from the
  * public exports snapshot (public-exports.json, `npm run generate`): every name it exports is at the root or on the
  * documented internal list (scripts/platform-entry-internal.json), and the list is exactly the difference, so a new
  * `./platform`-only name has to be promoted (src/platform/public.ts) or listed with its replacement, and a promoted name

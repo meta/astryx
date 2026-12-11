@@ -65,7 +65,7 @@ test('R12: a tag without its removal sentence fails, a `//` deprecation fails, p
     'src/members.ts': [
       '/** @deprecated Use `b` (one build). */',
       'export const a = 1;',
-      '/** @deprecated Use `c`. Removed in 0.2.0. */',
+      '/** @deprecated Use `c`. Removed in 0.8.0. */',
       'export const b = 2;',
       '// @deprecated: use `d`',
       'export const c = 3;',
@@ -82,7 +82,7 @@ test('R12: a tag without its removal sentence fails, a `//` deprecation fails, p
   expect(result.status).toBe(1);
   expect(result.out).toContain('FAIL (2)');
   expect(result.out).toContain(
-    'src/members.ts:1: R12 a `@deprecated` tag ends with the release that removes the member (`Removed in 0.2.0.`)',
+    'src/members.ts:1: R12 a `@deprecated` tag ends with the release that removes the member (`Removed in 0.8.0.`)',
   );
   expect(result.out).toContain(
     'src/members.ts:5: R12 `@deprecated` in a `//` or `/* */` comment is not a doc tag',
@@ -135,16 +135,18 @@ test('R12 exception (ruling P2-10): a removal that waits on a condition passes w
 
 test('R17: the removal release is a breaking release ahead of the version (a later 0.<minor>.0 or 1.0.0 while 0.x; a later <major>.0.0 from 1.0)', () => {
   const zero = writeTree({
-    'package.json': packageJson('0.1.0-rc.1'),
+    'package.json': packageJson('0.7.0-rc.1'),
     'src/index.ts': [
-      '/** @deprecated Removed in 0.1.5. */',
+      '/** @deprecated Removed in 0.8.5. */',
       'export const patch = 1;',
-      '/** @deprecated Removed in 0.3.0. */',
+      '/** @deprecated Removed in 0.9.0. */',
       'export const laterMinor = 2;',
       '/** @deprecated Removed in 1.0.0. */',
       'export const major = 3;',
-      '/** @deprecated Removed in 0.2.0. */',
+      '/** @deprecated Removed in 0.8.0. */',
       'export const nextMinor = 4;',
+      '/** @deprecated Removed in 0.10.0. */',
+      'export const twoDigitMinor = 5;',
       '',
     ].join('\n'),
   });
@@ -152,14 +154,14 @@ test('R17: the removal release is a breaking release ahead of the version (a lat
   expect(zeroResult.status).toBe(1);
   expect(zeroResult.out).toContain('FAIL (1)');
   expect(zeroResult.out).toContain(
-    'src/index.ts:1: R17 `Removed in 0.1.5.` is not a breaking release ahead of 0.1.0',
+    'src/index.ts:1: R17 `Removed in 0.8.5.` is not a breaking release ahead of 0.7.0',
   );
   fs.rmSync(zero, {recursive: true, force: true});
 
   const one = writeTree({
-    'package.json': packageJson('1.2.0'),
+    'package.json': packageJson('1.8.0'),
     'src/index.ts': [
-      '/** @deprecated Removed in 1.3.0. */',
+      '/** @deprecated Removed in 1.9.0. */',
       'export const minor = 1;',
       '/** @deprecated Removed in 2.0.0. */',
       'export const major = 2;',
@@ -170,7 +172,7 @@ test('R17: the removal release is a breaking release ahead of the version (a lat
   expect(oneResult.status).toBe(1);
   expect(oneResult.out).toContain('FAIL (1)');
   expect(oneResult.out).toContain(
-    'src/index.ts:1: R17 `Removed in 1.3.0.` is not a breaking release ahead of 1.2.0',
+    'src/index.ts:1: R17 `Removed in 1.9.0.` is not a breaking release ahead of 1.8.0',
   );
   fs.rmSync(one, {recursive: true, force: true});
 });
@@ -184,13 +186,13 @@ test('R18: once the version reaches a removal release every tagged member fails 
     ].join('\n'),
     'src/storage.ts': [
       'export const storage = {',
-      '  /** @deprecated Pass one options object: `keys({prefix})`. Removed in 0.2.0. */',
+      '  /** @deprecated Pass one options object: `keys({prefix})`. Removed in 0.8.0. */',
       '  keys(prefix: string): string[] {',
       '    return [prefix];',
       '  },',
       '};',
       'export const keys = storage.keys;',
-      '/** @deprecated Use `New`. Removed in 0.3.0. */',
+      '/** @deprecated Use `New`. Removed in 0.9.0. */',
       'export type Old = string;',
       '',
     ].join('\n'),
@@ -198,7 +200,7 @@ test('R18: once the version reaches a removal release every tagged member fails 
       '/**',
       ' * The old binding.',
       ' * @packageDocumentation',
-      ' * @deprecated Migrate to `./new`. Removed in 0.2.0.',
+      ' * @deprecated Migrate to `./new`. Removed in 0.8.0.',
       ' */',
       "export {legacy} from './binding';",
       '',
@@ -209,7 +211,7 @@ test('R18: once the version reaches a removal release every tagged member fails 
     '.': './src/index.ts',
     './legacy': './src/legacy/index.ts',
   };
-  for (const version of ['0.2.0', '0.2.0-rc.1', '0.2.1']) {
+  for (const version of ['0.8.0', '0.8.0-rc.1', '0.8.1']) {
     const root = writeTree({
       ...files,
       'package.json': packageJson(version, exportsMap),
@@ -218,12 +220,12 @@ test('R18: once the version reaches a removal release every tagged member fails 
     expect(result.status).toBe(1);
     expect(result.out).toContain('FAIL (2)');
     expect(result.out).toContain(
-      `src/storage.ts:2: R18 \`Removed in 0.2.0.\` has come (package.json is ${version}): delete \`keys\``,
+      `src/storage.ts:2: R18 \`Removed in 0.8.0.\` has come (package.json is ${version}): delete \`keys\``,
     );
     expect(result.out).toContain(
-      `src/legacy/index.ts:1: R18 \`Removed in 0.2.0.\` has come (package.json is ${version}): delete this entry`,
+      `src/legacy/index.ts:1: R18 \`Removed in 0.8.0.\` has come (package.json is ${version}): delete this entry`,
     );
-    // 0.3.0 is still ahead.
+    // 0.9.0 is still ahead.
     expect(result.out).not.toContain('src/storage.ts:8:');
     fs.rmSync(root, {recursive: true, force: true});
   }
@@ -231,19 +233,19 @@ test('R18: once the version reaches a removal release every tagged member fails 
   // Before the release every tag is fine; after the deletion the tree passes — unless the exports key outlived the entry.
   const before = writeTree({
     ...files,
-    'package.json': packageJson('0.1.3', exportsMap),
+    'package.json': packageJson('0.7.3', exportsMap),
   });
   expect(run(['--root', before]).out).toContain('check:deprecations: PASS');
   fs.rmSync(before, {recursive: true, force: true});
 
   const cleaned = writeTree({
-    'package.json': packageJson('0.2.0', exportsMap),
+    'package.json': packageJson('0.8.0', exportsMap),
     'src/index.ts': "export type {Old} from './storage';\n",
     'src/storage.ts': [
       'export const storage = {keys(options: {prefix?: string}): string[] {',
       '  return [options.prefix ?? ""];',
       '}};',
-      '/** @deprecated Use `New`. Removed in 0.3.0. */',
+      '/** @deprecated Use `New`. Removed in 0.9.0. */',
       'export type Old = string;',
       '',
     ].join('\n'),
@@ -254,7 +256,7 @@ test('R18: once the version reaches a removal release every tagged member fails 
   expect(dangling.out).toContain(
     'package.json: R18 exports["./legacy"] points at ./src/legacy/index.ts, which does not exist',
   );
-  fs.writeFileSync(path.join(cleaned, 'package.json'), packageJson('0.2.0'));
+  fs.writeFileSync(path.join(cleaned, 'package.json'), packageJson('0.8.0'));
   expect(run(['--root', cleaned]).out).toContain('check:deprecations: PASS');
   fs.rmSync(cleaned, {recursive: true, force: true});
 });
@@ -268,7 +270,7 @@ test('--inventory lists the deprecated public exports per entry (alias and targe
     }),
     'src/index.ts': [
       'export {',
-      '  /** @deprecated Import it from `./host`. Removed in 0.2.0. */',
+      '  /** @deprecated Import it from `./host`. Removed in 0.8.0. */',
       '  plumbing,',
       '  current,',
       "} from './members';",
@@ -279,9 +281,9 @@ test('--inventory lists the deprecated public exports per entry (alias and targe
     'src/members.ts': [
       'export const plumbing = 1;',
       'export const current = 2;',
-      '/** @deprecated Use `newName`. Removed in 0.2.0. */',
+      '/** @deprecated Use `newName`. Removed in 0.8.0. */',
       'export const oldName = 3;',
-      '/** @deprecated Use `Shape`. Removed in 0.2.0. */',
+      '/** @deprecated Use `Shape`. Removed in 0.8.0. */',
       'export type OldShape = {a: number};',
       '',
     ].join('\n'),
@@ -289,7 +291,7 @@ test('--inventory lists the deprecated public exports per entry (alias and targe
     'src/legacy/index.ts': [
       '/**',
       ' * @packageDocumentation',
-      ' * @deprecated Migrate to `./new`. Removed in 0.2.0.',
+      ' * @deprecated Migrate to `./new`. Removed in 0.8.0.',
       ' */',
       "export {legacy} from './binding';",
       '',
@@ -313,16 +315,16 @@ test('--inventory lists the deprecated public exports per entry (alias and targe
   expect(
     parsed.rows.map(row => [row.entry, row.name, row.kind, row.removal]),
   ).toEqual([
-    ['.', 'plumbing', 'value', '0.2.0'],
-    ['.', 'oldName', 'value', '0.2.0'],
-    ['.', 'OldShape', 'type', '0.2.0'],
-    ['./legacy', '*', 'entry', '0.2.0'],
+    ['.', 'plumbing', 'value', '0.8.0'],
+    ['.', 'oldName', 'value', '0.8.0'],
+    ['.', 'OldShape', 'type', '0.8.0'],
+    ['./legacy', '*', 'entry', '0.8.0'],
   ]);
   expect(parsed.rows[0]?.origin).toBe('src/index.ts:3');
   expect(parsed.rows[1]?.origin).toBe('src/index.ts:6');
   const table = run(['--root', root, '--inventory']).out;
   expect(table).toContain(
-    '| `./legacy` | *(the whole entry)* | entry | 0.2.0 |',
+    '| `./legacy` | *(the whole entry)* | entry | 0.8.0 |',
   );
   expect(table).toContain('4 deprecated public exports over 2 entries');
   fs.rmSync(root, {recursive: true, force: true});
@@ -338,19 +340,19 @@ test('comments come from the scanner: a comment-shaped string, template or regul
       "export const STRING = '/** @deprecated string */';",
       'export const REGEX = /\\/\\*\\* @deprecated \\*\\//;',
       'export const options = {',
-      '  /** @deprecated Use `next`. Removed in 0.2.0. */ previous: 1,',
+      '  /** @deprecated Use `next`. Removed in 0.8.0. */ previous: 1,',
       '};',
       'export type Reason =',
-      '  /** @deprecated Never answered. Removed in 0.2.0. */',
+      '  /** @deprecated Never answered. Removed in 0.8.0. */',
       "  | 'unsupported-option'",
       "  | 'http';",
-      '/** Real. @deprecated Use `b`. Removed in 0.2.0. */',
+      '/** Real. @deprecated Use `b`. Removed in 0.8.0. */',
       'export const a = 1;',
       '',
     ].join('\n'),
     'src/aliases.ts': [
       'export {',
-      '  /** @deprecated Import it from `./host`. Removed in 0.2.0. */',
+      '  /** @deprecated Import it from `./host`. Removed in 0.8.0. */',
       '  Thing,',
       "} from './thing';",
       '',
@@ -361,20 +363,20 @@ test('comments come from the scanner: a comment-shaped string, template or regul
   expect(clean.out).toContain('check:deprecations: PASS');
   fs.rmSync(before, {recursive: true, force: true});
 
-  const reached = writeTree({...files, 'package.json': packageJson('0.2.0')});
+  const reached = writeTree({...files, 'package.json': packageJson('0.8.0')});
   const result = run(['--root', reached]);
   expect(result.out).toContain('FAIL (4)');
   expect(result.out).toContain(
-    'src/members.ts:5: R18 `Removed in 0.2.0.` has come (package.json is 0.2.0): delete `previous`',
+    'src/members.ts:5: R18 `Removed in 0.8.0.` has come (package.json is 0.8.0): delete `previous`',
   );
   expect(result.out).toContain(
-    "src/members.ts:8: R18 `Removed in 0.2.0.` has come (package.json is 0.2.0): delete `'unsupported-option'`",
+    "src/members.ts:8: R18 `Removed in 0.8.0.` has come (package.json is 0.8.0): delete `'unsupported-option'`",
   );
   expect(result.out).toContain(
-    'src/members.ts:11: R18 `Removed in 0.2.0.` has come (package.json is 0.2.0): delete `a`',
+    'src/members.ts:11: R18 `Removed in 0.8.0.` has come (package.json is 0.8.0): delete `a`',
   );
   expect(result.out).toContain(
-    'src/aliases.ts:2: R18 `Removed in 0.2.0.` has come (package.json is 0.2.0): delete `Thing`',
+    'src/aliases.ts:2: R18 `Removed in 0.8.0.` has come (package.json is 0.8.0): delete `Thing`',
   );
   fs.rmSync(reached, {recursive: true, force: true});
 });
@@ -383,18 +385,18 @@ test("the shipped native and build files keep the rules too: the package's own n
   const files = {
     'src/index.ts': 'export {};\n',
     'platform/android/build.gradle': [
-      "if (legacy != null) logger.warn('[astryx] oldProperty is deprecated: set newProperty. Removed in 0.2.0.')",
+      "if (legacy != null) logger.warn('[astryx] oldProperty is deprecated: set newProperty. Removed in 0.8.0.')",
       "if (older != null) logger.warn('[astryx] olderProperty is deprecated: set newProperty')",
       '',
     ].join('\n'),
     'platform/scripts/podfile/helper.rb':
-      "Pod::UI.warn '[astryx] old_helper is deprecated: call new_helper. Removed in 0.2.0.'\n",
+      "Pod::UI.warn '[astryx] old_helper is deprecated: call new_helper. Removed in 0.8.0.'\n",
     'platform/android/src/main/java/x/A.kt': [
       'class A : ReactPackage {',
       '  @Deprecated("Legacy packages provide their modules here")',
       '  override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> = emptyList()',
       '',
-      '  @Deprecated("Use newThing(). Removed in 0.2.0.")',
+      '  @Deprecated("Use newThing(). Removed in 0.8.0.")',
       '  fun oldThing() = newThing()',
       '',
       '  @Deprecated("Use newer()")',
@@ -406,14 +408,14 @@ test("the shipped native and build files keep the rules too: the package's own n
       '@Deprecated("no sentence, but a test")\nfun t() = Unit\n',
     'platform/ios/thing/AstryxThing.h': [
       "// EncryptedSharedPreferences is deprecated upstream; not the package's notice.",
-      '- (void)oldMethod __attribute__((deprecated("Use newMethod. Removed in 0.2.0.")));',
+      '- (void)oldMethod __attribute__((deprecated("Use newMethod. Removed in 0.8.0.")));',
       '- (void)olderMethod DEPRECATED_MSG_ATTRIBUTE("Use newMethod");',
       '',
     ].join('\n'),
     'platform/ios/thing/AstryxThing.swift': [
       '@available(iOS, deprecated: 17.0)',
       'override func traitCollectionDidChange(_ previous: UITraitCollection?) {}',
-      '@available(*, deprecated, message: "Use newThing(). Removed in 0.2.0.")',
+      '@available(*, deprecated, message: "Use newThing(). Removed in 0.8.0.")',
       'func oldThing() {}',
       '',
     ].join('\n'),
@@ -426,7 +428,7 @@ test("the shipped native and build files keep the rules too: the package's own n
     'platform/android/build.gradle:2: R12 a deprecation notice names the release that removes the member',
   );
   expect(result.out).toContain(
-    'platform/android/src/main/java/x/A.kt:8: R12 a deprecation notice names the release that removes the member (`Removed in 0.2.0.`): @Deprecated("Use newer()")',
+    'platform/android/src/main/java/x/A.kt:8: R12 a deprecation notice names the release that removes the member (`Removed in 0.8.0.`): @Deprecated("Use newer()")',
   );
   expect(result.out).toContain(
     'platform/ios/thing/AstryxThing.h:3: R12 a deprecation notice names the release that removes the member',
@@ -436,7 +438,7 @@ test("the shipped native and build files keep the rules too: the package's own n
   expect(result.out).not.toContain('AstryxThing.swift:1:'); // a platform-version availability, not the package's notice
   fs.rmSync(before, {recursive: true, force: true});
 
-  const reached = writeTree({...files, 'package.json': packageJson('0.2.0')});
+  const reached = writeTree({...files, 'package.json': packageJson('0.8.0')});
   const teeth = run(['--root', reached]);
   expect(teeth.out).toContain('FAIL (8)');
   for (const where of [
@@ -447,7 +449,7 @@ test("the shipped native and build files keep the rules too: the package's own n
     'platform/ios/thing/AstryxThing.swift:3',
   ]) {
     expect(teeth.out).toContain(
-      `${where}: R18 \`removed in 0.2.0\` has come (package.json is 0.2.0): delete what this line keeps`,
+      `${where}: R18 \`removed in 0.8.0\` has come (package.json is 0.8.0): delete what this line keeps`,
     );
   }
   fs.rmSync(reached, {recursive: true, force: true});
@@ -455,15 +457,15 @@ test("the shipped native and build files keep the rules too: the package's own n
 
 test('without TypeScript the walk falls back to comment patterns, says so, and still holds R12, R17 and R18', () => {
   const root = writeTree({
-    'package.json': packageJson('0.2.0'),
+    'package.json': packageJson('0.8.0'),
     'src/index.ts': [
       '/** @deprecated Use `b` (one build). */',
       'export const a = 1;',
       '// @deprecated line',
       'export const b = 2;',
-      '/** @deprecated Use `c`. Removed in 0.2.0. */',
+      '/** @deprecated Use `c`. Removed in 0.8.0. */',
       'export const c = 3;',
-      '/** @deprecated Use `d`. Removed in 0.2.1. */',
+      '/** @deprecated Use `d`. Removed in 0.8.1. */',
       'export const d = 4;',
       '',
     ].join('\n'),
@@ -481,10 +483,10 @@ test('without TypeScript the walk falls back to comment patterns, says so, and s
     'src/index.ts:3: R12 `@deprecated` in a `//` or `/* */` comment is not a doc tag',
   );
   expect(result.out).toContain(
-    'src/index.ts:5: R18 `Removed in 0.2.0.` has come (package.json is 0.2.0): delete `c`',
+    'src/index.ts:5: R18 `Removed in 0.8.0.` has come (package.json is 0.8.0): delete `c`',
   );
   expect(result.out).toContain(
-    'src/index.ts:7: R17 `Removed in 0.2.1.` is not a breaking release ahead of 0.2.0',
+    'src/index.ts:7: R17 `Removed in 0.8.1.` is not a breaking release ahead of 0.8.0',
   );
   expect(run([], {ASTRYX_CHECK_DEPRECATIONS_NO_TYPESCRIPT: '1'}).out).toContain(
     'check:deprecations: PASS',

@@ -52,7 +52,7 @@
           }
         },
         "claimsOpenURL": {
-          "description": "Deprecated, read for one minor: no Info.plist key turns the sign-in's URL claim on (the app's delegates make the call). With a framework's adapter package, false leaves its open-URL claim edits out of the app's delegates. Removed in 0.2.0.",
+          "description": "Deprecated, read for one minor: no Info.plist key turns the sign-in's URL claim on (the app's delegates make the call). With a framework's adapter package, false leaves its open-URL claim edits out of the app's delegates. Removed in 0.8.0.",
           "type": "boolean"
         },
         "projectCallbackHosts": {

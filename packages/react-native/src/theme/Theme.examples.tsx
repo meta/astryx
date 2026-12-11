@@ -201,8 +201,14 @@ export const examples = defineExamples<ThemeProps>({
   name: 'Theme',
   status: 'partial',
   gaps: [
-    'theme takes a build-time generated ThemeDefinition (npm run theme); runtime defineTheme() objects are not accepted',
-    "A theme's component overrides (defineTheme components) are converted at build time and applied over each component's own look; hover-only rules and computed values React Native cannot draw are not applied, and each generated theme lists them",
+    {
+      kind: 'missing',
+      text: 'theme takes a build-time generated ThemeDefinition (npm run theme); runtime defineTheme() objects are not accepted',
+    },
+    {
+      kind: 'platform',
+      text: "A theme's component overrides (defineTheme components) are converted at build time and applied over each component's own look; hover-only rules and computed values React Native cannot draw are not applied, and each generated theme lists them",
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

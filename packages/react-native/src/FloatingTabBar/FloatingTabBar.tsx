@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * FloatingTabBar — deprecated (removed in 0.2.0): TabBar's pill layout under its first name (TabBar generalises it; every prop here is
+ * FloatingTabBar — deprecated (removed in 0.8.0): TabBar's pill layout under its first name (TabBar generalises it; every prop here is
  * TabBar's and behaves the same). An app-drawn tab bar: a centred pill of tabs with an optional accessory circle (a Create "+")
  * beside it, one group at the foot of the screen.
  * @input items (key, label, icon, badge "dot" or a count, badgeLabel, isDisabled), selectedKey, onSelect, label,
@@ -34,7 +34,7 @@ export type FloatingTabBarProps = FloatingTabBarCoreProps & RNBaseProps;
 
 /**
  * @deprecated TabBar draws the same floating pill (the same props: `items` there is deprecated too, in favour of
- * `<TabBarItem>` children with `value` / `onChange`). Removed in 0.2.0.
+ * `<TabBarItem>` children with `value` / `onChange`). Removed in 0.8.0.
  */
 export function FloatingTabBar({
   ...base

@@ -59,10 +59,22 @@ export const examples = defineExamples<MetadataListProps>({
   name: 'MetadataList',
   status: 'partial',
   gaps: [
-    "columns as a number (an exact column count) is not offered: the mixed union keeps its 'single' | 'multi' arm (a mixed number-or-name union has no portable form)",
-    'label.width takes dp only; CSS length strings are not offered',
-    'the title is not linked to the entries as their name (React Native has no aria-labelledby); it is read first',
-    'at the largest text sizes labels sit above their values whatever label.position asks (core keeps the start column)',
+    {
+      kind: 'missing',
+      text: "columns as a number (an exact column count) is not offered: the mixed union keeps its 'single' | 'multi' arm (a mixed number-or-name union has no portable form)",
+    },
+    {
+      kind: 'missing',
+      text: 'label.width takes dp only; CSS length strings are not offered',
+    },
+    {
+      kind: 'platform',
+      text: 'the title is not linked to the entries as their name (React Native has no aria-labelledby); it is read first',
+    },
+    {
+      kind: 'platform',
+      text: 'at the largest text sizes labels sit above their values whatever label.position asks (core keeps the start column)',
+    },
   ],
   platforms: ['ios', 'android'],
   covers: ['MetadataListItem'],

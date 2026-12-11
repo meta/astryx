@@ -36,10 +36,16 @@ const RELATIVE = [
 
 export const examples = defineExamples<TimestampProps>({
   name: 'Timestamp',
-  status: 'partial',
+  status: 'platform-differences',
   gaps: [
-    'Card copy buttons only with a clipboard engine: React Native core has no clipboard API and the library adds no dependency, so copyable rows show a copy button only under an AstryxCapabilitiesProvider whose clipboard engine is available; otherwise a row with isCopyable is read-only. On touch a still tap on the time opens the card (core opens it on hover and focus); not device-checked.',
-    'Relative formats need Intl.RelativeTimeFormat; on an engine without it (not measured on the app’s Hermes build) relative and auto show date_time instead.',
+    {
+      kind: 'platform',
+      text: 'Card copy buttons only with a clipboard engine: React Native core has no clipboard API and the library adds no dependency, so copyable rows show a copy button only under an AstryxCapabilitiesProvider whose clipboard engine is available; otherwise a row with isCopyable is read-only. On touch a still tap on the time opens the card (core opens it on hover and focus); not device-checked.',
+    },
+    {
+      kind: 'platform',
+      text: 'Relative formats need Intl.RelativeTimeFormat; on an engine without it (not measured on the app’s Hermes build) relative and auto show date_time instead.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['format'],

@@ -120,10 +120,22 @@ export const examples = defineExamples<CarouselProps>({
   name: 'Carousel',
   status: 'partial',
   gaps: [
-    'hasEdgeFade draws nothing: React Native has no mask, and a gradient would need the colour behind the row; the next item peeking at the trailing edge (itemWidth) is what shows the row continues',
-    'the region name is the strings catalog’s carousel word, not a caller’s (core’s aria-label is web-only); it is read as leading words, not a landmark',
-    'the imperative handle (scrollNext, scrollPrev, scrollTo, canScrollNext, canScrollPrev) is web-only (the library forwards refs only on text fields)',
-    'page actions (increment/decrement) sit on the scroll view, which is not an accessibility element itself, so they may not be offered; with hasPageDots the dots are the adjustable element ("Page 2 of 5"), and the Previous/Next buttons also show while a screen reader runs',
+    {
+      kind: 'missing',
+      text: 'hasEdgeFade draws nothing: React Native has no mask, and a gradient would need the colour behind the row; the next item peeking at the trailing edge (itemWidth) is what shows the row continues',
+    },
+    {
+      kind: 'missing',
+      text: 'the region name is the strings catalog’s carousel word, not a caller’s (core’s aria-label is web-only); it is read as leading words, not a landmark',
+    },
+    {
+      kind: 'missing',
+      text: 'the imperative handle (scrollNext, scrollPrev, scrollTo, canScrollNext, canScrollPrev) is web-only (the library forwards refs only on text fields)',
+    },
+    {
+      kind: 'missing',
+      text: 'page actions (increment/decrement) sit on the scroll view, which is not an accessibility element itself, so they may not be offered; with hasPageDots the dots are the adjustable element ("Page 2 of 5"), and the Previous/Next buttons also show while a screen reader runs',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

@@ -14,8 +14,14 @@ export const examples = defineExamples<CommandPaletteInputProps>({
   name: 'CommandPaletteInput',
   status: 'partial',
   gaps: [
-    'No arrow-key or Escape handling: React Native 0.88 core reports neither from a TextInput; inside a palette Enter (submit) selects the highlighted result.',
-    'The combobox has no relation to its results (React Native has no aria-controls or aria-activedescendant).',
+    {
+      kind: 'missing',
+      text: 'No arrow-key or Escape handling: React Native 0.88 core reports neither from a TextInput; inside a palette Enter (submit) selects the highlighted result.',
+    },
+    {
+      kind: 'platform',
+      text: 'The combobox has no relation to its results (React Native has no aria-controls or aria-activedescendant).',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

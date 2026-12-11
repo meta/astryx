@@ -232,16 +232,44 @@ export const examples = defineExamples<TableProps>({
   name: 'Table',
   status: 'partial',
   gaps: [
-    'plugins are web-only (their type is not portable): sorting, selection, filtering and row press are library props in core’s shapes instead (sort/onSortChange with TableSortState, selection with the useTableSelection config, columns[].filter + useTableFilters, onRowClick); the first sort entry sorts (no multi-sort); pagination, column settings and tree data are not offered',
-    'rows are not virtualized; the header sticks only when the table owns its vertical scroll (maxHeight + hasStickyHeader), not while the page scrolls',
-    'columns cannot be resized by a drag (a wide-screen affordance AstryxKit gets from the Mac system Table); widths are the columns’ pixel()/proportional() values',
-    'idKey takes a property name only; the function arm is not offered (it has no portable form)',
-    'an empty data array draws the catalog’s "No rows" line unless the caller passes `emptyState` (the table does not compose EmptyState itself)',
-    'truncated default cells show no tooltip with the full words',
-    'children-mode columns are sized from the header cells’ `width` (equal shares without one): no content-based column sizing',
-    'rowIndexStart and rowCount are web-only: React Native has no row-position accessibility properties',
-    'React Native 0.88 has no table, row, cell or column-header semantics on either platform: header-row cells are heading elements, and a body or footer row whose cells are all words (or a Badge/StatusDot label) is one element read with each cell’s column name (“Name: Alice Chen, Role: Engineer”). A row with a control in a cell keeps its cells separate (one element would swallow the control), each word cell named with its column. Other non-word content adds nothing to the row’s name, and no row or column position (“row 2 of 5”) is read.',
+    {
+      kind: 'missing',
+      text: 'plugins are web-only (their type is not portable): sorting, selection, filtering and row press are library props in core’s shapes instead (sort/onSortChange with TableSortState, selection with the useTableSelection config, columns[].filter + useTableFilters, onRowClick); the first sort entry sorts (no multi-sort); pagination, column settings and tree data are not offered',
+    },
+    {
+      kind: 'missing',
+      text: 'rows are not virtualized; the header sticks only when the table owns its vertical scroll (maxHeight + hasStickyHeader), not while the page scrolls',
+    },
+    {
+      kind: 'missing',
+      text: 'columns cannot be resized by a drag (a wide-screen affordance AstryxKit gets from the Mac system Table); widths are the columns’ pixel()/proportional() values',
+    },
+    {
+      kind: 'missing',
+      text: 'idKey takes a property name only; the function arm is not offered (it has no portable form)',
+    },
+    {
+      kind: 'missing',
+      text: 'an empty data array draws the catalog’s "No rows" line unless the caller passes `emptyState` (the table does not compose EmptyState itself)',
+    },
+    {
+      kind: 'missing',
+      text: 'truncated default cells show no tooltip with the full words',
+    },
+    {
+      kind: 'missing',
+      text: 'children-mode columns are sized from the header cells’ `width` (equal shares without one): no content-based column sizing',
+    },
+    {
+      kind: 'platform',
+      text: 'rowIndexStart and rowCount are web-only: React Native has no row-position accessibility properties',
+    },
+    {
+      kind: 'platform',
+      text: 'React Native 0.88 has no table, row, cell or column-header semantics on either platform: header-row cells are heading elements, and a body or footer row whose cells are all words (or a Badge/StatusDot label) is one element read with each cell’s column name (“Name: Alice Chen, Role: Engineer”). A row with a control in a cell keeps its cells separate (one element would swallow the control), each word cell named with its column. Other non-word content adds nothing to the row’s name, and no row or column position (“row 2 of 5”) is read.',
+    },
   ],
+  nativeAdditions: ['stacked rows'],
   platforms: ['ios', 'android'],
   covers: [
     'TableHeader',

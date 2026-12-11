@@ -258,7 +258,7 @@ export type {
   PlatformMemoryMeasure,
   PlatformMemoryResult,
 } from './platformInfo/platformInfo';
-/** @deprecated Use `PlatformFeature`. Removed in 0.2.0. */
+/** @deprecated Use `PlatformFeature`. Removed in 0.8.0. */
 export type {PlatformFeatureName} from './platformInfo/platformInfo';
 export type {
   AudioPlayerOptions,
@@ -824,7 +824,7 @@ export type {
   UseSystemIdentityResult,
 } from './identity/identity';
 
-// ---- Deprecated (the names before the consolidated API review; every alias is removed in 0.2.0) ---------------------------
+// ---- Deprecated (the names before the consolidated API review; every alias is removed in 0.8.0) ---------------------------
 export {useRootTagDeprecated as useRootTag} from './rootTag';
 export {
   AstryxNativeProvider,

@@ -15,10 +15,20 @@ export const examples = defineExamples<TextProps>({
   name: 'Text',
   status: 'partial',
   gaps: [
-    'hasShrinkToFit shrinks on iOS and Android only; react-native-web cuts the line with an ellipsis instead (it has no shrink-to-fit), and it never shrinks below the 1× type size for large-text readers',
-    'maxLines truncation shows no tooltip with the full words (core shows one on hover; touch has no hover); the full words stay the accessible text',
-    "justify='end' moves the text block to the end edge, but the lines of a wrapped multi-line block keep natural alignment: React Native textAlign has no logical end value",
+    {
+      kind: 'platform',
+      text: 'hasShrinkToFit shrinks on iOS and Android only; react-native-web cuts the line with an ellipsis instead (it has no shrink-to-fit), and it never shrinks below the 1× type size for large-text readers',
+    },
+    {
+      kind: 'platform',
+      text: 'maxLines truncation shows no tooltip with the full words (core shows one on hover; touch has no hover); the full words stay the accessible text',
+    },
+    {
+      kind: 'missing',
+      text: "justify='end' moves the text block to the end edge, but the lines of a wrapped multi-line block keep natural alignment: React Native textAlign has no logical end value",
+    },
   ],
+  nativeAdditions: ['shrink to fit'],
   platforms: ['ios', 'android'],
   grid: ['type', 'color'],
   examples: [

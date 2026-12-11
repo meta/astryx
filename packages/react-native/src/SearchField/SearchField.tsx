@@ -41,8 +41,8 @@ export type {SearchFieldProps} from './internal/SearchBox';
  * @deprecated Use `<TextInput type="search" …>`, web's own search input: on a phone it draws this filled capsule with the
  * magnifier and the clear button, its label hidden, and while it has focus the same way out (Cancel on iOS, Back on
  * Android), which clears the query through `onChange('')` and ends the edit (`onBlur`). Put an element such as an Avatar
- * beside the field yourself and hide it from `onFocus` to `onBlur`. Until 0.2.0 SearchField keeps working unchanged,
- * including `trailing` and `fill`. Removed in 0.2.0.
+ * beside the field yourself and hide it from `onFocus` to `onBlur`. Until 0.8.0 SearchField keeps working unchanged,
+ * including `trailing` and `fill`. Removed in 0.8.0.
  */
 export const SearchField = React.forwardRef<InputHandle, SearchFieldProps>(
   function SearchField(props, ref) {

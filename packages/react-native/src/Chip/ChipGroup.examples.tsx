@@ -20,10 +20,22 @@ export const examples = defineExamples<ChipGroupProps>({
   catalog: 'library-addition',
   status: 'partial',
   gaps: [
-    'Ported from core ToggleButtonGroup; `layout`, and making value/onChange optional, are added here; core’s `orientation` is not offered.',
-    'The scrolling row has no edge fade and no scroll-to-selected on mount.',
-    'Under RTL the scrolling row converts React Native’s offset, which counts from the content’s left edge on iOS and Android, to the start edge (from React Native’s sources, unverified on a device).',
-    'No group role is exposed (React Native has no portable chip-group or radio-group role); the label is read as a leading region name.',
+    {
+      kind: 'missing',
+      text: 'Ported from core ToggleButtonGroup; `layout`, and making value/onChange optional, are added here; core’s `orientation` is not offered.',
+    },
+    {
+      kind: 'missing',
+      text: 'The scrolling row has no edge fade and no scroll-to-selected on mount.',
+    },
+    {
+      kind: 'missing',
+      text: 'Under RTL the scrolling row converts React Native’s offset, which counts from the content’s left edge on iOS and Android, to the start edge (from React Native’s sources, unverified on a device).',
+    },
+    {
+      kind: 'missing',
+      text: 'No group role is exposed (React Native has no portable chip-group or radio-group role); the label is read as a leading region name.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['type', 'layout'],

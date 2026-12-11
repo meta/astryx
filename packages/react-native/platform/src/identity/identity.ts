@@ -66,7 +66,7 @@ export type CreateKeyResult =
         isHardwareBacked: boolean;
         /** True on the iOS Simulator or an Android emulator only (see `CreateKeyResult`). */
         isSimulator?: boolean;
-        /** @deprecated Use `isHardwareBacked`. Removed in 0.2.0. */
+        /** @deprecated Use `isHardwareBacked`. Removed in 0.8.0. */
         hardware: boolean;
       },
       IdentityReason
@@ -86,7 +86,7 @@ export type IdentityListResult = AstryxResult<
   {identities: ClientIdentityInfo[]; namespace: string},
   IdentityReason
 >;
-/** @deprecated Use `AstryxFailure<IdentityReason>`. Removed in 0.2.0. */
+/** @deprecated Use `AstryxFailure<IdentityReason>`. Removed in 0.8.0. */
 export type IdentityFailure = AstryxFailure<IdentityReason>;
 
 export interface ClientIdentityInfo {
@@ -104,13 +104,13 @@ export interface ClientIdentityInfo {
   hosts: string[];
   /** Version 3 (Android): a system KeyChain certificate (useSystemIdentity), not a key of this app's. */
   isSystemIdentity: boolean;
-  /** @deprecated Use `isSystemIdentity`. Removed in 0.2.0. */
+  /** @deprecated Use `isSystemIdentity`. Removed in 0.8.0. */
   system: boolean;
-  /** @deprecated Use `isHardwareBacked`. Removed in 0.2.0. */
+  /** @deprecated Use `isHardwareBacked`. Removed in 0.8.0. */
   hardware: boolean;
-  /** @deprecated Use `validFromAt`. Removed in 0.2.0. */
+  /** @deprecated Use `validFromAt`. Removed in 0.8.0. */
   notBefore: number | null;
-  /** @deprecated Use `validUntilAt`. Removed in 0.2.0. */
+  /** @deprecated Use `validUntilAt`. Removed in 0.8.0. */
   notAfter: number | null;
 }
 
@@ -222,7 +222,7 @@ export interface AstryxClientIdentityApi extends AstryxCapability<IdentityFeatur
   ): Promise<CreateKeyResult>;
   /** A PEM certificate signing request for the identity's key, naming `subject` and `altNames`. */
   createCsr(label: string, options: CreateCsrOptions): Promise<CreateCsrResult>;
-  /** @deprecated Pass one options object: `createCsr(label, {subject, altNames})`. Removed in 0.2.0. */
+  /** @deprecated Pass one options object: `createCsr(label, {subject, altNames})`. Removed in 0.8.0. */
   createCsr(
     label: string,
     subject: readonly SubjectField[],
@@ -256,7 +256,7 @@ export interface AstryxClientIdentityApi extends AstryxCapability<IdentityFeatur
   ): Promise<IdentityDoneResult>;
   /** Deletes the key, its certificate chain and its host binding; `ok` whether or not it was there (`invalid-label`). */
   remove(label: string): Promise<IdentityDoneResult>;
-  /** @deprecated Use `supports('systemIdentity')`. Removed in 0.2.0. */
+  /** @deprecated Use `supports('systemIdentity')`. Removed in 0.8.0. */
   hasSystemIdentities(): boolean;
   /** Version 3 (Android): a system KeyChain certificate (an MDM's, or the user's) under `label`; iOS answers `no-system-identities`. */
   useSystemIdentity(

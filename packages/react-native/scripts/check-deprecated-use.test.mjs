@@ -26,7 +26,7 @@ function tree(files) {
 const OLD = [
   "import {NewView} from '../New/internal/view';",
   'export type OldProps = {label: string};',
-  '/** @deprecated Use New. Removed in 0.2.0. */',
+  '/** @deprecated Use New. Removed in 0.8.0. */',
   'export const Old = NewView;',
   '',
 ].join('\n');
@@ -34,7 +34,7 @@ const FILES = {
   'src/index.ts': "export {Old} from './Old';\nexport {New} from './New';\n",
   'src/Old/index.ts': "export * from './Old';\n",
   'src/Old/Old.tsx': OLD,
-  'src/Older/Older.tsx': "import {Old} from '../Old/Old';\n/** @deprecated Use New. Removed in 0.2.0. */\nexport const Older = Old;\n",
+  'src/Older/Older.tsx': "import {Old} from '../Old/Old';\n/** @deprecated Use New. Removed in 0.8.0. */\nexport const Older = Old;\n",
   'src/New/internal/view.tsx': 'export function NewView(): null {\n  return null;\n}\n',
   'src/New/New.tsx': "import {NewView} from './internal/view';\nexport function New(): null {\n  return NewView();\n}\n",
 };
@@ -59,7 +59,7 @@ function registryNames(text) {
 }
 
 test('a deprecated component is found by its own doc tag, `export const` or `export function`', () => {
-  const root = tree({...FILES, 'src/Gone/Gone.tsx': '/**\n * @deprecated Use New. Removed in 0.2.0.\n */\nexport function Gone(): null {\n  return null;\n}\n'});
+  const root = tree({...FILES, 'src/Gone/Gone.tsx': '/**\n * @deprecated Use New. Removed in 0.8.0.\n */\nexport function Gone(): null {\n  return null;\n}\n'});
   try {
     assert.deepEqual([...deprecatedComponents(root).values()].map(item => item.name).sort(), ['Gone', 'Old', 'Older']);
   } finally {

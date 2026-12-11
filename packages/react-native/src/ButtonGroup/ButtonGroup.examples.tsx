@@ -12,8 +12,14 @@ export const examples = defineExamples<ButtonGroupProps>({
   name: 'ButtonGroup',
   status: 'partial',
   gaps: [
-    'The group is not a single focus stop with arrow-key movement between members (core roving focus); each member is its own element and focus stop.',
-    'On iOS the group root is a container named by the label (role group), but React Native 0.88 sets no UIAccessibility container type, so VoiceOver is not expected to announce a container’s name on entry; the label stays reachable as the hidden text element read before the first member. Not heard on a device.',
+    {
+      kind: 'missing',
+      text: 'The group is not a single focus stop with arrow-key movement between members (core roving focus); each member is its own element and focus stop.',
+    },
+    {
+      kind: 'missing',
+      text: 'On iOS the group root is a container named by the label (role group), but React Native 0.88 sets no UIAccessibility container type, so VoiceOver is not expected to announce a container’s name on entry; the label stays reachable as the hidden text element read before the first member. Not heard on a device.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['orientation', 'size', 'elevation'],

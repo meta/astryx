@@ -96,10 +96,22 @@ export const examples = defineExamples<HoverCardProps>({
   name: 'HoverCard',
   status: 'partial',
   gaps: [
-    'Position is measured when the card opens and when the trigger’s own layout changes; it does not follow a trigger an ancestor scrolls while open.',
-    'Without a LayerProvider the card draws in place beside the trigger (no flip, no clamp) and a tap outside does not close it.',
-    'focusTrigger "auto" opens on every focus of the trigger, as "always" does: React Native reports no keyboard-only (focus-visible) distinction.',
-    'Escape returns no focus to the trigger: its wrapper is not an element a screen reader can focus (the child control is), and the card holds no ref to that child, so the shared focus-return helper is not wired.',
+    {
+      kind: 'missing',
+      text: 'Position is measured when the card opens and when the trigger’s own layout changes; it does not follow a trigger an ancestor scrolls while open.',
+    },
+    {
+      kind: 'platform',
+      text: 'Without a LayerProvider the card draws in place beside the trigger (no flip, no clamp) and a tap outside does not close it.',
+    },
+    {
+      kind: 'platform',
+      text: 'focusTrigger "auto" opens on every focus of the trigger, as "always" does: React Native reports no keyboard-only (focus-visible) distinction.',
+    },
+    {
+      kind: 'missing',
+      text: 'Escape returns no focus to the trigger: its wrapper is not an element a screen reader can focus (the child control is), and the card holds no ref to that child, so the shared focus-return helper is not wired.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['placement', 'alignment'],

@@ -59,7 +59,7 @@ export interface ResizeHandleCoreProps extends AstryxSharedBaseProps {
   children?: React.ReactNode;
   /** When the back gesture may begin on a drag that starts on the handle. Unset: a horizontal handle keeps its drags along its axis, also at the screen edge. 'always' or 'atLeadingEdge' give a drag toward the back direction to the back gesture; 'never' keeps both directions. The handle keeps the screen edge unset and under 'never' (a handle at the edge stays draggable); 'always' and 'atLeadingEdge' hand it over with the back direction. A vertical handle is unaffected. */
   backGesture?: 'always' | 'atLeadingEdge' | 'never';
-  /** Deprecated: use backGesture (true = 'always'; removed in 0.2.0). The handle owns drags along its axis, also at the screen edge: iOS's back swipes (the screen-edge and the content-wide one) and Android's back gesture leave a drag on the handle alone. True gives a horizontal handle's drags back: the back gestures win. Default false. */
+  /** Deprecated: use backGesture (true = 'always'; removed in 0.8.0). The handle owns drags along its axis, also at the screen edge: iOS's back swipes (the screen-edge and the content-wide one) and Android's back gesture leave a drag on the handle alone. True gives a horizontal handle's drags back: the back gestures win. Default false. */
   isBackSwipeAllowed?: boolean;
 }
 

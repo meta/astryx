@@ -13,7 +13,10 @@ export const examples = defineExamples<ChatLayoutScrollButtonProps>({
   name: 'ChatLayoutScrollButton',
   status: 'partial',
   gaps: [
-    'The button keeps the library Button/IconButton’s element radius instead of core’s fully rounded pill.',
+    {
+      kind: 'missing',
+      text: 'The button keeps the library Button/IconButton’s element radius instead of core’s fully rounded pill.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

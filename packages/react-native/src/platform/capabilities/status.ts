@@ -218,7 +218,7 @@ const CAPABILITY_TO_STATUS: Readonly<
   authSession: 'authSession',
 };
 
-/** @deprecated Use `usePlatformStatus()`; `engine` is `'Astryx platform'` where available, else `'default'`. Removed in 0.2.0. */
+/** @deprecated Use `usePlatformStatus()`; `engine` is `'Astryx platform'` where available, else `'default'`. Removed in 0.8.0. */
 export function useCapabilityStatus(): Readonly<
   Record<CapabilityName, CapabilityStatus>
 > {

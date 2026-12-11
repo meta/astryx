@@ -50,9 +50,18 @@ export const examples = defineExamples<StepperProps>({
   status: 'partial',
   covers: ['Step'],
   gaps: [
-    'advancing one step does not grow the track fill along the covered span: every change applies at once',
-    'the list is not an ordered list to VoiceOver (React Native has no list semantics on iOS); each step speaks its position, and the list name is leading words',
-    'the step-connector gap (core --step-connector-gap) is not offered: theme component variables are phase 2',
+    {
+      kind: 'missing',
+      text: 'advancing one step does not grow the track fill along the covered span: every change applies at once',
+    },
+    {
+      kind: 'platform',
+      text: 'the list is not an ordered list to VoiceOver (React Native has no list semantics on iOS); each step speaks its position, and the list name is leading words',
+    },
+    {
+      kind: 'missing',
+      text: 'the step-connector gap (core --step-connector-gap) is not offered: theme component variables are phase 2',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['orientation', 'indicatorPosition'],

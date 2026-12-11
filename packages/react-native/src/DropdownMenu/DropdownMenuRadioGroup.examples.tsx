@@ -13,9 +13,12 @@ import {MenuPreview} from './internal/MenuPreview';
 
 export const examples = defineExamples<DropdownMenuRadioGroupProps>({
   name: 'DropdownMenuRadioGroup',
-  status: 'partial',
+  status: 'platform-differences',
   gaps: [
-    'value cannot be undefined (the portable contract keeps string): pass "" (or a value no row has) for nothing selected yet.',
+    {
+      kind: 'platform',
+      text: 'value cannot be undefined (the portable contract keeps string): pass "" (or a value no row has) for nothing selected yet.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

@@ -29,9 +29,9 @@ export interface SystemMenuAction {
   readonly isDisabled?: boolean;
   /** Keep the menu open after this row is chosen (core `hasCloseOnSelect: false`). */
   readonly keepsMenuPresented?: boolean;
-  /** @deprecated Use `isDestructive`. Removed in 0.2.0. */
+  /** @deprecated Use `isDestructive`. Removed in 0.8.0. */
   readonly destructive?: boolean;
-  /** @deprecated Use `isDisabled`. Removed in 0.2.0. */
+  /** @deprecated Use `isDisabled`. Removed in 0.8.0. */
   readonly disabled?: boolean;
 }
 
@@ -53,7 +53,7 @@ export interface SystemMenuGroup {
   readonly elementSize?: 'small' | 'medium';
   readonly isDisabled?: boolean;
   readonly children: readonly SystemMenuElement[];
-  /** @deprecated Use `isDisabled`. Removed in 0.2.0. */
+  /** @deprecated Use `isDisabled`. Removed in 0.8.0. */
   readonly disabled?: boolean;
 }
 

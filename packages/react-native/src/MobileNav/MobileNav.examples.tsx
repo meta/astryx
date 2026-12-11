@@ -103,10 +103,22 @@ export const examples = defineExamples<MobileNavProps>({
   name: 'MobileNav',
   status: 'partial',
   gaps: [
-    'width is not offered: the presenting Drawer sizes the panel by its own rule (400 dp budget, the window less 56 dp below 640 dp) and takes no width; core’s 320 px default and 85vw cap are not applied.',
-    'side="auto" opens from the window half where MobileNavToggle was last pressed (start when no press is known); another trigger’s position is not read.',
-    'Children are any navigation content; SideNav parts are not shown here.',
-    'Drawer’s gaps apply: the library moves no screen-reader focus into the panel (the system Modal does; not measured).',
+    {
+      kind: 'missing',
+      text: 'width is not offered: the presenting Drawer sizes the panel by its own rule (400 dp budget, the window less 56 dp below 640 dp) and takes no width; core’s 320 px default and 85vw cap are not applied.',
+    },
+    {
+      kind: 'missing',
+      text: 'side="auto" opens from the window half where MobileNavToggle was last pressed (start when no press is known); another trigger’s position is not read.',
+    },
+    {
+      kind: 'missing',
+      text: 'Children are any navigation content; SideNav parts are not shown here.',
+    },
+    {
+      kind: 'missing',
+      text: 'Drawer’s gaps apply: the library moves no screen-reader focus into the panel (the system Modal does; not measured).',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

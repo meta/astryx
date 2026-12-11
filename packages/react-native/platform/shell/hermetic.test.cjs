@@ -29,11 +29,6 @@ const MANIFEST = {
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-hermetic-'));
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({name: 'starter', private: true, astryx: MANIFEST}, null, 2));
-  // The library's plural-rules data dependency as npm installs it beside the app: the shell's pre-entry imports it.
-  const data = path.join(root, 'node_modules/@formatjs/intl-pluralrules');
-  fs.mkdirSync(path.join(data, 'locale-data'), {recursive: true});
-  fs.writeFileSync(path.join(data, 'package.json'), JSON.stringify({name: '@formatjs/intl-pluralrules', version: require('../../package.json').dependencies['@formatjs/intl-pluralrules']}));
-  fs.writeFileSync(path.join(data, 'locale-data/en.js'), '// data\n');
   return root;
 }
 

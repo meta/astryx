@@ -497,6 +497,9 @@ describe('Node-tooling CI routing', () => {
       'swizzle-proof',
       'test-build',
       'test-native-swift',
+      'test-react-native',
+      'test-react-native-ios',
+      'test-react-native-android',
       'pr-interaction',
       'pr-interaction-webkit',
       'pr-component-a11y-contracts',
@@ -541,6 +544,10 @@ describe('Node-tooling CI routing', () => {
       SWIZZLE_PROOF_RESULT: '${{ needs.swizzle-proof.result }}',
       TEST_BUILD_RESULT: '${{ needs.test-build.result }}',
       TEST_NATIVE_SWIFT_RESULT: '${{ needs.test-native-swift.result }}',
+      TEST_REACT_NATIVE_RESULT: '${{ needs.test-react-native.result }}',
+      TEST_REACT_NATIVE_IOS_RESULT: '${{ needs.test-react-native-ios.result }}',
+      TEST_REACT_NATIVE_ANDROID_RESULT:
+        '${{ needs.test-react-native-android.result }}',
       PR_INTERACTION_RESULT: '${{ needs.pr-interaction.result }}',
       PR_INTERACTION_WEBKIT_RESULT: '${{ needs.pr-interaction-webkit.result }}',
       PR_COMPONENT_A11Y_CONTRACTS_RESULT:

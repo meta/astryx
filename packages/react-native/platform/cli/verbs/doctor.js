@@ -288,7 +288,7 @@ function checkMetaDataNames(appRoot, {prefix = currentMetaDataPrefix(), app = nu
     }
   }
   if (!found.length) return ok('meta-data-names', label, `none of the old org.astryx.exploration.* names (current: ${prefix}.*)`);
-  return warn('meta-data-names', label, found.join('; '), `rename to ${prefix}.* before 0.2.0 (the old names are read for one minor with a warning in logcat)`);
+  return warn('meta-data-names', label, found.join('; '), `rename to ${prefix}.* before 0.8.0 (the old names are read for one minor with a warning in logcat)`);
 }
 
 // ---- An app with its own native projects (apply) -----------------------------------------------------------------------

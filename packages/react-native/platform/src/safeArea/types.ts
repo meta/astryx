@@ -49,7 +49,7 @@ export interface SafeAreaProviderProps extends ViewProps {
    * `initialWindowMetrics` (the right values for a provider that fills the window). Pass `null` to start from zeros.
    */
   readonly initialMetrics?: Metrics | null;
-  /** @deprecated Use `initialMetrics`. Removed in 0.2.0. */
+  /** @deprecated Use `initialMetrics`. Removed in 0.8.0. */
   readonly initialSafeAreaInsets?: EdgeInsets | null;
   /** Each native measurement (insets and frame), as the provider puts it in context. Not in react-native-safe-area-context. */
   readonly onMetricsChange?: (metrics: Metrics) => void;

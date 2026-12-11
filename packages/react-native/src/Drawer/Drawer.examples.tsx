@@ -84,8 +84,14 @@ export const examples = defineExamples<DrawerProps>({
   name: 'Drawer',
   status: 'partial',
   gaps: [
-    'Screen-reader focus is not moved into the drawer or returned to its opener by the library (the shared focus helpers are not wired: the drawer holds no ref to its opener and its content is the caller’s); the system Modal does that for a modal drawer (not measured), and a non-modal drawer in the layer gets no focus move.',
-    'No element is focused on open (core’s data-autofocus has no React Native equivalent).',
+    {
+      kind: 'missing',
+      text: 'Screen-reader focus is not moved into the drawer or returned to its opener by the library (the shared focus helpers are not wired: the drawer holds no ref to its opener and its content is the caller’s); the system Modal does that for a modal drawer (not measured), and a non-modal drawer in the layer gets no focus move.',
+    },
+    {
+      kind: 'missing',
+      text: 'No element is focused on open (core’s data-autofocus has no React Native equivalent).',
+    },
   ],
   platforms: ['ios', 'android'],
   covers: ['DrawerHeader'],

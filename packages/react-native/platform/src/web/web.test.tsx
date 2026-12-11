@@ -305,7 +305,7 @@ describe('auth session routing (version 2)', () => {
       uri: 'app-auth://oauth/preview-0123456789abcdef/github',
     });
     expect(getRedirectUri).toHaveBeenLastCalledWith({callbackScheme: ''});
-    // The positional form (deprecated until 0.2.0) goes through the same call.
+    // The positional form (deprecated until 0.8.0) goes through the same call.
     await expect(engine.redirectUri('app-auth')).resolves.toEqual({
       ok: true,
       uri: 'app-auth://oauth/preview-0123456789abcdef/github',

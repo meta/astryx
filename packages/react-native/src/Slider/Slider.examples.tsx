@@ -10,11 +10,26 @@ export const examples = defineExamples<SliderProps>({
   name: 'Slider',
   status: 'partial',
   gaps: [
-    "Range mode (`value: [number, number]`, minStepsBetweenThumbs) is not offered: core's mixed number | tuple type has no portable form, so the RN contract keeps the single-thumb form (type override).",
-    "formatValue is web-only (a callback that returns words); valueText takes the current value's words instead (shown and read in place of the number).",
-    "A release does not coast before onChangeEnd (core tracks UISlider's coast); onChangeEnd fires at the release.",
-    'Vertical sliders draw no mark labels, and the length of a vertical slider is a fixed token multiple (core sizes it from the container).',
-    'disabledMessage shows on a long press of the track and is the accessibility hint; core shows it on hover/keyboard focus.',
+    {
+      kind: 'missing',
+      text: "Range mode (`value: [number, number]`, minStepsBetweenThumbs) is not offered: core's mixed number | tuple type has no portable form, so the RN contract keeps the single-thumb form (type override).",
+    },
+    {
+      kind: 'platform',
+      text: "formatValue is web-only (a callback that returns words); valueText takes the current value's words instead (shown and read in place of the number).",
+    },
+    {
+      kind: 'missing',
+      text: "A release does not coast before onChangeEnd (core tracks UISlider's coast); onChangeEnd fires at the release.",
+    },
+    {
+      kind: 'missing',
+      text: 'Vertical sliders draw no mark labels, and the length of a vertical slider is a fixed token multiple (core sizes it from the container).',
+    },
+    {
+      kind: 'missing',
+      text: 'disabledMessage shows on a long press of the track and is the accessibility hint; core shows it on hover/keyboard focus.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['valueDisplay'],

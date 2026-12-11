@@ -42,7 +42,7 @@ export interface CapabilitiesState {
   readonly isPlatformEnabled: boolean;
   /** Global haptics switch (`isHapticsEnabled={false}` turns every moment off). */
   readonly isHapticsEnabled: boolean;
-  /** @deprecated The same value as `isHapticsEnabled`. Removed in 0.2.0. */
+  /** @deprecated The same value as `isHapticsEnabled`. Removed in 0.8.0. */
   readonly haptics: boolean;
   readonly iconSource: IconSourcePreference;
   readonly surfaceMaterial: SurfaceMaterial;
@@ -77,7 +77,7 @@ export interface AstryxCapabilitiesProviderProps {
   isPlatformEnabled?: boolean;
   /** `false` turns every haptic moment off (kiosks, policies). Default: on (the system setting still governs). */
   isHapticsEnabled?: boolean;
-  /** @deprecated Use `isHapticsEnabled`. Removed in 0.2.0. */
+  /** @deprecated Use `isHapticsEnabled`. Removed in 0.8.0. */
   haptics?: boolean;
   /** Glyph source for Icon: `theme` (PNG masks, default) or `platform`; a function picks per theme name. */
   iconSource?: IconSourcePreference;
@@ -94,7 +94,7 @@ export interface AstryxCapabilitiesProviderProps {
   /**
    * @deprecated The first build's engine set. `null` is `isPlatformEnabled={false}`; an object is ignored (the library
    * calls the platform's objects itself; a test scripts them through `@astryxdesign/react-native/testing`).
-   * Removed in 0.2.0.
+   * Removed in 0.8.0.
    */
   capabilities?: object | null;
   children?: React.ReactNode;

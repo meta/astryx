@@ -16,7 +16,7 @@ import type {OneOfPress} from '../internal/pressProps';
 
 /**
  * One choice of the sheet.
- * @deprecated Use AlertDialogAction. Removed in 0.2.0.
+ * @deprecated Use AlertDialogAction. Removed in 0.8.0.
  */
 export type ActionSheetAction = {
   /** The choice's words, title case (Discard Draft). */
@@ -28,7 +28,7 @@ export type ActionSheetAction = {
 
 /**
  * ActionSheet core contract: shared by iOS and Android.
- * @deprecated Use AlertDialogActionsCoreProps (AlertDialog with actions). Removed in 0.2.0.
+ * @deprecated Use AlertDialogActionsCoreProps (AlertDialog with actions). Removed in 0.8.0.
  */
 export interface ActionSheetCoreProps extends AstryxSharedBaseProps {
   /** Whether the sheet is shown (core AlertDialog). */
@@ -45,7 +45,7 @@ export interface ActionSheetCoreProps extends AstryxSharedBaseProps {
   cancelLabel?: string;
 }
 
-/** @deprecated ActionSheet is Alert Dialog's actions list. Removed in 0.2.0. */
+/** @deprecated ActionSheet is Alert Dialog's actions list. Removed in 0.8.0. */
 export const ACTION_SHEET_CONTRACT: ContractData = {
   name: 'ActionSheet',
   baseTarget: 'container',

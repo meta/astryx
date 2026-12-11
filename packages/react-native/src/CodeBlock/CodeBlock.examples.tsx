@@ -46,13 +46,32 @@ export const examples = defineExamples<CodeBlockProps>({
   name: 'CodeBlock',
   status: 'partial',
   gaps: [
-    'Copy button only with a clipboard engine: React Native core has no clipboard API (its Clipboard module is extracted and deprecated) and the library adds no dependency, so hasCopyButton draws a button (and onCopy is called) only under an AstryxCapabilitiesProvider whose clipboard engine is available (the Astryx platform package); otherwise nothing is drawn.',
-    "Highlighting comes from this library's own lexer for the built-in language names, an approximation of core's tokenizers; another name renders as plain text under its own label (core's language objects and the tokenizer prop are web-only).",
-    'Without isWrapped the line-number gutter scrolls sideways with the code instead of staying pinned.',
-    "An unset width is `fill` (core: `fit-content`) when container is `section` or isWrapped is set, so an embedded block and its header rule span the panel it sits in; a `card` block without isWrapped keeps core's default, and an explicit width always wins.",
-    "Lines mount in chunks near what is in view only inside a chrome scroll source (the screen's, which the router's screen hosts provide, or an app scroller's through useChromeScrollSource), its own maxHeight scroller, or with scrollable; elsewhere every line mounts. A screen reader does not change this.",
-    'The code is one adjustable accessibility element (language and line count; the value is one page and its place, 40 lines or 4,000 characters whichever comes first, a long line in character windows, paged with increment / decrement, with "First lines" / "Last lines" actions): a screen reader reads it a page at a time, not line by line as its own elements (core sets no per-line semantics either).',
+    {
+      kind: 'platform',
+      text: 'Copy button only with a clipboard engine: React Native core has no clipboard API (its Clipboard module is extracted and deprecated) and the library adds no dependency, so hasCopyButton draws a button (and onCopy is called) only under an AstryxCapabilitiesProvider whose clipboard engine is available (the Astryx platform package); otherwise nothing is drawn.',
+    },
+    {
+      kind: 'missing',
+      text: "Highlighting comes from this library's own lexer for the built-in language names, an approximation of core's tokenizers; another name renders as plain text under its own label (core's language objects and the tokenizer prop are web-only).",
+    },
+    {
+      kind: 'missing',
+      text: 'Without isWrapped the line-number gutter scrolls sideways with the code instead of staying pinned.',
+    },
+    {
+      kind: 'platform',
+      text: "An unset width is `fill` (core: `fit-content`) when container is `section` or isWrapped is set, so an embedded block and its header rule span the panel it sits in; a `card` block without isWrapped keeps core's default, and an explicit width always wins.",
+    },
+    {
+      kind: 'platform',
+      text: "Lines mount in chunks near what is in view only inside a chrome scroll source (the screen's, which the router's screen hosts provide, or an app scroller's through useChromeScrollSource), its own maxHeight scroller, or with scrollable; elsewhere every line mounts. A screen reader does not change this.",
+    },
+    {
+      kind: 'platform',
+      text: 'The code is one adjustable accessibility element (language and line count; the value is one page and its place, 40 lines or 4,000 characters whichever comes first, a long line in character windows, paged with increment / decrement, with "First lines" / "Last lines" actions): a screen reader reads it a page at a time, not line by line as its own elements (core sets no per-line semantics either).',
+    },
   ],
+  nativeAdditions: ['scrollProps'],
   platforms: ['ios', 'android'],
   grid: ['size', 'container'],
   examples: [

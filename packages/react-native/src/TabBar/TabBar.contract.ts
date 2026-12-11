@@ -105,7 +105,7 @@ export interface TabBarAccessoryAction {
   onAction: () => void;
 }
 
-/** The circle beside the pill (a Create "+"), as an object: one action, not a tab. TabBar's `accessory` now takes an `<IconButton>`; this form is deprecated (removed in 0.2.0). */
+/** The circle beside the pill (a Create "+"), as an object: one action, not a tab. TabBar's `accessory` now takes an `<IconButton>`; this form is deprecated (removed in 0.8.0). */
 export type TabBarAccessory = TabBarAccessoryFields & OneOfPress;
 
 /** The accessory's fields besides its press (`onClick` or `onPress`, the same press). */
@@ -125,7 +125,7 @@ export interface TabBarAccessoryFields {
 
 /**
  * When the bar minimizes with the screen's scroll: `never` (default) or `onScrollDown` (as the content scrolls down).
- * `onScrollUp` (as it scrolls up) still works and is deprecated (removed in 0.2.0).
+ * `onScrollUp` (as it scrolls up) still works and is deprecated (removed in 0.8.0).
  */
 export type TabBarMinimize = 'never' | 'onScrollDown' | 'onScrollUp';
 
@@ -155,7 +155,7 @@ export interface TabBarCoreProps extends AstryxSharedBaseProps {
   /**
    * The action beside the pill: an `<IconButton>` (its `icon`, `label` and `onClick`), drawn as the bar's glass circle
    * in the same glass group (iOS) or as a floating action button (Android). The object form (`{label, icon, onClick}`,
-   * TabBarAccessory) still works and is deprecated (removed in 0.2.0).
+   * TabBarAccessory) still works and is deprecated (removed in 0.8.0).
    */
   accessory?: React.ReactElement | TabBarAccessory;
   /** Which edge the accessory sits at: `end` (default) or `start` (a left-handed setting). The pill stays centred. */
@@ -182,11 +182,11 @@ export interface TabBarCoreProps extends AstryxSharedBaseProps {
   dot?: TabBarDotStyle;
   /** The tab list's (the pill's) test id (default `<bar id>-tabs`; an app's own: `floating-tab-pill`). */
   tabsId?: string;
-  /** @deprecated Pass the tabs as `<TabBarItem>` children. Removed in 0.2.0. */
+  /** @deprecated Pass the tabs as `<TabBarItem>` children. Removed in 0.8.0. */
   items?: TabBarItemData[];
-  /** @deprecated Renamed `value`. Removed in 0.2.0. */
+  /** @deprecated Renamed `value`. Removed in 0.8.0. */
   selectedKey?: string;
-  /** @deprecated Use `onChange` (a different tab) and `onReselect` (the selected tab again). Removed in 0.2.0. */
+  /** @deprecated Use `onChange` (a different tab) and `onReselect` (the selected tab again). Removed in 0.8.0. */
   onSelect?: (key: string) => void;
 }
 

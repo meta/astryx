@@ -21,10 +21,22 @@ export const examples = defineExamples<BreadcrumbsProps>({
   name: 'Breadcrumbs',
   status: 'partial',
   gaps: [
-    'Menus on BreadcrumbItem are not offered in this exploration; the BreadcrumbMenu* names exist for import parity only.',
-    'No nav landmark or list semantics: the trail’s name is a leading screen-reader-only element, and the current step says “current page” in its name (React Native has no aria-current).',
-    'A trail wider than its row folds middle steps into a “<n> more” menu (measured from onLayout); core keeps one line and has no fold. A folded step’s row shows its words, icon and link only.',
-    'Everything shows until the first layout; the fold was not checked on a device or under right-to-left.',
+    {
+      kind: 'missing',
+      text: 'Menus on BreadcrumbItem are not offered in this exploration; the BreadcrumbMenu* names exist for import parity only.',
+    },
+    {
+      kind: 'platform',
+      text: 'No nav landmark or list semantics: the trail’s name is a leading screen-reader-only element, and the current step says “current page” in its name (React Native has no aria-current).',
+    },
+    {
+      kind: 'platform',
+      text: 'A trail wider than its row folds middle steps into a “<n> more” menu (measured from onLayout); core keeps one line and has no fold. A folded step’s row shows its words, icon and link only.',
+    },
+    {
+      kind: 'platform',
+      text: 'Everything shows until the first layout; the fold was not checked on a device or under right-to-left.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['variant'],

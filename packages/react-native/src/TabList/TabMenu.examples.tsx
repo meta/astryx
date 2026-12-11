@@ -12,10 +12,22 @@ export const examples = defineExamples<TabMenuProps>({
   name: 'TabMenu',
   status: 'partial',
   gaps: [
-    'TabMenuOption carries value and label only (the fields core’s doc shows).',
-    'The label heading is the menu’s name and the bottom sheet’s title; the anchored menu draws no visible heading divider.',
-    'No controlled open prop (core has none): the doc site cannot show it open without a press, so there is no open state.',
-    'The menu is DropdownMenu’s and shares its gaps (press-drag-release, keyboard navigation, light dismiss needs a LayerProvider).',
+    {
+      kind: 'platform',
+      text: 'TabMenuOption carries value and label only (the fields core’s doc shows).',
+    },
+    {
+      kind: 'missing',
+      text: 'The label heading is the menu’s name and the bottom sheet’s title; the anchored menu draws no visible heading divider.',
+    },
+    {
+      kind: 'platform',
+      text: 'No controlled open prop (core has none): the doc site cannot show it open without a press, so there is no open state.',
+    },
+    {
+      kind: 'missing',
+      text: 'The menu is DropdownMenu’s and shares its gaps (press-drag-release, keyboard navigation, light dismiss needs a LayerProvider).',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

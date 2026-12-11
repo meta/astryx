@@ -4,7 +4,7 @@
  * The web view's and web sign-in's contracts: content sources, load failures, embedded-session options and cookies,
  * the view's props and handle, feature probes, and the sign-in request, result and PKCE values. `NativeWebView`,
  * `AstryxWebViewInfo` and `AstryxAuthSession` implement them; the library's WebView and WebContent and useAuthSession
- * compose them. The seam-era names (`WebContentSource`, `WebContentError`) stay as deprecated aliases until 0.2.0;
+ * compose them. The seam-era names (`WebContentSource`, `WebContentError`) stay as deprecated aliases until 0.8.0;
  * `WebEngineViewProps`/`WebEngineViewHandle` are the library's seam types, on `./host` (Astryx packages only).
  */
 import type * as React from 'react';
@@ -47,7 +47,7 @@ export type WebBundleSource = {
 /**
  * What a web view shows: an HTML string, a page by `uri` (`source={{uri}}`, as React Native's `Image` and
  * `react-native-webview` spell it), or a page of a bundled folder (`{bundle: {name, path}}`, revision 8). `{url}` is the
- * older spelling of `uri`; accepted until 0.2.0.
+ * older spelling of `uri`; accepted until 0.8.0.
  */
 export type NativeWebViewSource =
   | WebHtmlSource
@@ -55,7 +55,7 @@ export type NativeWebViewSource =
   | {readonly url: string}
   | WebBundleSource;
 
-/** @deprecated Use `NativeWebViewSource` (`{uri}` beside `{html}`). Removed in 0.2.0. */
+/** @deprecated Use `NativeWebViewSource` (`{uri}` beside `{html}`). Removed in 0.8.0. */
 export type WebContentSource = WebHtmlSource | {readonly url: string};
 
 /**
@@ -83,7 +83,7 @@ export type NativeWebViewFailure = AstryxFailure<WebContentErrorReason> & {
   readonly url: string;
 };
 
-/** @deprecated Use `NativeWebViewFailure` (the same fields, plus `ok: false`). Removed in 0.2.0. */
+/** @deprecated Use `NativeWebViewFailure` (the same fields, plus `ok: false`). Removed in 0.8.0. */
 export type WebContentError = NativeWebViewFailure;
 
 /** A cookie a web view gets in its own store before the page loads: HttpOnly, Secure, a session cookie, for exactly `domain`. */
@@ -108,7 +108,7 @@ export interface WebSessionOptions {
   /**
    * Requires `isEphemeral` (else the load is refused with `invalid-config`): a shared store would hand them to other web
    * views. @deprecated Create a session with `AstryxWebSessions.create({cookies})` and pass `{sessionId}` (cookie values
-   * as view props are readable by every layer that diffs props). Removed in 0.2.0.
+   * as view props are readable by every layer that diffs props). Removed in 0.8.0.
    */
   readonly cookies?: readonly WebSessionCookie[];
   /**
@@ -337,7 +337,7 @@ export interface NativeWebViewProps {
   readonly onContentProcessEnded?: (event: WebContentProcessEndedEvent) => void;
   /** The view's handle (React 19: `ref` is a prop). */
   readonly ref?: React.Ref<NativeWebViewHandle>;
-  /** @deprecated Use `ref`. Removed in 0.2.0. */
+  /** @deprecated Use `ref`. Removed in 0.8.0. */
   readonly handleRef?: React.Ref<NativeWebViewHandle>;
   /** Drawn where the native view is absent (nothing by default); `onError` then reports `no-native-view` once. */
   readonly fallback?: React.ReactNode;
@@ -836,7 +836,7 @@ export interface AstryxAuthSessionApi extends AstryxCapability {
    * `invalid-url`: the callback scheme is not a URL scheme.
    */
   getRedirectUri(options?: RedirectUriOptions): Promise<RedirectUriResult>;
-  /** @deprecated Use `getRedirectUri({callbackScheme, path})`. Removed in 0.2.0. */
+  /** @deprecated Use `getRedirectUri({callbackScheme, path})`. Removed in 0.8.0. */
   redirectUri(
     callbackScheme: string,
     options?: {readonly path?: string},

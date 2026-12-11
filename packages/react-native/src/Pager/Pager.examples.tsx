@@ -74,12 +74,30 @@ export const examples = defineExamples<PagerProps>({
   catalog: 'library-addition',
   status: 'partial',
   gaps: [
-    'Core and lab have no paged container; the contract is this library’s own, not a core contract.',
-    'Horizontal only: no vertical pager, no looping, no peeking neighbour pages, no page gap.',
-    'Every page is mounted (no windowing); long pagers should render light pages.',
-    'Under RTL it converts React Native’s offset, which counts from the content’s left edge on iOS and Android, to the start edge (from React Native’s sources, unverified on a device), as the library’s other horizontal scrollers do.',
-    'No live progress: onPageChange fires once the scroller settles on a page; there is no fractional position for an indicator that follows the finger.',
-    'The screen-reader page control is a separate 1 × 1 element before the pages; what VoiceOver or TalkBack say for it is not measured.',
+    {
+      kind: 'missing',
+      text: 'Core and lab have no paged container; the contract is this library’s own, not a core contract.',
+    },
+    {
+      kind: 'missing',
+      text: 'Horizontal only: no vertical pager, no looping, no peeking neighbour pages, no page gap.',
+    },
+    {
+      kind: 'missing',
+      text: 'Every page is mounted (no windowing); long pagers should render light pages.',
+    },
+    {
+      kind: 'missing',
+      text: 'Under RTL it converts React Native’s offset, which counts from the content’s left edge on iOS and Android, to the start edge (from React Native’s sources, unverified on a device), as the library’s other horizontal scrollers do.',
+    },
+    {
+      kind: 'missing',
+      text: 'No live progress: onPageChange fires once the scroller settles on a page; there is no fractional position for an indicator that follows the finger.',
+    },
+    {
+      kind: 'missing',
+      text: 'The screen-reader page control is a separate 1 × 1 element before the pages; what VoiceOver or TalkBack say for it is not measured.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

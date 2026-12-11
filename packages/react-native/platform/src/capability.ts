@@ -28,7 +28,7 @@ export interface AstryxCapability<F extends string = never> {
    * unversioned. A binary built from this package answers 1 for every module (contract revisions stay at 1); a binary
    * from rc.47 or earlier answers the revision it counted then.
    * @deprecated Ask for a behaviour by name: `AstryxPlatformInfo.contractFeatures` lists the named contract features this
-   * binary has (`ContractFeature`). Removed in 0.2.0.
+   * binary has (`ContractFeature`). Removed in 0.8.0.
    */
   version(): number | null;
   /** Only on capabilities with optional features (`supports('background')`), over a closed union of feature names. */

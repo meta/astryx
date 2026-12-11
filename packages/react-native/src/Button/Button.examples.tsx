@@ -31,6 +31,7 @@ export const examples = defineExamples<ButtonProps>({
   name: 'Button',
   status: 'implemented',
   gaps: [],
+  nativeAdditions: ['native presentation', 'glass surface'],
   platforms: ['ios', 'android'],
   grid: ['variant', 'size'],
   examples: [

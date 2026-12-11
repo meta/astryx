@@ -2,7 +2,7 @@
 
 /**
  * @file src/i18n/pluralRules.ts
- * @input The running engine's `Intl`; CLDR plural data registered by `@formatjs/intl-pluralrules/locale-data/*` modules
+ * @input The running engine's `Intl`; CLDR plural data registered by the library's own `src/shell/plural-data/*` modules
  * @output `Intl.PluralRules` on an engine that has none: the library's own class (`internal/pluralRulesLite.ts`), with
  *   `en` data built in
  * @position Hermes in React Native 0.88 has no `Intl.PluralRules` on iOS or Android (upstream gap G49), and neither has
@@ -18,15 +18,13 @@
  *   modules evaluated before or after the install (each registers itself: with the polyfill once it is there, else in a
  *   buffer the install drains). The app shell's generated pre-entry imports one per declared localization. On an engine
  *   with its own `Intl.PluralRules` nothing is installed and the buffer is never drained: the data modules' few
- *   kilobytes stay in `globalThis.__FORMATJS_PLURALRULES_DATA__`, unused.
+ *   kilobytes stay in `globalThis.__FORMATJS_PLURALRULES_DATA__`, unused. The buffer keeps that name so a locale-data
+ *   module of `@formatjs/intl-pluralrules` that an app imports itself still registers.
  *   Locales are matched with the `lookup` algorithm (`ar-EG` → `ar` → the default locale): Hermes has no `Intl.Locale`.
- *   The class is the library's own: `@formatjs/intl-pluralrules` supplies only the CLDR data (its locale-data modules,
- *   pinned at 6.3.1 because the data's shape follows the package's version); its code, with the dependencies Metro
- *   would bundle whole, is not used (budget notes in bundle-budgets.json). The `en` data is required only when the
- *   class is installed: the package is ES modules (its `type` is `module`, so even the plain-script data files are ES
- *   modules to Node), which an app's Jest does not transform and Node before 22.12 cannot `require`; Node always has
- *   `Intl.PluralRules`, so a Jest or Node run never touches the package. Metro bundles it either way (a string
- *   `require` inside a function is a static dependency).
+ *   The class and the data are the library's own, so nothing here needs a third-party package: the data modules are
+ *   generated from the CLDR rules as `@formatjs/intl-pluralrules` 6.3.1 compiles them (scripts/generate-plural-data.mjs;
+ *   that package is a development dependency of the generator only). The `en` module is required only when the class
+ *   is installed, so an engine with its own rules never evaluates it.
  */
 import {PluralRulesLite} from './internal/pluralRulesLite';
 import type {PluralLocaleData} from './internal/pluralRulesLite';
@@ -67,7 +65,7 @@ export function installPluralRulesPolyfill(): PluralRulesInstall {
   installed = PluralRulesLite;
   // The built-in `en` data, now that the class is there (the data module registers itself with it; evaluated once).
   // eslint-disable-next-line @typescript-eslint/no-var-requires
-  require('@formatjs/intl-pluralrules/locale-data/en.js');
+  require('../shell/plural-data/en');
   const buffer = (globalThis as Record<string, unknown>)[DATA_BUFFER];
   if (Array.isArray(buffer)) {
     for (const data of buffer)

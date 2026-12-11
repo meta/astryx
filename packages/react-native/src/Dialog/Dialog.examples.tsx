@@ -19,9 +19,18 @@ export const examples = defineExamples<DialogProps>({
   name: 'Dialog',
   status: 'partial',
   gaps: [
-    'Screen-reader focus is not moved or returned by the library: the system Modal moves it into the dialog and back on close (not measured). The shared helpers (useAccessibilityFocus, useAccessibilityFocusReturn) are not wired: the dialog holds no ref to its opener (the app opens it) and its content is the caller’s.',
-    'The dialog is not named by its header title: React Native has no aria-labelledby, so the surface carries role="dialog" with no label and the title is read as the first element.',
-    'Reduce Motion: the fade is the system Modal’s own animation, whose duration is not set or measured against core’s 200 ms limit.',
+    {
+      kind: 'missing',
+      text: 'Screen-reader focus is not moved or returned by the library: the system Modal moves it into the dialog and back on close (not measured). The shared helpers (useAccessibilityFocus, useAccessibilityFocusReturn) are not wired: the dialog holds no ref to its opener (the app opens it) and its content is the caller’s.',
+    },
+    {
+      kind: 'platform',
+      text: 'The dialog is not named by its header title: React Native has no aria-labelledby, so the surface carries role="dialog" with no label and the title is read as the first element.',
+    },
+    {
+      kind: 'missing',
+      text: 'Reduce Motion: the fade is the system Modal’s own animation, whose duration is not set or measured against core’s 200 ms limit.',
+    },
   ],
   platforms: ['ios', 'android'],
   covers: ['DialogHeader'],

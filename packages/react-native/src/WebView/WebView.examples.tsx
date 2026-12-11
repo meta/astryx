@@ -44,9 +44,18 @@ export const examples = defineExamples<WebViewProps>({
   catalog: 'library-addition',
   status: 'partial',
   gaps: [
-    'Core has no web view; the contract is this library’s own. WebContent is the inline-document pattern on top of it.',
-    'The web view comes from a capability engine (the platform package: WKWebView on iOS, WebView on Android). Without one it shows the page’s text for `html` and an Open in browser button for `url`.',
-    'No navigation chrome, downloads, file uploads or permission prompts. Android draws in software by default; `layerTypeAndroid="hardware"` opts into the GPU.',
+    {
+      kind: 'platform',
+      text: 'Core has no web view; the contract is this library’s own. WebContent is the inline-document pattern on top of it.',
+    },
+    {
+      kind: 'platform',
+      text: 'The web view comes from a capability engine (the platform package: WKWebView on iOS, WebView on Android). Without one it shows the page’s text for `html` and an Open in browser button for `url`.',
+    },
+    {
+      kind: 'missing',
+      text: 'No navigation chrome, downloads, file uploads or permission prompts. Android draws in software by default; `layerTypeAndroid="hardware"` opts into the GPU.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

@@ -14,12 +14,12 @@ import type {RNBaseProps} from '../contract/base';
 import {AnchoredBadge, anchoredBadgeTypes} from '../Badge/internal/anchored';
 import type {IconBadgeCoreProps} from './IconBadge.contract';
 
-/** @deprecated Use BadgeProps (Badge with children: its anchored mode). Removed in 0.2.0. */
+/** @deprecated Use BadgeProps (Badge with children: its anchored mode). Removed in 0.8.0. */
 export type IconBadgeProps = IconBadgeCoreProps & RNBaseProps;
 
 /**
  * @deprecated Use Badge with children (its anchored mode): `<Badge count={3} label="Inbox"><Icon icon="mail" /></Badge>`.
- * The same props, the same look. Removed in 0.2.0.
+ * The same props, the same look. Removed in 0.8.0.
  */
 export function IconBadge(props: IconBadgeProps): React.JSX.Element {
   const {...base} = props;

@@ -86,7 +86,7 @@ function sourcesOf(picker: Spec | null): FilePickerSource[] {
 
 /**
  * The spec's options for a request: the defaults filled, `accept` parsed once. The deprecated `mimeTypes`/`extensions`
- * (until 0.2.0) are read only when `accept` is absent: as with every renamed pair on this package, the new name wins.
+ * (until 0.8.0) are read only when `accept` is absent: as with every renamed pair on this package, the new name wins.
  */
 export function toPickOptions(
   request: FilePickerRequest,

@@ -1,0 +1,221 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * @file Routing contract for the React Native lane.
+ *
+ * `test` requires the three React Native jobs. react-native-runner, a
+ * seconds-long job on a free slim runner, decides which legs a change needs;
+ * each leg then always reports, the way test-native-swift does: it fails when
+ * the runner could not be decided, takes its real runner only when its leg
+ * applies, and otherwise passes on a slim runner without work. A path-skipped
+ * leg therefore counts as passing, and a failing leg fails the join.
+ */
+
+import {execFileSync} from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import {describe, expect, it} from 'vitest';
+import yaml from 'yaml';
+
+import {ungated} from './ci-pr-gate.mjs';
+import {withoutCheckoutRetries} from './lib/checkout-retries.mjs';
+
+const root = path.resolve(import.meta.dirname, '../..');
+const ci = yaml.parse(
+  fs.readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8'),
+);
+const runner = ci.jobs['react-native-runner'];
+const step = (job, name) =>
+  job.steps.find(candidate => candidate.name === name);
+const LEGS = [
+  ['test-react-native', 'js', 'ubuntu-latest', 'TEST_REACT_NATIVE_RESULT'],
+  ['test-react-native-ios', 'ios', 'macos-15', 'TEST_REACT_NATIVE_IOS_RESULT'],
+  [
+    'test-react-native-android',
+    'android',
+    'ubuntu-latest',
+    'TEST_REACT_NATIVE_ANDROID_RESULT',
+  ],
+];
+const GUARDS = [
+  'Stop when CI admission refused the run',
+  'Require a decided React Native runner',
+];
+
+describe('React Native routing', () => {
+  it('joins every leg in test, which requires each to succeed', () => {
+    const join = step(ci.jobs.test, 'Require expected test-owner outcomes');
+    for (const [id, , , env] of LEGS) {
+      expect(ci.jobs.test.needs, id).toContain(id);
+      expect(join.env[env], id).toBe(`\${{ needs.${id}.result }}`);
+    }
+    expect(join.env.RN_ONLY).toBe('${{ steps.scope.outputs.rn_only }}');
+  });
+
+  it('fails the join when a leg fails, skips or is cancelled, and passes when every leg reports success', () => {
+    const script = path.join(import.meta.dirname, 'ci-test-join.mjs');
+    const broad = {
+      DOCSITE_ONLY: 'false',
+      SPEC_ONLY: 'false',
+      TOOLING_ONLY: 'false',
+      LAB_ONLY: 'false',
+      RN_ONLY: 'true',
+      RELEASE_BUMP: 'false',
+      RELEASE_BUMP_RESULT: 'skipped',
+      TEST_UI_RESULT: 'success',
+      TEST_NODE_RESULT: 'success',
+      NODE_BROWSER_CONTRACTS_RESULT: 'success',
+      SWIZZLE_PROOF_SCOPE_RESULT: 'success',
+      SWIZZLE_PROOF_MODE: 'none',
+      SWIZZLE_PROOF_RESULT: 'skipped',
+      TEST_BUILD_RESULT: 'success',
+      TEST_NATIVE_SWIFT_RESULT: 'success',
+      TEST_REACT_NATIVE_RESULT: 'success',
+      TEST_REACT_NATIVE_IOS_RESULT: 'success',
+      TEST_REACT_NATIVE_ANDROID_RESULT: 'success',
+      PR_INTERACTION_RESULT: 'success',
+      PR_INTERACTION_WEBKIT_RESULT: 'success',
+      PR_COMPONENT_A11Y_CONTRACTS_RESULT: 'success',
+      PR_A11Y_DEPENDENT_AUDITS_RESULT: 'skipped',
+      A11Y_DEPENDENT_AUDITS_PLAN_RESULT: 'success',
+      A11Y_DEPENDENT_AUDITS_COUNT: '0',
+    };
+    const status = overrides => {
+      const env = {...process.env, ...broad, ...overrides};
+      for (const [name, value] of Object.entries(env))
+        if (value === null) delete env[name];
+      try {
+        execFileSync(process.execPath, [script], {env, stdio: 'ignore'});
+        return 0;
+      } catch (error) {
+        return error.status ?? 1;
+      }
+    };
+    expect(status({})).toBe(0);
+    for (const [id, , , env] of LEGS) {
+      for (const result of ['failure', 'skipped', 'cancelled', null]) {
+        expect(status({[env]: result}), `${id} ${result}`).toBe(1);
+      }
+    }
+    for (const value of ['', 'maybe', null]) {
+      expect(status({RN_ONLY: value}), `rn_only ${value}`).toBe(1);
+    }
+  });
+
+  it('decides on Linux, with one output per leg', () => {
+    expect(runner['runs-on']).toBe('ubuntu-slim');
+    for (const [, leg] of LEGS) {
+      expect(runner.outputs[leg]).toBe(
+        `\${{ steps.${leg}.outputs.applies == 'true' || steps.${leg}.outputs.rn_only == 'true' && steps.${leg}.outputs.touches == 'true' }}`,
+      );
+      expect(runner.steps.find(s => s.id === leg).uses).toBe(
+        './.test-scope/.github/actions/test-scope',
+      );
+    }
+  });
+
+  for (const [id, leg, runsOn] of LEGS) {
+    const job = ci.jobs[id];
+    const applies = `needs.react-native-runner.outputs.${leg} == 'true'`;
+    // The conditions a leg's work step may take: in scope, or in scope after a
+    // failed checkout try. Anything else (always(), none) fails.
+    const scoped = condition =>
+      condition === applies || String(condition).startsWith(`(${applies}) && `);
+
+    it(`${id}: always reports behind the pull-request gate, on its runner only when its leg applies`, () => {
+      expect(job.needs).toEqual([
+        'admission',
+        'heavy-ci',
+        'react-native-runner',
+      ]);
+      expect(job.if).toMatch(/^\$\{\{ \(github\.event_name != 'pull_request'/);
+      expect(ungated(job.if)).toBe(
+        "github.event_name != 'workflow_dispatch' && always() && !cancelled()",
+      );
+      expect(job['runs-on']).toBe(
+        `\${{ ${applies} && '${runsOn}' || 'ubuntu-slim' }}`,
+      );
+      // The slim branch stops at fifteen minutes, like every slim job.
+      const limit = job['timeout-minutes'];
+      if (typeof limit === 'number') expect(limit).toBeLessThanOrEqual(15);
+      else
+        expect(limit).toMatch(
+          new RegExp(
+            `^\\$\\{\\{ ${applies.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} && \\d+ \\|\\| 15 \\}\\}$`,
+          ),
+        );
+    });
+
+    it(`${id}: fails closed when CI admission refused the run or the runner cannot be decided`, () => {
+      expect(job.steps[0].name).toBe(GUARDS[0]);
+      expect(job.steps[0].if).toBe(
+        "needs.admission.result == 'failure' || needs.admission.result == 'skipped'",
+      );
+      expect(job.steps[0].run).toContain('exit 1');
+      const decided = step(job, GUARDS[1]);
+      expect(decided.if).toBe(
+        "needs.admission.result != 'failure' && needs.admission.result != 'skipped' && needs.react-native-runner.result != 'success'",
+      );
+      expect(decided.run).toContain('exit 1');
+      const evaluate = (condition, admission, decidedRunner) =>
+        Function(
+          'needs',
+          `return (${condition});`,
+        )({
+          admission: {result: admission},
+          'react-native-runner': {result: decidedRunner},
+        });
+      const asJs = condition =>
+        condition.replace(
+          /needs\.react-native-runner/g,
+          "needs['react-native-runner']",
+        );
+      // The runner failed, was cancelled or skipped behind a stopped run: the
+      // leg fails rather than skipping.
+      for (const result of ['failure', 'cancelled', 'skipped'])
+        expect(evaluate(asJs(decided.if), 'success', result), result).toBe(
+          true,
+        );
+      expect(evaluate(asJs(decided.if), 'success', 'success')).toBe(false);
+      expect(evaluate(asJs(decided.if), 'failure', 'skipped')).toBe(false);
+    });
+
+    it(`${id}: skips its work inside the job when its leg does not apply`, () => {
+      const skip = job.steps[2];
+      expect(skip.if).toBe(
+        `needs.react-native-runner.outputs.${leg} != 'true'`,
+      );
+      expect(skip.run).toMatch(/^echo "No .* change in this scope\."$/);
+      for (const candidate of withoutCheckoutRetries(job.steps).slice(3)) {
+        expect(
+          scoped(candidate.if),
+          `${candidate.name ?? candidate.uses}: ${candidate.if}`,
+        ).toBe(true);
+      }
+      for (const candidate of job.steps.filter(
+        s =>
+          s.id === 'checkout_again' ||
+          s.name === 'Stop when the checkout failed twice',
+      )) {
+        expect(scoped(candidate.if), candidate.name).toBe(true);
+      }
+      expect(job.steps.at(-1).run).toBe(
+        `bash .github/scripts/react-native.sh ${leg}`,
+      );
+    });
+  }
+
+  it("validates the Android shell's Gradle wrapper before it runs it", () => {
+    const script = fs.readFileSync(
+      path.join(root, '.github/scripts/react-native.sh'),
+      'utf8',
+    );
+    const android = script.slice(script.indexOf('  android)'));
+    expect(android.indexOf('wrapper.jar.sha256')).toBeGreaterThan(-1);
+    expect(android.indexOf('distributionSha256Sum')).toBeGreaterThan(-1);
+    expect(android.indexOf('wrapper.jar.sha256')).toBeLessThan(
+      android.indexOf('./gradlew'),
+    );
+  });
+});

@@ -16,10 +16,10 @@ import type {RNBaseProps} from '../contract/base';
 import {TokenGroupView} from '../Token/internal/tokenGroup';
 import type {ChipGroupCoreProps} from './ChipGroup.contract';
 
-/** @deprecated Use TokenGroupProps. Removed in 0.2.0. */
+/** @deprecated Use TokenGroupProps. Removed in 0.8.0. */
 export type ChipGroupProps = ChipGroupCoreProps & RNBaseProps;
 
-/** @deprecated Use TokenGroup (the same props, the same group). Removed in 0.2.0. */
+/** @deprecated Use TokenGroup (the same props, the same group). Removed in 0.8.0. */
 export function ChipGroup(props: ChipGroupProps): React.JSX.Element {
   const {...base} = props;
   useInspectable('ChipGroup', base, undefined, base.size);

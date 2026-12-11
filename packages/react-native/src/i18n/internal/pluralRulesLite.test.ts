@@ -1,9 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * The parity oracle for the library's Intl.PluralRules (internal/pluralRulesLite.ts), run in the gate with every Jest
- * run. Three references:
- *   1. formatjs 6.3.1's class (the code the library shipped before; a test-only use of the package), with the same CLDR
+ * The parity oracle for the library's Intl.PluralRules (internal/pluralRulesLite.ts) and its CLDR data
+ * (src/shell/plural-data, generated from formatjs 6.3.1's locale data), run in the gate with every Jest run. The
+ * library's class reads the library's own data modules; formatjs's class reads formatjs's. Three references:
+ *   1. formatjs 6.3.1's class (the code the library shipped before; a test-only use of the package), with its own CLDR
  *      data for every locale the package has: categories, locale matching, and `select` / `selectRange` on operands
  *      that format as integers (formatjs builds a decimal operand as `${integer}.${fraction as a number}`, "1.0.05" for
  *      1.05, so its decimal results are not a reference);
@@ -11,7 +12,9 @@
  *      (same categories and the same results on integers): decimals, and the digit options;
  *   3. the engine's ICU `Intl.NumberFormat` (en-US, no grouping) for the formatted string itself: every rounding mode,
  *      increment, priority and trailing-zero option, fraction and significant digits, minimum integer digits.
- * Plus the class's own surface (the spec's errors, names and receivers).
+ * Plus the class's own surface (the spec's errors, names and receivers), and the data itself: every generated module
+ * holds the same categories and plural ranges as formatjs's module for its locale, and its rules give the same category
+ * for every operand string, ordinal or not, at every exponent.
  */
 import fs from 'fs';
 import path from 'path';
@@ -28,8 +31,8 @@ type Entry = {data: PluralLocaleData; locale: string};
 type Options = Record<string, unknown>;
 const NativePluralRules = Intl.PluralRules;
 
-// Every locale-data module of the package, registered with both classes (the modules call
-// `Intl.PluralRules.__addLocaleData`; the `Intl` they see here is a stand-in that hands the data to both).
+// Every locale-data module of the package, registered with formatjs's class (the modules call
+// `Intl.PluralRules.__addLocaleData`; the `Intl` they see here is a stand-in that hands the data to it).
 const DATA_DIR = path.dirname(
   require.resolve('@formatjs/intl-pluralrules/locale-data/en.js'),
 );
@@ -82,6 +85,8 @@ const DECIMAL_COVERAGE: Readonly<Record<string, number>> = {
   '78': 183,
 };
 const ICU_MAJOR = String(process.versions.icu).split('.')[0]!;
+const FORMATJS_DATA = new Map<string, PluralLocaleData>();
+const OWN_DATA = new Map<string, PluralLocaleData>();
 const N_RANGE =
   /\bn\b(?:\s*%\s*\d+)?\s*\)?\s*>=\s*\d+\s*&&\s*\(?\s*n\b(?:\s*%\s*\d+)?\s*\)?\s*<=\s*\d+/;
 for (const file of fs
@@ -91,10 +96,10 @@ for (const file of fs
   const register = (...entries: Entry[]) => {
     for (const entry of entries) {
       LOCALES.push(entry.locale);
+      FORMATJS_DATA.set(entry.locale, entry.data);
       if (N_RANGE.test(String(entry.data.fn)))
         DECIMAL_RANGE_DATA.add(entry.locale);
     }
-    PluralRulesLite.__addLocaleData(...entries);
     (
       FormatjsPluralRules as unknown as {
         __addLocaleData: (...e: Entry[]) => void;
@@ -108,6 +113,34 @@ for (const file of fs
 }
 (FormatjsPluralRules as unknown as {__defaultLocale: string}).__defaultLocale =
   'en';
+
+// The library's own data modules (src/shell/plural-data), registered with the library's class: each module calls
+// `Intl.PluralRules.__addLocaleData`, here a stand-in that keeps what it registers.
+const OWN_DATA_DIR = path.join(__dirname, '..', '..', 'shell', 'plural-data');
+{
+  const real = Object.getOwnPropertyDescriptor(Intl, 'PluralRules')!;
+  Object.defineProperty(Intl, 'PluralRules', {
+    configurable: true,
+    writable: true,
+    value: {
+      __addLocaleData: (...entries: Entry[]) => {
+        for (const entry of entries) OWN_DATA.set(entry.locale, entry.data);
+        PluralRulesLite.__addLocaleData(...entries);
+      },
+    },
+  });
+  try {
+    for (const file of fs
+      .readdirSync(OWN_DATA_DIR)
+      .filter(name => name.endsWith('.ts'))
+      .sort())
+      jest.isolateModules(() => {
+        require(path.join(OWN_DATA_DIR, file));
+      });
+  } finally {
+    Object.defineProperty(Intl, 'PluralRules', real);
+  }
+}
 
 const TYPES = ['cardinal', 'ordinal'] as const;
 const range = (from: number, to: number) =>
@@ -672,5 +705,51 @@ describe("the class's own surface", () => {
     ).toBe('other');
     expect(en.select('1e999999999')).toBe('other');
     expect(() => en.select(Symbol('n'))).toThrow(TypeError);
+  });
+});
+
+describe("the library's plural data against formatjs 6.3.1's (src/shell/plural-data)", () => {
+  // Operand strings as the class hands them to the rules: whole, decimal (with trailing zeros), large and tiny.
+  const OPERANDS = [
+    ...range(0, 120).map(String),
+    ...[1000, 1001, 10000, 100000, 1000000, 1000001, 2000000, 1e9].map(String),
+    ...['0.0', '0.1', '0.5', '1.0', '1.00', '1.5', '2.0', '2.25', '3.5'],
+    ...['5.0', '10.0', '11.1', '21.30', '100.01', '1000000.0', '0.001'],
+  ];
+  const EXPONENTS = [0, 1, 3, 6, 7];
+
+  it('covers exactly the locales formatjs has', () => {
+    expect([...OWN_DATA.keys()].sort()).toEqual(
+      [...FORMATJS_DATA.keys()].sort(),
+    );
+  });
+
+  it('the same categories, plural ranges and rules for every locale', () => {
+    const mismatches: string[] = [];
+    for (const [locale, theirs] of FORMATJS_DATA) {
+      const ours = OWN_DATA.get(locale);
+      if (!ours) {
+        mismatches.push(`${locale}: no module`);
+        continue;
+      }
+      if (JSON.stringify(ours.categories) !== JSON.stringify(theirs.categories))
+        mismatches.push(`${locale}: categories`);
+      if (
+        JSON.stringify(ours.pluralRanges ?? {cardinal: {}, ordinal: {}}) !==
+        JSON.stringify(theirs.pluralRanges ?? {cardinal: {}, ordinal: {}})
+      )
+        mismatches.push(`${locale}: plural ranges`);
+      for (const operand of OPERANDS)
+        for (const isOrdinal of [false, true])
+          for (const exponent of EXPONENTS) {
+            const a = ours.fn(operand, isOrdinal, exponent);
+            const b = theirs.fn(operand, isOrdinal, exponent);
+            if (a !== b)
+              mismatches.push(
+                `${locale} ${operand} ordinal=${isOrdinal} e=${exponent}: ${a} vs ${b}`,
+              );
+          }
+    }
+    expect(report(mismatches)).toBe('');
   });
 });

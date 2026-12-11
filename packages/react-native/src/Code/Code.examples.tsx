@@ -12,9 +12,12 @@ import {CODE_CONTRACT} from './Code.contract';
 
 export const examples = defineExamples<CodeProps>({
   name: 'Code',
-  status: 'partial',
+  status: 'platform-differences',
   gaps: [
-    "Inside a caller's React Native Text the code becomes a span of that text: its fill is drawn, but its padding and rounded corners are not (nested RN text has no box). The library's Text takes words only, so library examples set Code beside Text in a wrapping row.",
+    {
+      kind: 'platform',
+      text: "Inside a caller's React Native Text the code becomes a span of that text: its fill is drawn, but its padding and rounded corners are not (nested RN text has no box). The library's Text takes words only, so library examples set Code beside Text in a wrapping row.",
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['color'],

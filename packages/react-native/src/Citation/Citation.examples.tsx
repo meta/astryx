@@ -27,7 +27,10 @@ export const examples = defineExamples<CitationProps>({
   name: 'Citation',
   status: 'partial',
   gaps: [
-    "The number badge sits beside a line of text, not raised inside it like the web's superscript: React Native text cannot hold a pressable view inline.",
+    {
+      kind: 'missing',
+      text: "The number badge sits beside a line of text, not raised inside it like the web's superscript: React Native text cannot hold a pressable view inline.",
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['variant'],

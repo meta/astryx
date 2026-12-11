@@ -38,16 +38,44 @@ export const examples = defineExamples<DateInputProps>({
   name: 'DateInput',
   status: 'partial',
   gaps: [
-    'The default draws the Astryx field and calendar (library default `adaptive-bottom-sheet`; core’s is `adaptive-native`). The OS picker shows only where a theme (`native.presentation`, iOS Default) or the provider’s `nativePresentation` opts in, or `presentation` asks; it comes from the native platform (the controls capability: iOS UIDatePicker’s compact pill, Android’s Material date picker), and without it (Jest, the web, a host app without the native code) `native` and `adaptive-native` open the Astryx bottom-sheet calendar, the popover on a fine pointer.',
-    'iOS native: the system pill shows the system’s date style, not `format`; an empty field shows a pill drawn like it that opens the full picker in the native sheet (UIDatePicker cannot be empty); `pickerStyle` (a library prop) picks compact, inline or wheels. Android native: Material 3 colours, not the Astryx accent.',
-    '`calendar` (core main) decides the presentation only: a non-Gregorian calendar never uses the native picker, but the Astryx calendar still draws Gregorian months. Inside an InputGroup the field is always the Astryx field.',
-    'dateConstraints and changeAction are web-only (a predicate and a promise-returning action are not portable callbacks); format keeps its named values (the formatter function arm is not offered).',
-    'Clearing reports `’’` (core: undefined); weekStartsOn takes the numbers 0–6 only.',
-    'Typed dates read the locale’s numeric order, month names in the locale or English, and ISO; other spellings revert on blur. An entry outside min/max reverts instead of showing a message.',
-    'disabledMessage shows on a long press of the field and is the accessibility hint; core shows it on hover/keyboard focus.',
-    'Tapping the label does not focus the field (React Native has no label-for relation); a tap anywhere on the box does.',
-    'The calendar button is named “Choose date,” followed by the field’s label, in English until the strings catalog has the words; the month actions use Intl.RelativeTimeFormat and are English where the engine lacks it.',
+    {
+      kind: 'platform',
+      text: 'The default draws the Astryx field and calendar (library default `adaptive-bottom-sheet`; core’s is `adaptive-native`). The OS picker shows only where a theme (`native.presentation`, iOS Default) or the provider’s `nativePresentation` opts in, or `presentation` asks; it comes from the native platform (the controls capability: iOS UIDatePicker’s compact pill, Android’s Material date picker), and without it (Jest, the web, a host app without the native code) `native` and `adaptive-native` open the Astryx bottom-sheet calendar, the popover on a fine pointer.',
+    },
+    {
+      kind: 'platform',
+      text: 'iOS native: the system pill shows the system’s date style, not `format`; an empty field shows a pill drawn like it that opens the full picker in the native sheet (UIDatePicker cannot be empty); `pickerStyle` (a library prop) picks compact, inline or wheels. Android native: Material 3 colours, not the Astryx accent.',
+    },
+    {
+      kind: 'missing',
+      text: '`calendar` (core main) decides the presentation only: a non-Gregorian calendar never uses the native picker, but the Astryx calendar still draws Gregorian months. Inside an InputGroup the field is always the Astryx field.',
+    },
+    {
+      kind: 'missing',
+      text: 'dateConstraints and changeAction are web-only (a predicate and a promise-returning action are not portable callbacks); format keeps its named values (the formatter function arm is not offered).',
+    },
+    {
+      kind: 'missing',
+      text: 'Clearing reports `’’` (core: undefined); weekStartsOn takes the numbers 0–6 only.',
+    },
+    {
+      kind: 'missing',
+      text: 'Typed dates read the locale’s numeric order, month names in the locale or English, and ISO; other spellings revert on blur. An entry outside min/max reverts instead of showing a message.',
+    },
+    {
+      kind: 'platform',
+      text: 'disabledMessage shows on a long press of the field and is the accessibility hint; core shows it on hover/keyboard focus.',
+    },
+    {
+      kind: 'missing',
+      text: 'Tapping the label does not focus the field (React Native has no label-for relation); a tap anywhere on the box does.',
+    },
+    {
+      kind: 'missing',
+      text: 'The calendar button is named “Choose date,” followed by the field’s label, in English until the strings catalog has the words; the month actions use Intl.RelativeTimeFormat and are English where the engine lacks it.',
+    },
   ],
+  nativeAdditions: ['native OS picker'],
   platforms: ['ios', 'android'],
   grid: ['size'],
   examples: [

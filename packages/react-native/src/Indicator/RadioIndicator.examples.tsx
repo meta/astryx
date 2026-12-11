@@ -41,8 +41,14 @@ export const examples = defineExamples<RadioIndicatorProps>({
   name: 'RadioIndicator',
   status: 'partial',
   gaps: [
-    "Replacement by name (core defineTheme({indicators: {radio: …}}), or mapping the check indicator to a radio) is not available: the library's ThemeDefinition has no indicators entry.",
-    "Theme component overrides for the 'radio-indicator' targets are not applied; the look follows theme tokens only.",
+    {
+      kind: 'missing',
+      text: "Replacement by name (core defineTheme({indicators: {radio: …}}), or mapping the check indicator to a radio) is not available: the library's ThemeDefinition has no indicators entry.",
+    },
+    {
+      kind: 'missing',
+      text: "Theme component overrides for the 'radio-indicator' targets are not applied; the look follows theme tokens only.",
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['state', 'size'],

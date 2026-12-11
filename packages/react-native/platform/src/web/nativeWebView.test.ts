@@ -253,7 +253,7 @@ test('revision 8: a bundle source is refused before anything crosses — a bad n
   );
 });
 
-test('the web entry keeps the pre-rename name: `WebView` is `NativeWebView` (named and on the capability object) until 0.2.0', () => {
+test('the web entry keeps the pre-rename name: `WebView` is `NativeWebView` (named and on the capability object) until 0.8.0', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const entry = require('./index') as typeof import('./index');
   expect(entry.WebView).toBe(entry.NativeWebView);

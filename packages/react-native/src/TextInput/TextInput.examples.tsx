@@ -38,13 +38,32 @@ export const examples = defineExamples<TextInputProps>({
   name: 'TextInput',
   status: 'partial',
   gaps: [
-    'disabledMessage shows on a long press of the field and is the accessibility hint; core shows it on hover/keyboard focus.',
-    'The label tooltip and a `statusVariant="tooltip"` message open on a tap of their icon (the library’s Tooltip); screen readers get the tooltip words as a separate element after the trigger.',
-    'Tapping the label does not focus the field (React Native has no label-for tap relation); a tap anywhere on the box does.',
-    'React Native 0.88 has no error state for a text field (Android’s content-invalid / setError, iOS has none either), so an error is its message and the word “invalid” in the field’s name. On Android the field is labelled (accessibilityLabelledBy) by its visible label, which stays in the accessibility tree and carries the whole name, because TalkBack reads an edit field’s text before its content description; that it now speaks the name was not heard on a device.',
-    'The visible placeholder is a library Text over the empty input (one line, ending in an ellipsis when it does not fit), so it grows with the text size; typed text is the RN TextInput’s own and grows by React Native’s text-size multiplier, because RN 0.88 TextInput takes no dynamicTypeRamp (iOS follows the content-size multiplier, not the body ramp library Text uses). Not measured on a device.',
-    'The focus ring shows only when focus did not follow a touch in the box (a hardware keyboard, a screen reader, hasAutoFocus); a touch that starts on the box but turns into a scroll leaves the next focus of that field without the ring. Any focus draws the accent border.',
+    {
+      kind: 'missing',
+      text: 'disabledMessage shows on a long press of the field and is the accessibility hint; core shows it on hover/keyboard focus.',
+    },
+    {
+      kind: 'platform',
+      text: 'The label tooltip and a `statusVariant="tooltip"` message open on a tap of their icon (the library’s Tooltip); screen readers get the tooltip words as a separate element after the trigger.',
+    },
+    {
+      kind: 'missing',
+      text: 'Tapping the label does not focus the field (React Native has no label-for tap relation); a tap anywhere on the box does.',
+    },
+    {
+      kind: 'platform',
+      text: 'React Native 0.88 has no error state for a text field (Android’s content-invalid / setError, iOS has none either), so an error is its message and the word “invalid” in the field’s name. On Android the field is labelled (accessibilityLabelledBy) by its visible label, which stays in the accessibility tree and carries the whole name, because TalkBack reads an edit field’s text before its content description; that it now speaks the name was not heard on a device.',
+    },
+    {
+      kind: 'platform',
+      text: 'The visible placeholder is a library Text over the empty input (one line, ending in an ellipsis when it does not fit), so it grows with the text size; typed text is the RN TextInput’s own and grows by React Native’s text-size multiplier, because RN 0.88 TextInput takes no dynamicTypeRamp (iOS follows the content-size multiplier, not the body ramp library Text uses). Not measured on a device.',
+    },
+    {
+      kind: 'missing',
+      text: 'The focus ring shows only when focus did not follow a touch in the box (a hardware keyboard, a screen reader, hasAutoFocus); a touch that starts on the box but turns into a scroll leaves the next focus of that field without the ring. Any focus draws the accent border.',
+    },
   ],
+  nativeAdditions: ['native presentation'],
   platforms: ['ios', 'android'],
   grid: ['size'],
   examples: [

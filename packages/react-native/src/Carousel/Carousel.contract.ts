@@ -46,7 +46,7 @@ export interface CarouselCoreProps extends AstryxSharedBaseProps {
   hasPageDots?: boolean;
   /** When the back gesture may begin on a drag that starts on the carousel. 'atLeadingEdge' (the default): only once it shows its first item; until then the drag scrolls. 'always': a drag toward the back direction goes back from any position; the other way still scrolls. 'never': the carousel keeps every horizontal drag. Under every value the leading screen-edge strip still goes back on iOS. */
   backGesture?: 'always' | 'atLeadingEdge' | 'never';
-  /** Deprecated: use backGesture (true = 'always'; removed in 0.2.0). The carousel owns a horizontal drag it can still scroll; at its leading edge the drag already goes back. True gives every horizontal drag on it to the back gestures. Default false. */
+  /** Deprecated: use backGesture (true = 'always'; removed in 0.8.0). The carousel owns a horizontal drag it can still scroll; at its leading edge the drag already goes back. True gives every horizontal drag on it to the back gestures. Default false. */
   isBackSwipeAllowed?: boolean;
 }
 

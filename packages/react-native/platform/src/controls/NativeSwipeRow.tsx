@@ -63,7 +63,7 @@ export function createNativeSwipeRow(
     ...rest
   }: NativeSwipeRowProps): React.JSX.Element {
     const host = React.useRef<HostInstance>(null);
-    // The handle comes through `ref` (React 19: a prop) or, until 0.2.0, `handleRef`.
+    // The handle comes through `ref` (React 19: a prop) or, until 0.8.0, `handleRef`.
     React.useImperativeHandle<NativeSwipeRowHandle, NativeSwipeRowHandle>(
       ref ?? handleRef,
       () => ({

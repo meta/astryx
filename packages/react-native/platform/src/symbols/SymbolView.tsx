@@ -62,7 +62,7 @@ export interface SymbolViewProps
    * verb-phrase spelling (`is*` is for result fields, hook state and module methods).
    */
   readonly mirrored?: boolean;
-  /** @deprecated Use `mirrored`. Removed in 0.2.0. */
+  /** @deprecated Use `mirrored`. Removed in 0.8.0. */
   readonly isMirrored?: boolean;
   readonly style?: StyleProp<ViewStyle>;
 }

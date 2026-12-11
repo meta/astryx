@@ -26,12 +26,30 @@ export const examples = defineExamples<TabListProps>({
   name: 'TabList',
   status: 'partial',
   gaps: [
-    'role is web-only: the strip is always a tab list of tabs with their selected state (React Native has no nav landmark or aria-current, and no aria-controls for panelId).',
-    'React Native 0.88 gives the tab and tablist roles no iOS trait, and the tab-bar trait on the row (tried earlier) made UIKit treat its tabs unevenly (the selected one a tab button, the others plain buttons), so on iOS every tab is a button with the selected state and VoiceOver does not say “tab”. React Native gives a plain view no collection position, so the place (“2 of 3”) is words in the value on both platforms; tabs passed inside a fragment count as one item and get no place. Not heard on a device.',
-    'A scrolling strip draws no edge fades or arrow buttons (core shows fades, and arrows for pointers that hover); it shows no scroll indicator.',
-    'overflow="auto" keeps a fill strip to its width (tabs share it equally, labels truncate) instead of scrolling it.',
-    'The underline and scroll-into-view use the row’s onLayout geometry; right-to-left placement follows the measured row width and was not checked on a device.',
-    'No arrow-key roving focus between tabs (hardware keyboards).',
+    {
+      kind: 'platform',
+      text: 'role is web-only: the strip is always a tab list of tabs with their selected state (React Native has no nav landmark or aria-current, and no aria-controls for panelId).',
+    },
+    {
+      kind: 'platform',
+      text: 'React Native 0.88 gives the tab and tablist roles no iOS trait, and the tab-bar trait on the row (tried earlier) made UIKit treat its tabs unevenly (the selected one a tab button, the others plain buttons), so on iOS every tab is a button with the selected state and VoiceOver does not say “tab”. React Native gives a plain view no collection position, so the place (“2 of 3”) is words in the value on both platforms; tabs passed inside a fragment count as one item and get no place. Not heard on a device.',
+    },
+    {
+      kind: 'missing',
+      text: 'A scrolling strip draws no edge fades or arrow buttons (core shows fades, and arrows for pointers that hover); it shows no scroll indicator.',
+    },
+    {
+      kind: 'missing',
+      text: 'overflow="auto" keeps a fill strip to its width (tabs share it equally, labels truncate) instead of scrolling it.',
+    },
+    {
+      kind: 'platform',
+      text: 'The underline and scroll-into-view use the row’s onLayout geometry; right-to-left placement follows the measured row width and was not checked on a device.',
+    },
+    {
+      kind: 'missing',
+      text: 'No arrow-key roving focus between tabs (hardware keyboards).',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['size', 'layout'],

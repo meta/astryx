@@ -64,7 +64,7 @@ export interface CalendarCoreProps extends AstryxSharedBaseProps {
   hasSwipeNavigation?: boolean;
   /** When the back gesture may begin on a drag that starts on the day grid (with hasSwipeNavigation). Unset: the month swipe keeps its horizontal drags (the content-wide back swipe yields to it). 'always' or 'atLeadingEdge' give a drag toward the back direction to the back gesture (the other way still changes month); 'never' keeps both directions. Under every value the leading screen-edge strip still goes back on iOS. */
   backGesture?: 'always' | 'atLeadingEdge' | 'never';
-  /** Deprecated: use backGesture (true = 'always'; removed in 0.2.0). With hasSwipeNavigation the day grid owns horizontal drags (the content-wide back swipe yields to the month swipe; the screen-edge one still goes back). True gives them to the back gestures; the arrows still move months. Default false. */
+  /** Deprecated: use backGesture (true = 'always'; removed in 0.8.0). With hasSwipeNavigation the day grid owns horizontal drags (the content-wide back swipe yields to the month swipe; the screen-edge one still goes back). True gives them to the back gestures; the arrows still move months. Default false. */
   isBackSwipeAllowed?: boolean;
 }
 

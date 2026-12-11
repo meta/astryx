@@ -66,21 +66,64 @@ export const examples = defineExamples<FileInputProps>({
   name: 'FileInput',
   status: 'partial',
   gaps: [
-    "Picking needs the platform package's file picker (PHPicker, the camera and the document picker on iOS; the Photo Picker and the system file picker on Android). Without it (the web, an app without the platform package, the platform turned off) the trigger is announced unavailable, says so under it, and lists only the files the app passes in.",
-    "value is a list of file records ({name, size, type, uri}): core's browser File object and its single-file and null forms are not offered (type override). uri is a local copy (iOS: the app's temporary folder) or a content:// grant (Android) for the app to read or upload.",
-    'changeAction (upload on selection) is web-only: it returns a promise. Start an upload from onChange and show isLoading.',
-    'No drag and drop: the dropzone is a larger dashed trigger only (phones have no drop target).',
-    'With several sources a tap opens a menu: on iOS the system menu pulled down from the field (Photo Library, Take Photo, Choose File), else an action sheet; Android offers Photos and Files (no camera source).',
-    'A multiple field adds each pick to the files it holds and each file has its own Remove (core replaces the selection and has one Clear button). The trigger names the action (Choose, Replace file, Add more files) and the list holds the names; core shows the names in the trigger.',
-    "The photo source is the Astryx photo grid when the app links the photos capability (it declares photo-library access; the grid asks for it the first time it opens), else the system photo picker, which needs no permission and has no duration filter: a video longer than maxDuration is rejected after the pick. On Android the system picker's items are its grants as they are (their stored metadata is not removed).",
-    'A written video keeps its stored metadata, and a video row shows its kind glyph rather than a poster (posterUri is not filled yet).',
-    'Photos come back in their most compatible form (HEIC as JPEG), so an accept of image/heic rejects a library photo; the document picker returns the file as it is.',
-    'Sizes are in decimal units (1 KB = 1,000 bytes, written KB as iOS Files does), as iOS and Android show them; core divides by 1,024, so maxSize={5 * 1024 * 1024} reads “5.2 MB” here and “5 MB” in core. A size a picker cannot read is 0 bytes.',
-    'iOS copies each picked file into the app’s temporary folder; the copies are removed before the first pick of the next launch, so an app that keeps a file longer copies it elsewhere.',
-    'On Android, when the activity is recreated while a picker is open (a font or locale change, Don’t keep activities), the pick still settles and later picks work, but a field that the recreation remounted does not receive the picked files: choose again.',
-    'An attached status sits under the file list, not joined to the trigger box; a dropzone resolves attached to detached (core’s next-minor rule, applied now).',
-    'disabledMessage shows on a long press of the trigger and is its accessibility hint; core shows it on hover and keyboard focus.',
+    {
+      kind: 'platform',
+      text: "Picking needs the platform package's file picker (PHPicker, the camera and the document picker on iOS; the Photo Picker and the system file picker on Android). Without it (the web, an app without the platform package, the platform turned off) the trigger is announced unavailable, says so under it, and lists only the files the app passes in.",
+    },
+    {
+      kind: 'missing',
+      text: "value is a list of file records ({name, size, type, uri}): core's browser File object and its single-file and null forms are not offered (type override). uri is a local copy (iOS: the app's temporary folder) or a content:// grant (Android) for the app to read or upload.",
+    },
+    {
+      kind: 'missing',
+      text: 'changeAction (upload on selection) is web-only: it returns a promise. Start an upload from onChange and show isLoading.',
+    },
+    {
+      kind: 'platform',
+      text: 'No drag and drop: the dropzone is a larger dashed trigger only (phones have no drop target).',
+    },
+    {
+      kind: 'platform',
+      text: 'With several sources a tap opens a menu: on iOS the system menu pulled down from the field (Photo Library, Take Photo, Choose File), else an action sheet; Android offers Photos and Files (no camera source).',
+    },
+    {
+      kind: 'platform',
+      text: 'A multiple field adds each pick to the files it holds and each file has its own Remove (core replaces the selection and has one Clear button). The trigger names the action (Choose, Replace file, Add more files) and the list holds the names; core shows the names in the trigger.',
+    },
+    {
+      kind: 'platform',
+      text: "The photo source is the Astryx photo grid when the app links the photos capability (it declares photo-library access; the grid asks for it the first time it opens), else the system photo picker, which needs no permission and has no duration filter: a video longer than maxDuration is rejected after the pick. On Android the system picker's items are its grants as they are (their stored metadata is not removed).",
+    },
+    {
+      kind: 'missing',
+      text: 'A written video keeps its stored metadata, and a video row shows its kind glyph rather than a poster (posterUri is not filled yet).',
+    },
+    {
+      kind: 'platform',
+      text: 'Photos come back in their most compatible form (HEIC as JPEG), so an accept of image/heic rejects a library photo; the document picker returns the file as it is.',
+    },
+    {
+      kind: 'platform',
+      text: 'Sizes are in decimal units (1 KB = 1,000 bytes, written KB as iOS Files does), as iOS and Android show them; core divides by 1,024, so maxSize={5 * 1024 * 1024} reads “5.2 MB” here and “5 MB” in core. A size a picker cannot read is 0 bytes.',
+    },
+    {
+      kind: 'platform',
+      text: 'iOS copies each picked file into the app’s temporary folder; the copies are removed before the first pick of the next launch, so an app that keeps a file longer copies it elsewhere.',
+    },
+    {
+      kind: 'missing',
+      text: 'On Android, when the activity is recreated while a picker is open (a font or locale change, Don’t keep activities), the pick still settles and later picks work, but a field that the recreation remounted does not receive the picked files: choose again.',
+    },
+    {
+      kind: 'platform',
+      text: 'An attached status sits under the file list, not joined to the trigger box; a dropzone resolves attached to detached (core’s next-minor rule, applied now).',
+    },
+    {
+      kind: 'platform',
+      text: 'disabledMessage shows on a long press of the trigger and is its accessibility hint; core shows it on hover and keyboard focus.',
+    },
   ],
+  nativeAdditions: ['camera/photo sources'],
   platforms: ['ios', 'android'],
   grid: ['mode'],
   examples: [

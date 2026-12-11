@@ -15,9 +15,18 @@ export const examples = defineExamples<IconProps>({
   name: 'Icon',
   status: 'partial',
   gaps: [
-    "color='tertiary' draws color.iconSecondary: the resolved themes define no tertiary icon token",
-    "Under the core default theme the built-in names draw Neutral's Lucide masks, an approximation of core's own minimal heroicons-style SVG fallbacks, which have no raster here",
-    'Under a theme with no icon set at all (a custom theme the library has no masks for) a built-in name draws an empty frame of the icon size, not the development error core’s spec asks for: platform symbols (SF Symbols, Material Symbols) are not built in this exploration',
+    {
+      kind: 'missing',
+      text: "color='tertiary' draws color.iconSecondary: the resolved themes define no tertiary icon token",
+    },
+    {
+      kind: 'missing',
+      text: "Under the core default theme the built-in names draw Neutral's Lucide masks, an approximation of core's own minimal heroicons-style SVG fallbacks, which have no raster here",
+    },
+    {
+      kind: 'missing',
+      text: 'Under a theme with no icon set at all (a custom theme the library has no masks for) a built-in name draws an empty frame of the icon size, not the development error core’s spec asks for: platform symbols (SF Symbols, Material Symbols) are not built in this exploration',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['size', 'color'],

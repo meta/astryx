@@ -77,9 +77,12 @@ function AddonField({
 
 export const examples = defineExamples<InputGroupProps>({
   name: 'InputGroup',
-  status: 'partial',
+  status: 'platform-differences',
   gaps: [
-    'TextInput, NumberInput, TimeInput, DateInput, DateRangeInput, Typeahead, Selector, MultiSelector and ComplexSelector join the group. The selectors and DateRangeInput report focus while their picker is open (their trigger takes no keyboard focus of its own), so the ring follows the open picker, not a keyboard focus on the trigger.',
+    {
+      kind: 'platform',
+      text: 'TextInput, NumberInput, TimeInput, DateInput, DateRangeInput, Typeahead, Selector, MultiSelector and ComplexSelector join the group. The selectors and DateRangeInput report focus while their picker is open (their trigger takes no keyboard focus of its own), so the ring follows the open picker, not a keyboard focus on the trigger.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['size'],

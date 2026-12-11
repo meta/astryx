@@ -62,13 +62,13 @@ export const FOLDER_NOTICES = {
     ' * @packageDocumentation',
     ' * @deprecated The `@astryxdesign/react-native/platform` entry: the package root\'s platform names plus internal ones',
     ' * (no compatibility promise; listed with their replacements in the CHANGELOG). Import from `@astryxdesign/react-native`;',
-    ' * host plumbing is on `@astryxdesign/react-native/host` (internal). Removed in 0.2.0.',
+    ' * host plumbing is on `@astryxdesign/react-native/host` (internal). Removed in 0.8.0.',
     ' */',
   ].join('\n'),
 };
 /** A statement a folder's generated index ends with: a deprecated entry warns once in development where it is imported. */
 export const FOLDER_TRAILERS = {
-  platform: "if (__DEV__) console.warn('[astryx] @astryxdesign/react-native/platform is deprecated: import from @astryxdesign/react-native (host plumbing: @astryxdesign/react-native/host). Removed in 0.2.0.');",
+  platform: "if (__DEV__) console.warn('[astryx] @astryxdesign/react-native/platform is deprecated: import from @astryxdesign/react-native (host plumbing: @astryxdesign/react-native/host). Removed in 0.8.0.');",
 };
 /**
  * Side-effect imports an entry runs before its exports (a bare `import './x'` stays eager under Metro's inline requires,
@@ -108,10 +108,29 @@ const SEAM_ROOT_LEGACY = new Set(JSON.parse(fs.readFileSync(new URL('./seam-root
 export const SUBPATH_FOLDERS = ['navigation', 'navigation-legacy', 'host', 'markdown-parser', 'preview', 'shell', 'testing', 'safe-area-context'];
 /** Folders that get no generated folder index (examples has its own generated registry). */
 const NO_FOLDER_INDEX = ['__tests__', 'examples', ...SUBPATH_FOLDERS];
-export const STATUSES = ['library-implemented', 'library-partial', 'library-mobile-only', 'app-composition-approximation', 'not-implemented'];
-/** The coverage status of an examples file's `status`: `implemented`, `partial` or `mobile-only` (a library addition with no web counterpart). */
+export const STATUSES = ['library-implemented', 'library-platform-differences', 'library-partial', 'library-mobile-only', 'app-composition-approximation', 'not-implemented'];
+/** The `status` values an examples file may declare. */
+export const EXAMPLES_STATUSES = ['implemented', 'platform-differences', 'partial', 'mobile-only'];
+/** A gap's kind: `platform` (a platform limit or a deliberate difference; it cannot close on iOS and Android) or `missing` (web behaviour not built yet). */
+export const GAP_KINDS = ['platform', 'missing'];
+/**
+ * The coverage status of an examples file's `status`: `implemented`, `platform-differences`, `partial` or `mobile-only`
+ * (a library addition with no web counterpart).
+ */
 export function coverageStatus(status) {
-  return status === 'implemented' ? 'library-implemented' : status === 'mobile-only' ? 'library-mobile-only' : 'library-partial';
+  return status === 'implemented' ? 'library-implemented'
+    : status === 'platform-differences' ? 'library-platform-differences'
+      : status === 'mobile-only' ? 'library-mobile-only' : 'library-partial';
+}
+/**
+ * The status an examples file's gaps give it: no gaps → `implemented`; every gap a platform difference →
+ * `platform-differences`; any web behaviour still missing → `partial`. `mobile-only` (a library addition with no web
+ * counterpart) is declared, not derived, and keeps its gaps as differences from the platform's own control.
+ */
+export function derivedExamplesStatus(gaps, declared) {
+  if (declared === 'mobile-only') return 'mobile-only';
+  if (gaps.length === 0) return 'implemented';
+  return gaps.every(gap => gap.kind === 'platform') ? 'platform-differences' : 'partial';
 }
 /** The one `catalog` value an examples file may declare: a name outside the catalog manifest. */
 export const LIBRARY_ADDITION = 'library-addition';
@@ -409,6 +428,19 @@ function literalStrings(node, where) {
   return node.elements.map((element, index) => literalString(element, `${where}[${index}]`));
 }
 
+/** An examples file's `gaps`: an array literal of `{kind: 'platform' | 'missing', text: '…'}`, every field a literal. */
+function literalGaps(node, where) {
+  if (node && ts.isAsExpression(node)) return literalGaps(node.expression, where);
+  if (!node || !ts.isArrayLiteralExpression(node)) throw new Error(`${where}: must be an array literal of {kind, text} gaps`);
+  return node.elements.map((element, index) => {
+    if (!ts.isObjectLiteralExpression(element)) throw new Error(`${where}[${index}]: write {kind: 'platform' | 'missing', text: '…'} (every gap carries a kind)`);
+    const fields = objectProperties(element, `${where}[${index}]`);
+    const kind = literalString(fields.get('kind'), `${where}[${index}].kind`);
+    if (!GAP_KINDS.includes(kind)) throw new Error(`${where}[${index}].kind: must be 'platform' or 'missing'`);
+    return {kind, text: literalString(fields.get('text'), `${where}[${index}].text`)};
+  });
+}
+
 function objectProperties(node, where) {
   if (node && ts.isAsExpression(node)) return objectProperties(node.expression, where);
   if (!node || !ts.isObjectLiteralExpression(node)) throw new Error(`${where}: must be an object literal`);
@@ -440,8 +472,9 @@ export function readExamplesFile(file) {
   const fields = objectProperties(call.arguments[0], `${where} defineExamples argument`);
   const name = literalString(fields.get('name'), `${where} name`);
   const status = literalString(fields.get('status'), `${where} status`);
-  if (!['implemented', 'partial', 'mobile-only'].includes(status)) throw new Error(`${where}: status must be 'implemented', 'partial' or 'mobile-only'`);
-  const gaps = literalStrings(fields.get('gaps'), `${where} gaps`);
+  if (!EXAMPLES_STATUSES.includes(status)) throw new Error(`${where}: status must be one of ${EXAMPLES_STATUSES.map(value => `'${value}'`).join(', ')}`);
+  const gaps = literalGaps(fields.get('gaps'), `${where} gaps`);
+  const nativeAdditions = fields.has('nativeAdditions') ? literalStrings(fields.get('nativeAdditions'), `${where} nativeAdditions`) : [];
   const platforms = literalStrings(fields.get('platforms'), `${where} platforms`);
   const covers = fields.has('covers') ? literalStrings(fields.get('covers'), `${where} covers`) : [];
   const catalog = fields.has('catalog') ? literalString(fields.get('catalog'), `${where} catalog`) : null;
@@ -456,7 +489,7 @@ export function readExamplesFile(file) {
   const storyNodes = fields.get('stories');
   if (storyNodes && !ts.isArrayLiteralExpression(storyNodes)) throw new Error(`${where} stories: must be an array literal`);
   const stories = storyNodes ? storyNodes.elements.map((element, index) => literalString(objectProperties(element, `${where} stories[${index}]`).get('id'), `${where} stories[${index}].id`)) : [];
-  return {name, status, gaps, platforms, covers, examples, stories, catalog};
+  return {name, status, gaps, nativeAdditions, platforms, covers, examples, stories, catalog};
 }
 
 /** Every key of an exported `Record<string, DemoDefinition>` object literal in the app's demo files. */
@@ -586,7 +619,7 @@ export function computeOutputs(options) {
     const seamFile = seamModule ? resolveRelative(path.join(src, folder, 'index.ts'), `./${seamModule}`) : undefined;
     if (seamFile) {
       const seamNames = [...collectExports(seamFile)].filter(([name]) => !name.endsWith('Context') && !names.has(name) && SEAM_ROOT_LEGACY.has(name)).sort(([a], [b]) => byCode(a, b));
-      const note = `/** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */`;
+      const note = `/** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */`;
       const seamOrigins = exportOrigins(seamFile, originsSeen);
       for (const [name, kind] of seamNames) {
         if (owners.has(name)) errors.push(`duplicate export "${name}" from src/${owners.get(name)} and src/${folder}/${seamModule}`);
@@ -644,8 +677,10 @@ export function computeOutputs(options) {
       errors.push(`src/${relative}: examples name "${data.name}" is not a manifest name (a component core does not have declares catalog: '${LIBRARY_ADDITION}')`);
     }
     if (library.has(data.name)) errors.push(`src/${relative}: duplicate examples for "${data.name}" (also src/${library.get(data.name).relative})`);
-    if (data.status === 'partial' && data.gaps.length === 0) errors.push(`src/${relative}: status 'partial' needs a non-empty gaps list`);
-    if (data.status === 'implemented' && data.gaps.length > 0) errors.push(`src/${relative}: status 'implemented' must have empty gaps`);
+    const derived = derivedExamplesStatus(data.gaps, data.status);
+    if (data.status !== derived) errors.push(`src/${relative}: status '${data.status}' does not match its gaps; they give '${derived}' (no gaps: implemented; every gap kind 'platform': platform-differences; any 'missing': partial)`);
+    if (data.status === 'mobile-only' && data.gaps.length === 0) errors.push(`src/${relative}: status 'mobile-only' needs a non-empty gaps list (how it differs from the platform's own control)`);
+    if (data.nativeAdditions.some(addition => !addition.trim()) || new Set(data.nativeAdditions).size !== data.nativeAdditions.length) errors.push(`src/${relative}: nativeAdditions must be distinct, non-empty names`);
     if (data.status === 'mobile-only' && data.catalog !== LIBRARY_ADDITION) errors.push(`src/${relative}: status 'mobile-only' is for a library addition (catalog: '${LIBRARY_ADDITION}')`);
     for (const covered of data.covers) if (!manifestNames.has(covered)) errors.push(`src/${relative}: covers "${covered}", not a manifest name`);
     library.set(data.name, {...data, file, relative, folder: relative.split('/')[0]});
@@ -679,7 +714,8 @@ export function computeOutputs(options) {
     '',
   ].join('\n'));
 
-  // Coverage.
+  // Coverage. `gaps` keeps each gap's text in order; `gapKinds` gives each one's kind at the same index.
+  const gapFields = entry => ({gaps: entry.gaps.map(gap => gap.text), gapKinds: entry.gaps.map(gap => gap.kind)});
   const batches = batchByName(options.batches);
   const appDemos = readAppDemoNames(options.demos);
   const components = {};
@@ -696,16 +732,16 @@ export function computeOutputs(options) {
       row = {status: coverageStatus(own.status), folder: own.folder,
         file: fs.existsSync(file) ? posix(path.relative(options.root, file)) : null,
         examples: own.examples.map(example => example.id), stories: own.stories,
-        gaps: own.gaps, platforms: own.platforms};
+        ...gapFields(own), platforms: own.platforms, nativeAdditions: own.nativeAdditions};
     } else if (owner && rootNames.has(name)) {
       const folder = owners.get(name);
       const aliases = path.join(src, folder, 'aliases.ts');
       row = {status: coverageStatus(owner.status), folder,
         file: fs.existsSync(aliases) ? posix(path.relative(options.root, aliases)) : null,
-        examples: [], stories: [], gaps: owner.gaps, platforms: owner.platforms};
+        examples: [], stories: [], ...gapFields(owner), platforms: owner.platforms, nativeAdditions: owner.nativeAdditions};
     } else {
       row = {status: appDemos.has(name) ? 'app-composition-approximation' : 'not-implemented', folder: null, file: null,
-        examples: [], stories: [], gaps: [], platforms: []};
+        examples: [], stories: [], gaps: [], gapKinds: [], platforms: [], nativeAdditions: []};
     }
     row.aliasOf = manifestEntry.aliasOf ?? null;
     row.coveredBy = coveredBy.get(name) ?? null;
@@ -720,7 +756,7 @@ export function computeOutputs(options) {
     additions[entry.name] = {status: coverageStatus(entry.status), catalog: LIBRARY_ADDITION, folder: entry.folder,
       file: fs.existsSync(file) ? posix(path.relative(options.root, file)) : null,
       examples: entry.examples.map(example => example.id), stories: entry.stories,
-      gaps: entry.gaps, platforms: entry.platforms};
+      ...gapFields(entry), platforms: entry.platforms, nativeAdditions: entry.nativeAdditions};
   }
   const coverage = {schema_version: 2, qualification: 'not-assessed', names: manifestNames.size, counts, components, additions};
   // coverage.json records the doc app's demos and the batch plan, which a checkout of the package alone does not have:

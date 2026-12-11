@@ -95,7 +95,7 @@ function PreviewRoot({
   );
 }
 
-/** @deprecated Use `isSystemMenuAvailable()`. Removed in 0.2.0. */
+/** @deprecated Use `isSystemMenuAvailable()`. Removed in 0.8.0. */
 export const isNativeSystemMenuAvailable = isSystemMenuAvailable;
 
 type Symbols = Readonly<Record<string, string>> | undefined;

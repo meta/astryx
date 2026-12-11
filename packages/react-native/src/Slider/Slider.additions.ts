@@ -46,7 +46,7 @@ export const additions: RNAdditions = {
     isBackSwipeAllowed: {
       type: {kind: 'boolean'},
       optional: true,
-      doc: "Deprecated: use backGesture (true = 'always'; removed in 0.2.0). A horizontal slider owns its horizontal drags, also at the screen edge: iOS's back swipes and Android's back gesture leave them alone. True gives them back: the back gestures win (a vertical slider is unaffected). Default false.",
+      doc: "Deprecated: use backGesture (true = 'always'; removed in 0.8.0). A horizontal slider owns its horizontal drags, also at the screen edge: iOS's back swipes and Android's back gesture leave them alone. True gives them back: the back gestures win (a vertical slider is unaffected). Default false.",
     },
   },
 };

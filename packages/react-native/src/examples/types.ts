@@ -16,6 +16,16 @@ import type React from 'react';
 
 export type ExamplePlatform = 'ios' | 'android';
 
+/**
+ * How a component differs from its web counterpart, one sentence per difference. `kind` says whether it can close:
+ * `'platform'` — a platform limit or a deliberate difference (React Native has no such API, the contract reader's
+ * naming rules, the native control's own drawing or behaviour); `'missing'` — web behaviour not built yet.
+ */
+export interface ExampleGap {
+  kind: 'platform' | 'missing';
+  text: string;
+}
+
 export interface ExampleState<P> {
   /**
    * Controlled-pair helper: value + setter kept per example instance; knobs and typing both work.
@@ -71,13 +81,16 @@ export interface ComponentExamples<P = unknown> {
    */
   catalog?: 'library-addition';
   /**
-   * `'implemented'`: every contract behaviour is built; `'partial'`: some are not (each a gap). `'mobile-only'`: a library
-   * addition with no web counterpart, built for phones (iOS and Android); its gaps say how it differs from the platform's
-   * own control.
+   * Follows from `gaps`: `'implemented'` — no gaps; `'platform-differences'` — every web behaviour is built and every gap
+   * is a platform difference; `'partial'` — some web behaviour is missing (a gap of kind `'missing'`). `'mobile-only'`: a
+   * library addition with no web counterpart, built for phones (iOS and Android); its gaps say how it differs from the
+   * platform's own control.
    */
-  status: 'implemented' | 'partial' | 'mobile-only';
-  /** Empty when 'implemented'; each a contract behaviour not built ('mobile-only': each a difference from the platform's control). */
-  gaps: ReadonlyArray<string>;
+  status: 'implemented' | 'platform-differences' | 'partial' | 'mobile-only';
+  /** Empty when 'implemented'; each a difference from web with its kind ('mobile-only': from the platform's control). */
+  gaps: ReadonlyArray<ExampleGap>;
+  /** Short names of the native variants, modes or props the component adds beyond web (List: 'inset-grouped'). */
+  nativeAdditions?: ReadonlyArray<string>;
   /** Where the component is offered. */
   platforms: ReadonlyArray<ExamplePlatform>;
   /** Parts/aliases this file also demonstrates. */

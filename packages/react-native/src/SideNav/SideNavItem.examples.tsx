@@ -12,12 +12,24 @@ import {SIDE_NAV_ITEM_CONTRACT} from './SideNavItem.contract';
 
 export const examples = defineExamples<SideNavItemProps>({
   name: 'SideNavItem',
-  status: 'partial',
+  status: 'platform-differences',
   gaps: [
-    'collapsible takes only the config object: `{}` stands for core’s `true` (the boolean arm is not portable).',
-    'as is web-only (LinkProvider’s opener handles href).',
-    'The selected item reads as selected, not as the current page (React Native has no aria-current).',
-    'In a collapsed rail an item with no icon shows its label’s first letter; nested items open in a Popover (a bottom sheet on a compact screen), and a mouse hover does not open it.',
+    {
+      kind: 'platform',
+      text: 'collapsible takes only the config object: `{}` stands for core’s `true` (the boolean arm is not portable).',
+    },
+    {
+      kind: 'platform',
+      text: 'as is web-only (LinkProvider’s opener handles href).',
+    },
+    {
+      kind: 'platform',
+      text: 'The selected item reads as selected, not as the current page (React Native has no aria-current).',
+    },
+    {
+      kind: 'platform',
+      text: 'In a collapsed rail an item with no icon shows its label’s first letter; nested items open in a Popover (a bottom sheet on a compact screen), and a mouse hover does not open it.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['size'],

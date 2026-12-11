@@ -221,7 +221,7 @@ export type {
   PlatformMemoryMeasure,
   PlatformMemoryResult,
 } from './platformInfo/platformInfo';
-/** @deprecated Use `PlatformFeature`. Removed in 0.2.0. */
+/** @deprecated Use `PlatformFeature`. Removed in 0.8.0. */
 export type {PlatformFeatureName} from './platformInfo/platformInfo';
 export type {
   AudioPlayerOptions,
@@ -612,7 +612,7 @@ export type {
   PermissionStatus,
 } from './permissions/permissions';
 
-// ---- Deprecated (the names before the consolidated API review; every alias is removed in 0.2.0) ---------------------------
+// ---- Deprecated (the names before the consolidated API review; every alias is removed in 0.8.0) ---------------------------
 export {useRootTagDeprecated as useRootTag} from './rootTag';
 export type {CameraError, CameraErrorCode} from './camera/types';
 export type {

@@ -59,7 +59,7 @@ declare namespace withAstryxExpo {
     statelessCallbackHosts?: string[];
     /**
      * @deprecated No Info.plist key turns the sign-in's URL claim on; the plugin writes the claim into SceneDelegate and
-     * AppDelegate with `web` listed, and `false` leaves those edits out. Removed in 0.2.0.
+     * AppDelegate with `web` listed, and `false` leaves those edits out. Removed in 0.8.0.
      */
     claimsOpenURL?: boolean;
     /** The project callback table, merged by host with the app's entries. */
@@ -93,7 +93,7 @@ declare namespace withAstryxExpo {
     /** The Preview image pipeline's meta-data (with `preview` listed): `false` writes `disabled`, `true` writes `on`. */
     /** The app's image pipeline (core's install hook): `false` opts out, `true` writes on. */
     imagePipeline?: boolean;
-    /** @deprecated Set `imagePipeline`. Removed in 0.2.0. */
+    /** @deprecated Set `imagePipeline`. Removed in 0.8.0. */
     previewImagePipeline?: boolean;
   }
 

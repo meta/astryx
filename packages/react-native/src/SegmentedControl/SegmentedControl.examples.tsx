@@ -100,11 +100,26 @@ export const examples = defineExamples<SegmentedControlProps>({
   name: 'SegmentedControl',
   status: 'partial',
   gaps: [
-    'The selection moves at once: core’s sliding selection (and its cross-fade under Reduce Motion) is not animated.',
-    'Dragging the selected segment to another one does not carry the selection; a tap selects.',
-    'No arrow-key roving between segments (a single Tab stop): each segment is its own screen-reader and keyboard stop.',
-    'disabledMessage shows on a long press of a segment and is each segment’s accessibility hint; core shows it on hover and keyboard focus.',
-    'At the largest text sizes segments that do not fit move to a new row and fill it; core keeps one row and cuts every label.',
+    {
+      kind: 'missing',
+      text: 'The selection moves at once: core’s sliding selection (and its cross-fade under Reduce Motion) is not animated.',
+    },
+    {
+      kind: 'missing',
+      text: 'Dragging the selected segment to another one does not carry the selection; a tap selects.',
+    },
+    {
+      kind: 'missing',
+      text: 'No arrow-key roving between segments (a single Tab stop): each segment is its own screen-reader and keyboard stop.',
+    },
+    {
+      kind: 'missing',
+      text: 'disabledMessage shows on a long press of a segment and is each segment’s accessibility hint; core shows it on hover and keyboard focus.',
+    },
+    {
+      kind: 'platform',
+      text: 'At the largest text sizes segments that do not fit move to a new row and fill it; core keeps one row and cuts every label.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['size', 'layout'],

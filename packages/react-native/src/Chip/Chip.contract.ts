@@ -18,7 +18,7 @@ import type {IconName} from '../icons/registry';
 
 /**
  * Chip core contract: shared by iOS and Android.
- * @deprecated Use TokenChipCoreProps (Token with a variant). Removed in 0.2.0.
+ * @deprecated Use TokenChipCoreProps (Token with a variant). Removed in 0.8.0.
  */
 export interface ChipCoreProps extends AstryxSharedBaseProps {
   /** Text label displayed inside the chip (core Token). */
@@ -51,7 +51,7 @@ export interface ChipCoreProps extends AstryxSharedBaseProps {
   endContent?: React.ReactNode;
 }
 
-/** @deprecated Chip is Token's selectable variants. Removed in 0.2.0. */
+/** @deprecated Chip is Token's selectable variants. Removed in 0.8.0. */
 export const CHIP_CONTRACT: ContractData = {
   name: 'Chip',
   baseTarget: 'root',

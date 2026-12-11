@@ -3,7 +3,7 @@
 > **Deprecated: aliases only.** The package no longer depends on React Navigation (build 59). Use the Astryx router,
 > `@astryxdesign/react-native/navigation` (the platform's own navigation hosts); migrate with
 > [docs/migration/navigation-0.1.x.md](../../../../docs/migration/navigation-0.1.x.md). Every name here is removed in
-> 0.2.0. Add nothing new here.
+> 0.8.0. Add nothing new here.
 
 The former React Navigation 8 binding. Its React Navigation code is gone: each name it exported is kept for one minor as
 a `@deprecated` alias of the router's equivalent, or as a thin shim with no React Navigation import (the table below).

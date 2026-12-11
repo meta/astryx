@@ -200,11 +200,24 @@ export const examples = defineExamples<TabBarProps>({
   catalog: 'library-addition',
   status: 'partial',
   gaps: [
-    'Core has no app-drawn tab bar; lab TabBar is its web counterpart and the API takes its shape (TabBarItem children, value / onChange / onReselect, moreValue); accessory (the circle), accessoryEdge and bottomAccessory are this library’s. The floating pill is its own look (`layout="pill"`, with an IconButton as its `accessory`). TabBarItem panelId and TabBarMoreList are web-only.',
-    'The bar does not own navigation: the app or its router keeps the selected tab (in a tab navigator’s `tabBar`, TabBar.ForNavigation).',
-    'iOS: drawn on the chrome glass to the system bar’s sizes; it is not UITabBar (no system search tab, sidebar adaptation or customization). The minimize springs only where the platform’s glass view animates layout; drawn, the layout swaps.',
-    'Android: Material 3’s navigation bar, drawn; minimize hides the bar on scroll (both minimize values).',
+    {
+      kind: 'missing',
+      text: 'Core has no app-drawn tab bar; lab TabBar is its web counterpart and the API takes its shape (TabBarItem children, value / onChange / onReselect, moreValue); accessory (the circle), accessoryEdge and bottomAccessory are this library’s. The floating pill is its own look (`layout="pill"`, with an IconButton as its `accessory`). TabBarItem panelId and TabBarMoreList are web-only.',
+    },
+    {
+      kind: 'platform',
+      text: 'The bar does not own navigation: the app or its router keeps the selected tab (in a tab navigator’s `tabBar`, TabBar.ForNavigation).',
+    },
+    {
+      kind: 'missing',
+      text: 'iOS: drawn on the chrome glass to the system bar’s sizes; it is not UITabBar (no system search tab, sidebar adaptation or customization). The minimize springs only where the platform’s glass view animates layout; drawn, the layout swaps.',
+    },
+    {
+      kind: 'platform',
+      text: 'Android: Material 3’s navigation bar, drawn; minimize hides the bar on scroll (both minimize values).',
+    },
   ],
+  nativeAdditions: ['minimize on scroll', 'bottom accessory'],
   platforms: ['ios', 'android'],
   examples: [
     {

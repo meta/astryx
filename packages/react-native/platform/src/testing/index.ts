@@ -3,7 +3,7 @@
 /**
  * `@astryxdesign/react-native/testing`: the one way a Jest suite scripts this package's native side
  * Mocks only; nothing here is app API. The library's plumbing that used to
- * be exported here is deprecated (removed in 0.2.0): what the library's hosts still read moved to `/host`
+ * be exported here is deprecated (removed in 0.8.0): what the library's hosts still read moved to `/host`
  * (`toNativeMenu`), the rest has no consumer outside the library's own engine code.
  *
  * `mockPlatform(shapes)` gives each module one of three shapes — the testing convention of the README's spec evolution
@@ -312,7 +312,7 @@ export {
   installPlainVectorViewForTesting,
   PlainVectorView,
 } from './plainVectorView';
-/** @deprecated Use `mockPlatform({capabilities: {camera: null}})`. Removed in 0.2.0. */
+/** @deprecated Use `mockPlatform({capabilities: {camera: null}})`. Removed in 0.8.0. */
 export {setCapabilityForTesting} from '../platform';
 import {setNavigationHostViewsForTesting} from '../overrides/navigationHosts';
 import contractFeatureRecord from '../../contracts/features.json';
@@ -573,9 +573,9 @@ export {
 export {ICON_VIEW_NAME, IMAGE_VIEW_NAME};
 export {SCROLL_EDGE_VIEW_NAME};
 export {GLASS_VIEW_NAME};
-/** @deprecated The presentation host's own table (nothing outside it reads it). Removed in 0.2.0. */
+/** @deprecated The presentation host's own table (nothing outside it reads it). Removed in 0.8.0. */
 export {NATIVE_PRESENTATION_KINDS} from '../presentation/NativePresentationHost';
-/** @deprecated The library's file-picker engine name (unused). Removed in 0.2.0. */
+/** @deprecated The library's file-picker engine name (unused). Removed in 0.8.0. */
 export {FILE_PICKER_ENGINE_NAME} from '../filePicker/filePicker';
 
 // ---- Module spec shapes of the capability packages, as this entry fakes them (their specs live in those packages; each
@@ -1101,7 +1101,7 @@ export interface PlatformMocks {
   /**
    * Native views by exported component name (`PdfView`, `CameraView`, `NativeWebView`, `NativeVideoView`, `NativeButton`, `SymbolView`,
    * `GlassContainerView`, …):
-   * registered or not. The registry name (`AstryxPdfView`) is still accepted for one release; removed in 0.2.0.
+   * registered or not. The registry name (`AstryxPdfView`) is still accepted for one release; removed in 0.8.0.
    */
   readonly views?: Readonly<Record<string, boolean>>;
   /**
@@ -1113,7 +1113,7 @@ export interface PlatformMocks {
   >;
   /**
    * @deprecated Use the module keys above (`haptics`, `clipboard`, `datePicker`, `authSession`, `webViewInfo`) and
-   * `views`; a handle laid over the binary's by its internal key. Removed in 0.2.0.
+   * `views`; a handle laid over the binary's by its internal key. Removed in 0.8.0.
    */
   readonly native?: Partial<PlatformNative>;
 }
@@ -1250,7 +1250,7 @@ const VIEW_NAMES: Readonly<Record<string, string>> = {
   PhotoThumbnail: PHOTO_THUMBNAIL_VIEW_COMPONENT_NAME,
   NativeWebView: NATIVE_WEB_VIEW_NAME,
   NativeVideoView: NATIVE_VIDEO_VIEW_NAME,
-  // The pre-rename keys (removed in 0.2.0).
+  // The pre-rename keys (removed in 0.8.0).
   WebView: NATIVE_WEB_VIEW_NAME,
   VideoView: NATIVE_VIDEO_VIEW_NAME,
   PreviewHostView: PREVIEW_HOST_COMPONENT_NAME,
@@ -1436,7 +1436,7 @@ export function emitNetworkState(state: NetworkStateInput): void {
   networkListeners.forEach(listener => listener(networkState));
 }
 
-/** @deprecated Use `emitNetworkState({isConnected, type, isMetered, isConstrained})` (the public shape). Removed in 0.2.0. */
+/** @deprecated Use `emitNetworkState({isConnected, type, isMetered, isConstrained})` (the public shape). Removed in 0.8.0. */
 export function emitNetworkChange(change: Partial<NetworkChange>): void {
   networkState = {...networkState, ...change};
   networkListeners.forEach(listener => listener(networkState));
@@ -1516,7 +1516,7 @@ export function audioTrackRequests(): ReadonlyArray<Record<string, unknown>> {
   return audioTrackCalls;
 }
 
-/** @deprecated Use `emitMediaState(player, state)` (the public shape). Removed in 0.2.0. */
+/** @deprecated Use `emitMediaState(player, state)` (the public shape). Removed in 0.8.0. */
 export function emitAudioState(
   playerId: string,
   state: Partial<Omit<AudioStateEvent, 'playerId'>>,
@@ -4371,31 +4371,31 @@ export function mockPlatform(mocks: PlatformMocks): PlatformMock {
 }
 
 // ---- Deprecated: the library's plumbing, now on `/host` (and the public entry); the internal handle record ---------------
-/** @deprecated Import `GestureOwnerView` from the package root. Removed in 0.2.0. */
+/** @deprecated Import `GestureOwnerView` from the package root. Removed in 0.8.0. */
 export {GestureOwnerView} from '../GestureOwnerView';
-/** @deprecated Import it from `/host`. Removed in 0.2.0. */
+/** @deprecated Import it from `/host`. Removed in 0.8.0. */
 export {GestureOwnerStrategyContext} from '../GestureOwnerView';
 export type {GestureOwnerViewProps} from '../GestureOwnerView';
-/** @deprecated Import `GestureRootView` from the package root. Removed in 0.2.0. */
+/** @deprecated Import `GestureRootView` from the package root. Removed in 0.8.0. */
 export {GestureRootView} from '../GestureRootView';
-/** @deprecated Import `SystemMenuView` from the package root. Removed in 0.2.0. */
+/** @deprecated Import `SystemMenuView` from the package root. Removed in 0.8.0. */
 export {NativeSystemMenu} from '../menu/NativeSystemMenu';
-/** @deprecated Import `PresentationHostView` from the package root. Removed in 0.2.0. */
+/** @deprecated Import `PresentationHostView` from the package root. Removed in 0.8.0. */
 export {NativePresentationHost} from '../presentation/NativePresentationHost';
-/** @deprecated `CameraSimulation.scene` on `/simulation`. Removed in 0.2.0. */
+/** @deprecated `CameraSimulation.scene` on `/simulation`. Removed in 0.8.0. */
 export {simulatedScene} from '../camera/simulated';
-/** @deprecated On `/host` (it was on `/internal`). Removed in 0.2.0. */
+/** @deprecated On `/host` (it was on `/internal`). Removed in 0.8.0. */
 export {DEFAULT_PHOTO_TIMEOUT_MS} from '../camera/simulated';
-/** @deprecated The library's file-picker engine plumbing (nothing outside the engine set reads it). Removed in 0.2.0. */
+/** @deprecated The library's file-picker engine plumbing (nothing outside the engine set reads it). Removed in 0.8.0. */
 export {filePickerSources, pickFiles} from '../filePicker/filePicker';
-/** @deprecated `pickerStartingValue` on `/host`. Removed in 0.2.0. */
+/** @deprecated `pickerStartingValue` on `/host`. Removed in 0.8.0. */
 export {startingValue} from '../datePicker/values';
-/** @deprecated The library's system-menu plumbing (nothing outside the host reads it). Removed in 0.2.0. */
+/** @deprecated The library's system-menu plumbing (nothing outside the host reads it). Removed in 0.8.0. */
 export {sfSymbolFor} from '../menu/symbols';
-/** @deprecated Import `toNativeMenu` from `/host`. Removed in 0.2.0. */
+/** @deprecated Import `toNativeMenu` from `/host`. Removed in 0.8.0. */
 export {toNativeMenu} from '../menu/toNative';
 export type {NativeMenuJSON, NativeMenuJSONElement} from '../menu/toNative';
-/** @deprecated Use `mockPlatform`'s module keys and `views`. Removed in 0.2.0. */
+/** @deprecated Use `mockPlatform`'s module keys and `views`. Removed in 0.8.0. */
 export {handles as nativeHandles, setNativeForTesting} from '../nativeHandles';
-/** @deprecated The internal handle record leaves the test API; use `mockPlatform`'s keys. Removed in 0.2.0. */
+/** @deprecated The internal handle record leaves the test API; use `mockPlatform`'s keys. Removed in 0.8.0. */
 export type {PlatformNative} from '../nativeTypes';

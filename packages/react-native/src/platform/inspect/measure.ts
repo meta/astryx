@@ -33,7 +33,7 @@ export interface MeasureOptions {
    * true. See `isHostHidden`.
    */
   readonly skipHidden?: boolean;
-  /** @deprecated The old name of `skipHidden`. Removed in 0.2.0. */
+  /** @deprecated The old name of `skipHidden`. Removed in 0.8.0. */
   readonly skipUnfocusedScreens?: boolean;
 }
 

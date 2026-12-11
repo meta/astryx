@@ -75,12 +75,60 @@ describe('defineExamples', () => {
     [
       'partial without gaps',
       {...base, status: 'partial' as const},
-      /needs at least one gap/,
+      /status 'partial' does not match its gaps, which give 'implemented'/,
     ],
-    ['implemented with gaps', {...base, gaps: ['x']}, /must have no gaps/],
+    [
+      'implemented with gaps',
+      {...base, gaps: [{kind: 'missing' as const, text: 'x'}]},
+      /status 'implemented' does not match its gaps, which give 'partial'/,
+    ],
+    [
+      'partial with only platform gaps',
+      {
+        ...base,
+        status: 'partial' as const,
+        gaps: [{kind: 'platform' as const, text: 'x'}],
+      },
+      /which give 'platform-differences'/,
+    ],
+    [
+      'platform differences with a missing gap',
+      {
+        ...base,
+        status: 'platform-differences' as const,
+        gaps: [
+          {kind: 'platform' as const, text: 'x'},
+          {kind: 'missing' as const, text: 'y'},
+        ],
+      },
+      /which give 'partial'/,
+    ],
+    [
+      'a gap without a kind',
+      {
+        ...base,
+        status: 'partial' as const,
+        gaps: [
+          {kind: 'later', text: 'x'} as unknown as {
+            kind: 'missing';
+            text: string;
+          },
+        ],
+      },
+      /every gap needs kind 'platform' or 'missing'/,
+    ],
+    [
+      'repeated native additions',
+      {...base, nativeAdditions: ['inset-grouped', 'inset-grouped']},
+      /nativeAdditions must be distinct/,
+    ],
     [
       'mobile-only on a catalog name',
-      {...base, status: 'mobile-only' as const, gaps: ['x']},
+      {
+        ...base,
+        status: 'mobile-only' as const,
+        gaps: [{kind: 'platform' as const, text: 'x'}],
+      },
       /is for a library addition/,
     ],
     ['no platforms', {...base, platforms: []}, /at least one platform/],

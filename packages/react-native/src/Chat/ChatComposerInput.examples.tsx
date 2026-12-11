@@ -13,12 +13,30 @@ export const examples = defineExamples<ChatComposerInputProps>({
   name: 'ChatComposerInput',
   status: 'partial',
   gaps: [
-    'Text size: the field grows to maxRows lines at the current text size (the lines grow with it), then scrolls, as Messages’ field does; the system accessibility audit reports that scrolling cap as partial Dynamic Type support.',
-    'No trigger menus (@ / typeahead) and no inline token badges: the React Native TextInput holds plain text only, so tokens stay as their serialized text (triggers, debounceMs, pasteAsToken web-only).',
-    'No history recall: ArrowUp/ArrowDown are not reported by the RN TextInput from a touch keyboard (hasHistory web-only).',
-    'No paste handling or file intake (onPaste, onFiles web-only; React Native core has no paste event or drop target).',
-    'No imperative ChatComposerInputHandle (insertToken, expandToken, insertText, getValue; handleRef web-only): the forwarded ref is InputHandle (focus, blur, isFocused), the only ref the library forwards.',
-    'onKeyDown is web-only: Return submits (Send key) or, with enterKeyHint="enter", inserts a line break; a hardware keyboard’s Shift+Enter newline is not distinguished.',
+    {
+      kind: 'platform',
+      text: 'Text size: the field grows to maxRows lines at the current text size (the lines grow with it), then scrolls, as Messages’ field does; the system accessibility audit reports that scrolling cap as partial Dynamic Type support.',
+    },
+    {
+      kind: 'missing',
+      text: 'No trigger menus (@ / typeahead) and no inline token badges: the React Native TextInput holds plain text only, so tokens stay as their serialized text (triggers, debounceMs, pasteAsToken web-only).',
+    },
+    {
+      kind: 'missing',
+      text: 'No history recall: ArrowUp/ArrowDown are not reported by the RN TextInput from a touch keyboard (hasHistory web-only).',
+    },
+    {
+      kind: 'missing',
+      text: 'No paste handling or file intake (onPaste, onFiles web-only; React Native core has no paste event or drop target).',
+    },
+    {
+      kind: 'missing',
+      text: 'No imperative ChatComposerInputHandle (insertToken, expandToken, insertText, getValue; handleRef web-only): the forwarded ref is InputHandle (focus, blur, isFocused), the only ref the library forwards.',
+    },
+    {
+      kind: 'missing',
+      text: 'onKeyDown is web-only: Return submits (Send key) or, with enterKeyHint="enter", inserts a line break; a hardware keyboard’s Shift+Enter newline is not distinguished.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

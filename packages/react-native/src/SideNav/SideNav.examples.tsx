@@ -50,11 +50,26 @@ export const examples = defineExamples<SideNavProps>({
   name: 'SideNav',
   status: 'partial',
   gaps: [
-    'collapsible takes only the config object: `{}` stands for core’s `true` (the boolean arm is not portable).',
-    'resizable is web-only: no drag handle or saved width; the width is core’s 260 dp default (the drawer’s width inside AppShell’s mobile drawer, where it never collapses).',
-    'handleRef is web-only (deprecated; hand the button the same collapsible config).',
-    'No navigation landmark (React Native has none); the collapsed rail’s flyouts open on a tap, not on hover.',
-    'topContent and footer are drawn as given in the collapsed rail (clipped to its width).',
+    {
+      kind: 'platform',
+      text: 'collapsible takes only the config object: `{}` stands for core’s `true` (the boolean arm is not portable).',
+    },
+    {
+      kind: 'missing',
+      text: 'resizable is web-only: no drag handle or saved width; the width is core’s 260 dp default (the drawer’s width inside AppShell’s mobile drawer, where it never collapses).',
+    },
+    {
+      kind: 'platform',
+      text: 'handleRef is web-only (deprecated; hand the button the same collapsible config).',
+    },
+    {
+      kind: 'platform',
+      text: 'No navigation landmark (React Native has none); the collapsed rail’s flyouts open on a tap, not on hover.',
+    },
+    {
+      kind: 'missing',
+      text: 'topContent and footer are drawn as given in the collapsed rail (clipped to its width).',
+    },
   ],
   platforms: ['ios', 'android'],
   covers: [

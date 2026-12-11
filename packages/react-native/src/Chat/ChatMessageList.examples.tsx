@@ -114,10 +114,22 @@ export const examples = defineExamples<ChatMessageListProps>({
   name: 'ChatMessageList',
   status: 'partial',
   gaps: [
-    'No log role or polite live region: React Native has neither for a list, so most new messages are not announced; isStreaming sets busy on the list frame (what VoiceOver/TalkBack do with it is not measured).',
-    'Finished replies are announced by the list itself (announceOnComplete): once when isStreaming ends, or when an assistant message arrives complete; the words default to the newest message’s text when its props spell it out. Not heard on a device.',
-    'scrollToTopAction fires from the FlatList’s start-reached callback, which also fires when a short list already shows its top (once the mount settled); core waits for a scroll to the top.',
-    'The list is not inverted: rows read oldest → newest in document order, and the list scrolls itself to the end on mount, on an append while at the latest, on a stream step and when the frame under it changes. Whether a device reaches the end without a visible jump, and the screen-reader order, are not measured here.',
+    {
+      kind: 'missing',
+      text: 'No log role or polite live region: React Native has neither for a list, so most new messages are not announced; isStreaming sets busy on the list frame (what VoiceOver/TalkBack do with it is not measured).',
+    },
+    {
+      kind: 'platform',
+      text: 'Finished replies are announced by the list itself (announceOnComplete): once when isStreaming ends, or when an assistant message arrives complete; the words default to the newest message’s text when its props spell it out. Not heard on a device.',
+    },
+    {
+      kind: 'missing',
+      text: 'scrollToTopAction fires from the FlatList’s start-reached callback, which also fires when a short list already shows its top (once the mount settled); core waits for a scroll to the top.',
+    },
+    {
+      kind: 'platform',
+      text: 'The list is not inverted: rows read oldest → newest in document order, and the list scrolls itself to the end on mount, on an append while at the latest, on a stream step and when the frame under it changes. Whether a device reaches the end without a visible jump, and the screen-reader order, are not measured here.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

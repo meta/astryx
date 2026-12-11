@@ -270,17 +270,48 @@ export const examples = defineExamples<ListProps>({
   name: 'List',
   status: 'partial',
   gaps: [
-    'listStyle markers (disc, circle, decimal) and start are not offered: upstream’s contract reader treats every prop name ending in Style as a web styling input',
-    "edge='flush' clips row backgrounds at the list’s edges, so their outer corners are cut square instead of being drawn inside the content line",
-    "edge='bleed' reaches the container’s edges, but row text keeps the row padding instead of moving onto the heading’s line, and rows keep Item’s rounded corners",
-    'header is not linked to the list as its name (React Native has no aria-labelledby); it is read before the rows',
-    'Data mode: data + renderItem draw one row per item, windowed and recycled when the List is its own scroller (it then needs a bounded height and a width from its parent: rows are placed absolutely). A row’s own state starts fresh for each item; hasRowReuse keeps row components across items for rows without state. No sticky section headers; a screen reader moves through the drawn rows. Inside an owner’s ScrollView every item is drawn in flow (a numColumns grid keeps its columns). The data props are declared on the component, not in the generated contract.',
-    'scrollProps (as CodeBlock’s scrollable + scrollProps): a data-mode List that is its own scroller takes the scroll-view props a screen gives its body scroller (useScreenScrollProps() fits), so a screen whose body is one List collapses its large title and minimizes its tab bar with it; its ref, onScroll, onLayout, onScrollEndDrag, onMomentumScrollEnd and onContentSizeChange run beside the List’s own, contentContainerStyle’s numeric padding is laid out by the list (percentages are dropped), the List’s onRefresh wins over a given refreshControl and Android keeps nested scrolling on. Ignored when the List flows inside a parent’s scroll. The List provides its scroller as the chrome scroll source of what it holds (its header’s windowed content).',
-    'ref (data mode, its own scroller): a ListHandle with FlatList’s scrollToOffset, scrollToIndex (viewPosition) and scrollToEnd. The rows at the target are drawn in the render that moves the scroll, so a jump (a grid that changes its column count and keeps the item under the fingers) shows no rows not drawn yet; on Android a jump past the end the native scroller still has is sent again once the new content height lands. On iOS scrollToOffset keeps an offset above 0 (a page rests under the bars at minus its adjusted top inset); everything else stops at the top. Core’s web List has no scroll handle. In flow inside a parent’s scroll, or with children, the ref stays null.',
-    'insetGrouped owns the page edge: on iOS it insets itself by UIKit’s layout margin, as Settings (16 pt up to 402 pt wide, 20 from 414), so its container must not pad horizontally (a padded container puts the cards at 32 and the text at 48 instead of 16 and 32); ListGroupedPage holds the groups on one scroll and applies the edge once on every platform (iOS nothing, Android and the web the screen gutter). A dev warning fires only for ListGroupedPage’s own content style: a List cannot see its parent’s padding. insetGrouped’s page metrics and header/footer are public (useGroupedListMetrics, ListGroupedHeader, ListGroupedFooter; List reads the same hook), so a grouped page that windows its own rows lines up with List. In data mode an insetGrouped List keeps its header and footer outside the windowed card, so they do not scroll with the rows, and it takes no header or footer rows inside the card: such a page draws its own FlatList with those parts.',
-    'On Android and the web, insetGrouped’s card draws its hairline frame where its surface is faint against the page (backgroundBody): the List cannot read a sheet’s or a card’s own colour behind it, so on those the frame follows the page rule (the same caveat as SearchField’s auto fill).',
-    'Ahead of core 0.7.17: density="table" (Item’s table rows) and separatorInset (auto by default; full, text, content, none). auto: a row with a leading icon/glyph takes the text inset to the trailing margin, a row without one the symmetric content inset, and the upper row of a boundary decides (each row’s line is its own bottom line, as UIKit’s); core draws full-width dividers. Also added here: variant="insetGrouped" (iOS Settings’ grouped list: the rows in a rounded surface card, the header and footer outside it on the rows’ text line, dividers auto by default; no frame on iOS, as Settings; on Android and the web a frame only where its surface is faint on the page), footer, and separatorColor (auto, or border: the plain border in every mode); rowMinHeight (the rows’ minimum height at the default text size, grown with the text size and raised to the platform’s minimum touch target: 44 pt iOS, 48 dp Android); ListItem toggle (a switch row: one switch element; iOS flips from the switch only, Android from the whole row) and tone="destructive". separatorInset is declared on the component, not in the generated contract (the generator types only props core documents), so the doc site’s contract table does not list it. A text inset follows the Item’s reported text inset; a measured start slot (anything but an ItemGlyph) moves the hairline after its first layout. A content inset is the density’s inline padding at both ends, known without a report.',
+    {
+      kind: 'platform',
+      text: 'listStyle markers (disc, circle, decimal) and start are not offered: upstream’s contract reader treats every prop name ending in Style as a web styling input',
+    },
+    {
+      kind: 'missing',
+      text: "edge='flush' clips row backgrounds at the list’s edges, so their outer corners are cut square instead of being drawn inside the content line",
+    },
+    {
+      kind: 'missing',
+      text: "edge='bleed' reaches the container’s edges, but row text keeps the row padding instead of moving onto the heading’s line, and rows keep Item’s rounded corners",
+    },
+    {
+      kind: 'platform',
+      text: 'header is not linked to the list as its name (React Native has no aria-labelledby); it is read before the rows',
+    },
+    {
+      kind: 'platform',
+      text: 'Data mode: data + renderItem draw one row per item, windowed and recycled when the List is its own scroller (it then needs a bounded height and a width from its parent: rows are placed absolutely). A row’s own state starts fresh for each item; hasRowReuse keeps row components across items for rows without state. No sticky section headers; a screen reader moves through the drawn rows. Inside an owner’s ScrollView every item is drawn in flow (a numColumns grid keeps its columns). The data props are declared on the component, not in the generated contract.',
+    },
+    {
+      kind: 'platform',
+      text: 'scrollProps (as CodeBlock’s scrollable + scrollProps): a data-mode List that is its own scroller takes the scroll-view props a screen gives its body scroller (useScreenScrollProps() fits), so a screen whose body is one List collapses its large title and minimizes its tab bar with it; its ref, onScroll, onLayout, onScrollEndDrag, onMomentumScrollEnd and onContentSizeChange run beside the List’s own, contentContainerStyle’s numeric padding is laid out by the list (percentages are dropped), the List’s onRefresh wins over a given refreshControl and Android keeps nested scrolling on. Ignored when the List flows inside a parent’s scroll. The List provides its scroller as the chrome scroll source of what it holds (its header’s windowed content).',
+    },
+    {
+      kind: 'platform',
+      text: 'ref (data mode, its own scroller): a ListHandle with FlatList’s scrollToOffset, scrollToIndex (viewPosition) and scrollToEnd. The rows at the target are drawn in the render that moves the scroll, so a jump (a grid that changes its column count and keeps the item under the fingers) shows no rows not drawn yet; on Android a jump past the end the native scroller still has is sent again once the new content height lands. On iOS scrollToOffset keeps an offset above 0 (a page rests under the bars at minus its adjusted top inset); everything else stops at the top. Core’s web List has no scroll handle. In flow inside a parent’s scroll, or with children, the ref stays null.',
+    },
+    {
+      kind: 'platform',
+      text: 'insetGrouped owns the page edge: on iOS it insets itself by UIKit’s layout margin, as Settings (16 pt up to 402 pt wide, 20 from 414), so its container must not pad horizontally (a padded container puts the cards at 32 and the text at 48 instead of 16 and 32); ListGroupedPage holds the groups on one scroll and applies the edge once on every platform (iOS nothing, Android and the web the screen gutter). A dev warning fires only for ListGroupedPage’s own content style: a List cannot see its parent’s padding. insetGrouped’s page metrics and header/footer are public (useGroupedListMetrics, ListGroupedHeader, ListGroupedFooter; List reads the same hook), so a grouped page that windows its own rows lines up with List. In data mode an insetGrouped List keeps its header and footer outside the windowed card, so they do not scroll with the rows, and it takes no header or footer rows inside the card: such a page draws its own FlatList with those parts.',
+    },
+    {
+      kind: 'platform',
+      text: 'On Android and the web, insetGrouped’s card draws its hairline frame where its surface is faint against the page (backgroundBody): the List cannot read a sheet’s or a card’s own colour behind it, so on those the frame follows the page rule (the same caveat as SearchField’s auto fill).',
+    },
+    {
+      kind: 'platform',
+      text: 'Ahead of core 0.7.17: density="table" (Item’s table rows) and separatorInset (auto by default; full, text, content, none). auto: a row with a leading icon/glyph takes the text inset to the trailing margin, a row without one the symmetric content inset, and the upper row of a boundary decides (each row’s line is its own bottom line, as UIKit’s); core draws full-width dividers. Also added here: variant="insetGrouped" (iOS Settings’ grouped list: the rows in a rounded surface card, the header and footer outside it on the rows’ text line, dividers auto by default; no frame on iOS, as Settings; on Android and the web a frame only where its surface is faint on the page), footer, and separatorColor (auto, or border: the plain border in every mode); rowMinHeight (the rows’ minimum height at the default text size, grown with the text size and raised to the platform’s minimum touch target: 44 pt iOS, 48 dp Android); ListItem toggle (a switch row: one switch element; iOS flips from the switch only, Android from the whole row) and tone="destructive". separatorInset is declared on the component, not in the generated contract (the generator types only props core documents), so the doc site’s contract table does not list it. A text inset follows the Item’s reported text inset; a measured start slot (anything but an ItemGlyph) moves the hairline after its first layout. A content inset is the density’s inline padding at both ends, known without a report.',
+    },
   ],
+  nativeAdditions: ['inset-grouped', 'windowed data mode', 'scrollProps'],
   platforms: ['ios', 'android'],
   covers: ['ListItem'],
   grid: ['density', 'edge'],

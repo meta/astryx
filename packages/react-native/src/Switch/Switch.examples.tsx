@@ -38,12 +38,28 @@ export const examples = defineExamples<SwitchProps>({
   name: 'Switch',
   status: 'partial',
   gaps: [
-    'The switch is drawn from tokens by default (core’s track and thumb boxes, radius.full corners: a pill, or square under Y2K); the thumb slides at the theme’s fast duration (none under Reduce Motion) and a tap plays the `toggle` haptic. The thumb can be dragged across the track as UISwitch’s and the Material switch’s can (it follows the finger; a release past the midpoint or a flick commits, with one onChange and the haptic; short of it the thumb slides back and nothing is reported; disabled and loading ignore it); core has no drag. A tap on the row and a screen reader’s activate toggle as before.',
-    "The system switch (UISwitch / Material switch) draws only under a native opt-in: a theme that prefers platform controls (`native.presentation`, iOS Default) or the provider’s `nativePresentation` (`'all'`, `{Switch: 'adaptive-native'}`), and only where radius.full is a pill (Y2K keeps the drawn square). It keeps its platform size and shape: `size` (core 32 × 20 / 40 × 24 px tracks) sets only the row rhythm.",
-    'isLoading draws a spinner beside the switch, not inside the thumb (the system switch cannot hold one; the drawn switch matches it).',
-    'disabledMessage shows on a long press of the row and is the accessibility hint; core shows it on hover/keyboard focus.',
-    "On iOS the row follows the system toggle layout (label leading, switch trailing, spread), as upstream rules (labelPosition/labelSpacing are Android-only); core's web default is the label after the switch.",
+    {
+      kind: 'platform',
+      text: 'The switch is drawn from tokens by default (core’s track and thumb boxes, radius.full corners: a pill, or square under Y2K); the thumb slides at the theme’s fast duration (none under Reduce Motion) and a tap plays the `toggle` haptic. The thumb can be dragged across the track as UISwitch’s and the Material switch’s can (it follows the finger; a release past the midpoint or a flick commits, with one onChange and the haptic; short of it the thumb slides back and nothing is reported; disabled and loading ignore it); core has no drag. A tap on the row and a screen reader’s activate toggle as before.',
+    },
+    {
+      kind: 'platform',
+      text: "The system switch (UISwitch / Material switch) draws only under a native opt-in: a theme that prefers platform controls (`native.presentation`, iOS Default) or the provider’s `nativePresentation` (`'all'`, `{Switch: 'adaptive-native'}`), and only where radius.full is a pill (Y2K keeps the drawn square). It keeps its platform size and shape: `size` (core 32 × 20 / 40 × 24 px tracks) sets only the row rhythm.",
+    },
+    {
+      kind: 'platform',
+      text: 'isLoading draws a spinner beside the switch, not inside the thumb (the system switch cannot hold one; the drawn switch matches it).',
+    },
+    {
+      kind: 'missing',
+      text: 'disabledMessage shows on a long press of the row and is the accessibility hint; core shows it on hover/keyboard focus.',
+    },
+    {
+      kind: 'platform',
+      text: "On iOS the row follows the system toggle layout (label leading, switch trailing, spread), as upstream rules (labelPosition/labelSpacing are Android-only); core's web default is the label after the switch.",
+    },
   ],
+  nativeAdditions: ['native presentation'],
   platforms: ['ios', 'android'],
   grid: ['size'],
   examples: [

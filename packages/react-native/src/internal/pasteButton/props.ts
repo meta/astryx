@@ -1,20 +1,20 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// PasteButton's props (deprecated: the designed component leaves the package's public set in 0.2.0; the native paste
+// PasteButton's props (deprecated: the designed component leaves the package's public set in 0.8.0; the native paste
 // control stays in the platform layer). A paste action whose content reaches the app only through `onPaste`: on iOS 16+
 // the system's paste control (UIPasteControl), elsewhere the library Button, which reads the clipboard on the tap.
 import type {AstryxSharedBaseProps} from '../../contract/base';
 
 /**
  * What a PasteButton pastes.
- * @deprecated PasteButton leaves the package: keep a copy in your app. Removed in 0.2.0.
+ * @deprecated PasteButton leaves the package: keep a copy in your app. Removed in 0.8.0.
  */
 export type PasteType = 'text' | 'url' | 'image';
 
 /**
  * One paste: `text` (plain text), `url` (an absolute URL, as a string) or `image` (`uri` a PNG file the platform wrote
  * under the app's temporary folder, valid until the app's next launch: copy what you keep; `width` and `height` in pixels; iOS 16+ only).
- * @deprecated PasteButton leaves the package: keep a copy in your app. Removed in 0.2.0.
+ * @deprecated PasteButton leaves the package: keep a copy in your app. Removed in 0.8.0.
  */
 export type PasteValue =
   | {readonly type: 'text'; readonly text: string}

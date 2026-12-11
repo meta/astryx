@@ -92,12 +92,30 @@ export const examples = defineExamples<LightboxProps>({
   name: 'Lightbox',
   status: 'partial',
   gaps: [
-    'Video items are not played: React Native ships no video view, so a video shows a play mark and its alt text in a frame and hasAutoPlay has nothing to start.',
-    'The backdrop is opaque black: core blurs the page under a translucent overlay, which React Native cannot draw.',
-    'On iOS in light mode the status bar keeps its dark content over the black backdrop (React Native’s Modal does not take a status-bar style), so the time and battery are hard to read while the viewer is open.',
-    'hasZoom differs by platform. iOS: ScrollView pinch zoom, with no double-tap zoom. Android: the native zoom pager (pinch, double tap, pan while zoomed, swipe between items), from the controls capability; without it Android does not zoom.',
-    'media takes an array only: core also takes a single object, which the generated contract cannot express (typeOverrides).',
-    'iOS has no swipe between gallery items (Android swipes with hasZoom); Previous and Next are the navigation on both.',
+    {
+      kind: 'missing',
+      text: 'Video items are not played: React Native ships no video view, so a video shows a play mark and its alt text in a frame and hasAutoPlay has nothing to start.',
+    },
+    {
+      kind: 'missing',
+      text: 'The backdrop is opaque black: core blurs the page under a translucent overlay, which React Native cannot draw.',
+    },
+    {
+      kind: 'missing',
+      text: 'On iOS in light mode the status bar keeps its dark content over the black backdrop (React Native’s Modal does not take a status-bar style), so the time and battery are hard to read while the viewer is open.',
+    },
+    {
+      kind: 'missing',
+      text: 'hasZoom differs by platform. iOS: ScrollView pinch zoom, with no double-tap zoom. Android: the native zoom pager (pinch, double tap, pan while zoomed, swipe between items), from the controls capability; without it Android does not zoom.',
+    },
+    {
+      kind: 'missing',
+      text: 'media takes an array only: core also takes a single object, which the generated contract cannot express (typeOverrides).',
+    },
+    {
+      kind: 'missing',
+      text: 'iOS has no swipe between gallery items (Android swipes with hasZoom); Previous and Next are the navigation on both.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

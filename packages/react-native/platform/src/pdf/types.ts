@@ -21,7 +21,7 @@ export type PdfDocumentReason = 'missing-file' | 'unreadable' | 'locked';
  * Preview project may not read — arrives as itself.
  */
 export type PdfViewReason = PdfDocumentReason | AstryxViewReason;
-/** @deprecated Use `PdfViewReason`. Removed in 0.2.0. */
+/** @deprecated Use `PdfViewReason`. Removed in 0.8.0. */
 export type PdfViewErrorReason = PdfViewReason | 'error';
 
 /**
@@ -34,7 +34,7 @@ export type PdfSource = string | {readonly uri: string};
 export interface PdfPageChangeEvent {
   readonly pageIndex: number;
   readonly pageCount: number;
-  /** @deprecated The same 0-based page as `pageIndex` (the old name read as 1-based). Removed in 0.2.0. */
+  /** @deprecated The same 0-based page as `pageIndex` (the old name read as 1-based). Removed in 0.8.0. */
   readonly page: number;
 }
 
@@ -43,7 +43,7 @@ export interface PdfViewProps extends AbsentViewProps<PdfDocumentReason> {
   source: PdfSource;
   /** The page shown first, 0-based. Default 0. */
   initialPageIndex?: number;
-  /** @deprecated Use `initialPageIndex` (the same 0-based page). Removed in 0.2.0. */
+  /** @deprecated Use `initialPageIndex` (the same 0-based page). Removed in 0.8.0. */
   initialPage?: number;
   /** `width` (default): a page fills the width; `page`: a whole page fits. */
   fit?: 'width' | 'page';
@@ -125,11 +125,11 @@ export interface PdfViewHandle {
     readonly pageIndex: number;
     readonly isAnimated?: boolean;
   }): void;
-  /** @deprecated Pass one options object: `goToPage({pageIndex, isAnimated})`. Removed in 0.2.0. */
+  /** @deprecated Pass one options object: `goToPage({pageIndex, isAnimated})`. Removed in 0.8.0. */
   goToPage(pageIndex: number, isAnimated?: boolean): void;
   /** Zooms back to the fitted scale (a jump when `isAnimated` is false; default true). */
   resetZoom(options?: {readonly isAnimated?: boolean}): void;
-  /** @deprecated Pass one options object: `resetZoom({isAnimated})`. Removed in 0.2.0. */
+  /** @deprecated Pass one options object: `resetZoom({isAnimated})`. Removed in 0.8.0. */
   resetZoom(isAnimated: boolean): void;
   /**
    * Finds every match of `query` in the document's text (iOS: PDFKit; Android: the page text of API 35+), highlights

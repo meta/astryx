@@ -49,10 +49,16 @@ function MiniPlayer(): React.JSX.Element {
 export const examples = defineExamples<BottomAccessoryProps>({
   name: 'BottomAccessory',
   catalog: 'library-addition',
-  status: 'partial',
+  status: 'platform-differences',
   gaps: [
-    'Core has no tab bar accessory; drawn on the chrome glass as iOS 26’s UITabAccessory looks, not the system’s.',
-    'Its move between the placements is a layout swap (springing only where the engine’s glass view animates layout).',
+    {
+      kind: 'platform',
+      text: 'Core has no tab bar accessory; drawn on the chrome glass as iOS 26’s UITabAccessory looks, not the system’s.',
+    },
+    {
+      kind: 'platform',
+      text: 'Its move between the placements is a layout swap (springing only where the engine’s glass view animates layout).',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

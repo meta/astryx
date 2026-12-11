@@ -19,9 +19,12 @@ function withoutDescription(
 
 export const examples = defineExamples<EmptyStateProps>({
   name: 'EmptyState',
-  status: 'partial',
+  status: 'platform-differences',
   gaps: [
-    "headingLevel is not conveyed to screen readers: React Native 0.88 has no heading-level property, so the title is a header element of no level (as Heading's gap).",
+    {
+      kind: 'platform',
+      text: "headingLevel is not conveyed to screen readers: React Native 0.88 has no heading-level property, so the title is a header element of no level (as Heading's gap).",
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

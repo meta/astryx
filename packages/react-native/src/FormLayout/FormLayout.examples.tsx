@@ -56,7 +56,10 @@ export const examples = defineExamples<FormLayoutProps>({
   name: 'FormLayout',
   status: 'partial',
   gaps: [
-    'horizontal-labels: each library field draws its label in a column a third of its row wide beside the control (core aligns every label in one CSS grid column sized to the longest label); it collapses to labels on top under the large-text setting and on windows 480 dp wide or narrower. Switch keeps its own label beside the switch.',
+    {
+      kind: 'missing',
+      text: 'horizontal-labels: each library field draws its label in a column a third of its row wide beside the control (core aligns every label in one CSS grid column sized to the longest label); it collapses to labels on top under the large-text setting and on windows 480 dp wide or narrower. Switch keeps its own label beside the switch.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['direction'],

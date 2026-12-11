@@ -21,10 +21,20 @@ export const examples = defineExamples<ChatMessageBubbleProps>({
   name: 'ChatMessageBubble',
   status: 'partial',
   gaps: [
-    'width takes only "fill" (core’s "100%"): pixel numbers and other CSS lengths have no portable form.',
-    'String content renders through the library’s Markdown and inherits its gaps (syntax subset, inline links without a hit floor).',
-    'tone and hasTail are ahead of core (core paints both senders neutral and leaves the per-sender colour to themes; its run shape is corner radii only). The tail is a straight triangle, not the platform’s curved hook, and it reaches `space.s2` past the bubble’s edge, into the list’s inline padding. In the accent tone, Markdown links and code keep their own colours.',
+    {
+      kind: 'missing',
+      text: 'width takes only "fill" (core’s "100%"): pixel numbers and other CSS lengths have no portable form.',
+    },
+    {
+      kind: 'missing',
+      text: 'String content renders through the library’s Markdown and inherits its gaps (syntax subset, inline links without a hit floor).',
+    },
+    {
+      kind: 'platform',
+      text: 'tone and hasTail are ahead of core (core paints both senders neutral and leaves the per-sender colour to themes; its run shape is corner radii only). The tail is a straight triangle, not the platform’s curved hook, and it reaches `space.s2` past the bubble’s edge, into the list’s inline padding. In the accent tone, Markdown links and code keep their own colours.',
+    },
   ],
+  nativeAdditions: ['bubble tail'],
   platforms: ['ios', 'android'],
   grid: ['variant', 'group'],
   examples: [

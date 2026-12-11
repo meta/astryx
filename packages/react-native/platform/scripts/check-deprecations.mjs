@@ -6,7 +6,7 @@
 // Run by `npm run platform:check:deprecations` (part of `platform:verify`).
 //
 //   R12 every `@deprecated` tag names the release that removes the member, in one sentence everywhere:
-//       `Removed in <major.minor.patch>.` (`Removed in 0.2.0.` for 0.1's aliases). A `@deprecated` in a `//` or `/* */`
+//       `Removed in <major.minor.patch>.` (`Removed in 0.8.0.` for the aliases deprecated on core's 0.7 line). A `@deprecated` in a `//` or `/* */`
 //       comment is not a doc tag (TypeScript and editors never see it) and fails too: it belongs in the member's — or,
 //       for a whole entry, the file's leading — `/** … */` comment. One exception, for a path a platform cannot yet do
 //       without (API lead ruling P2-10: never deprecate away the only Android path): the sentence may instead be
@@ -15,7 +15,7 @@
 //   R17 the named release is ahead of package.json's version and a breaking release: while the package is 0.x, a later
 //       `0.<minor>.0` (or `1.0.0`); from 1.0 on, a later `<major>.0.0` (semver: a removal is breaking). Pre-release tags
 //       are ignored on both sides (`0.1.0-rc.1` is 0.1.0 here).
-//   R18 the teeth: once package.json's version reaches a named release (`0.2.0-rc.1` has reached `0.2.0`: a release
+//   R18 the teeth: once package.json's version reaches a named release (`0.8.0-rc.1` has reached `0.8.0`: a release
 //       candidate carries the release's surface), every member still tagged with it fails — so the release commit fails
 //       until the deprecated exports, members and entries are deleted — and every `exports` key still points at a file
 //       (an entry deleted without its key fails here rather than in a consumer's resolver).
@@ -255,7 +255,7 @@ export function checkTags(root) {
       const subject = tag.entry ? 'this entry' : tag.declaration ? `\`${tag.declaration}\`` : 'this member';
       if (tag.versions.length === 0) {
         if (tag.conditional) continue;
-        findings.push(`${where}: R12 a \`@deprecated\` tag ends with the release that removes the member (\`Removed in 0.2.0.\`)`);
+        findings.push(`${where}: R12 a \`@deprecated\` tag ends with the release that removes the member (\`Removed in 0.8.0.\`)`);
         continue;
       }
       if (!current) continue;
@@ -280,7 +280,7 @@ export const NATIVE_TREES = [
 ];
 export const NATIVE_FILES = ['platform/android/build.gradle', 'Package.swift'];
 const isNativeTest = relative => /(^|\/)(test|tests|Tests|androidTest)\//.test(relative);
-/** A removal phrase anywhere (a warning string, an annotation message, a comment): `removed in 0.2.0`, any case. */
+/** A removal phrase anywhere (a warning string, an annotation message, a comment): `removed in 0.8.0`, any case. */
 const REMOVAL_PHRASE = /[Rr]emoved in (\d+)\.(\d+)\.(\d+)/g;
 
 /** Every native and build file the rules read, as `{file, relative}`. */
@@ -342,7 +342,7 @@ export function checkNativeTags(root) {
     const text = fs.readFileSync(file, 'utf8');
     if (!/[Rr]emoved in \d|[Dd]eprecated|DEPRECATED/.test(text)) continue;
     for (const notice of nativeDeprecationNotices(text)) {
-      if (!/[Rr]emoved in \d+\.\d+\.\d+/.test(notice.text)) findings.push(`${relative}:${notice.line}: R12 a deprecation notice names the release that removes the member (\`Removed in 0.2.0.\`): ${notice.text.trim().slice(0, 100)}`);
+      if (!/[Rr]emoved in \d+\.\d+\.\d+/.test(notice.text)) findings.push(`${relative}:${notice.line}: R12 a deprecation notice names the release that removes the member (\`Removed in 0.8.0.\`): ${notice.text.trim().slice(0, 100)}`);
     }
     if (!current) continue;
     for (const match of text.matchAll(REMOVAL_PHRASE)) {

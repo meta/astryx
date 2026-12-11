@@ -12,9 +12,18 @@ export const examples = defineExamples<GridSpanProps>({
   name: 'GridSpan',
   status: 'partial',
   gaps: [
-    "columns='full' is not offered (core's number | 'full' mixes kinds); pass the Grid's column count instead.",
-    "A span wider than the Grid's columns is clamped to them; core's CSS grid would add implicit tracks.",
-    'rows reserves row tracks only with a Grid rowHeight, and later items do not flow beside a row span (no two-dimensional placement).',
+    {
+      kind: 'missing',
+      text: "columns='full' is not offered (core's number | 'full' mixes kinds); pass the Grid's column count instead.",
+    },
+    {
+      kind: 'missing',
+      text: "A span wider than the Grid's columns is clamped to them; core's CSS grid would add implicit tracks.",
+    },
+    {
+      kind: 'missing',
+      text: 'rows reserves row tracks only with a Grid rowHeight, and later items do not flow beside a row span (no two-dimensional placement).',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

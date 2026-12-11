@@ -38,8 +38,14 @@ export const examples = defineExamples<InternationalizationProviderProps>({
   name: 'InternationalizationProvider',
   status: 'partial',
   gaps: [
-    'Only the en-US catalog ships; other locales read en-US unless the app passes messages',
-    "messages and overrides are keyed by the library's Strings members, not core's message ids",
+    {
+      kind: 'missing',
+      text: 'Only the en-US catalog ships; other locales read en-US unless the app passes messages',
+    },
+    {
+      kind: 'missing',
+      text: "messages and overrides are keyed by the library's Strings members, not core's message ids",
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

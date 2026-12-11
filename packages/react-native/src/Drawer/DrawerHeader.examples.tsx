@@ -12,7 +12,10 @@ export const examples = defineExamples<DrawerHeaderProps>({
   name: 'DrawerHeader',
   status: 'partial',
   gaps: [
-    'An omitted hasDivider draws the divider: core defaults it to the parent Layout’s defaultHasDividers, which this header does not read.',
+    {
+      kind: 'missing',
+      text: 'An omitted hasDivider draws the divider: core defaults it to the parent Layout’s defaultHasDividers, which this header does not read.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

@@ -16,6 +16,6 @@ export function useRootTag(): number | undefined {
 
 /**
  * @deprecated Plumbing, not app API (apps never handle root tags): the platform's own views and the library read it from
- * `./host`, where it stays. Removed in 0.2.0.
+ * `./host`, where it stays. Removed in 0.8.0.
  */
 export const useRootTagDeprecated = useRootTag;

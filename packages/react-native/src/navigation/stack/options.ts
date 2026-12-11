@@ -197,9 +197,9 @@ export type StackOptions = {
   title?: string;
   headerShown?: boolean;
   headerTransparent?: boolean;
-  /** @deprecated Render a `<AppHeader>` in the screen's content: it becomes the screen's bar (this option is its shorthand). (`titleDisplayMode`) Removed in 0.2.0. */
+  /** @deprecated Render a `<AppHeader>` in the screen's content: it becomes the screen's bar (this option is its shorthand). (`titleDisplayMode`) Removed in 0.8.0. */
   headerLargeTitleEnabled?: boolean;
-  /** @deprecated Render a `<AppHeader>` in the screen's content: it becomes the screen's bar (this option is its shorthand). (`subtitle`) Removed in 0.2.0. */
+  /** @deprecated Render a `<AppHeader>` in the screen's content: it becomes the screen's bar (this option is its shorthand). (`subtitle`) Removed in 0.8.0. */
   headerSubtitle?: string;
   headerLargeSubtitle?: string;
   headerTitleStyle?: TitleStyle;
@@ -214,14 +214,14 @@ export type StackOptions = {
   headerBackButtonMenuEnabled?: boolean;
   /**
    * The header's search field, drawn by the router with the library's SearchField (see SearchBarOptions).
-   * @deprecated Render a `<AppHeader>` in the screen's content: it becomes the screen's bar (this option is its shorthand). (`search`) Removed in 0.2.0.
+   * @deprecated Render a `<AppHeader>` in the screen's content: it becomes the screen's bar (this option is its shorthand). (`search`) Removed in 0.8.0.
    */
   headerSearchBarOptions?: SearchBarOptions;
-  /** @deprecated Render a `<AppHeader>` in the screen's content: it becomes the screen's bar (this option is its shorthand). (`titleMenu`) Removed in 0.2.0. */
+  /** @deprecated Render a `<AppHeader>` in the screen's content: it becomes the screen's bar (this option is its shorthand). (`titleMenu`) Removed in 0.8.0. */
   headerTitleMenu?: NavigationMenu;
-  /** @deprecated Render a `<AppHeader>` in the screen's content: it becomes the screen's bar (this option is its shorthand). (`startContent`) Removed in 0.2.0. */
+  /** @deprecated Render a `<AppHeader>` in the screen's content: it becomes the screen's bar (this option is its shorthand). (`startContent`) Removed in 0.8.0. */
   headerLeftItems?: readonly BarItem[];
-  /** @deprecated Render a `<AppHeader>` in the screen's content: it becomes the screen's bar (this option is its shorthand). (`endContent`) Removed in 0.2.0. */
+  /** @deprecated Render a `<AppHeader>` in the screen's content: it becomes the screen's bar (this option is its shorthand). (`endContent`) Removed in 0.8.0. */
   headerRightItems?: readonly BarItem[];
   toolbarItems?: readonly BarItem[];
   /** Default false (no toolbar). */

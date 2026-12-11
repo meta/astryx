@@ -48,9 +48,18 @@ export const examples = defineExamples<ChatComposerCapsuleProps>({
   catalog: 'library-addition',
   status: 'partial',
   gaps: [
-    'Core ChatComposer has one arrangement (the input above a footer row); this is the one-row Messages arrangement of the same slots and context, so every ChatComposer prop keeps its name and meaning.',
-    'No glass on the field: fill, elevation and focus are ChatComposer’s on Android and iOS alike (a translucent field would need Reduce Transparency’s solid fallback).',
-    'No focus ring: React Native does not tell keyboard focus from touch focus, so the field shows no focus look on any focus (as Messages): no outline, no raise. Carries the default input’s gaps (no trigger menus, inline tokens, history recall or file intake).',
+    {
+      kind: 'platform',
+      text: 'Core ChatComposer has one arrangement (the input above a footer row); this is the one-row Messages arrangement of the same slots and context, so every ChatComposer prop keeps its name and meaning.',
+    },
+    {
+      kind: 'missing',
+      text: 'No glass on the field: fill, elevation and focus are ChatComposer’s on Android and iOS alike (a translucent field would need Reduce Transparency’s solid fallback).',
+    },
+    {
+      kind: 'missing',
+      text: 'No focus ring: React Native does not tell keyboard focus from touch focus, so the field shows no focus look on any focus (as Messages): no outline, no raise. Carries the default input’s gaps (no trigger menus, inline tokens, history recall or file intake).',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

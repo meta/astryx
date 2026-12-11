@@ -39,11 +39,26 @@ export const examples = defineExamples<KeyboardAccessoryViewProps>({
   catalog: 'library-addition',
   status: 'partial',
   gaps: [
-    'Core has no keyboard-docked container (ChatLayout docks its composer itself on the web); not React Native’s deprecated InputAccessoryView — the content stays in the app’s hierarchy.',
-    'iOS: the content follows the keyboard frame by frame during an interactive dismissal through the platform’s keyboard dock; Android moves it at the start and end of a keyboard change (the per-frame IME inset host is a later release).',
-    'Inside a drawn bottom sheet: a tall sheet’s footer is a KeyboardAccessoryView (it rides the keyboard; the sheet keeps its place); a hug sheet’s footer moves with the panel, on the keyboard’s curve on iOS.',
-    'chrome="glass" is the library’s chrome glass (the platform’s glass view where present); it paints solid while the keyboard is up and inside a sheet, never glass on another material.',
-    'On a tabbed screen with a floating TabBar the app wraps the accessory in a View whose bottom margin is the bar’s height (TabBar onHeightChange); the accessory does not read the tab bar itself.',
+    {
+      kind: 'platform',
+      text: 'Core has no keyboard-docked container (ChatLayout docks its composer itself on the web); not React Native’s deprecated InputAccessoryView — the content stays in the app’s hierarchy.',
+    },
+    {
+      kind: 'missing',
+      text: 'iOS: the content follows the keyboard frame by frame during an interactive dismissal through the platform’s keyboard dock; Android moves it at the start and end of a keyboard change (the per-frame IME inset host is a later release).',
+    },
+    {
+      kind: 'platform',
+      text: 'Inside a drawn bottom sheet: a tall sheet’s footer is a KeyboardAccessoryView (it rides the keyboard; the sheet keeps its place); a hug sheet’s footer moves with the panel, on the keyboard’s curve on iOS.',
+    },
+    {
+      kind: 'platform',
+      text: 'chrome="glass" is the library’s chrome glass (the platform’s glass view where present); it paints solid while the keyboard is up and inside a sheet, never glass on another material.',
+    },
+    {
+      kind: 'missing',
+      text: 'On a tabbed screen with a floating TabBar the app wraps the accessory in a View whose bottom margin is the bar’s height (TabBar onHeightChange); the accessory does not read the tab bar itself.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

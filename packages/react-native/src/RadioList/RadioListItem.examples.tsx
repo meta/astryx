@@ -28,9 +28,18 @@ export const examples = defineExamples<RadioListItemProps>({
   name: 'RadioListItem',
   status: 'partial',
   gaps: [
-    'label is plain words: core’s rich ReactNode label (with links or buttons inside) and aria-label are web-only; put a Badge or price in endContent.',
-    'The row is one element, so a control inside startContent or endContent is not reached separately by VoiceOver or TalkBack (touch still reaches it).',
-    'Outside a RadioList an option is drawn unchosen and does nothing.',
+    {
+      kind: 'missing',
+      text: 'label is plain words: core’s rich ReactNode label (with links or buttons inside) and aria-label are web-only; put a Badge or price in endContent.',
+    },
+    {
+      kind: 'missing',
+      text: 'The row is one element, so a control inside startContent or endContent is not reached separately by VoiceOver or TalkBack (touch still reaches it).',
+    },
+    {
+      kind: 'platform',
+      text: 'Outside a RadioList an option is drawn unchosen and does nothing.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

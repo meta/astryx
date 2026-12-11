@@ -35,7 +35,7 @@ export interface MaterialViewProps extends ViewProps {
    * mode JavaScript reads from the OS instead of following it natively.
    */
   readonly colorScheme?: ColorScheme;
-  /** @deprecated Use `colorScheme`. Removed in 0.2.0. */
+  /** @deprecated Use `colorScheme`. Removed in 0.8.0. */
   readonly appearance?: 'light' | 'dark';
   /** A tint over the material (glass takes it as its tint colour). */
   readonly tint?: ColorValue;
@@ -57,7 +57,7 @@ function supportsVariant(_variant: MaterialVariant): boolean {
   return isMaterialViewAvailable();
 }
 
-/** @deprecated Use `MaterialView.supports(variant)`. Removed in 0.2.0. */
+/** @deprecated Use `MaterialView.supports(variant)`. Removed in 0.8.0. */
 export const supportsMaterialVariant: (variant: MaterialVariant) => boolean =
   supportsVariant;
 

@@ -79,7 +79,7 @@ function fixture(
     'src/Button/Button.tsx':
       'export interface ButtonProps { label: string }\nexport function Button(props: ButtonProps) { return props; }\n',
     'src/theme/index.ts':
-      "export const neutralTheme = {};\nexport * from './platformThing';\n/** @deprecated Use neutralTheme. Removed in 0.2.0. */\nexport const defaultTheme = neutralTheme;\n",
+      "export const neutralTheme = {};\nexport * from './platformThing';\n/** @deprecated Use neutralTheme. Removed in 0.8.0. */\nexport const defaultTheme = neutralTheme;\n",
     'src/theme/platformThing.ios.ts':
       'export const iosOnly = 1;\nexport const shared = 1;\n',
     'src/theme/platformThing.android.ts':
@@ -111,7 +111,7 @@ test('generate records every entry’s exported names (named, re-exported, expor
     Button: {},
     ButtonProps: {},
     androidOnly: {},
-    defaultTheme: {deprecated: true, removedIn: '0.2.0'},
+    defaultTheme: {deprecated: true, removedIn: '0.8.0'},
     iosOnly: {},
     neutralTheme: {},
     shared: {},
@@ -159,18 +159,18 @@ test('a rename without an alias fails generation and --check, names the entry an
   // The alias: allowed, recorded with its removal version; the new name recorded beside it.
   write(root, {
     'src/media/index.ts':
-      "export {isVideoViewAvailable, NativeVideoView} from './video';\n/** @deprecated Use NativeVideoView. Removed in 0.2.0. */\nexport {NativeVideoView as VideoView} from './video';\nexport type {VideoViewProps} from './video';\nexport default {NativeVideoView};\nimport {NativeVideoView} from './video';\n",
+      "export {isVideoViewAvailable, NativeVideoView} from './video';\n/** @deprecated Use NativeVideoView. Removed in 0.8.0. */\nexport {NativeVideoView as VideoView} from './video';\nexport type {VideoViewProps} from './video';\nexport default {NativeVideoView};\nimport {NativeVideoView} from './video';\n",
   });
   expect(run(root).status).toBe(0);
   expect(snapshot(root).entries['./media']).toEqual({
     NativeVideoView: {},
-    VideoView: {deprecated: true, removedIn: '0.2.0'},
+    VideoView: {deprecated: true, removedIn: '0.8.0'},
     VideoViewProps: {},
     default: {},
     isVideoViewAvailable: {},
   });
   expect(run(root, '--check').status).toBe(0);
-  // Dropping the alias at 0.1.x is still refused (the deprecation has not run out); at 0.2.0 it is allowed and leaves the record.
+  // Dropping the alias at 0.1.x is still refused (the deprecation has not run out); at 0.8.0 it is allowed and leaves the record.
   write(root, {
     'src/media/index.ts':
       "export {isVideoViewAvailable, NativeVideoView} from './video';\nexport type {VideoViewProps} from './video';\nexport default {NativeVideoView};\nimport {NativeVideoView} from './video';\n",
@@ -178,13 +178,13 @@ test('a rename without an alias fails generation and --check, names the entry an
   const early = run(root);
   expect(early.status).toBe(1);
   expect(early.out).toContain(
-    "VideoView is no longer exported from './media' — its deprecation says it goes at 0.2.0; this is 0.1.0",
+    "VideoView is no longer exported from './media' — its deprecation says it goes at 0.8.0; this is 0.1.0",
   );
   const manifest = JSON.parse(
     fs.readFileSync(path.join(root, 'package.json'), 'utf8'),
   ) as {version: string};
   write(root, {
-    'package.json': JSON.stringify({...manifest, version: '0.2.0-rc.1'}),
+    'package.json': JSON.stringify({...manifest, version: '0.8.0-rc.1'}),
   });
   expect(run(root).status).toBe(0);
   expect(snapshot(root).entries['./media']).toEqual({
@@ -195,11 +195,11 @@ test('a rename without an alias fails generation and --check, names the entry an
   });
   // The expired name moves to `removed` with the version it went at, and stays there across regenerations.
   expect(snapshot(root).removed).toEqual({
-    './media': {VideoView: {removedIn: '0.2.0', removedAt: '0.2.0-rc.1'}},
+    './media': {VideoView: {removedIn: '0.8.0', removedAt: '0.8.0-rc.1'}},
   });
   expect(run(root).status).toBe(0);
   expect(snapshot(root).removed).toEqual({
-    './media': {VideoView: {removedIn: '0.2.0', removedAt: '0.2.0-rc.1'}},
+    './media': {VideoView: {removedIn: '0.8.0', removedAt: '0.8.0-rc.1'}},
   });
   // Exported again later: a new thing — recorded under entries, gone from removed.
   write(root, {
@@ -220,7 +220,7 @@ test('a rename without an alias fails generation and --check, names the entry an
   );
   write(root, {
     'src/media/index.ts':
-      "export {isVideoViewAvailable, NativeVideoView} from './video';\n/** @deprecated Removed in 0.2.0. */\nexport const VideoView = 1;\nexport type {VideoViewProps} from './video';\nexport default {NativeVideoView};\nimport {NativeVideoView} from './video';\n",
+      "export {isVideoViewAvailable, NativeVideoView} from './video';\n/** @deprecated Removed in 0.8.0. */\nexport const VideoView = 1;\nexport type {VideoViewProps} from './video';\nexport default {NativeVideoView};\nimport {NativeVideoView} from './video';\n",
   });
   expect(run(root).status).toBe(0);
   write(root, {
@@ -247,7 +247,7 @@ test('a rename without an alias fails generation and --check, names the entry an
   write(root, {
     'package.json': JSON.stringify({
       ...manifest,
-      version: '0.2.0-rc.1',
+      version: '0.8.0-rc.1',
       exports: {'.': {types: './src/index.ts', default: './src/index.ts'}},
     }),
     'src/theme/index.ts':
@@ -314,3 +314,35 @@ const hasCommit =
     fs.rmSync(root, {recursive: true, force: true});
   },
 );
+
+test('removal versions are compared as numbers: a multi-digit minor and a nonzero major parse, and 0.10.0 is later than 0.9.x', () => {
+  const tagged =
+    "export const neutralTheme = {};\nexport * from './platformThing';\n/** @deprecated Use neutralTheme. Removed in 0.10.0. */\nexport const defaultTheme = neutralTheme;\n/** @deprecated Use neutralTheme. Removed in 1.9.0. */\nexport const legacyTheme = neutralTheme;\n";
+  const root = fixture('0.9.4', {'src/theme/index.ts': tagged});
+  expect(run(root).status).toBe(0);
+  expect(snapshot(root).entries['.']).toMatchObject({
+    defaultTheme: {deprecated: true, removedIn: '0.10.0'},
+    legacyTheme: {deprecated: true, removedIn: '1.9.0'},
+  });
+  write(root, {
+    'src/theme/index.ts':
+      "export const neutralTheme = {};\nexport * from './platformThing';\n/** @deprecated Use neutralTheme. Removed in 1.9.0. */\nexport const legacyTheme = neutralTheme;\n",
+  });
+  // 0.9.4 has not reached 0.10.0 (a string comparison would say it has).
+  const early = run(root);
+  expect(early.status).toBe(1);
+  expect(early.out).toContain(
+    "defaultTheme is no longer exported from '.' — its deprecation says it goes at 0.10.0; this is 0.9.4",
+  );
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(root, 'package.json'), 'utf8'),
+  ) as {version: string};
+  write(root, {
+    'package.json': JSON.stringify({...manifest, version: '0.10.0-rc.1'}),
+  });
+  expect(run(root).status).toBe(0);
+  expect(snapshot(root).removed).toEqual({
+    '.': {defaultTheme: {removedIn: '0.10.0', removedAt: '0.10.0-rc.1'}},
+  });
+  fs.rmSync(root, {recursive: true, force: true});
+});

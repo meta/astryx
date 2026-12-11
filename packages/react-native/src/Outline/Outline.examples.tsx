@@ -55,10 +55,22 @@ export const examples = defineExamples<OutlineProps>({
   name: 'Outline',
   status: 'partial',
   gaps: [
-    'no built-in scroll-spy: React Native has no document headings to observe, so an uncontrolled Outline changes its active entry only when pressed; pass activeId from the app’s own scroll position',
-    'the Outline does not scroll the content (scrollContainerRef is web-only): a press reports onNavigateStart then onNavigateEnd at once and the app scrolls; offset and hasScrollOnClick are accepted and have no effect',
-    'items are data only: generating them from Markdown (useOutlineFromMarkdown) is not offered',
-    'the region name is leading words, not a navigation landmark',
+    {
+      kind: 'missing',
+      text: 'no built-in scroll-spy: React Native has no document headings to observe, so an uncontrolled Outline changes its active entry only when pressed; pass activeId from the app’s own scroll position',
+    },
+    {
+      kind: 'missing',
+      text: 'the Outline does not scroll the content (scrollContainerRef is web-only): a press reports onNavigateStart then onNavigateEnd at once and the app scrolls; offset and hasScrollOnClick are accepted and have no effect',
+    },
+    {
+      kind: 'missing',
+      text: 'items are data only: generating them from Markdown (useOutlineFromMarkdown) is not offered',
+    },
+    {
+      kind: 'platform',
+      text: 'the region name is leading words, not a navigation landmark',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['density'],

@@ -36,9 +36,12 @@ const TWENTY = [
 
 export const examples = defineExamples<VisuallyHiddenProps>({
   name: 'VisuallyHidden',
-  status: 'partial',
+  status: 'platform-differences',
   gaps: [
-    'Inside a parent Text it is a span of that Text: read with the parent’s words rather than as its own element, and laid out at its words’ width (painted transparent), not with zero layout. Place it beside Text, not inside it.',
+    {
+      kind: 'platform',
+      text: 'Inside a parent Text it is a span of that Text: read with the parent’s words rather than as its own element, and laid out at its words’ width (painted transparent), not with zero layout. Place it beside Text, not inside it.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

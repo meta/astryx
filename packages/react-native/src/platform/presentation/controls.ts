@@ -255,7 +255,7 @@ export interface NativeTextInputProps {
   readonly accessibilityHint?: string;
   /** The field's handle (React 19: `ref` is a prop). */
   readonly ref?: React.Ref<NativeTextInputHandle>;
-  /** @deprecated Use `ref`. Removed in 0.2.0. */
+  /** @deprecated Use `ref`. Removed in 0.8.0. */
   readonly handleRef?: React.Ref<NativeTextInputHandle>;
   readonly testID?: string;
   readonly nativeID?: string;

@@ -19,8 +19,6 @@ const {captureIo} = require('../io');
 const {selectedProfiles, PROFILE_ENV} = require('../../shell/manifest');
 const {staticFont} = require('../../shell/fonts.fixtures.cjs');
 
-const DATA_VERSION = require('../../../package.json').dependencies['@formatjs/intl-pluralrules'];
-
 const SHELL = {
   name: 'EntryOnlyApp',
   displayName: 'Entry Only',
@@ -32,19 +30,11 @@ const SHELL = {
   profiles: {testing: {entry: 'index.testing'}, dev: {displayName: 'Entry Only Dev'}},
 };
 
-/** The plural-rules data package as an installer puts it in `dir`/node_modules. */
-function installData(dir, names = ['en', 'fr']) {
-  const root = path.join(dir, 'node_modules/@formatjs/intl-pluralrules');
-  fs.mkdirSync(path.join(root, 'locale-data'), {recursive: true});
-  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({name: '@formatjs/intl-pluralrules', version: DATA_VERSION}));
-  for (const name of names) fs.writeFileSync(path.join(root, `locale-data/${name}.js`), '// data\n');
-}
-
 /**
  * A fresh checkout of an app whose native projects a framework generates: package.json with astryx.shell, its entry files, a font, a lockfile, and (as a
  * checkout that once ran a build might) leftover native folders whose bytes must stay as they are. `layout`: 'flat'
- * (npm and yarn: the data package in the app's node_modules; the library is this checkout's own) or 'pnpm' (the library
- * linked from its store folder, its dependency beside it in the store and nowhere in the app's node_modules).
+ * (npm and yarn: the library is this checkout's own) or 'pnpm' (the library linked from its store folder, with its
+ * plural-data modules).
  */
 function app({astryx = {capabilities: [], shell: SHELL}, layout = 'flat', lockfile = 'package-lock.json'} = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-entry-only-'));
@@ -60,14 +50,12 @@ function app({astryx = {capabilities: [], shell: SHELL}, layout = 'flat', lockfi
   fs.writeFileSync(path.join(root, 'ios/Pods/Manifest.lock'), 'leftover\n');
   fs.mkdirSync(path.join(root, 'android/.gradle'), {recursive: true});
   fs.writeFileSync(path.join(root, 'android/.gradle/cache'), 'leftover\n');
-  if (layout === 'flat') installData(root);
-  else {
+  if (layout !== 'flat') {
     const store = path.join(root, 'node_modules/.pnpm/@astryxdesign+react-native@0.1.0/node_modules');
     const library = path.join(store, '@astryxdesign/react-native');
     fs.mkdirSync(path.join(library, 'src/shell/plural-data'), {recursive: true});
-    fs.writeFileSync(path.join(library, 'package.json'), JSON.stringify({name: '@astryxdesign/react-native', version: '0.1.0', dependencies: {'@formatjs/intl-pluralrules': DATA_VERSION}}));
-    for (const name of ['en', 'fr']) fs.writeFileSync(path.join(library, `src/shell/plural-data/${name}.ts`), `import '@formatjs/intl-pluralrules/locale-data/${name}.js';\n`);
-    installData(path.join(store, '..'));
+    fs.writeFileSync(path.join(library, 'package.json'), JSON.stringify({name: '@astryxdesign/react-native', version: '0.1.0'}));
+    for (const name of ['en', 'fr']) fs.writeFileSync(path.join(library, `src/shell/plural-data/${name}.ts`), 'export {};\n');
     fs.mkdirSync(path.join(root, 'node_modules/@astryxdesign'), {recursive: true});
     fs.symlinkSync(library, path.join(root, 'node_modules/@astryxdesign/react-native'), 'dir');
   }

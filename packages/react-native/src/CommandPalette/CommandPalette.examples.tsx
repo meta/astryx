@@ -84,13 +84,34 @@ export const examples = defineExamples<CommandPaletteProps>({
   name: 'CommandPalette',
   status: 'partial',
   gaps: [
-    'Items are SearchableItem records ({id, label, auxiliaryData?}); core’s generic item type T has no portable form.',
-    'renderItem is web-only (a render function): result rows show the label and auxiliaryData.description.',
-    'width and maxHeight are web-only (number | string unions): the dialog is capped at core’s defaults (640 × 480 dp) and 75 % of the window; the phone sheet is 92 % of the window.',
-    'No arrow-key highlight or hardware Escape: React Native 0.88 core reports neither from a TextInput. The first result is highlighted, Enter (submit) selects it and a hovering pointer moves the highlight; Android back, the VoiceOver escape gesture, a scrim tap or a swipe down on the sheet handle close the palette.',
-    'React Native has no listbox, option or aria-activedescendant: results are a list of buttons (selected in picker mode) and the highlight is not announced.',
-    'Screen-reader focus is left to the system Modal and the query field’s autofocus, and is not returned to an opener (the palette holds no trigger ref); not measured.',
-    'The sheet and dialog rise above the on-screen keyboard from React Native Keyboard events; whether an Android Modal window also resizes is not measured.',
+    {
+      kind: 'platform',
+      text: 'Items are SearchableItem records ({id, label, auxiliaryData?}); core’s generic item type T has no portable form.',
+    },
+    {
+      kind: 'missing',
+      text: 'renderItem is web-only (a render function): result rows show the label and auxiliaryData.description.',
+    },
+    {
+      kind: 'missing',
+      text: 'width and maxHeight are web-only (number | string unions): the dialog is capped at core’s defaults (640 × 480 dp) and 75 % of the window; the phone sheet is 92 % of the window.',
+    },
+    {
+      kind: 'missing',
+      text: 'No arrow-key highlight or hardware Escape: React Native 0.88 core reports neither from a TextInput. The first result is highlighted, Enter (submit) selects it and a hovering pointer moves the highlight; Android back, the VoiceOver escape gesture, a scrim tap or a swipe down on the sheet handle close the palette.',
+    },
+    {
+      kind: 'missing',
+      text: 'React Native has no listbox, option or aria-activedescendant: results are a list of buttons (selected in picker mode) and the highlight is not announced.',
+    },
+    {
+      kind: 'missing',
+      text: 'Screen-reader focus is left to the system Modal and the query field’s autofocus, and is not returned to an opener (the palette holds no trigger ref); not measured.',
+    },
+    {
+      kind: 'platform',
+      text: 'The sheet and dialog rise above the on-screen keyboard from React Native Keyboard events; whether an Android Modal window also resizes is not measured.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

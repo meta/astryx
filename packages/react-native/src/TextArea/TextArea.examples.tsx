@@ -11,11 +11,26 @@ export const examples = defineExamples<TextAreaProps>({
   name: 'TextArea',
   status: 'partial',
   gaps: [
-    'The counter is read as core words it ("188 characters remaining", "12 characters over the limit") but announced only while over the limit (each change there); core also announces the remaining count as it nears the limit.',
-    'An attached status joins the lower edge of the box without sliding under it (the box grows with its rows).',
-    'Text size: the box grows to maxRows lines at the current text size (the lines grow with it), then scrolls, as Messages’ field does; the system accessibility audit reports that scrolling cap as partial Dynamic Type support.',
-    'disabledMessage shows on a long press of the field and is the accessibility hint; core shows it on hover/keyboard focus.',
-    'Tapping the label does not focus the field (React Native has no label-for relation); a tap anywhere on the box does.',
+    {
+      kind: 'missing',
+      text: 'The counter is read as core words it ("188 characters remaining", "12 characters over the limit") but announced only while over the limit (each change there); core also announces the remaining count as it nears the limit.',
+    },
+    {
+      kind: 'missing',
+      text: 'An attached status joins the lower edge of the box without sliding under it (the box grows with its rows).',
+    },
+    {
+      kind: 'platform',
+      text: 'Text size: the box grows to maxRows lines at the current text size (the lines grow with it), then scrolls, as Messages’ field does; the system accessibility audit reports that scrolling cap as partial Dynamic Type support.',
+    },
+    {
+      kind: 'missing',
+      text: 'disabledMessage shows on a long press of the field and is the accessibility hint; core shows it on hover/keyboard focus.',
+    },
+    {
+      kind: 'missing',
+      text: 'Tapping the label does not focus the field (React Native has no label-for relation); a tap anywhere on the box does.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['size'],

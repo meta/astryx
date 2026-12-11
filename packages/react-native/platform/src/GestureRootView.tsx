@@ -25,7 +25,7 @@ export function isGestureRootAvailable(): boolean {
   );
 }
 
-/** @deprecated Use `isGestureRootAvailable()`. Removed in 0.2.0. */
+/** @deprecated Use `isGestureRootAvailable()`. Removed in 0.8.0. */
 export const isNativeGestureRootAvailable = isGestureRootAvailable;
 
 export function GestureRootView({

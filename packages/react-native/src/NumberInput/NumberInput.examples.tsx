@@ -10,9 +10,18 @@ export const examples = defineExamples<NumberInputProps>({
   name: 'NumberInput',
   status: 'partial',
   gaps: [
-    'The field takes role adjustable (value, increment/decrement actions) on top of the platform text field; whether VoiceOver and TalkBack still offer text editing on it is not measured.',
-    'disabledMessage shows on a long press of the field and is the accessibility hint; core shows it on hover/keyboard focus.',
-    'Tapping the label does not focus the field (React Native has no label-for relation); a tap anywhere on the box does.',
+    {
+      kind: 'platform',
+      text: 'The field takes role adjustable (value, increment/decrement actions) on top of the platform text field; whether VoiceOver and TalkBack still offer text editing on it is not measured.',
+    },
+    {
+      kind: 'platform',
+      text: 'disabledMessage shows on a long press of the field and is the accessibility hint; core shows it on hover/keyboard focus.',
+    },
+    {
+      kind: 'missing',
+      text: 'Tapping the label does not focus the field (React Native has no label-for relation); a tap anywhere on the box does.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['size'],

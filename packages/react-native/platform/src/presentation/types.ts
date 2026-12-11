@@ -62,13 +62,13 @@ export interface SheetOptions {
    * replacer, faded out and hidden from assistive technology, and shows it again when this goes false (Back).
    */
   readonly isRetained?: boolean;
-  /** @deprecated Use `hasGrabber`. Removed in 0.2.0. */
+  /** @deprecated Use `hasGrabber`. Removed in 0.8.0. */
   readonly grabber?: boolean;
-  /** @deprecated Use `expandsOnScroll`. Removed in 0.2.0. */
+  /** @deprecated Use `expandsOnScroll`. Removed in 0.8.0. */
   readonly scrollExpands?: boolean;
-  /** @deprecated Use `isCovered`. Removed in 0.2.0. */
+  /** @deprecated Use `isCovered`. Removed in 0.8.0. */
   readonly covered?: boolean;
-  /** @deprecated Use `isRetained`. Removed in 0.2.0. */
+  /** @deprecated Use `isRetained`. Removed in 0.8.0. */
   readonly retained?: boolean;
 }
 

@@ -16,7 +16,7 @@ import type {AstryxSharedBaseProps, ContractData} from '../contract/base';
 
 /**
  * PageDots core contract: shared by iOS and Android.
- * @deprecated PageDots is not part of the SDK (Carousel's hasPageDots draws the dots). Removed in 0.2.0.
+ * @deprecated PageDots is not part of the SDK (Carousel's hasPageDots draws the dots). Removed in 0.8.0.
  */
 export interface PageDotsCoreProps extends AstryxSharedBaseProps {
   /** Current page number, from 1 (core Pagination `page`). */
@@ -35,7 +35,7 @@ export interface PageDotsCoreProps extends AstryxSharedBaseProps {
   variant?: 'dots' | 'numeric';
 }
 
-/** @deprecated PageDots is not part of the SDK (Carousel's hasPageDots draws the dots). Removed in 0.2.0. */
+/** @deprecated PageDots is not part of the SDK (Carousel's hasPageDots draws the dots). Removed in 0.8.0. */
 export const PAGE_DOTS_CONTRACT: ContractData = {
   name: 'PageDots',
   baseTarget: 'root',

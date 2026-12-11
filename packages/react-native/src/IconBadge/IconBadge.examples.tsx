@@ -13,11 +13,26 @@ export const examples = defineExamples<IconBadgeProps>({
   catalog: 'library-addition',
   status: 'partial',
   gaps: [
-    'Core and lab have no anchored badge; the contract is this library’s own (core Badge’s variants and icon slot kept), not a core contract.',
-    'Without `label`, an anchor that is its own control (an IconButton) keeps its own name, and the badge words are a separate element after it rather than part of its name.',
-    'A count change is not announced; screen readers hear the new count when they reach the element.',
-    'The badge does not animate in, out or between counts.',
-    'Not the platform’s tab-bar badge: a native tab bar draws its own (the navigation tier’s tabs set it).',
+    {
+      kind: 'missing',
+      text: 'Core and lab have no anchored badge; the contract is this library’s own (core Badge’s variants and icon slot kept), not a core contract.',
+    },
+    {
+      kind: 'missing',
+      text: 'Without `label`, an anchor that is its own control (an IconButton) keeps its own name, and the badge words are a separate element after it rather than part of its name.',
+    },
+    {
+      kind: 'missing',
+      text: 'A count change is not announced; screen readers hear the new count when they reach the element.',
+    },
+    {
+      kind: 'missing',
+      text: 'The badge does not animate in, out or between counts.',
+    },
+    {
+      kind: 'missing',
+      text: 'Not the platform’s tab-bar badge: a native tab bar draws its own (the navigation tier’s tabs set it).',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['variant', 'placement'],

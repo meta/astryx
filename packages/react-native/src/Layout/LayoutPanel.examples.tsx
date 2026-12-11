@@ -64,8 +64,14 @@ export const examples = defineExamples<LayoutPanelProps>({
   name: 'LayoutPanel',
   status: 'partial',
   gaps: [
-    'resizable takes useResizable (dp sizes, or percent() of a measured containerSize); core’s percentage minSize/maxSize, shrinkOrder and autoSaveId are not offered (ResizeHandle’s gaps).',
-    'role is web-only and React Native has no landmark roles: label is read first as screen-reader-only text, not as a landmark name.',
+    {
+      kind: 'missing',
+      text: 'resizable takes useResizable (dp sizes, or percent() of a measured containerSize); core’s percentage minSize/maxSize, shrinkOrder and autoSaveId are not offered (ResizeHandle’s gaps).',
+    },
+    {
+      kind: 'platform',
+      text: 'role is web-only and React Native has no landmark roles: label is read first as screen-reader-only text, not as a landmark name.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

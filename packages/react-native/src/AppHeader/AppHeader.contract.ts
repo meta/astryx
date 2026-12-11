@@ -45,7 +45,7 @@ export interface HeaderTitleMenu {
 /**
  * The header's search: a starter (`onPress`) or a field (`value` / `onChange`); it collapses into a circle in the bar.
  * @deprecated Pass the field as an element: `search={<TextInput type="search" label="Search" value={q} onChange={setQ} />}`.
- * Removed in 0.2.0.
+ * Removed in 0.8.0.
  */
 export interface HeaderSearch {
   /** The placeholder, and its name for screen readers unless `accessibilityLabel` is given ("Search files"). */
@@ -107,11 +107,11 @@ export interface AppHeaderCoreProps extends AstryxSharedBaseProps {
    * actions, checked rows), or the shorthand `{options, value, onChange, title}` for a single choice among places.
    */
   titleMenu?: DropdownMenuOption[] | HeaderTitleMenu;
-  /** The title menu's visible title. @deprecated Use `titleMenu.title`. Removed in 0.2.0. */
+  /** The title menu's visible title. @deprecated Use `titleMenu.title`. Removed in 0.8.0. */
   titleMenuTitle?: string;
   /**
    * Floating variant: items the title menu gains once collapsed, after a divider (where a leaving button's action goes).
-   * @deprecated Give `titleMenu` its rows from `onCollapsedChange` (the collapsed state is the app's). Removed in 0.2.0.
+   * @deprecated Give `titleMenu` its rows from `onCollapsedChange` (the collapsed state is the app's). Removed in 0.8.0.
    */
   collapsedTitleMenu?: DropdownMenuOption[];
   /**
@@ -134,9 +134,9 @@ export interface AppHeaderCoreProps extends AstryxSharedBaseProps {
   startContent?: React.ReactNode;
   /** The bar's trailing content, read as `startContent` (`floating`: the top row's buttons). A ButtonGroup draws one glass capsule. */
   endContent?: React.ReactNode;
-  /** The bar's leading item data. @deprecated Use `startContent`. Removed in 0.2.0. */
+  /** The bar's leading item data. @deprecated Use `startContent`. Removed in 0.8.0. */
   leading?: BarButtonItem[];
-  /** The bar's trailing item data. @deprecated Use `endContent`. Removed in 0.2.0. */
+  /** The bar's trailing item data. @deprecated Use `endContent`. Removed in 0.8.0. */
   trailing?: BarButtonItem[];
   /**
    * Icon buttons beside the search field, at its trailing side (IconButton, or a DropdownMenu whose trigger is an
@@ -148,10 +148,10 @@ export interface AppHeaderCoreProps extends AstryxSharedBaseProps {
   searchEndContent?: React.ReactNode;
   /**
    * The controls row beside the search field. @deprecated Use `searchEndContent` (the same buttons, now drawn by both
-   * variants; item data is deprecated too). Removed in 0.2.0.
+   * variants; item data is deprecated too). Removed in 0.8.0.
    */
   controls?: React.ReactNode | BarButtonItem[];
-  /** @deprecated Use `startContent` (`floating`: the app's mark at the top row's leading end). Removed in 0.2.0. */
+  /** @deprecated Use `startContent` (`floating`: the app's mark at the top row's leading end). Removed in 0.8.0. */
   mark?: React.ReactNode;
   /**
    * The search field under the title: a `<SearchInput …/>` element (its label, placeholder, value, onChange, onEnter,
@@ -170,9 +170,9 @@ export interface AppHeaderCoreProps extends AstryxSharedBaseProps {
    * scroll offset. Default: the screen's. Given, the header draws in place (it does not become a stack screen's bar).
    */
   collapseWith?: ChromeScroll | Animated.Value;
-  /** @deprecated Use `collapseWith`. Removed in 0.2.0. */
+  /** @deprecated Use `collapseWith`. Removed in 0.8.0. */
   scrollSource?: ChromeScroll;
-  /** @deprecated Use `collapseWith`. Removed in 0.2.0. */
+  /** @deprecated Use `collapseWith`. Removed in 0.8.0. */
   scrollY?: Animated.Value;
   /**
    * React Native only. Inside a stack: `auto` (default) follows the stack (the platform's bar under `render="system"`,
@@ -259,10 +259,10 @@ export const APP_HEADER_CONTRACT: ContractData = {
 };
 
 export type {
-  /** @deprecated Renamed `AppHeaderCoreProps`. Removed in 0.2.0. */
+  /** @deprecated Renamed `AppHeaderCoreProps`. Removed in 0.8.0. */
   AppHeaderCoreProps as HeaderCoreProps,
 };
 export {
-  /** @deprecated Renamed `APP_HEADER_CONTRACT`. Removed in 0.2.0. */
+  /** @deprecated Renamed `APP_HEADER_CONTRACT`. Removed in 0.8.0. */
   APP_HEADER_CONTRACT as HEADER_CONTRACT,
 };

@@ -11,12 +11,30 @@ export const examples = defineExamples<BaseTypeaheadProps>({
   name: 'BaseTypeahead',
   status: 'partial',
   gaps: [
-    'Items are SearchableItem records ({id, label, auxiliaryData?}); core’s generic item type T has no portable form.',
-    'renderItem is web-only (a render function returning web UI): rows show the item label and auxiliaryData.description.',
-    'anchorRef is web-only: the panel always anchors to the input.',
-    'No arrow-key highlight or Enter-to-pick (core’s hardware-keyboard model).',
-    'The input’s name comes only from ariaLabelledBy, which React Native applies on Android; iOS reads the placeholder.',
-    'Without a LayerProvider the panel is drawn in place under the input and closes only on a pick or Android back.',
+    {
+      kind: 'platform',
+      text: 'Items are SearchableItem records ({id, label, auxiliaryData?}); core’s generic item type T has no portable form.',
+    },
+    {
+      kind: 'missing',
+      text: 'renderItem is web-only (a render function returning web UI): rows show the item label and auxiliaryData.description.',
+    },
+    {
+      kind: 'missing',
+      text: 'anchorRef is web-only: the panel always anchors to the input.',
+    },
+    {
+      kind: 'missing',
+      text: 'No arrow-key highlight or Enter-to-pick (core’s hardware-keyboard model).',
+    },
+    {
+      kind: 'missing',
+      text: 'The input’s name comes only from ariaLabelledBy, which React Native applies on Android; iOS reads the placeholder.',
+    },
+    {
+      kind: 'platform',
+      text: 'Without a LayerProvider the panel is drawn in place under the input and closes only on a pick or Android back.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['size'],

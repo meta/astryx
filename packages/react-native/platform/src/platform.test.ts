@@ -57,7 +57,7 @@ describe('AstryxPlatform.isRegistered', () => {
   });
 });
 
-describe('AstryxPlatform.version and has (deprecated plumbing, until 0.2.0; moduleVersion/hasModuleVersion on /host)', () => {
+describe('AstryxPlatform.version and has (deprecated plumbing, until 0.8.0; moduleVersion/hasModuleVersion on /host)', () => {
   it('reads getConstants().version defensively', () => {
     expect(AstryxPlatform.version(null)).toBeNull();
     expect(AstryxPlatform.version({})).toBeNull();

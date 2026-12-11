@@ -23,6 +23,9 @@ const requiredSuccess = [
   ['swizzle-proof-scope', process.env.SWIZZLE_PROOF_SCOPE_RESULT],
   ['test-build', process.env.TEST_BUILD_RESULT],
   ['test-native-swift', process.env.TEST_NATIVE_SWIFT_RESULT],
+  ['test-react-native', process.env.TEST_REACT_NATIVE_RESULT],
+  ['test-react-native-ios', process.env.TEST_REACT_NATIVE_IOS_RESULT],
+  ['test-react-native-android', process.env.TEST_REACT_NATIVE_ANDROID_RESULT],
   ['pr-interaction', process.env.PR_INTERACTION_RESULT],
   ['pr-interaction-webkit', process.env.PR_INTERACTION_WEBKIT_RESULT],
   [
@@ -94,6 +97,7 @@ const scopes = [
   ['spec_only', process.env.SPEC_ONLY],
   ['tooling_only', process.env.TOOLING_ONLY],
   ['lab_only', process.env.LAB_ONLY],
+  ['rn_only', process.env.RN_ONLY],
 ];
 for (const [name, value] of scopes) {
   if (value !== 'true' && value !== 'false') {

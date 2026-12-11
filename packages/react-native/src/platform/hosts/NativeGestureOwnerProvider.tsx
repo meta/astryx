@@ -16,7 +16,7 @@ import {GestureOwnerViewProvider} from '../gestureOwnerView';
 export interface NativeGestureOwnerProviderProps {
   /**
    * @deprecated Ignored: native code always makes the pop recognizers wait through the delegate (a fixed failure
-   * requirement on a pop recognizer cannot be undone). Removed in 0.2.0.
+   * requirement on a pop recognizer cannot be undone). Removed in 0.8.0.
    */
   strategy?: GestureOwnerStrategy;
   children?: React.ReactNode;

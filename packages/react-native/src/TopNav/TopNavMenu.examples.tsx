@@ -18,10 +18,22 @@ export const examples = defineExamples<TopNavMenuProps>({
   name: 'TopNavMenu',
   status: 'partial',
   gaps: [
-    'Opens on a press: touch screens send no hover. Hover opening (delay / hideDelay) follows React Native pointer events and was not observed on a device; it does nothing on a compact window, where the menu is a bottom sheet.',
-    'No controlled open prop (core has none): the doc site cannot show the menu open without a press, so there is no open state.',
-    'Item shape reduced from the doc (title, description, icon, href): core’s TopNavMenuItemData source is not vendored, so other item fields are not offered.',
-    'The menu is DropdownMenu’s and shares its gaps (press-drag-release, hardware-keyboard navigation and typeahead, light dismiss needs a LayerProvider).',
+    {
+      kind: 'platform',
+      text: 'Opens on a press: touch screens send no hover. Hover opening (delay / hideDelay) follows React Native pointer events and was not observed on a device; it does nothing on a compact window, where the menu is a bottom sheet.',
+    },
+    {
+      kind: 'platform',
+      text: 'No controlled open prop (core has none): the doc site cannot show the menu open without a press, so there is no open state.',
+    },
+    {
+      kind: 'missing',
+      text: 'Item shape reduced from the doc (title, description, icon, href): core’s TopNavMenuItemData source is not vendored, so other item fields are not offered.',
+    },
+    {
+      kind: 'missing',
+      text: 'The menu is DropdownMenu’s and shares its gaps (press-drag-release, hardware-keyboard navigation and typeahead, light dismiss needs a LayerProvider).',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

@@ -17,7 +17,7 @@ import type {IconName} from '../icons/registry';
 
 /**
  * IconBadge core contract: shared by iOS and Android.
- * @deprecated Use BadgeAnchoredCoreProps (Badge with children). Removed in 0.2.0.
+ * @deprecated Use BadgeAnchoredCoreProps (Badge with children). Removed in 0.8.0.
  */
 export interface IconBadgeCoreProps extends AstryxSharedBaseProps {
   /** The anchor the badge sits on: an Icon, an Avatar or a tab glyph. With `onClick`, pass a non-interactive anchor. */
@@ -44,7 +44,7 @@ export interface IconBadgeCoreProps extends AstryxSharedBaseProps {
   onPress?: () => void;
 }
 
-/** @deprecated IconBadge is Badge's anchored mode. Removed in 0.2.0. */
+/** @deprecated IconBadge is Badge's anchored mode. Removed in 0.8.0. */
 export const ICON_BADGE_CONTRACT: ContractData = {
   name: 'IconBadge',
   baseTarget: 'root',

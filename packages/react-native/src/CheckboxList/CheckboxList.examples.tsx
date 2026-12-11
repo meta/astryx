@@ -59,10 +59,22 @@ export const examples = defineExamples<CheckboxListProps>({
   name: 'CheckboxList',
   status: 'partial',
   gaps: [
-    'changeAction (optimistic async change with a pending spinner on the toggled item) is web-only: it returns a promise; set isLoading on the item while your own change is pending.',
-    'disabledMessage shows on a long press of an item and is each item’s accessibility hint; core shows it on hover and keyboard focus.',
-    'isReadOnly blocks presses and keeps full colour, but React Native has no read-only accessibility state to tell screen readers.',
-    'The group has no group role: React Native 0.88 has none for a checkbox group, so the label and description are read as text before the items.',
+    {
+      kind: 'missing',
+      text: 'changeAction (optimistic async change with a pending spinner on the toggled item) is web-only: it returns a promise; set isLoading on the item while your own change is pending.',
+    },
+    {
+      kind: 'platform',
+      text: 'disabledMessage shows on a long press of an item and is each item’s accessibility hint; core shows it on hover and keyboard focus.',
+    },
+    {
+      kind: 'platform',
+      text: 'isReadOnly blocks presses and keeps full colour, but React Native has no read-only accessibility state to tell screen readers.',
+    },
+    {
+      kind: 'platform',
+      text: 'The group has no group role: React Native 0.88 has none for a checkbox group, so the label and description are read as text before the items.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['density'],

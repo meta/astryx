@@ -43,7 +43,7 @@ export const additions: RNAdditions = {
     isBackSwipeAllowed: {
       type: {kind: 'boolean'},
       optional: true,
-      doc: "Deprecated: use backGesture (true = 'always'; removed in 0.2.0). The carousel owns a horizontal drag it can still scroll; at its leading edge the drag already goes back. True gives every horizontal drag on it to the back gestures. Default false.",
+      doc: "Deprecated: use backGesture (true = 'always'; removed in 0.8.0). The carousel owns a horizontal drag it can still scroll; at its leading edge the drag already goes back. True gives every horizontal drag on it to the back gestures. Default false.",
     },
   },
 };

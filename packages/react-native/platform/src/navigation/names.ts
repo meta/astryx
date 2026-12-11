@@ -20,7 +20,7 @@ export const NAVIGATION_CAPABILITY_HINT = `the platform's \`navigation\` capabil
 /**
  * Android's former status line, from before its native stack and tab bar hosts were registered. Unused: a missing host
  * on either platform now names the capability line (NAVIGATION_CAPABILITY_HINT).
- * @deprecated Use NAVIGATION_CAPABILITY_HINT. Removed in 0.2.0.
+ * @deprecated Use NAVIGATION_CAPABILITY_HINT. Removed in 0.8.0.
  */
 export const NAVIGATION_ANDROID_HINT =
   "the native stack and tab bar are registered on Android; link the platform's `navigation` capability";

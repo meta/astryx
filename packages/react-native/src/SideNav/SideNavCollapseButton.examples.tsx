@@ -17,8 +17,14 @@ export const examples = defineExamples<SideNavCollapseButtonProps>({
   name: 'SideNavCollapseButton',
   status: 'partial',
   gaps: [
-    'The icon-only and labelled forms (the library’s IconButton and Button) carry no expanded state; their name says which way they go.',
-    'handleRef is web-only (deprecated; pass collapsible).',
+    {
+      kind: 'missing',
+      text: 'The icon-only and labelled forms (the library’s IconButton and Button) carry no expanded state; their name says which way they go.',
+    },
+    {
+      kind: 'platform',
+      text: 'handleRef is web-only (deprecated; pass collapsible).',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['size'],

@@ -148,7 +148,9 @@ describe('ItemGlyph', () => {
   });
 
   it('is recorded as a library addition in the Item gaps and shown in an example', () => {
-    expect(examples.gaps.some(gap => gap.includes('ItemGlyph'))).toBe(true);
+    expect(examples.gaps.some(gap => gap.text.includes('ItemGlyph'))).toBe(
+      true,
+    );
     expect(examples.examples.some(example => example.id === 'glyph')).toBe(
       true,
     );

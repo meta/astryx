@@ -442,8 +442,8 @@ def astryx_capabilities(capabilities, prebuilt_core: false, hermes: :tuned, stat
   Pod::UI.puts "[astryx] capabilities: #{linked.empty? ? '(core only)' : linked.sort.join(', ')}#{reserved.empty? ? '' : " (reserved, nothing linked: #{reserved.sort.join(', ')})"}"
 end
 
-# The name canary.1 shipped (renamed with the one package): read until 0.2.0.
+# The name canary.1 shipped (renamed with the one package): read until 0.8.0.
 def astryx_platform_capabilities(capabilities)
-  Pod::UI.warn '[astryx] astryx_platform_capabilities is deprecated: call astryx_capabilities. Removed in 0.2.0.'
+  Pod::UI.warn '[astryx] astryx_platform_capabilities is deprecated: call astryx_capabilities. Removed in 0.8.0.'
   astryx_capabilities(capabilities)
 end

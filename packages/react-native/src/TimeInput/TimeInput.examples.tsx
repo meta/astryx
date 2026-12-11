@@ -30,15 +30,40 @@ export const examples = defineExamples<TimeInputProps>({
   name: 'TimeInput',
   status: 'partial',
   gaps: [
-    'The default draws the Astryx field (library default `adaptive-bottom-sheet`; core’s is `adaptive-native`); the OS time picker shows only where a theme (`native.presentation`, iOS Default) or the provider’s `nativePresentation` opts in, or `presentation` asks. It comes from the platform package (iOS UIDatePicker, Android’s Material time picker); without it, and with hasSeconds, an increment the picker cannot step by (iOS: a divisor of 60 up to 30; Android: 1) or, on Android, a min/max (Material’s time picker takes no bounds), the typed field draws. Core’s touch time wheels are not built: every Astryx surface (`bottom-sheet`, `popover`, `adaptive-bottom-sheet`, `text-input`) is the typed field.',
-    'iOS native: the compact time pill (or wheels / a time list in the native sheet through `pickerStyle`); an empty field shows a placeholder pill that opens the wheels. Android: MaterialTimePicker takes no bounds, so a TimeInput with min/max keeps the typed field (as for an increment).',
-    'changeAction is web-only (a promise-returning action is not a portable callback); clearing reports `’’` (core: undefined).',
-    'No format hint replaces the placeholder while the field is focused and empty (core shows one).',
-    'An entry outside min/max reverts on blur instead of showing a message.',
-    'disabledMessage shows on a long press of the field and is the accessibility hint; core shows it on hover/keyboard focus.',
-    'Tapping the label does not focus the field (React Native has no label-for relation); a tap anywhere on the box does.',
-    'The hour cycle and day-period words come from Intl; where the engine resolves no hour cycle it is read from how the locale writes 13:00, and AM/PM are English where formatToParts is missing.',
+    {
+      kind: 'missing',
+      text: 'The default draws the Astryx field (library default `adaptive-bottom-sheet`; core’s is `adaptive-native`); the OS time picker shows only where a theme (`native.presentation`, iOS Default) or the provider’s `nativePresentation` opts in, or `presentation` asks. It comes from the platform package (iOS UIDatePicker, Android’s Material time picker); without it, and with hasSeconds, an increment the picker cannot step by (iOS: a divisor of 60 up to 30; Android: 1) or, on Android, a min/max (Material’s time picker takes no bounds), the typed field draws. Core’s touch time wheels are not built: every Astryx surface (`bottom-sheet`, `popover`, `adaptive-bottom-sheet`, `text-input`) is the typed field.',
+    },
+    {
+      kind: 'platform',
+      text: 'iOS native: the compact time pill (or wheels / a time list in the native sheet through `pickerStyle`); an empty field shows a placeholder pill that opens the wheels. Android: MaterialTimePicker takes no bounds, so a TimeInput with min/max keeps the typed field (as for an increment).',
+    },
+    {
+      kind: 'missing',
+      text: 'changeAction is web-only (a promise-returning action is not a portable callback); clearing reports `’’` (core: undefined).',
+    },
+    {
+      kind: 'missing',
+      text: 'No format hint replaces the placeholder while the field is focused and empty (core shows one).',
+    },
+    {
+      kind: 'missing',
+      text: 'An entry outside min/max reverts on blur instead of showing a message.',
+    },
+    {
+      kind: 'missing',
+      text: 'disabledMessage shows on a long press of the field and is the accessibility hint; core shows it on hover/keyboard focus.',
+    },
+    {
+      kind: 'missing',
+      text: 'Tapping the label does not focus the field (React Native has no label-for relation); a tap anywhere on the box does.',
+    },
+    {
+      kind: 'platform',
+      text: 'The hour cycle and day-period words come from Intl; where the engine resolves no hour cycle it is read from how the locale writes 13:00, and AM/PM are English where formatToParts is missing.',
+    },
   ],
+  nativeAdditions: ['native OS picker'],
   platforms: ['ios', 'android'],
   grid: ['size'],
   examples: [

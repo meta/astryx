@@ -18,7 +18,7 @@ export interface PlatformAppearance {
   /**
    * `light` or `dark`; `system` lets the container follow the OS; omitted, the container is told nothing and keeps its
    * legacy per-prop colours. (On the wire `system` and "told nothing" are both '': the container's own default.)
-   * The empty string is accepted until 0.2.0 as the older spelling of "told nothing".
+   * The empty string is accepted until 0.8.0 as the older spelling of "told nothing".
    */
   readonly colorScheme?: ColorScheme | '';
   /** The theme's name, for native sides that carry per-theme values ('' for none). */

@@ -197,7 +197,7 @@ describe('native zoom pager engine', () => {
       6,
       true,
     );
-    // …and the positional forms, deprecated until 0.2.0, reach the same commands.
+    // …and the positional forms, deprecated until 0.8.0, reach the same commands.
     handle.current!.setIndex(3, false);
     handle.current!.resetZoom();
     handle.current!.zoomTo({s: 1, x: 0, y: 0}, false);
@@ -287,7 +287,7 @@ describe('native zoom pager engine', () => {
       dragX: new Animated.Value(0),
       dragY: new Animated.Value(0),
     };
-    // `handleRef` is the deprecated alias of `ref` (until 0.2.0); it still reaches the handle.
+    // `handleRef` is the deprecated alias of `ref` (until 0.8.0); it still reaches the handle.
     const base = {
       handleRef: React.createRef<NativeZoomPagerHandle>(),
       count: 1,

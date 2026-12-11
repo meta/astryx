@@ -11,8 +11,14 @@ export const examples = defineExamples<TypeaheadItemProps>({
   name: 'TypeaheadItem',
   status: 'partial',
   gaps: [
-    'Core places TypeaheadItem through renderItem, which is web-only here (a render function returning web UI); typeahead result rows draw the same Item from the item’s label and auxiliaryData.description, so this part is placed directly.',
-    'item is a SearchableItem ({id, label, auxiliaryData?}); core’s generic item type has no portable form.',
+    {
+      kind: 'missing',
+      text: 'Core places TypeaheadItem through renderItem, which is web-only here (a render function returning web UI); typeahead result rows draw the same Item from the item’s label and auxiliaryData.description, so this part is placed directly.',
+    },
+    {
+      kind: 'platform',
+      text: 'item is a SearchableItem ({id, label, auxiliaryData?}); core’s generic item type has no portable form.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

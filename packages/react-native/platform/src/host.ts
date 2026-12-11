@@ -124,7 +124,7 @@ export type {WindowStatusBarProps} from './modal/WindowStatusBar';
 // ---- Navigation hosts: native names and the capability hint ------------------------------------------------------
 export {
   HEADER_SLOT_NAME,
-  /** @deprecated Use NAVIGATION_CAPABILITY_HINT. Removed in 0.2.0. */
+  /** @deprecated Use NAVIGATION_CAPABILITY_HINT. Removed in 0.8.0. */
   NAVIGATION_ANDROID_HINT,
   NAVIGATION_CAPABILITY_HINT,
   STACK_HOST_NAME,

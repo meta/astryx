@@ -19,8 +19,14 @@ export const examples = defineExamples<DividerProps>({
   name: 'Divider',
   status: 'partial',
   gaps: [
-    'Not announced as a separator: React Native has no separator role, so an unlabelled divider is hidden from screen readers and a labelled one reads as its label text',
-    'isFullBleed cancels the padding of the nearest HStack, VStack or Stack only; inside any other container (which publishes no padding) it has no effect',
+    {
+      kind: 'platform',
+      text: 'Not announced as a separator: React Native has no separator role, so an unlabelled divider is hidden from screen readers and a labelled one reads as its label text',
+    },
+    {
+      kind: 'missing',
+      text: 'isFullBleed cancels the padding of the nearest HStack, VStack or Stack only; inside any other container (which publishes no padding) it has no effect',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['variant'],

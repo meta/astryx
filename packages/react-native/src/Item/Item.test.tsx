@@ -194,9 +194,9 @@ describe('Item', () => {
       default: 'balanced',
     });
     expect(ITEM_CONTRACT.typeOverrides).toEqual(['density', 'description']);
-    expect(examples.gaps.some(gap => gap.includes('density="table"'))).toBe(
-      true,
-    );
+    expect(
+      examples.gaps.some(gap => gap.text.includes('density="table"')),
+    ).toBe(true);
   });
 
   it('density="table": text at space.s4, space.s2 block padding and slot gap, at least MIN_TOUCH_TARGET tall', () => {

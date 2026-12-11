@@ -56,10 +56,20 @@ export const examples = defineExamples<MoreMenuProps>({
   name: 'MoreMenu',
   status: 'partial',
   gaps: [
-    'icon takes a shared icon name, not free-form content (core accepts any React node).',
-    'No controlled open prop (core has none): the doc site cannot show it open without a press, so there is no open state.',
-    'The menu is DropdownMenu’s and shares its gaps (press-drag-release in the drawn menu, keyboard navigation, light dismiss needs a LayerProvider) and its iOS system menu rules (rows that are data only).',
+    {
+      kind: 'missing',
+      text: 'icon takes a shared icon name, not free-form content (core accepts any React node).',
+    },
+    {
+      kind: 'platform',
+      text: 'No controlled open prop (core has none): the doc site cannot show it open without a press, so there is no open state.',
+    },
+    {
+      kind: 'missing',
+      text: 'The menu is DropdownMenu’s and shares its gaps (press-drag-release in the drawn menu, keyboard navigation, light dismiss needs a LayerProvider) and its iOS system menu rules (rows that are data only).',
+    },
   ],
+  nativeAdditions: ['iOS system menu'],
   platforms: ['ios', 'android'],
   grid: ['variant', 'size'],
   examples: [

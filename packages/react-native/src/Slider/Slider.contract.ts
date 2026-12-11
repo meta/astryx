@@ -72,7 +72,7 @@ export interface SliderCoreProps extends AstryxSharedBaseProps {
   valueText?: string;
   /** When the back gesture may begin on a drag that starts on the slider. Unset: a horizontal slider keeps its horizontal drags, also at the screen edge. 'always' or 'atLeadingEdge' give a drag toward the back direction to the back gesture (the other way still moves the thumb); 'never' keeps both directions. The slider keeps the screen edge unset and under 'never' (a thumb at the edge stays draggable); 'always' and 'atLeadingEdge' hand it over with the back direction. A vertical slider is unaffected. */
   backGesture?: 'always' | 'atLeadingEdge' | 'never';
-  /** Deprecated: use backGesture (true = 'always'; removed in 0.2.0). A horizontal slider owns its horizontal drags, also at the screen edge: iOS's back swipes and Android's back gesture leave them alone. True gives them back: the back gestures win (a vertical slider is unaffected). Default false. */
+  /** Deprecated: use backGesture (true = 'always'; removed in 0.8.0). A horizontal slider owns its horizontal drags, also at the screen edge: iOS's back swipes and Android's back gesture leave them alone. True gives them back: the back gestures win (a vertical slider is unaffected). Default false. */
   isBackSwipeAllowed?: boolean;
 }
 

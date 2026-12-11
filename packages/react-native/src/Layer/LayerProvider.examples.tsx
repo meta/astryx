@@ -11,9 +11,12 @@ import {LAYER_PROVIDER_CONTRACT} from './LayerProvider.contract';
 // the preview. In an app it is mounted once around everything.
 export const examples = defineExamples<LayerProviderProps>({
   name: 'LayerProvider',
-  status: 'partial',
+  status: 'platform-differences',
   gaps: [
-    'Nested providers: core passes a nested LayerProvider through to the outer one; here each provider hosts its own layers and tooltip (the nearest wins), which the doc site relies on to keep example layers inside their preview.',
+    {
+      kind: 'platform',
+      text: 'Nested providers: core passes a nested LayerProvider through to the outer one; here each provider hosts its own layers and tooltip (the nearest wins), which the doc site relies on to keep example layers inside their preview.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

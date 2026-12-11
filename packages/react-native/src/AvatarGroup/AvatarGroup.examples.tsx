@@ -25,7 +25,10 @@ export const examples = defineExamples<AvatarGroupProps>({
   name: 'AvatarGroup',
   status: 'partial',
   gaps: [
-    "Interactive avatars in a group are separate focus stops: the web's single Tab stop with arrow keys (roving tabindex) and its keyboard hint have no React Native counterpart here.",
+    {
+      kind: 'missing',
+      text: "Interactive avatars in a group are separate focus stops: the web's single Tab stop with arrow keys (roving tabindex) and its keyboard hint have no React Native counterpart here.",
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['size', 'shape'],

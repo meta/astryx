@@ -20,9 +20,12 @@ const content = (
 
 export const examples = defineExamples<LayoutFooterProps>({
   name: 'LayoutFooter',
-  status: 'partial',
+  status: 'platform-differences',
   gaps: [
-    'role is web-only and React Native has no landmark roles: label is read first as screen-reader-only text, not as a landmark name.',
+    {
+      kind: 'platform',
+      text: 'role is web-only and React Native has no landmark roles: label is read first as screen-reader-only text, not as a landmark name.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

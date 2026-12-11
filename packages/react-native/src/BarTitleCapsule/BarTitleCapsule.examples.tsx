@@ -51,9 +51,18 @@ export const examples = defineExamples<BarTitleCapsuleProps>({
   catalog: 'library-addition',
   status: 'partial',
   gaps: [
-    'Core has no bar title capsule; the contract is this library’s own (core IconButton’s vocabulary).',
-    'The glass and its press response are the platform’s on iOS 26 with the engine’s GlassView; elsewhere it is the library’s chrome material. Messages’ capsule growing out of the avatar as the conversation opens is not drawn (no morph from the list row).',
-    'It does not place itself: in an AppHeader’s `titleContent` it takes the title’s place and width; elsewhere the bar that holds it gives it room.',
+    {
+      kind: 'missing',
+      text: 'Core has no bar title capsule; the contract is this library’s own (core IconButton’s vocabulary).',
+    },
+    {
+      kind: 'missing',
+      text: 'The glass and its press response are the platform’s on iOS 26 with the engine’s GlassView; elsewhere it is the library’s chrome material. Messages’ capsule growing out of the avatar as the conversation opens is not drawn (no morph from the list row).',
+    },
+    {
+      kind: 'missing',
+      text: 'It does not place itself: in an AppHeader’s `titleContent` it takes the title’s place and width; elsewhere the bar that holds it gives it room.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

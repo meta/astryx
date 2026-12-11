@@ -167,15 +167,6 @@ const CODE_FILE = /\.(?:[cm]?js|jsx|tsx?)$/;
 const CONFIG_FILE = /^(babel|metro|jest)\.config\.[cm]?js$|^react-native\.config\.js$|^tsconfig\.json$/;
 const NATIVE_FILE = /(\.gradle|Podfile|\.pbxproj|\.xcode\.env|\.properties)$/;
 
-/** A stand-in of the plural-rules data package in a scratch app (the generator checks it resolves; the text is what is checked). */
-function standInData(appDir) {
-  const version = PACKAGE.dependencies['@formatjs/intl-pluralrules'];
-  const dir = path.join(appDir, 'node_modules/@formatjs/intl-pluralrules');
-  fs.mkdirSync(path.join(dir, 'locale-data'), {recursive: true});
-  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({name: '@formatjs/intl-pluralrules', version}));
-  fs.writeFileSync(path.join(dir, 'locale-data/en.js'), '// stand-in\n');
-}
-
 /** Every finding for every template: `{template, file, line, specifier, why}`. */
 export async function checkAppImports({templates = null} = {}) {
   const create = require('../platform/cli/verbs/create.js');
@@ -208,7 +199,6 @@ export async function checkAppImports({templates = null} = {}) {
         fs.mkdirSync(path.dirname(path.join(appDir, relative)), {recursive: true});
         fs.writeFileSync(path.join(appDir, relative), content);
       }
-      standInData(appDir);
       const generated = await shell.generate(appDir);
       for (const [prefix, map] of [['.astryx', generated.entry], ['android', generated.android], ['ios', generated.ios]]) {
         for (const [relative, {content}] of map ?? new Map()) {

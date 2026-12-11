@@ -30,7 +30,10 @@ export const examples = defineExamples<AspectRatioProps>({
   name: 'AspectRatio',
   status: 'partial',
   gaps: [
-    "fit='cover'/'contain' give each child the whole box but cannot crop or letterbox it: React Native has no object-fit and a parent cannot size or restyle its child without cloning, so the child must fill the slot itself (an Image with flex 1 and its own resizeMode).",
+    {
+      kind: 'missing',
+      text: "fit='cover'/'contain' give each child the whole box but cannot crop or letterbox it: React Native has no object-fit and a parent cannot size or restyle its child without cloning, so the child must fill the slot itself (an Image with flex 1 and its own resizeMode).",
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['shape'],

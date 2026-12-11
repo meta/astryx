@@ -52,8 +52,14 @@ export const examples = defineExamples<MediaThemeProps>({
   name: 'MediaTheme',
   status: 'partial',
   gaps: [
-    "mode 'auto' cannot measure the painted surface in React Native and always uses fallback",
-    "A theme's onDark/onLight component overrides are not applied; only its on-media token overrides are",
+    {
+      kind: 'platform',
+      text: "mode 'auto' cannot measure the painted surface in React Native and always uses fallback",
+    },
+    {
+      kind: 'missing',
+      text: "A theme's onDark/onLight component overrides are not applied; only its on-media token overrides are",
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

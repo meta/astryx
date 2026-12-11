@@ -13,10 +13,14 @@ import {LIST_ITEM_CONTRACT} from './ListItem.contract';
 
 export const examples = defineExamples<ListItemProps>({
   name: 'ListItem',
-  status: 'partial',
+  status: 'platform-differences',
   gaps: [
-    'isSelected is exposed as the selected state: React Native has no aria-current, which core uses for the current row',
+    {
+      kind: 'platform',
+      text: 'isSelected is exposed as the selected state: React Native has no aria-current, which core uses for the current row',
+    },
   ],
+  nativeAdditions: ['toggle row'],
   platforms: ['ios', 'android'],
   grid: ['align'],
   examples: [

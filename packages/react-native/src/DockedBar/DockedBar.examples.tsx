@@ -53,10 +53,22 @@ export const examples = defineExamples<DockedBarProps>({
   catalog: 'library-addition',
   status: 'partial',
   gaps: [
-    'Core has no docked accessory; the contract is this library’s own (core Toolbar’s label names the region).',
-    'The bar does not place itself: the navigation tier (useDockedBar) hands it to the iOS 26 tab bar accessory, or positions the floating bar above the measured tab bar elsewhere. On a page here it sits where the example puts it.',
-    'No show/hide animation (isHidden removes it at once) and no expanding into a full-screen player (the Music app’s ExpandingPlayer stays app code).',
-    'The system accessory renders the content twice (regular and inline placements); shared state must live outside the bar. The inline placement’s compact layout is the content’s job.',
+    {
+      kind: 'missing',
+      text: 'Core has no docked accessory; the contract is this library’s own (core Toolbar’s label names the region).',
+    },
+    {
+      kind: 'missing',
+      text: 'The bar does not place itself: the navigation tier (useDockedBar) hands it to the iOS 26 tab bar accessory, or positions the floating bar above the measured tab bar elsewhere. On a page here it sits where the example puts it.',
+    },
+    {
+      kind: 'missing',
+      text: 'No show/hide animation (isHidden removes it at once) and no expanding into a full-screen player (the Music app’s ExpandingPlayer stays app code).',
+    },
+    {
+      kind: 'missing',
+      text: 'The system accessory renders the content twice (regular and inline placements); shared state must live outside the bar. The inline placement’s compact layout is the content’s job.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['placement'],

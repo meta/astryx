@@ -87,9 +87,18 @@ export const examples = defineExamples<ActionSheetProps>({
   catalog: 'library-addition',
   status: 'partial',
   gaps: [
-    'Core has no action sheet; the names are core AlertDialog’s with the choices as `actions`.',
-    'iOS shows the system action sheet (UIAlertController) only with an action sheet host (the platform package’s nativeActionSheet); elsewhere it is a drawn hugging sheet. The system sheet cannot be closed from code once shown.',
-    'Android: one choice is the Material 3 dialog; two or more are a drawn modal bottom sheet of buttons (Android has no action sheet). No icons on the choices.',
+    {
+      kind: 'missing',
+      text: 'Core has no action sheet; the names are core AlertDialog’s with the choices as `actions`.',
+    },
+    {
+      kind: 'missing',
+      text: 'iOS shows the system action sheet (UIAlertController) only with an action sheet host (the platform package’s nativeActionSheet); elsewhere it is a drawn hugging sheet. The system sheet cannot be closed from code once shown.',
+    },
+    {
+      kind: 'missing',
+      text: 'Android: one choice is the Material 3 dialog; two or more are a drawn modal bottom sheet of buttons (Android has no action sheet). No icons on the choices.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

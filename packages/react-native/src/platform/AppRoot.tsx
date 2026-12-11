@@ -70,7 +70,7 @@ export interface AstryxAppRootProps {
    * every seam on its JavaScript default (the web preview, a pure-JS host).
    */
   readonly nativeHosts?: Omit<NativeHostsProviderProps, 'children'> | null;
-  /** @deprecated A component wrapped around the tree; the hosts are rendered by default now (`nativeHosts`). Removed in 0.2.0. */
+  /** @deprecated A component wrapped around the tree; the hosts are rendered by default now (`nativeHosts`). Removed in 0.8.0. */
   readonly native?: AstryxAppRootSlot | null;
   /** The host's navigation container, mounted inside the layer host around the app. */
   readonly navigation?: AstryxAppRootSlot | null;

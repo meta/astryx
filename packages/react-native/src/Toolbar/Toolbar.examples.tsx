@@ -39,8 +39,14 @@ export const examples = defineExamples<ToolbarProps>({
   name: 'Toolbar',
   status: 'partial',
   gaps: [
-    'No roving focus or arrow-key movement between members (core’s keyboard model); orientation is web-only. Touch and screen-reader order follow the layout.',
-    'The name is a leading VisuallyHidden element; it is not also set as the Android pane title.',
+    {
+      kind: 'missing',
+      text: 'No roving focus or arrow-key movement between members (core’s keyboard model); orientation is web-only. Touch and screen-reader order follow the layout.',
+    },
+    {
+      kind: 'missing',
+      text: 'The name is a leading VisuallyHidden element; it is not also set as the Android pane title.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['variant', 'size'],

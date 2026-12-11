@@ -65,7 +65,7 @@ export function createNativeVideoView(
       if (isLooping !== undefined)
         openPlayerForId(playerId)?.setLooping({isLooping});
     }, [playerId, isLooping]);
-    // The handle comes through `ref` (React 19: a prop) or, until 0.2.0, `handleRef`.
+    // The handle comes through `ref` (React 19: a prop) or, until 0.8.0, `handleRef`.
     React.useImperativeHandle(
       ref ?? handleRef,
       (): NativeVideoViewHandle => ({
@@ -93,7 +93,7 @@ export function createNativeVideoView(
         {...(onPictureInPictureChange
           ? {
               onPictureInPictureChange: event => {
-                // The public names, with the wire names beside them until 0.2.0.
+                // The public names, with the wire names beside them until 0.8.0.
                 const {supported, active, possible} = event.nativeEvent;
                 onPictureInPictureChange({
                   isSupported: supported,
@@ -148,7 +148,7 @@ export function isNativeVideoViewAvailable(): boolean {
   );
 }
 
-/** @deprecated Use `isNativeVideoViewAvailable()` (the probe follows the view's name). Removed in 0.2.0. */
+/** @deprecated Use `isNativeVideoViewAvailable()` (the probe follows the view's name). Removed in 0.8.0. */
 export const isVideoViewAvailable = isNativeVideoViewAvailable;
 
 /**

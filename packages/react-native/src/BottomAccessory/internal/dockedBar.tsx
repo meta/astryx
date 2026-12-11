@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * DockedBar — deprecated (removed in 0.2.0): it leaves the library; above an app-drawn TabBar, use its
+ * DockedBar — deprecated (removed in 0.8.0): it leaves the library; above an app-drawn TabBar, use its
  * `bottomAccessory` (a BottomAccessory); the router keeps its own docked band (`useDockedBar`). A persistent bar docked above the tab bar
  * on every tab, such as a mini player.
  * @input children, label, placement (floating, regular, inline), onHeightChange; id/isHidden

@@ -20,9 +20,18 @@ export const examples = defineExamples<HeadingProps>({
   name: 'Heading',
   status: 'partial',
   gaps: [
-    'level and accessibilityLevel are not conveyed to screen readers: React Native 0.88 has no heading-level accessibility property, so VoiceOver and TalkBack get the header role only',
-    'maxLines truncation shows no tooltip with the full words (core shows one on hover; touch has no hover); the full words stay the accessible text',
-    "justify='end' moves the heading block to the end edge, but the lines of a wrapped multi-line heading keep natural alignment: React Native textAlign has no logical end value",
+    {
+      kind: 'platform',
+      text: 'level and accessibilityLevel are not conveyed to screen readers: React Native 0.88 has no heading-level accessibility property, so VoiceOver and TalkBack get the header role only',
+    },
+    {
+      kind: 'platform',
+      text: 'maxLines truncation shows no tooltip with the full words (core shows one on hover; touch has no hover); the full words stay the accessible text',
+    },
+    {
+      kind: 'missing',
+      text: "justify='end' moves the heading block to the end edge, but the lines of a wrapped multi-line heading keep natural alignment: React Native textAlign has no logical end value",
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['level'],

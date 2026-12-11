@@ -17,7 +17,7 @@ import type {AstryxSharedBaseProps, ContractData} from '../contract/base';
 
 /**
  * BarTitleCapsule core contract: shared by iOS and Android.
- * @deprecated BarTitleCapsule is becoming AppHeader's internal capsule title, not a public component. Removed in 0.2.0.
+ * @deprecated BarTitleCapsule is becoming AppHeader's internal capsule title, not a public component. Removed in 0.8.0.
  */
 export interface BarTitleCapsuleCoreProps extends AstryxSharedBaseProps {
   /** The title's words, on one line, truncated at the end; also the spoken name unless `accessibilityLabel` is given. */
@@ -34,7 +34,7 @@ export interface BarTitleCapsuleCoreProps extends AstryxSharedBaseProps {
   onPress?: () => void;
 }
 
-/** @deprecated BarTitleCapsule is becoming AppHeader's internal capsule title, not a public component: pass it as AppHeader `titleContent` until the AppHeader title option replaces it. Removed in 0.2.0. */
+/** @deprecated BarTitleCapsule is becoming AppHeader's internal capsule title, not a public component: pass it as AppHeader `titleContent` until the AppHeader title option replaces it. Removed in 0.8.0. */
 export const BAR_TITLE_CAPSULE_CONTRACT: ContractData = {
   name: 'BarTitleCapsule',
   baseTarget: 'root',

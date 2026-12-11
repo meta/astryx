@@ -77,8 +77,14 @@ export const examples = defineExamples<TableSelectionToolbarProps>({
   name: 'TableSelectionToolbar',
   status: 'partial',
   gaps: [
-    'renderSelectionLabel is web-only (a render function): the count words come from the strings catalog’s selectedCount template',
-    'no useTableSelectionState hook: the Table selection plugin is web-only, so the caller builds the selection object',
+    {
+      kind: 'missing',
+      text: 'renderSelectionLabel is web-only (a render function): the count words come from the strings catalog’s selectedCount template',
+    },
+    {
+      kind: 'missing',
+      text: 'no useTableSelectionState hook: the Table selection plugin is web-only, so the caller builds the selection object',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['size', 'variant'],

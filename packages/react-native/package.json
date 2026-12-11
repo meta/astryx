@@ -246,9 +246,6 @@
     "platform/contracts/",
     "platform/docs/"
   ],
-  "dependencies": {
-    "@formatjs/intl-pluralrules": "6.3.1"
-  },
   "peerDependencies": {
     "@react-native/virtualized-lists": ">=0.88.0 <0.89.0",
     "react": ">=19.0.0",
@@ -267,6 +264,7 @@
     "@astryxdesign/core": "workspace:*",
     "@babel/core": "^7.25.2",
     "@babel/runtime": "^7.25.0",
+    "@formatjs/intl-pluralrules": "6.3.1",
     "@react-native/babel-preset": "0.88.0",
     "@react-native/eslint-config": "0.88.0",
     "@react-native/jest-preset": "0.88.0",

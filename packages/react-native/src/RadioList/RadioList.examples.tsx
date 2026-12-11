@@ -116,9 +116,18 @@ export const examples = defineExamples<RadioListProps>({
   name: 'RadioList',
   status: 'partial',
   gaps: [
-    'disabledMessage shows on a long press of an option and is each option’s accessibility hint; core shows it on hover and keyboard focus.',
-    'No arrow-key roving between options (a single Tab stop): each option is its own screen-reader and keyboard stop.',
-    'isRequired is shown by the label’s word; React Native 0.88 has no required state for a group, so a field made required only by FormLayout `defaultOptionality` is not announced as required.',
+    {
+      kind: 'platform',
+      text: 'disabledMessage shows on a long press of an option and is each option’s accessibility hint; core shows it on hover and keyboard focus.',
+    },
+    {
+      kind: 'missing',
+      text: 'No arrow-key roving between options (a single Tab stop): each option is its own screen-reader and keyboard stop.',
+    },
+    {
+      kind: 'platform',
+      text: 'isRequired is shown by the label’s word; React Native 0.88 has no required state for a group, so a field made required only by FormLayout `defaultOptionality` is not announced as required.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['orientation', 'size'],

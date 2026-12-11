@@ -90,7 +90,7 @@ export interface BarButtonSpacerItem {
 /**
  * One entry of a bar's item array (BarButtonGroup, AppHeader's leading/trailing, the system bar data).
  * @deprecated AppHeader takes elements (`startContent` / `endContent`: IconButton, Button, ButtonGroup, DropdownMenu).
- * Removed in 0.2.0.
+ * Removed in 0.8.0.
  */
 export type BarButtonItem =
   BarButtonPressItem | BarButtonMenuItem | BarButtonSpacerItem;

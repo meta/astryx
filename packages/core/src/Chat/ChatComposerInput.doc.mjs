@@ -130,7 +130,7 @@ export const docs = {
     },
     {
       name: 'onPaste',
-      type: '(event, text) => boolean | void',
+      type: '(event: ClipboardEvent<HTMLDivElement>, text: string) => boolean | void',
       description:
         'Called when plain text is pasted. Return true after handling the text yourself; otherwise ChatComposerInput inserts it or applies paste-as-token behavior.',
     },
@@ -154,7 +154,7 @@ export const docs = {
     },
     {
       name: 'onKeyDown',
-      type: '(event) => void',
+      type: '(event: KeyboardEvent<HTMLDivElement>) => void',
       description:
         'Key-down handler invoked before the built-in Enter/history behavior (after any open trigger menu). The seam for platform-specific keys: call event.preventDefault() to suppress the default submit (e.g. newline on a touch keyboard), or act on the event yourself to add behavior (e.g. submit on Cmd/Ctrl+Enter). IME composition is always respected; Enter never submits mid-composition.',
     },
@@ -218,14 +218,17 @@ export const docsDense = {
       'controlled value; pair w/ onChange; defaults to the ChatComposer value. controlled here = changes reach only this onChange, so give ChatComposer the same value/onChange or its send button stays disabled',
     onChange:
       'value change handler; serialized string includes token placeholders',
-    placeholder: 'placeholder when empty; defaults to the ChatComposer placeholder, else translated "Type a message…"',
+    placeholder:
+      'placeholder when empty; defaults to the ChatComposer placeholder, else translated "Type a message…"',
     maxRows: 'max visible rows before scroll; lower for compact layouts',
     triggers:
       'typeahead trigger defs; character(@/)+searchSource+onSelect returning token; hasMultiWordQuery: true lets the query span spaces (to a line break or ~64 chars); emptySearchText (ReactNode) for no matches',
     debounceMs: 'debounce for async search to avoid excess requests',
-    hasHistory: 'ArrowUp/Down recalls messages sent w/ Enter in this input (not send-button sends)',
+    hasHistory:
+      'ArrowUp/Down recalls messages sent w/ Enter in this input (not send-button sends)',
     label: 'a11y label for screen readers',
-    isDisabled: 'disabled; use during streaming or unmet prereqs; defaults to the ChatComposer isDisabled',
+    isDisabled:
+      'disabled; use during streaming or unmet prereqs; defaults to the ChatComposer isDisabled',
     onPaste:
       'plain-text paste callback; return true when handled, otherwise built-in token/plain insertion runs',
     pasteAsToken:

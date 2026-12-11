@@ -61,7 +61,7 @@ function createFakeVideoView(
   function FakeVideoView(props: NativeVideoViewProps): React.JSX.Element {
     views.push(props);
     const {ref, handleRef, playerId} = props;
-    // The handle comes through `ref` (React 19: a prop) or, until 0.2.0, `handleRef`.
+    // The handle comes through `ref` (React 19: a prop) or, until 0.8.0, `handleRef`.
     React.useImperativeHandle(
       ref ?? handleRef,
       () => ({

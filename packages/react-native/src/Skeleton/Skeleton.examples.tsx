@@ -13,8 +13,14 @@ export const examples = defineExamples<SkeletonProps>({
   name: 'Skeleton',
   status: 'partial',
   gaps: [
-    "width/height take density-independent pixels only (omitted fills the parent, as core's '100%' default); core's CSS length strings ('50%', '2rem') are not offered.",
-    "The placeholder pulses its fill in place; core's moving shimmer and its exact delay/stagger constants are not reproduced (the stagger uses the theme's motion durations).",
+    {
+      kind: 'missing',
+      text: "width/height take density-independent pixels only (omitted fills the parent, as core's '100%' default); core's CSS length strings ('50%', '2rem') are not offered.",
+    },
+    {
+      kind: 'missing',
+      text: "The placeholder pulses its fill in place; core's moving shimmer and its exact delay/stagger constants are not reproduced (the stagger uses the theme's motion durations).",
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['radius'],

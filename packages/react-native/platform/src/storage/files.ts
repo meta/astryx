@@ -4,7 +4,7 @@
  * `AstryxFiles`: files in the app's cache, and saving or sharing a file through the system. Exploration-only; no
  * third-party dependency.
  *
- * The verb table (the `*Cache` names and `exportFile` stay as deprecated aliases until 0.2.0):
+ * The verb table (the `*Cache` names and `exportFile` stay as deprecated aliases until 0.8.0):
  *
  * - `write(name, data, {encoding?})` writes `<caches>/AstryxFiles/<namespace>/<name>` and resolves its `file://` URI
  *   (namespaced natively as AstryxStorage is); `read(name, {encoding?})` (`data: null` when missing), `remove(name)`.
@@ -60,7 +60,7 @@ export type FilesReason =
   | 'busy'
   | 'invalid-url'
   | 'invalid-option'
-  /** @deprecated Never answered: an option this binary predates is the common `unsupported` (src/result.ts). Removed in 0.2.0. */
+  /** @deprecated Never answered: an option this binary predates is the common `unsupported` (src/result.ts). Removed in 0.8.0. */
   | 'unsupported-option'
   | 'http'
   | 'redirect'
@@ -112,38 +112,38 @@ export type ShareResult = AstryxResult<
 /** The copy's URI where the person saved it, or the person backed out (`cancelled`). */
 export type SaveAsResult = AstryxResult<{uri: string}, FilesReason>;
 
-/** @deprecated Use `WriteResult`. Removed in 0.2.0. */
+/** @deprecated Use `WriteResult`. Removed in 0.8.0. */
 export type WriteCacheResult = WriteResult;
-/** @deprecated Use `ReadResult`. Removed in 0.2.0. */
+/** @deprecated Use `ReadResult`. Removed in 0.8.0. */
 export type ReadCacheResult = ReadResult;
-/** @deprecated Use `RemoveResult`. Removed in 0.2.0. */
+/** @deprecated Use `RemoveResult`. Removed in 0.8.0. */
 export type RemoveCacheResult = RemoveResult;
-/** @deprecated Use `ListResult`. Removed in 0.2.0. */
+/** @deprecated Use `ListResult`. Removed in 0.8.0. */
 export type ListCacheResult = ListResult;
-/** @deprecated Use `TrimResult`. Removed in 0.2.0. */
+/** @deprecated Use `TrimResult`. Removed in 0.8.0. */
 export type TrimCacheResult = TrimResult;
 /**
  * `exportFile`'s result: `outcome` says which happened, `saved` (with the copy's URI) or `shared` (`uri` null).
- * @deprecated Use `saveAs` (`SaveAsResult`) or `share` (`ShareResult`): the caller chose the mode. Removed in 0.2.0.
+ * @deprecated Use `saveAs` (`SaveAsResult`) or `share` (`ShareResult`): the caller chose the mode. Removed in 0.8.0.
  */
 export type ExportResult = AstryxResult<
   {outcome: 'saved' | 'shared'; uri: string | null},
   FilesReason
 >;
 
-/** @deprecated Use `AstryxFailure<FilesReason>`. Removed in 0.2.0. */
+/** @deprecated Use `AstryxFailure<FilesReason>`. Removed in 0.8.0. */
 export type FilesFailure = AstryxFailure<FilesReason>;
-/** @deprecated Use `WriteResult`. Removed in 0.2.0. */
+/** @deprecated Use `WriteResult`. Removed in 0.8.0. */
 export type CacheFile = WriteResult;
-/** @deprecated Use `ReadResult`. Removed in 0.2.0. */
+/** @deprecated Use `ReadResult`. Removed in 0.8.0. */
 export type CacheRead = ReadResult;
-/** @deprecated Use `SaveAsResult` or `ShareResult`; a cancelled export is now `{ok: false, reason: 'cancelled'}`. Removed in 0.2.0. */
+/** @deprecated Use `SaveAsResult` or `ShareResult`; a cancelled export is now `{ok: false, reason: 'cancelled'}`. Removed in 0.8.0. */
 export type ExportOutcome = ExportResult;
-/** @deprecated Use `DownloadResult`. Removed in 0.2.0. */
+/** @deprecated Use `DownloadResult`. Removed in 0.8.0. */
 export type Download = DownloadResult;
-/** @deprecated Use `ListResult`. Removed in 0.2.0. */
+/** @deprecated Use `ListResult`. Removed in 0.8.0. */
 export type CacheList = ListResult;
-/** @deprecated Use `TrimResult`. Removed in 0.2.0. */
+/** @deprecated Use `TrimResult`. Removed in 0.8.0. */
 export type CacheTrim = TrimResult;
 
 /** The part of an AbortSignal `download` uses (React Native's AbortController provides one). */
@@ -177,7 +177,7 @@ export interface DownloadOptions {
   signal?: DownloadAbortSignal;
   /** Called as bytes arrive (at most about ten times a second). */
   onProgress?: (progress: DownloadProgress) => void;
-  /** @deprecated Call `trim({maxBytes})` after the download. Removed in 0.2.0. */
+  /** @deprecated Call `trim({maxBytes})` after the download. Removed in 0.8.0. */
   trimTo?: number;
 }
 
@@ -201,7 +201,7 @@ export interface CacheEntry {
   usedAt: number;
 }
 
-/** @deprecated Use `saveAs(uri, options)` or `share(uri, options)` (`FileHandoffOptions`). Removed in 0.2.0. */
+/** @deprecated Use `saveAs(uri, options)` or `share(uri, options)` (`FileHandoffOptions`). Removed in 0.8.0. */
 export interface ExportOptions extends FileHandoffOptions {
   mode: 'save' | 'share';
 }
@@ -359,30 +359,30 @@ export interface AstryxFilesApi extends AstryxCapability {
   share(uri: string, options?: ShareOptions): Promise<ShareResult>;
   /** The system's save-to picker for the file at `uri`; `ok` with the copy's URI. */
   saveAs(uri: string, options?: SaveAsOptions): Promise<SaveAsResult>;
-  /** @deprecated Use `write`. Removed in 0.2.0. */
+  /** @deprecated Use `write`. Removed in 0.8.0. */
   writeCache(
     name: string,
     data: string,
     options?: {encoding?: 'utf8' | 'base64'},
   ): Promise<WriteResult>;
-  /** @deprecated Use `read`. Removed in 0.2.0. */
+  /** @deprecated Use `read`. Removed in 0.8.0. */
   readCache(
     name: string,
     options?: {encoding?: 'utf8' | 'base64'},
   ): Promise<ReadResult>;
-  /** @deprecated Use `remove`. Removed in 0.2.0. */
+  /** @deprecated Use `remove`. Removed in 0.8.0. */
   removeCache(name: string): Promise<RemoveResult>;
-  /** @deprecated Use `list({prefix})`. Removed in 0.2.0. */
+  /** @deprecated Use `list({prefix})`. Removed in 0.8.0. */
   listCache(options?: StoragePrefixOptions): Promise<ListResult>;
-  /** @deprecated Use `list({prefix})`. Removed in 0.2.0. */
+  /** @deprecated Use `list({prefix})`. Removed in 0.8.0. */
   listCache(prefix: string): Promise<ListResult>;
-  /** @deprecated Use `trim`. Removed in 0.2.0. */
+  /** @deprecated Use `trim`. Removed in 0.8.0. */
   trimCache(options: TrimOptions): Promise<TrimResult>;
-  /** @deprecated Use `clear({prefix})`. Removed in 0.2.0. */
+  /** @deprecated Use `clear({prefix})`. Removed in 0.8.0. */
   clearCache(options?: StoragePrefixOptions): Promise<TrimResult>;
-  /** @deprecated Use `clear({prefix})`. Removed in 0.2.0. */
+  /** @deprecated Use `clear({prefix})`. Removed in 0.8.0. */
   clearCache(prefix: string): Promise<TrimResult>;
-  /** @deprecated Use `saveAs(uri, options)` or `share(uri, options)`. Removed in 0.2.0. */
+  /** @deprecated Use `saveAs(uri, options)` or `share(uri, options)`. Removed in 0.8.0. */
   exportFile(uri: string, options: ExportOptions): Promise<ExportResult>;
 }
 
@@ -563,7 +563,7 @@ export const AstryxFiles: AstryxFilesApi = {
           message: 'The save finished without a location',
         };
   },
-  // The deprecated names (until 0.2.0) over the verbs.
+  // The deprecated names (until 0.8.0) over the verbs.
   writeCache(name, data, options) {
     return AstryxFiles.write(name, data, options);
   },

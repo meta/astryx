@@ -38,7 +38,7 @@ import {Widget, type WidgetProps} from './Widget';
 export const examples = defineExamples<WidgetProps>({
   name: 'Widget',
   status: 'partial',
-  gaps: ['Long press is not built.'],
+  gaps: [{kind: 'missing', text: 'Long press is not built.'}],
   platforms: ['ios', 'android'],
   covers: ['WidgetPart'],
   examples: [
@@ -187,6 +187,7 @@ describe('generate-index.mjs', () => {
     const coverage = JSON.parse(read(root, 'src/coverage.json'));
     expect(coverage.counts).toEqual({
       'library-implemented': 0,
+      'library-platform-differences': 0,
       'library-partial': 2,
       'library-mobile-only': 0,
       'app-composition-approximation': 2,
@@ -199,7 +200,9 @@ describe('generate-index.mjs', () => {
       examples: ['default', 'narrow'],
       stories: ['on', 'off'],
       gaps: ['Long press is not built.'],
+      gapKinds: ['missing'],
       platforms: ['ios', 'android'],
+      nativeAdditions: [],
       aliasOf: null,
       coveredBy: null,
       batch: 'B90',
@@ -260,6 +263,7 @@ describe('generate-index.mjs', () => {
     expect(coverage.components.Gadget).toBeUndefined();
     expect(coverage.counts).toEqual({
       'library-implemented': 0,
+      'library-platform-differences': 0,
       'library-partial': 2,
       'library-mobile-only': 0,
       'app-composition-approximation': 2,
@@ -274,7 +278,9 @@ describe('generate-index.mjs', () => {
         examples: ['default', 'narrow'],
         stories: ['on', 'off'],
         gaps: ['Long press is not built.'],
+        gapKinds: ['missing'],
         platforms: ['ios', 'android'],
+        nativeAdditions: [],
       },
     });
     const named = fixture({
@@ -294,6 +300,76 @@ describe('generate-index.mjs', () => {
     });
     expect(run('generate-index.mjs', wrong.args).out).toMatch(
       /catalog must be 'library-addition' when set/,
+    );
+  });
+
+  it('derives the status from gap kinds: every gap platform → platform differences, any missing → partial', () => {
+    const MISSING = "[{kind: 'missing', text: 'Long press is not built.'}]";
+    const PLATFORM =
+      "[{kind: 'platform', text: 'React Native has no aria-labelledby.'}]";
+    const platformOnly = fixture({
+      'src/Widget/Widget.examples.tsx': EXAMPLES.replace(
+        "status: 'partial'",
+        "status: 'platform-differences'",
+      )
+        .replace(MISSING, PLATFORM)
+        .replace(
+          '  platforms:',
+          "  nativeAdditions: ['inset-grouped', 'scrollProps'],\n  platforms:",
+        ),
+    });
+    expect(run('generate-index.mjs', platformOnly.args).status).toBe(0);
+    const coverage = JSON.parse(read(platformOnly.root, 'src/coverage.json'));
+    expect(coverage.components.Widget).toMatchObject({
+      status: 'library-platform-differences',
+      gaps: ['React Native has no aria-labelledby.'],
+      gapKinds: ['platform'],
+      nativeAdditions: ['inset-grouped', 'scrollProps'],
+    });
+    // An alias reads its owner's gaps, kinds and additions.
+    expect(coverage.components.WidgetAlias).toMatchObject({
+      status: 'library-platform-differences',
+      gapKinds: ['platform'],
+      nativeAdditions: ['inset-grouped', 'scrollProps'],
+    });
+    expect(coverage.counts['library-platform-differences']).toBe(2);
+    expect(coverage.counts['library-partial']).toBe(0);
+
+    // Declared partial while every gap is a platform difference: the status must follow the gaps.
+    const stale = fixture({
+      'src/Widget/Widget.examples.tsx': EXAMPLES.replace(MISSING, PLATFORM),
+    });
+    expect(run('generate-index.mjs', stale.args).out).toMatch(
+      /status 'partial' does not match its gaps; they give 'platform-differences'/,
+    );
+    // One missing gap beside a platform one keeps it partial.
+    const mixed = fixture({
+      'src/Widget/Widget.examples.tsx': EXAMPLES.replace(
+        "status: 'partial'",
+        "status: 'platform-differences'",
+      ).replace(MISSING, `[${PLATFORM.slice(1, -1)}, ${MISSING.slice(1, -1)}]`),
+    });
+    expect(run('generate-index.mjs', mixed.args).out).toMatch(
+      /status 'platform-differences' does not match its gaps; they give 'partial'/,
+    );
+    // Every gap carries a kind.
+    const bare = fixture({
+      'src/Widget/Widget.examples.tsx': EXAMPLES.replace(
+        MISSING,
+        "['Long press is not built.']",
+      ),
+    });
+    expect(run('generate-index.mjs', bare.args).out).toMatch(
+      /gaps\[0\]: write \{kind: 'platform' \| 'missing', text: '…'\}/,
+    );
+    const unknownKind = fixture({
+      'src/Widget/Widget.examples.tsx': EXAMPLES.replace(
+        "kind: 'missing'",
+        "kind: 'later'",
+      ),
+    });
+    expect(run('generate-index.mjs', unknownKind.args).out).toMatch(
+      /gaps\[0\]\.kind: must be 'platform' or 'missing'/,
     );
   });
 
@@ -325,19 +401,19 @@ describe('generate-index.mjs', () => {
       'src/Widget/Widget.examples.tsx': EXAMPLES.replace(
         "status: 'partial'",
         'status: STATUS',
-      ).replace("['Long press is not built.']", '[]'),
+      ).replace("[{kind: 'missing', text: 'Long press is not built.'}]", '[]'),
     });
     expect(run('generate-index.mjs', args).out).toMatch(
       /status: must be a string literal/,
     );
     const second = fixture({
       'src/Widget/Widget.examples.tsx': EXAMPLES.replace(
-        "['Long press is not built.']",
+        "[{kind: 'missing', text: 'Long press is not built.'}]",
         '[]',
       ),
     });
     expect(run('generate-index.mjs', second.args).out).toMatch(
-      /status 'partial' needs a non-empty gaps list/,
+      /status 'partial' does not match its gaps; they give 'implemented'/,
     );
     const third = fixture({
       'src/Widget/Widget.examples.tsx': EXAMPLES.replace(

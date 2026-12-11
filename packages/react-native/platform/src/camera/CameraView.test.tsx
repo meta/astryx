@@ -323,7 +323,7 @@ test('focus goes to the native view; the simulated camera ignores it', () => {
   mount(<CameraView ref={ref} />);
   act(() => ref.current!.focus({x: 10, y: 20}));
   expect(focus).toHaveBeenCalledWith(expect.anything(), 10, 20);
-  // The positional form is the deprecated alias (until 0.2.0).
+  // The positional form is the deprecated alias (until 0.8.0).
   act(() => ref.current!.focus(3, 4));
   expect(focus).toHaveBeenLastCalledWith(expect.anything(), 3, 4);
 });

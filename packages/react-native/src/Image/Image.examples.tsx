@@ -72,14 +72,35 @@ export const examples = defineExamples<ImageProps>({
   catalog: 'library-addition',
   status: 'partial',
   gaps: [
-    'Core and lab have no general image component; the contract is this library’s own (names follow core Thumbnail and AspectRatio), not a core contract.',
-    'No progressive loading, `srcSet` or density selection.',
-    'The loading placeholder is a static skeleton fill (no pulse); a blurhash or thumbhash placeholder needs the platform’s image view (elsewhere the skeleton).',
-    'fit="fill" stretches the picture; AspectRatio’s `center` is `none` here (CSS object-fit).',
-    'Where React Native’s Image draws instead of the platform’s image view (the web, a Preview project), `position` is not applied, `scale-down` fits like `contain`, and nothing is cached on disk beyond React Native’s own loader.',
-    'Android plays animated pictures from Android 9; earlier versions show the first frame.',
-    'Without `ratio` the frame fills its parent, which must give it a size; the picture’s own aspect ratio is not read.',
-    'A source that fails is not retried.',
+    {
+      kind: 'platform',
+      text: 'Core and lab have no general image component; the contract is this library’s own (names follow core Thumbnail and AspectRatio), not a core contract.',
+    },
+    {
+      kind: 'missing',
+      text: 'No progressive loading, `srcSet` or density selection.',
+    },
+    {
+      kind: 'missing',
+      text: 'The loading placeholder is a static skeleton fill (no pulse); a blurhash or thumbhash placeholder needs the platform’s image view (elsewhere the skeleton).',
+    },
+    {
+      kind: 'platform',
+      text: 'fit="fill" stretches the picture; AspectRatio’s `center` is `none` here (CSS object-fit).',
+    },
+    {
+      kind: 'missing',
+      text: 'Where React Native’s Image draws instead of the platform’s image view (the web, a Preview project), `position` is not applied, `scale-down` fits like `contain`, and nothing is cached on disk beyond React Native’s own loader.',
+    },
+    {
+      kind: 'platform',
+      text: 'Android plays animated pictures from Android 9; earlier versions show the first frame.',
+    },
+    {
+      kind: 'missing',
+      text: 'Without `ratio` the frame fills its parent, which must give it a size; the picture’s own aspect ratio is not read.',
+    },
+    {kind: 'missing', text: 'A source that fails is not retried.'},
   ],
   platforms: ['ios', 'android'],
   grid: ['fit', 'radius'],

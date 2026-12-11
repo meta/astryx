@@ -3,11 +3,11 @@
 /**
  * The Intl.PluralRules polyfill (src/i18n/pluralRules.ts): dormant where the engine has PluralRules (Node, an engine
  * that ships it), installed where it has none (`test/hermesIntl.ts`'s Hermes, as on device),
- * idempotent, the library's own class (no formatjs code), matching locales without `Intl.Locale`, and the development
+ * idempotent, the library's own class and data (no third-party package), matching locales without `Intl.Locale`, and the development
  * guard for modules that read the rules early. The class itself is checked against formatjs and ICU in
  * internal/pluralRulesLite.test.ts.
  */
-import '@formatjs/intl-pluralrules/locale-data/ru.js';
+import '../shell/plural-data/ru';
 import fs from 'fs';
 import path from 'path';
 import {
@@ -30,19 +30,15 @@ describe('on an engine with Intl.PluralRules', () => {
     expect(Intl.PluralRules).toBe(NativePluralRules);
   });
 
-  it("never loads the polyfill's package, code or data (ES modules: an app's untransformed Jest cannot parse them, Node before 22.12 cannot require them; Node has the API)", () => {
+  it('never loads the en data module (the engine has its own rules)', () => {
     jest.isolateModules(() => {
-      jest.doMock('@formatjs/intl-pluralrules', () => {
-        throw new Error('the polyfill was loaded');
-      });
-      jest.doMock('@formatjs/intl-pluralrules/locale-data/en.js', () => {
-        throw new Error("the polyfill's en data was loaded");
+      jest.doMock('../shell/plural-data/en', () => {
+        throw new Error('the en data module was loaded');
       });
       const fresh = require('./pluralRules') as typeof import('./pluralRules');
       expect(fresh.installPluralRulesPolyfill()).toBe('native');
     });
-    jest.dontMock('@formatjs/intl-pluralrules');
-    jest.dontMock('@formatjs/intl-pluralrules/locale-data/en.js');
+    jest.dontMock('../shell/plural-data/en');
   });
 });
 
@@ -86,17 +82,31 @@ describeWithHermesIntl('on Hermes (no Intl.PluralRules)', () => {
     ]);
   });
 
-  it("installs without loading formatjs's code (only its en data)", () => {
+  it("installs with no third-party package: the class and its en data are the library's own", () => {
     jest.isolateModules(() => {
       jest.doMock('@formatjs/intl-pluralrules', () => {
         throw new Error("formatjs's code was loaded");
+      });
+      jest.doMock('@formatjs/intl-pluralrules/locale-data/en.js', () => {
+        throw new Error("formatjs's en data was loaded");
       });
       // Evaluating the module installs it (as the library's entries do); the call then finds it in place.
       const fresh = require('./pluralRules') as typeof import('./pluralRules');
       expect(fresh.installPluralRulesPolyfill()).toBe('already-installed');
       expect(new Intl.PluralRules('en').select(1)).toBe('one');
+      expect(new Intl.PluralRules('en', {type: 'ordinal'}).select(2)).toBe(
+        'two',
+      );
     });
     jest.dontMock('@formatjs/intl-pluralrules');
+    jest.dontMock('@formatjs/intl-pluralrules/locale-data/en.js');
+  });
+
+  it('reads no third-party package anywhere in its source', () => {
+    for (const file of ['pluralRules.ts', 'internal/pluralRulesLite.ts']) {
+      const source = fs.readFileSync(path.join(__dirname, file), 'utf8');
+      expect(source).not.toMatch(/(?:require\(|from |import )['"]@formatjs\//);
+    }
   });
 });
 

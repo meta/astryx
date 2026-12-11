@@ -25,10 +25,22 @@ export const examples = defineExamples<GridProps>({
   name: 'Grid',
   status: 'partial',
   gaps: [
-    "Responsive columns ({minWidth, max, repeat}) are not offered: core's columns mixes a number and an object, so only the numeric form (exactly N equal tracks) is kept; nothing reflows by width.",
-    "A child's minimum content does not widen its track (core's 1fr tracks can grow to fit); a cell is exactly its share of the width and its content wraps or overflows inside it.",
-    "align='stretch' (and unset) stretches each cell to the row height, but only a GridSpan grows with it; any other child keeps its own height, because a parent cannot size its child without cloning.",
-    'No two-dimensional placement: a GridSpan with rows grows to that many row tracks (with rowHeight) but the items after it do not flow into the space beside it in later rows.',
+    {
+      kind: 'missing',
+      text: "Responsive columns ({minWidth, max, repeat}) are not offered: core's columns mixes a number and an object, so only the numeric form (exactly N equal tracks) is kept; nothing reflows by width.",
+    },
+    {
+      kind: 'missing',
+      text: "A child's minimum content does not widen its track (core's 1fr tracks can grow to fit); a cell is exactly its share of the width and its content wraps or overflows inside it.",
+    },
+    {
+      kind: 'missing',
+      text: "align='stretch' (and unset) stretches each cell to the row height, but only a GridSpan grows with it; any other child keeps its own height, because a parent cannot size its child without cloning.",
+    },
+    {
+      kind: 'missing',
+      text: 'No two-dimensional placement: a GridSpan with rows grows to that many row tracks (with rowHeight) but the items after it do not flow into the space beside it in later rows.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['align'],

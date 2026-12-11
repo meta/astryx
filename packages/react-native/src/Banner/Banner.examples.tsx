@@ -61,7 +61,10 @@ export const examples = defineExamples<BannerProps>({
   name: 'Banner',
   status: 'partial',
   gaps: [
-    "collapsible takes true or false only: core's config object ({defaultIsOpen}, or controlled {isOpen, onOpenChange}) is a mixed boolean/object union with no portable form, so the content always starts collapsed and its open state is the banner's own.",
+    {
+      kind: 'missing',
+      text: "collapsible takes true or false only: core's config object ({defaultIsOpen}, or controlled {isOpen, onOpenChange}) is a mixed boolean/object union with no portable form, so the content always starts collapsed and its open state is the banner's own.",
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['status', 'container'],

@@ -15,12 +15,12 @@ import type {RNBaseProps} from '../contract/base';
 import {ChipView} from '../Token/internal/chip';
 import type {ChipCoreProps} from './Chip.contract';
 
-/** @deprecated Use TokenChipProps (Token with a variant). Removed in 0.2.0. */
+/** @deprecated Use TokenChipProps (Token with a variant). Removed in 0.8.0. */
 export type ChipProps = ChipCoreProps & RNBaseProps;
 
 /**
  * @deprecated Use Token with a variant: `<Token label="Open now" variant="filter" isSelected={on} onSelectedChange={setOn} />`
- * (the same props, the same look). Removed in 0.2.0.
+ * (the same props, the same look). Removed in 0.8.0.
  */
 export function Chip(props: ChipProps): React.JSX.Element {
   const {...base} = props;

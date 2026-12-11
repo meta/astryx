@@ -20,9 +20,18 @@ export const examples = defineExamples<BarButtonProps>({
   catalog: 'library-addition',
   status: 'partial',
   gaps: [
-    'Core has no bar button; its props are the system bar item data (a press is `onClick`, the data’s `onPress`).',
-    'iOS: drawn on the chrome glass to the bar button’s sizes; it is not UIBarButtonItem, so it has no system customization or overflow menu.',
-    'Android: Material 3’s top app bar icon button, drawn.',
+    {
+      kind: 'missing',
+      text: 'Core has no bar button; its props are the system bar item data (a press is `onClick`, the data’s `onPress`).',
+    },
+    {
+      kind: 'missing',
+      text: 'iOS: drawn on the chrome glass to the bar button’s sizes; it is not UIBarButtonItem, so it has no system customization or overflow menu.',
+    },
+    {
+      kind: 'missing',
+      text: 'Android: Material 3’s top app bar icon button, drawn.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

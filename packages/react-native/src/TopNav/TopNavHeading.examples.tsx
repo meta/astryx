@@ -56,10 +56,22 @@ export const examples = defineExamples<TopNavHeadingProps>({
   name: 'TopNavHeading',
   status: 'partial',
   gaps: [
-    'No controlled open prop (core has none): the doc site cannot show the menu open without a press, so there is no open state.',
-    'Links inside a word line are whole lines: superheading, heading and subheading each become one link, not inline spans inside a sentence.',
-    'as (a custom link element) is web-only: routing goes through LinkProvider’s opener.',
-    'The menu is DropdownMenu’s surface and shares its gaps (press-drag-release, hardware-keyboard navigation, light dismiss needs a LayerProvider).',
+    {
+      kind: 'platform',
+      text: 'No controlled open prop (core has none): the doc site cannot show the menu open without a press, so there is no open state.',
+    },
+    {
+      kind: 'missing',
+      text: 'Links inside a word line are whole lines: superheading, heading and subheading each become one link, not inline spans inside a sentence.',
+    },
+    {
+      kind: 'platform',
+      text: 'as (a custom link element) is web-only: routing goes through LinkProvider’s opener.',
+    },
+    {
+      kind: 'missing',
+      text: 'The menu is DropdownMenu’s surface and shares its gaps (press-drag-release, hardware-keyboard navigation, light dismiss needs a LayerProvider).',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

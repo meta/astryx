@@ -62,12 +62,30 @@ export const examples = defineExamples<ComplexSelectorProps>({
   name: 'ComplexSelector',
   status: 'partial',
   gaps: [
-    'children is plain content: core’s render function (value, onChange, close, state) returns web UI, so the content reads value/onChange/close through useComplexSelectorContext() (exported from the ComplexSelector folder).',
-    'value is a string: core’s generic Value has no portable form.',
-    'changeAction is web-only (it returns a promise), so there is no optimistic value or pending state.',
-    'renderTrigger and handleRef are web-only: the trigger is always the selector’s own field control, opened by a tap or a screen reader’s activation.',
-    'Screen-reader focus does not move into the panel when it opens (its content is the caller’s); it returns to the trigger on close.',
-    'Without a LayerProvider the panel is drawn in place under the control: no flip, no clamp, no outside-tap dismissal.',
+    {
+      kind: 'platform',
+      text: 'children is plain content: core’s render function (value, onChange, close, state) returns web UI, so the content reads value/onChange/close through useComplexSelectorContext() (exported from the ComplexSelector folder).',
+    },
+    {
+      kind: 'platform',
+      text: 'value is a string: core’s generic Value has no portable form.',
+    },
+    {
+      kind: 'missing',
+      text: 'changeAction is web-only (it returns a promise), so there is no optimistic value or pending state.',
+    },
+    {
+      kind: 'missing',
+      text: 'renderTrigger and handleRef are web-only: the trigger is always the selector’s own field control, opened by a tap or a screen reader’s activation.',
+    },
+    {
+      kind: 'missing',
+      text: 'Screen-reader focus does not move into the panel when it opens (its content is the caller’s); it returns to the trigger on close.',
+    },
+    {
+      kind: 'platform',
+      text: 'Without a LayerProvider the panel is drawn in place under the control: no flip, no clamp, no outside-tap dismissal.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['size', 'variant'],

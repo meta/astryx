@@ -36,17 +36,17 @@ export {
   headerLeadingItems,
 } from './AppHeader';
 export {
-  /** @deprecated Renamed `APP_HEADER_CONTRACT`. Removed in 0.2.0. */
+  /** @deprecated Renamed `APP_HEADER_CONTRACT`. Removed in 0.8.0. */
   HEADER_CONTRACT,
-  /** @deprecated Renamed `AppHeader` (props unchanged; `Header.ForNavigation` is `AppHeader.ForNavigation`). Removed in 0.2.0. */
+  /** @deprecated Renamed `AppHeader` (props unchanged; `Header.ForNavigation` is `AppHeader.ForNavigation`). Removed in 0.8.0. */
   Header,
-  /** @deprecated Renamed `AppHeaderCoreProps`. Removed in 0.2.0. */
+  /** @deprecated Renamed `AppHeaderCoreProps`. Removed in 0.8.0. */
   type HeaderCoreProps,
-  /** @deprecated Renamed `AppHeaderForNavigation` (`AppHeader.ForNavigation`). Removed in 0.2.0. */
+  /** @deprecated Renamed `AppHeaderForNavigation` (`AppHeader.ForNavigation`). Removed in 0.8.0. */
   HeaderForNavigation,
-  /** @deprecated Renamed `AppHeaderForNavigationProps`. Removed in 0.2.0. */
+  /** @deprecated Renamed `AppHeaderForNavigationProps`. Removed in 0.8.0. */
   type HeaderForNavigationProps,
-  /** @deprecated Renamed `AppHeaderProps`. Removed in 0.2.0. */
+  /** @deprecated Renamed `AppHeaderProps`. Removed in 0.8.0. */
   type HeaderProps,
 } from './AppHeader';
 export {
@@ -1344,13 +1344,13 @@ export {
   useTargetAudit,
 } from './helpers/public';
 export {
-  /** @deprecated PasteButton leaves the package: keep a copy in your app (the native paste control stays in the platform layer). Removed in 0.2.0. */
+  /** @deprecated PasteButton leaves the package: keep a copy in your app (the native paste control stays in the platform layer). Removed in 0.8.0. */
   PasteButton,
-  /** @deprecated PasteButton leaves the package: keep a copy in your app. Removed in 0.2.0. */
+  /** @deprecated PasteButton leaves the package: keep a copy in your app. Removed in 0.8.0. */
   type PasteButtonProps,
-  /** @deprecated PasteButton leaves the package: keep a copy in your app. Removed in 0.2.0. */
+  /** @deprecated PasteButton leaves the package: keep a copy in your app. Removed in 0.8.0. */
   type PasteType,
-  /** @deprecated PasteButton leaves the package: keep a copy in your app. Removed in 0.2.0. */
+  /** @deprecated PasteButton leaves the package: keep a copy in your app. Removed in 0.8.0. */
   type PasteValue,
 } from './helpers/public';
 export {
@@ -2098,187 +2098,187 @@ export {
   zoomSettle,
 } from './platform/public';
 export {
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   ActionSheetProvider,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type AndroidHapticConstant,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   AstryxNativeProvider,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type AstryxNativeProviderProps,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   AstryxNativeRoot,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   DEFAULT_NATIVE_PRESENTATION,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   DefaultOwnerView,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type GestureClaimant,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type GestureOwner,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type GestureOwnerBinding,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   GestureOwnerProvider,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type GestureOwnerRegistry,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   GestureOwnerViewProvider,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type HapticEvent,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type HapticOutcome,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type HapticRequest,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type HiddenCache,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   INSPECT_BRIDGE_MODULE,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   INSPECT_BRIDGE_VERSION,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   INSPECT_HOST_GLOBAL,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   INSPECT_NO_HOST,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type InspectBounds,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type InspectBridgeMessage,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type InspectHost,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type InspectPropValue,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type InspectRegistration,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   InspectSuppress,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type InspectTarget,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   MATERIAL_TRANSLUCENT_ALPHA,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type MeasureOptions,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   NO_KEYBOARD,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type NativeControlComponents,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type NativeControlPropsMap,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type NativeControlStatus,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type NativePresentationState,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type NativeTextInputHandle,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type NativeTextInputProps,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type PresentationFallback,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   PresentationHostProvider,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type PresentationResolution,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   REVEAL_MARGIN,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type ResolvedPresentation,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type RevealScroller,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type RevealScrollerOwner,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   RevealScrollerProvider,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   SWIPE_ROW_SNAP,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type ScrollGestureOwner,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type SeamPresentation,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   type SurfacePaint,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   SystemMenuProvider,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   androidHapticChain,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   carryInspect,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   createAstryxNativeRoot,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   createGestureOwnerRegistry,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   createInspectRegistry,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   dockedFrame,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   dragDirection,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   hapticEvent,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   hapticKindFor,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   iconSourceFor,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   inspectProps,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   inspectTag,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   isHostHidden,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   isInUnfocusedScreen,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   isNativeControlAvailable,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   isOnScreen,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   keyboardFrame,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   measureInspectables,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   mergeNativePresentation,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   parseInspectBridgeMessage,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   platformSymbolName,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   providerPresentation,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   resetPresentationWarnings,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   resolvePresentation,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   revealShift,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   selectPresentation,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   translucentFill,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   useActionSheetHost,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   useGestureOwner,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   useGestureOwnerRegistry,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   useInspectable,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   useNativeControl,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   useNativePresentationStatus,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   useNativeSwipeRow,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   useOwnerViewComponent,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   usePresentation,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   usePresentationHost,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   useRevealScroller,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   useScrollGestureOwner,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   useSurfaceRootTag,
-  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.2.0. */
+  /** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */
   withInspectRef,
 } from './platform/seam';
 export {

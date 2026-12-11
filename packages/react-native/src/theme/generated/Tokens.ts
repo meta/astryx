@@ -344,6 +344,12 @@ export interface TokenAdaptation {
   };
   readonly light: DeepPartial<Tokens>;
   readonly dark: DeepPartial<Tokens>;
+  /**
+   * Component overrides for the rule's platform or condition, in the theme's `components` shape. Accepted; not
+   * applied by the React Native runtime yet (native component writes of a platform rule come with the contracts
+   * mechanism): in development the provider warns once per theme and rule while such a rule holds.
+   */
+  readonly components?: ThemeComponentOverrides;
 }
 
 /** One theme as generated: light, dark, adaptation layers, on-media overrides (MediaTheme), theme-local values. */

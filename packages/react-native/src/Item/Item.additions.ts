@@ -105,7 +105,7 @@ export const additions: RNAdditions = {
     isBackSwipeAllowed: {
       type: {kind: 'boolean'},
       optional: true,
-      doc: "Deprecated: use backGesture (true = 'always'; removed in 0.2.0). A row with swipe actions owns the horizontal drag toward a side with entries (the content-wide back swipe yields; the screen-edge one still goes back, as in Mail). True gives those drags to the back gestures: the row opens only from its accessibility actions. Default false.",
+      doc: "Deprecated: use backGesture (true = 'always'; removed in 0.8.0). A row with swipe actions owns the horizontal drag toward a side with entries (the content-wide back swipe yields; the screen-edge one still goes back, as in Mail). True gives those drags to the back gestures: the row opens only from its accessibility actions. Default false.",
     },
     labelEndContent: {
       type: {kind: 'content'},

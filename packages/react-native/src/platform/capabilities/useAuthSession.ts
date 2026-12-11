@@ -34,14 +34,14 @@ export interface AuthSession {
   cancel(): void;
   /** This runtime's own redirect URI (`<scheme>://oauth/<namespace>[/path]`; the scheme defaults to the app's first configured one). */
   getRedirectUri(options?: RedirectUriOptions): Promise<RedirectUriResult>;
-  /** @deprecated Use `getRedirectUri({callbackScheme, path})`. Removed in 0.2.0. */
+  /** @deprecated Use `getRedirectUri({callbackScheme, path})`. Removed in 0.8.0. */
   redirectUri(
     callbackScheme: string,
     options?: {readonly path?: string},
   ): Promise<RedirectUriResult>;
   /** PKCE values and a state from the system's secure random generator. */
   createPkce(): Promise<CreatePkceResult>;
-  /** @deprecated The first build's shape (`status: 'success' | 'cancelled' | 'unavailable' | 'failed'`); use `signIn`. Removed in 0.2.0. */
+  /** @deprecated The first build's shape (`status: 'success' | 'cancelled' | 'unavailable' | 'failed'`); use `signIn`. Removed in 0.8.0. */
   start(request: AuthSessionRequest): Promise<AuthSessionResult>;
 }
 
@@ -50,7 +50,7 @@ export function nativeAuthSession(): AstryxAuthSessionApi | null {
   return AstryxPlatform.capability('web')?.AstryxAuthSession ?? null;
 }
 
-/** @deprecated The first build's result shape for a platform sign-in result (kept for `AuthSession.start`). Removed in 0.2.0. */
+/** @deprecated The first build's result shape for a platform sign-in result (kept for `AuthSession.start`). Removed in 0.8.0. */
 export function toAuthSessionResult(result: SignInResult): AuthSessionResult {
   if (result.ok) return {status: 'success', url: result.url};
   if (result.reason === 'cancelled') return {status: 'cancelled'};

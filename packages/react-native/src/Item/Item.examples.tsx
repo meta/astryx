@@ -65,15 +65,40 @@ export const examples = defineExamples<ItemProps>({
   name: 'Item',
   status: 'partial',
   gaps: [
-    'Swipe actions are this library’s, not a platform list’s. With the platform package they run on its native swipe row (UI-thread pan, spring and slide-out driving Animated’s native driver; enclosing scroll views and iOS 26’s full-width back swipe wait for it, the screen-edge back swipe wins); without it they are drawn (responder handlers + Animated; arbitration through React Native’s responder negotiation and the gesture-ownership protocol). Simulator and emulator evidence only: the feel and the dp thresholds (core’s px numbers) are unverified on a device.',
-    'A resting row closes on an outside touch only under a LayerProvider (its touch feed); without one, only a touch on another swipe row, a vertical drag on the row, a tap on it or an entry closes it. A scroll that continues without a new touch (momentum) does not close it.',
-    'Swipe panels are hidden from assistive technology: the verbs are the row’s accessibility actions instead of core’s resting-open buttons. A row without onClick/href that has swipe actions becomes one element for them, so a control in its end content is not reached on its own.',
-    'Row press (useRowPressFeedback, core’s touch press model): on iOS the fill is `color.overlayPressed`, which in light mode reads lighter than UIKit’s list highlight (`systemGray4`; contrast 1.26 : 1 against 1.52 : 1 on Neutral’s surface; no token reaches it). A finger that leaves the row and comes back while still down paints again (Pressability re-activates; core keeps the gesture dead). A finger that travels past the touch slop (`space.s2`) during the onset cancels the pending highlight at its first move, so a scroll that starts slowly does not flash the row. Delay, cancel, flash and fade are test-renderer facts; their feel against a native list is unverified on a device.',
-    'density="table" is ahead of core 0.7.17 (core stops at compact/balanced/spacious and sets no minimum height): text at `space.s4`, at least MIN_TOUCH_TARGET tall grown with the text size (uncapped). It approximates a UITableViewCell’s metrics from tokens; it is not a native table cell, and its match to UIKit at each Dynamic Type size is unmeasured.',
-    'ItemGlyph (the leading monogram or icon tile) is ahead of core 0.7.17, which has no glyph preset: a `backgroundMuted` tile in `radius.inner` sized from the label line, or with `tone` one of core’s colour pairs (`background<Tone>` with `text<Tone>`/`icon<Tone>`). A monogram abbreviates, so two names can share one; it is silent for screen readers. The tile is square with `radius.inner`, not a circle.',
-    'A StatusDot or Badge in a slot of a centred row keeps itself on the label’s first line: the row measures its height and its text’s top once a mark mounts, and the mark shifts by a transform, so it lands there one layout pass after mount. The shift assumes the mark is centred in its slot (alone, or in a centred HStack beside a chevron).',
-    'No armed state past the commit point (core marks it) and no haptic feedback (none in this library yet). The swipe frame clips the row, so the focus outline is cut at the row’s edges.',
+    {
+      kind: 'platform',
+      text: 'Swipe actions are this library’s, not a platform list’s. With the platform package they run on its native swipe row (UI-thread pan, spring and slide-out driving Animated’s native driver; enclosing scroll views and iOS 26’s full-width back swipe wait for it, the screen-edge back swipe wins); without it they are drawn (responder handlers + Animated; arbitration through React Native’s responder negotiation and the gesture-ownership protocol). Simulator and emulator evidence only: the feel and the dp thresholds (core’s px numbers) are unverified on a device.',
+    },
+    {
+      kind: 'missing',
+      text: 'A resting row closes on an outside touch only under a LayerProvider (its touch feed); without one, only a touch on another swipe row, a vertical drag on the row, a tap on it or an entry closes it. A scroll that continues without a new touch (momentum) does not close it.',
+    },
+    {
+      kind: 'missing',
+      text: 'Swipe panels are hidden from assistive technology: the verbs are the row’s accessibility actions instead of core’s resting-open buttons. A row without onClick/href that has swipe actions becomes one element for them, so a control in its end content is not reached on its own.',
+    },
+    {
+      kind: 'missing',
+      text: 'Row press (useRowPressFeedback, core’s touch press model): on iOS the fill is `color.overlayPressed`, which in light mode reads lighter than UIKit’s list highlight (`systemGray4`; contrast 1.26 : 1 against 1.52 : 1 on Neutral’s surface; no token reaches it). A finger that leaves the row and comes back while still down paints again (Pressability re-activates; core keeps the gesture dead). A finger that travels past the touch slop (`space.s2`) during the onset cancels the pending highlight at its first move, so a scroll that starts slowly does not flash the row. Delay, cancel, flash and fade are test-renderer facts; their feel against a native list is unverified on a device.',
+    },
+    {
+      kind: 'platform',
+      text: 'density="table" is ahead of core 0.7.17 (core stops at compact/balanced/spacious and sets no minimum height): text at `space.s4`, at least MIN_TOUCH_TARGET tall grown with the text size (uncapped). It approximates a UITableViewCell’s metrics from tokens; it is not a native table cell, and its match to UIKit at each Dynamic Type size is unmeasured.',
+    },
+    {
+      kind: 'platform',
+      text: 'ItemGlyph (the leading monogram or icon tile) is ahead of core 0.7.17, which has no glyph preset: a `backgroundMuted` tile in `radius.inner` sized from the label line, or with `tone` one of core’s colour pairs (`background<Tone>` with `text<Tone>`/`icon<Tone>`). A monogram abbreviates, so two names can share one; it is silent for screen readers. The tile is square with `radius.inner`, not a circle.',
+    },
+    {
+      kind: 'platform',
+      text: 'A StatusDot or Badge in a slot of a centred row keeps itself on the label’s first line: the row measures its height and its text’s top once a mark mounts, and the mark shifts by a transform, so it lands there one layout pass after mount. The shift assumes the mark is centred in its slot (alone, or in a centred HStack beside a chevron).',
+    },
+    {
+      kind: 'missing',
+      text: 'No armed state past the commit point (core marks it) and no haptic feedback (none in this library yet). The swipe frame clips the row, so the focus outline is cut at the row’s edges.',
+    },
   ],
+  nativeAdditions: ['table density'],
   platforms: ['ios', 'android'],
   grid: ['density', 'align', 'layout'],
   examples: [

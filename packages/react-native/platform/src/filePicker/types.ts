@@ -65,9 +65,9 @@ export interface FilePickerRequest {
    * deprecated `mimeTypes`/`extensions` (the new name wins, as for every renamed pair on this package).
    */
   readonly accept?: string | readonly string[];
-  /** @deprecated Use `accept` (`['image/*']`). Removed in 0.2.0. */
+  /** @deprecated Use `accept` (`['image/*']`). Removed in 0.8.0. */
   readonly mimeTypes?: readonly string[];
-  /** @deprecated Use `accept` (`['.heic']`). Removed in 0.2.0. */
+  /** @deprecated Use `accept` (`['.heic']`). Removed in 0.8.0. */
   readonly extensions?: readonly string[];
   /** The calling surface's root tag (useSurfaceRootTag): the picker presents over that surface. */
   readonly rootTag?: number;

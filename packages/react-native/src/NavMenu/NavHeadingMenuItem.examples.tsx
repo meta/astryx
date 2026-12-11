@@ -26,8 +26,14 @@ export const examples = defineExamples<NavHeadingMenuItemProps>({
   name: 'NavHeadingMenuItem',
   status: 'partial',
   gaps: [
-    'label and description are words: core also accepts other content (drawn as given); the hand-written contract narrows them.',
-    'icon takes a shared icon name, not a free-form node or icon component.',
+    {
+      kind: 'missing',
+      text: 'label and description are words: core also accepts other content (drawn as given); the hand-written contract narrows them.',
+    },
+    {
+      kind: 'missing',
+      text: 'icon takes a shared icon name, not a free-form node or icon component.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

@@ -17,12 +17,12 @@ import {ActionSheetSurface} from '../AlertDialog/internal/actionSheet';
 import type {RNBaseProps} from '../contract/base';
 import type {ActionSheetCoreProps} from './ActionSheet.contract';
 
-/** @deprecated Use AlertDialogActionsProps (AlertDialog with `actions`). Removed in 0.2.0. */
+/** @deprecated Use AlertDialogActionsProps (AlertDialog with `actions`). Removed in 0.8.0. */
 export type ActionSheetProps = ActionSheetCoreProps & RNBaseProps;
 
 /**
  * @deprecated Use AlertDialog with `actions`: `<AlertDialog isOpen={…} onOpenChange={…} actions={[{label: 'Delete',
- * variant: 'destructive', onClick}]} />`. The same props, the same sheet. Removed in 0.2.0.
+ * variant: 'destructive', onClick}]} />`. The same props, the same sheet. Removed in 0.8.0.
  */
 export function ActionSheet(props: ActionSheetProps): React.JSX.Element | null {
   const {...base} = props;

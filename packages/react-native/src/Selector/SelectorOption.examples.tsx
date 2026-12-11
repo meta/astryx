@@ -12,8 +12,14 @@ export const examples = defineExamples<SelectorOptionProps>({
   name: 'SelectorOption',
   status: 'partial',
   gaps: [
-    'Core places SelectorOption inside Selector’s renderOption, which is web-only here (a render function returning web UI); Selector rows draw the option label, so the part is placed directly.',
-    'label and description take words (text slots); core accepts any React node.',
+    {
+      kind: 'missing',
+      text: 'Core places SelectorOption inside Selector’s renderOption, which is web-only here (a render function returning web UI); Selector rows draw the option label, so the part is placed directly.',
+    },
+    {
+      kind: 'missing',
+      text: 'label and description take words (text slots); core accepts any React node.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['layout'],

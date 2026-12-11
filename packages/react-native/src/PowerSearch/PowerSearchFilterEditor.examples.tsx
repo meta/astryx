@@ -73,8 +73,14 @@ export const examples = defineExamples<PowerSearchFilterEditorProps>({
   name: 'PowerSearchFilterEditor',
   status: 'partial',
   gaps: [
-    'Value editors exist for the portable value types only: free text (string) and a single choice (enum); core’s number, date, entity and list editors are not offered.',
-    'Operators and enum values are rows drawn in place, not core’s nested selectors.',
+    {
+      kind: 'missing',
+      text: 'Value editors exist for the portable value types only: free text (string) and a single choice (enum); core’s number, date, entity and list editors are not offered.',
+    },
+    {
+      kind: 'platform',
+      text: 'Operators and enum values are rows drawn in place, not core’s nested selectors.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

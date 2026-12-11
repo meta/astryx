@@ -24,7 +24,7 @@ export interface Clipboard {
   readonly isAvailable: boolean;
   /** Puts `text` on the pasteboard; `{ok: true}`, or the platform's reason (`no-module`, `unavailable`, `not-allowed`, `error`). */
   write(request: WriteTextRequest): Promise<WriteTextResult>;
-  /** @deprecated Use `write({text})`. Removed in 0.2.0. */
+  /** @deprecated Use `write({text})`. Removed in 0.8.0. */
   setString(text: string): Promise<WriteTextResult>;
   /** Reads the pasteboard's text; `{ok: true, value}` (`null` when it holds no text), or the reason (`not-allowed` for a Preview project). */
   getString(): Promise<GetStringResult>;

@@ -28,7 +28,10 @@ export const examples = defineExamples<FieldStatusProps>({
   name: 'FieldStatus',
   status: 'partial',
   gaps: [
-    'A standalone FieldStatus that mounts with its message is not announced (core announces through persistent live regions; useAnnounceOnChange never speaks at mount). Inside a library field the field announces, so conditional status there is read.',
+    {
+      kind: 'missing',
+      text: 'A standalone FieldStatus that mounts with its message is not announced (core announces through persistent live regions; useAnnounceOnChange never speaks at mount). Inside a library field the field announces, so conditional status there is read.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['type', 'variant'],

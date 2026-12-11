@@ -170,6 +170,34 @@ export function adaptationHolds(
 }
 
 const tokenCache = new WeakMap<ThemeDefinition, Map<string, Tokens>>();
+const warnedComponentRules = new WeakMap<ThemeDefinition, Set<number>>();
+
+/**
+ * Development only: a holding adaptation rule that carries `components` gets one warning per theme and rule. The
+ * runtime applies a rule's tokens; its component overrides are accepted but not applied yet.
+ */
+function warnUnappliedComponents(
+  theme: ThemeDefinition,
+  holding: readonly boolean[],
+): void {
+  if (!__DEV__) return;
+  theme.adaptations.forEach((rule, index) => {
+    if (!holding[index]) return;
+    const targets = Object.keys(rule.components ?? {});
+    if (targets.length === 0) return;
+    let warned = warnedComponentRules.get(theme);
+    if (!warned) {
+      warned = new Set();
+      warnedComponentRules.set(theme, warned);
+    }
+    if (warned.has(index)) return;
+    warned.add(index);
+    console.warn(
+      `Astryx: theme "${theme.name}" adaptation rule ${index} (when ${JSON.stringify(rule.when)}) sets components ` +
+        `for ${targets.join(', ')}; React Native does not apply a rule's components yet, only its tokens.`,
+    );
+  });
+}
 
 /** Referentially stable tokens per (theme, side, media, holding adaptations). */
 export function tokensFor(
@@ -186,6 +214,7 @@ export function tokensFor(
   );
   // Increase Contrast applies the theme's higher-contrast layer (only themes that carry one: iOS Default).
   const contrast = increaseContrast && theme.increasedContrast !== undefined;
+  warnUnappliedComponents(theme, holding);
   const key = `${side}|${media ?? '-'}|${holding.map(Number).join('')}|${contrast ? 'c' : '-'}`;
   let perTheme = tokenCache.get(theme);
   if (!perTheme) {

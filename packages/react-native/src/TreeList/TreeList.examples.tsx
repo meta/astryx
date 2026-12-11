@@ -32,10 +32,22 @@ export const examples = defineExamples<TreeListProps>({
   name: 'TreeList',
   status: 'partial',
   gaps: [
-    'animatedLayout is web-only (no portable AnimatedLayout handle): expanding and collapsing replace the rows at once, without a glide',
-    'nesting level and position in the set are not announced: React Native has no aria-level or aria-posinset for rows',
-    'no hardware-keyboard tree navigation (arrow keys to move between rows, expand and collapse)',
-    'a row has no action beyond expanding or collapsing a parent: the doc names no row action and core’s source is not vendored',
+    {
+      kind: 'missing',
+      text: 'animatedLayout is web-only (no portable AnimatedLayout handle): expanding and collapsing replace the rows at once, without a glide',
+    },
+    {
+      kind: 'platform',
+      text: 'nesting level and position in the set are not announced: React Native has no aria-level or aria-posinset for rows',
+    },
+    {
+      kind: 'missing',
+      text: 'no hardware-keyboard tree navigation (arrow keys to move between rows, expand and collapse)',
+    },
+    {
+      kind: 'missing',
+      text: 'a row has no action beyond expanding or collapsing a parent: the doc names no row action and core’s source is not vendored',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['density', 'variant'],

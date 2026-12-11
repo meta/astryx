@@ -468,12 +468,6 @@ test('profiles: an unknown name fails with the generator\'s error, also with no 
 test('profiles: the pre-entry imports the profile\'s entry (the generator\'s own write)', async () => {
   const {writeShellEntry} = require('./shell');
   const root = app(PROFILED);
-  // The plural-rules data package as an installer puts it in the app (the generator resolves it from the library, else
-  // the app), so the case runs where the package's own dependencies are not installed.
-  const data = path.join(root, 'node_modules/@formatjs/intl-pluralrules');
-  fs.mkdirSync(path.join(data, 'locale-data'), {recursive: true});
-  fs.writeFileSync(path.join(data, 'package.json'), JSON.stringify({name: '@formatjs/intl-pluralrules', version: require(path.join(LIBRARY_SHELL, '..', '..', 'package.json')).dependencies['@formatjs/intl-pluralrules']}));
-  fs.writeFileSync(path.join(data, 'locale-data/en.js'), '// data\n');
   await writeShellEntry(root, ['testing']);
   assert.match(fs.readFileSync(path.join(root, '.astryx', 'entry.js'), 'utf8'), /^import '\.\.\/index\.testing';$/m);
   await writeShellEntry(root, []);

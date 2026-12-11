@@ -58,14 +58,36 @@ export const examples = defineExamples<DateRangeInputProps>({
   name: 'DateRangeInput',
   status: 'partial',
   gaps: [
-    '`presentation` is added here (core’s DateRangeInput has none), with DateInput’s values. The default draws the Astryx range calendar (`adaptive-bottom-sheet`); where a theme (`native.presentation`, iOS Default) or the provider’s `nativePresentation` opts in, or `presentation` asks, the platform package’s native range picker shows on touch: Android’s Material range picker; on iOS (no system range picker) a native sheet with Starts and Ends rows of compact date pickers. presets, span limits and a non-Gregorian calendar keep the Astryx range calendar.',
-    'The Astryx picker is a bottom sheet with the presets above the calendar (a popover on a fine pointer or with presentation="popover"); core’s popover with a preset sidebar and hover preview is a pointer surface.',
-    'No range (core: null) is `{start: ’’, end: ’’}`, and clearing reports it; the DateRangePreset shape is not in the vendored core doc and is declared here as `{label, value}`.',
-    'dateConstraints and changeAction are web-only; weekStartsOn takes the numbers 0–6 only.',
-    'Range words use Intl.DateTimeFormat#formatRange where the engine has it, else the two dates joined by an en dash.',
-    'disabledMessage shows on a long press of the field and is the accessibility hint; core shows it on hover/keyboard focus. Tapping the label does not open the picker.',
-    'The calendar’s range endpoint words (“start date”, “end date”) are English until the strings catalog has them.',
+    {
+      kind: 'platform',
+      text: '`presentation` is added here (core’s DateRangeInput has none), with DateInput’s values. The default draws the Astryx range calendar (`adaptive-bottom-sheet`); where a theme (`native.presentation`, iOS Default) or the provider’s `nativePresentation` opts in, or `presentation` asks, the platform package’s native range picker shows on touch: Android’s Material range picker; on iOS (no system range picker) a native sheet with Starts and Ends rows of compact date pickers. presets, span limits and a non-Gregorian calendar keep the Astryx range calendar.',
+    },
+    {
+      kind: 'platform',
+      text: 'The Astryx picker is a bottom sheet with the presets above the calendar (a popover on a fine pointer or with presentation="popover"); core’s popover with a preset sidebar and hover preview is a pointer surface.',
+    },
+    {
+      kind: 'platform',
+      text: 'No range (core: null) is `{start: ’’, end: ’’}`, and clearing reports it; the DateRangePreset shape is not in the vendored core doc and is declared here as `{label, value}`.',
+    },
+    {
+      kind: 'missing',
+      text: 'dateConstraints and changeAction are web-only; weekStartsOn takes the numbers 0–6 only.',
+    },
+    {
+      kind: 'platform',
+      text: 'Range words use Intl.DateTimeFormat#formatRange where the engine has it, else the two dates joined by an en dash.',
+    },
+    {
+      kind: 'missing',
+      text: 'disabledMessage shows on a long press of the field and is the accessibility hint; core shows it on hover/keyboard focus. Tapping the label does not open the picker.',
+    },
+    {
+      kind: 'missing',
+      text: 'The calendar’s range endpoint words (“start date”, “end date”) are English until the strings catalog has them.',
+    },
   ],
+  nativeAdditions: ['native range picker'],
   platforms: ['ios', 'android'],
   grid: ['size'],
   examples: [

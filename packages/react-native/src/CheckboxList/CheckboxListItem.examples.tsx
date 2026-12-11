@@ -34,9 +34,18 @@ export const examples = defineExamples<CheckboxListItemProps>({
   name: 'CheckboxListItem',
   status: 'partial',
   gaps: [
-    'label is plain words: core’s rich ReactNode label (with links or buttons inside) and aria-label are web-only; put a Badge or count in endContent.',
-    'The row is one element, so a control inside endContent is not reached separately by VoiceOver or TalkBack (touch still reaches it).',
-    'Inside the library’s List (core standalone mode) the row does not read List’s density; it uses the balanced default.',
+    {
+      kind: 'missing',
+      text: 'label is plain words: core’s rich ReactNode label (with links or buttons inside) and aria-label are web-only; put a Badge or count in endContent.',
+    },
+    {
+      kind: 'missing',
+      text: 'The row is one element, so a control inside endContent is not reached separately by VoiceOver or TalkBack (touch still reaches it).',
+    },
+    {
+      kind: 'missing',
+      text: 'Inside the library’s List (core standalone mode) the row does not read List’s density; it uses the balanced default.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

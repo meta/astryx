@@ -29,7 +29,7 @@ export const additions: RNAdditions = {
     isBackSwipeAllowed: {
       type: {kind: 'boolean'},
       optional: true,
-      doc: "Deprecated: use backGesture (true = 'always'; removed in 0.2.0). A toast owns the drags toward the edge it dismisses to (the content-wide back swipe yields; the screen-edge one still goes back). True gives its horizontal drags to the back gestures. Default false.",
+      doc: "Deprecated: use backGesture (true = 'always'; removed in 0.8.0). A toast owns the drags toward the edge it dismisses to (the content-wide back swipe yields; the screen-edge one still goes back). True gives its horizontal drags to the back gestures. Default false.",
     },
   },
 };

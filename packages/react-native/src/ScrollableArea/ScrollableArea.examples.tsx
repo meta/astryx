@@ -77,9 +77,18 @@ export const examples = defineExamples<ScrollableAreaProps>({
   name: 'ScrollableArea',
   status: 'partial',
   gaps: [
-    "overscroll='contain' behaves like 'allow': iOS scroll views never hand a drag to an ancestor at their edge, and on Android React Native exposes no switch that stops the hand-off without stopping the inner scroll.",
-    "stickyContainment has no effect: the library has no Sticky positioning yet (React Native's stickyHeaderIndices belongs to the scroll view's direct children).",
-    'role (group/region) is web-only and React Native has no landmark: while the content overflows, label is read as a leading screen-reader-only text, not as the name of a focusable viewport; the viewport is not added to a keyboard focus order.',
+    {
+      kind: 'platform',
+      text: "overscroll='contain' behaves like 'allow': iOS scroll views never hand a drag to an ancestor at their edge, and on Android React Native exposes no switch that stops the hand-off without stopping the inner scroll.",
+    },
+    {
+      kind: 'missing',
+      text: "stickyContainment has no effect: the library has no Sticky positioning yet (React Native's stickyHeaderIndices belongs to the scroll view's direct children).",
+    },
+    {
+      kind: 'missing',
+      text: 'role (group/region) is web-only and React Native has no landmark: while the content overflows, label is read as a leading screen-reader-only text, not as the name of a focusable viewport; the viewport is not added to a keyboard focus order.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['axis'],

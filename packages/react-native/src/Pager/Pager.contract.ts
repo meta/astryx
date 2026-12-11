@@ -16,7 +16,7 @@ import type {AstryxSharedBaseProps, ContractData} from '../contract/base';
 
 /**
  * Pager core contract: shared by iOS and Android.
- * @deprecated Pager is not part of the SDK (Carousel is the web Carousel). Removed in 0.2.0.
+ * @deprecated Pager is not part of the SDK (Carousel is the web Carousel). Removed in 0.8.0.
  */
 export interface PagerCoreProps extends AstryxSharedBaseProps {
   /** The pages: each child is one full-width page. */
@@ -27,7 +27,7 @@ export interface PagerCoreProps extends AstryxSharedBaseProps {
   defaultPage?: number;
   /** When the back gesture may begin on a drag that starts on the pager. 'atLeadingEdge' (the default): only on its first page; elsewhere the drag pages. 'always': a drag toward the back direction goes back from any page; the other way still pages. 'never': the pager keeps every horizontal drag. Under every value the leading screen-edge strip still goes back on iOS. */
   backGesture?: 'always' | 'atLeadingEdge' | 'never';
-  /** Deprecated: use backGesture (true = 'always'; removed in 0.2.0). The pager owns a horizontal drag it can still page; on its first page the drag already goes back. True gave every horizontal drag on it to the back gestures. Default false. */
+  /** Deprecated: use backGesture (true = 'always'; removed in 0.8.0). The pager owns a horizontal drag it can still page; on its first page the drag already goes back. True gave every horizontal drag on it to the back gestures. Default false. */
   isBackSwipeAllowed?: boolean;
   /** Called with the new page (from 1) when a swipe, the page control or a screen reader's adjust settles on another page. */
   onPageChange?: (page: number) => void;
@@ -35,7 +35,7 @@ export interface PagerCoreProps extends AstryxSharedBaseProps {
   label?: string;
 }
 
-/** @deprecated Pager is not part of the SDK (Carousel is the web Carousel). Removed in 0.2.0. */
+/** @deprecated Pager is not part of the SDK (Carousel is the web Carousel). Removed in 0.8.0. */
 export const PAGER_CONTRACT: ContractData = {
   name: 'Pager',
   baseTarget: 'root',

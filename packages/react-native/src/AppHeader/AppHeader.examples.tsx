@@ -243,15 +243,42 @@ export const examples = defineExamples<AppHeaderProps>({
   catalog: 'library-addition',
   status: 'mobile-only',
   gaps: [
-    'Core has no screen header; the contract is this library’s own, in core TopNav’s words. Its floating variant (`variant="floating"`) is the header with nothing behind it.',
-    'The header does not own navigation: Back and every item are the app’s (in a stack navigator’s `header`, AppHeader.ForNavigation adds Back).',
-    'iOS: drawn with the chrome glass; it is not UINavigationBar. The scroll edge is the platform’s only where the engine has its scroll-edge view; drawn, a page-colour band fades in (no blur).',
-    'With the content props the search field keeps its capsule and the buttons that take its place materialize in the bar (timed); the deprecated search description’s capsule reshapes into a circle only where the engine has its glass view (elsewhere it fades). Either rises with the large title by moving.',
-    'Android: Material 3’s top app bar, drawn: the container colour changes on scroll and the large variant collapses; no medium variant.',
-    'Large text sizes: the large title and search rows grow to their content and the large title wraps to two lines; a title menu’s large trigger stays one line (it truncates); the bar row keeps its height, and on iOS its title keeps its size (UINavigationBar’s; it and the controls show the large content viewer).',
-    'iOS narrow bars: the title stays centred while it fits with the gap on both sides, else moves off centre only as far as needed (the items never move) and truncates only with no room left (UINavigationBar’s); items alone wider than the bar overflow it. A title menu’s trigger is counted as its words plus a fixed chevron allowance (its padding, gap and the small chevron at the default size), not measured: an error there takes half of it from the gap beside the title.',
-    'iOS bar subtitle: it keeps its size too but has no large content viewer of its own (the title’s viewer shows the title only).',
-    'Default size: a large title with a subtitle grows its row to fit (it overflowed the 52 dp row before); Android’s search row holds Material’s 56 dp search bar: 72 dp with the content props (8 dp above and below), 64 dp with the deprecated search description.',
+    {
+      kind: 'platform',
+      text: 'Core has no screen header; the contract is this library’s own, in core TopNav’s words. Its floating variant (`variant="floating"`) is the header with nothing behind it.',
+    },
+    {
+      kind: 'platform',
+      text: 'The header does not own navigation: Back and every item are the app’s (in a stack navigator’s `header`, AppHeader.ForNavigation adds Back).',
+    },
+    {
+      kind: 'platform',
+      text: 'iOS: drawn with the chrome glass; it is not UINavigationBar. The scroll edge is the platform’s only where the engine has its scroll-edge view; drawn, a page-colour band fades in (no blur).',
+    },
+    {
+      kind: 'platform',
+      text: 'With the content props the search field keeps its capsule and the buttons that take its place materialize in the bar (timed); the deprecated search description’s capsule reshapes into a circle only where the engine has its glass view (elsewhere it fades). Either rises with the large title by moving.',
+    },
+    {
+      kind: 'missing',
+      text: 'Android: Material 3’s top app bar, drawn: the container colour changes on scroll and the large variant collapses; no medium variant.',
+    },
+    {
+      kind: 'platform',
+      text: 'Large text sizes: the large title and search rows grow to their content and the large title wraps to two lines; a title menu’s large trigger stays one line (it truncates); the bar row keeps its height, and on iOS its title keeps its size (UINavigationBar’s; it and the controls show the large content viewer).',
+    },
+    {
+      kind: 'missing',
+      text: 'iOS narrow bars: the title stays centred while it fits with the gap on both sides, else moves off centre only as far as needed (the items never move) and truncates only with no room left (UINavigationBar’s); items alone wider than the bar overflow it. A title menu’s trigger is counted as its words plus a fixed chevron allowance (its padding, gap and the small chevron at the default size), not measured: an error there takes half of it from the gap beside the title.',
+    },
+    {
+      kind: 'missing',
+      text: 'iOS bar subtitle: it keeps its size too but has no large content viewer of its own (the title’s viewer shows the title only).',
+    },
+    {
+      kind: 'platform',
+      text: 'Default size: a large title with a subtitle grows its row to fit (it overflowed the 52 dp row before); Android’s search row holds Material’s 56 dp search bar: 72 dp with the content props (8 dp above and below), 64 dp with the deprecated search description.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

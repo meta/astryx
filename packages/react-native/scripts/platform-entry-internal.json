@@ -1,5 +1,5 @@
 {
-  "note": "Names the deprecated `@astryxdesign/react-native/platform` entry exports that the package root does not: internal, no compatibility promise, gone with the entry in 0.2.0. `entry` is another entry that still exports the name (null: none). `use` is the public replacement. scripts/platform-entry.test.ts keeps this list exactly the difference between the two entries.",
+  "note": "Names the deprecated `@astryxdesign/react-native/platform` entry exports that the package root does not: internal, no compatibility promise, gone with the entry in 0.8.0. `entry` is another entry that still exports the name (null: none). `use` is the public replacement. scripts/platform-entry.test.ts keeps this list exactly the difference between the two entries.",
   "groups": [
     {
       "why": "Host plumbing: native hosts and their providers, which AstryxAppRoot mounts.",

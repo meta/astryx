@@ -147,17 +147,17 @@ export const AstryxBarcode: AstryxBarcodeApi = {
   },
 };
 
-/** @deprecated Use `AstryxBarcode.isAvailable()`. Removed in 0.2.0. */
+/** @deprecated Use `AstryxBarcode.isAvailable()`. Removed in 0.8.0. */
 export function isImageDecodingAvailable(): boolean {
   return AstryxBarcode.isAvailable();
 }
 
-/** @deprecated Use `AstryxBarcode.version()`. Removed in 0.2.0. */
+/** @deprecated Use `AstryxBarcode.version()`. Removed in 0.8.0. */
 export function imageDecoderVersion(): number | null {
   return AstryxBarcode.version();
 }
 
-/** @deprecated Use `AstryxBarcode.decodeImage(request)`; the result is an `AstryxResult`. Removed in 0.2.0. */
+/** @deprecated Use `AstryxBarcode.decodeImage(request)`; the result is an `AstryxResult`. Removed in 0.8.0. */
 export function decodeImageCodes(
   request: DecodeImageRequest,
 ): Promise<DecodeImageResult> {

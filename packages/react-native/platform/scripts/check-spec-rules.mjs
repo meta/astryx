@@ -25,7 +25,7 @@
 //      resolves an object with `status`, `reason` and `message` (`status` is `ok`,
 //      `cancelled` or `error`; a domain outcome such as "not found" is a field of an `ok` result, never a status).
 //   R12 every `@deprecated` tag names the release that removes the member (`Removed in <major.minor.patch>.`), so the
-//      deprecation horizon is one sentence everywhere ("Removed in 0.2.0." for 0.1's aliases) — checked over the whole
+//      deprecation horizon is one sentence everywhere ("Removed in 0.8.0." for the aliases deprecated on core's 0.7 line) — checked over the whole
 //      package, with R17 (the release is ahead and breaking) and R18 (reaching it deletes the member), by
 //      check-deprecations.mjs beside this file, not here.
 //   R13 src/specs/first-release.json (each module's first release: its version and methods, the table `/testing`'s

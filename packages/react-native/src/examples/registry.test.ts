@@ -10,7 +10,7 @@ import {execFileSync} from 'child_process';
 import {examples, libraryAdditions} from './index';
 import coverage from '../coverage.json';
 import manifest from './manifest.generated.json';
-import {validateExamples} from './defineExamples';
+import {derivedStatus, validateExamples} from './defineExamples';
 
 const packageRoot = path.resolve(__dirname, '../..');
 const src = path.join(packageRoot, 'src');
@@ -28,16 +28,20 @@ const manifestNames = new Set(manifest.components.map(entry => entry.name));
 const coverageStatus = (status: string) =>
   status === 'implemented'
     ? 'library-implemented'
-    : status === 'mobile-only'
-      ? 'library-mobile-only'
-      : 'library-partial';
+    : status === 'platform-differences'
+      ? 'library-platform-differences'
+      : status === 'mobile-only'
+        ? 'library-mobile-only'
+        : 'library-partial';
 type CoverageRow = {
   status: string;
   folder: string | null;
   examples: string[];
   stories: string[];
   gaps: string[];
+  gapKinds: string[];
   platforms: string[];
+  nativeAdditions: string[];
   aliasOf: string | null;
 };
 const rows = coverage.components as Record<string, CoverageRow>;
@@ -146,7 +150,10 @@ describe('library registry', () => {
       const own = examples[name];
       if (own) {
         expect(row.status).toBe(coverageStatus(own.status));
-        expect(row.gaps).toEqual([...own.gaps]);
+        expect(own.status).toBe(derivedStatus(own));
+        expect(row.gaps).toEqual(own.gaps.map(gap => gap.text));
+        expect(row.gapKinds).toEqual(own.gaps.map(gap => gap.kind));
+        expect(row.nativeAdditions).toEqual([...(own.nativeAdditions ?? [])]);
         expect(row.platforms).toEqual([...own.platforms]);
         expect(row.examples).toEqual(own.examples.map(example => example.id));
         expect(row.stories).toEqual((own.stories ?? []).map(story => story.id));
@@ -157,8 +164,14 @@ describe('library registry', () => {
         expect(row.folder).toBeNull();
         expect(row.examples).toEqual([]);
       }
+      // Every gap has a kind, and the status follows them.
+      expect(row.gapKinds.length).toBe(row.gaps.length);
       if (row.status === 'library-partial')
+        expect(row.gapKinds).toContain('missing');
+      if (row.status === 'library-platform-differences') {
         expect(row.gaps.length).toBeGreaterThan(0);
+        expect(row.gapKinds.every(kind => kind === 'platform')).toBe(true);
+      }
       if (row.status === 'library-implemented') expect(row.gaps).toEqual([]);
     }
   });
@@ -173,7 +186,9 @@ describe('library registry', () => {
       expect(manifestNames.has(name)).toBe(false);
       expect(row.catalog).toBe('library-addition');
       expect(row.status).toBe(coverageStatus(own?.status ?? ''));
-      expect(row.gaps).toEqual([...(own?.gaps ?? [])]);
+      expect(row.gaps).toEqual((own?.gaps ?? []).map(gap => gap.text));
+      expect(row.gapKinds).toEqual((own?.gaps ?? []).map(gap => gap.kind));
+      expect(row.nativeAdditions).toEqual([...(own?.nativeAdditions ?? [])]);
       expect(row.examples).toEqual(own?.examples.map(example => example.id));
       expect(row.file).toBe(`src/${row.folder}/${name}.tsx`);
       if (row.status === 'library-partial')

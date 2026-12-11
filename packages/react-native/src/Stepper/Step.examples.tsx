@@ -14,7 +14,10 @@ export const examples = defineExamples<StepProps>({
   name: 'Step',
   status: 'partial',
   gaps: [
-    "indicator takes 'auto' | 'number' | 'none' only: a custom indicator node is not offered",
+    {
+      kind: 'missing',
+      text: "indicator takes 'auto' | 'number' | 'none' only: a custom indicator node is not offered",
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['status', 'indicator'],

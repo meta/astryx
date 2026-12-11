@@ -380,6 +380,25 @@ function filesUnder(dir) {
   return out;
 }
 
+/**
+ * The SHA-256 Gradle publishes for each distribution the template's wrapper may name (`gradle-<version>-bin.zip.sha256`
+ * beside the distribution). The generated wrapper pins it as `distributionSha256Sum`, so it refuses a distribution
+ * whose bytes differ. A template bump to another Gradle version adds that version's checksum here.
+ */
+const GRADLE_DISTRIBUTION_SHA256 = Object.freeze({
+  '9.4.1': '2ab2958f2a1e51120c326cad6f385153bb11ee93b3c216c5fccebfdfbb7ec6cb',
+});
+
+/** The template's gradle-wrapper.properties with `distributionSha256Sum` for the distribution it names. */
+function gradleWrapperProperties(text = template('gradle/wrapper/gradle-wrapper.properties').toString('utf8')) {
+  const where = 'gradle/wrapper/gradle-wrapper.properties';
+  const version = /^distributionUrl=.*\/gradle-([^/]+)-bin\.zip$/m.exec(text)?.[1];
+  if (!version) fail(`${where}: the template names no Gradle -bin distribution (the template changed; adopt it in shell/templates)`);
+  const sha256 = GRADLE_DISTRIBUTION_SHA256[version];
+  if (!sha256) fail(`${where}: no distributionSha256Sum is recorded for Gradle ${version} (add Gradle's published checksum to GRADLE_DISTRIBUTION_SHA256)`);
+  return replaceOnce(text, '\ndistributionUrl=', `\ndistributionSha256Sum=${sha256}\ndistributionUrl=`, where);
+}
+
 function mainActivityKt(namespace, revision = SHELL_REVISION) {
   return `${GENERATED_NOTE}\n// Shell revision ${revision}.\npackage ${namespace}\n\nimport org.astryx.platform.app.AstryxReactActivity\n\nclass MainActivity : AstryxReactActivity()\n`;
 }
@@ -417,7 +436,7 @@ function androidFiles(manifest, {fonts, resources = [], icons = null, assets, wa
   put('settings.gradle', settingsGradle(shell));
   put('gradle.properties', gradleProperties(manifest));
   put('gradle/wrapper/gradle-wrapper.jar', template('gradle/wrapper/gradle-wrapper.jar'));
-  put('gradle/wrapper/gradle-wrapper.properties', template('gradle/wrapper/gradle-wrapper.properties'));
+  put('gradle/wrapper/gradle-wrapper.properties', gradleWrapperProperties());
   put('gradlew', template('gradlew'), 0o755);
   put('gradlew.bat', template('gradlew.bat'));
   const copied = resources.filter(resource => resource.android.assets);
@@ -473,4 +492,4 @@ function androidFiles(manifest, {fonts, resources = [], icons = null, assets, wa
   return files;
 }
 
-module.exports = {androidFiles, androidManifest, appBuildGradle, checkAppTheme, gradleProperties, mainActivityKt, mainApplicationKt, parseProperties, serializeProperties, LAUNCH_MODULE_META, LAUNCH_MODULES_META, LAUNCH_EXTRAS_META, BUNDLE_ROOT_META, DATA_EXTRACTION_RULES, DATA_EXTRACTION_RULES_XML, DATA_EXTRACTION_DOMAINS};
+module.exports = {androidFiles, androidManifest, appBuildGradle, checkAppTheme, gradleProperties, gradleWrapperProperties, GRADLE_DISTRIBUTION_SHA256, mainActivityKt, mainApplicationKt, parseProperties, serializeProperties, LAUNCH_MODULE_META, LAUNCH_MODULES_META, LAUNCH_EXTRAS_META, BUNDLE_ROOT_META, DATA_EXTRACTION_RULES, DATA_EXTRACTION_RULES_XML, DATA_EXTRACTION_DOMAINS};

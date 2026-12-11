@@ -241,8 +241,14 @@ export const examples = defineExamples<VectorProps>({
   catalog: 'library-addition',
   status: 'partial',
   gaps: [
-    'Core has no drawing primitive. Shapes are drawn by the platform vector view (`NativeVectorView`: CoreGraphics on iOS, Canvas on Android); without it or with the platform off nothing is drawn.',
-    'Paths, fills, strokes, dashes, linear/radial gradients, and groups with clips, masks, opacity and transforms: no text, filters, shadows, images, path animation or hit testing.',
+    {
+      kind: 'platform',
+      text: 'Core has no drawing primitive. Shapes are drawn by the platform vector view (`NativeVectorView`: CoreGraphics on iOS, Canvas on Android); without it or with the platform off nothing is drawn.',
+    },
+    {
+      kind: 'missing',
+      text: 'Paths, fills, strokes, dashes, linear/radial gradients, and groups with clips, masks, opacity and transforms: no text, filters, shadows, images, path animation or hit testing.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

@@ -57,9 +57,18 @@ export const examples = defineExamples<NavHeadingMenuProps>({
   name: 'NavHeadingMenu',
   status: 'partial',
   gaps: [
-    'No arrow-key, Home/End or first-character typeahead navigation, and no press-drag-release across rows: there is no hardware-keyboard focus model here, and touch rows act on release.',
-    'minWidth takes dp only: core’s CSS-length arm (a string) is not offered (type override).',
-    'Rows use the library’s menu row metrics per size (element-height rows, block padding s0_5/s1/s1_5), not core’s item padding (s1/s2/s3).',
+    {
+      kind: 'missing',
+      text: 'No arrow-key, Home/End or first-character typeahead navigation, and no press-drag-release across rows: there is no hardware-keyboard focus model here, and touch rows act on release.',
+    },
+    {
+      kind: 'missing',
+      text: 'minWidth takes dp only: core’s CSS-length arm (a string) is not offered (type override).',
+    },
+    {
+      kind: 'platform',
+      text: 'Rows use the library’s menu row metrics per size (element-height rows, block padding s0_5/s1/s1_5), not core’s item padding (s1/s2/s3).',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['size'],

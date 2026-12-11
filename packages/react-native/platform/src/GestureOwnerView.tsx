@@ -33,17 +33,17 @@ export function isGestureOwnerAvailable(): boolean {
   return AstryxPlatform.isRegistered(NATIVE_COMPONENT_NAME);
 }
 
-/** @deprecated Use `isGestureOwnerAvailable()`. Removed in 0.2.0. */
+/** @deprecated Use `isGestureOwnerAvailable()`. Removed in 0.8.0. */
 export const isNativeGestureOwnerAvailable = isGestureOwnerAvailable;
 
-/** @deprecated The strategy is ignored (see `GestureOwnerStrategy`). Removed in 0.2.0. */
+/** @deprecated The strategy is ignored (see `GestureOwnerStrategy`). Removed in 0.8.0. */
 export const GestureOwnerStrategyContext =
   React.createContext<GestureOwnerStrategy>('delegate');
 
 export interface GestureOwnerViewProps extends OwnerViewProps {
   /**
    * @deprecated Ignored: every binary makes the pop recognizers wait through the native view's delegate (a fixed
-   * failure requirement on a pop recognizer cannot be undone); it was a measurement knob. Removed in 0.2.0.
+   * failure requirement on a pop recognizer cannot be undone); it was a measurement knob. Removed in 0.8.0.
    */
   readonly unstable_gestureOwnerStrategy?: GestureOwnerStrategy;
 }

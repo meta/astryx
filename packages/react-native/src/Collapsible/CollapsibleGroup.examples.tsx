@@ -33,10 +33,16 @@ const items = FAQ.map(entry => (
 
 export const examples = defineExamples<CollapsibleGroupProps>({
   name: 'CollapsibleGroup',
-  status: 'partial',
+  status: 'platform-differences',
   gaps: [
-    'value, defaultValue and onChange are lists in both modes (core’s string-or-list union has no portable form): single mode reads and reports a list of at most one value instead of a string',
-    'the group always draws its column View (base props land on it), also without hasDividers, where core renders no wrapper',
+    {
+      kind: 'platform',
+      text: 'value, defaultValue and onChange are lists in both modes (core’s string-or-list union has no portable form): single mode reads and reports a list of at most one value instead of a string',
+    },
+    {
+      kind: 'platform',
+      text: 'the group always draws its column View (base props land on it), also without hasDividers, where core renders no wrapper',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['density'],

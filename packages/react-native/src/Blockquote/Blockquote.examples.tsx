@@ -12,9 +12,12 @@ import {BLOCKQUOTE_CONTRACT} from './Blockquote.contract';
 
 export const examples = defineExamples<BlockquoteProps>({
   name: 'Blockquote',
-  status: 'partial',
+  status: 'platform-differences',
   gaps: [
-    'Not announced as a quotation and the attribution is not a distinct citation for screen readers: React Native has no blockquote or cite role, so both read as plain text in order.',
+    {
+      kind: 'platform',
+      text: 'Not announced as a quotation and the attribution is not a distinct citation for screen readers: React Native has no blockquote or cite role, so both read as plain text in order.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

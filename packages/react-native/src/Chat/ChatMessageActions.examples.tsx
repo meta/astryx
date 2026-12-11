@@ -18,9 +18,18 @@ export const examples = defineExamples<ChatMessageActionsProps>({
   catalog: 'library-addition',
   status: 'partial',
   gaps: [
-    'Core Chat has no message-actions component; core puts a copy button in ChatMessageMetadata’s `footer`, which is where this row goes.',
-    'Copy is drawn only with a clipboard engine (React Native core has none). Share calls back: the app opens the system share sheet (no share capability seam yet).',
-    'No overflow menu when the row is too narrow, no version pager of its own (pass one as a child) and no shared item list with the long-press ContextMenu: the app keeps the two in step.',
+    {
+      kind: 'platform',
+      text: 'Core Chat has no message-actions component; core puts a copy button in ChatMessageMetadata’s `footer`, which is where this row goes.',
+    },
+    {
+      kind: 'missing',
+      text: 'Copy is drawn only with a clipboard engine (React Native core has none). Share calls back: the app opens the system share sheet (no share capability seam yet).',
+    },
+    {
+      kind: 'missing',
+      text: 'No overflow menu when the row is too narrow, no version pager of its own (pass one as a child) and no shared item list with the long-press ContextMenu: the app keeps the two in step.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

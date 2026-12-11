@@ -100,7 +100,7 @@ export const AstryxPlatform = {
   linkState(name: LinkStateName): CapabilityLinkState {
     return capabilityLinkState(name);
   },
-  /** @deprecated Plumbing: use `moduleVersion(module)` from `/host`, or an object's own `version()`. Removed in 0.2.0. */
+  /** @deprecated Plumbing: use `moduleVersion(module)` from `/host`, or an object's own `version()`. Removed in 0.8.0. */
   version(module: VersionedModule | null | undefined): number | null {
     return moduleVersion(module);
   },
@@ -120,7 +120,7 @@ export const AstryxPlatform = {
     }
     return (loaded.get(name) ?? null) as AstryxCapabilityModules[N] | null;
   },
-  /** @deprecated Plumbing: use `hasModuleVersion(module, minVersion)` from `/host`. Removed in 0.2.0. */
+  /** @deprecated Plumbing: use `hasModuleVersion(module, minVersion)` from `/host`. Removed in 0.8.0. */
   has(module: VersionedModule | null | undefined, minVersion: number): boolean {
     return meetsRevision(moduleVersion(module), minVersion);
   },

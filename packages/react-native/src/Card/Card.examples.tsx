@@ -36,8 +36,14 @@ export const examples = defineExamples<CardProps>({
   name: 'Card',
   status: 'partial',
   gaps: [
-    'padding defaults to spacing step 4 under every theme: the RN token set has no theme card-padding token (core: the theme’s card padding)',
-    'width, height, maxWidth and minHeight are web-only (CSS lengths); a card takes the size of its track or parent',
+    {
+      kind: 'missing',
+      text: 'padding defaults to spacing step 4 under every theme: the RN token set has no theme card-padding token (core: the theme’s card padding)',
+    },
+    {
+      kind: 'missing',
+      text: 'width, height, maxWidth and minHeight are web-only (CSS lengths); a card takes the size of its track or parent',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['variant', 'elevation'],

@@ -152,7 +152,7 @@ function AstryxNativeTextField({
     startIcon !== undefined
       ? platformSymbolName(startIcon)?.ios?.name
       : undefined;
-  // The handle goes down as `ref` (the deprecated `handleRef` is read until 0.2.0).
+  // The handle goes down as `ref` (the deprecated `handleRef` is read until 0.8.0).
   const handle = ref ?? handleRef;
   return (
     <NativeTextField

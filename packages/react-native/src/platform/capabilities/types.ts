@@ -75,7 +75,7 @@ export type IconSource = 'theme' | 'platform';
 export type IconSourcePreference =
   IconSource | ((themeName: string) => IconSource);
 
-/** @deprecated The props of the platform's glass container: `GlassContainerViewProps` from `@astryxdesign/react-native`. Removed in 0.2.0. */
+/** @deprecated The props of the platform's glass container: `GlassContainerViewProps` from `@astryxdesign/react-native`. Removed in 0.8.0. */
 export type GlassContainerProps = GlassContainerViewProps;
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -199,7 +199,7 @@ export interface PlatformStatus {
   readonly enabled: boolean;
 }
 
-/** @deprecated The engine-set era's seven names; `PlatformStatusName` (`webContent` is `webView`). Removed in 0.2.0. */
+/** @deprecated The engine-set era's seven names; `PlatformStatusName` (`webContent` is `webView`). Removed in 0.8.0. */
 export type CapabilityName =
   | 'haptics'
   | 'symbols'
@@ -209,7 +209,7 @@ export type CapabilityName =
   | 'webContent'
   | 'authSession';
 
-/** @deprecated Use `PLATFORM_STATUS_NAMES`. Removed in 0.2.0. */
+/** @deprecated Use `PLATFORM_STATUS_NAMES`. Removed in 0.8.0. */
 export const CAPABILITY_NAMES: readonly CapabilityName[] = [
   'haptics',
   'symbols',
@@ -220,7 +220,7 @@ export const CAPABILITY_NAMES: readonly CapabilityName[] = [
   'authSession',
 ];
 
-/** @deprecated Use `PlatformStatus` (`engine` is `'Astryx platform'` where available, else `'default'`). Removed in 0.2.0. */
+/** @deprecated Use `PlatformStatus` (`engine` is `'Astryx platform'` where available, else `'default'`). Removed in 0.8.0. */
 export interface CapabilityStatus {
   readonly engine: string;
   readonly available: boolean;
@@ -260,14 +260,14 @@ export type {
 
 /**
  * @deprecated The first build's sign-in reasons (`useAuthSession().start`): `AuthSessionReason` plus the common
- * `no-module`, `not-allowed` and `error`, which `SignInResult` carries as an `AstryxResult`. Removed in 0.2.0.
+ * `no-module`, `not-allowed` and `error`, which `SignInResult` carries as an `AstryxResult`. Removed in 0.8.0.
  */
 export type AuthSessionUnavailableReason =
   AuthSessionReason | 'no-module' | 'not-allowed' | 'error';
 
 /**
  * @deprecated The first build's sign-in result, what `useAuthSession().start` still resolves; `signIn` resolves the
- * platform's `SignInResult` (`{ok: true, url} | {ok: false, reason, message?}`). Removed in 0.2.0.
+ * platform's `SignInResult` (`{ok: true, url} | {ok: false, reason, message?}`). Removed in 0.8.0.
  */
 export type AuthSessionResult =
   | {readonly status: 'success'; readonly url: string}

@@ -11,8 +11,14 @@ export const examples = defineExamples<ChatToolCallsProps>({
   name: 'ChatToolCalls',
   status: 'partial',
   gaps: [
-    'Call items carry only their portable fields: node (a node descriptor), stats (a free-form record) and data (caller data) are not offered.',
-    'No enter/exit animation for rows added while streaming; rows keep their identity (key or index) so finished calls are not re-mounted.',
+    {
+      kind: 'missing',
+      text: 'Call items carry only their portable fields: node (a node descriptor), stats (a free-form record) and data (caller data) are not offered.',
+    },
+    {
+      kind: 'missing',
+      text: 'No enter/exit animation for rows added while streaming; rows keep their identity (key or index) so finished calls are not re-mounted.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

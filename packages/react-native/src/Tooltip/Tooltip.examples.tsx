@@ -49,14 +49,32 @@ function PlacementFrame({
 
 export const examples = defineExamples<TooltipProps>({
   name: 'Tooltip',
-  status: 'partial',
+  status: 'platform-differences',
   gaps: [
-    'On a phone a tooltip opens only for a pointer (iPad trackpad, mouse) or keyboard focus (HIG › Offering help): a touch never opens it — not a hold, and not a tap under touchTrigger "auto" — so the trigger keeps its own tap and hold, and touch and screen-reader users get the words as the trigger’s accessibility hint. touchTrigger "tap" still opens it on a tap, for a trigger whose only job is the tooltip. Core’s auto opens on a tap when the trigger has no action of its own; here it does not.',
-    'Any open tooltip holds the LayerProvider’s dismiss shield: a touch outside closes it and reaches nothing beneath (so a shown tooltip is modal to touch, unlike a web tooltip). A parent that keeps isOpen true after that touch keeps the tooltip, but the shield lets go until it closes and reopens.',
-    'React Native has no describedby relation and the wrapper does not clone its child, so text words reach screen readers as the hint only of the library press controls that read them from context (Button, IconButton, ToggleButton); any other trigger, or content that is not text, gets them as a separate VisuallyHidden element right after it. Whether VoiceOver/TalkBack read the hint was not heard on a device.',
-    'The position is measured when the tooltip opens, when the trigger’s own layout changes and every 120 ms while it shows, so it follows a trigger that an ancestor scrolls (up to that delay); while the trigger is outside its layer (scrolled off the window) nothing is drawn and no touch is held.',
-    'Without a LayerProvider the surface draws in place beside the trigger: no flip, no clamp, and an ancestor that clips its overflow clips it.',
-    'focusTrigger "auto" shows on every focus, as "always" does: React Native reports no keyboard-only (focus-visible) distinction.',
+    {
+      kind: 'platform',
+      text: 'On a phone a tooltip opens only for a pointer (iPad trackpad, mouse) or keyboard focus (HIG › Offering help): a touch never opens it — not a hold, and not a tap under touchTrigger "auto" — so the trigger keeps its own tap and hold, and touch and screen-reader users get the words as the trigger’s accessibility hint. touchTrigger "tap" still opens it on a tap, for a trigger whose only job is the tooltip. Core’s auto opens on a tap when the trigger has no action of its own; here it does not.',
+    },
+    {
+      kind: 'platform',
+      text: 'Any open tooltip holds the LayerProvider’s dismiss shield: a touch outside closes it and reaches nothing beneath (so a shown tooltip is modal to touch, unlike a web tooltip). A parent that keeps isOpen true after that touch keeps the tooltip, but the shield lets go until it closes and reopens.',
+    },
+    {
+      kind: 'platform',
+      text: 'React Native has no describedby relation and the wrapper does not clone its child, so text words reach screen readers as the hint only of the library press controls that read them from context (Button, IconButton, ToggleButton); any other trigger, or content that is not text, gets them as a separate VisuallyHidden element right after it. Whether VoiceOver/TalkBack read the hint was not heard on a device.',
+    },
+    {
+      kind: 'platform',
+      text: 'The position is measured when the tooltip opens, when the trigger’s own layout changes and every 120 ms while it shows, so it follows a trigger that an ancestor scrolls (up to that delay); while the trigger is outside its layer (scrolled off the window) nothing is drawn and no touch is held.',
+    },
+    {
+      kind: 'platform',
+      text: 'Without a LayerProvider the surface draws in place beside the trigger: no flip, no clamp, and an ancestor that clips its overflow clips it.',
+    },
+    {
+      kind: 'platform',
+      text: 'focusTrigger "auto" shows on every focus, as "always" does: React Native reports no keyboard-only (focus-visible) distinction.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

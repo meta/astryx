@@ -63,8 +63,14 @@ export const examples = defineExamples<PaginationProps>({
   name: 'Pagination',
   status: 'partial',
   gaps: [
-    'changeAction is web-only (it returns a promise): no built-in pending state while an async page load runs',
-    'the region name is leading words, not a navigation landmark',
+    {
+      kind: 'missing',
+      text: 'changeAction is web-only (it returns a promise): no built-in pending state while an async page load runs',
+    },
+    {
+      kind: 'platform',
+      text: 'the region name is leading words, not a navigation landmark',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['variant', 'size'],

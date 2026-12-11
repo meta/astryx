@@ -30,9 +30,18 @@ export const examples = defineExamples<PowerSearchTokenProps>({
   name: 'PowerSearchToken',
   status: 'partial',
   gaps: [
-    'Values format only the portable types (a string as typed, an enum value by its label); core’s number, date, entity and list formatting is not offered.',
-    'The token is named by all its words joined with the list separator ("Status: is, Open"); core reads the drawn text.',
-    'At the largest text sizes the words wrap onto more lines and the pill grows; core keeps one line with an ellipsis.',
+    {
+      kind: 'missing',
+      text: 'Values format only the portable types (a string as typed, an enum value by its label); core’s number, date, entity and list formatting is not offered.',
+    },
+    {
+      kind: 'platform',
+      text: 'The token is named by all its words joined with the list separator ("Status: is, Open"); core reads the drawn text.',
+    },
+    {
+      kind: 'platform',
+      text: 'At the largest text sizes the words wrap onto more lines and the pill grows; core keeps one line with an ellipsis.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

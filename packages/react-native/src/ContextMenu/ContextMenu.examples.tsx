@@ -126,15 +126,40 @@ export const examples = defineExamples<ContextMenuProps>({
   name: 'ContextMenu',
   status: 'partial',
   gaps: [
-    'Opens on a long press (500 ms) instead of a right-click; a pointer’s secondary button is not read.',
-    'Drawn menu: the hold that opens the menu cancels the press of a library control inside the area (its highlight goes; the release does nothing); its single child’s own onPress/onClick (an app’s cell, a React Native Pressable) skips that release too; a pressable deeper inside an app’s cell guards its handler with useContextMenuPressScope. The drawn menu has no lifted preview or dimmed backdrop (audit row 3); the iOS system context menu (SystemMenuProvider with the platform package) has both and cancels every touch inside the area, as UIKit does.',
-    'iOS system context menu: UIContextMenuInteraction lifts the area itself as the preview and dims the backdrop (no custom preview content); unavailable rows are hidden (HIG › Context menus); rows with React content keep the drawn menu; opened from the screen-reader button it appears anchored at the area without the lifted preview (UIKit opens a context interaction only from a touch); Android draws the Material 3 look. Whether a Pressable inside the area still fires after the hold is not measured.',
-    'Press-drag-release is not built: lift the finger, then tap a row.',
-    'Without a LayerProvider the menu opens below the area, not at the touch point (and without light dismiss).',
-    'menuWidth is web-only (a number or CSS-length union): the menu is at least 160 dp wide (core default) and grows with its rows. triggerAs is web-only: the area is always a block.',
-    'No controlled open prop (core has none): the doc site cannot show it open without a gesture, so there is no open state.',
-    'Reaction row (ContextMenuGroup `layout="row"`, ContextMenuItem `glyph`): the system menu draws UIKit’s small elements (iOS 16+; earlier systems list the rows), the drawn menu a row of icon cells; there is no lifted reaction bar above the preview (UIKit has none) and no selected state in the row.',
+    {
+      kind: 'missing',
+      text: 'Opens on a long press (500 ms) instead of a right-click; a pointer’s secondary button is not read.',
+    },
+    {
+      kind: 'missing',
+      text: 'Drawn menu: the hold that opens the menu cancels the press of a library control inside the area (its highlight goes; the release does nothing); its single child’s own onPress/onClick (an app’s cell, a React Native Pressable) skips that release too; a pressable deeper inside an app’s cell guards its handler with useContextMenuPressScope. The drawn menu has no lifted preview or dimmed backdrop (audit row 3); the iOS system context menu (SystemMenuProvider with the platform package) has both and cancels every touch inside the area, as UIKit does.',
+    },
+    {
+      kind: 'platform',
+      text: 'iOS system context menu: UIContextMenuInteraction lifts the area itself as the preview and dims the backdrop (no custom preview content); unavailable rows are hidden (HIG › Context menus); rows with React content keep the drawn menu; opened from the screen-reader button it appears anchored at the area without the lifted preview (UIKit opens a context interaction only from a touch); Android draws the Material 3 look. Whether a Pressable inside the area still fires after the hold is not measured.',
+    },
+    {
+      kind: 'missing',
+      text: 'Press-drag-release is not built: lift the finger, then tap a row.',
+    },
+    {
+      kind: 'platform',
+      text: 'Without a LayerProvider the menu opens below the area, not at the touch point (and without light dismiss).',
+    },
+    {
+      kind: 'missing',
+      text: 'menuWidth is web-only (a number or CSS-length union): the menu is at least 160 dp wide (core default) and grows with its rows. triggerAs is web-only: the area is always a block.',
+    },
+    {
+      kind: 'platform',
+      text: 'No controlled open prop (core has none): the doc site cannot show it open without a gesture, so there is no open state.',
+    },
+    {
+      kind: 'missing',
+      text: 'Reaction row (ContextMenuGroup `layout="row"`, ContextMenuItem `glyph`): the system menu draws UIKit’s small elements (iOS 16+; earlier systems list the rows), the drawn menu a row of icon cells; there is no lifted reaction bar above the preview (UIKit has none) and no selected state in the row.',
+    },
   ],
+  nativeAdditions: ['iOS system menu', 'preview'],
   platforms: ['ios', 'android'],
   examples: [
     {

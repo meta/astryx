@@ -2450,39 +2450,66 @@ jobs:
         with:
           paths: '^packages/react-native/platform/(android|common|include|shell)/|^\.github/scripts/react-native\.sh$|^\.github/actions/test-scope/'
 
-  # Typecheck, lint, Jest for the library and the platform layer, and the
-  # generated-file, contracts and source checks.
+  # Typecheck, Jest for the library and the platform layer, and the
+  # generated-file, contracts and source checks. Like test-native-swift, each
+  # leg always reports, so the required `test` join reads it: it fails when
+  # the runner could not be decided, and passes without work when its leg is
+  # out of scope.
   test-react-native:
     needs: [admission, heavy-ci, react-native-runner]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && needs.admission.result == 'success' && needs.react-native-runner.result == 'success' && needs.react-native-runner.outputs.js == 'true' && github.event_name != 'workflow_dispatch') }}
-    runs-on: ubuntu-latest
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (github.event_name != 'workflow_dispatch' && always() && !cancelled())) }}
+    runs-on: ${{ needs.react-native-runner.outputs.js == 'true' && 'ubuntu-latest' || 'ubuntu-slim' }}
+    # The slim branch only reports that the leg is out of scope; both branches
+    # stop at fifteen minutes.
     timeout-minutes: 15
     permissions:
       contents: read
     steps:
+      # A run CI admission turned away decides no runner either; say so, so the
+      # required check fails with the true reason. Admission skips when the
+      # first wait (room) stopped the run.
+      - name: Stop when CI admission refused the run
+        if: needs.admission.result == 'failure' || needs.admission.result == 'skipped'
+        run: |
+          echo "::error title=CI is full::CI admission refused this run (CI full); re-run all jobs."
+          exit 1
+
+      - name: Require a decided React Native runner
+        if: needs.admission.result != 'failure' && needs.admission.result != 'skipped' && needs.react-native-runner.result != 'success'
+        run: |
+          echo "The React Native runner could not be decided; refusing to skip required work."
+          exit 1
+
+      - name: Skip React Native work outside its scope
+        if: needs.react-native-runner.outputs.js != 'true'
+        run: echo "No React Native change in this scope."
+
       - name: Check out the repository
         id: checkout
+        if: needs.react-native-runner.outputs.js == 'true'
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
 
       - name: Check out the repository (second try)
         id: checkout_again
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        if: (needs.react-native-runner.outputs.js == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
+        if: (needs.react-native-runner.outputs.js == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: Set up Node and pnpm
+        if: needs.react-native-runner.outputs.js == 'true'
         uses: ./.github/actions/setup
 
       - name: Run the React Native JavaScript checks
+        if: needs.react-native-runner.outputs.js == 'true'
         run: bash .github/scripts/react-native.sh js
 
   # pod install and an Xcode build, for the iOS Simulator SDK and without
@@ -2490,75 +2517,125 @@ jobs:
   # platform's XCTest targets.
   test-react-native-ios:
     needs: [admission, heavy-ci, react-native-runner]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && needs.admission.result == 'success' && needs.react-native-runner.result == 'success' && needs.react-native-runner.outputs.ios == 'true' && github.event_name != 'workflow_dispatch') }}
-    runs-on: macos-15
-    timeout-minutes: 45
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (github.event_name != 'workflow_dispatch' && always() && !cancelled())) }}
+    runs-on: ${{ needs.react-native-runner.outputs.ios == 'true' && 'macos-15' || 'ubuntu-slim' }}
+    # The slim branch only reports that the leg is out of scope; a slim job
+    # stops at fifteen minutes.
+    timeout-minutes: ${{ needs.react-native-runner.outputs.ios == 'true' && 45 || 15 }}
     permissions:
       contents: read
     steps:
+      # A run CI admission turned away decides no runner either; say so, so the
+      # required check fails with the true reason. Admission skips when the
+      # first wait (room) stopped the run.
+      - name: Stop when CI admission refused the run
+        if: needs.admission.result == 'failure' || needs.admission.result == 'skipped'
+        run: |
+          echo "::error title=CI is full::CI admission refused this run (CI full); re-run all jobs."
+          exit 1
+
+      - name: Require a decided React Native runner
+        if: needs.admission.result != 'failure' && needs.admission.result != 'skipped' && needs.react-native-runner.result != 'success'
+        run: |
+          echo "The React Native runner could not be decided; refusing to skip required work."
+          exit 1
+
+      - name: Skip React Native iOS work outside its scope
+        if: needs.react-native-runner.outputs.ios != 'true'
+        run: echo "No React Native iOS change in this scope."
+
       - name: Check out the repository
         id: checkout
+        if: needs.react-native-runner.outputs.ios == 'true'
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
 
       - name: Check out the repository (second try)
         id: checkout_again
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        if: (needs.react-native-runner.outputs.ios == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
+        if: (needs.react-native-runner.outputs.ios == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: Set up Node and pnpm
+        if: needs.react-native-runner.outputs.ios == 'true'
         uses: ./.github/actions/setup
 
       - name: Compile a generated shell for iOS
+        if: needs.react-native-runner.outputs.ios == 'true'
         run: bash .github/scripts/react-native.sh ios
 
-  # A Gradle build of the same shell, with the JVM unit tests.
+  # A Gradle build of the same shell, with the JVM unit tests. The shell's
+  # Gradle wrapper is validated against Gradle's published checksums first.
   test-react-native-android:
     needs: [admission, heavy-ci, react-native-runner]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && needs.admission.result == 'success' && needs.react-native-runner.result == 'success' && needs.react-native-runner.outputs.android == 'true' && github.event_name != 'workflow_dispatch') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.deferred != 'true' && (github.event_name != 'workflow_dispatch' && always() && !cancelled())) }}
+    runs-on: ${{ needs.react-native-runner.outputs.android == 'true' && 'ubuntu-latest' || 'ubuntu-slim' }}
+    # The slim branch only reports that the leg is out of scope; a slim job
+    # stops at fifteen minutes.
+    timeout-minutes: ${{ needs.react-native-runner.outputs.android == 'true' && 45 || 15 }}
     permissions:
       contents: read
     steps:
+      # A run CI admission turned away decides no runner either; say so, so the
+      # required check fails with the true reason. Admission skips when the
+      # first wait (room) stopped the run.
+      - name: Stop when CI admission refused the run
+        if: needs.admission.result == 'failure' || needs.admission.result == 'skipped'
+        run: |
+          echo "::error title=CI is full::CI admission refused this run (CI full); re-run all jobs."
+          exit 1
+
+      - name: Require a decided React Native runner
+        if: needs.admission.result != 'failure' && needs.admission.result != 'skipped' && needs.react-native-runner.result != 'success'
+        run: |
+          echo "The React Native runner could not be decided; refusing to skip required work."
+          exit 1
+
+      - name: Skip React Native Android work outside its scope
+        if: needs.react-native-runner.outputs.android != 'true'
+        run: echo "No React Native Android change in this scope."
+
       - name: Check out the repository
         id: checkout
+        if: needs.react-native-runner.outputs.android == 'true'
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
 
       - name: Check out the repository (second try)
         id: checkout_again
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        if: (needs.react-native-runner.outputs.android == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
         timeout-minutes: 5
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
-        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
+        if: (needs.react-native-runner.outputs.android == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: Set up Node and pnpm
+        if: needs.react-native-runner.outputs.android == 'true'
         uses: ./.github/actions/setup
 
       - name: Set up Java
+        if: needs.react-native-runner.outputs.android == 'true'
         uses: actions/setup-java@v5
         with:
           distribution: zulu
           java-version: '17'
 
       - name: Compile a generated shell for Android
+        if: needs.react-native-runner.outputs.android == 'true'
         run: bash .github/scripts/react-native.sh android
 
   # The full shadcn registry install, preview and hidden production legs
@@ -2732,7 +2809,8 @@ jobs:
           retention-days: 30
 
   # Historical required check name. The Vitest lanes, the Build test owner,
-  # native Swift and the interaction proofs (Chromium and WebKit) always
+  # native Swift, the React Native legs and the interaction proofs (Chromium
+  # and WebKit) always
   # report (each skips its own work outside its scope), so this join projects
   # their combined result without creating another surface lane.
   test:
@@ -2749,6 +2827,9 @@ jobs:
         swizzle-proof,
         test-build,
         test-native-swift,
+        test-react-native,
+        test-react-native-ios,
+        test-react-native-android,
         pr-interaction,
         pr-interaction-webkit,
         pr-component-a11y-contracts,
@@ -2963,6 +3044,7 @@ jobs:
           SPEC_ONLY: ${{ steps.scope.outputs.spec_only }}
           TOOLING_ONLY: ${{ steps.scope.outputs.tooling_only }}
           LAB_ONLY: ${{ steps.scope.outputs.lab_only }}
+          RN_ONLY: ${{ steps.scope.outputs.rn_only }}
           TEST_UI_RESULT: ${{ needs.test-ui.result }}
           TEST_NODE_RESULT: ${{ needs.test-node.result }}
           NODE_BROWSER_CONTRACTS_RESULT: ${{ needs.node-browser-contracts.result }}
@@ -2971,6 +3053,9 @@ jobs:
           SWIZZLE_PROOF_RESULT: ${{ needs.swizzle-proof.result }}
           TEST_BUILD_RESULT: ${{ needs.test-build.result }}
           TEST_NATIVE_SWIFT_RESULT: ${{ needs.test-native-swift.result }}
+          TEST_REACT_NATIVE_RESULT: ${{ needs.test-react-native.result }}
+          TEST_REACT_NATIVE_IOS_RESULT: ${{ needs.test-react-native-ios.result }}
+          TEST_REACT_NATIVE_ANDROID_RESULT: ${{ needs.test-react-native-android.result }}
           PR_INTERACTION_RESULT: ${{ needs.pr-interaction.result }}
           PR_INTERACTION_WEBKIT_RESULT: ${{ needs.pr-interaction-webkit.result }}
           PR_COMPONENT_A11Y_CONTRACTS_RESULT: ${{ needs.pr-component-a11y-contracts.result }}

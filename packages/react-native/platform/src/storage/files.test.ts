@@ -86,7 +86,7 @@ test('cache writes and reads cross as one request object, encoding only when giv
   });
   await expect(AstryxFiles.remove('a.pdf')).resolves.toEqual({ok: true});
   expect(removeCache).toHaveBeenCalledWith({name: 'a.pdf'});
-  // The first release's names stay until 0.2.0 and reach the same calls.
+  // The first release's names stay until 0.8.0 and reach the same calls.
   await expect(
     AstryxFiles.writeCache('a.pdf', 'AQID', {encoding: 'base64'}),
   ).resolves.toMatchObject({ok: true, size: 3});
@@ -214,7 +214,7 @@ test("saveAs resolves the copy's URI and share resolves ok once the sheet opened
   });
 });
 
-test('exportFile (deprecated until 0.2.0) keeps its outcome shape over the same native call', async () => {
+test('exportFile (deprecated until 0.8.0) keeps its outcome shape over the same native call', async () => {
   const exportFile = jest
     .fn()
     .mockResolvedValueOnce({
@@ -343,7 +343,7 @@ test('download failures carry the reason and the HTTP status', async () => {
   });
 });
 
-test('list, trim and clear read their results defensively; the *Cache names and the bare prefix string stay until 0.2.0', async () => {
+test('list, trim and clear read their results defensively; the *Cache names and the bare prefix string stay until 0.8.0', async () => {
   const listCache = jest.fn(async () => ({
     status: 'ok',
     directory: 'file:///caches/AstryxFiles/app/',
@@ -417,7 +417,7 @@ test('list, trim and clear read their results defensively; the *Cache names and 
     remainingBytes: 0,
   });
   expect(clearCache).toHaveBeenCalledWith({prefix: 'a'});
-  // The *Cache names and the bare prefix string are the deprecated forms (until 0.2.0); they reach the same calls.
+  // The *Cache names and the bare prefix string are the deprecated forms (until 0.8.0); they reach the same calls.
   await AstryxFiles.clearCache('b');
   expect(clearCache).toHaveBeenLastCalledWith({prefix: 'b'});
   await AstryxFiles.listCache({prefix: 'c'});

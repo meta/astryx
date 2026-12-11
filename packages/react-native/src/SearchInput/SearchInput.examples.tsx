@@ -20,12 +20,28 @@ export const examples = defineExamples<SearchInputProps>({
   catalog: 'library-addition',
   status: 'partial',
   gaps: [
-    'The fill follows the surface under it (muted on the page; on a sheet, dialog or popover a translucent fill, iOS’s tertiarySystemFill model); its faint-fill edge uses an approximate lightness step, not a measured contrast judgement on device.',
-    'Core 0.7.17’s search input is TextInput type="search", which keeps the text field’s look; this phone search field keeps TextInput’s names (label, value, onChange, placeholder, onEnter, isDisabled, hasAutoFocus, onFocus/onBlur, presentation) and adds onCancel, cancelLabel, hasCancel, hasPersistentCancel and endContent.',
-    'The default field is drawn over React Native’s TextInput (not UISearchBar, which lives in a navigation item); presentation native is the system’s own field (UISearchTextField on iOS, Material 3’s filled search box on Android) with the way out beside it, which does not animate. No scope bar, no tokens (use Tokenizer), no suggestions view of its own (the results are the app’s list).',
-    'Cancel (iOS) slides in on the theme’s fast timing; whether that matches UIKit’s animation is not measured. Android’s search bar does not expand into Material’s full-screen search view.',
-    'On iOS the capsule narrows and Cancel slides on the native driver, but the text inside takes its new width at once: a long query that scrolls re-flows in one step rather than with the capsule.',
+    {
+      kind: 'platform',
+      text: 'The fill follows the surface under it (muted on the page; on a sheet, dialog or popover a translucent fill, iOS’s tertiarySystemFill model); its faint-fill edge uses an approximate lightness step, not a measured contrast judgement on device.',
+    },
+    {
+      kind: 'platform',
+      text: 'Core 0.7.17’s search input is TextInput type="search", which keeps the text field’s look; this phone search field keeps TextInput’s names (label, value, onChange, placeholder, onEnter, isDisabled, hasAutoFocus, onFocus/onBlur, presentation) and adds onCancel, cancelLabel, hasCancel, hasPersistentCancel and endContent.',
+    },
+    {
+      kind: 'missing',
+      text: 'The default field is drawn over React Native’s TextInput (not UISearchBar, which lives in a navigation item); presentation native is the system’s own field (UISearchTextField on iOS, Material 3’s filled search box on Android) with the way out beside it, which does not animate. No scope bar, no tokens (use Tokenizer), no suggestions view of its own (the results are the app’s list).',
+    },
+    {
+      kind: 'missing',
+      text: 'Cancel (iOS) slides in on the theme’s fast timing; whether that matches UIKit’s animation is not measured. Android’s search bar does not expand into Material’s full-screen search view.',
+    },
+    {
+      kind: 'missing',
+      text: 'On iOS the capsule narrows and Cancel slides on the native driver, but the text inside takes its new width at once: a long query that scrolls re-flows in one step rather than with the capsule.',
+    },
   ],
+  nativeAdditions: ['native presentation'],
   platforms: ['ios', 'android'],
   grid: [],
   examples: [

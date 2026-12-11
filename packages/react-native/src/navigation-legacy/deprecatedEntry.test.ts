@@ -2,7 +2,7 @@
 
 /**
  * The deprecated navigation entries (`./navigation-legacy`: aliases only since the package dropped React Navigation,
- * removed in 0.2.0; `./navigation-legacy/core`) say so once where an app imports them: one development `console.warn`
+ * removed in 0.8.0; `./navigation-legacy/core`) say so once where an app imports them: one development `console.warn`
  * per entry naming the Astryx router, none in a release build, and importing one entry does not set off another's (the
  * aliases import the core's modules, not its deprecated index).
  */
@@ -43,7 +43,7 @@ const ENTRIES: ReadonlyArray<{
 }> = [
   {
     entry: 'navigation-legacy',
-    removal: 'Removed in 0.2.0',
+    removal: 'Removed in 0.8.0',
     load: () => require('./index'),
   },
   {

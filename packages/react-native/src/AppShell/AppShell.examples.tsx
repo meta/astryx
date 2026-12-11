@@ -49,11 +49,26 @@ export const examples = defineExamples<AppShellProps>({
   name: 'AppShell',
   status: 'partial',
   gaps: [
-    "mobileNav's configuration object (hasToggle, isOpen/onOpenChange, content, breakpoint, defaultIsMobile) is not offered: the contract keeps its content form, so false disables the drawer and a node replaces it.",
-    'The mobile breakpoint is a fixed 768 dp: core resolves md through the Theme’s widthBreakpoints, which the React Native tokens do not carry.',
-    'Below the breakpoint the generated drawer opens only through AppShellContext, which MobileNavToggle reads (the default example puts one in its top nav).',
-    'No skip link and no banner/navigation/main landmarks: React Native has no landmark roles; screen-reader users move by headings and elements.',
-    "height='auto' keeps the banner and top nav sticky together and lets the side nav scroll with the page (core keeps each nav sticky on its own).",
+    {
+      kind: 'missing',
+      text: "mobileNav's configuration object (hasToggle, isOpen/onOpenChange, content, breakpoint, defaultIsMobile) is not offered: the contract keeps its content form, so false disables the drawer and a node replaces it.",
+    },
+    {
+      kind: 'missing',
+      text: 'The mobile breakpoint is a fixed 768 dp: core resolves md through the Theme’s widthBreakpoints, which the React Native tokens do not carry.',
+    },
+    {
+      kind: 'missing',
+      text: 'Below the breakpoint the generated drawer opens only through AppShellContext, which MobileNavToggle reads (the default example puts one in its top nav).',
+    },
+    {
+      kind: 'platform',
+      text: 'No skip link and no banner/navigation/main landmarks: React Native has no landmark roles; screen-reader users move by headings and elements.',
+    },
+    {
+      kind: 'missing',
+      text: "height='auto' keeps the banner and top nav sticky together and lets the side nav scroll with the page (core keeps each nav sticky on its own).",
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['variant'],

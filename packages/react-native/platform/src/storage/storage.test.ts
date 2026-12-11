@@ -113,7 +113,7 @@ test('get, set, remove, keys and clear: requests cross as one object; missing is
     ok: true,
     keys: ['fav:1', 'fav:2'],
   });
-  // The bare string is the deprecated form (until 0.2.0).
+  // The bare string is the deprecated form (until 0.8.0).
   await expect(AstryxStorage.keys('fav:')).resolves.toEqual({
     ok: true,
     keys: ['fav:1', 'fav:2'],

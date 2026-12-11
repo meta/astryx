@@ -16,8 +16,14 @@ export const examples = defineExamples<CommandPaletteItemProps>({
   name: 'CommandPaletteItem',
   status: 'partial',
   gaps: [
-    'React Native has no option role: the row is a button with the selected state (picker mode); isHighlighted is a fill only and is not announced (no aria-activedescendant).',
-    'Standalone items expose only their explicit visual state and pointer activation (core); the palette’s keyboard model needs a CommandPalette.',
+    {
+      kind: 'missing',
+      text: 'React Native has no option role: the row is a button with the selected state (picker mode); isHighlighted is a fill only and is not announced (no aria-activedescendant).',
+    },
+    {
+      kind: 'platform',
+      text: 'Standalone items expose only their explicit visual state and pointer activation (core); the palette’s keyboard model needs a CommandPalette.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

@@ -124,12 +124,30 @@ export const examples = defineExamples<FloatingHeaderProps>({
   catalog: 'library-addition',
   status: 'partial',
   gaps: [
-    'Core has no collapsing floating header; the contract is this library’s own, in core TopNav’s words (a title, actions).',
-    'The search field only starts a search (onPress): the app shows its own search UI; the header does not edit text.',
-    'With the platform’s GlassView (iOS 26) every part’s glass reshapes natively as the reference app’s frames do: the title pill lerps from the title’s width and 34 pt to its collapsed width and 44 pt, the field’s capsule into the circle, the 36 pt controls into 44 pt circles.',
-    'Differences from the reference app on that path: glass materializes and dematerializes (UIKit’s animation) where the reference fades its opacity: the controls and the search once the header starts moving, the title pill once collapsed past halfway, a leaving button (Settings) at the crossing.',
-    'Without that GlassView (iOS before 26) the collapsed title pill fades in at its collapsed width as it travels (it does not grow from the large title’s width), and the field’s capsule narrows by scaling (its ends flatten as it fades into the circle).',
-    'A menu button’s glyph is the DropdownMenu trigger’s own, so it does not grow with the face as a press button’s does.',
+    {
+      kind: 'missing',
+      text: 'Core has no collapsing floating header; the contract is this library’s own, in core TopNav’s words (a title, actions).',
+    },
+    {
+      kind: 'missing',
+      text: 'The search field only starts a search (onPress): the app shows its own search UI; the header does not edit text.',
+    },
+    {
+      kind: 'missing',
+      text: 'With the platform’s GlassView (iOS 26) every part’s glass reshapes natively as the reference app’s frames do: the title pill lerps from the title’s width and 34 pt to its collapsed width and 44 pt, the field’s capsule into the circle, the 36 pt controls into 44 pt circles.',
+    },
+    {
+      kind: 'missing',
+      text: 'Differences from the reference app on that path: glass materializes and dematerializes (UIKit’s animation) where the reference fades its opacity: the controls and the search once the header starts moving, the title pill once collapsed past halfway, a leaving button (Settings) at the crossing.',
+    },
+    {
+      kind: 'missing',
+      text: 'Without that GlassView (iOS before 26) the collapsed title pill fades in at its collapsed width as it travels (it does not grow from the large title’s width), and the field’s capsule narrows by scaling (its ends flatten as it fades into the circle).',
+    },
+    {
+      kind: 'missing',
+      text: 'A menu button’s glyph is the DropdownMenu trigger’s own, so it does not grow with the face as a press button’s does.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

@@ -45,12 +45,30 @@ export const examples = defineExamples<TypeaheadProps>({
   name: 'Typeahead',
   status: 'partial',
   gaps: [
-    'Items are SearchableItem records ({id, label, auxiliaryData?}); core’s generic item type T has no portable form.',
-    'The selected item shows as the input’s text (editing it clears the selection); core shows a selected-value token.',
-    'renderItem and width are web-only: rows show the item label and auxiliaryData.description.',
-    'No arrow-key highlight or Enter-to-pick (core’s hardware-keyboard model); the touch keyboard props of TextInput are not offered.',
-    'disabledMessage shows on a long press of the field and is the accessibility hint; core shows it on hover/keyboard focus.',
-    'Without a LayerProvider the panel is drawn in place under the field and closes only on a pick, clearing or Android back.',
+    {
+      kind: 'platform',
+      text: 'Items are SearchableItem records ({id, label, auxiliaryData?}); core’s generic item type T has no portable form.',
+    },
+    {
+      kind: 'missing',
+      text: 'The selected item shows as the input’s text (editing it clears the selection); core shows a selected-value token.',
+    },
+    {
+      kind: 'missing',
+      text: 'renderItem and width are web-only: rows show the item label and auxiliaryData.description.',
+    },
+    {
+      kind: 'missing',
+      text: 'No arrow-key highlight or Enter-to-pick (core’s hardware-keyboard model); the touch keyboard props of TextInput are not offered.',
+    },
+    {
+      kind: 'missing',
+      text: 'disabledMessage shows on a long press of the field and is the accessibility hint; core shows it on hover/keyboard focus.',
+    },
+    {
+      kind: 'platform',
+      text: 'Without a LayerProvider the panel is drawn in place under the field and closes only on a pick, clearing or Android back.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['size'],

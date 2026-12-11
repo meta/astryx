@@ -485,8 +485,7 @@ test('create --no-install writes the app, the shell asset folders, and refuses a
 
 for (const template of create.TEMPLATES) {
   test(`${template}: shell writes ios/ and android/ for the created app and --check is clean`, async () => {
-    // The shell's pre-entry also needs @formatjs/intl-pluralrules (the Intl polyfill) where the app resolves modules.
-    for (const dependency of ['@react-native/metro-config', '@formatjs/intl-pluralrules']) {
+    for (const dependency of ['@react-native/metro-config']) {
       if (!fs.existsSync(path.join(INSTALLED, dependency, 'package.json'))) {
         assert.fail(`${INSTALLED} has no ${dependency}: install the package's development dependencies or set ASTRYX_INSTALLED_NODE_MODULES to a node_modules that has it`);
       }

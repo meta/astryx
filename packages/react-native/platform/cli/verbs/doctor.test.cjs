@@ -45,11 +45,6 @@ function app({manifest = MANIFEST, peers = {react: '19.3.0', 'react-native': '0.
     fs.mkdirSync(path.join(root, 'node_modules', name), {recursive: true});
     fs.writeFileSync(path.join(root, 'node_modules', name, 'package.json'), JSON.stringify({name, version}));
   }
-  // The library's plural-rules data dependency, as npm installs it beside the app: the shell's pre-entry imports it.
-  const data = path.join(root, 'node_modules/@formatjs/intl-pluralrules');
-  fs.mkdirSync(path.join(data, 'locale-data'), {recursive: true});
-  fs.writeFileSync(path.join(data, 'package.json'), JSON.stringify({name: '@formatjs/intl-pluralrules', version: PACKAGE.dependencies['@formatjs/intl-pluralrules']}));
-  fs.writeFileSync(path.join(data, 'locale-data/en.js'), '// data\n');
   if (toolchain) {
     fs.writeFileSync(path.join(root, 'metro.config.js'), 'module.exports = {};\n');
     fs.writeFileSync(path.join(root, 'babel.config.js'), "module.exports = {presets: ['module:@react-native/babel-preset'], plugins: ['@astryxdesign/react-native/babel']};\n");
@@ -517,7 +512,7 @@ test('old Android meta-data names: nothing until the package has renamed them; t
   item = doctor.checkMetaDataNames(stale, {prefix: 'org.astryx.platform'});
   assert.equal(item.status, 'warn');
   assert.equal(item.detail, 'package.json astryx block: org.astryx.exploration.platform.*');
-  assert.match(item.fix, /rename to org\.astryx\.platform\.\* before 0\.2\.0/);
+  assert.match(item.fix, /rename to org\.astryx\.platform\.\* before 0\.8\.0/);
   // A hand-kept manifest in an app without astryx.shell.
   const own = app({manifest: {capabilities: ['camera'], permissions: {camera: 'Take a photo.'}}});
   fs.mkdirSync(path.join(own, 'android/app/src/main'), {recursive: true});

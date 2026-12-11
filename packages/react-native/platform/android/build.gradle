@@ -40,9 +40,9 @@ def astryxDeclarationFiles = file('../declarations').listFiles().findAll { it.na
 // A declaration with `status: "reserved"` (a name held for a later release, no sources): the name is accepted and links nothing.
 def astryxReservedCapabilities = astryxDeclarationFiles.findAll { new groovy.json.JsonSlurper().parse(it).status == 'reserved' }.collect { it.name - '.json' }.sort()
 def astryxAllCapabilities = astryxDeclarationFiles.collect { it.name - '.json' }.sort() - astryxReservedCapabilities
-// `astryxPlatformCapabilities` is the name the canary shipped (renamed with the one package): read until 0.2.0.
+// `astryxPlatformCapabilities` is the name the canary shipped (renamed with the one package): read until 0.8.0.
 def astryxLegacyProperty = rootProject.findProperty('astryxPlatformCapabilities') ?: findProperty('astryxPlatformCapabilities')
-if (astryxLegacyProperty != null) logger.warn('[astryx] astryxPlatformCapabilities is deprecated: set astryxCapabilities. Removed in 0.2.0.')
+if (astryxLegacyProperty != null) logger.warn('[astryx] astryxPlatformCapabilities is deprecated: set astryxCapabilities. Removed in 0.8.0.')
 def astryxCapabilitiesRaw = (rootProject.findProperty('astryxCapabilities') ?: findProperty('astryxCapabilities') ?: astryxLegacyProperty ?: '').toString()
 def astryxListed = astryxCapabilitiesRaw.split(',').collect { it.trim().toLowerCase() }.findAll { !it.isEmpty() }.unique().sort()
 def astryxUnknown = astryxListed - astryxAllCapabilities - astryxReservedCapabilities

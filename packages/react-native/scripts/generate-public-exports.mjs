@@ -3,7 +3,8 @@
 
 // The public exports snapshot: `public-exports.json`, committed beside package.json and written by `npm run generate`
 // — every name each package entry point exports (the `exports` map's TypeScript entries: the root, ./platform, ./media,
-// ./navigation, …), with the removal version of a name whose JSDoc says `@deprecated … Removed in 0.N.0.`. The guard
+// ./navigation, …), with the removal version of a name whose JSDoc says `@deprecated … Removed in <major>.<minor>.0.` (core's version line,
+// any number of digits: `Removed in 0.8.0.`, `0.10.0`, `1.9.0`). The guard
 // the repository's one-minor deprecation rule had no gate for: `53f30742` renamed ./media's `VideoView` to
 // `NativeVideoView` with no alias and nothing caught it until a consumer's video went black.
 //
@@ -47,7 +48,7 @@ const read = file => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '');
 const MODULE_EXTENSIONS = ['.ts', '.tsx', '.d.ts', '.mts', '.d.mts', '.js', '.mjs', '.cjs', '.jsx'];
 const PLATFORMS = ['ios', 'android'];
 
-/** `Removed in 0.N.0.` from a deprecation text, or null. */
+/** `Removed in <major>.<minor>.<patch>.` from a deprecation text (multi-digit parts and a nonzero major included), or null. */
 export function removalVersion(text) {
   const match = /Removed\s+(?:in|at)\s+v?(\d+\.\d+\.\d+)/i.exec(text ?? '');
   return match ? match[1] : null;
@@ -213,7 +214,7 @@ export function snapshot(root = PACKAGE_ROOT) {
   return {format: SNAPSHOT_FORMAT, version: manifest.version, entries: out, skipped};
 }
 
-/** semver-ish `a >= b` on `major.minor.patch` (prerelease ignored: 0.2.0-rc.1 counts as 0.2.0, the minor the rule names). */
+/** semver-ish `a >= b` on `major.minor.patch` (numeric per part, so 0.10.0 is after 0.9.x; prerelease ignored: 0.8.0-rc.1 counts as 0.8.0, the minor the rule names). */
 export function reached(version, target) {
   const parse = value => String(value).split('-')[0].split('.').map(Number);
   const a = parse(version);

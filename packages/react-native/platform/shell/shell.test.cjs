@@ -50,12 +50,14 @@ const MANIFEST = {
 
 /** This checkout's library (the generator's own, standing in when a fixture app installs none). */
 const LIBRARY_ROOT = path.resolve(__dirname, '..', '..');
-/** The plural-rules data package's version the library depends on, and the locale-data names the fixture's copy has. */
-const DATA_VERSION = require('../../package.json').dependencies['@formatjs/intl-pluralrules'];
+/** Locale names for `dataName`'s cases. */
 const DATA_NAMES = ['ar', 'de', 'en', 'fr', 'he', 'kok', 'kok-Latn', 'pt', 'pt-PT', 'sr', 'zh'];
+/** This checkout's library version and the locales of its plural-data modules. */
+const LIBRARY_VERSION = require('../../package.json').version;
+const LIBRARY_DATA_NAMES = fs.readdirSync(path.join(LIBRARY_ROOT, 'src/shell/plural-data')).filter(file => file.endsWith('.ts')).map(file => file.slice(0, -3)).sort();
 
-/** A stand-in of the polyfill package in an app's node_modules (what the pre-entry's imports resolve to). */
-function installData(root, {version = DATA_VERSION, names = DATA_NAMES} = {}) {
+/** A stand-in of `@formatjs/intl-pluralrules` in an app's node_modules: an app that still lists it (the rc.16 workaround). */
+function installData(root, {version = '6.3.1', names = DATA_NAMES} = {}) {
   const dir = path.join(root, 'node_modules/@formatjs/intl-pluralrules');
   fs.mkdirSync(path.join(dir, 'locale-data'), {recursive: true});
   fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({name: '@formatjs/intl-pluralrules', version, exports: {'.': './index.js', './locale-data/*': './locale-data/*'}}));
@@ -65,10 +67,9 @@ function installData(root, {version = DATA_VERSION, names = DATA_NAMES} = {}) {
   }
 }
 
-/** A temporary app folder with the manifest, two fonts (one a duplicate copy left out by the negated glob), an icon set, a lock and the plural-rules data package. */
-function fixture(manifest = MANIFEST, {assets = true, data = true} = {}) {
+/** A temporary app folder with the manifest, two fonts (one a duplicate copy left out by the negated glob), an icon set and a lock. */
+function fixture(manifest = MANIFEST, {assets = true} = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-shell-'));
-  if (data) installData(root);
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({name: 'fixture', private: true, astryx: manifest}, null, 2));
   fs.mkdirSync(path.join(root, 'assets/fonts'), {recursive: true});
   // Real (minimal) TrueType files, so the font registry derives from them; Figtree-400 is the duplicate the manifest's
@@ -98,7 +99,7 @@ function fixture(manifest = MANIFEST, {assets = true, data = true} = {}) {
 
 /**
  * `fixture`, with the library installed in the app as a stand-in folder of its own (its package.json and its
- * plural-data modules, no node_modules), so the generator resolves the plural-rules data from the app's install the way
+ * plural-data modules, no node_modules), so the generator reads the plural-rules data from the app's install the way
  * an installed package does: never from this package's own development install.
  */
 function isolatedFixture(manifest = MANIFEST, options = {}) {
@@ -550,9 +551,9 @@ test('the pre-entry: en, then each declared language once, then the manifest\'s 
     text(localized.entry, 'entry.js').split('\n').filter(line => line.startsWith('import ') && line !== "import './fonts.js';"),
     [...['en', 'ar', 'he', 'pt', 'pt-PT', 'zh'].map(name => `import '@astryxdesign/react-native/shell/plural-data/${name}';`), "import '@astryxdesign/react-native/shell';", "import '../index.app';"],
   );
-  // The names: the data package's locale files that the library also has a module for (the fixture's data package
-  // names two, kok and kok-Latn, that @formatjs/intl-pluralrules 6.3.1 does not have, so the library has no module).
-  assert.deepEqual(pluralRulesData(root), {version: DATA_VERSION, names: [...DATA_NAMES].filter(name => fs.existsSync(path.join(LIBRARY_ROOT, 'src/shell/plural-data', `${name}.ts`))).sort()});
+  // The names: the locales the library has a module for (CLDR has no rules of its own for kok).
+  assert.deepEqual(pluralRulesData(root), {version: LIBRARY_VERSION, names: LIBRARY_DATA_NAMES});
+  assert.ok(pluralRulesData(root).names.includes('pt-PT'));
   assert.ok(!pluralRulesData(root).names.includes('kok'));
   assert.equal(dataName('PT-pt', DATA_NAMES), 'pt-PT');
   assert.equal(dataName('kok-Latn', DATA_NAMES), 'kok-Latn');
@@ -564,40 +565,39 @@ test('the pre-entry: en, then each declared language once, then the manifest\'s 
   for (const line of entrySource(localized.manifest, {names: DATA_NAMES}, {fonts: true}).split('\n').slice(1).filter(Boolean)) assert.match(line, /^import '(@astryxdesign\/react-native\/shell\/plural-data\/[A-Za-z-]+|@astryxdesign\/react-native\/shell|\.\/fonts\.js|\.\.\/index\.app)';$/);
 });
 
-test('the pre-entry needs the plural-rules data where the app resolves modules, at the library\'s version, with rules for each declared language', async () => {
-  await assert.rejects(() => shell.generate(isolatedFixture(MANIFEST, {data: false})), /@formatjs\/intl-pluralrules does not resolve from @astryxdesign\/react-native .* or the app .*Reinstall the app's dependencies \(npm install\)/s);
-  const old = isolatedFixture(MANIFEST, {data: false});
-  installData(old, {version: '0.0.1'});
-  await assert.rejects(() => shell.generate(old), new RegExp(`resolves at 0\\.0\\.1 \\(.*\\), but @astryxdesign/react-native depends on ${DATA_VERSION.replace(/\./g, '\\.')}`));
-  await assert.rejects(() => shell.generate(isolatedFixture({...MANIFEST, shell: {...MANIFEST.shell, localizations: ['en', 'tlh']}})), /"tlh" has no plural rules in @formatjs\/intl-pluralrules/);
-  // The platforms generate from the same check: an app without the package gets no shell at all, never one without data.
-  await assert.rejects(() => shell.generate(isolatedFixture(MANIFEST, {data: false}), {platforms: ['ios']}), /does not resolve from @astryxdesign\/react-native/);
+test('the pre-entry needs only the library: its data modules hold the rules, with rules for each declared language', async () => {
+  // No @formatjs/intl-pluralrules anywhere in the app: the shell generates, and the data modules import nothing.
+  const root = isolatedFixture();
+  assert.ok(!fs.existsSync(path.join(root, 'node_modules/@formatjs')));
+  const {entry} = await shell.generate(root, {platforms: ['ios']});
+  assert.match(text(entry, 'entry.js'), /^import '@astryxdesign\/react-native\/shell\/plural-data\/en';$/m);
+  for (const name of LIBRARY_DATA_NAMES) assert.doesNotMatch(fs.readFileSync(path.join(LIBRARY_ROOT, 'src/shell/plural-data', `${name}.ts`), 'utf8'), /^\s*(import|export) .* from |^\s*import '|require\(/m, name);
+  await assert.rejects(() => shell.generate(isolatedFixture({...MANIFEST, shell: {...MANIFEST.shell, localizations: ['en', 'tlh']}})), /"tlh" has no plural rules in @astryxdesign\/react-native/);
 });
 
 /**
  * An app as pnpm installs it (its default isolated node_modules): the library's real folder in the store
  * (node_modules/.pnpm/<id>/node_modules/@astryxdesign/react-native), linked from the app's node_modules; the
- * library's dependency (the data package) beside it in the store and nowhere in the app's node_modules. `modules`:
+ * library has no dependency for the pre-entry. `modules`:
  * the locale names the library has plural-data modules for (null: a library that predates them).
  */
 function pnpmFixture({modules = ['ar', 'en'], appData = false, lockfile = 'pnpm-lock.yaml', slim = false} = {}) {
-  const root = fixture(MANIFEST, {data: false});
+  const root = fixture(MANIFEST);
   const store = path.join(root, 'node_modules/.pnpm/@astryxdesign+react-native@0.1.0/node_modules');
   const library = path.join(store, '@astryxdesign/react-native');
   fs.mkdirSync(library, {recursive: true});
-  fs.writeFileSync(path.join(library, 'package.json'), JSON.stringify({name: '@astryxdesign/react-native', version: '0.1.0', dependencies: {'@formatjs/intl-pluralrules': DATA_VERSION}}));
+  fs.writeFileSync(path.join(library, 'package.json'), JSON.stringify({name: '@astryxdesign/react-native', version: '0.1.0'}));
   if (modules && slim) {
     // The slim package: no TypeScript source copy, only the compiled lib/ modules (and their declarations).
     fs.mkdirSync(path.join(library, 'lib/src/shell/plural-data'), {recursive: true});
     for (const name of modules) {
-      fs.writeFileSync(path.join(library, `lib/src/shell/plural-data/${name}.js`), `"use strict";\n\nrequire("@formatjs/intl-pluralrules/locale-data/${name}.js");\n`);
+      fs.writeFileSync(path.join(library, `lib/src/shell/plural-data/${name}.js`), '"use strict";\n');
       fs.writeFileSync(path.join(library, `lib/src/shell/plural-data/${name}.d.ts`), 'export {};\n');
     }
   } else if (modules) {
     fs.mkdirSync(path.join(library, 'src/shell/plural-data'), {recursive: true});
-    for (const name of modules) fs.writeFileSync(path.join(library, `src/shell/plural-data/${name}.ts`), `import '@formatjs/intl-pluralrules/locale-data/${name}.js';\n`);
+    for (const name of modules) fs.writeFileSync(path.join(library, `src/shell/plural-data/${name}.ts`), 'export {};\n');
   }
-  installData(path.join(store, '..'), {names: ['ar', 'de', 'en']}); // → <store>/@formatjs/intl-pluralrules
   fs.mkdirSync(path.join(root, 'node_modules/@astryxdesign'), {recursive: true});
   fs.symlinkSync(library, path.join(root, 'node_modules/@astryxdesign/react-native'), 'dir');
   if (appData) installData(root); // the rc.16 workaround: the app lists the data package itself
@@ -605,13 +605,13 @@ function pnpmFixture({modules = ['ar', 'en'], appData = false, lockfile = 'pnpm-
   return {root, library, store};
 }
 
-test('pnpm\'s isolated node_modules: the pre-entry reaches the data through the library (resolved from the library\'s store folder, never from the app), and an app that also lists the data package keeps working', async () => {
-  const {root, library, store} = pnpmFixture();
+test('pnpm\'s isolated node_modules: the pre-entry reaches the data through the library (resolved from the library\'s store folder, never from the app), and an app that also lists the old data package keeps working', async () => {
+  const {root, library} = pnpmFixture();
   assert.ok(!fs.existsSync(path.join(root, 'node_modules/@formatjs')), 'the app\'s node_modules has no @formatjs (pnpm gives an app only what it declares)');
   const {libraryRoot, pluralRulesData} = require('./entry');
   assert.equal(libraryRoot(root).root, fs.realpathSync(library), 'the library the app resolves, at its real (store) folder');
-  // The data names: the library's modules that the data package (beside the library in the store) has a file for.
-  assert.deepEqual(pluralRulesData(root), {version: DATA_VERSION, names: ['ar', 'en']});
+  // The data names: the library's modules.
+  assert.deepEqual(pluralRulesData(root), {version: '0.1.0', names: ['ar', 'en']});
   const generated = await shell.generate(root);
   const entry = text(generated.entry, 'entry.js');
   assert.match(entry, /^import '@astryxdesign\/react-native\/shell\/plural-data\/en';$/m);
@@ -621,19 +621,33 @@ test('pnpm\'s isolated node_modules: the pre-entry reaches the data through the 
   // The rc.16 workaround (the app lists @formatjs/intl-pluralrules too): the same pre-entry; that copy is unused.
   const workaround = pnpmFixture({appData: true});
   assert.equal(text((await shell.generate(workaround.root)).entry, 'entry.js'), entry);
-  assert.ok(fs.existsSync(path.join(store, '@formatjs/intl-pluralrules/package.json')));
+  assert.ok(fs.existsSync(path.join(workaround.root, 'node_modules/@formatjs/intl-pluralrules/package.json')));
 });
 
 test('the slim package (no src/ TypeScript): the locale data names come from its compiled lib/ modules, and the pre-entry is the same as with sources', async () => {
   const {root} = pnpmFixture({slim: true});
   const {pluralRulesData} = require('./entry');
-  assert.deepEqual(pluralRulesData(root), {version: DATA_VERSION, names: ['ar', 'en']});
+  assert.deepEqual(pluralRulesData(root), {version: '0.1.0', names: ['ar', 'en']});
   const slimEntry = text((await shell.generate(root)).entry, 'entry.js');
   const sources = pnpmFixture();
   assert.equal(slimEntry, text((await shell.generate(sources.root)).entry, 'entry.js'));
   // Neither layout: the library predates the modules (the message is unchanged).
   const none = pnpmFixture({modules: null});
   assert.throws(() => pluralRulesData(none.root), /has no shell\/plural-data modules \(it predates them\)/);
+});
+
+test('the Gradle wrapper pins the checksum of the distribution it names: the template\'s properties plus distributionSha256Sum; an unrecorded version fails', async () => {
+  const {android} = await shell.generate(fixture());
+  const {gradleWrapperProperties, GRADLE_DISTRIBUTION_SHA256} = require('./android');
+  const templateText = fs.readFileSync(path.join(__dirname, 'templates/android/gradle/wrapper/gradle-wrapper.properties'), 'utf8');
+  const version = /gradle-([^/]+)-bin\.zip$/m.exec(templateText)[1];
+  const generated = text(android, 'gradle/wrapper/gradle-wrapper.properties');
+  assert.match(generated, new RegExp(`^distributionSha256Sum=${GRADLE_DISTRIBUTION_SHA256[version]}$`, 'm'));
+  assert.match(GRADLE_DISTRIBUTION_SHA256[version], /^[0-9a-f]{64}$/);
+  assert.equal(generated.replace(/^distributionSha256Sum=.*\n/m, ''), templateText);
+  assert.ok(generated.indexOf('distributionSha256Sum=') < generated.indexOf('distributionUrl='));
+  assert.throws(() => gradleWrapperProperties(templateText.replace(`gradle-${version}-bin.zip`, 'gradle-0.0.1-bin.zip')), /no distributionSha256Sum is recorded for Gradle 0\.0\.1/);
+  assert.throws(() => gradleWrapperProperties('distributionBase=GRADLE_USER_HOME\n'), /names no Gradle -bin distribution/);
 });
 
 test('settings.gradle: React Native\'s Gradle plugin from React Native\'s folder, as a String path (Gradle 9 finds no plugin through `new File(…)`); codegen and hermesc set from there too', async () => {
@@ -704,27 +718,11 @@ test('the Gradle plugin builds where it is when it sits under the app\'s node_mo
   assert.match(root, /contains\("node_modules"\)/);
 });
 
-test('a library that predates the plural-data modules is refused with the app\'s own package manager\'s commands; so is a missing data package', async () => {
-  for (const [lockfile, exec, install] of [['pnpm-lock.yaml', 'pnpm exec', 'pnpm install'], ['yarn.lock', 'yarn', 'yarn install'], ['package-lock.json', 'npx', 'npm install']]) {
+test('a library that predates the plural-data modules is refused with the app\'s own package manager\'s commands', async () => {
+  for (const [lockfile, exec] of [['pnpm-lock.yaml', 'pnpm exec'], ['yarn.lock', 'yarn'], ['package-lock.json', 'npx']]) {
     const old = pnpmFixture({modules: null, lockfile});
     await assert.rejects(() => shell.generate(old.root), new RegExp(`@astryxdesign/react-native 0\\.1\\.0 at .* has no shell/plural-data modules \\(it predates them\\).*\\(${exec} astryx-react-native shell\\)`, 's'), lockfile);
-    const bare = pnpmFixture({lockfile});
-    fs.rmSync(path.join(bare.store, '@formatjs'), {recursive: true});
-    await assert.rejects(() => shell.generate(bare.root), new RegExp(`does not resolve from @astryxdesign/react-native .*Reinstall the app's dependencies \\(${install}\\)`, 's'), lockfile);
   }
-});
-
-test('the data version check: exact, caret and tilde specs', () => {
-  const {satisfies} = require('./entry');
-  assert.equal(satisfies('6.3.1', '6.3.1'), true);
-  assert.equal(satisfies('6.3.2', '6.3.1'), false);
-  assert.equal(satisfies('6.4.0', '^6.3.1'), true);
-  assert.equal(satisfies('7.0.0', '^6.3.1'), false);
-  assert.equal(satisfies('6.3.0', '^6.3.1'), false);
-  assert.equal(satisfies('6.3.9', '~6.3.1'), true);
-  assert.equal(satisfies('6.4.0', '~6.3.1'), false);
-  assert.equal(satisfies('0.2.5', '^0.2.1'), true);
-  assert.equal(satisfies('0.3.0', '^0.2.1'), false);
 });
 
 test('ensureEntry: null for an app without astryx.shell; writes an absent pre-entry (with the font registry); fails on one that differs', async () => {
@@ -750,7 +748,6 @@ test('ensureEntry: null for an app without astryx.shell; writes an absent pre-en
   assert.deepEqual(fs.readdirSync(path.join(fresh, '.astryx')).sort(), generatedNames);
   fs.appendFileSync(file, '// edited\n');
   await assert.rejects(() => shell.ensureEntry(root), /\.astryx\/ differs from package.json \(entry\.js differs\); edited by hand: run `shell` to write it again/);
-  await assert.rejects(() => shell.ensureEntry(isolatedFixture(MANIFEST, {data: false})), /does not resolve from @astryxdesign\/react-native/);
 });
 
 test('ensureEntry after a package upgrade: a .astryx/ an earlier version wrote (its marker\'s digests all match) is regenerated with one line; a hand-edited one, one with an extra file, and one without the marker are refused; autoUpgrade: false refuses too; the shell verb\'s --ensure and --check --auto-upgrade do the same', async () => {

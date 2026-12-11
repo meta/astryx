@@ -68,9 +68,18 @@ export const examples = defineExamples<ChatComposerProps>({
   name: 'ChatComposer',
   status: 'partial',
   gaps: [
-    'No keyboard-only focus ring: React Native does not tell keyboard focus from touch focus, so the body raises (shadow.med) on any focus of the field and draws no ring.',
-    'The default input is ChatComposerInput and carries its gaps (no trigger menus, inline tokens, history recall or file intake).',
-    'The ref is a focus, blur and isFocused on the composer’s input (core’s ref is the body element). No hasAutoFocus of its own and no keyboard-avoiding region: a sheet still moves its own content above the keyboard.',
+    {
+      kind: 'platform',
+      text: 'No keyboard-only focus ring: React Native does not tell keyboard focus from touch focus, so the body raises (shadow.med) on any focus of the field and draws no ring.',
+    },
+    {
+      kind: 'missing',
+      text: 'The default input is ChatComposerInput and carries its gaps (no trigger menus, inline tokens, history recall or file intake).',
+    },
+    {
+      kind: 'missing',
+      text: 'The ref is a focus, blur and isFocused on the composer’s input (core’s ref is the body element). No hasAutoFocus of its own and no keyboard-avoiding region: a sheet still moves its own content above the keyboard.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['density', 'elevation'],

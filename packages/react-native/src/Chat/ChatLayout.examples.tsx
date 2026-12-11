@@ -82,10 +82,20 @@ export const examples = defineExamples<ChatLayoutProps>({
   name: 'ChatLayout',
   status: 'partial',
   gaps: [
-    'No frosted-glass dock: React Native core has no blur view, so the dock is an opaque body-colour surface.',
-    'scrollRef is web-only: the ChatMessageList FlatList is always the scroll container (core can delegate scrolling to a parent or the document).',
-    'The dock follows the keyboard by its overlap from RN Keyboard events, without matching the keyboard’s animation curve.',
+    {
+      kind: 'missing',
+      text: 'No frosted-glass dock: React Native core has no blur view, so the dock is an opaque body-colour surface.',
+    },
+    {
+      kind: 'missing',
+      text: 'scrollRef is web-only: the ChatMessageList FlatList is always the scroll container (core can delegate scrolling to a parent or the document).',
+    },
+    {
+      kind: 'missing',
+      text: 'The dock follows the keyboard by its overlap from RN Keyboard events, without matching the keyboard’s animation curve.',
+    },
   ],
+  nativeAdditions: ['keyboard dock'],
   platforms: ['ios', 'android'],
   grid: ['density'],
   examples: [

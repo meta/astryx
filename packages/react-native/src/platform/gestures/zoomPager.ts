@@ -41,7 +41,7 @@ const NATIVE_ZOOM_PAGER_COMPONENT = 'AstryxZoomPager';
  * view in this binary): no consumer is left, and it is a registration probe, not a feature probe — the view forwards
  * `dismissDirections: 'downOrRight'` wherever it is registered, and a binary from before that feature ignores the prop
  * (a drag toward the trailing side pages, or rubber-bands with one page); ask `useComponentRevision('AstryxZoomPager')`
- * for a feature-level answer. Removed in 0.2.0.
+ * for a feature-level answer. Removed in 0.8.0.
  */
 export function useZoomPagerDismissRight(): boolean {
   const isPlatformEnabled = usePlatformEnabled();

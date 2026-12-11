@@ -13,7 +13,7 @@ export {
   isVideoViewAvailable,
   NativeVideoView,
 } from './video';
-/** @deprecated Use `NativeVideoView` (the view's name since the `Native*` rename). Removed in 0.2.0. */
+/** @deprecated Use `NativeVideoView` (the view's name since the `Native*` rename). Removed in 0.8.0. */
 export {NativeVideoView as VideoView} from './video';
 export type {MediaCapabilityModule} from '../index';
 export type {

@@ -168,7 +168,7 @@ export const AstryxAuthSession: AstryxAuthSessionApi = {
       );
     }
   },
-  // Deprecated until 0.2.0: the positional form over the same call.
+  // Deprecated until 0.8.0: the positional form over the same call.
   redirectUri: (callbackScheme, options) =>
     AstryxAuthSession.getRedirectUri({
       callbackScheme,

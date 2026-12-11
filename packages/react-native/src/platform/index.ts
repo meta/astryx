@@ -5,7 +5,7 @@
  * @packageDocumentation
  * @deprecated The `@astryxdesign/react-native/platform` entry: the package root's platform names plus internal ones
  * (no compatibility promise; listed with their replacements in the CHANGELOG). Import from `@astryxdesign/react-native`;
- * host plumbing is on `@astryxdesign/react-native/host` (internal). Removed in 0.2.0.
+ * host plumbing is on `@astryxdesign/react-native/host` (internal). Removed in 0.8.0.
  */
 export * from './AppRoot';
 export * from './Pressable';
@@ -46,5 +46,5 @@ export * from './useSystemSettings';
 
 if (__DEV__)
   console.warn(
-    '[astryx] @astryxdesign/react-native/platform is deprecated: import from @astryxdesign/react-native (host plumbing: @astryxdesign/react-native/host). Removed in 0.2.0.',
+    '[astryx] @astryxdesign/react-native/platform is deprecated: import from @astryxdesign/react-native (host plumbing: @astryxdesign/react-native/host). Removed in 0.8.0.',
   );

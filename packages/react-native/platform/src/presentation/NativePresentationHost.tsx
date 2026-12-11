@@ -75,7 +75,7 @@ export function isPresentationHostAvailable(): boolean {
   );
 }
 
-/** @deprecated Use `isPresentationHostAvailable()`. Removed in 0.2.0. */
+/** @deprecated Use `isPresentationHostAvailable()`. Removed in 0.8.0. */
 export const isNativePresentationAvailable = isPresentationHostAvailable;
 
 const REASONS: ReadonlySet<string> = new Set<DismissReason>([

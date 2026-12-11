@@ -23,9 +23,18 @@ export const examples = defineExamples<BarButtonGroupProps>({
   catalog: 'library-addition',
   status: 'partial',
   gaps: [
-    'Core has no bar button group; the items are the system bar item data.',
-    'iOS: the shared capsule is drawn on the chrome glass; it does not adapt or overflow as UIKit’s bar does when space runs out.',
-    'Android: Material 3’s top app bar actions in a row, no overflow menu.',
+    {
+      kind: 'missing',
+      text: 'Core has no bar button group; the items are the system bar item data.',
+    },
+    {
+      kind: 'missing',
+      text: 'iOS: the shared capsule is drawn on the chrome glass; it does not adapt or overflow as UIKit’s bar does when space runs out.',
+    },
+    {
+      kind: 'missing',
+      text: 'Android: Material 3’s top app bar actions in a row, no overflow menu.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

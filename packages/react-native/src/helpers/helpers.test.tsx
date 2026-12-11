@@ -2,7 +2,7 @@
 
 /**
  * The accessibility and input helpers on the root API (src/helpers): each is imported from the root barrel, as an app
- * imports it, and exercised. `./internal` still exports the same functions for 0.1.x. These tests check what the view
+ * imports it, and exercised. `./internal` still exports the same functions until 0.8.0. These tests check what the view
  * tree and the helpers return, not what VoiceOver or TalkBack read.
  */
 import React from 'react';
@@ -151,7 +151,7 @@ describe('root helpers', () => {
     expect(fakeAccessibilityInfo.announcements).toEqual(['Saved']);
   });
 
-  it('./internal keeps exporting the same functions for 0.1.x', () => {
+  it('./internal keeps exporting the same functions until 0.8.0', () => {
     expect(internal.composeLabel).toBe(composeLabel);
     expect(internal.setAccessibilityFocus).toBe(setAccessibilityFocus);
     expect(internal.createVelocityTracker).toBe(createVelocityTracker);

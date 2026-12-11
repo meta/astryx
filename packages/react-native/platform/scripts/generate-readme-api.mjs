@@ -147,7 +147,7 @@ function tidy(text) {
     const sentences = words.split(/(?<=\.)\s/);
     const deprecated = words.indexOf('@deprecated');
     if (deprecated >= 0) {
-      // Keep the deprecation and its removal horizon ("Removed in 0.2.0."), not only the first sentence.
+      // Keep the deprecation and its removal horizon ("Removed in 0.8.0."), not only the first sentence.
       const tail = words.slice(deprecated).split(/(?<=\.)\s/);
       const horizon = tail.slice(1).find(sentence => /^Removed\b/.test(sentence));
       return `/** ${[tail[0], horizon].filter(Boolean).join(' ')} */`;

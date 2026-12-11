@@ -65,17 +65,50 @@ export const examples = defineExamples<TokenizerProps>({
   name: 'Tokenizer',
   status: 'partial',
   gaps: [
-    "Items are portable {id, label} records: core's generic item type T (and its auxiliaryData) is not offered; keep item details in the app, keyed by id (type override).",
-    'renderToken and renderItem are web-only (render functions): tokens are always Token and menu rows always Item, in the sheet field as in the inline field.',
-    'emptySearchText takes words only; a link or create row inside it stays on the web. In the sheet the words are the compact empty state’s title, as core.',
-    'No arrow-key navigation in the menu and no keyboard focus moving between tokens (handleRef focusFirstToken/focusLastToken/selectAll is web-only); Return picks the first row.',
-    "tokenOverflowBehavior (popover presentation): both 'unfocusedInline' and 'unfocusedLayer' keep the tokens on one line with a “+N more” count while the field is not focused and show them all in place when it is; core's floating layer of tokens is not drawn.",
-    "presentation 'adaptive' (core's default) resolves core's compact coarse-pointer rule from what React Native can see: a compact window (narrower than 768 dp or shorter than 500 dp) until a mouse or trackpad pointer is seen over the field.",
-    'HIG R18 (Sheets: pair Done with Cancel in the top toolbar): the sheet keeps Cancel leading and Save trailing in its top toolbar; core has no Cancel and pins Save beside Clear all in its footer, so the pinned footer here holds Clear all alone.',
-    'HIG R21 and R45: the Clear all and discard confirmations are action sheets over the sheet whose reading order starts at their title; core’s dialog focuses the safe action first.',
-    'Long result lists render every row at once (maxMenuItems already caps them): core’s 50-row windows and its “n of total” list positions (React Native has no set size or position for a row) are not drawn.',
-    'onFocus/onBlur are web-only (DOM events); htmlName, handleRef and width are web-only.',
-    'disabledMessage shows on a long press of the field box and is the trigger’s or input’s accessibility hint; core shows it on hover and keyboard focus.',
+    {
+      kind: 'missing',
+      text: "Items are portable {id, label} records: core's generic item type T (and its auxiliaryData) is not offered; keep item details in the app, keyed by id (type override).",
+    },
+    {
+      kind: 'missing',
+      text: 'renderToken and renderItem are web-only (render functions): tokens are always Token and menu rows always Item, in the sheet field as in the inline field.',
+    },
+    {
+      kind: 'missing',
+      text: 'emptySearchText takes words only; a link or create row inside it stays on the web. In the sheet the words are the compact empty state’s title, as core.',
+    },
+    {
+      kind: 'missing',
+      text: 'No arrow-key navigation in the menu and no keyboard focus moving between tokens (handleRef focusFirstToken/focusLastToken/selectAll is web-only); Return picks the first row.',
+    },
+    {
+      kind: 'missing',
+      text: "tokenOverflowBehavior (popover presentation): both 'unfocusedInline' and 'unfocusedLayer' keep the tokens on one line with a “+N more” count while the field is not focused and show them all in place when it is; core's floating layer of tokens is not drawn.",
+    },
+    {
+      kind: 'platform',
+      text: "presentation 'adaptive' (core's default) resolves core's compact coarse-pointer rule from what React Native can see: a compact window (narrower than 768 dp or shorter than 500 dp) until a mouse or trackpad pointer is seen over the field.",
+    },
+    {
+      kind: 'platform',
+      text: 'HIG R18 (Sheets: pair Done with Cancel in the top toolbar): the sheet keeps Cancel leading and Save trailing in its top toolbar; core has no Cancel and pins Save beside Clear all in its footer, so the pinned footer here holds Clear all alone.',
+    },
+    {
+      kind: 'platform',
+      text: 'HIG R21 and R45: the Clear all and discard confirmations are action sheets over the sheet whose reading order starts at their title; core’s dialog focuses the safe action first.',
+    },
+    {
+      kind: 'missing',
+      text: 'Long result lists render every row at once (maxMenuItems already caps them): core’s 50-row windows and its “n of total” list positions (React Native has no set size or position for a row) are not drawn.',
+    },
+    {
+      kind: 'missing',
+      text: 'onFocus/onBlur are web-only (DOM events); htmlName, handleRef and width are web-only.',
+    },
+    {
+      kind: 'missing',
+      text: 'disabledMessage shows on a long press of the field box and is the trigger’s or input’s accessibility hint; core shows it on hover and keyboard focus.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['size'],

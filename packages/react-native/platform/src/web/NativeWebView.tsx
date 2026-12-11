@@ -6,7 +6,7 @@
  * followed link opens outside), the `PlatformAppearanceProvider`'s colour scheme (`light` when told nothing), text at 1×,
  * a scrolling page. It maps the props onto the host's, turns the host's direct events into one-object callbacks
  * (`onLoad({url, title})`, `onProgress({progress})`, …), and exposes postMessage and reload through `ref` (`handleRef`
- * until 0.2.0). The library's `WebView` composes it (the `Native*` prefix keeps the two apart).
+ * until 0.8.0). The library's `WebView` composes it (the `Native*` prefix keeps the two apart).
  */
 import React from 'react';
 import type {HostComponent, HostInstance} from 'react-native';
@@ -331,7 +331,7 @@ export function createNativeWebView(
         }),
       [deliverProcessEnded],
     );
-    // The handle comes through `ref` (React 19: a prop) or, until 0.2.0, `handleRef`.
+    // The handle comes through `ref` (React 19: a prop) or, until 0.8.0, `handleRef`.
     React.useImperativeHandle<NativeWebViewHandle, NativeWebViewHandle>(
       ref ?? handleRef,
       () => ({
@@ -476,7 +476,7 @@ export function isNativeWebViewAvailable(): boolean {
   );
 }
 
-/** @deprecated Use `isNativeWebViewAvailable()` (the probe follows the view's name). Removed in 0.2.0. */
+/** @deprecated Use `isNativeWebViewAvailable()` (the probe follows the view's name). Removed in 0.8.0. */
 export const isWebViewAvailable = isNativeWebViewAvailable;
 
 /** The absent-view failure's documented detail: nothing was asked for (the hook's own message and reason win). */

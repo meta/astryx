@@ -19,8 +19,14 @@ export const examples = defineExamples<CheckboxIndicatorProps>({
   name: 'CheckboxIndicator',
   status: 'partial',
   gaps: [
-    "Replacement by name (core defineTheme({indicators: {checkbox: …}})) is not available: the library's ThemeDefinition has no indicators entry, so owners always draw this default.",
-    "Theme component overrides for the 'checkbox-indicator' targets are not applied; the look follows theme tokens only.",
+    {
+      kind: 'missing',
+      text: "Replacement by name (core defineTheme({indicators: {checkbox: …}})) is not available: the library's ThemeDefinition has no indicators entry, so owners always draw this default.",
+    },
+    {
+      kind: 'missing',
+      text: "Theme component overrides for the 'checkbox-indicator' targets are not applied; the look follows theme tokens only.",
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['state', 'size'],

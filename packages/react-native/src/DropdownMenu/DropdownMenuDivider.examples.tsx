@@ -14,9 +14,12 @@ import {MenuPreview} from './internal/MenuPreview';
 
 export const examples = defineExamples<DropdownMenuDividerProps>({
   name: 'DropdownMenuDivider',
-  status: 'partial',
+  status: 'platform-differences',
   gaps: [
-    'Not announced as a separator: React Native has no separator role, so the rule is hidden from screen readers (core: role separator, never an arrow-key stop).',
+    {
+      kind: 'platform',
+      text: 'Not announced as a separator: React Native has no separator role, so the rule is hidden from screen readers (core: role separator, never an arrow-key stop).',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

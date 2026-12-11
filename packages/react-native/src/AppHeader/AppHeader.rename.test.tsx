@@ -69,7 +69,7 @@ describe('AppHeader: the old Header names', () => {
     ] as const) {
       // The doc comment written right before the old name in the root's export list.
       const doc = new RegExp(
-        `^@deprecated Renamed \`${now}\`[^*]*Removed in 0\\.2\\.0\\.$`,
+        `^@deprecated Renamed \`${now}\`[^*]*Removed in 0\\.8\\.0\\.$`,
       );
       const marked = root.some(
         entry =>

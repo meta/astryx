@@ -86,7 +86,7 @@ describe('List separatorInset (library addition)', () => {
       'itemHeight',
       'itemType',
     ]);
-    expect(examples.gaps.some(gap => gap.includes('separatorInset'))).toBe(
+    expect(examples.gaps.some(gap => gap.text.includes('separatorInset'))).toBe(
       true,
     );
   });

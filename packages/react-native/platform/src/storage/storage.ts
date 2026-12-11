@@ -34,7 +34,7 @@ export {
 } from './handle';
 /**
  * `clearProjectData`'s result (`AstryxPreviewHost.clearProjectData`, and the deprecated `AstryxStorage.clearProjectData`
- * until 0.2.0): everything the Preview project at `bundleUrl` stored is removed. `ok`: the cleared namespace and
+ * until 0.8.0): everything the Preview project at `bundleUrl` stored is removed. `ok`: the cleared namespace and
  * whether the project's web view data went too; `invalid-url` (not a URL: empty, or no scheme — refused here) or
  * `not-allowed` (a common reason: called from a Preview project, or the URL is the app's own bundle — the native
  * side's answer). Neither native side answers `unavailable` (a binary without the method is `unsupported`).
@@ -116,15 +116,15 @@ export type StorageJSONResult<
 > = AstryxResult<{value: T | null}, R>;
 export type StorageInfoResult = AstryxResult<StorageInfo, StorageReason>;
 
-/** @deprecated Use `AstryxFailure<StorageReason>`. Removed in 0.2.0. */
+/** @deprecated Use `AstryxFailure<StorageReason>`. Removed in 0.8.0. */
 export type StorageFailure<R extends string = StorageReason> = AstryxFailure<R>;
-/** @deprecated Use `StorageGetResult`. Removed in 0.2.0. */
+/** @deprecated Use `StorageGetResult`. Removed in 0.8.0. */
 export type StorageValue<R extends string = StorageReason> =
   StorageGetResult<R>;
-/** @deprecated Use `StorageDoneResult`. Removed in 0.2.0. */
+/** @deprecated Use `StorageDoneResult`. Removed in 0.8.0. */
 export type StorageDone<R extends string = StorageReason> =
   StorageDoneResult<R>;
-/** @deprecated Use `StorageKeysResult`. Removed in 0.2.0. */
+/** @deprecated Use `StorageKeysResult`. Removed in 0.8.0. */
 export type StorageKeys<R extends string = StorageReason> =
   StorageKeysResult<R>;
 
@@ -293,11 +293,11 @@ export interface AstryxStorageApi extends AstryxCapability {
   remove(key: string): Promise<StorageDoneResult>;
   /** The keys stored, or only those starting with `prefix`. */
   keys(options?: StoragePrefixOptions): Promise<StorageKeysResult>;
-  /** @deprecated Pass one options object: `keys({prefix})`. Removed in 0.2.0. */
+  /** @deprecated Pass one options object: `keys({prefix})`. Removed in 0.8.0. */
   keys(prefix: string): Promise<StorageKeysResult>;
   /** Removes every key, or only those starting with `prefix`. */
   clear(options?: StoragePrefixOptions): Promise<StorageDoneResult>;
-  /** @deprecated Pass one options object: `clear({prefix})`. Removed in 0.2.0. */
+  /** @deprecated Pass one options object: `clear({prefix})`. Removed in 0.8.0. */
   clear(prefix: string): Promise<StorageDoneResult>;
   /** `get`, then `JSON.parse` (`invalid-json` when the stored string does not parse); `value: null` when there is none. */
   getJSON<T = unknown>(key: string): Promise<StorageJSONResult<T>>;
@@ -305,7 +305,7 @@ export interface AstryxStorageApi extends AstryxCapability {
   setJSON(key: string, value: unknown): Promise<StorageDoneResult>;
   /** This runtime's namespace, its key count, the bytes on disk its store takes and the free space (`io`, `no-namespace`). */
   info(): Promise<StorageInfoResult>;
-  /** @deprecated Use `AstryxPreviewHost.clearProjectData`. Removed in 0.2.0. */
+  /** @deprecated Use `AstryxPreviewHost.clearProjectData`. Removed in 0.8.0. */
   clearProjectData(bundleUrl: string): Promise<ClearProjectDataResult>;
 }
 
@@ -340,7 +340,7 @@ export const AstryxStorage: AstryxStorageApi = {
     const serialized = serialize<StorageReason>(value);
     return serialized.ok ? AstryxStorage.set(key, serialized.text) : serialized;
   },
-  /** @deprecated Use `AstryxPreviewHost.clearProjectData`. Removed in 0.2.0. */
+  /** @deprecated Use `AstryxPreviewHost.clearProjectData`. Removed in 0.8.0. */
   clearProjectData(bundleUrl: string): Promise<ClearProjectDataResult> {
     return clearProjectDataInStorage(bundleUrl);
   },
@@ -392,13 +392,13 @@ export interface AstryxSecureStorageApi extends AstryxCapability {
   keys(
     options?: StoragePrefixOptions,
   ): Promise<StorageKeysResult<SecureStorageReason>>;
-  /** @deprecated Pass one options object: `keys({prefix})`. Removed in 0.2.0. */
+  /** @deprecated Pass one options object: `keys({prefix})`. Removed in 0.8.0. */
   keys(prefix: string): Promise<StorageKeysResult<SecureStorageReason>>;
   /** Removes every key, or only those starting with `prefix`. */
   clear(
     options?: StoragePrefixOptions,
   ): Promise<StorageDoneResult<SecureStorageReason>>;
-  /** @deprecated Pass one options object: `clear({prefix})`. Removed in 0.2.0. */
+  /** @deprecated Pass one options object: `clear({prefix})`. Removed in 0.8.0. */
   clear(prefix: string): Promise<StorageDoneResult<SecureStorageReason>>;
   /** A JSON value stored as a secret's string (`invalid-json` when the stored text does not parse). */
   getJSON<T = unknown>(

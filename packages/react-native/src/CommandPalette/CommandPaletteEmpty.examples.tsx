@@ -13,9 +13,12 @@ import {COMMAND_PALETTE_EMPTY_CONTRACT} from './CommandPaletteEmpty.contract';
 
 export const examples = defineExamples<CommandPaletteEmptyProps>({
   name: 'CommandPaletteEmpty',
-  status: 'partial',
+  status: 'platform-differences',
   gaps: [
-    'iOS has no live regions: a standalone empty state announces a change of its words once (never the words it mounts with); inside a CommandPalette the palette announces each search’s outcome instead. What VoiceOver or TalkBack read is not measured.',
+    {
+      kind: 'platform',
+      text: 'iOS has no live regions: a standalone empty state announces a change of its words once (never the words it mounts with); inside a CommandPalette the palette announces each search’s outcome instead. What VoiceOver or TalkBack read is not measured.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

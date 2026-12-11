@@ -24,11 +24,24 @@ export const examples = defineExamples<ToastProps>({
   name: 'Toast',
   status: 'partial',
   gaps: [
-    'Swipe-to-dismiss is drawn by this library (responder handlers + Animated): its feel, the dp thresholds (core’s px numbers) and the native-driver motion are unverified on a device. The sideways swipe is this library’s addition; core swipes only toward the region’s edge. A screen reader dismisses with the dismiss button.',
-    'renderContent is web-only (a render function returning web UI), so a custom card layout is not offered.',
-    'Placements follow the LayerProvider’s toast config (position, maxVisible, inset in dp); the provider-level inset (numbers or CSS lengths) is not offered, so a bar floating over an edge is declared in toast.inset.',
-    'Auto-hide pauses while a finger is on the card, not on hover or focus (core does both) and not while a screen reader is reading the toast (core leaves timed content to WCAG 2.2.1; set isAutoHide={false} when a message must stay).',
+    {
+      kind: 'platform',
+      text: 'Swipe-to-dismiss is drawn by this library (responder handlers + Animated): its feel, the dp thresholds (core’s px numbers) and the native-driver motion are unverified on a device. The sideways swipe is this library’s addition; core swipes only toward the region’s edge. A screen reader dismisses with the dismiss button.',
+    },
+    {
+      kind: 'missing',
+      text: 'renderContent is web-only (a render function returning web UI), so a custom card layout is not offered.',
+    },
+    {
+      kind: 'missing',
+      text: 'Placements follow the LayerProvider’s toast config (position, maxVisible, inset in dp); the provider-level inset (numbers or CSS lengths) is not offered, so a bar floating over an edge is declared in toast.inset.',
+    },
+    {
+      kind: 'missing',
+      text: 'Auto-hide pauses while a finger is on the card, not on hover or focus (core does both) and not while a screen reader is reading the toast (core leaves timed content to WCAG 2.2.1; set isAutoHide={false} when a message must stay).',
+    },
   ],
+  nativeAdditions: ['swipe to dismiss'],
   platforms: ['ios', 'android'],
   grid: ['type'],
   examples: [

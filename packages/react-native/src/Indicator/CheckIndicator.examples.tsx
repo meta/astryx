@@ -41,7 +41,10 @@ export const examples = defineExamples<CheckIndicatorProps>({
   name: 'CheckIndicator',
   status: 'partial',
   gaps: [
-    "Replacement by name (core defineTheme({indicators: {check: RadioIndicator}})) is not available: the library's ThemeDefinition has no indicators entry, so owners always draw this check.",
+    {
+      kind: 'missing',
+      text: "Replacement by name (core defineTheme({indicators: {check: RadioIndicator}})) is not available: the library's ThemeDefinition has no indicators entry, so owners always draw this check.",
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['state', 'size'],

@@ -18,9 +18,18 @@ export const examples = defineExamples<AlertDialogClassicProps>({
   name: 'AlertDialog',
   status: 'partial',
   gaps: [
-    'Core tracks the two actions as one pointer group (the highlight follows the finger between them and the release runs the action under it); here each button tracks its own press.',
-    'Cancel takes initial focus by a screen-reader focus event sent after the modal opens (useAccessibilityFocus); whether it lands after the system Modal moves focus itself is not measured on a device. The inline form moves no focus.',
-    'The dialog is not named or described by its title and description (no aria-labelledby/-describedby in React Native); both are read as elements.',
+    {
+      kind: 'missing',
+      text: 'Core tracks the two actions as one pointer group (the highlight follows the finger between them and the release runs the action under it); here each button tracks its own press.',
+    },
+    {
+      kind: 'missing',
+      text: 'Cancel takes initial focus by a screen-reader focus event sent after the modal opens (useAccessibilityFocus); whether it lands after the system Modal moves focus itself is not measured on a device. The inline form moves no focus.',
+    },
+    {
+      kind: 'platform',
+      text: 'The dialog is not named or described by its title and description (no aria-labelledby/-describedby in React Native); both are read as elements.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

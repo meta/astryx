@@ -208,7 +208,7 @@ test('accept is parsed once into the document picker filters and the media the p
   expect(toPickOptions({source: 'photos', accept: '.pdf'})).toMatchObject({
     media: 'all',
   });
-  // Until 0.2.0 the parsed lists may be given directly; with `accept` beside them, `accept` wins (the new name does).
+  // Until 0.8.0 the parsed lists may be given directly; with `accept` beside them, `accept` wins (the new name does).
   expect(
     toPickOptions({
       source: 'files',

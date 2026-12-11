@@ -9,9 +9,12 @@ import {PROGRESS_BAR_CONTRACT} from './ProgressBar.contract';
 
 export const examples = defineExamples<ProgressBarProps>({
   name: 'ProgressBar',
-  status: 'partial',
+  status: 'platform-differences',
   gaps: [
-    "Mark labels are not revealed by a tooltip (core shows them on hover/focus); on touch they are read only as part of the bar's value words.",
+    {
+      kind: 'platform',
+      text: "Mark labels are not revealed by a tooltip (core shows them on hover/focus); on touch they are read only as part of the bar's value words.",
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['variant'],

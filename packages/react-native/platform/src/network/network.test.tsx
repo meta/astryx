@@ -15,7 +15,7 @@ import type {Spec} from '../specs/NativeAstryxNetwork';
 
 afterEach(() => setNetworkModuleForTesting(undefined));
 
-/** The public state for a wire-shaped change: the `is*` names and, until 0.2.0, the wire names beside them. */
+/** The public state for a wire-shaped change: the `is*` names and, until 0.8.0, the wire names beside them. */
 const publicState = (
   connected: boolean,
   type: NetworkState['type'],

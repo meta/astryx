@@ -295,6 +295,8 @@ export function OutlinedCards(): React.JSX.Element {
   A platform layer holds at every width: give it every value the platform needs, including any a width-bound layer sets
   that should stay on a wide tablet (Neutral's iOS and Android layers carry its phone display roles and type scale).
   The library's header and tab bar draw without platform layers (`CoreSizeScope`), at the phone values, at every width.
+  A rule may also carry `components` (the theme's `components` shape); React Native accepts it but does not apply it
+  yet, and in development the provider warns once per theme and rule while such a rule holds.
 - **Your own tokens win.** `AstryxProvider tokens` (or `withTokenOverrides`) applies after every adaptation layer: a
   token you set stays yours on a phone, a tablet and under a platform layer.
 - **Media surfaces.** Content on a dark or light surface (`MediaTheme`: video controls, toasts) uses the theme's

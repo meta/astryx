@@ -16,7 +16,7 @@ import type {AstryxSharedBaseProps, ContractData} from '../contract/base';
 import type {OneOfPress} from '../internal/pressProps';
 import type {IconName} from '../icons/registry';
 
-/** @deprecated FloatingTabBar is deprecated: TabBar takes `<TabBarItem>` children. Removed in 0.2.0. One tab of the bar. */
+/** @deprecated FloatingTabBar is deprecated: TabBar takes `<TabBarItem>` children. Removed in 0.8.0. One tab of the bar. */
 export interface FloatingTabBarItem {
   /** The tab's stable key: `selectedKey` names it and `onSelect` returns it. */
   key: string;
@@ -30,7 +30,7 @@ export interface FloatingTabBarItem {
   isDisabled?: boolean;
 }
 
-/** @deprecated FloatingTabBar is deprecated: TabBar's `accessory` (TabBarAccessory). Removed in 0.2.0. The circle beside the pill. */
+/** @deprecated FloatingTabBar is deprecated: TabBar's `accessory` (TabBarAccessory). Removed in 0.8.0. The circle beside the pill. */
 export type FloatingTabBarAccessory = {
   /** Its name for screen readers (and its large-content title). */
   label: string;
@@ -38,7 +38,7 @@ export type FloatingTabBarAccessory = {
   /** Its press: `onClick` or `onPress`, the same press (`onPress` runs when both are given). */
 } & OneOfPress;
 
-/** @deprecated FloatingTabBar is deprecated: use TabBar. Removed in 0.2.0. FloatingTabBar core contract: shared by iOS and Android. */
+/** @deprecated FloatingTabBar is deprecated: use TabBar. Removed in 0.8.0. FloatingTabBar core contract: shared by iOS and Android. */
 export interface FloatingTabBarCoreProps extends AstryxSharedBaseProps {
   /** The tabs, in order (two to five). */
   items: FloatingTabBarItem[];

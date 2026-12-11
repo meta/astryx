@@ -693,7 +693,7 @@ describe('audio engine', () => {
     setAudioModuleForTesting(module);
     expect(AstryxAudio.isAvailable()).toBe(true);
     expect(AstryxAudio.supports('background')).toBe(true);
-    expect(AstryxAudio.supportsBackground()).toBe(true); // deprecated alias (until 0.2.0)
+    expect(AstryxAudio.supportsBackground()).toBe(true); // deprecated alias (until 0.8.0)
     expect(AstryxAudio.version()).toBe(3);
     expect(hasMediaControls()).toBe(true);
     expect(isBackgroundAudioAvailable(module)).toBe(true);

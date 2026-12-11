@@ -67,7 +67,7 @@ export const additions: RNAdditions = {
     isBackSwipeAllowed: {
       type: {kind: 'boolean'},
       optional: true,
-      doc: "Deprecated: use backGesture (true = 'always'; removed in 0.2.0). With hasSwipeNavigation the day grid owns horizontal drags (the content-wide back swipe yields to the month swipe; the screen-edge one still goes back). True gives them to the back gestures; the arrows still move months. Default false.",
+      doc: "Deprecated: use backGesture (true = 'always'; removed in 0.8.0). With hasSwipeNavigation the day grid owns horizontal drags (the content-wide back swipe yields to the month swipe; the screen-edge one still goes back). True gives them to the back gestures; the arrows still move months. Default false.",
     },
   },
 };

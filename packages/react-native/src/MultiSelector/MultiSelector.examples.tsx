@@ -126,12 +126,30 @@ export const examples = defineExamples<MultiSelectorProps>({
   name: 'MultiSelector',
   status: 'partial',
   gaps: [
-    'options take option objects only: core’s plain strings, dividers, sections and the per-option `action` node have no portable form.',
-    'formatValue, changeAction, renderOption, renderTrigger and handleRef are web-only (they return values, promises or web UI, or reference web elements).',
-    'No arrow-key or grid keyboard model in the panel (core’s hardware-keyboard behaviour).',
-    'Read-only is not conveyed to screen readers (React Native has no read-only state); the trigger only stops opening.',
-    'disabledMessage shows on a long press and is the accessibility hint; core shows it on hover/keyboard focus.',
-    'Without a LayerProvider the popover panel is drawn in place under the control: no flip, no clamp, no outside-tap dismissal.',
+    {
+      kind: 'missing',
+      text: 'options take option objects only: core’s plain strings, dividers, sections and the per-option `action` node have no portable form.',
+    },
+    {
+      kind: 'missing',
+      text: 'formatValue, changeAction, renderOption, renderTrigger and handleRef are web-only (they return values, promises or web UI, or reference web elements).',
+    },
+    {
+      kind: 'missing',
+      text: 'No arrow-key or grid keyboard model in the panel (core’s hardware-keyboard behaviour).',
+    },
+    {
+      kind: 'platform',
+      text: 'Read-only is not conveyed to screen readers (React Native has no read-only state); the trigger only stops opening.',
+    },
+    {
+      kind: 'platform',
+      text: 'disabledMessage shows on a long press and is the accessibility hint; core shows it on hover/keyboard focus.',
+    },
+    {
+      kind: 'platform',
+      text: 'Without a LayerProvider the popover panel is drawn in place under the control: no flip, no clamp, no outside-tap dismissal.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['size', 'variant'],

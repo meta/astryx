@@ -25,10 +25,10 @@ FOUNDATION_EXPORT NSSet<UIOpenURLContext *> *AstryxOpenURLUnclaimedContexts(NSSe
 
 /**
  * Deprecated, read for one minor: the Info.plist key that used to turn on a load-time interceptor. It turns nothing on;
- * an app that still sets it to YES logs one fault at launch naming the two calls to make instead. Removed in 0.2.0.
+ * an app that still sets it to YES logs one fault at launch naming the two calls to make instead. Removed in 0.8.0.
  */
 FOUNDATION_EXPORT NSString *const AstryxAuthClaimsOpenURLKey
-    __attribute__((deprecated("the interceptor is gone: call AstryxOpenURLUnclaimedContexts from scene:openURLContexts: and AstryxOpenURLClaimURL from application:openURL:options:. Removed in 0.2.0.")));
+    __attribute__((deprecated("the interceptor is gone: call AstryxOpenURLUnclaimedContexts from scene:openURLContexts: and AstryxOpenURLClaimURL from application:openURL:options:. Removed in 0.8.0.")));
 
 /** Removed with the interceptor: an app's delegates call the claim themselves (see the file comment). */
 FOUNDATION_EXPORT void AstryxOpenURLClaimInstallOnAppDelegateClass(Class cls)

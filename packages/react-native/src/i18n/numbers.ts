@@ -11,7 +11,8 @@
  *   without a provider). Formatters are created once per locale and options. Counts are never formatted with platform
  *   string resources and `%d` (Android's Formatter groups only with the `,` flag, so `%d` draws "1000").
  *   Plural categories come from `Intl.PluralRules`: the engine's, or on an engine without it (Hermes in React Native
- *   0.88, iOS and Android) the `@formatjs/intl-pluralrules` polyfill `./pluralRules.ts` installs.
+ *   0.88, iOS and Android) the library's own class `./pluralRules.ts` installs, with the CLDR data of the package's
+ *   generated plural-data modules (`src/shell/plural-data/*`, written by `scripts/generate-plural-data.mjs`).
  */
 import {installPluralRulesPolyfill} from './pluralRules';
 

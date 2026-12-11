@@ -17,7 +17,10 @@ export const examples = defineExamples<CommandPaletteFooterProps>({
   name: 'CommandPaletteFooter',
   status: 'partial',
   gaps: [
-    'The default key hints (arrows, Enter, Escape) are drawn only when React Native reports a hardware keyboard; React Native 0.88 core reports none, so a footer without children draws nothing on a device.',
+    {
+      kind: 'missing',
+      text: 'The default key hints (arrows, Enter, Escape) are drawn only when React Native reports a hardware keyboard; React Native 0.88 core reports none, so a footer without children draws nothing on a device.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

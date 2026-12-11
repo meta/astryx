@@ -9,10 +9,22 @@ export const examples = defineExamples<PageDotsProps>({
   catalog: 'library-addition',
   status: 'partial',
   gaps: [
-    'Ported from core Pagination’s dots variant without its previous/next buttons; `variant` and an optional `onChange` are added here.',
-    'A tap moves one page toward the tapped half (UIPageControl’s convention); a tap on a dot does not jump to it, and dragging along the dots (iOS scrubbing) is not built.',
-    'No overflow for many pages: every page draws a dot (core advises dots only up to about ten pages).',
-    'Not the system page control: React Native does not expose UIPageControl, and Android has none.',
+    {
+      kind: 'missing',
+      text: 'Ported from core Pagination’s dots variant without its previous/next buttons; `variant` and an optional `onChange` are added here.',
+    },
+    {
+      kind: 'missing',
+      text: 'A tap moves one page toward the tapped half (UIPageControl’s convention); a tap on a dot does not jump to it, and dragging along the dots (iOS scrubbing) is not built.',
+    },
+    {
+      kind: 'missing',
+      text: 'No overflow for many pages: every page draws a dot (core advises dots only up to about ten pages).',
+    },
+    {
+      kind: 'missing',
+      text: 'Not the system page control: React Native does not expose UIPageControl, and Android has none.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['size', 'variant'],

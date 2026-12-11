@@ -55,7 +55,7 @@ export {
   isWebViewAvailable,
   NativeWebView,
 } from './NativeWebView';
-/** @deprecated Use `NativeWebView` (the view's name since the `Native*` rename). Removed in 0.2.0. */
+/** @deprecated Use `NativeWebView` (the view's name since the `Native*` rename). Removed in 0.8.0. */
 export {NativeWebView as WebView} from './NativeWebView';
 export type {WebCapabilityModule} from '../index';
 export type {

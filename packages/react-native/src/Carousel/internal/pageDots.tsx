@@ -254,7 +254,7 @@ export function PageDotsView({
 
 /**
  * Carousel's page dots part: the indicator with the inspector's PageDots entry, the same tree the deprecated PageDots
- * component draws, so Carousel does not depend on that component, which leaves the SDK in 0.2.0.
+ * component draws, so Carousel does not depend on that component, which leaves the SDK in 0.8.0.
  */
 export function PageDotsPart(
   props: PageDotsCoreProps & RNBaseProps,

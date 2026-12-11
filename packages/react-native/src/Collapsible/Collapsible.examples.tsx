@@ -15,7 +15,10 @@ export const examples = defineExamples<CollapsibleProps>({
   name: 'Collapsible',
   status: 'partial',
   gaps: [
-    'animatedLayout is web-only (no portable type): the content after a Collapsible moves with the next layout pass (LayoutAnimation), not on a shared motion role up to a container',
+    {
+      kind: 'missing',
+      text: 'animatedLayout is web-only (no portable type): the content after a Collapsible moves with the next layout pass (LayoutAnimation), not on a shared motion role up to a container',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['chevronPosition'],

@@ -1055,10 +1055,6 @@ importers:
         version: link:../core
 
   packages/react-native:
-    dependencies:
-      '@formatjs/intl-pluralrules':
-        specifier: 6.3.1
-        version: 6.3.1
     devDependencies:
       '@astryxdesign/core':
         specifier: workspace:*
@@ -1069,6 +1065,9 @@ importers:
       '@babel/runtime':
         specifier: ^7.25.0
         version: 7.29.7
+      '@formatjs/intl-pluralrules':
+        specifier: 6.3.1
+        version: 6.3.1
       '@react-native/babel-preset':
         specifier: 0.88.0
         version: 0.88.0(@babel/core@7.29.7)

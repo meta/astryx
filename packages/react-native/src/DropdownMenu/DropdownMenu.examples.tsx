@@ -187,19 +187,56 @@ export const examples = defineExamples<DropdownMenuProps>({
   name: 'DropdownMenu',
   status: 'partial',
   gaps: [
-    'renderTrigger is web-only (a render function returning web UI): the trigger is always the built-in button; MoreMenu is the icon-only form.',
-    'menuWidth is web-only (a number or CSS-length union): the anchored menu is at least as wide as its trigger and grows with its rows up to the safe area.',
-    'Press-drag-release is not built in the drawn menu: a tap opens it and a second tap picks a row (core also lets a held finger or mouse drag into the menu and act on release; the iOS system menu does this itself).',
-    'iOS system menu (an app that provides SystemMenuProvider with the platform package’s nativeSystemMenu): only a menu whose rows are data goes native. endContent, a React header or footer, a submenu inside a submenu, a DropdownMenuSubMenu with onOpenChange (UIKit reports no submenu opening) or a row that is not a menu part (a wrapper or custom component) keep the drawn menu, since React content cannot go inside UIMenu. A plain-text header becomes the menu title.',
-    'In the iOS system menu, submenu presentation (flyout or drill-in), placement, alignment, menuMaxHeight and the row order (UIKit puts the rows nearest the finger first) are UIKit’s; a radio group’s label is not drawn; the trigger’s press feedback is a content dim, not the Button press look. Android has no system menu yet: it draws the Material 3 look. Native behaviour is simulator evidence only.',
-    'Drawn look: on iOS UIMenu’s as of iOS 26 (17/15/13 pt type, 42 pt rows, leading checkmarks and icons; geometry measured from the system menu on an iOS 27.1 simulator), on Android Material 3’s, on the web core’s. React Native core has no blur view, so the iOS panel is the opaque popover fill, not the system glass; the growth from the trigger is a scale and fade, not UIKit’s morph out of the button.',
-    'No hardware-keyboard navigation (arrow keys, typeahead, Home/End) inside the menu.',
-    'With a header or footer the anchored menu is not a modal dialog that keeps focus inside: a screen reader can move past its edges (not measured).',
-    'Light dismiss needs a LayerProvider (there a tap outside closes the menu and goes nowhere else); without one the menu is drawn in place (no flip or clamp, clipped by an ancestor that hides overflow) and closes through its trigger, a row, Android back or the escape gesture.',
-    'In the bottom sheet, Android back and the escape gesture close the whole menu instead of leaving a drilled-in view first (the Back row does that).',
-    'The contract requires items (the core doc marks it required): compound mode passes items={[]} with children.',
-    'Initial focus on the first row and focus return to the trigger send the screen-reader focus event; where VoiceOver or TalkBack land is not measured.',
+    {
+      kind: 'missing',
+      text: 'renderTrigger is web-only (a render function returning web UI): the trigger is always the built-in button; MoreMenu is the icon-only form.',
+    },
+    {
+      kind: 'missing',
+      text: 'menuWidth is web-only (a number or CSS-length union): the anchored menu is at least as wide as its trigger and grows with its rows up to the safe area.',
+    },
+    {
+      kind: 'missing',
+      text: 'Press-drag-release is not built in the drawn menu: a tap opens it and a second tap picks a row (core also lets a held finger or mouse drag into the menu and act on release; the iOS system menu does this itself).',
+    },
+    {
+      kind: 'platform',
+      text: 'iOS system menu (an app that provides SystemMenuProvider with the platform package’s nativeSystemMenu): only a menu whose rows are data goes native. endContent, a React header or footer, a submenu inside a submenu, a DropdownMenuSubMenu with onOpenChange (UIKit reports no submenu opening) or a row that is not a menu part (a wrapper or custom component) keep the drawn menu, since React content cannot go inside UIMenu. A plain-text header becomes the menu title.',
+    },
+    {
+      kind: 'platform',
+      text: 'In the iOS system menu, submenu presentation (flyout or drill-in), placement, alignment, menuMaxHeight and the row order (UIKit puts the rows nearest the finger first) are UIKit’s; a radio group’s label is not drawn; the trigger’s press feedback is a content dim, not the Button press look. Android has no system menu yet: it draws the Material 3 look. Native behaviour is simulator evidence only.',
+    },
+    {
+      kind: 'platform',
+      text: 'Drawn look: on iOS UIMenu’s as of iOS 26 (17/15/13 pt type, 42 pt rows, leading checkmarks and icons; geometry measured from the system menu on an iOS 27.1 simulator), on Android Material 3’s, on the web core’s. React Native core has no blur view, so the iOS panel is the opaque popover fill, not the system glass; the growth from the trigger is a scale and fade, not UIKit’s morph out of the button.',
+    },
+    {
+      kind: 'missing',
+      text: 'No hardware-keyboard navigation (arrow keys, typeahead, Home/End) inside the menu.',
+    },
+    {
+      kind: 'missing',
+      text: 'With a header or footer the anchored menu is not a modal dialog that keeps focus inside: a screen reader can move past its edges (not measured).',
+    },
+    {
+      kind: 'platform',
+      text: 'Light dismiss needs a LayerProvider (there a tap outside closes the menu and goes nowhere else); without one the menu is drawn in place (no flip or clamp, clipped by an ancestor that hides overflow) and closes through its trigger, a row, Android back or the escape gesture.',
+    },
+    {
+      kind: 'missing',
+      text: 'In the bottom sheet, Android back and the escape gesture close the whole menu instead of leaving a drilled-in view first (the Back row does that).',
+    },
+    {
+      kind: 'platform',
+      text: 'The contract requires items (the core doc marks it required): compound mode passes items={[]} with children.',
+    },
+    {
+      kind: 'platform',
+      text: 'Initial focus on the first row and focus return to the trigger send the screen-reader focus event; where VoiceOver or TalkBack land is not measured.',
+    },
   ],
+  nativeAdditions: ['iOS system menu'],
   platforms: ['ios', 'android'],
   covers: [
     'DropdownMenuItem',

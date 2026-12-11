@@ -18,7 +18,7 @@ import type {AstryxSharedBaseProps, ContractData} from '../contract/base';
 
 /**
  * ChipGroup core contract: shared by iOS and Android.
- * @deprecated Use TokenGroupCoreProps. Removed in 0.2.0.
+ * @deprecated Use TokenGroupCoreProps. Removed in 0.8.0.
  */
 export interface ChipGroupCoreProps extends AstryxSharedBaseProps {
   /** Chip children; give each a `value` when the group selects (core ToggleButtonGroup). */
@@ -27,7 +27,7 @@ export interface ChipGroupCoreProps extends AstryxSharedBaseProps {
   label: string;
   /** When the back gesture may begin on a drag that starts on a scrolling row (`layout="scroll"`). 'atLeadingEdge' (the default): only once it shows its first chip; until then the drag scrolls. 'always': a drag toward the back direction goes back from any position; the other way still scrolls. 'never': the row keeps every horizontal drag. Under every value the leading screen-edge strip still goes back on iOS. */
   backGesture?: 'always' | 'atLeadingEdge' | 'never';
-  /** Deprecated: use backGesture (true = 'always'; removed in 0.2.0). A scrolling row owns a horizontal drag it can still scroll; at its leading edge the drag already goes back. True gave every horizontal drag on it to the back gestures. Default false. */
+  /** Deprecated: use backGesture (true = 'always'; removed in 0.8.0). A scrolling row owns a horizontal drag it can still scroll; at its leading edge the drag already goes back. True gave every horizontal drag on it to the back gestures. Default false. */
   isBackSwipeAllowed?: boolean;
   /** Selection mode: one chip at a time, or many (core ToggleButtonGroup). */
   type?: 'single' | 'multiple';
@@ -43,7 +43,7 @@ export interface ChipGroupCoreProps extends AstryxSharedBaseProps {
   layout?: 'wrap' | 'scroll';
 }
 
-/** @deprecated Replaced by TokenGroup. Removed in 0.2.0. */
+/** @deprecated Replaced by TokenGroup. Removed in 0.8.0. */
 export const CHIP_GROUP_CONTRACT: ContractData = {
   name: 'ChipGroup',
   baseTarget: 'root',

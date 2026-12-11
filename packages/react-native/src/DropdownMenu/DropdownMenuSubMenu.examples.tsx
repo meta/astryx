@@ -23,10 +23,22 @@ export const examples = defineExamples<DropdownMenuSubMenuProps>({
   name: 'DropdownMenuSubMenu',
   status: 'partial',
   gaps: [
-    'menuWidth is web-only (a number or CSS-length union): a flyout is at least 160 dp wide and grows with its rows.',
-    'presentation="adaptive" always drills in: a React Native menu is opened by touch, and a mouse or trackpad pointer is not told apart.',
-    'presentation="flyout" flies out only from an anchored menu inside a LayerProvider; inside a bottom sheet (as core) or without a LayerProvider it drills in. A flyout is not re-placed when an ancestor scrolls.',
-    'menuDataTestId is web-only: the sub-menu’s own role="menu" view takes `<id>-menu` from the base id instead.',
+    {
+      kind: 'missing',
+      text: 'menuWidth is web-only (a number or CSS-length union): a flyout is at least 160 dp wide and grows with its rows.',
+    },
+    {
+      kind: 'missing',
+      text: 'presentation="adaptive" always drills in: a React Native menu is opened by touch, and a mouse or trackpad pointer is not told apart.',
+    },
+    {
+      kind: 'missing',
+      text: 'presentation="flyout" flies out only from an anchored menu inside a LayerProvider; inside a bottom sheet (as core) or without a LayerProvider it drills in. A flyout is not re-placed when an ancestor scrolls.',
+    },
+    {
+      kind: 'platform',
+      text: 'menuDataTestId is web-only: the sub-menu’s own role="menu" view takes `<id>-menu` from the base id instead.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

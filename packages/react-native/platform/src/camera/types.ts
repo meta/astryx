@@ -54,7 +54,7 @@ export type RecordVideoResult = AstryxResult<
   {video: CameraVideo},
   CameraRecordReason
 >;
-/** @deprecated Use `CameraReason`. Removed in 0.2.0. */
+/** @deprecated Use `CameraReason`. Removed in 0.8.0. */
 export type CameraErrorCode = CameraReason | 'error';
 
 export interface CameraCapabilities {
@@ -68,7 +68,7 @@ export interface CameraCapabilities {
   readonly isSimulated: boolean;
 }
 
-/** @deprecated `onError` receives an `AstryxFailure<CameraReason>` (`reason`, `message?`). Removed in 0.2.0. */
+/** @deprecated `onError` receives an `AstryxFailure<CameraReason>` (`reason`, `message?`). Removed in 0.8.0. */
 export type CameraError = AstryxFailure<CameraReason>;
 
 /**
@@ -84,7 +84,7 @@ export type CameraPhoto = {
   readonly takenAt: number;
   /**
    * @deprecated A simulated photo's seed is `simulated.seed`; a native photo has none (this field carried its URI).
-   * Removed in 0.2.0.
+   * Removed in 0.8.0.
    */
   readonly seed: string;
 } & (
@@ -141,7 +141,7 @@ export interface CameraViewHandle {
   takePhoto(options?: TakePhotoOptions): Promise<TakePhotoResult>;
   /** Focus and expose at a point in the view's own coordinates. No-op on the simulated camera. */
   focus(point: {readonly x: number; readonly y: number}): void;
-  /** @deprecated Pass one point object: `focus({x, y})`. Removed in 0.2.0. */
+  /** @deprecated Pass one point object: `focus({x, y})`. Removed in 0.8.0. */
   focus(x: number, y: number): void;
   /**
    * Records a video (`mode="video"`); resolves when it ends — `stopRecording()` or a limit — with `{ok: true, video}`,
@@ -197,7 +197,7 @@ export interface CameraViewProps {
   flash?: CameraFlash;
   /** The torch (continuous light) is on. Default false. */
   isTorchOn?: boolean;
-  /** @deprecated Use `isTorchOn`. Removed in 0.2.0. */
+  /** @deprecated Use `isTorchOn`. Removed in 0.8.0. */
   torch?: boolean;
   /** Runs the camera; false pauses it (the screen is hidden or a modal covers it). Default true. */
   isActive?: boolean;
@@ -271,10 +271,10 @@ export type DecodeImageResult = AstryxResult<
   BarcodeReason
 >;
 
-/** @deprecated Use `BarcodeReason`. Removed in 0.2.0. */
+/** @deprecated Use `BarcodeReason`. Removed in 0.8.0. */
 export type ImageDecodeUnavailableReason =
   BarcodeReason | 'no-module' | 'error';
-/** @deprecated Use `DecodeImageResult`; the shape is now `AstryxResult`. Removed in 0.2.0. */
+/** @deprecated Use `DecodeImageResult`; the shape is now `AstryxResult`. Removed in 0.8.0. */
 export type ImageDecodeResult = DecodeImageResult;
 
 export interface AstryxBarcodeApi extends AstryxCapability {

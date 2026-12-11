@@ -77,8 +77,14 @@ export const examples = defineExamples<FieldProps>({
   name: 'Field',
   status: 'partial',
   gaps: [
-    'Tapping the label does not focus or activate the control: React Native has no label-for relation (`inputID` is web-only); the caller wires accessibilityLabelledBy={labelID} on its own control.',
-    "An attached status sits directly under the control instead of sliding behind its lower half: the control is the caller's, so Field cannot tell whether it is opaque, bordered and fixed-height (the library inputs do slide it under).",
+    {
+      kind: 'missing',
+      text: 'Tapping the label does not focus or activate the control: React Native has no label-for relation (`inputID` is web-only); the caller wires accessibilityLabelledBy={labelID} on its own control.',
+    },
+    {
+      kind: 'platform',
+      text: "An attached status sits directly under the control instead of sliding behind its lower half: the control is the caller's, so Field cannot tell whether it is opaque, bordered and fixed-height (the library inputs do slide it under).",
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

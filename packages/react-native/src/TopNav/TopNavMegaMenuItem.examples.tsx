@@ -18,9 +18,18 @@ export const examples = defineExamples<TopNavMegaMenuItemProps>({
   name: 'TopNavMegaMenuItem',
   status: 'partial',
   gaps: [
-    'icon takes a shared icon name, not free-form content (core accepts any React node).',
-    'No hover highlight: touch screens send no hover, and only the press feedback is drawn.',
-    'as (a custom link element) is web-only: routing goes through LinkProvider’s opener.',
+    {
+      kind: 'missing',
+      text: 'icon takes a shared icon name, not free-form content (core accepts any React node).',
+    },
+    {
+      kind: 'platform',
+      text: 'No hover highlight: touch screens send no hover, and only the press feedback is drawn.',
+    },
+    {
+      kind: 'platform',
+      text: 'as (a custom link element) is web-only: routing goes through LinkProvider’s opener.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

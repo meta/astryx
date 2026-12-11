@@ -267,8 +267,8 @@ describe('useDragOwner', () => {
     expect(resolveBackGesture('ProbeB', undefined, false)).toBeUndefined();
     expect(resolveBackGesture('ProbeC', undefined, undefined)).toBeUndefined();
     expect(warn.mock.calls.map(call => String(call[0]))).toEqual([
-      "ProbeA: isBackSwipeAllowed is deprecated and removed in 0.2.0; use backGesture ('always' for true).",
-      "ProbeB: isBackSwipeAllowed is deprecated and removed in 0.2.0; use backGesture ('always' for true).",
+      "ProbeA: isBackSwipeAllowed is deprecated and removed in 0.8.0; use backGesture ('always' for true).",
+      "ProbeB: isBackSwipeAllowed is deprecated and removed in 0.8.0; use backGesture ('always' for true).",
     ]);
     warn.mockRestore();
   });

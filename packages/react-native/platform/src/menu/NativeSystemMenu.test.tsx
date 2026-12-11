@@ -152,7 +152,7 @@ describe('toNativeMenu', () => {
     });
   });
 
-  it('the deprecated `destructive`/`disabled` keys (until 0.2.0) map like `isDestructive`/`isDisabled`', () => {
+  it('the deprecated `destructive`/`disabled` keys (until 0.8.0) map like `isDestructive`/`isDisabled`', () => {
     const json = toNativeMenu({
       title: 'Old',
       children: [

@@ -16,7 +16,10 @@ export const examples = defineExamples<DialogHeaderProps>({
   name: 'DialogHeader',
   status: 'partial',
   gaps: [
-    'The title does not name the dialog (no aria-labelledby in React Native) and is not given focus by the library; the system Modal focuses its first element.',
+    {
+      kind: 'missing',
+      text: 'The title does not name the dialog (no aria-labelledby in React Native) and is not given focus by the library; the system Modal focuses its first element.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

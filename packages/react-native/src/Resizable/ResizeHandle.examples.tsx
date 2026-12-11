@@ -13,9 +13,18 @@ export const examples = defineExamples<ResizeHandleProps>({
   name: 'ResizeHandle',
   status: 'partial',
   gaps: [
-    'resizable is a hand-reduced ResizableProps record (dp sizes, bounds, collapse, snaps and the drag callbacks); the library’s useResizable takes dp numbers only: percent sizes, shrinkOrder cascades and autoSaveId persistence are not offered',
-    'core’s overlay position mode is not offered (not in the documented props); the handle always sits in the flex row or column',
-    'there is no double-press to collapse; a collapsible region collapses by dragging below its threshold or with the screen-reader activate action',
+    {
+      kind: 'missing',
+      text: 'resizable is a hand-reduced ResizableProps record (dp sizes, bounds, collapse, snaps and the drag callbacks); the library’s useResizable takes dp numbers only: percent sizes, shrinkOrder cascades and autoSaveId persistence are not offered',
+    },
+    {
+      kind: 'missing',
+      text: 'core’s overlay position mode is not offered (not in the documented props); the handle always sits in the flex row or column',
+    },
+    {
+      kind: 'missing',
+      text: 'there is no double-press to collapse; a collapsible region collapses by dragging below its threshold or with the screen-reader activate action',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['direction', 'pillPlacement'],

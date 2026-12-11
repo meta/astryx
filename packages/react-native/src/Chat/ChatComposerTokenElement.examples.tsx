@@ -69,8 +69,14 @@ export const examples = defineExamples<ChatComposerTokenElementProps>({
   name: 'ChatComposerTokenElement',
   status: 'partial',
   gaps: [
-    'Custom-render tokens ({value, render}) are not offered: a renderer returning web elements has no portable form, so only the badge config is accepted.',
-    'There is no contentEditable editor to serialize into: the chip is display-only and carries no data-astryx-token marker; the token value stays in the caller’s message string.',
+    {
+      kind: 'missing',
+      text: 'Custom-render tokens ({value, render}) are not offered: a renderer returning web elements has no portable form, so only the badge config is accepted.',
+    },
+    {
+      kind: 'platform',
+      text: 'There is no contentEditable editor to serialize into: the chip is display-only and carries no data-astryx-token marker; the token value stays in the caller’s message string.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

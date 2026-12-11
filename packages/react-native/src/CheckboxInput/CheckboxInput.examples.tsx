@@ -72,12 +72,24 @@ function Terms(props: Partial<CheckboxInputProps>): React.JSX.Element {
 
 export const examples = defineExamples<CheckboxInputProps>({
   name: 'CheckboxInput',
-  status: 'partial',
+  status: 'platform-differences',
   gaps: [
-    'disabledMessage shows on a long press of the row and is the accessibility hint; core shows it on hover and keyboard focus.',
-    'isReadOnly blocks presses and keeps full colour, but React Native has no read-only accessibility state, so screen readers are not told the box is read-only.',
-    "The row's press feedback is the platform's own (iOS overlay, Android ripple) over the whole row; core's indicator-only press image (`--_indicator-press-image`) is not drawn.",
-    'Disabled is drawn with token colours (the library’s CheckboxIndicator), not core’s 50 % opacity.',
+    {
+      kind: 'platform',
+      text: 'disabledMessage shows on a long press of the row and is the accessibility hint; core shows it on hover and keyboard focus.',
+    },
+    {
+      kind: 'platform',
+      text: 'isReadOnly blocks presses and keeps full colour, but React Native has no read-only accessibility state, so screen readers are not told the box is read-only.',
+    },
+    {
+      kind: 'platform',
+      text: "The row's press feedback is the platform's own (iOS overlay, Android ripple) over the whole row; core's indicator-only press image (`--_indicator-press-image`) is not drawn.",
+    },
+    {
+      kind: 'platform',
+      text: 'Disabled is drawn with token colours (the library’s CheckboxIndicator), not core’s 50 % opacity.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['size'],

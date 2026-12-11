@@ -92,14 +92,36 @@ export const examples = defineExamples<PopoverProps>({
   name: 'Popover',
   status: 'partial',
   gaps: [
-    'The trigger is read from raw touches on its wrapper; a screen reader’s activation sends none, so while a screen reader runs the trigger box replaces the child as the element (a button named by the child’s label prop, else Popover’s label). A child whose words are not a label prop is then named only by Popover’s label. Without a screen reader the child control does not expose the expanded state (Popover does not clone it).',
-    'With hasAutoFocus, focus moves to the surface’s name (else its close button) once the surface is drawn, and returns to the trigger on close: the trigger box while assistive technology runs, else the child’s press control when it reports its view (Button, IconButton; another child gets no focus return). Without a label the surface has no name element. On Android the focus event is sent once the placed surface has laid out (its onLayout at its position, else the next frame) and once more on the following frame (JavaScript cannot see where TalkBack’s focus went, so the retry is unconditional); under assistive technology a modal popover moves focus in even with hasAutoFocus={false}, standing in for the modal flag Android lacks. Whether VoiceOver/TalkBack land there is not measured.',
-    'Assistive technology on Android means a screen reader or any enabled accessibility service (React Native’s Android screen-reader flag is touch exploration only, so TalkBack without explore-by-touch or Switch Access would otherwise read as none); an unrelated service such as autofill also draws the close button and moves focus.',
-    'The close button is always an element of the open surface but is drawn only while assistive technology runs; otherwise it is a 1 × 1 clipped element (core shows it on keyboard focus; React Native reports no assistive-technology focus on a view to show it then). On Android it is then a button element at least 48 dp square in the surface’s flow.',
-    'isModal sets accessibilityViewIsModal on the surface (iOS: the page behind is hidden while it is open; the close button, the escape gesture and Android back dismiss it). Android has no modal flag for a view, so TalkBack can still reach the page behind the surface after focus moves in.',
-    'Light dismiss needs a LayerProvider (it listens for touches under it); without one the in-place surface closes only through its trigger, Android back or the escape gesture.',
-    'In a sheet, the sheet is named by label only (core falls back to the trigger’s text), and hasEscapeDismiss={false} does not stop Android back from closing it.',
+    {
+      kind: 'missing',
+      text: 'The trigger is read from raw touches on its wrapper; a screen reader’s activation sends none, so while a screen reader runs the trigger box replaces the child as the element (a button named by the child’s label prop, else Popover’s label). A child whose words are not a label prop is then named only by Popover’s label. Without a screen reader the child control does not expose the expanded state (Popover does not clone it).',
+    },
+    {
+      kind: 'missing',
+      text: 'With hasAutoFocus, focus moves to the surface’s name (else its close button) once the surface is drawn, and returns to the trigger on close: the trigger box while assistive technology runs, else the child’s press control when it reports its view (Button, IconButton; another child gets no focus return). Without a label the surface has no name element. On Android the focus event is sent once the placed surface has laid out (its onLayout at its position, else the next frame) and once more on the following frame (JavaScript cannot see where TalkBack’s focus went, so the retry is unconditional); under assistive technology a modal popover moves focus in even with hasAutoFocus={false}, standing in for the modal flag Android lacks. Whether VoiceOver/TalkBack land there is not measured.',
+    },
+    {
+      kind: 'platform',
+      text: 'Assistive technology on Android means a screen reader or any enabled accessibility service (React Native’s Android screen-reader flag is touch exploration only, so TalkBack without explore-by-touch or Switch Access would otherwise read as none); an unrelated service such as autofill also draws the close button and moves focus.',
+    },
+    {
+      kind: 'platform',
+      text: 'The close button is always an element of the open surface but is drawn only while assistive technology runs; otherwise it is a 1 × 1 clipped element (core shows it on keyboard focus; React Native reports no assistive-technology focus on a view to show it then). On Android it is then a button element at least 48 dp square in the surface’s flow.',
+    },
+    {
+      kind: 'platform',
+      text: 'isModal sets accessibilityViewIsModal on the surface (iOS: the page behind is hidden while it is open; the close button, the escape gesture and Android back dismiss it). Android has no modal flag for a view, so TalkBack can still reach the page behind the surface after focus moves in.',
+    },
+    {
+      kind: 'platform',
+      text: 'Light dismiss needs a LayerProvider (it listens for touches under it); without one the in-place surface closes only through its trigger, Android back or the escape gesture.',
+    },
+    {
+      kind: 'missing',
+      text: 'In a sheet, the sheet is named by label only (core falls back to the trigger’s text), and hasEscapeDismiss={false} does not stop Android back from closing it.',
+    },
   ],
+  nativeAdditions: ['sheet presentation'],
   platforms: ['ios', 'android'],
   examples: [
     {

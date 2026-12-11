@@ -14,7 +14,10 @@ export const examples = defineExamples<SideNavSectionProps>({
   name: 'SideNavSection',
   status: 'partial',
   gaps: [
-    'A hidden header (isHeaderHidden, or the collapsed rail) is read as plain words, not as a heading.',
+    {
+      kind: 'missing',
+      text: 'A hidden header (isHeaderHidden, or the collapsed rail) is read as plain words, not as a heading.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

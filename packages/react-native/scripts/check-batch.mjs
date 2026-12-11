@@ -193,7 +193,7 @@ export function checkBatch(id, options = {}) {
     const coverage = JSON.parse(fs.readFileSync(path.join(src, 'coverage.json'), 'utf8'));
     for (const name of owned) {
       const status = coverage.components[name]?.status;
-      if (status !== 'library-implemented' && status !== 'library-partial' && status !== 'library-mobile-only') failures.push(`${name}: coverage.json reads ${status ?? 'nothing'} (run \`npm run generate\`)`);
+      if (status !== 'library-implemented' && status !== 'library-platform-differences' && status !== 'library-partial' && status !== 'library-mobile-only') failures.push(`${name}: coverage.json reads ${status ?? 'nothing'} (run \`npm run generate\`)`);
     }
   }
 

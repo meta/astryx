@@ -5,6 +5,20 @@ import type {ComponentExamples} from './types';
 const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const PLATFORMS = new Set(['ios', 'android']);
 
+/**
+ * The status an examples file's gaps give it: no gaps → 'implemented'; every gap a platform difference →
+ * 'platform-differences'; any web behaviour missing → 'partial'. 'mobile-only' is declared (a library addition).
+ */
+export function derivedStatus(
+  e: Pick<ComponentExamples<unknown>, 'status' | 'gaps'>,
+): ComponentExamples<unknown>['status'] {
+  if (e.status === 'mobile-only') return 'mobile-only';
+  if (e.gaps.length === 0) return 'implemented';
+  return e.gaps.every(gap => gap.kind === 'platform')
+    ? 'platform-differences'
+    : 'partial';
+}
+
 /** Every rule a single examples file can break, as messages; empty when valid. */
 export function validateExamples(e: ComponentExamples<unknown>): string[] {
   const problems: string[] = [];
@@ -14,22 +28,36 @@ export function validateExamples(e: ComponentExamples<unknown>): string[] {
     problems.push(`${where}: catalog must be 'library-addition' when set`);
   if (
     e.status !== 'implemented' &&
+    e.status !== 'platform-differences' &&
     e.status !== 'partial' &&
     e.status !== 'mobile-only'
   )
     problems.push(
-      `${where}: status must be 'implemented', 'partial' or 'mobile-only'`,
+      `${where}: status must be 'implemented', 'platform-differences', 'partial' or 'mobile-only'`,
     );
   if (e.status === 'mobile-only' && e.catalog !== 'library-addition')
     problems.push(
       `${where}: status 'mobile-only' is for a library addition (a name with no web counterpart)`,
     );
-  if (e.status === 'partial' && e.gaps.length === 0)
-    problems.push(`${where}: status 'partial' needs at least one gap`);
-  if (e.status === 'implemented' && e.gaps.length > 0)
-    problems.push(`${where}: status 'implemented' must have no gaps`);
-  if (e.gaps.some(gap => !gap.trim()))
+  if (e.gaps.some(gap => gap.kind !== 'platform' && gap.kind !== 'missing'))
+    problems.push(`${where}: every gap needs kind 'platform' or 'missing'`);
+  const derived = derivedStatus(e);
+  if (e.status !== derived)
+    problems.push(
+      `${where}: status '${e.status}' does not match its gaps, which give '${derived}'`,
+    );
+  if (e.status === 'mobile-only' && e.gaps.length === 0)
+    problems.push(`${where}: status 'mobile-only' needs at least one gap`);
+  if (e.gaps.some(gap => !gap.text.trim()))
     problems.push(`${where}: gaps must be non-empty sentences`);
+  const additions = e.nativeAdditions ?? [];
+  if (
+    additions.some(addition => !addition.trim()) ||
+    new Set(additions).size !== additions.length
+  )
+    problems.push(
+      `${where}: nativeAdditions must be distinct, non-empty names`,
+    );
   if (e.platforms.length === 0)
     problems.push(`${where}: platforms must name at least one platform`);
   for (const platform of e.platforms)

@@ -35,14 +35,36 @@ export const examples = defineExamples<DateTimeInputProps>({
   name: 'DateTimeInput',
   status: 'partial',
   gaps: [
-    'The default draws the Astryx segments (library default `adaptive-bottom-sheet`; core’s is `adaptive-native`); the OS picker shows only where a theme (`native.presentation`, iOS Default) or the provider’s `nativePresentation` opts in, or `presentation` asks. It comes from the platform package: on iOS one UIDatePicker in date-and-time mode (the system draws its two pills), on Android Material’s date then time dialogs from the field. Without it, with hasSeconds, or a timeIncrement the picker cannot step by (Android: anything but 1), the typed segments draw: the date opens the Astryx bottom-sheet calendar (a popover on a fine pointer) and the time is typed (core’s touch sheet has time wheels).',
-    'timeOptionInterval (the fine-pointer preset-time list), dateConstraints and changeAction are web-only.',
-    'onChange fires only when both the date and the time are set; a lone part waits inside the field (and clearing either part reports `’’`). Core reports undefined on clear.',
-    'weekStartsOn takes the numbers 0–6 only. The closed date shows core’s `date` format (DateTimeInput has no format prop).',
-    'A status border and icon are drawn on both segments; the message sits below the row instead of sliding under it.',
-    'disabledMessage shows on a long press of a segment and is the accessibility hint; core shows it on hover/keyboard focus. Tapping the label does not focus a segment.',
-    'The time segment’s default name is the field’s label followed by “time”, and the calendar button’s is “Choose date,” followed by the label, in English until the strings catalog has the words.',
+    {
+      kind: 'missing',
+      text: 'The default draws the Astryx segments (library default `adaptive-bottom-sheet`; core’s is `adaptive-native`); the OS picker shows only where a theme (`native.presentation`, iOS Default) or the provider’s `nativePresentation` opts in, or `presentation` asks. It comes from the platform package: on iOS one UIDatePicker in date-and-time mode (the system draws its two pills), on Android Material’s date then time dialogs from the field. Without it, with hasSeconds, or a timeIncrement the picker cannot step by (Android: anything but 1), the typed segments draw: the date opens the Astryx bottom-sheet calendar (a popover on a fine pointer) and the time is typed (core’s touch sheet has time wheels).',
+    },
+    {
+      kind: 'missing',
+      text: 'timeOptionInterval (the fine-pointer preset-time list), dateConstraints and changeAction are web-only.',
+    },
+    {
+      kind: 'platform',
+      text: 'onChange fires only when both the date and the time are set; a lone part waits inside the field (and clearing either part reports `’’`). Core reports undefined on clear.',
+    },
+    {
+      kind: 'missing',
+      text: 'weekStartsOn takes the numbers 0–6 only. The closed date shows core’s `date` format (DateTimeInput has no format prop).',
+    },
+    {
+      kind: 'missing',
+      text: 'A status border and icon are drawn on both segments; the message sits below the row instead of sliding under it.',
+    },
+    {
+      kind: 'missing',
+      text: 'disabledMessage shows on a long press of a segment and is the accessibility hint; core shows it on hover/keyboard focus. Tapping the label does not focus a segment.',
+    },
+    {
+      kind: 'missing',
+      text: 'The time segment’s default name is the field’s label followed by “time”, and the calendar button’s is “Choose date,” followed by the label, in English until the strings catalog has the words.',
+    },
   ],
+  nativeAdditions: ['native OS picker'],
   platforms: ['ios', 'android'],
   grid: ['size'],
   examples: [

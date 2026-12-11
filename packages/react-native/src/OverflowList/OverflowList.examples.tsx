@@ -51,10 +51,22 @@ export const examples = defineExamples<OverflowListProps>({
   name: 'OverflowList',
   status: 'partial',
   gaps: [
-    'overflowRenderer is web-only (a render function returning web UI): the indicator is always a MoreMenu named "<n> more".',
-    'The indicator’s rows are built from each collapsed child’s label, icon, onClick, href and isDisabled props; a child without a string label is listed as "1 more".',
-    'Widths are read from an invisible copy of the items, so each item is rendered twice; until the first layout every item up to maxVisibleItems is shown.',
-    'maxRows assumes rows of equal height (as core does); items are not re-measured when only their height changes.',
+    {
+      kind: 'missing',
+      text: 'overflowRenderer is web-only (a render function returning web UI): the indicator is always a MoreMenu named "<n> more".',
+    },
+    {
+      kind: 'missing',
+      text: 'The indicator’s rows are built from each collapsed child’s label, icon, onClick, href and isDisabled props; a child without a string label is listed as "1 more".',
+    },
+    {
+      kind: 'platform',
+      text: 'Widths are read from an invisible copy of the items, so each item is rendered twice; until the first layout every item up to maxVisibleItems is shown.',
+    },
+    {
+      kind: 'missing',
+      text: 'maxRows assumes rows of equal height (as core does); items are not re-measured when only their height changes.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['collapseFrom'],

@@ -67,11 +67,26 @@ export const examples = defineExamples<SelectableCardProps>({
   name: 'SelectableCard',
   status: 'partial',
   gaps: [
-    'press feedback follows core’s touch press model for cards (useRowPressFeedback: 150 ms onset, a flash for a quick tap, a fade over motion.medium; Android ripple); in light mode `color.overlayPressed` reads lighter than UIKit’s list highlight, and the feel is unverified on a device',
-    'a screen reader reads the card as one checkbox named by label; press controls nested inside are not separate screen-reader elements',
-    'disabled content is not dimmed (no opacity): only children that inherit the owner colour draw in the disabled ink',
-    'a selection ring colour for a theme-added variant (core --selectable-card-ring-color) is not offered: variants are a closed set',
-    'padding defaults to spacing step 4 under every theme (no theme card-padding token); width, height and maxWidth are web-only',
+    {
+      kind: 'platform',
+      text: 'press feedback follows core’s touch press model for cards (useRowPressFeedback: 150 ms onset, a flash for a quick tap, a fade over motion.medium; Android ripple); in light mode `color.overlayPressed` reads lighter than UIKit’s list highlight, and the feel is unverified on a device',
+    },
+    {
+      kind: 'missing',
+      text: 'a screen reader reads the card as one checkbox named by label; press controls nested inside are not separate screen-reader elements',
+    },
+    {
+      kind: 'missing',
+      text: 'disabled content is not dimmed (no opacity): only children that inherit the owner colour draw in the disabled ink',
+    },
+    {
+      kind: 'missing',
+      text: 'a selection ring colour for a theme-added variant (core --selectable-card-ring-color) is not offered: variants are a closed set',
+    },
+    {
+      kind: 'missing',
+      text: 'padding defaults to spacing step 4 under every theme (no theme card-padding token); width, height and maxWidth are web-only',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['variant', 'elevation'],

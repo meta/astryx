@@ -47,7 +47,7 @@ import type {PagerCoreProps} from './Pager.contract';
 import {usePagerStyles} from './Pager.styles';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 
-/** @deprecated Pager is not part of the SDK. Removed in 0.2.0. */
+/** @deprecated Pager is not part of the SDK. Removed in 0.8.0. */
 export type PagerProps = PagerCoreProps & RNBaseProps;
 
 /** Within this of a page edge counts as on it (sub-pixel rounding). */
@@ -55,7 +55,7 @@ const EDGE_EPSILON = 0.5;
 
 /**
  * @deprecated Not part of the SDK: Carousel is the web Carousel, a row of items. An app that swipes full-width pages
- * keeps a copy of this component. Removed in 0.2.0.
+ * keeps a copy of this component. Removed in 0.8.0.
  */
 export function Pager({
   children,

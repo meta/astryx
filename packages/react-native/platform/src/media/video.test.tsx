@@ -245,7 +245,7 @@ describe('video view', () => {
       }),
     );
     act(() => host.props.onVideoSize({nativeEvent: {width: 640, height: 360}}));
-    // The D8 names, with the wire names beside them until 0.2.0.
+    // The D8 names, with the wire names beside them until 0.8.0.
     expect(onPictureInPictureChange).toHaveBeenCalledWith({
       isSupported: true,
       isActive: true,
@@ -303,7 +303,7 @@ describe('video view', () => {
     resetPlatformForTesting();
   });
 
-  it('the media entry keeps the pre-rename name: `VideoView` is `NativeVideoView` (named and on the capability object) until 0.2.0', () => {
+  it('the media entry keeps the pre-rename name: `VideoView` is `NativeVideoView` (named and on the capability object) until 0.8.0', () => {
     // An app that read `require('…/media').VideoView` (the name before the Native* rename) mounted nothing at all.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const entry = require('./index') as typeof import('./index');

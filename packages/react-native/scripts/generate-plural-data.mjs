@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Writes src/shell/plural-data/<name>.ts: one module per CLDR locale-data file of `@formatjs/intl-pluralrules` (the
-// version this package depends on), each importing that one file. The shell's generated pre-entry (`.astryx/entry.js`,
-// platform/shell/entry.js) imports `@astryxdesign/react-native/shell/plural-data/<name>` — this package's own subpath —
-// so the data resolves from this package's folder, where every package manager puts this package's dependencies. An
-// app never declares `@formatjs/intl-pluralrules`, and pnpm's node_modules gives an app only what it declares: a
-// pre-entry importing the data by its own name failed to bundle there (rc.16, under pnpm 11).
+// Writes src/shell/plural-data/<name>.ts: one module per CLDR locale of `@formatjs/intl-pluralrules` (the version this
+// package pins as a development dependency), each holding that locale's plural rules and registering them with the
+// library's Intl.PluralRules (src/i18n/internal/pluralRulesLite.ts). The data is copied in, so the package needs no
+// third-party package at run time: the data package is the generator's input only. Each locale-data file is evaluated
+// with a stand-in `Intl.PluralRules.__addLocaleData` that keeps what it registers: the categories and plural ranges
+// are written as data, and the rules function as its own source with typed parameters and without the locals it never
+// reads (each is a pure read of the operand). The shell's generated pre-entry (`.astryx/entry.js`,
+// platform/shell/entry.js) imports `@astryxdesign/react-native/shell/plural-data/<name>`, this package's own subpath,
+// and src/i18n/pluralRules.ts loads `en` when it installs the class.
 //
 //   node scripts/generate-plural-data.mjs [--check]
 //
@@ -15,6 +18,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {createRequire} from 'node:module';
+import vm from 'node:vm';
 import {fileURLToPath} from 'node:url';
 import {formatSources} from './prettier.mjs';
 import {sameGenerated} from './same-code.mjs';
@@ -48,29 +52,97 @@ export function dataNames(dir) {
   return fs.readdirSync(path.join(dir, 'locale-data')).filter(file => file.endsWith('.js')).map(file => file.slice(0, -3)).filter(name => NAME.test(name)).sort();
 }
 
+/** What one locale-data file registers: `{data: {categories, fn, pluralRanges}, locale}`. */
+export function readLocaleData(file) {
+  const registered = [];
+  const PluralRules = {__addLocaleData: record => registered.push(record)};
+  vm.runInNewContext(fs.readFileSync(file, 'utf8'), {Intl: {PluralRules}, globalThis: {}}, {filename: file});
+  if (registered.length !== 1) throw new Error(`${file}: registered ${registered.length} locales, not 1`);
+  const [record] = registered;
+  if (typeof record.data?.fn !== 'function' || !record.data.categories || typeof record.locale !== 'string') throw new Error(`${file}: not a plural-rules record`);
+  return record;
+}
+
+const RULES_SIGNATURE = /^function\s*\(num, isOrdinal, exponent = 0\)\s*\{/;
+const LOCAL = /^\s*const (\w+) = [^;]*;\n/gm;
+
+/**
+ * The rules function's source as TypeScript: typed parameters, a typed first part of the split operand, braced `if`
+ * statements, and without
+ * each `const` local the body never reads (the data's preamble declares every operand CLDR defines; each is a pure read of
+ * `num`, so dropping an unread one changes nothing).
+ */
+export function rulesSource(fn) {
+  let source = fn.toString();
+  if (!RULES_SIGNATURE.test(source)) throw new Error(`unexpected plural rules signature: ${source.slice(0, 80)}`);
+  source = source.replace(RULES_SIGNATURE, 'function (num: number | string, isOrdinal?: boolean, exponent = 0): string {');
+  // `split` always gives a first part; the fallback only tells the type checker so.
+  source = source.replace(/^(\s*)const integerPart = parts\[0\];$/m, "$1const integerPart = parts[0] ?? '';");
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const [line, name] of [...source.matchAll(LOCAL)]) {
+      if (new RegExp(`\\b${name}\\b`).test(source.replace(line, ''))) continue;
+      source = source.replace(line, '');
+      changed = true;
+    }
+  }
+  // Each `if (…) return …;` gets braces (the line form trips `curly`); a condition over several lines is refused.
+  source = source.replace(/^(\s*)if \((.*)\)\n\s*return ([^;\n]*);$/gm, '$1if ($2) {\n$1  return $3;\n$1}');
+  if (/\)\s*\n\s*return\b/.test(source)) throw new Error(`plural rules with a condition this generator does not brace: ${source.slice(0, 200)}`);
+  // A kind with no rules (`if (isOrdinal) {}`) says so in its block: every value of it is `other`.
+  source = source.replace(/\{\s*\}/g, "{\n// No rules of this kind: every value is 'other'.\n}");
+  // The compact exponent is part of every locale's signature; a locale whose rules never read it names it unused.
+  if (!/\bexponent\b/.test(source.slice(source.indexOf('{')))) source = source.replace('exponent = 0): string {', '_exponent = 0): string {');
+  return source;
+}
+
 /** One module's text. */
-export function moduleSource(name, version) {
+export function moduleSource(name, version, record) {
+  const {categories, fn, pluralRanges} = record.data;
+  const rules = rulesSource(fn);
   return [
     '// Copyright (c) Meta Platforms, Inc. and affiliates.',
     '',
-    `// Generated by scripts/generate-plural-data.mjs from ${DATA_PACKAGE} ${version}; do not edit. The CLDR plural rules for`,
-    `// \`${name}\`, imported by the shell's pre-entry (.astryx/entry.js) through this package, so they resolve from its own dependency.`,
-    '// eslint-disable-next-line no-restricted-imports -- the one import this module exists for (scripts/check-source-rules.mjs allows exactly it)',
-    `import '${DATA_PACKAGE}/locale-data/${name}.js';`,
+    `// Generated by scripts/generate-plural-data.mjs from ${DATA_PACKAGE} ${version}; do not edit. The CLDR plural rules`,
+    `// for \`${name}\` (CLDR data, Unicode License; compiled by ${DATA_PACKAGE}, MIT License). The shell's pre-entry`,
+    "// (.astryx/entry.js) imports this module through this package's own subpath; it registers the rules with the library's",
+    "// Intl.PluralRules once that is installed, and otherwise leaves them in the buffer the install drains.",
+    '',
+    'const locale = {',
+    '  data: {',
+    `    categories: ${JSON.stringify(categories)},`,
+    `    fn: ${rules},`,
+    `    pluralRanges: ${JSON.stringify(pluralRanges ?? {cardinal: {}, ordinal: {}})},`,
+    '  },',
+    `  locale: ${JSON.stringify(record.locale)},`,
+    '};',
+    '',
+    'const plurals = (',
+    '  globalThis as {Intl?: {PluralRules?: {__addLocaleData?: (record: typeof locale) => void}}}',
+    ').Intl?.PluralRules;',
+    "if (typeof plurals?.__addLocaleData === 'function') {",
+    '  plurals.__addLocaleData(locale);',
+    '} else {',
+    '  const scope = globalThis as {__FORMATJS_PLURALRULES_DATA__?: unknown[]};',
+    '  scope.__FORMATJS_PLURALRULES_DATA__ = scope.__FORMATJS_PLURALRULES_DATA__ || [];',
+    '  scope.__FORMATJS_PLURALRULES_DATA__.push(locale);',
+    '}',
+    '',
+    'export {};',
     '',
   ].join('\n');
 }
 
 /** `Map<file name, text>` for every locale the data package has. */
 export function expectedModules({dir, version}) {
-  return new Map(dataNames(dir).map(name => [`${name}.ts`, moduleSource(name, version)]));
+  return new Map(dataNames(dir).map(name => [`${name}.ts`, moduleSource(name, version, readLocaleData(path.join(dir, 'locale-data', `${name}.js`)))]));
 }
 
 function main(argv) {
   const check = argv.includes('--check');
-  const wanted = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8')).dependencies?.[DATA_PACKAGE];
+  const wanted = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8')).devDependencies?.[DATA_PACKAGE];
   const data = dataPackage();
-  if (data.version !== wanted) throw new Error(`${DATA_PACKAGE} resolves at ${data.version} (${data.dir}) but package.json pins ${wanted}: reinstall the toolchain`);
+  if (data.version !== wanted) throw new Error(`${DATA_PACKAGE} resolves at ${data.version} (${data.dir}) but package.json pins ${wanted} (devDependencies): reinstall the toolchain`);
   // The modules as the repository's Prettier formats them (one batch), compared and written byte for byte.
   const out = path.join(PACKAGE_ROOT, OUT_DIR);
   const modules = [...expectedModules(data)];

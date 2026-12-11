@@ -73,9 +73,18 @@ export const examples = defineExamples<TopNavProps>({
   name: 'TopNav',
   status: 'partial',
   gaps: [
-    'Not a navigation landmark: React Native has no landmark roles, so label is a leading screen-reader-only text.',
-    'Start items scroll sideways when they do not fit, with a fade at each edge that has items out of view; core keeps one row and leaves overflow to the app (a More menu). The fade is a React Native backgroundImage gradient and was not checked on a device; the items out of view stay elements, and that VoiceOver/TalkBack scroll them into view as they move to them is not measured.',
-    'centerContent centres by equal start/end sides, not a CSS grid: a side wider than half the rest pushes the centre off centre.',
+    {
+      kind: 'platform',
+      text: 'Not a navigation landmark: React Native has no landmark roles, so label is a leading screen-reader-only text.',
+    },
+    {
+      kind: 'platform',
+      text: 'Start items scroll sideways when they do not fit, with a fade at each edge that has items out of view; core keeps one row and leaves overflow to the app (a More menu). The fade is a React Native backgroundImage gradient and was not checked on a device; the items out of view stay elements, and that VoiceOver/TalkBack scroll them into view as they move to them is not measured.',
+    },
+    {
+      kind: 'missing',
+      text: 'centerContent centres by equal start/end sides, not a CSS grid: a side wider than half the rest pushes the centre off centre.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

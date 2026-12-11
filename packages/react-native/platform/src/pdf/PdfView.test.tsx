@@ -196,7 +196,7 @@ test('the ref sends goToPage and resetZoom as native commands', () => {
   act(() => ref.current!.resetZoom({isAnimated: false}));
   expect(goToPage).toHaveBeenCalledWith(expect.anything(), 4, true);
   expect(resetZoom).toHaveBeenCalledWith(expect.anything(), false);
-  // The positional forms (deprecated until 0.2.0) reach the same commands.
+  // The positional forms (deprecated until 0.8.0) reach the same commands.
   act(() => ref.current!.goToPage(2, false));
   act(() => ref.current!.resetZoom(true));
   expect(goToPage).toHaveBeenLastCalledWith(expect.anything(), 2, false);

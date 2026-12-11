@@ -4,7 +4,7 @@
  * The library's number helper (src/i18n/numbers.ts): grouped digits per locale, memoized formatters and plural
  * categories, under Node's full Intl and under Hermes's (no PluralRules: the polyfill, src/i18n/pluralRules.ts).
  */
-import '@formatjs/intl-pluralrules/locale-data/ru.js';
+import '../shell/plural-data/ru';
 import {describeWithHermesIntl} from '../../test/hermesIntl';
 import {englishRelative, formatRelativeTime} from './intlSupport';
 import {formatNumber, numberFormatter, pluralCategory} from './numbers';

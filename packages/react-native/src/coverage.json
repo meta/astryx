@@ -4,7 +4,8 @@
   "names": 201,
   "counts": {
     "library-implemented": 55,
-    "library-partial": 146,
+    "library-platform-differences": 26,
+    "library-partial": 120,
     "library-mobile-only": 0,
     "app-composition-approximation": 0,
     "not-implemented": 0
@@ -39,10 +40,16 @@
         "Cancel takes initial focus by a screen-reader focus event sent after the modal opens (useAccessibilityFocus); whether it lands after the system Modal moves focus itself is not measured on a device. The inline form moves no focus.",
         "The dialog is not named or described by its title and description (no aria-labelledby/-describedby in React Native); both are read as elements."
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B09"
@@ -78,10 +85,18 @@
         "No skip link and no banner/navigation/main landmarks: React Native has no landmark roles; screen-reader users move by headings and elements.",
         "height='auto' keeps the banner and top nav sticky together and lets the side nav scroll with the page (core keeps each nav sticky on its own)."
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "missing",
+        "platform",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B05"
@@ -110,10 +125,14 @@
       "gaps": [
         "fit='cover'/'contain' give each child the whole box but cannot crop or letterbox it: React Native has no object-fit and a parent cannot size or restyle its child without cloning, so the child must fill the slot itself (an Image with flex 1 and its own resizeMode)."
       ],
+      "gapKinds": [
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B05"
@@ -157,10 +176,12 @@
         "many-in-a-row"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B08"
@@ -187,10 +208,14 @@
       "gaps": [
         "Interactive avatars in a group are separate focus stops: the web's single Tab stop with arrow keys (roving tabindex) and its keyboard hint have no React Native counterpart here."
       ],
+      "gapKinds": [
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B08"
@@ -216,10 +241,12 @@
         "shapes"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B08"
@@ -246,10 +273,12 @@
         "standalone-no-label"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B08"
@@ -280,10 +309,12 @@
         "many"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B03"
@@ -317,10 +348,14 @@
       "gaps": [
         "collapsible takes true or false only: core's config object ({defaultIsOpen}, or controlled {isOpen, onOpenChange}) is a mixed boolean/object union with no portable form, so the content always starts collapsed and its open state is the banner's own."
       ],
+      "gapKinds": [
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B08"
@@ -358,16 +393,25 @@
         "The input’s name comes only from ariaLabelledBy, which React Native applies on Android; iOS reads the placeholder.",
         "Without a LayerProvider the panel is drawn in place under the input and closes only on a pick or Android back."
       ],
+      "gapKinds": [
+        "platform",
+        "missing",
+        "missing",
+        "missing",
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B13"
     },
     "Blockquote": {
-      "status": "library-partial",
+      "status": "library-platform-differences",
       "folder": "Blockquote",
       "file": "src/Blockquote/Blockquote.tsx",
       "examples": [
@@ -387,10 +431,14 @@
       "gaps": [
         "Not announced as a quotation and the attribution is not a distinct citation for screen readers: React Native has no blockquote or cite role, so both read as plain text in order."
       ],
+      "gapKinds": [
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B08"
@@ -469,9 +517,26 @@
         "BottomSheetSwitcher and sheetId are removed, following core’s deprecation (core CHANGELOG 0.7.5; api-report @deprecated): give each step its own BottomSheet.",
         "Focus into a scrim sheet is left to the system Modal (TalkBack moved it in the emulator inspection; VoiceOver not measured); a no-scrim sheet moves it to its name (iOS) or Close. On iOS the name is a heading element laid over the handle strip (a frame the panel’s width; the handle is not otherwise an element), so VoiceOver’s cursor sits on the grab bar when it reads the title. Focus returns to the library press control (Button, IconButton, ToggleButton, Item) activated last before the sheet opened, after the exit motion: the sheet holds no ref to its opener, so an opener that is not a library press control gets no focus return. Whether VoiceOver/TalkBack land there is not measured."
       ],
+      "gapKinds": [
+        "platform",
+        "missing",
+        "missing",
+        "platform",
+        "missing",
+        "missing",
+        "platform",
+        "platform",
+        "platform",
+        "platform",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
+      ],
+      "nativeAdditions": [
+        "native iOS sheet",
+        "detents"
       ],
       "aliasOf": null,
       "coveredBy": null,
@@ -501,10 +566,14 @@
       "gaps": [
         "menu and menuSize are not offered in this exploration: a step cannot open a sibling menu."
       ],
+      "gapKinds": [
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": "Breadcrumbs",
       "batch": "B17"
@@ -516,16 +585,18 @@
       "examples": [],
       "stories": [],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": "DropdownMenuCheckboxItem",
       "coveredBy": null,
       "batch": "B17"
     },
     "BreadcrumbMenuDivider": {
-      "status": "library-partial",
+      "status": "library-platform-differences",
       "folder": "Breadcrumbs",
       "file": "src/Breadcrumbs/aliases.ts",
       "examples": [],
@@ -533,10 +604,14 @@
       "gaps": [
         "Not announced as a separator: React Native has no separator role, so the rule is hidden from screen readers (core: role separator, never an arrow-key stop)."
       ],
+      "gapKinds": [
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": "DropdownMenuDivider",
       "coveredBy": null,
       "batch": "B17"
@@ -548,10 +623,12 @@
       "examples": [],
       "stories": [],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": "DropdownMenuGroup",
       "coveredBy": null,
       "batch": "B17"
@@ -563,16 +640,18 @@
       "examples": [],
       "stories": [],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": "DropdownMenuItem",
       "coveredBy": null,
       "batch": "B17"
     },
     "BreadcrumbMenuRadioGroup": {
-      "status": "library-partial",
+      "status": "library-platform-differences",
       "folder": "Breadcrumbs",
       "file": "src/Breadcrumbs/aliases.ts",
       "examples": [],
@@ -580,10 +659,14 @@
       "gaps": [
         "value cannot be undefined (the portable contract keeps string): pass \"\" (or a value no row has) for nothing selected yet."
       ],
+      "gapKinds": [
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": "DropdownMenuRadioGroup",
       "coveredBy": null,
       "batch": "B17"
@@ -595,10 +678,12 @@
       "examples": [],
       "stories": [],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": "DropdownMenuRadioItem",
       "coveredBy": null,
       "batch": "B17"
@@ -615,10 +700,17 @@
         "presentation=\"flyout\" flies out only from an anchored menu inside a LayerProvider; inside a bottom sheet (as core) or without a LayerProvider it drills in. A flyout is not re-placed when an ancestor scrolls.",
         "menuDataTestId is web-only: the sub-menu’s own role=\"menu\" view takes `<id>-menu` from the base id instead."
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": "DropdownMenuSubMenu",
       "coveredBy": null,
       "batch": "B17"
@@ -650,10 +742,17 @@
         "A trail wider than its row folds middle steps into a “<n> more” menu (measured from onLayout); core keeps one line and has no fold. A folded step’s row shows its words, icon and link only.",
         "Everything shows until the first layout; the fold was not checked on a device or under right-to-left."
       ],
+      "gapKinds": [
+        "missing",
+        "platform",
+        "platform",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B17"
@@ -706,9 +805,14 @@
         "many-in-a-row"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
+      ],
+      "nativeAdditions": [
+        "native presentation",
+        "glass surface"
       ],
       "aliasOf": null,
       "coveredBy": null,
@@ -739,10 +843,15 @@
         "The group is not a single focus stop with arrow-key movement between members (core roving focus); each member is its own element and focus stop.",
         "On iOS the group root is a container named by the label (role group), but React Native 0.88 sets no UIAccessibility container type, so VoiceOver is not expected to announce a container’s name on entry; the label stays reachable as the hidden text element read before the first member. Not heard on a device."
       ],
+      "gapKinds": [
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B06"
@@ -785,9 +894,21 @@
         "“today”, the month words, weekday names and day periods come from Intl for the locale; where the engine lacks a form, the strings catalog’s words are used (English unless an app overrides them).",
         "No arrow-key grid navigation: day buttons are separate screen-reader elements (swipe through them); the month header title is a heading."
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "missing",
+        "missing",
+        "missing",
+        "platform",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
+      ],
+      "nativeAdditions": [
+        "swipe navigation"
       ],
       "aliasOf": null,
       "coveredBy": null,
@@ -818,10 +939,15 @@
         "padding defaults to spacing step 4 under every theme: the RN token set has no theme card-padding token (core: the theme’s card padding)",
         "width, height, maxWidth and minHeight are web-only (CSS lengths); a card takes the size of its track or parent"
       ],
+      "gapKinds": [
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B11"
@@ -858,10 +984,17 @@
         "the imperative handle (scrollNext, scrollPrev, scrollTo, canScrollNext, canScrollPrev) is web-only (the library forwards refs only on text fields)",
         "page actions (increment/decrement) sit on the scroll view, which is not an accessibility element itself, so they may not be offered; with hasPageDots the dots are the adjustable element (\"Page 2 of 5\"), and the Previous/Next buttons also show while a screen reader runs"
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B11"
@@ -890,10 +1023,12 @@
         "many-children"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B05"
@@ -932,10 +1067,16 @@
         "The default input is ChatComposerInput and carries its gaps (no trigger menus, inline tokens, history recall or file intake).",
         "The ref is a focus, blur and isFocused on the composer’s input (core’s ref is the body element). No hasAutoFocus of its own and no keyboard-avoiding region: a sheet still moves its own content above the keyboard."
       ],
+      "gapKinds": [
+        "platform",
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B19"
@@ -961,10 +1102,12 @@
         "long-summary"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B19"
@@ -998,10 +1141,19 @@
         "No imperative ChatComposerInputHandle (insertToken, expandToken, insertText, getValue; handleRef web-only): the forwarded ref is InputHandle (focus, blur, isFocused), the only ref the library forwards.",
         "onKeyDown is web-only: Return submits (Send key) or, with enterKeyHint=\"enter\", inserts a line break; a hardware keyboard’s Shift+Enter newline is not distinguished."
       ],
+      "gapKinds": [
+        "platform",
+        "missing",
+        "missing",
+        "missing",
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B19"
@@ -1027,10 +1179,15 @@
         "Custom-render tokens ({value, render}) are not offered: a renderer returning web elements has no portable form, so only the badge config is accepted.",
         "There is no contentEditable editor to serialize into: the chip is display-only and carries no data-astryx-token marker; the token value stays in the caller’s message string."
       ],
+      "gapKinds": [
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B19"
@@ -1053,10 +1210,15 @@
         "No speech runtime is bound: React Native core has no speech recognition and the library adds no dependency, so the dictation state (useChatDictation / useSpeechRecognition) is web-only and the button always renders core’s unsupported form (hidden by default, or disabled).",
         "No listening state, volume bars, interim transcript or start/stop sounds."
       ],
+      "gapKinds": [
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B19"
@@ -1085,9 +1247,17 @@
         "scrollRef is web-only: the ChatMessageList FlatList is always the scroll container (core can delegate scrolling to a parent or the document).",
         "The dock follows the keyboard by its overlap from RN Keyboard events, without matching the keyboard’s animation curve."
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
+      ],
+      "nativeAdditions": [
+        "keyboard dock"
       ],
       "aliasOf": null,
       "coveredBy": null,
@@ -1112,10 +1282,14 @@
       "gaps": [
         "The button keeps the library Button/IconButton’s element radius instead of core’s fully rounded pill."
       ],
+      "gapKinds": [
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B19"
@@ -1146,10 +1320,12 @@
         "spacious-assistant"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B19"
@@ -1193,9 +1369,17 @@
         "String content renders through the library’s Markdown and inherits its gaps (syntax subset, inline links without a hit floor).",
         "tone and hasTail are ahead of core (core paints both senders neutral and leaves the per-sender colour to themes; its run shape is corner radii only). The tail is a straight triangle, not the platform’s curved hook, and it reaches `space.s2` past the bubble’s edge, into the list’s inline padding. In the accent tone, Markdown links and code keep their own colours."
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
+      ],
+      "nativeAdditions": [
+        "bubble tail"
       ],
       "aliasOf": null,
       "coveredBy": null,
@@ -1235,10 +1419,17 @@
         "scrollToTopAction fires from the FlatList’s start-reached callback, which also fires when a short list already shows its top (once the mount settled); core waits for a scroll to the top.",
         "The list is not inverted: rows read oldest → newest in document order, and the list scrolls itself to the end on mount, on an append while at the latest, on a stream step and when the frame under it changes. Whether a device reaches the end without a visible jump, and the screen-reader order, are not measured here."
       ],
+      "gapKinds": [
+        "missing",
+        "platform",
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B19"
@@ -1267,10 +1458,12 @@
         "user-side"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B19"
@@ -1295,10 +1488,12 @@
         "custom-icons-small"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B19"
@@ -1328,10 +1523,12 @@
         "divider-element"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B19"
@@ -1363,10 +1560,16 @@
         "Chips are inline views inside one RN Text run: their baseline alignment and line wrapping are React Native’s inline-attachment layout (not measured against core).",
         "The text run is one accessibility element whose label substitutes each token’s label for its value; the chips are not separate elements."
       ],
+      "gapKinds": [
+        "missing",
+        "platform",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B19"
@@ -1401,10 +1604,15 @@
         "Call items carry only their portable fields: node (a node descriptor), stats (a free-form record) and data (caller data) are not offered.",
         "No enter/exit animation for rows added while streaming; rows keep their identity (key or index) so finished calls are not re-mounted."
       ],
+      "gapKinds": [
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B19"
@@ -1430,10 +1638,14 @@
       "gaps": [
         "Replacement by name (core defineTheme({indicators: {check: RadioIndicator}})) is not available: the library's ThemeDefinition has no indicators entry, so owners always draw this check."
       ],
+      "gapKinds": [
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B06"
@@ -1463,16 +1675,21 @@
         "Replacement by name (core defineTheme({indicators: {checkbox: …}})) is not available: the library's ThemeDefinition has no indicators entry, so owners always draw this default.",
         "Theme component overrides for the 'checkbox-indicator' targets are not applied; the look follows theme tokens only."
       ],
+      "gapKinds": [
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B06"
     },
     "CheckboxInput": {
-      "status": "library-partial",
+      "status": "library-platform-differences",
       "folder": "CheckboxInput",
       "file": "src/CheckboxInput/CheckboxInput.tsx",
       "examples": [
@@ -1515,10 +1732,17 @@
         "The row's press feedback is the platform's own (iOS overlay, Android ripple) over the whole row; core's indicator-only press image (`--_indicator-press-image`) is not drawn.",
         "Disabled is drawn with token colours (the library’s CheckboxIndicator), not core’s 50 % opacity."
       ],
+      "gapKinds": [
+        "platform",
+        "platform",
+        "platform",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B10"
@@ -1560,10 +1784,17 @@
         "isReadOnly blocks presses and keeps full colour, but React Native has no read-only accessibility state to tell screen readers.",
         "The group has no group role: React Native 0.88 has none for a checkbox group, so the label and description are read as text before the items."
       ],
+      "gapKinds": [
+        "missing",
+        "platform",
+        "platform",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B10"
@@ -1601,10 +1832,16 @@
         "The row is one element, so a control inside endContent is not reached separately by VoiceOver or TalkBack (touch still reaches it).",
         "Inside the library’s List (core standalone mode) the row does not read List’s density; it uses the balanced default."
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B10"
@@ -1639,10 +1876,14 @@
       "gaps": [
         "The number badge sits beside a line of text, not raised inside it like the web's superscript: React Native text cannot hold a pressable view inline."
       ],
+      "gapKinds": [
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B08"
@@ -1681,16 +1922,25 @@
         "disabled content is not dimmed (no opacity): only children that inherit the owner colour draw in the disabled ink",
         "padding defaults to spacing step 4 under every theme (no theme card-padding token); width, height and maxWidth are web-only; target is web-only (the href opens through the app’s opener)"
       ],
+      "gapKinds": [
+        "platform",
+        "missing",
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
+      ],
+      "nativeAdditions": [
+        "long press"
       ],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B11"
     },
     "Code": {
-      "status": "library-partial",
+      "status": "library-platform-differences",
       "folder": "Code",
       "file": "src/Code/Code.tsx",
       "examples": [
@@ -1714,10 +1964,14 @@
       "gaps": [
         "Inside a caller's React Native Text the code becomes a span of that text: its fill is drawn, but its padding and rounded corners are not (nested RN text has no box). The library's Text takes words only, so library examples set Code beside Text in a wrapping row."
       ],
+      "gapKinds": [
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B08"
@@ -1766,9 +2020,20 @@
         "Lines mount in chunks near what is in view only inside a chrome scroll source (the screen's, which the router's screen hosts provide, or an app scroller's through useChromeScrollSource), its own maxHeight scroller, or with scrollable; elsewhere every line mounts. A screen reader does not change this.",
         "The code is one adjustable accessibility element (language and line count; the value is one page and its place, 40 lines or 4,000 characters whichever comes first, a long line in character windows, paged with increment / decrement, with \"First lines\" / \"Last lines\" actions): a screen reader reads it a page at a time, not line by line as its own elements (core sets no per-line semantics either)."
       ],
+      "gapKinds": [
+        "platform",
+        "missing",
+        "missing",
+        "platform",
+        "platform",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
+      ],
+      "nativeAdditions": [
+        "scrollProps"
       ],
       "aliasOf": null,
       "coveredBy": null,
@@ -1805,16 +2070,20 @@
       "gaps": [
         "animatedLayout is web-only (no portable type): the content after a Collapsible moves with the next layout pass (LayoutAnimation), not on a shared motion role up to a container"
       ],
+      "gapKinds": [
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B11"
     },
     "CollapsibleGroup": {
-      "status": "library-partial",
+      "status": "library-platform-differences",
       "folder": "Collapsible",
       "file": "src/Collapsible/CollapsibleGroup.tsx",
       "examples": [
@@ -1840,10 +2109,15 @@
         "value, defaultValue and onChange are lists in both modes (core’s string-or-list union has no portable form): single mode reads and reports a list of at most one value instead of a string",
         "the group always draws its column View (base props land on it), also without hasDividers, where core renders no wrapper"
       ],
+      "gapKinds": [
+        "platform",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B11"
@@ -1886,16 +2160,26 @@
         "Screen-reader focus is left to the system Modal and the query field’s autofocus, and is not returned to an opener (the palette holds no trigger ref); not measured.",
         "The sheet and dialog rise above the on-screen keyboard from React Native Keyboard events; whether an Android Modal window also resizes is not measured."
       ],
+      "gapKinds": [
+        "platform",
+        "missing",
+        "missing",
+        "missing",
+        "missing",
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B20"
     },
     "CommandPaletteEmpty": {
-      "status": "library-partial",
+      "status": "library-platform-differences",
       "folder": "CommandPalette",
       "file": "src/CommandPalette/CommandPaletteEmpty.tsx",
       "examples": [
@@ -1913,10 +2197,14 @@
       "gaps": [
         "iOS has no live regions: a standalone empty state announces a change of its words once (never the words it mounts with); inside a CommandPalette the palette announces each search’s outcome instead. What VoiceOver or TalkBack read is not measured."
       ],
+      "gapKinds": [
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B20"
@@ -1939,16 +2227,20 @@
       "gaps": [
         "The default key hints (arrows, Enter, Escape) are drawn only when React Native reports a hardware keyboard; React Native 0.88 core reports none, so a footer without children draws nothing on a device."
       ],
+      "gapKinds": [
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B20"
     },
     "CommandPaletteGroup": {
-      "status": "library-partial",
+      "status": "library-platform-differences",
       "folder": "CommandPalette",
       "file": "src/CommandPalette/CommandPaletteGroup.tsx",
       "examples": [
@@ -1966,10 +2258,14 @@
       "gaps": [
         "The group is not named by its heading (React Native has no aria-labelledby): the heading is a header element read before the items."
       ],
+      "gapKinds": [
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B20"
@@ -1998,10 +2294,15 @@
         "No arrow-key or Escape handling: React Native 0.88 core reports neither from a TextInput; inside a palette Enter (submit) selects the highlighted result.",
         "The combobox has no relation to its results (React Native has no aria-controls or aria-activedescendant)."
       ],
+      "gapKinds": [
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B20"
@@ -2034,16 +2335,21 @@
         "React Native has no option role: the row is a button with the selected state (picker mode); isHighlighted is a fill only and is not announced (no aria-activedescendant).",
         "Standalone items expose only their explicit visual state and pointer activation (core); the palette’s keyboard model needs a CommandPalette."
       ],
+      "gapKinds": [
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B20"
     },
     "CommandPaletteList": {
-      "status": "library-partial",
+      "status": "library-platform-differences",
       "folder": "CommandPalette",
       "file": "src/CommandPalette/CommandPaletteList.tsx",
       "examples": [
@@ -2065,10 +2371,15 @@
         "React Native has no listbox role: the container is a list named by label and its rows are buttons.",
         "Inside an owner’s vertical ScrollView the rows render in flow and do not window (a nested same-orientation FlatList cannot); CommandPalette’s modal panels bound the list so it windows there."
       ],
+      "gapKinds": [
+        "platform",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B20"
@@ -2119,10 +2430,19 @@
         "Screen-reader focus does not move into the panel when it opens (its content is the caller’s); it returns to the trigger on close.",
         "Without a LayerProvider the panel is drawn in place under the control: no flip, no clamp, no outside-tap dismissal."
       ],
+      "gapKinds": [
+        "platform",
+        "platform",
+        "missing",
+        "missing",
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B13"
@@ -2171,9 +2491,23 @@
         "No controlled open prop (core has none): the doc site cannot show it open without a gesture, so there is no open state.",
         "Reaction row (ContextMenuGroup `layout=\"row\"`, ContextMenuItem `glyph`): the system menu draws UIKit’s small elements (iOS 16+; earlier systems list the rows), the drawn menu a row of icon cells; there is no lifted reaction bar above the preview (UIKit has none) and no selected state in the row."
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "platform",
+        "missing",
+        "platform",
+        "missing",
+        "platform",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
+      ],
+      "nativeAdditions": [
+        "iOS system menu",
+        "preview"
       ],
       "aliasOf": null,
       "coveredBy": null,
@@ -2186,16 +2520,18 @@
       "examples": [],
       "stories": [],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": "DropdownMenuCheckboxItem",
       "coveredBy": null,
       "batch": "B12"
     },
     "ContextMenuDivider": {
-      "status": "library-partial",
+      "status": "library-platform-differences",
       "folder": "ContextMenu",
       "file": "src/ContextMenu/aliases.ts",
       "examples": [],
@@ -2203,10 +2539,14 @@
       "gaps": [
         "Not announced as a separator: React Native has no separator role, so the rule is hidden from screen readers (core: role separator, never an arrow-key stop)."
       ],
+      "gapKinds": [
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": "DropdownMenuDivider",
       "coveredBy": null,
       "batch": "B12"
@@ -2218,10 +2558,12 @@
       "examples": [],
       "stories": [],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": "DropdownMenuGroup",
       "coveredBy": null,
       "batch": "B12"
@@ -2233,16 +2575,18 @@
       "examples": [],
       "stories": [],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": "DropdownMenuItem",
       "coveredBy": null,
       "batch": "B12"
     },
     "ContextMenuRadioGroup": {
-      "status": "library-partial",
+      "status": "library-platform-differences",
       "folder": "ContextMenu",
       "file": "src/ContextMenu/aliases.ts",
       "examples": [],
@@ -2250,10 +2594,14 @@
       "gaps": [
         "value cannot be undefined (the portable contract keeps string): pass \"\" (or a value no row has) for nothing selected yet."
       ],
+      "gapKinds": [
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": "DropdownMenuRadioGroup",
       "coveredBy": null,
       "batch": "B12"
@@ -2265,10 +2613,12 @@
       "examples": [],
       "stories": [],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": "DropdownMenuRadioItem",
       "coveredBy": null,
       "batch": "B12"
@@ -2285,10 +2635,17 @@
         "presentation=\"flyout\" flies out only from an anchored menu inside a LayerProvider; inside a bottom sheet (as core) or without a LayerProvider it drills in. A flyout is not re-placed when an ancestor scrolls.",
         "menuDataTestId is web-only: the sub-menu’s own role=\"menu\" view takes `<id>-menu` from the base id instead."
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": "DropdownMenuSubMenu",
       "coveredBy": null,
       "batch": "B12"
@@ -2356,9 +2713,23 @@
         "Tapping the label does not focus the field (React Native has no label-for relation); a tap anywhere on the box does.",
         "The calendar button is named “Choose date,” followed by the field’s label, in English until the strings catalog has the words; the month actions use Intl.RelativeTimeFormat and are English where the engine lacks it."
       ],
+      "gapKinds": [
+        "platform",
+        "platform",
+        "missing",
+        "missing",
+        "missing",
+        "missing",
+        "platform",
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
+      ],
+      "nativeAdditions": [
+        "native OS picker"
       ],
       "aliasOf": null,
       "coveredBy": null,
@@ -2424,9 +2795,21 @@
         "disabledMessage shows on a long press of the field and is the accessibility hint; core shows it on hover/keyboard focus. Tapping the label does not open the picker.",
         "The calendar’s range endpoint words (“start date”, “end date”) are English until the strings catalog has them."
       ],
+      "gapKinds": [
+        "platform",
+        "platform",
+        "platform",
+        "missing",
+        "platform",
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
+      ],
+      "nativeAdditions": [
+        "native range picker"
       ],
       "aliasOf": null,
       "coveredBy": null,
@@ -2492,9 +2875,21 @@
         "disabledMessage shows on a long press of a segment and is the accessibility hint; core shows it on hover/keyboard focus. Tapping the label does not focus a segment.",
         "The time segment’s default name is the field’s label followed by “time”, and the calendar button’s is “Choose date,” followed by the label, in English until the strings catalog has the words."
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "platform",
+        "missing",
+        "missing",
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
+      ],
+      "nativeAdditions": [
+        "native OS picker"
       ],
       "aliasOf": null,
       "coveredBy": null,
@@ -2530,10 +2925,16 @@
         "The dialog is not named by its header title: React Native has no aria-labelledby, so the surface carries role=\"dialog\" with no label and the title is read as the first element.",
         "Reduce Motion: the fade is the system Modal’s own animation, whose duration is not set or measured against core’s 200 ms limit."
       ],
+      "gapKinds": [
+        "missing",
+        "platform",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B09"
@@ -2573,10 +2974,14 @@
       "gaps": [
         "The title does not name the dialog (no aria-labelledby in React Native) and is not given focus by the library; the system Modal focuses its first element."
       ],
+      "gapKinds": [
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": "Dialog",
       "batch": "B09"
@@ -2612,10 +3017,15 @@
         "Not announced as a separator: React Native has no separator role, so an unlabelled divider is hidden from screen readers and a labelled one reads as its label text",
         "isFullBleed cancels the padding of the nearest HStack, VStack or Stack only; inside any other container (which publishes no padding) it has no effect"
       ],
+      "gapKinds": [
+        "platform",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B03"
@@ -2652,10 +3062,15 @@
         "Screen-reader focus is not moved into the drawer or returned to its opener by the library (the shared focus helpers are not wired: the drawer holds no ref to its opener and its content is the caller’s); the system Modal does that for a modal drawer (not measured), and a non-modal drawer in the layer gets no focus move.",
         "No element is focused on open (core’s data-autofocus has no React Native equivalent)."
       ],
+      "gapKinds": [
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B09"
@@ -2690,10 +3105,14 @@
       "gaps": [
         "An omitted hasDivider draws the divider: core defaults it to the parent Layout’s defaultHasDividers, which this header does not read."
       ],
+      "gapKinds": [
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": "Drawer",
       "batch": "B09"
@@ -2766,9 +3185,26 @@
         "The contract requires items (the core doc marks it required): compound mode passes items={[]} with children.",
         "Initial focus on the first row and focus return to the trigger send the screen-reader focus event; where VoiceOver or TalkBack land is not measured."
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "missing",
+        "platform",
+        "platform",
+        "platform",
+        "missing",
+        "missing",
+        "platform",
+        "missing",
+        "platform",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
+      ],
+      "nativeAdditions": [
+        "iOS system menu"
       ],
       "aliasOf": null,
       "coveredBy": null,
@@ -2800,16 +3236,18 @@
         "many"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": "DropdownMenu",
       "batch": "B12"
     },
     "DropdownMenuDivider": {
-      "status": "library-partial",
+      "status": "library-platform-differences",
       "folder": "DropdownMenu",
       "file": "src/DropdownMenu/DropdownMenuDivider.tsx",
       "examples": [
@@ -2825,10 +3263,14 @@
       "gaps": [
         "Not announced as a separator: React Native has no separator role, so the rule is hidden from screen readers (core: role separator, never an arrow-key stop)."
       ],
+      "gapKinds": [
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": "DropdownMenu",
       "batch": "B12"
@@ -2855,10 +3297,12 @@
         "mixed-rows"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": "DropdownMenu",
       "batch": "B12"
@@ -2890,16 +3334,18 @@
         "many"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": "DropdownMenu",
       "batch": "B12"
     },
     "DropdownMenuRadioGroup": {
-      "status": "library-partial",
+      "status": "library-platform-differences",
       "folder": "DropdownMenu",
       "file": "src/DropdownMenu/DropdownMenuRadioGroup.tsx",
       "examples": [
@@ -2919,10 +3365,14 @@
       "gaps": [
         "value cannot be undefined (the portable contract keeps string): pass \"\" (or a value no row has) for nothing selected yet."
       ],
+      "gapKinds": [
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": "DropdownMenu",
       "batch": "B12"
@@ -2948,10 +3398,12 @@
         "empty-label"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": "DropdownMenu",
       "batch": "B12"
@@ -2987,16 +3439,23 @@
         "presentation=\"flyout\" flies out only from an anchored menu inside a LayerProvider; inside a bottom sheet (as core) or without a LayerProvider it drills in. A flyout is not re-placed when an ancestor scrolls.",
         "menuDataTestId is web-only: the sub-menu’s own role=\"menu\" view takes `<id>-menu` from the base id instead."
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": "DropdownMenu",
       "batch": "B12"
     },
     "EmptyState": {
-      "status": "library-partial",
+      "status": "library-platform-differences",
       "folder": "EmptyState",
       "file": "src/EmptyState/EmptyState.tsx",
       "examples": [
@@ -3028,10 +3487,14 @@
       "gaps": [
         "headingLevel is not conveyed to screen readers: React Native 0.88 has no heading-level property, so the title is a header element of no level (as Heading's gap)."
       ],
+      "gapKinds": [
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B08"
@@ -3073,10 +3536,15 @@
         "Tapping the label does not focus or activate the control: React Native has no label-for relation (`inputID` is web-only); the caller wires accessibilityLabelledBy={labelID} on its own control.",
         "An attached status sits directly under the control instead of sliding behind its lower half: the control is the caller's, so Field cannot tell whether it is opaque, bordered and fixed-height (the library inputs do slide it under)."
       ],
+      "gapKinds": [
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B07"
@@ -3112,10 +3580,14 @@
       "gaps": [
         "Tapping the label does not focus or activate the control: React Native has no label-for relation (`inputID`/`isGroupLabel` are web-only); a control names the label with accessibilityLabelledBy={labelID}."
       ],
+      "gapKinds": [
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B07"
@@ -3146,10 +3618,14 @@
       "gaps": [
         "A standalone FieldStatus that mounts with its message is not announced (core announces through persistent live regions; useAnnounceOnChange never speaks at mount). Inside a library field the field announces, so conditional status there is read."
       ],
+      "gapKinds": [
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B07"
@@ -3223,9 +3699,28 @@
         "An attached status sits under the file list, not joined to the trigger box; a dropzone resolves attached to detached (core’s next-minor rule, applied now).",
         "disabledMessage shows on a long press of the trigger and is its accessibility hint; core shows it on hover and keyboard focus."
       ],
+      "gapKinds": [
+        "platform",
+        "missing",
+        "missing",
+        "platform",
+        "platform",
+        "platform",
+        "platform",
+        "missing",
+        "platform",
+        "platform",
+        "platform",
+        "missing",
+        "platform",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
+      ],
+      "nativeAdditions": [
+        "camera/photo sources"
       ],
       "aliasOf": null,
       "coveredBy": null,
@@ -3258,10 +3753,14 @@
       "gaps": [
         "horizontal-labels: each library field draws its label in a column a third of its row wide beside the control (core aligns every label in one CSS grid column sized to the longest label); it collapses to labels on top under the large-text setting and on windows 480 dp wide or narrower. Switch keeps its own label beside the switch."
       ],
+      "gapKinds": [
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B05"
@@ -3306,10 +3805,17 @@
         "align='stretch' (and unset) stretches each cell to the row height, but only a GridSpan grows with it; any other child keeps its own height, because a parent cannot size its child without cloning.",
         "No two-dimensional placement: a GridSpan with rows grows to that many row tracks (with rowHeight) but the items after it do not flow into the space beside it in later rows."
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B05"
@@ -3339,10 +3845,16 @@
         "A span wider than the Grid's columns is clamped to them; core's CSS grid would add implicit tracks.",
         "rows reserves row tracks only with a Grid rowHeight, and later items do not flow beside a row span (no two-dimensional placement)."
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B05"
@@ -3378,10 +3890,12 @@
         "nested"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B03"
@@ -3423,10 +3937,16 @@
         "maxLines truncation shows no tooltip with the full words (core shows one on hover; touch has no hover); the full words stay the accessible text",
         "justify='end' moves the heading block to the end edge, but the lines of a wrapped multi-line heading keep natural alignment: React Native textAlign has no logical end value"
       ],
+      "gapKinds": [
+        "platform",
+        "platform",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B03"
@@ -3468,10 +3988,17 @@
         "focusTrigger \"auto\" opens on every focus of the trigger, as \"always\" does: React Native reports no keyboard-only (focus-visible) distinction.",
         "Escape returns no focus to the trigger: its wrapper is not an element a screen reader can focus (the child control is), and the card holds no ref to that child, so the shared focus-return helper is not wired."
       ],
+      "gapKinds": [
+        "missing",
+        "platform",
+        "platform",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B09"
@@ -3509,10 +4036,16 @@
         "Under the core default theme the built-in names draw Neutral's Lucide masks, an approximation of core's own minimal heroicons-style SVG fallbacks, which have no raster here",
         "Under a theme with no icon set at all (a custom theme the library has no masks for) a built-in name draws an empty frame of the icon size, not the development error core’s spec asks for: platform symbols (SF Symbols, Material Symbols) are not built in this exploration"
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B03"
@@ -3564,10 +4097,12 @@
         "many-in-a-row"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B03"
@@ -3589,16 +4124,18 @@
         "alone"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B07"
     },
     "InputGroup": {
-      "status": "library-partial",
+      "status": "library-platform-differences",
       "folder": "InputGroup",
       "file": "src/InputGroup/InputGroup.tsx",
       "examples": [
@@ -3631,10 +4168,14 @@
       "gaps": [
         "TextInput, NumberInput, TimeInput, DateInput, DateRangeInput, Typeahead, Selector, MultiSelector and ComplexSelector join the group. The selectors and DateRangeInput report focus while their picker is open (their trigger takes no keyboard focus of its own), so the ring follows the open picker, not a keyboard focus on the trigger."
       ],
+      "gapKinds": [
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B07"
@@ -3657,10 +4198,12 @@
         "prefix-and-suffix"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B07"
@@ -3692,10 +4235,15 @@
         "Only the en-US catalog ships; other locales read en-US unless the app passes messages",
         "messages and overrides are keyed by the library's Strings members, not core's message ids"
       ],
+      "gapKinds": [
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B02"
@@ -3765,9 +4313,22 @@
         "A StatusDot or Badge in a slot of a centred row keeps itself on the label’s first line: the row measures its height and its text’s top once a mark mounts, and the mark shifts by a transform, so it lands there one layout pass after mount. The shift assumes the mark is centred in its slot (alone, or in a centred HStack beside a chevron).",
         "No armed state past the commit point (core marks it) and no haptic feedback (none in this library yet). The swipe frame clips the row, so the focus outline is cut at the row’s edges."
       ],
+      "gapKinds": [
+        "platform",
+        "missing",
+        "missing",
+        "missing",
+        "platform",
+        "platform",
+        "platform",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
+      ],
+      "nativeAdditions": [
+        "table density"
       ],
       "aliasOf": null,
       "coveredBy": null,
@@ -3800,16 +4361,18 @@
         "help-list-non-latin"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B06"
     },
     "LayerProvider": {
-      "status": "library-partial",
+      "status": "library-platform-differences",
       "folder": "Layer",
       "file": "src/Layer/LayerProvider.tsx",
       "examples": [
@@ -3829,10 +4392,14 @@
       "gaps": [
         "Nested providers: core passes a nested LayerProvider through to the outer one; here each provider hosts its own layers and tooltip (the nearest wins), which the doc site relies on to keep example layers inside their preview."
       ],
+      "gapKinds": [
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B04"
@@ -3861,16 +4428,18 @@
         "non-latin"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B05"
     },
     "LayoutContent": {
-      "status": "library-partial",
+      "status": "library-platform-differences",
       "folder": "Layout",
       "file": "src/Layout/LayoutContent.tsx",
       "examples": [
@@ -3891,16 +4460,20 @@
       "gaps": [
         "role is web-only and React Native has no landmark roles: label is read first as screen-reader-only text, not as a landmark name."
       ],
+      "gapKinds": [
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B05"
     },
     "LayoutFooter": {
-      "status": "library-partial",
+      "status": "library-platform-differences",
       "folder": "Layout",
       "file": "src/Layout/LayoutFooter.tsx",
       "examples": [
@@ -3921,16 +4494,20 @@
       "gaps": [
         "role is web-only and React Native has no landmark roles: label is read first as screen-reader-only text, not as a landmark name."
       ],
+      "gapKinds": [
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B05"
     },
     "LayoutHeader": {
-      "status": "library-partial",
+      "status": "library-platform-differences",
       "folder": "Layout",
       "file": "src/Layout/LayoutHeader.tsx",
       "examples": [
@@ -3951,10 +4528,14 @@
       "gaps": [
         "role is web-only and React Native has no landmark roles: label is read first as screen-reader-only text, not as a landmark name."
       ],
+      "gapKinds": [
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B05"
@@ -3988,10 +4569,15 @@
         "resizable takes useResizable (dp sizes, or percent() of a measured containerSize); core’s percentage minSize/maxSize, shrinkOrder and autoSaveId are not offered (ResizeHandle’s gaps).",
         "role is web-only and React Native has no landmark roles: label is read first as screen-reader-only text, not as a landmark name."
       ],
+      "gapKinds": [
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B05"
@@ -4034,10 +4620,19 @@
         "media takes an array only: core also takes a single object, which the generated contract cannot express (typeOverrides).",
         "iOS has no swipe between gallery items (Android swipes with hasZoom); Previous and Next are the navigation on both."
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "missing",
+        "missing",
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B09"
@@ -4079,10 +4674,15 @@
         "icon is leading only: core's anatomy also has a trailing icon (an arrow after the words), not offered yet",
         "A Link does not flow inside a paragraph: React Native lays out inline runs only within one Text and library Text takes words only, so a link is its own box (display=\"inline\" shrink-wraps it, \"block\" takes the line)."
       ],
+      "gapKinds": [
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B06"
@@ -4105,10 +4705,12 @@
         "no-links"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B06"
@@ -4167,16 +4769,33 @@
         "On Android and the web, insetGrouped’s card draws its hairline frame where its surface is faint against the page (backgroundBody): the List cannot read a sheet’s or a card’s own colour behind it, so on those the frame follows the page rule (the same caveat as SearchField’s auto fill).",
         "Ahead of core 0.7.17: density=\"table\" (Item’s table rows) and separatorInset (auto by default; full, text, content, none). auto: a row with a leading icon/glyph takes the text inset to the trailing margin, a row without one the symmetric content inset, and the upper row of a boundary decides (each row’s line is its own bottom line, as UIKit’s); core draws full-width dividers. Also added here: variant=\"insetGrouped\" (iOS Settings’ grouped list: the rows in a rounded surface card, the header and footer outside it on the rows’ text line, dividers auto by default; no frame on iOS, as Settings; on Android and the web a frame only where its surface is faint on the page), footer, and separatorColor (auto, or border: the plain border in every mode); rowMinHeight (the rows’ minimum height at the default text size, grown with the text size and raised to the platform’s minimum touch target: 44 pt iOS, 48 dp Android); ListItem toggle (a switch row: one switch element; iOS flips from the switch only, Android from the whole row) and tone=\"destructive\". separatorInset is declared on the component, not in the generated contract (the generator types only props core documents), so the doc site’s contract table does not list it. A text inset follows the Item’s reported text inset; a measured start slot (anything but an ItemGlyph) moves the hairline after its first layout. A content inset is the density’s inline padding at both ends, known without a report."
       ],
+      "gapKinds": [
+        "platform",
+        "missing",
+        "missing",
+        "platform",
+        "platform",
+        "platform",
+        "platform",
+        "platform",
+        "platform",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
+      ],
+      "nativeAdditions": [
+        "inset-grouped",
+        "windowed data mode",
+        "scrollProps"
       ],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B14"
     },
     "ListItem": {
-      "status": "library-partial",
+      "status": "library-platform-differences",
       "folder": "List",
       "file": "src/List/ListItem.tsx",
       "examples": [
@@ -4212,9 +4831,15 @@
       "gaps": [
         "isSelected is exposed as the selected state: React Native has no aria-current, which core uses for the current row"
       ],
+      "gapKinds": [
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
+      ],
+      "nativeAdditions": [
+        "toggle row"
       ],
       "aliasOf": null,
       "coveredBy": "List",
@@ -4284,9 +4909,30 @@
         "Code blocks are the library’s CodeBlock and keep its gaps: Copy is drawn only with a clipboard engine (React Native core has no clipboard API; onCodeCopy reports a copy) and highlighting is approximate.",
         "isSelectable selects across headings, paragraphs and list items only with the selectable text engine (the platform’s NativeSelectableTextView; one native view per run of prose blocks); code, tables, dividers, block images and task lists end a run, and without the engine each prose Text is selectable on its own (React Native `selectable`). It conflicts with a long-press ContextMenu around the document (one hold cannot open both), so offer a “Select Text” menu row instead."
       ],
+      "gapKinds": [
+        "missing",
+        "platform",
+        "missing",
+        "missing",
+        "platform",
+        "missing",
+        "missing",
+        "platform",
+        "platform",
+        "missing",
+        "missing",
+        "missing",
+        "missing",
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
+      ],
+      "nativeAdditions": [
+        "selectable text",
+        "windowed"
       ],
       "aliasOf": null,
       "coveredBy": null,
@@ -4317,10 +4963,15 @@
         "mode 'auto' cannot measure the painted surface in React Native and always uses fallback",
         "A theme's onDark/onLight component overrides are not applied; only its on-media token overrides are"
       ],
+      "gapKinds": [
+        "platform",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B02"
@@ -4361,10 +5012,17 @@
         "the title is not linked to the entries as their name (React Native has no aria-labelledby); it is read first",
         "at the largest text sizes labels sit above their values whatever label.position asks (core keeps the start column)"
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "platform",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B14"
@@ -4388,10 +5046,12 @@
         "icon-long-label"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": "MetadataList",
       "batch": "B14"
@@ -4424,10 +5084,17 @@
         "Children are any navigation content; SideNav parts are not shown here.",
         "Drawer’s gaps apply: the library moves no screen-reader focus into the panel (the system Modal does; not measured)."
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B18"
@@ -4449,10 +5116,12 @@
         "single-character"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B18"
@@ -4490,9 +5159,17 @@
         "No controlled open prop (core has none): the doc site cannot show it open without a press, so there is no open state.",
         "The menu is DropdownMenu’s and shares its gaps (press-drag-release in the drawn menu, keyboard navigation, light dismiss needs a LayerProvider) and its iOS system menu rules (rows that are data only)."
       ],
+      "gapKinds": [
+        "missing",
+        "platform",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
+      ],
+      "nativeAdditions": [
+        "iOS system menu"
       ],
       "aliasOf": null,
       "coveredBy": null,
@@ -4557,10 +5234,19 @@
         "disabledMessage shows on a long press and is the accessibility hint; core shows it on hover/keyboard focus.",
         "Without a LayerProvider the popover panel is drawn in place under the control: no flip, no clamp, no outside-tap dismissal."
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "missing",
+        "platform",
+        "platform",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B13"
@@ -4590,10 +5276,16 @@
         "minWidth takes dp only: core’s CSS-length arm (a string) is not offered (type override).",
         "Rows use the library’s menu row metrics per size (element-height rows, block padding s0_5/s1/s1_5), not core’s item padding (s1/s2/s3)."
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B18"
@@ -4621,10 +5313,15 @@
         "label and description are words: core also accepts other content (drawn as given); the hand-written contract narrows them.",
         "icon takes a shared icon name, not a free-form node or icon component."
       ],
+      "gapKinds": [
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B18"
@@ -4650,10 +5347,12 @@
         "many"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B17"
@@ -4706,10 +5405,16 @@
         "disabledMessage shows on a long press of the field and is the accessibility hint; core shows it on hover/keyboard focus.",
         "Tapping the label does not focus the field (React Native has no label-for relation); a tap anywhere on the box does."
       ],
+      "gapKinds": [
+        "platform",
+        "platform",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B07"
@@ -4745,10 +5450,17 @@
         "items are data only: generating them from Markdown (useOutlineFromMarkdown) is not offered",
         "the region name is leading words, not a navigation landmark"
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B11"
@@ -4787,10 +5499,17 @@
         "Widths are read from an invisible copy of the items, so each item is rendered twice; until the first layout every item up to maxVisibleItems is shown.",
         "maxRows assumes rows of equal height (as core does); items are not re-measured when only their height changes."
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "platform",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B12"
@@ -4824,10 +5543,12 @@
         "action-start"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B04"
@@ -4877,10 +5598,15 @@
         "changeAction is web-only (it returns a promise): no built-in pending state while an async page load runs",
         "the region name is leading words, not a navigation landmark"
       ],
+      "gapKinds": [
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B11"
@@ -4933,9 +5659,21 @@
         "Light dismiss needs a LayerProvider (it listens for touches under it); without one the in-place surface closes only through its trigger, Android back or the escape gesture.",
         "In a sheet, the sheet is named by label only (core falls back to the trigger’s text), and hasEscapeDismiss={false} does not stop Android back from closing it."
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "platform",
+        "platform",
+        "platform",
+        "platform",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
+      ],
+      "nativeAdditions": [
+        "sheet presentation"
       ],
       "aliasOf": null,
       "coveredBy": null,
@@ -5004,10 +5742,25 @@
         "No arrow-key highlight or Enter-to-pick in the field list (core’s hardware-keyboard model).",
         "Without a LayerProvider the panel is drawn in place under the field: no flip, no clamp, no outside-tap dismissal."
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "missing",
+        "platform",
+        "platform",
+        "platform",
+        "platform",
+        "missing",
+        "missing",
+        "missing",
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B13"
@@ -5036,10 +5789,15 @@
         "Value editors exist for the portable value types only: free text (string) and a single choice (enum); core’s number, date, entity and list editors are not offered.",
         "Operators and enum values are rows drawn in place, not core’s nested selectors."
       ],
+      "gapKinds": [
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B13"
@@ -5070,16 +5828,22 @@
         "The token is named by all its words joined with the list separator (\"Status: is, Open\"); core reads the drawn text.",
         "At the largest text sizes the words wrap onto more lines and the pill grows; core keeps one line with an ellipsis."
       ],
+      "gapKinds": [
+        "missing",
+        "platform",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B13"
     },
     "ProgressBar": {
-      "status": "library-partial",
+      "status": "library-platform-differences",
       "folder": "ProgressBar",
       "file": "src/ProgressBar/ProgressBar.tsx",
       "examples": [
@@ -5119,10 +5883,14 @@
       "gaps": [
         "Mark labels are not revealed by a tooltip (core shows them on hover/focus); on touch they are read only as part of the bar's value words."
       ],
+      "gapKinds": [
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B06"
@@ -5149,10 +5917,15 @@
         "Replacement by name (core defineTheme({indicators: {radio: …}}), or mapping the check indicator to a radio) is not available: the library's ThemeDefinition has no indicators entry.",
         "Theme component overrides for the 'radio-indicator' targets are not applied; the look follows theme tokens only."
       ],
+      "gapKinds": [
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B06"
@@ -5198,10 +5971,16 @@
         "No arrow-key roving between options (a single Tab stop): each option is its own screen-reader and keyboard stop.",
         "isRequired is shown by the label’s word; React Native 0.88 has no required state for a group, so a field made required only by FormLayout `defaultOptionality` is not announced as required."
       ],
+      "gapKinds": [
+        "platform",
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B10"
@@ -5236,10 +6015,16 @@
         "The row is one element, so a control inside startContent or endContent is not reached separately by VoiceOver or TalkBack (touch still reaches it).",
         "Outside a RadioList an option is drawn unchosen and does nothing."
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B10"
@@ -5273,10 +6058,16 @@
         "core’s overlay position mode is not offered (not in the documented props); the handle always sits in the flex row or column",
         "there is no double-press to collapse; a collapsible region collapses by dragging below its threshold or with the screen-reader activate action"
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B11"
@@ -5313,10 +6104,16 @@
         "stickyContainment has no effect: the library has no Sticky positioning yet (React Native's stickyHeaderIndices belongs to the scroll view's direct children).",
         "role (group/region) is web-only and React Native has no landmark: while the content overflows, label is read as a leading screen-reader-only text, not as the name of a focusable viewport; the viewport is not added to a keyboard focus order."
       ],
+      "gapKinds": [
+        "platform",
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B05"
@@ -5348,10 +6145,12 @@
         "nested"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B05"
@@ -5390,10 +6189,18 @@
         "disabledMessage shows on a long press of a segment and is each segment’s accessibility hint; core shows it on hover and keyboard focus.",
         "At the largest text sizes segments that do not fit move to a new row and fill it; core keeps one row and cuts every label."
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "missing",
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B10"
@@ -5421,10 +6228,12 @@
         "single-character"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B10"
@@ -5460,10 +6269,18 @@
         "a selection ring colour for a theme-added variant (core --selectable-card-ring-color) is not offered: variants are a closed set",
         "padding defaults to spacing step 4 under every theme (no theme card-padding token); width, height and maxWidth are web-only"
       ],
+      "gapKinds": [
+        "platform",
+        "missing",
+        "missing",
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B11"
@@ -5534,9 +6351,24 @@
         "Without a LayerProvider the panel is drawn in place under the control: no flip, no clamp, no outside-tap dismissal.",
         "The open anchored list is an accessibility modal on iOS (the layer host takes accessibilityViewIsModal; focus moves to the selected row, escape closes it). TalkBack has no sibling-modal equivalent here, so on Android the page beside the list stays reachable; whether VoiceOver stays inside was checked in the simulator’s accessibility tree, not heard on a device."
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "platform",
+        "missing",
+        "missing",
+        "platform",
+        "platform",
+        "missing",
+        "platform",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
+      ],
+      "nativeAdditions": [
+        "iOS system menu"
       ],
       "aliasOf": null,
       "coveredBy": null,
@@ -5569,10 +6401,15 @@
         "Core places SelectorOption inside Selector’s renderOption, which is web-only here (a render function returning web UI); Selector rows draw the option label, so the part is placed directly.",
         "label and description take words (text slots); core accepts any React node."
       ],
+      "gapKinds": [
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B13"
@@ -5606,10 +6443,18 @@
         "No navigation landmark (React Native has none); the collapsed rail’s flyouts open on a tap, not on hover.",
         "topContent and footer are drawn as given in the collapsed rail (clipped to its width)."
       ],
+      "gapKinds": [
+        "platform",
+        "missing",
+        "platform",
+        "platform",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B17"
@@ -5638,16 +6483,21 @@
         "The icon-only and labelled forms (the library’s IconButton and Button) carry no expanded state; their name says which way they go.",
         "handleRef is web-only (deprecated; pass collapsible)."
       ],
+      "gapKinds": [
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": "SideNav",
       "batch": "B17"
     },
     "SideNavHeading": {
-      "status": "library-partial",
+      "status": "library-platform-differences",
       "folder": "SideNav",
       "file": "src/SideNav/SideNavHeading.tsx",
       "examples": [
@@ -5676,16 +6526,21 @@
         "The menu is a Popover (anchored, or a bottom sheet on a compact screen) holding the given content. NavHeadingMenu rows close it on selection (the close context core injects); other controls inside it do not, as in core.",
         "With links, the menu opens from a separate chevron button rather than from the empty part of the row."
       ],
+      "gapKinds": [
+        "platform",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": "SideNav",
       "batch": "B17"
     },
     "SideNavItem": {
-      "status": "library-partial",
+      "status": "library-platform-differences",
       "folder": "SideNav",
       "file": "src/SideNav/SideNavItem.tsx",
       "examples": [
@@ -5718,10 +6573,17 @@
         "The selected item reads as selected, not as the current page (React Native has no aria-current).",
         "In a collapsed rail an item with no icon shows its label’s first letter; nested items open in a Popover (a bottom sheet on a compact screen), and a mouse hover does not open it."
       ],
+      "gapKinds": [
+        "platform",
+        "platform",
+        "platform",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": "SideNav",
       "batch": "B17"
@@ -5751,10 +6613,14 @@
       "gaps": [
         "A hidden header (isHeaderHidden, or the collapsed rail) is read as plain words, not as a heading."
       ],
+      "gapKinds": [
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": "SideNav",
       "batch": "B17"
@@ -5778,10 +6644,12 @@
         "long-label"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B04"
@@ -5811,10 +6679,15 @@
         "width/height take density-independent pixels only (omitted fills the parent, as core's '100%' default); core's CSS length strings ('50%', '2rem') are not offered.",
         "The placeholder pulses its fill in place; core's moving shimmer and its exact delay/stagger constants are not reproduced (the stagger uses the theme's motion durations)."
       ],
+      "gapKinds": [
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B06"
@@ -5868,10 +6741,18 @@
         "Vertical sliders draw no mark labels, and the length of a vertical slider is a fixed token multiple (core sizes it from the container).",
         "disabledMessage shows on a long press of the track and is the accessibility hint; core shows it on hover/keyboard focus."
       ],
+      "gapKinds": [
+        "missing",
+        "platform",
+        "missing",
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B07"
@@ -5898,10 +6779,12 @@
         "many"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B03"
@@ -5941,10 +6824,12 @@
         "deep-nesting"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B03"
@@ -5974,10 +6859,12 @@
         "scroll-region-empty"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B03"
@@ -6005,10 +6892,12 @@
         "many"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B06"
@@ -6044,10 +6933,14 @@
       "gaps": [
         "indicator takes 'auto' | 'number' | 'none' only: a custom indicator node is not offered"
       ],
+      "gapKinds": [
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": "Stepper",
       "batch": "B11"
@@ -6086,10 +6979,16 @@
         "the list is not an ordered list to VoiceOver (React Native has no list semantics on iOS); each step speaks its position, and the list name is leading words",
         "the step-connector gap (core --step-connector-gap) is not offered: theme component variables are phase 2"
       ],
+      "gapKinds": [
+        "missing",
+        "platform",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B11"
@@ -6135,9 +7034,19 @@
         "disabledMessage shows on a long press of the row and is the accessibility hint; core shows it on hover/keyboard focus.",
         "On iOS the row follows the system toggle layout (label leading, switch trailing, spread), as upstream rules (labelPosition/labelSpacing are Android-only); core's web default is the label after the switch."
       ],
+      "gapKinds": [
+        "platform",
+        "platform",
+        "platform",
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
+      ],
+      "nativeAdditions": [
+        "native presentation"
       ],
       "aliasOf": null,
       "coveredBy": null,
@@ -6171,10 +7080,12 @@
         "nested"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B02"
@@ -6205,10 +7116,12 @@
         "twenty-tabs"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": "TabList",
       "batch": "B17"
@@ -6252,10 +7165,19 @@
         "The underline and scroll-into-view use the row’s onLayout geometry; right-to-left placement follows the measured row width and was not checked on a device.",
         "No arrow-key roving focus between tabs (hardware keyboards)."
       ],
+      "gapKinds": [
+        "platform",
+        "platform",
+        "missing",
+        "missing",
+        "platform",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B17"
@@ -6284,10 +7206,17 @@
         "No controlled open prop (core has none): the doc site cannot show it open without a press, so there is no open state.",
         "The menu is DropdownMenu’s and shares its gaps (press-drag-release, keyboard navigation, light dismiss needs a LayerProvider)."
       ],
+      "gapKinds": [
+        "platform",
+        "missing",
+        "platform",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": "TabList",
       "batch": "B17"
@@ -6351,9 +7280,23 @@
         "rowIndexStart and rowCount are web-only: React Native has no row-position accessibility properties",
         "React Native 0.88 has no table, row, cell or column-header semantics on either platform: header-row cells are heading elements, and a body or footer row whose cells are all words (or a Badge/StatusDot label) is one element read with each cell’s column name (“Name: Alice Chen, Role: Engineer”). A row with a control in a cell keeps its cells separate (one element would swallow the control), each word cell named with its column. Other non-word content adds nothing to the row’s name, and no row or column position (“row 2 of 5”) is read."
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "missing",
+        "missing",
+        "missing",
+        "missing",
+        "missing",
+        "platform",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
+      ],
+      "nativeAdditions": [
+        "stacked rows"
       ],
       "aliasOf": null,
       "coveredBy": null,
@@ -6374,10 +7317,12 @@
         "body-only"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": "Table",
       "batch": "B14"
@@ -6399,10 +7344,12 @@
         "control-cell"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": "Table",
       "batch": "B14"
@@ -6422,10 +7369,12 @@
         "mixed-scripts"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": "Table",
       "batch": "B14"
@@ -6444,10 +7393,12 @@
         "eight-columns"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": "Table",
       "batch": "B14"
@@ -6467,10 +7418,12 @@
         "one-column"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": "Table",
       "batch": "B14"
@@ -6491,10 +7444,12 @@
         "long-row"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": "Table",
       "batch": "B14"
@@ -6523,10 +7478,15 @@
         "renderSelectionLabel is web-only (a render function): the count words come from the strings catalog’s selectedCount template",
         "no useTableSelectionState hook: the Table selection plugin is web-only, so the caller builds the selection object"
       ],
+      "gapKinds": [
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B14"
@@ -6573,9 +7533,17 @@
         "maxLines truncation shows no tooltip with the full words (core shows one on hover; touch has no hover); the full words stay the accessible text",
         "justify='end' moves the text block to the end edge, but the lines of a wrapped multi-line block keep natural alignment: React Native textAlign has no logical end value"
       ],
+      "gapKinds": [
+        "platform",
+        "platform",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
+      ],
+      "nativeAdditions": [
+        "shrink to fit"
       ],
       "aliasOf": null,
       "coveredBy": null,
@@ -6638,10 +7606,18 @@
         "disabledMessage shows on a long press of the field and is the accessibility hint; core shows it on hover/keyboard focus.",
         "Tapping the label does not focus the field (React Native has no label-for relation); a tap anywhere on the box does."
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "platform",
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B07"
@@ -6705,9 +7681,20 @@
         "The visible placeholder is a library Text over the empty input (one line, ending in an ellipsis when it does not fit), so it grows with the text size; typed text is the RN TextInput’s own and grows by React Native’s text-size multiplier, because RN 0.88 TextInput takes no dynamicTypeRamp (iOS follows the content-size multiplier, not the body ramp library Text uses). Not measured on a device.",
         "The focus ring shows only when focus did not follow a touch in the box (a hardware keyboard, a screen reader, hasAutoFocus); a touch that starts on the box but turns into a scroll leaves the next focus of that field without the ring. Any focus draws the accent border."
       ],
+      "gapKinds": [
+        "missing",
+        "platform",
+        "missing",
+        "platform",
+        "platform",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
+      ],
+      "nativeAdditions": [
+        "native presentation"
       ],
       "aliasOf": null,
       "coveredBy": null,
@@ -6751,10 +7738,15 @@
         "theme takes a build-time generated ThemeDefinition (npm run theme); runtime defineTheme() objects are not accepted",
         "A theme's component overrides (defineTheme components) are converted at build time and applied over each component's own look; hover-only rules and computed values React Native cannot draw are not applied, and each generated theme lists them"
       ],
+      "gapKinds": [
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B02"
@@ -6786,10 +7778,12 @@
         "twenty-four"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B08"
@@ -6850,9 +7844,22 @@
         "Tapping the label does not focus the field (React Native has no label-for relation); a tap anywhere on the box does.",
         "The hour cycle and day-period words come from Intl; where the engine resolves no hour cycle it is read from how the locale writes 13:00, and AM/PM are English where formatToParts is missing."
       ],
+      "gapKinds": [
+        "missing",
+        "platform",
+        "missing",
+        "missing",
+        "missing",
+        "missing",
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
+      ],
+      "nativeAdditions": [
+        "native OS picker"
       ],
       "aliasOf": null,
       "coveredBy": null,
@@ -6887,16 +7894,18 @@
         "twenty-timers"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B08"
     },
     "Timestamp": {
-      "status": "library-partial",
+      "status": "library-platform-differences",
       "folder": "Timestamp",
       "file": "src/Timestamp/Timestamp.tsx",
       "examples": [
@@ -6931,10 +7940,15 @@
         "Card copy buttons only with a clipboard engine: React Native core has no clipboard API and the library adds no dependency, so copyable rows show a copy button only under an AstryxCapabilitiesProvider whose clipboard engine is available; otherwise a row with isCopyable is read-only. On touch a still tap on the time opens the card (core opens it on hover and focus); not device-checked.",
         "Relative formats need Intl.RelativeTimeFormat; on an engine without it (not measured on the app’s Hermes build) relative and auto show date_time instead."
       ],
+      "gapKinds": [
+        "platform",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B08"
@@ -6972,9 +7986,18 @@
         "Placements follow the LayerProvider’s toast config (position, maxVisible, inset in dp); the provider-level inset (numbers or CSS lengths) is not offered, so a bar floating over an edge is declared in toast.inset.",
         "Auto-hide pauses while a finger is on the card, not on hover or focus (core does both) and not while a screen reader is reading the toast (core leaves timed content to WCAG 2.2.1; set isAutoHide={false} when a message must stay)."
       ],
+      "gapKinds": [
+        "platform",
+        "missing",
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
+      ],
+      "nativeAdditions": [
+        "swipe to dismiss"
       ],
       "aliasOf": null,
       "coveredBy": null,
@@ -7011,10 +8034,12 @@
         "many"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B06"
@@ -7051,10 +8076,16 @@
         "The group is not a single focus stop with arrow-key movement between members (core roving focus); each member is its own element and focus stop.",
         "On iOS the group root is a container named by the label (role group), but React Native 0.88 sets no UIAccessibility container type, so VoiceOver is not expected to announce a container’s name on entry; the label stays reachable as the hidden text element read before the first member. Not heard on a device."
       ],
+      "gapKinds": [
+        "platform",
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B06"
@@ -7093,10 +8124,12 @@
         "many"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B08"
@@ -7166,10 +8199,24 @@
         "onFocus/onBlur are web-only (DOM events); htmlName, handleRef and width are web-only.",
         "disabledMessage shows on a long press of the field box and is the trigger’s or input’s accessibility hint; core shows it on hover and keyboard focus."
       ],
+      "gapKinds": [
+        "missing",
+        "missing",
+        "missing",
+        "missing",
+        "missing",
+        "platform",
+        "platform",
+        "platform",
+        "missing",
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B10"
@@ -7206,16 +8253,21 @@
         "No roving focus or arrow-key movement between members (core’s keyboard model); orientation is web-only. Touch and screen-reader order follow the layout.",
         "The name is a leading VisuallyHidden element; it is not also set as the Android pane title."
       ],
+      "gapKinds": [
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B12"
     },
     "Tooltip": {
-      "status": "library-partial",
+      "status": "library-platform-differences",
       "folder": "Tooltip",
       "file": "src/Tooltip/Tooltip.tsx",
       "examples": [
@@ -7250,10 +8302,19 @@
         "Without a LayerProvider the surface draws in place beside the trigger: no flip, no clamp, and an ancestor that clips its overflow clips it.",
         "focusTrigger \"auto\" shows on every focus, as \"always\" does: React Native reports no keyboard-only (focus-visible) distinction."
       ],
+      "gapKinds": [
+        "platform",
+        "platform",
+        "platform",
+        "platform",
+        "platform",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B04"
@@ -7289,10 +8350,16 @@
         "Start items scroll sideways when they do not fit, with a fade at each edge that has items out of view; core keeps one row and leaves overflow to the app (a More menu). The fade is a React Native backgroundImage gradient and was not checked on a device; the items out of view stay elements, and that VoiceOver/TalkBack scroll them into view as they move to them is not measured.",
         "centerContent centres by equal start/end sides, not a CSS grid: a side wider than half the rest pushes the centre off centre."
       ],
+      "gapKinds": [
+        "platform",
+        "platform",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B18"
@@ -7327,10 +8394,17 @@
         "as (a custom link element) is web-only: routing goes through LinkProvider’s opener.",
         "The menu is DropdownMenu’s surface and shares its gaps (press-drag-release, hardware-keyboard navigation, light dismiss needs a LayerProvider)."
       ],
+      "gapKinds": [
+        "platform",
+        "missing",
+        "platform",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B18"
@@ -7370,10 +8444,17 @@
         "No hover highlight: touch screens send no hover, and only the press feedback is drawn.",
         "as (a custom link element) is web-only: routing goes through LinkProvider’s opener."
       ],
+      "gapKinds": [
+        "platform",
+        "missing",
+        "platform",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B18"
@@ -7405,10 +8486,18 @@
         "No controlled open prop (core has none): the doc site cannot show the panel open without a press, so there is no open state.",
         "No initial screen-reader focus is moved into the panel (focus returns to the trigger on close); no arrow-key navigation between items."
       ],
+      "gapKinds": [
+        "platform",
+        "platform",
+        "missing",
+        "platform",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B18"
@@ -7434,10 +8523,12 @@
         "everything"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B18"
@@ -7466,10 +8557,16 @@
         "No hover highlight: touch screens send no hover, and only the press feedback is drawn.",
         "as (a custom link element) is web-only: routing goes through LinkProvider’s opener."
       ],
+      "gapKinds": [
+        "missing",
+        "platform",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B18"
@@ -7501,10 +8598,17 @@
         "Item shape reduced from the doc (title, description, icon, href): core’s TopNavMenuItemData source is not vendored, so other item fields are not offered.",
         "The menu is DropdownMenu’s and shares its gaps (press-drag-release, hardware-keyboard navigation and typeahead, light dismiss needs a LayerProvider)."
       ],
+      "gapKinds": [
+        "platform",
+        "platform",
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B18"
@@ -7541,10 +8645,17 @@
         "no hardware-keyboard tree navigation (arrow keys to move between rows, expand and collapse)",
         "a row has no action beyond expanding or collapsing a parent: the doc names no row action and core’s source is not vendored"
       ],
+      "gapKinds": [
+        "missing",
+        "platform",
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B14"
@@ -7598,10 +8709,19 @@
         "disabledMessage shows on a long press of the field and is the accessibility hint; core shows it on hover/keyboard focus.",
         "Without a LayerProvider the panel is drawn in place under the field and closes only on a pick, clearing or Android back."
       ],
+      "gapKinds": [
+        "platform",
+        "missing",
+        "missing",
+        "missing",
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B13"
@@ -7635,10 +8755,15 @@
         "Core places TypeaheadItem through renderItem, which is web-only here (a render function returning web UI); typeahead result rows draw the same Item from the item’s label and auxiliaryData.description, so this part is placed directly.",
         "item is a SearchableItem ({id, label, auxiliaryData?}); core’s generic item type has no portable form."
       ],
+      "gapKinds": [
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B13"
@@ -7674,16 +8799,18 @@
         "nested"
       ],
       "gaps": [],
+      "gapKinds": [],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B03"
     },
     "VisuallyHidden": {
-      "status": "library-partial",
+      "status": "library-platform-differences",
       "folder": "VisuallyHidden",
       "file": "src/VisuallyHidden/VisuallyHidden.tsx",
       "examples": [
@@ -7705,10 +8832,14 @@
       "gaps": [
         "Inside a parent Text it is a span of that Text: read with the parent’s words rather than as its own element, and laid out at its words’ width (painted transparent), not with zero layout. Place it beside Text, not inside it."
       ],
+      "gapKinds": [
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
       ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B04"
@@ -7763,13 +8894,25 @@
         "iOS bar subtitle: it keeps its size too but has no large content viewer of its own (the title’s viewer shows the title only).",
         "Default size: a large title with a subtitle grows its row to fit (it overflowed the 52 dp row before); Android’s search row holds Material’s 56 dp search bar: 72 dp with the content props (8 dp above and below), 64 dp with the deprecated search description."
       ],
+      "gapKinds": [
+        "platform",
+        "platform",
+        "platform",
+        "platform",
+        "missing",
+        "platform",
+        "missing",
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
-      ]
+      ],
+      "nativeAdditions": []
     },
     "BottomAccessory": {
-      "status": "library-partial",
+      "status": "library-platform-differences",
       "catalog": "library-addition",
       "folder": "BottomAccessory",
       "file": "src/BottomAccessory/BottomAccessory.tsx",
@@ -7782,10 +8925,15 @@
         "Core has no tab bar accessory; drawn on the chrome glass as iOS 26’s UITabAccessory looks, not the system’s.",
         "Its move between the placements is a layout swap (springing only where the engine’s glass view animates layout)."
       ],
+      "gapKinds": [
+        "platform",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
-      ]
+      ],
+      "nativeAdditions": []
     },
     "ChatComposerCapsule": {
       "status": "library-partial",
@@ -7809,10 +8957,16 @@
         "No glass on the field: fill, elevation and focus are ChatComposer’s on Android and iOS alike (a translucent field would need Reduce Transparency’s solid fallback).",
         "No focus ring: React Native does not tell keyboard focus from touch focus, so the field shows no focus look on any focus (as Messages): no outline, no raise. Carries the default input’s gaps (no trigger menus, inline tokens, history recall or file intake)."
       ],
+      "gapKinds": [
+        "platform",
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
-      ]
+      ],
+      "nativeAdditions": []
     },
     "ChatMessageActions": {
       "status": "library-partial",
@@ -7841,10 +8995,16 @@
         "Copy is drawn only with a clipboard engine (React Native core has none). Share calls back: the app opens the system share sheet (no share capability seam yet).",
         "No overflow menu when the row is too narrow, no version pager of its own (pass one as a child) and no shared item list with the long-press ContextMenu: the app keeps the two in step."
       ],
+      "gapKinds": [
+        "platform",
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
-      ]
+      ],
+      "nativeAdditions": []
     },
     "Image": {
       "status": "library-partial",
@@ -7896,10 +9056,21 @@
         "Without `ratio` the frame fills its parent, which must give it a size; the picture’s own aspect ratio is not read.",
         "A source that fails is not retried."
       ],
+      "gapKinds": [
+        "platform",
+        "missing",
+        "missing",
+        "platform",
+        "missing",
+        "platform",
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
-      ]
+      ],
+      "nativeAdditions": []
     },
     "KeyboardAccessoryView": {
       "status": "library-partial",
@@ -7922,10 +9093,18 @@
         "chrome=\"glass\" is the library’s chrome glass (the platform’s glass view where present); it paints solid while the keyboard is up and inside a sheet, never glass on another material.",
         "On a tabbed screen with a floating TabBar the app wraps the accessory in a View whose bottom margin is the bar’s height (TabBar onHeightChange); the accessory does not read the tab bar itself."
       ],
+      "gapKinds": [
+        "platform",
+        "missing",
+        "platform",
+        "platform",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
-      ]
+      ],
+      "nativeAdditions": []
     },
     "SearchInput": {
       "status": "library-partial",
@@ -7959,9 +9138,19 @@
         "Cancel (iOS) slides in on the theme’s fast timing; whether that matches UIKit’s animation is not measured. Android’s search bar does not expand into Material’s full-screen search view.",
         "On iOS the capsule narrows and Cancel slides on the native driver, but the text inside takes its new width at once: a long query that scrolls re-flows in one step rather than with the capsule."
       ],
+      "gapKinds": [
+        "platform",
+        "platform",
+        "missing",
+        "missing",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
+      ],
+      "nativeAdditions": [
+        "native presentation"
       ]
     },
     "TabBar": {
@@ -7991,9 +9180,19 @@
         "iOS: drawn on the chrome glass to the system bar’s sizes; it is not UITabBar (no system search tab, sidebar adaptation or customization). The minimize springs only where the platform’s glass view animates layout; drawn, the layout swaps.",
         "Android: Material 3’s navigation bar, drawn; minimize hides the bar on scroll (both minimize values)."
       ],
+      "gapKinds": [
+        "missing",
+        "platform",
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
+      ],
+      "nativeAdditions": [
+        "minimize on scroll",
+        "bottom accessory"
       ]
     },
     "Vector": {
@@ -8012,10 +9211,15 @@
         "Core has no drawing primitive. Shapes are drawn by the platform vector view (`NativeVectorView`: CoreGraphics on iOS, Canvas on Android); without it or with the platform off nothing is drawn.",
         "Paths, fills, strokes, dashes, linear/radial gradients, and groups with clips, masks, opacity and transforms: no text, filters, shadows, images, path animation or hit testing."
       ],
+      "gapKinds": [
+        "platform",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
-      ]
+      ],
+      "nativeAdditions": []
     },
     "WebContent": {
       "status": "library-partial",
@@ -8045,10 +9249,18 @@
         "No navigation chrome (back, forward, address), no downloads, no file uploads, no permission prompts (camera, location): links to other origins open in the system browser.",
         "Android draws the page in software by default: WebView’s GPU drawing crashed inside a screen transition on the emulator. `layerTypeAndroid=\"hardware\"` opts into the GPU (WebGL, hardware video, smooth scrolling)."
       ],
+      "gapKinds": [
+        "platform",
+        "platform",
+        "missing",
+        "missing",
+        "platform"
+      ],
       "platforms": [
         "ios",
         "android"
-      ]
+      ],
+      "nativeAdditions": []
     },
     "WebView": {
       "status": "library-partial",
@@ -8074,10 +9286,16 @@
         "The web view comes from a capability engine (the platform package: WKWebView on iOS, WebView on Android). Without one it shows the page’s text for `html` and an Open in browser button for `url`.",
         "No navigation chrome, downloads, file uploads or permission prompts. Android draws in software by default; `layerTypeAndroid=\"hardware\"` opts into the GPU."
       ],
+      "gapKinds": [
+        "platform",
+        "platform",
+        "missing"
+      ],
       "platforms": [
         "ios",
         "android"
-      ]
+      ],
+      "nativeAdditions": []
     }
   }
 }

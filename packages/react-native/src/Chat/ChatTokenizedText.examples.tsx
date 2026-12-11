@@ -20,9 +20,18 @@ export const examples = defineExamples<ChatTokenizedTextProps>({
   name: 'ChatTokenizedText',
   status: 'partial',
   gaps: [
-    'Custom-render tokens ({value, render}) are not offered: only the portable badge config is matched and drawn.',
-    'Chips are inline views inside one RN Text run: their baseline alignment and line wrapping are React Native’s inline-attachment layout (not measured against core).',
-    'The text run is one accessibility element whose label substitutes each token’s label for its value; the chips are not separate elements.',
+    {
+      kind: 'missing',
+      text: 'Custom-render tokens ({value, render}) are not offered: only the portable badge config is matched and drawn.',
+    },
+    {
+      kind: 'platform',
+      text: 'Chips are inline views inside one RN Text run: their baseline alignment and line wrapping are React Native’s inline-attachment layout (not measured against core).',
+    },
+    {
+      kind: 'platform',
+      text: 'The text run is one accessibility element whose label substitutes each token’s label for its value; the chips are not separate elements.',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [

@@ -151,22 +151,68 @@ export const examples = defineExamples<MarkdownProps>({
   name: 'Markdown',
   status: 'partial',
   gaps: [
-    'Syntax read by the library parser: CommonMark headings (ATX and setext), paragraphs, hard and soft breaks, emphasis and strong, code spans, fenced and indented code, blockquotes, ordered and bullet lists, thematic breaks, inline and reference links and images, angle autolinks, backslash escapes and character references; GFM tables, task items, strikethrough and literal autolinks (autolink="gfm"). Not read: footnotes, math (`$…$` stays written text; its renderer prop is web-only), citations (`sources` is web-only, so [id] markers stay written), frontmatter and every plugin (`plugins`, `inlinePlugins`, `components`, `codeLanguages` are web-only).',
-    'Raw HTML is never rendered or executed: an HTML block (up to the next blank line, for every kind of block) and inline tags are shown as the text they were written with.',
-    'A link inside a sentence is a pressable span of the paragraph’s RN Text: it has the link role but no hit-floor padding, no target-audit entry, no focus ring and no title tooltip. A link that is the whole paragraph is the library’s Link, which has all of them (its title becomes the tooltip).',
-    'onLinkClick receives the href and runs before the link opens; core’s return-false to stop navigation is not offered (type override). Wrap Markdown in LinkProvider to route links or to open nothing.',
-    'Streaming re-parses the whole source on each change (no incremental parse state); a block that arrives later fades in (not under Reduce Motion), text growing inside an existing block does not fade, and an unfinished trailing marker (an unclosed ** or [) shows as written until it closes.',
-    'Tables are the library’s own drawing (Views, not the library’s Table component): equal-width columns, no horizontal scrolling, no table semantics for screen readers (React Native has no table role), cells read row by row.',
-    'Images: only a paragraph made of images draws them (RN Image, a 16:9 frame until the image reports its size). An image inside a sentence shows its alt words; a `data:` or rejected URL, or one that fails to load (relative paths have no base here), shows its alt words.',
-    'Heading levels are not conveyed to screen readers (React Native has no heading-level property, a gap Heading shares); a title with formatting or a link is an RN Text with Heading’s styles and the header role.',
-    'Lists set the list role on their container; React Native conveys no item count or position. Bullets are hidden from screen readers; task boxes are read-only checkboxes (checked, disabled).',
-    'Named character references cover a common subset (amp, lt, gt, quot, nbsp, copy, dashes, quotes, arrows, accents …); other names stay as written. Numeric references decode in full.',
-    'Parser simplifications: lazy continuation lines are approximated; a link inside a link label is read as text and the outer link kept (CommonMark keeps the inner one), and a link inside an image’s label stays as written in the image’s alt text, brackets and destination included (CommonMark keeps only the link’s words); link labels match case-insensitively without full Unicode case folding.',
-    'display="inline" draws one RN Text in the body style, or in the style a SurroundingText owner publishes; placed inside a caller’s own RN Text it does not take that Text’s font.',
-    'contentWidth takes dp only; core’s CSS length strings are not offered (type override).',
-    'Code blocks are the library’s CodeBlock and keep its gaps: Copy is drawn only with a clipboard engine (React Native core has no clipboard API; onCodeCopy reports a copy) and highlighting is approximate.',
-    'isSelectable selects across headings, paragraphs and list items only with the selectable text engine (the platform’s NativeSelectableTextView; one native view per run of prose blocks); code, tables, dividers, block images and task lists end a run, and without the engine each prose Text is selectable on its own (React Native `selectable`). It conflicts with a long-press ContextMenu around the document (one hold cannot open both), so offer a “Select Text” menu row instead.',
+    {
+      kind: 'missing',
+      text: 'Syntax read by the library parser: CommonMark headings (ATX and setext), paragraphs, hard and soft breaks, emphasis and strong, code spans, fenced and indented code, blockquotes, ordered and bullet lists, thematic breaks, inline and reference links and images, angle autolinks, backslash escapes and character references; GFM tables, task items, strikethrough and literal autolinks (autolink="gfm"). Not read: footnotes, math (`$…$` stays written text; its renderer prop is web-only), citations (`sources` is web-only, so [id] markers stay written), frontmatter and every plugin (`plugins`, `inlinePlugins`, `components`, `codeLanguages` are web-only).',
+    },
+    {
+      kind: 'platform',
+      text: 'Raw HTML is never rendered or executed: an HTML block (up to the next blank line, for every kind of block) and inline tags are shown as the text they were written with.',
+    },
+    {
+      kind: 'missing',
+      text: 'A link inside a sentence is a pressable span of the paragraph’s RN Text: it has the link role but no hit-floor padding, no target-audit entry, no focus ring and no title tooltip. A link that is the whole paragraph is the library’s Link, which has all of them (its title becomes the tooltip).',
+    },
+    {
+      kind: 'missing',
+      text: 'onLinkClick receives the href and runs before the link opens; core’s return-false to stop navigation is not offered (type override). Wrap Markdown in LinkProvider to route links or to open nothing.',
+    },
+    {
+      kind: 'platform',
+      text: 'Streaming re-parses the whole source on each change (no incremental parse state); a block that arrives later fades in (not under Reduce Motion), text growing inside an existing block does not fade, and an unfinished trailing marker (an unclosed ** or [) shows as written until it closes.',
+    },
+    {
+      kind: 'missing',
+      text: 'Tables are the library’s own drawing (Views, not the library’s Table component): equal-width columns, no horizontal scrolling, no table semantics for screen readers (React Native has no table role), cells read row by row.',
+    },
+    {
+      kind: 'missing',
+      text: 'Images: only a paragraph made of images draws them (RN Image, a 16:9 frame until the image reports its size). An image inside a sentence shows its alt words; a `data:` or rejected URL, or one that fails to load (relative paths have no base here), shows its alt words.',
+    },
+    {
+      kind: 'platform',
+      text: 'Heading levels are not conveyed to screen readers (React Native has no heading-level property, a gap Heading shares); a title with formatting or a link is an RN Text with Heading’s styles and the header role.',
+    },
+    {
+      kind: 'platform',
+      text: 'Lists set the list role on their container; React Native conveys no item count or position. Bullets are hidden from screen readers; task boxes are read-only checkboxes (checked, disabled).',
+    },
+    {
+      kind: 'missing',
+      text: 'Named character references cover a common subset (amp, lt, gt, quot, nbsp, copy, dashes, quotes, arrows, accents …); other names stay as written. Numeric references decode in full.',
+    },
+    {
+      kind: 'missing',
+      text: 'Parser simplifications: lazy continuation lines are approximated; a link inside a link label is read as text and the outer link kept (CommonMark keeps the inner one), and a link inside an image’s label stays as written in the image’s alt text, brackets and destination included (CommonMark keeps only the link’s words); link labels match case-insensitively without full Unicode case folding.',
+    },
+    {
+      kind: 'missing',
+      text: 'display="inline" draws one RN Text in the body style, or in the style a SurroundingText owner publishes; placed inside a caller’s own RN Text it does not take that Text’s font.',
+    },
+    {
+      kind: 'missing',
+      text: 'contentWidth takes dp only; core’s CSS length strings are not offered (type override).',
+    },
+    {
+      kind: 'missing',
+      text: 'Code blocks are the library’s CodeBlock and keep its gaps: Copy is drawn only with a clipboard engine (React Native core has no clipboard API; onCodeCopy reports a copy) and highlighting is approximate.',
+    },
+    {
+      kind: 'platform',
+      text: 'isSelectable selects across headings, paragraphs and list items only with the selectable text engine (the platform’s NativeSelectableTextView; one native view per run of prose blocks); code, tables, dividers, block images and task lists end a run, and without the engine each prose Text is selectable on its own (React Native `selectable`). It conflicts with a long-press ContextMenu around the document (one hold cannot open both), so offer a “Select Text” menu row instead.',
+    },
   ],
+  nativeAdditions: ['selectable text', 'windowed'],
   platforms: ['ios', 'android'],
   examples: [
     {

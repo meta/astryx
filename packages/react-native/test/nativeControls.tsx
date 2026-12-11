@@ -79,7 +79,7 @@ function RecordedNativeTextInput({
   onBlur?: () => void;
 }): React.JSX.Element {
   const focused = React.useRef(false);
-  // The handle comes through `ref` (React 19: a prop) or, until 0.2.0, `handleRef`.
+  // The handle comes through `ref` (React 19: a prop) or, until 0.8.0, `handleRef`.
   React.useImperativeHandle<NativeTextInputHandle, NativeTextInputHandle>(
     ref ?? handleRef,
     () => ({

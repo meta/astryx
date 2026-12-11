@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * BarButtonGroup — deprecated (removed in 0.2.0): the run of bar buttons AppHeader draws for one side of its bar, under its
+ * BarButtonGroup — deprecated (removed in 0.8.0): the run of bar buttons AppHeader draws for one side of its bar, under its
  * own name (the implementation is AppHeader's, in AppHeader/internal/barButtonGroup.tsx).
  */
 import React from 'react';
@@ -20,7 +20,7 @@ export {
 
 /**
  * @deprecated Put a ButtonGroup of IconButtons in AppHeader's `startContent` / `endContent`: the header draws it as one glass
- * capsule. Removed in 0.2.0.
+ * capsule. Removed in 0.8.0.
  */
 export function BarButtonGroup(props: BarButtonGroupProps): React.JSX.Element {
   const {...base} = props;

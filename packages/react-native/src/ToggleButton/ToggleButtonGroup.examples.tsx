@@ -58,9 +58,18 @@ export const examples = defineExamples<ToggleButtonGroupProps>({
   name: 'ToggleButtonGroup',
   status: 'partial',
   gaps: [
-    'value/onChange use the selected values as a list in both modes (single holds zero or one), not core\'s string | null for type="single": core\'s union has no portable form (type override).',
-    'The group is not a single focus stop with arrow-key movement between members (core roving focus); each member is its own element and focus stop.',
-    'On iOS the group root is a container named by the label (role group), but React Native 0.88 sets no UIAccessibility container type, so VoiceOver is not expected to announce a container’s name on entry; the label stays reachable as the hidden text element read before the first member. Not heard on a device.',
+    {
+      kind: 'platform',
+      text: 'value/onChange use the selected values as a list in both modes (single holds zero or one), not core\'s string | null for type="single": core\'s union has no portable form (type override).',
+    },
+    {
+      kind: 'missing',
+      text: 'The group is not a single focus stop with arrow-key movement between members (core roving focus); each member is its own element and focus stop.',
+    },
+    {
+      kind: 'platform',
+      text: 'On iOS the group root is a container named by the label (role group), but React Native 0.88 sets no UIAccessibility container type, so VoiceOver is not expected to announce a container’s name on entry; the label stays reachable as the hidden text element read before the first member. Not heard on a device.',
+    },
   ],
   platforms: ['ios', 'android'],
   grid: ['orientation', 'size'],

@@ -79,7 +79,7 @@ export function useMediaPlayer(
     NO_SOURCE(audio),
   );
   const {rate, volume, isMuted, isLooping, maxBitrate} = options;
-  // The current names, with the first build's accepted until 0.2.0 (`background`, `nowPlaying`, `skipInterval`, `video`).
+  // The current names, with the first build's accepted until 0.8.0 (`background`, `nowPlaying`, `skipInterval`, `video`).
   const allowsBackground = options.allowsBackground ?? options.background;
   const showsNowPlaying = options.showsNowPlaying ?? options.nowPlaying;
   const skipIntervalSeconds =

@@ -46,7 +46,7 @@ import type {NativePasteValue} from '../../../platform/src/index';
 import type {PasteButtonCoreProps, PasteType, PasteValue} from './props';
 import {useButtonStyles as usePasteButtonStyles} from '../../Button/Button.styles';
 
-/** @deprecated PasteButton leaves the package: keep a copy in your app (the native paste control stays in the platform layer). Removed in 0.2.0. */
+/** @deprecated PasteButton leaves the package: keep a copy in your app (the native paste control stays in the platform layer). Removed in 0.8.0. */
 export type PasteButtonProps = PasteButtonCoreProps & RNBaseProps;
 
 const DEFAULT_TYPES: ReadonlyArray<PasteType> = ['text'];
@@ -72,7 +72,7 @@ export function resetPasteButtonWarningsForTesting(): void {
   warnedImageOnly = false;
 }
 
-/** @deprecated PasteButton leaves the package: keep a copy in your app (the native paste control stays in the platform layer). Removed in 0.2.0. */
+/** @deprecated PasteButton leaves the package: keep a copy in your app (the native paste control stays in the platform layer). Removed in 0.8.0. */
 export function PasteButton({
   onPaste,
   acceptedTypes,

@@ -113,17 +113,48 @@ export const examples = defineExamples<SelectorProps>({
   name: 'Selector',
   status: 'partial',
   gaps: [
-    'options take option objects only: core’s plain strings, dividers ({type: "divider"}) and sections ({type: "section"}) have no portable form, and an option’s description, icon and secondary control are web-only (upstream additions).',
-    'renderOption and renderValue are web-only (render functions returning web UI); rows always show the option label.',
-    'Clearing reports "" through onChange; core reports null (the portable callback takes a string).',
-    'No keyboard typeahead on the closed trigger and no arrow-key highlight in the panel (core’s hardware-keyboard model).',
-    'iOS menuStyle="popUp" opens the drawn panel over the control but does not move the selected row over the trigger as UIKit does.',
-    'iOS system menu (SystemMenuProvider with the platform package): only a pullDown or popUp list of at most 8 options with no search, no clear button and not loading opens as UIKit’s menu (both styles anchor UIKit’s menu at the control; UIKit’s pop-up title-changing button is not used, since the control is Astryx’s); longer, searchable or clearable lists keep the drawn panel.',
-    'Read-only is not conveyed to screen readers (React Native has no read-only state); the trigger only stops opening.',
-    'disabledMessage shows on a long press and is the accessibility hint; core shows it on hover/keyboard focus.',
-    'Without a LayerProvider the panel is drawn in place under the control: no flip, no clamp, no outside-tap dismissal.',
-    'The open anchored list is an accessibility modal on iOS (the layer host takes accessibilityViewIsModal; focus moves to the selected row, escape closes it). TalkBack has no sibling-modal equivalent here, so on Android the page beside the list stays reachable; whether VoiceOver stays inside was checked in the simulator’s accessibility tree, not heard on a device.',
+    {
+      kind: 'missing',
+      text: 'options take option objects only: core’s plain strings, dividers ({type: "divider"}) and sections ({type: "section"}) have no portable form, and an option’s description, icon and secondary control are web-only (upstream additions).',
+    },
+    {
+      kind: 'missing',
+      text: 'renderOption and renderValue are web-only (render functions returning web UI); rows always show the option label.',
+    },
+    {
+      kind: 'platform',
+      text: 'Clearing reports "" through onChange; core reports null (the portable callback takes a string).',
+    },
+    {
+      kind: 'missing',
+      text: 'No keyboard typeahead on the closed trigger and no arrow-key highlight in the panel (core’s hardware-keyboard model).',
+    },
+    {
+      kind: 'missing',
+      text: 'iOS menuStyle="popUp" opens the drawn panel over the control but does not move the selected row over the trigger as UIKit does.',
+    },
+    {
+      kind: 'platform',
+      text: 'iOS system menu (SystemMenuProvider with the platform package): only a pullDown or popUp list of at most 8 options with no search, no clear button and not loading opens as UIKit’s menu (both styles anchor UIKit’s menu at the control; UIKit’s pop-up title-changing button is not used, since the control is Astryx’s); longer, searchable or clearable lists keep the drawn panel.',
+    },
+    {
+      kind: 'platform',
+      text: 'Read-only is not conveyed to screen readers (React Native has no read-only state); the trigger only stops opening.',
+    },
+    {
+      kind: 'missing',
+      text: 'disabledMessage shows on a long press and is the accessibility hint; core shows it on hover/keyboard focus.',
+    },
+    {
+      kind: 'platform',
+      text: 'Without a LayerProvider the panel is drawn in place under the control: no flip, no clamp, no outside-tap dismissal.',
+    },
+    {
+      kind: 'platform',
+      text: 'The open anchored list is an accessibility modal on iOS (the layer host takes accessibilityViewIsModal; focus moves to the selected row, escape closes it). TalkBack has no sibling-modal equivalent here, so on Android the page beside the list stays reachable; whether VoiceOver stays inside was checked in the simulator’s accessibility tree, not heard on a device.',
+    },
   ],
+  nativeAdditions: ['iOS system menu'],
   platforms: ['ios', 'android'],
   grid: ['size', 'variant'],
   examples: [

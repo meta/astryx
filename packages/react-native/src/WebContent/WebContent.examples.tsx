@@ -57,11 +57,26 @@ export const examples = defineExamples<WebContentProps>({
   catalog: 'library-addition',
   status: 'partial',
   gaps: [
-    'Core has no web content component; the contract is this library’s own. It is the inline-document pattern on WebView, the primitive.',
-    'The web view comes from a capability engine (the platform package: WKWebView on iOS, WebView on Android). Without one (Jest, web, an app without the package) WebContent shows the page’s text for `html` and an Open in browser button for `url`.',
-    'Android: the page’s `prefers-color-scheme` follows the app’s theme rather than the Astryx mode (the root’s CSS `color-scheme` does follow it); on a WebView older than AndroidX WebKit’s document-start scripts, messages from frames cannot be told from the page’s own.',
-    'No navigation chrome (back, forward, address), no downloads, no file uploads, no permission prompts (camera, location): links to other origins open in the system browser.',
-    'Android draws the page in software by default: WebView’s GPU drawing crashed inside a screen transition on the emulator. `layerTypeAndroid="hardware"` opts into the GPU (WebGL, hardware video, smooth scrolling).',
+    {
+      kind: 'platform',
+      text: 'Core has no web content component; the contract is this library’s own. It is the inline-document pattern on WebView, the primitive.',
+    },
+    {
+      kind: 'platform',
+      text: 'The web view comes from a capability engine (the platform package: WKWebView on iOS, WebView on Android). Without one (Jest, web, an app without the package) WebContent shows the page’s text for `html` and an Open in browser button for `url`.',
+    },
+    {
+      kind: 'missing',
+      text: 'Android: the page’s `prefers-color-scheme` follows the app’s theme rather than the Astryx mode (the root’s CSS `color-scheme` does follow it); on a WebView older than AndroidX WebKit’s document-start scripts, messages from frames cannot be told from the page’s own.',
+    },
+    {
+      kind: 'missing',
+      text: 'No navigation chrome (back, forward, address), no downloads, no file uploads, no permission prompts (camera, location): links to other origins open in the system browser.',
+    },
+    {
+      kind: 'platform',
+      text: 'Android draws the page in software by default: WebView’s GPU drawing crashed inside a screen transition on the emulator. `layerTypeAndroid="hardware"` opts into the GPU (WebGL, hardware video, smooth scrolling).',
+    },
   ],
   platforms: ['ios', 'android'],
   examples: [
