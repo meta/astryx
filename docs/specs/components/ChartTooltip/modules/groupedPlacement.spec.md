@@ -3,11 +3,11 @@ schema_version: 3
 template_version: 4
 kind: module
 id: module:ChartTooltip/groupedPlacement
-authority: draft
+authority: current
 archive_reason: null
 superseded_by: null
-approved_by: null
-approved_at: null
+approved_by: marie-lucas
+approved_at: 2026-12-11
 owners: [marie-lucas, cixzhang]
 review_triggers: [behavior, layout]
 verified_by:
