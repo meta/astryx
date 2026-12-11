@@ -167,7 +167,7 @@ function NextPageButton() {
         },
         {
           type: 'prose',
-          text: 'Render one fixed glyph and wrap it in the shared `rtlStyles.mirror` (a `scaleX(-1)` that only applies under `[dir="rtl"]`). It flips from the ancestor `dir` through the cascade, so it works on the server with no hydration flash. Do not pick `chevronLeft` vs `chevronRight` in JS. This is how Pagination, Calendar, and Carousel handle their chevrons.',
+          text: 'Render one fixed glyph and wrap it in the shared `rtlStyles.mirror` (a `scaleX(-1)` that only applies under `[dir="rtl"]`). It flips from the ancestor `dir` through the cascade, so it works on the server with no hydration flash. Do not pick `chevronLeft` vs `chevronRight` in JS. This is how `Pagination`, `Calendar`, and `Carousel` handle their chevrons.',
         },
         {
           type: 'code',
@@ -201,7 +201,7 @@ function NextButton() {
         },
         {
           type: 'prose',
-          text: "Reach for it only when you genuinely need the direction value during render and none of the above fit. It's SSR-safe and returns `'ltr'` outside a provider (matching `useTranslator`'s silent fallback), but it's the one path that can mismatch on hydration if the provider's `direction` disagrees with `<html dir>`; so prefer the options above, which resolve purely from the DOM. A few astryx components still read it during render: the calendar month lists of DateInput, DateRangeInput and DateTimeInput, and Markdown.",
+          text: "Reach for it only when you genuinely need the direction value during render and none of the above fit. It's SSR-safe and returns `'ltr'` outside a provider (matching `useTranslator`'s silent fallback), but it's the one path that can mismatch on hydration if the provider's `direction` disagrees with `<html dir>`; so prefer the options above, which resolve purely from the DOM. A few astryx components still read it during render: the calendar month lists of `DateInput`, `DateRangeInput` and `DateTimeInput`, and `Markdown`.",
         },
         {
           type: 'heading',
