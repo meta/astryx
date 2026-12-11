@@ -74,12 +74,16 @@ prop only for behavior it owns (`architecture:public-component-api/INV33`).
 - **FR4 — Behavior lives in hooks the parts share.** The family's owned
   behavior is the viewer, the mode, the actions (post, edit, delete, react,
   retry, resolve, reopen), drafts, selection, edit history loading and
-  failures. Each part takes the behavior props it uses, and with no
-  `CommentsProvider` around it, the part holds that behavior as its own scope,
-  so a standalone `Comment` or `CommentThread` needs no provider.
-  `CommentsProvider` is optional: it holds one scope for parts that a product
-  places apart and that share one viewer, set of actions, drafts and selection,
-  such as threads in a document's margin beside a side list, or many markers on
+  failures. Every behavior prop on every part is optional. Inside a
+  `CommentsProvider`, a part reads each behavior it does not get as a prop
+  from the provider. With no provider around it, a part works on its own from
+  the props it gets: it shows its content, and it offers only the behavior
+  whose props it gets, so a standalone `Comment` or `CommentThread` needs no
+  provider. A prop passed to a part wins over the provider's value for that
+  part. `CommentsProvider` stays optional: it holds one scope for parts that a
+  product places apart and that share one viewer, set of actions, drafts and
+  selection, such as threads in a document's margin beside a side list, or
+  many markers on
   one video (DEC-10). `useCommentThread` gives a thread's open state, replies
   and the people typing in it (each once, without the viewer);
   `useCommentComposer` gives the draft, the inserting of text at the caret,
@@ -169,18 +173,18 @@ keeps as a prop.
 
 ## Verification
 
-| Contract | Verification                                                                                                            | Representative states                                                                                      | Mutation or failure expectation                                                                                                                                                                        |
-| -------- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| FR1      | Public-API report and export tests                                                                                      | every part and hook                                                                                        | a part named for a mechanism, or a missing export, fails                                                                                                                                               |
-| FR2      | `Comment` alone: render, keyboard and announcement tests                                                                | read-only, with actions, with a custom body                                                                | a `Comment` that needs a list or thread to render fails                                                                                                                                                |
-| FR3      | The default `CommentThread`, `CommentList` and `CommentLayout` compared with the same parts arranged by hand            | panel, standalone thread, embedded                                                                         | a composed arrangement that loses focus return or announcements fails                                                                                                                                  |
-| FR4      | Hook tests for `useCommentThread`, `useCommentComposer` and `useCommentHistory`, under `CommentsProvider` and with none | typing people with the viewer and duplicates, an insert at the caret, a history that answers at once       | a typing list that repeats a person or includes the viewer, or an insert that loses the caret, fails                                                                                                   |
-| FR5      | The public-API report                                                                                                   | every part                                                                                                 | a new render-function, layout-number or piece-switching flag prop fails; a named element prop passes                                                                                                   |
-| FR6      | Real-browser layout checks of a child in each column                                                                    | a typing line, an action row                                                                               | a child that needs a width to line up fails                                                                                                                                                            |
-| FR7      | First-load size reports                                                                                                 | with and without each optional piece                                                                       | an unused picker, typing line or history in the eager graph fails                                                                                                                                      |
-| FR8      | The migration table's cases as tests                                                                                    | each row                                                                                                   | a current product case that cannot be rebuilt fails                                                                                                                                                    |
-| FR9      | `Comment` role and accessible-name tests, alone, in a `CommentThread` and in `CommentList`                              | a comment by a person, by an agent, edited; two comments by one author in one thread, in different minutes | a comment without an article role, a name without author and absolute creation time, a name that uses the relative label, or two comments by one author in different minutes with the same name, fails |
-| FR10     | Announcement-routing tests with a composed typing child                                                                 | inside `CommentList`'s log and in a standalone thread; one person, two people, the viewer typing           | a typing change announced twice, or not at all, fails                                                                                                                                                  |
+| Contract | Verification                                                                                                            | Representative states                                                                                                                                                          | Mutation or failure expectation                                                                                                                                                                             |
+| -------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR1      | Public-API report and export tests                                                                                      | every part and hook                                                                                                                                                            | a part named for a mechanism, or a missing export, fails                                                                                                                                                    |
+| FR2      | `Comment` alone: render, keyboard and announcement tests                                                                | read-only, with actions, with a custom body                                                                                                                                    | a `Comment` that needs a list or thread to render fails                                                                                                                                                     |
+| FR3      | The default `CommentThread`, `CommentList` and `CommentLayout` compared with the same parts arranged by hand            | panel, standalone thread, embedded                                                                                                                                             | a composed arrangement that loses focus return or announcements fails                                                                                                                                       |
+| FR4      | Hook tests for `useCommentThread`, `useCommentComposer` and `useCommentHistory`, under `CommentsProvider` and with none | typing people with the viewer and duplicates, an insert at the caret, a history that answers at once; each part alone with only its props; a part's own prop inside a provider | a typing list that repeats a person or includes the viewer, an insert that loses the caret, a part that needs a provider to show its content, or a provider value that wins over the part's own prop, fails |
+| FR5      | The public-API report                                                                                                   | every part                                                                                                                                                                     | a new render-function, layout-number or piece-switching flag prop fails; a named element prop passes                                                                                                        |
+| FR6      | Real-browser layout checks of a child in each column                                                                    | a typing line, an action row                                                                                                                                                   | a child that needs a width to line up fails                                                                                                                                                                 |
+| FR7      | First-load size reports                                                                                                 | with and without each optional piece                                                                                                                                           | an unused picker, typing line or history in the eager graph fails                                                                                                                                           |
+| FR8      | The migration table's cases as tests                                                                                    | each row                                                                                                                                                                       | a current product case that cannot be rebuilt fails                                                                                                                                                         |
+| FR9      | `Comment` role and accessible-name tests, alone, in a `CommentThread` and in `CommentList`                              | a comment by a person, by an agent, edited; two comments by one author in one thread, in different minutes                                                                     | a comment without an article role, a name without author and absolute creation time, a name that uses the relative label, or two comments by one author in different minutes with the same name, fails      |
+| FR10     | Announcement-routing tests with a composed typing child                                                                 | inside `CommentList`'s log and in a standalone thread; one person, two people, the viewer typing                                                                               | a typing change announced twice, or not at all, fails                                                                                                                                                       |
 
 ## Decision log
 
@@ -274,18 +278,21 @@ region. `layout` and `composerPosition` go: the shell is the pane, and a list
 without it is embedded. `ChatLayout`'s `scrollButton` and `scrollRef` are not
 taken, since no Comments case uses them.
 
-### DEC-10 — The provider is optional
+### DEC-10 — The provider is optional, and every part works on its own
 
 **Reference:** `spec:AST-145/DEC-10`
-**Decider:** proposed; Cindy Zhang's final review decides
+**Decider:** `cixzhang`, 2026-12-11
 
 FR4. Raised by Cindy Zhang's question, 2026-12-10: "Do we need comment provider
-or can that be part of comment list?" The provider cannot be part of
-`CommentList` or `CommentLayout`, because a standalone `Comment` or
+or can that be part of comment list?" The owner decided, 2026-12-11: "okay I
+think all the actions and viewer and stuff could be optional so if provider is
+there it gains it automatically, if not you have to provide it to see the
+content", and "we can still ahve a provider but seems like building the
+component on it's own should be possible as well". The provider cannot be part
+of `CommentList` or `CommentLayout`, because a standalone `Comment` or
 `CommentThread` (FR2) still needs the viewer, the actions and drafts, with no
-list around it. `ChatLayout` has no provider because Chat shares no behavior
-across its parts. So each part holds its own scope, and the provider is only
-for parts placed apart that share one scope.
+list around it. A prop passed to a part wins over the provider's value, so a
+product can change one part without a second provider.
 
 ## Open questions
 
