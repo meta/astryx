@@ -80,8 +80,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 - **Two divider owners can paint one boundary (FR4).** A panel with
   `hasDivider` beside a ResizeHandle that draws the same line paints the
-  boundary twice; nothing prevents it, so callers keep `hasDivider={false}`
-  when the ResizeHandle owns the line (`family:layout-regions` FR5).
+  boundary twice; nothing prevents it (`family:layout-regions` FR5).
 
 ## Ownership boundary
 
@@ -168,10 +167,10 @@ Consumer migration instructions belong in consumer docs and release notes.
   an accessible name (the caller's `label`, or a translated "Content"), so a
   screen reader that reaches it, including as a browser-made Tab stop,
   announces it; Tab behavior is the browser's (owner decision, 2026-11-04).
-  A caller's `role` takes only the caller's `label` (AR1). Where the browser makes no Tab stop of it, a
-  scrolling region whose content holds nothing focusable can't be scrolled
-  from the keyboard. The caller then adds a focusable child or uses
-  ScrollableArea.
+  A caller's `role` takes only the caller's `label` (AR1). AR3 limit: where the browser makes no Tab
+  stop of a scroller (WebKit makes none; Chromium and Firefox do), a scrolling
+  region whose content holds nothing focusable can't be reached or scrolled
+  from the keyboard.
 
 ## Design relationships
 
