@@ -335,9 +335,9 @@ Requirement gaps:
   that message and commits nothing, where a press that moves focus commits
   the date at blur and submits.
 - FR2 gap: a `form` attribute on a `DateTimeInput` reaches the date segment's
-  input only. The time segment's input stays in the form around the field,
-  or in none, so a rejected time does not stop the form that the attribute
-  names.
+  input only. The time segment's input stays in the form around the field, or in
+  none: a rejected time stops the form around the field, and does not stop the
+  form that the attribute names.
 - FR3 gap: a member does not tell a person's press or Enter from one that
   script dispatches, so it also handles the browser's validation that follows
   a script `click()` on a submit button. In the task of a person's press or

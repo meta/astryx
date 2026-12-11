@@ -374,8 +374,9 @@ leading clock glyph uses `date-time-input-clock-icon`.
   still in it. The date segment has the gap that `component:DateInput` states
   for an edit after a kept rejection. A `form` attribute on the field reaches
   the date segment's input only (FR8): the time segment's input stays in the
-  form around the field, or in none, so a rejected time does not stop the form
-  that the attribute names (`spec:AST-120` FR1, FR2, and FR3 gaps).
+  form around the field, or in none, so a rejected time stops the form around
+  the field and does not stop the form that the attribute names (`spec:AST-120`
+  FR1, FR2, and FR3 gaps).
 - **Busy paint (FR9).** A busy field that is not disabled takes the disabled
   half-opacity paint, against `spec:AST-085` FR6.
 

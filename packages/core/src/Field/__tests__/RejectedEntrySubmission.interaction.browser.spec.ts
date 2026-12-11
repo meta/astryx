@@ -34,7 +34,8 @@ interface Member {
   posted: string | null;
   /**
    * The field holds back the Enter that commits typed text, so that Enter
-   * starts no submission. The next Enter starts one.
+   * starts no submission. An Enter after accepted text, or after kept
+   * unreadable text, starts one.
    */
   holdsEnterBack?: boolean;
   /** The field is not InputGroup-compatible; its story has two plain fields. */
@@ -148,9 +149,10 @@ for (const member of members) {
         .locator('xpath=following-sibling::*[@role="alert"]')
         .evaluate(alert => alert.textContent);
 
-    test('Enter and a press on Save submit nothing, cancel the browser report, and leave focus in the field', async ({
-      page,
-    }) => {
+    const enterAndPressTitle = member.holdsEnterBack
+      ? 'Enter commits and starts no submission; a press on Save submits nothing, cancels the browser report, and leaves focus in the field'
+      : 'Enter and a press on Save submit nothing, cancel the browser report, and leave focus in the field';
+    test(enterAndPressTitle, async ({page}) => {
       const canceled = await recordInvalid(page);
       await field(page).pressSequentially(member.rejected);
       await field(page).press('Enter');

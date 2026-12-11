@@ -109,8 +109,8 @@ type SurfaceRejection = 'none' | 'held' | 'shown';
  * `undefined` for emptied text, null for none.
  * The control that `controlRef` names fails constraint validation while it
  * holds a rejected entry: typed text whose rejection shows, or a refused time
- * that a native control holds from its edit until blur restores the
- * committed time.
+ * that a native control holds, from the edit or Enter that shows its
+ * rejection until blur restores the committed time.
  */
 export function useTypedTime({
   value,

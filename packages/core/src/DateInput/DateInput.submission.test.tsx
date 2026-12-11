@@ -181,7 +181,8 @@ describe('DateInput typed date in a native form', () => {
 
   // After a commit keeps rejected text, an edit keeps the shown rejection
   // until the text is a complete date. The browser validates before a commit
-  // can read the text.
+  // can read the text. This test pins a recorded gap: it changes when the gap
+  // closes.
   it('stops requestSubmit() with the shown rejection while an edit holds text that only a commit reads as a date', async () => {
     const onChange = vi.fn();
     const {form, onSubmit, user} = renderInForm({onChange});

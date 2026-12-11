@@ -33,7 +33,8 @@ export interface RejectedEntrySubmissionOptions {
   busyProps?: Record<string, unknown>;
   /**
    * Whether Enter on typed text commits the text and starts no submission,
-   * as a date field's Enter does. The next Enter then submits.
+   * as a date field's Enter does. An Enter after accepted text, or after
+   * kept unreadable text, then starts a submission.
    */
   holdsEnterBack?: boolean;
   /** Whether the member is InputGroup-compatible. Defaults to true. */
