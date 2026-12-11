@@ -214,27 +214,30 @@ for (const mode of ['light', 'dark'] as const) {
       const editor = page.locator('dialog[open]').last();
       const option = editor.getByRole(role, {name: choice, exact: true});
       await expect(option).not.toBeChecked();
-      const bounds = await option.boundingBox();
-      if (bounds == null) {
-        throw new Error(`No visible row for ${choice}`);
-      }
-      const colors = await editor
-        .locator(`.astryx-${role}-indicator`)
-        .evaluateAll(
-          (indicators, bounds) =>
-            indicators
-              .filter(indicator => {
-                const rect = indicator.getBoundingClientRect();
-                return (
-                  rect.width > 0 &&
-                  rect.top >= bounds.y - 1 &&
-                  rect.bottom <= bounds.y + bounds.height + 1
-                );
-              })
-              .map(indicator => getComputedStyle(indicator).borderTopColor),
-          bounds,
-        );
-      expect(colors).toEqual([expectedControl]);
+      // The filter sheet can still be moving into place, so read the row and
+      // its indicator again until they line up.
+      await expect
+        .poll(async () => {
+          const bounds = await option.boundingBox();
+          if (bounds == null) {
+            return [];
+          }
+          return editor.locator(`.astryx-${role}-indicator`).evaluateAll(
+            (indicators, bounds) =>
+              indicators
+                .filter(indicator => {
+                  const rect = indicator.getBoundingClientRect();
+                  return (
+                    rect.width > 0 &&
+                    rect.top >= bounds.y - 1 &&
+                    rect.bottom <= bounds.y + bounds.height + 1
+                  );
+                })
+                .map(indicator => getComputedStyle(indicator).borderTopColor),
+            bounds,
+          );
+        })
+        .toEqual([expectedControl]);
     }
   });
 }
