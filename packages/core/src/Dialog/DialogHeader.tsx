@@ -49,6 +49,18 @@ const END_OFFSET = '--_dialog-header-end-offset';
 const ROW_OFFSET = `min(var(${TITLE_OFFSET}), var(${END_OFFSET}), 0px)`;
 
 const styles = stylex.create({
+  // A DialogHeader in a padded container (a Dialog, or a Section in one)
+  // escapes that container's padding, so LayoutHeader's inset is the only
+  // inset, as in a Layout header slot. A Layout clears these variables for its
+  // regions, so the escape is zero in the slot.
+  hostEscape: {
+    marginInlineStart: 'calc(-1 * var(--container-padding-inline-start, 0px))',
+    marginInlineEnd: 'calc(-1 * var(--container-padding-inline-end, 0px))',
+    marginBlockStart: {
+      default: null,
+      ':first-child': 'calc(-1 * var(--container-padding-block-start, 0px))',
+    },
+  },
   container: {
     display: 'flex',
     alignItems: 'flex-start',
@@ -239,7 +251,7 @@ export function DialogHeader({
     <LayoutHeader
       ref={ref}
       hasDivider={hasDivider}
-      xstyle={xstyle}
+      xstyle={[styles.hostEscape, xstyle]}
       className={className}
       style={style}
       {...rest}>
