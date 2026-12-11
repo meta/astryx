@@ -14,10 +14,19 @@ import {
   findingChecks,
   formatReport,
   mergeConflicts,
-  reviewSizeAdvice,
 } from './pre-review.mjs';
 
 const repoRoot = path.resolve(import.meta.dirname, '..');
+
+/** The text of the former size guideline and its split advice. */
+const SIZE_ADVICE = [
+  /\b2,?000\b/,
+  /guideline/i,
+  /prefer (?:pull requests )?under/i,
+  /suggest a split/i,
+  /consider splitting/i,
+  /authored lines/i,
+];
 
 /** A unified diff that adds `lines` to `file`. */
 function diffAdding(file, lines) {
@@ -224,7 +233,7 @@ describe('formatReport', () => {
       records: [{id: 'component:A', path: 'docs/specs/components/A/A.spec.md'}],
       claims: [],
       baselines: {command: null, claims: []},
-      authoredLines: 12,
+      churn: {files: 1, added: 10, removed: 2},
       merge: {conflicts: []},
       findings: [finding],
       checks: [
@@ -232,8 +241,7 @@ describe('formatReport', () => {
       ],
       checklist: 'docs/contributing/pull-requests.md#pre-review-checklist',
     });
-    expect(text).toContain('Authored lines: 12 (guideline 2000;');
-    expect(text).not.toContain('consider splitting');
+    expect(text).toContain('Churn: 1 file, +10 −2 (');
     expect(text).toContain('Merge into origin/main: clean');
     expect(text).toContain(
       '  [i] packages/core/src/A/A.tsx:12  A new ResizeObserver; Core owns this concern\n      fix: Call `observeResize`.',
@@ -245,93 +253,35 @@ describe('formatReport', () => {
     );
   });
 
-  it('reports a large change as advice, not as a finding', () => {
+  it('reports a large change as churn, with no size advice', () => {
     const text = formatReport({
       base: 'origin/main',
       head: 'working tree',
       mergeBase: 'a'.repeat(40),
       scope: 'changes include another surface',
-      files: [{file: 'packages/cli/assets/templates/pages/a.tsx', class: 'x'}],
+      files: [
+        {file: 'packages/core/src/Resizable/window-splitter.ts', class: 'x'},
+      ],
       records: [],
       claims: [],
       baselines: {command: null, claims: []},
-      authoredLines: 9000,
-      sizeAdvice:
-        'Over 2,000 authored lines: consider splitting if a smaller change would review more easily.',
+      churn: {files: 40, added: 9000, removed: 1200},
       merge: {conflicts: []},
       findings: [],
       checks: [],
       checklist: 'docs/contributing/pull-requests.md#pre-review-checklist',
     });
-    expect(text).toContain(
-      'Authored lines: 9000 (guideline 2000; lockfiles, snapshots, and generated files excluded)\n  Over 2,000 authored lines: consider splitting if a smaller change would review more easily.',
+    const lines = text.split('\n');
+    const at = lines.findIndex(line => line.startsWith('Churn: '));
+    expect(lines[at]).toBe(
+      'Churn: 40 files, +9000 −1200 (lockfiles, snapshots, and generated files excluded; an observation, not a finding)',
     );
+    // No advice line follows the churn.
+    expect(lines[at + 1]).toBe('Merge into origin/main: clean');
+    // A path may hold "split"; the advice text may not appear anywhere.
+    expect(text).toContain('window-splitter.ts');
+    for (const advice of SIZE_ADVICE) expect(text).not.toMatch(advice);
     expect(text).toContain('Findings in this change (0):\n  none');
-  });
-  it('prints the advice the report holds, not one from the total line count', () => {
-    const text = formatReport({
-      base: 'origin/main',
-      head: 'working tree',
-      mergeBase: 'a'.repeat(40),
-      scope: 'changes include another surface',
-      files: [{file: 'packages/cli/assets/templates/pages/a.tsx', class: 'x'}],
-      records: [],
-      claims: [],
-      baselines: {command: null, claims: []},
-      authoredLines: 9000,
-      sizeAdvice: null,
-      merge: {conflicts: []},
-      findings: [],
-      checks: [],
-      checklist: 'docs/contributing/pull-requests.md#pre-review-checklist',
-    });
-    expect(text).toContain('Authored lines: 9000 (guideline 2000;');
-    expect(text).not.toContain('consider splitting');
-  });
-});
-
-describe('reviewSizeAdvice', () => {
-  const advice =
-    'Over 2,000 authored lines: consider splitting if a smaller change would review more easily.';
-  const notGenerated = () => false;
-
-  it('gives no advice for a large change to templates only', () => {
-    expect(
-      reviewSizeAdvice(
-        {
-          'packages/cli/assets/templates/pages/a/a.tsx': 6000,
-          'packages/cli/assets/templates/blocks/b/b.tsx': 3000,
-        },
-        notGenerated,
-      ),
-    ).toBeNull();
-  });
-
-  it('counts only the lines outside templates', () => {
-    expect(
-      reviewSizeAdvice(
-        {
-          'packages/cli/assets/templates/pages/a/a.tsx': 6000,
-          'packages/core/src/A/A.tsx': 1500,
-        },
-        notGenerated,
-      ),
-    ).toBeNull();
-    expect(
-      reviewSizeAdvice(
-        {
-          'packages/cli/assets/templates/pages/a/a.tsx': 6000,
-          'packages/core/src/A/A.tsx': 2500,
-        },
-        notGenerated,
-      ),
-    ).toBe(advice);
-  });
-
-  it('leaves out generated files', () => {
-    expect(
-      reviewSizeAdvice({'packages/core/src/data.ts': 5000}, () => true),
-    ).toBeNull();
   });
 });
 

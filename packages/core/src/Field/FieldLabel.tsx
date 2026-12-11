@@ -67,11 +67,7 @@ const styles = stylex.create({
     fontFamily: typographyVars['--font-family-body'],
     fontSize: typeScaleVars['--text-label-size'],
     lineHeight: typeScaleVars['--text-label-leading'],
-    // Arial, Helvetica, Liberation Sans, and Segoe UI have no 500 face, and
-    // CSS resolves a missing 500 to the regular face. Semibold resolves up to
-    // a heavier face, so the label stays heavier than its description with
-    // every font.
-    fontWeight: fontWeightVars['--font-weight-semibold'],
+    fontWeight: fontWeightVars['--font-weight-medium'],
     // The label names the control, so it takes the primary text colour. The
     // description and the optionality marker stay secondary and read as
     // supporting text beside it.

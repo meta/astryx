@@ -78,8 +78,8 @@ registerEnglishFallback(english);
 /**
  * Built-in indicator presets. Anything other than these strings passed to
  * `indicator` is treated as a custom ReactNode (e.g. an `<Icon />`).
- * - 'auto': numbered badge for not-yet-reached steps, a check once completed
- *   (default)
+ * - 'auto': numbered badge for not-yet-reached steps, a ring on the current
+ *   step, a check once completed (default)
  * - 'number': always a numbered badge
  * - 'none': no indicator — just the progress bar and label
  */
@@ -125,7 +125,8 @@ export interface StepProps extends BaseProps<HTMLLIElement> {
    */
   status?: StepStatus;
   /**
-   * Disable interaction for this step.
+   * Block activation of this step. In a clickable Stepper outside compact mode
+   * the step keeps its button, focusable and announced as disabled.
    * @default false
    */
   isDisabled?: boolean;
@@ -143,7 +144,8 @@ export interface StepProps extends BaseProps<HTMLLIElement> {
   /**
    * What to show as the step indicator. Accepts a preset string or any
    * ReactNode:
-   * - 'auto': numbered badge until completed, then a check (default)
+   * - 'auto': numbered badge until reached, a ring on the current step, then
+   *   a check once completed (default)
    * - 'number': always a numbered badge
    * - 'none': no indicator, just the bar + label
    * - ReactNode: any custom icon or element to render as the indicator
@@ -151,8 +153,9 @@ export interface StepProps extends BaseProps<HTMLLIElement> {
    */
   indicator?: StepIndicatorPreset | ReactNode;
   /**
-   * Controls vertical padding of the step. Falls back to the stepper-level
-   * density when unset.
+   * Controls the padding of the step: block padding in every layout, inline
+   * padding too for spacious separated steps, and both axes for vertical
+   * on-track steps. Falls back to the stepper-level density when unset.
    * - 'compact': minimal padding (4px block)
    * - 'balanced': default (8px block)
    * - 'spacious': generous (12px block, 12px inline)
@@ -184,6 +187,19 @@ export interface StepProps extends BaseProps<HTMLLIElement> {
 // controlled by tokens on the wrapper (never hardcoded), and the wrapper
 // carries the `astryx-step-indicator` theme target.
 
+const checkStyles = stylex.create({
+  // Forced colors set the disc to the forced text color, but not this stroke.
+  // A surface stroke then matches the disc when the page mode and the system
+  // palette differ, and the check disappears. Canvas is the forced
+  // background, so the check reads against the forced disc.
+  mark: {
+    stroke: {
+      default: colorVars['--color-background-surface'],
+      '@media (forced-colors: active)': 'Canvas',
+    },
+  },
+});
+
 /** Filled circle with a check — shown for a completed step in 'auto' mode. */
 function CheckCircleIcon() {
   return (
@@ -191,10 +207,10 @@ function CheckCircleIcon() {
       <circle cx="8" cy="8" r="8" fill="currentColor" />
       <path
         d="M4.75 8.25 7 10.5l4.25-4.5"
-        stroke={colorVars['--color-background-surface']}
         strokeWidth="1.75"
         strokeLinecap="round"
         strokeLinejoin="round"
+        {...stylex.props(checkStyles.mark)}
       />
     </svg>
   );
@@ -1901,6 +1917,7 @@ export function Step({
             isRenderable(description) ? descriptionID : undefined
           }
           aria-disabled={isDisabled || undefined}
+          {...pressable}
           {...stylex.props(
             styles.buttonReset,
             interactionOverlayStyles.backgroundColor,

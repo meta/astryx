@@ -36,6 +36,7 @@ import {defineCommand} from '../lib/define-command.mjs';
 import {build as buildApi} from '../../../api/build/build.mjs';
 import {doc as buildCommand} from './build.doc.mjs';
 import {doc as buildFn} from '../../../api/build/build.doc.mjs';
+import {limitArg} from '../lib/limit-arg.mjs';
 
 /**
  * Playbook commands as records whose field names are the JSON keys, so a
@@ -119,10 +120,10 @@ export function registerBuild(program) {
       }
 
       // Arg validation stays in the CLI.
-      // Parse --limit to a number; the API validates it (positive integer) and
-      // throws ERR_INVALID_ARGUMENT, so we pass NaN through rather than
-      // pre-rejecting with a generic code here (parity with `search`).
-      const limit = options.limit != null ? Number(options.limit) : 60;
+      // The API validates --limit (a positive integer) and throws
+      // ERR_INVALID_ARGUMENT, rather than a generic code here (parity with
+      // `search`).
+      const limit = options.limit != null ? limitArg(options.limit) : 60;
 
       /** @type {import('../../../api/build/build.type.mjs').BuildKitResponse} */
       let result;

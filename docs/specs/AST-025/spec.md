@@ -204,7 +204,14 @@ the behavior.
   sticky columns, and sticky headers share one viewport. Table MUST NOT require a
   separate public ScrollableArea component merely to participate. An arbitrary
   external wrapper cannot satisfy Table's internal ownership contract unless Table
-  explicitly accepts and coordinates that owner.
+  explicitly accepts and coordinates that owner. A scroll container configured on
+  the Table is such an owner on the block axis only: the Table scrolls in it where
+  it is the Table's nearest effective block owner (FR18), its inline overflow
+  stays in the Table's own scroll wrapper, and its sticky header and footer
+  attach to it where it is their nearest effective block owner (FR10, FR18). A
+  data-mode Table given a rows capability keeps the viewport Table owns, whether
+  its rows window or fall back to full rendering, until a later record says
+  otherwise (`component:Table` FR36, DEC-13).
 - **FR20 — The reference component integrates container geometry.** ScrollableArea
   MUST publish the actual logical padding of its content box, using zero when no
   padding is requested. Its viewport MAY consume inherited padding only through an

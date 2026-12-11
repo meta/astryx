@@ -18,6 +18,7 @@ export const docs = {
       name: 'label',
       type: 'ReactNode',
       description: 'Primary label text.',
+      required: true,
     },
     {
       name: 'description',
@@ -108,6 +109,7 @@ export const docsZh = {
       name: 'label',
       type: 'ReactNode',
       description: '主标签文本。',
+      required: true,
     },
     {
       name: 'description',
@@ -124,6 +126,13 @@ export const docsZh = {
       type: 'StyleXStyles',
       description: '根容器的 StyleX 样式。',
     },
+    {name: 'onClick', type: '(event: MouseEvent) => void', description: '选中该项时的回调。键盘激活以携带按键修饰键的合成点击到达。在带 `href` 的行上，它在浏览器导航前运行；带修饰键的点击（⌘、Ctrl、Shift、Alt、中键）会跳过它，交给浏览器处理。'},
+    {name: 'href', type: 'string', description: '该行导航到的地址。此时行渲染为带 role="menuitem" 的真实锚点（经由 LinkProvider），因此修饰键点击或中键点击保留浏览器的含义（新标签页），而不运行 onClick。'},
+    {name: 'target', type: "'_blank' | '_self'", description: '链接目标。仅在设置 href 时使用。'},
+    {name: 'rel', type: 'string', description: '链接关系。target="_blank" 时自动添加 noopener noreferrer。仅在设置 href 时使用。'},
+    {name: 'isDisabled', type: 'boolean', description: '该行是否不可用。禁用的行暴露 aria-disabled、移除链接目标并阻止激活。', default: 'false'},
+    {name: 'hasCloseOnSelect', type: 'boolean', description: '激活该项时是否关闭菜单。对在该项上报告结果的操作设为 false。', default: 'true'},
+    {name: 'variant', type: "'default' | 'destructive'", description: "视觉变体。'destructive' 以错误色渲染标签、描述和图标，用于危险操作（如删除）。", default: "'default'"},
   ],
 };
 
@@ -138,5 +147,12 @@ export const docsDense = {
     description: 'secondary text below label',
     endContent: 'additional content after label+description',
     xstyle: 'StyleX styles for root container',
+    onClick: 'on select; keyboard = synthesized click w/ modifiers; with href runs before navigation, skipped for modified/middle click (browser handles)',
+    href: 'row navigates here; renders a real anchor w/ role="menuitem" via LinkProvider, so modified/middle click opens a new tab',
+    target: 'link target; only with href',
+    rel: 'link rel; noopener noreferrer added for target="_blank"; only with href',
+    isDisabled: 'unavailable: aria-disabled, no link destination, no activation',
+    hasCloseOnSelect: 'close menu on activate; false for an action that reports its result on the item',
+    variant: "visual variant; 'destructive' = error color label/description/icon for dangerous actions",
   },
 };

@@ -90,8 +90,8 @@ export const docs = {
     {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
-      description: 'Size variant applied to all child tabs.',
-      default: "'md'",
+      description: 'Size variant applied to all child tabs. Unset, it takes the size of the nearest size-providing parent (such as a Toolbar), else md.',
+      default: "inherited size, else 'md'",
     },
     {
       name: 'layout',
@@ -136,7 +136,7 @@ export const docs = {
     {
       name: 'children',
       type: 'ReactNode',
-      description: 'Tab and TabMenu items to render inside the strip.',
+      description: 'Tab and TabMenu items to render inside the strip. TabMenu is for the navigation pattern: under role="tablist" put only Tab children in the strip, and render menus and other controls outside it.',
       slotElements: [
         {
           __element: 'Tab',
@@ -214,19 +214,34 @@ export const docs = {
     ],
     anatomy: [
       {
-        name: 'Left Content',
-        required: false,
-        description: 'Most important area; hugs content width.',
+        name: 'Root',
+        required: true,
+        description: 'A nav landmark, or a div when role="tablist" is set.',
       },
       {
-        name: 'Center-Fill Content',
-        required: false,
-        description: 'Stretches to fill available space.',
+        name: 'Tab strip',
+        required: true,
+        description: 'One scrolling row that holds the Tab and TabMenu children.',
       },
       {
-        name: 'Right Content',
+        name: 'Tab',
+        required: true,
+        description: 'One destination or view in the strip.',
+      },
+      {
+        name: 'Selected indicator',
         required: false,
-        description: 'Hugs content width.',
+        description: 'The line under the selected tab.',
+      },
+      {
+        name: 'Scroll buttons',
+        required: false,
+        description: 'Start and end arrows shown when the strip overflows, for hover-capable pointers only.',
+      },
+      {
+        name: 'TabMenu',
+        required: false,
+        description: 'A tab that opens a menu of more destinations, in the navigation pattern only.',
       },
     ],
   },
@@ -281,19 +296,34 @@ export const docsZh = {
     ],
     anatomy: [
       {
-        name: 'Left Content',
-        required: false,
-        description: 'Most important area; hugs content width.',
+        name: 'Root',
+        required: true,
+        description: '导航地标（nav）；设置 role="tablist" 时为 div。',
       },
       {
-        name: 'Center-Fill Content',
-        required: false,
-        description: 'Stretches to fill available space.',
+        name: 'Tab strip',
+        required: true,
+        description: '可滚动的一行，容纳 Tab 和 TabMenu 子项。',
       },
       {
-        name: 'Right Content',
+        name: 'Tab',
+        required: true,
+        description: '标签条中的一个目标或视图。',
+      },
+      {
+        name: 'Selected indicator',
         required: false,
-        description: 'Hugs content width.',
+        description: '选中标签下方的线条。',
+      },
+      {
+        name: 'Scroll buttons',
+        required: false,
+        description: '标签条溢出时显示的起始和末尾箭头，仅适用于支持悬停的指针。',
+      },
+      {
+        name: 'TabMenu',
+        required: false,
+        description: '打开更多目标菜单的标签，仅用于导航模式。',
       },
     ],
   },
@@ -349,21 +379,12 @@ export const docsDense = {
       },
     ],
     anatomy: [
-      {
-        name: 'Left Content',
-        required: false,
-        description: 'Most important area; hugs content width.',
-      },
-      {
-        name: 'Center-Fill Content',
-        required: false,
-        description: 'Stretches to fill available space.',
-      },
-      {
-        name: 'Right Content',
-        required: false,
-        description: 'Hugs content width.',
-      },
+      {name: 'Root', required: true, description: 'nav landmark; div under role="tablist".'},
+      {name: 'Tab strip', required: true, description: 'one scrolling row holding Tab + TabMenu children.'},
+      {name: 'Tab', required: true, description: 'one destination / view.'},
+      {name: 'Selected indicator', required: false, description: 'line under the selected tab.'},
+      {name: 'Scroll buttons', required: false, description: 'start/end arrows on overflow; hover pointers only.'},
+      {name: 'TabMenu', required: false, description: 'tab opening a menu of more destinations; nav pattern only.'},
     ],
   },
 };

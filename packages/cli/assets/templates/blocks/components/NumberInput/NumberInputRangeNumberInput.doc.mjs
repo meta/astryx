@@ -9,5 +9,5 @@ export const doc = {
   description: 'Number input with min/max boundaries and a helper description',
   isReady: true,
   aspectRatio: 16 / 9,
-  componentsUsed: ['NumberInput', 'Center'],
+  componentsUsed: ['NumberInput'],
 };

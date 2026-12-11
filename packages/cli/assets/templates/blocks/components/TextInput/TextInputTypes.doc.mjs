@@ -6,7 +6,7 @@ export const doc = {
   exampleFor: 'TextInput',
   name: 'TextInput — Types',
   displayName: 'TextInput — Types',
-  description: 'Text, password, and email types plus field-level features: tooltip, required, optional, description, disabled, and loading.',
+  description: 'Text, password, and email types plus field-level features: tooltip, required, optional, and description.',
   isReady: true,
   aspectRatio: 1 / 1,
   componentsUsed: ['TextInput', 'Layout'],

@@ -82,6 +82,8 @@ function stubGithub({
   permission = 'write',
   events = [],
   pushReadFails = false,
+  // Each pull request's changed files; an Error makes the list read fail.
+  files = [{filename: 'README.md', status: 'modified'}],
 }) {
   const calls = {reRunWorkflow: [], listWorkflowRuns: []};
   const github = {
@@ -99,6 +101,10 @@ function stubGithub({
         get: async ({pull_number}) => ({
           data: pulls.find(pull => pull.number === pull_number),
         }),
+        listFiles: async () => {
+          if (files instanceof Error) throw files;
+          return {data: files};
+        },
         // `head` is OWNER:branch, as GitHub takes it.
         list: async ({head, state}) => {
           expect(state).toBe('open');
@@ -753,6 +759,138 @@ describe("the heavy turn's review (DEC-32)", () => {
     });
     expect(stub.calls.reRunWorkflow).toEqual([11]);
     expect(said).toContain('started run 11 again in full');
+  });
+});
+
+describe('the heavy turn in React Native lab', () => {
+  const NATIVE = [
+    {
+      filename: 'packages/react-native/src/Button/Button.tsx',
+      status: 'modified',
+    },
+  ];
+  const FORK = {repo: {full_name: 'vjeux/r'}};
+  const admitted = {
+    event: 'labeled',
+    label: {name: 'ci:run'},
+    actor: {login: 'maint'},
+  };
+  const ownerApproval = {
+    user: {login: 'owner1'},
+    commit_id: 'h1',
+    state: 'APPROVED',
+    submitted_at: AFTER,
+  };
+  // [heavy turn, merge gate]
+  const both = async (pr, {files = NATIVE, reviews, ...extra} = {}) => {
+    const stub = stubGithub({
+      pulls: [pr],
+      statuses: {h1: passed},
+      files,
+      ...(reviews ? {reviews: {1: reviews}} : {}),
+      ...extra,
+    });
+    const input = {...REVIEW, ...stub, owner: 'o', repo: 'r', pull: pr};
+    return [
+      await turn.heavyReviewPasses(input),
+      await turn.reviewPasses(input),
+    ];
+  };
+
+  it("does not start a write-access author's head on the review app's approval", async () => {
+    expect(await both(pull(1, 'h1'), {permission: 'write'})).toEqual([
+      false,
+      false,
+    ]);
+  });
+
+  it("keeps an admitted fork's route: the review app's approval starts its suites, and merging still needs an engineering owner", async () => {
+    const pr = pull(1, 'h1', {
+      user: {login: 'vjeux'},
+      head: {sha: 'h1', ...FORK},
+    });
+    expect(
+      await both(pr, {
+        permission: {maint: 'write', vjeux: 'read'},
+        events: [admitted],
+      }),
+    ).toEqual([true, false]);
+  });
+
+  it('keeps the route for an admitted fork whose author has write access', async () => {
+    const pr = pull(1, 'h1', {
+      user: {login: 'partner'},
+      head: {sha: 'h1', ...FORK},
+    });
+    expect(
+      await both(pr, {
+        permission: {maint: 'write', partner: 'write'},
+        events: [admitted],
+      }),
+    ).toEqual([true, false]);
+  });
+
+  it("does not start a write-access author's fork that no maintainer admitted", async () => {
+    const pr = pull(1, 'h1', {
+      user: {login: 'partner'},
+      head: {sha: 'h1', ...FORK},
+    });
+    expect(
+      await both(pr, {permission: {maint: 'write', partner: 'write'}}),
+    ).toEqual([false, false]);
+  });
+
+  it("starts an engineering owner's own head on the review app's approval", async () => {
+    expect(
+      await both(pull(1, 'h1', {user: {login: 'owner1'}}), {
+        permission: 'write',
+      }),
+    ).toEqual([true, true]);
+  });
+
+  it("starts it on an engineering owner's approval", async () => {
+    expect(
+      await both(pull(1, 'h1'), {
+        permission: 'write',
+        reviews: [appApproval('h1'), ownerApproval],
+      }),
+    ).toEqual([true, true]);
+  });
+
+  it('does not count the review app when the file list cannot be read', async () => {
+    expect(
+      await both(pull(1, 'h1'), {
+        permission: 'write',
+        files: new Error('503'),
+      }),
+    ).toEqual([false, false]);
+    expect(
+      await both(pull(1, 'h1', {changed_files: 2}), {
+        permission: 'write',
+        files: [{filename: 'README.md', status: 'modified'}],
+      }),
+    ).toEqual([false, false]);
+  });
+
+  it('says why the review app does not count', async () => {
+    const pr = pull(1, 'h1');
+    const stub = stubGithub({
+      pulls: [pr],
+      statuses: {h1: passed},
+      files: NATIVE,
+    });
+    let reason = null;
+    await turn.heavyReviewPasses({
+      ...REVIEW,
+      ...stub,
+      owner: 'o',
+      repo: 'r',
+      pull: pr,
+      onReason: text => (reason = text),
+    });
+    expect(reason).toMatch(
+      /; the review app's verdict does not count in React Native lab for this author$/,
+    );
   });
 });
 

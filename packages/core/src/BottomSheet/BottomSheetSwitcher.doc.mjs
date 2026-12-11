@@ -219,7 +219,7 @@ export const docs = {
   examples: [
     {
       label: 'Replacement: the same three-step flow as standalone sheets',
-      code: `const [step, setStep] = useState(null);
+      code: `const [step, setStep] = useState<string | null>(null);
 
 <>
   <Button label="Start" onClick={() => setStep('details')} />
