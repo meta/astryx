@@ -147,16 +147,14 @@ function locCell(head, base, baseMeasured = true) {
 /**
  * One mark per browser suite, always in the order Visual · A11y · RTL: ✓
  * passed, ✗ failed (something needs a fix), Δ changed (its shots are in the
- * visual section, for review), ↻ needs re-verify (an applicable RTL check
- * contradicts a verified-N/A reason, and every applicable check passes), — did
- * not run for this component. A passing
+ * visual section, for review), — did not run for this component. A passing
  * accessibility result whose only violations are in the baseline says how
  * many: `✓ (2 baselined)`.
  */
 const CHECK_SUITES = ['visual', 'a11y', 'rtl'];
-const MARK = {pass: '✓', fail: '✗', changed: 'Δ', reverify: '↻'};
+const MARK = {pass: '✓', fail: '✗', changed: 'Δ'};
 const CHECKS_LEGEND =
-  '✓ passed · ✗ needs a fix · Δ changed, for review in the shots below · ↻ needs re-verify · — did not run';
+  '✓ passed · ✗ needs a fix · Δ changed, for review in the shots below · — did not run';
 
 function checksCell(results, {a11yBaselined = 0} = {}) {
   return CHECK_SUITES.map(id => {
@@ -274,10 +272,10 @@ function componentRows({
   });
 }
 
-/** Failed, changed or re-verify results first, then budget overruns, then the biggest growth. */
+/** Failed or changed results first, then budget overruns, then the biggest growth. */
 function importance(row) {
   const attention = Object.values(row.results).some(
-    value => value === 'fail' || value === 'changed' || value === 'reverify',
+    value => value === 'fail' || value === 'changed',
   );
   return [
     attention ? 0 : 1,

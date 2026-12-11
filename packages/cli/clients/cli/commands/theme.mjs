@@ -1182,8 +1182,7 @@ function registerThemeCommands(theme, program, docs, words) {
     // `--detail full`, which prints the install example and the font
     // guidance: once for one theme, as it always has, and once for the whole
     // batch rather than per theme.
-    const detailChosen = program.getOptionValueSource('detail') !== 'default';
-    const detail = detailChosen ? program.opts().detail : undefined;
+    const detail = program.opts().detail;
     const compact = detail !== 'full';
     const entries = files.map(file => ({
       file,
@@ -1618,7 +1617,7 @@ function registerThemeCommands(theme, program, docs, words) {
       }
     } else {
       if (report && compact) {
-        printCompactTrailer(trailers, {hint: !detailChosen});
+        printCompactTrailer(trailers, {hint: detail == null});
       } else if (report) {
         printBatchTrailer(trailers);
       }

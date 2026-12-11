@@ -226,8 +226,7 @@ without a target of its own.
 - `component:Table` owns the plugin protocol, ordering, header row and header cell
   slots, and the scroll region this contract's FR2 protects. Table's aggregate
   record does not own column-resize anatomy, which is why this boundary is separate.
-- The sticky-columns plugin (`useTableStickyColumns`, no record of its own yet)
-  composes with this module on the same header cell. Both contribute `position` —
+- The sticky-columns plugin (`module:Table/useTableStickyColumns`) composes with this module on the same header cell. Both contribute `position` —
   this module appends `relative` so its absolute boundary control anchors, sticky
   needs `sticky` to pin — and while both went through the cell's `xstyle`, the
   later plugin's value won and composition order decided whether a pinned column

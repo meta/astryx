@@ -779,6 +779,9 @@ function DateRangeEditor({
         value={currentValue}
         onChange={handleChange}
         hasClear={false}
+        // The editor sits in PowerSearch's popover. A sheet over that popover
+        // would cover the filter it edits, so the calendar stays a popover.
+        presentation="popover"
       />
     </div>
   );

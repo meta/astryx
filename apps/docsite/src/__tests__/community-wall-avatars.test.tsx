@@ -98,6 +98,13 @@ afterEach(() => {
 });
 
 describe('community contributor wall', () => {
+  it("shows the Astryx repository's contributors", async () => {
+    await wallPictures({ok: true, json: async () => []});
+    expect(vi.mocked(fetch)).toHaveBeenCalledWith(
+      'https://api.github.com/repos/meta/astryx/contributors?per_page=50',
+    );
+  });
+
   it('asks GitHub for each contributor avatar at the 48 pixels the wall shows, and at twice that for a dense screen', async () => {
     const pictures = await wallPictures({
       ok: true,

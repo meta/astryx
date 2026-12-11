@@ -71,11 +71,9 @@ export function registerHook(program) {
       // takes no `--dense`, so neither the load nor the commands use it.
       const locale = localeOf({zh, lang});
       const language = locale && locale !== 'en' ? ` --lang ${locale}` : '';
-      const detailSource = program.getOptionValueSource('detail');
       const isListView = options.list || options.category || !name;
       // Default detail level is full for single-hook view, brief for list views.
-      let detail = program.opts().detail || 'full';
-      if (isListView && detailSource === 'default') detail = 'brief';
+      const detail = program.opts().detail || (isListView ? 'brief' : 'full');
       const json = program.opts().json || false;
 
       const validDetails = ['full', 'compact', 'brief'];

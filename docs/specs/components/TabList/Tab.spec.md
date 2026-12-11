@@ -79,7 +79,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 - **Color transitions under reduced motion.** The label color, hover fill,
   pressed fill, and indicator fade still animate when reduced motion is
   requested;
-  `design:reduced-motion` DR3 allows no animated property for a fine pointer.
+  `design:reduced-motion` DR2 allows only a short opacity change, under every pointer.
 - **The `tab` target does not reflect disabled.** A disabled Tab drops its
   hover and pressed treatment, but the `tab` target reflects only `selected`.
   `architecture:component-theming-surface` INV6 has a state that changes paint
@@ -168,7 +168,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 `Tab.doc.mjs` declares no anatomy of its own, so no anatomy-theming map is
 recorded. Edge and indicator geometry across the strip is `component:TabList`
-FR1–FR2.
+FR1–FR2, FR7, and FR8.
 
 ## Family and system relationships
 

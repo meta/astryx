@@ -13,7 +13,7 @@ export default function FileInputShowcase() {
         label="Upload file"
         value={value}
         onChange={setValue}
-        placeholder="Drag files here or click to browse"
+        placeholder="Click to browse"
       />
     </div>
   );

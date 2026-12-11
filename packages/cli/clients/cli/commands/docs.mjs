@@ -588,8 +588,7 @@ export function registerDocs(program) {
       }
       // With --depth, --detail is how much of each doc below shows; left at
       // its default, each is one line.
-      const childDetail =
-        program.getOptionValueSource('detail') === 'default' ? 'brief' : detail;
+      const childDetail = program.opts().detail || 'brief';
       // A text read prints a topic whole, as JSON and docs() do: agents act
       // on the first read, and most never open a section from an index. Only
       // a topic whose whole text is over WHOLE_READ_MAX_BYTES lists its

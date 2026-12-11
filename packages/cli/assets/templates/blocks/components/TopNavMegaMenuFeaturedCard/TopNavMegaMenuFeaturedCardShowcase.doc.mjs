@@ -6,9 +6,9 @@ export const doc = {
   exampleFor: 'TopNavMegaMenuFeaturedCard',
   name: 'TopNavMegaMenuFeaturedCard',
   displayName: 'Top Nav Mega Menu Featured Card',
-  description: 'Demonstrates TopNavMegaMenuFeaturedCard with a title, description, and CTA link inside a mega menu.',
+  description: 'Demonstrates TopNavMegaMenuFeaturedCard with a title, description, and CTA link.',
   isReady: true,
   isShowcase: true,
   aspectRatio: 16 / 9,
-  componentsUsed: ['TopNav', 'TopNavMegaMenu', 'TopNavMegaMenuFeaturedCard', 'TopNavMegaMenuItem'],
+  componentsUsed: ['TopNavMegaMenuFeaturedCard'],
 };

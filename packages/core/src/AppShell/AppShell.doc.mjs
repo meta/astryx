@@ -63,7 +63,7 @@ export const docs = {
       {
         guidance: false,
         description:
-          'Add your own skip link or <main> element. AppShell already renders both, and a second main landmark makes the first ambiguous.',
+          'Add your own skip link or main landmark (a <main> element or role="main"). AppShell already renders both, and a second main landmark makes the first ambiguous.',
       },
     ],
     anatomy: [
@@ -115,7 +115,9 @@ export const docs = {
     {
       name: 'children',
       type: 'ReactNode',
-      description: 'Main content area, rendered inside a <main> element.',
+      description:
+        'Main content area, rendered in the main landmark: a div with role="main", not a <main> element.',
+      required: true,
     },
     {
       name: 'contentPadding',
@@ -284,7 +286,8 @@ export const docsZh = {
     {
       name: 'children',
       type: 'ReactNode',
-      description: '主内容区域，渲染在 <main> 元素内部。',
+      description: '主内容区域，渲染在主地标内：一个 role="main" 的 div，而不是 <main> 元素。',
+      required: true,
     },
     {
       name: 'contentPadding',
@@ -393,12 +396,12 @@ export const docsDense = {
       {
         guidance: false,
         description:
-          'Add your own skip link or <main>; AppShell renders both, and a second main landmark makes the first ambiguous.',
+          'Add your own skip link or main landmark (<main> or role="main"); AppShell renders both, and a second one makes the first ambiguous.',
       },
     ],
   },
   propDescriptions: {
-    children: 'main content area, rendered inside <main>',
+    children: 'main content area, rendered in the main landmark (div role="main", not <main>)',
     topNav: 'top nav slot, typically TopNav',
     sideNav: 'side nav slot, typically SideNav',
     mobileNav:

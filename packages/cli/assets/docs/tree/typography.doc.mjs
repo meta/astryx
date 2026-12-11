@@ -27,7 +27,7 @@ export const docs = {
   blocks: [
     {
       type: 'prose',
-      text: 'Use Heading for headings and Text for all other text. Both read the type scale, so never set raw font sizes, line heights or numeric weights: use `type` and the named `weight` values.',
+      text: 'Use `Heading` for headings and `Text` for all other text. Both read the type scale, so never set raw font sizes, line heights or numeric weights: use `type` and the named `weight` values.',
     },
     {
       type: 'list',

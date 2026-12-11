@@ -20,16 +20,25 @@ export const docs = {
   ],
   params: [
     {
-      name: 'isCollapsible',
-      type: 'boolean | CollapsibleConfig',
+      name: 'options',
+      type: 'UseCollapsibleOptions',
       description:
-        'Enable collapsible behavior. true = self-managed (starts open). Pass config object for controlled mode or custom defaults.',
+        'One options object: useCollapsible({isCollapsible, value}). The hook takes no positional arguments.',
+      required: true,
     },
     {
-      name: 'value',
+      name: 'options.isCollapsible',
+      type: 'boolean | CollapsibleConfig',
+      description:
+        'Enable collapsible behavior. true = self-managed (starts open). Pass config object for controlled mode or custom defaults. Omitted or false leaves the hook disabled.',
+      required: false,
+    },
+    {
+      name: 'options.value',
       type: 'string',
       description:
-        'Unique identifier within an CollapsibleGroup. When present and inside a group, state is managed by the group.',
+        'Unique identifier within a CollapsibleGroup. When present and inside a group, state is managed by the group.',
+      required: false,
     },
   ],
   returns: [
@@ -70,8 +79,13 @@ export const docs = {
   ],
   usage: {
     description:
-      'Reusable hook that encapsulates the collapsible state machine. Supports three modes: group-controlled (inside CollapsibleGroup), controlled (isOpen + onOpenChange), and uncontrolled (self-managed with defaultIsOpen). Used internally by Card and Section.',
+      'Reusable hook that encapsulates the collapsible state machine. Supports three modes: group-controlled (inside CollapsibleGroup), controlled (isOpen + onOpenChange), and uncontrolled (self-managed with defaultIsOpen). Used internally by Collapsible and Banner.',
     bestPractices: [
+      {
+        guidance: true,
+        description:
+          'Pass one options object: useCollapsible({isCollapsible: true}), or useCollapsible({isCollapsible: {defaultIsOpen: false}, value}) inside a CollapsibleGroup. Positional arguments such as useCollapsible(true) leave the hook disabled.',
+      },
       {
         guidance: true,
         description:
@@ -104,7 +118,7 @@ export const docs = {
       },
     ],
   },
-  relatedComponents: ['Collapsible', 'Card', 'Section'],
+  relatedComponents: ['Collapsible', 'CollapsibleGroup', 'Banner'],
   relatedHooks: [],
   importPath: '@astryxdesign/core/Collapsible',
   category: 'interaction',
@@ -113,11 +127,12 @@ export const docs = {
 /** @type {import('@astryxdesign/cli/authoring').HookTranslationDoc} */
 export const docsDense = {
   description:
-    'Encapsulates collapsible state machine. 3 modes: group-controlled (inside CollapsibleGroup), controlled (isOpen + onOpenChange), uncontrolled (self-managed w/ defaultIsOpen). Used internally by Card + Section.',
+    'Encapsulates collapsible state machine. 3 modes: group-controlled (inside CollapsibleGroup), controlled (isOpen + onOpenChange), uncontrolled (self-managed w/ defaultIsOpen). Used internally by Collapsible + Banner.',
   paramDescriptions: {
-    isCollapsible:
+    options: 'one object: useCollapsible({isCollapsible, value}); no positional args.',
+    'options.isCollapsible':
       'enable collapsible behavior. true = self-managed (starts open). Pass config object for controlled mode / custom defaults.',
-    value:
+    'options.value':
       'unique id within CollapsibleGroup. When present + inside group, state managed by group.',
   },
   returnDescriptions: {
@@ -134,8 +149,13 @@ export const docsDense = {
   },
   usage: {
     description:
-      'Encapsulates collapsible state machine. 3 modes: group-controlled (inside CollapsibleGroup), controlled (isOpen + onOpenChange), uncontrolled (self-managed w/ defaultIsOpen). Used internally by Card + Section.',
+      'Encapsulates collapsible state machine. 3 modes: group-controlled (inside CollapsibleGroup), controlled (isOpen + onOpenChange), uncontrolled (self-managed w/ defaultIsOpen). Used internally by Collapsible + Banner.',
     bestPractices: [
+      {
+        guidance: true,
+        description:
+          'One options object: useCollapsible({isCollapsible: true}); positional args leave the hook disabled.',
+      },
       {
         guidance: true,
         description:

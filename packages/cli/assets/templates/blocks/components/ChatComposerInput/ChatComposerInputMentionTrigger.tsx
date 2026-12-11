@@ -52,6 +52,8 @@ export default function ChatComposerInputMentionTrigger() {
     <Stack direction="vertical" gap={3} width={450} maxWidth="100%">
       <ChatComposer
         onSubmit={() => setValue('')}
+        value={value}
+        onChange={setValue}
         input={
           <ChatComposerInput
             value={value}
