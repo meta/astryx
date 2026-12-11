@@ -54,7 +54,7 @@ export const docs = {
             ],
             [
               'Show a target, threshold, or comparison value',
-              '[Reference](/docs/visualization-foundations?tab=guidelines#color-sets-reference)',
+              '[Reference color](/docs/visualization-foundations?tab=guidelines#color-sets-reference-color)',
             ],
             [
               'Show an ordered range using multiple hues',
@@ -156,7 +156,7 @@ export const docs = {
         {
           type: 'heading',
           level: 3,
-          text: 'Reference',
+          text: 'Reference color',
         },
         {
           type: 'prose',
@@ -290,6 +290,21 @@ export const docs = {
         {
           type: 'prose',
           text: 'Apply these shared visual treatments across chart types. Keep their purpose and behavior in the chart usage guidance.',
+        },
+        {
+          type: 'heading',
+          level: 4,
+          text: 'Chart styling in practice',
+        },
+        {
+          type: 'code',
+          lang: 'tsx',
+          label: 'Chart styling in practice',
+          code: "'use client';\n\nimport * as stylex from '@stylexjs/stylex';\nimport {\n  bar,\n  Chart,\n  ChartAxis,\n  ChartGrid,\n  referenceLine,\n} from '@astryxdesign/charts';\nimport {Card} from '@astryxdesign/core/Card';\nimport {HStack, VStack} from '@astryxdesign/core/Layout';\nimport {Heading, Text} from '@astryxdesign/core/Text';\nimport {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';\nimport {\n  colorVars,\n  radiusVars,\n  shadowVars,\n} from '@astryxdesign/core/theme/tokens.stylex';\n\nconst styles = stylex.create({\n  tooltip: {\n    backgroundColor: colorVars['--color-background-surface'],\n    borderWidth: 'var(--border-width)',\n    borderStyle: 'solid',\n    borderColor: colorVars['--color-border'],\n    borderRadius: radiusVars['--radius-container'],\n    boxShadow: shadowVars['--shadow-med'],\n  },\n});\n\n// U.S. Census Bureau, via FRED (ECOMPCTSA), seasonally adjusted.\nconst data = [\n  {quarter: 'Q1', share: 11.7},\n  {quarter: 'Q2', share: 16},\n  {quarter: 'Q3', share: 14.5},\n  {quarter: 'Q4', share: 14.7},\n];\nconst target = 12;\n\nexport default function ChartStyling() {\n  return (\n    <VStack width=\"min(560px, calc(100vw - 72px))\">\n      <Card padding={4}>\n        <VStack gap={4}>\n          <VStack gap={1}>\n            <Heading level={3}>Share of U.S. retail sales online</Heading>\n            <Text color=\"secondary\">\n              2020 · Percentage of total retail sales\n            </Text>\n          </VStack>\n          <Chart\n            data={data}\n            xKey=\"quarter\"\n            yDomain={[0, 20]}\n            height={235}\n            margin={{left: 56}}\n            grid={<ChartGrid horizontal />}\n            axes={\n              <>\n                <ChartAxis position=\"bottom\" />\n                <ChartAxis position=\"left\" formatTick={value => `${value}%`} />\n              </>\n            }\n            legend\n            tooltip={{\n              render: (quarter, values) => (\n                <Card padding={3} xstyle={styles.tooltip}>\n                  <VStack gap={2}>\n                    <Text weight=\"semibold\">{String(quarter)} 2020</Text>\n                    {values.map(({label, formattedValue}) => (\n                      <HStack key={label} gap={3} justify=\"between\">\n                        <Text color=\"secondary\">{label}</Text>\n                        <Text weight=\"semibold\">{formattedValue}</Text>\n                      </HStack>\n                    ))}\n                  </VStack>\n                </Card>\n              ),\n            }}\n            series={[\n              bar('share', {\n                label: 'Online share',\n                color: dataVars['--color-data-categorical-blue'],\n                formatValue: value => `${Number(value).toFixed(1)}%`,\n              }),\n              referenceLine({\n                y: target,\n                label: 'Example target: 12%',\n                color: dataVars['--color-data-neutral'],\n              }),\n            ]}\n          />\n        </VStack>\n      </Card>\n    </VStack>\n  );\n}",
+        },
+        {
+          type: 'prose',
+          text: 'U.S. online retail sales reached 16% of total retail sales in Q2 2020, the highest share that year. The dashed line marks a sample 12% target. Source: [U.S. Census Bureau, via FRED](https://fred.stlouisfed.org/series/ECOMPCTSA).',
         },
         {
           type: 'heading',
@@ -487,7 +502,7 @@ export const docs = {
           rows: [
             [
               'Target, threshold, or reference line',
-              'Use `--color-data-neutral` and a distinct line style. Label the target or threshold value. See [Reference guidance](/docs/visualization-foundations?tab=guidelines#color-sets-reference) for usage and [Reference colors](/docs/visualization-references#reference) for the token.',
+              'Use `--color-data-neutral` and a distinct line style. Label the target or threshold value. See [Reference guidance](/docs/visualization-foundations?tab=guidelines#color-sets-reference-color) for usage and [Reference colors](/docs/visualization-references#reference) for the token.',
             ],
             [
               'Annotation labels',

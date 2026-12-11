@@ -11,6 +11,9 @@ import {FoundationsColorSets} from './FoundationsColorSets';
 import {ReferenceDocView, type SectionOverrides} from './ReferenceDocView';
 
 const sectionOverrides: SectionOverrides = {
+  'Chart styling': (section, id) => (
+    <FoundationsColorSets section={section} id={id} />
+  ),
   'Color sets': (section, id) => (
     <FoundationsColorSets section={section} id={id} />
   ),
@@ -98,7 +101,7 @@ function FoundationsTabs({
           value={tab}
           onChange={selectTab}
           role="tablist"
-          aria-label="Foundations"
+          aria-label={title}
           hasDivider>
           {tabs.map(({id, label}) => (
             <Tab

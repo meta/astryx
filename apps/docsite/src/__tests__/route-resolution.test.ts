@@ -145,7 +145,7 @@ describe('route resolution', () => {
     expect(root?.sections.map(section => section.title)).toEqual(['Overview']);
     const subpages = [
       ['visualization-chart-types-and-anatomy', 'Chart types & anatomy'],
-      ['visualization-foundations', 'Foundations'],
+      ['visualization-foundations', 'Colors & styling'],
       ['visualization-layout-and-interactions', 'Layout & interactions'],
       ['visualization-accessibility', 'Accessibility'],
       ['visualization-references', 'References'],
