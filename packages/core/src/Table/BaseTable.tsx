@@ -99,9 +99,9 @@ import {devError} from '../utils/devWarning';
 import {
   describeTableAccessibilityInertness,
   describeTableAccessibilitySource,
+  isTableAccessibilityAdmitted,
   isTableAccessibilityModule,
   resolveTableAccessibility,
-  type TableAccessibilityRuntimePlugin,
 } from './tableAccessibility';
 import {useDevWarningPerMessage} from '../hooks/useDevWarning';
 import {EmptyState} from '../EmptyState';
@@ -682,7 +682,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
   // The module's runtime is a hook. A new mode or runtime remounts this
   // component (BaseTableMount), so each mount calls the same hooks.
   /* eslint-disable react-compiler/react-compiler -- the module's runtime is fixed per mount (see BaseTableMount) */
-  const useModulePlugin: () => TableAccessibilityRuntimePlugin<T> | null =
+  const useModulePlugin: () => TablePlugin<T> | null =
     accessibilityModule?.plugin ?? noModulePlugin;
   const modulePlugin = useModulePlugin();
   /* eslint-enable react-compiler/react-compiler */
@@ -804,25 +804,50 @@ function BaseTableInner<T extends Record<string, unknown>>({
     `Windowing disabled: ${windowFallbackReason}. Rendering all rows.`,
     windowFallbackReason != null,
   );
-  // The module's runtime decides whether it is active. It checks the keys
-  // privately: the rows keep their released keys and status.
-  const isModuleActive =
-    modulePlugin?.isAdmitted?.({
-      isEligible:
-        mode === 'data' &&
-        admission.rowModel === 'flat' &&
-        !windowAdmitted &&
-        rest.role == null,
+  const hasCallerRole = rest.role != null;
+  // Table checks the keys privately: the rows keep their released keys and
+  // status.
+  const isModuleActive = useMemo(
+    () =>
+      accessibilityModule != null &&
+      isTableAccessibilityAdmitted(accessibilityModule, {
+        mode,
+        rowModel: admission.rowModel,
+        data: data ?? [],
+        idKey,
+        isRowWindowed: windowAdmitted,
+        hasCallerRole,
+      }),
+    [
+      accessibilityModule,
+      mode,
+      admission.rowModel,
       data,
       idKey,
-      plugins,
-    }) === true;
+      windowAdmitted,
+      hasCallerRole,
+    ],
+  );
   const activeMode = (isModuleActive && accessibilityModule?.mode) || 'default';
   // An inert module passes every transform through.
   const elementPlugins = useMemo(
     () =>
-      isModuleActive ? [...plugins, modulePlugin as TablePlugin<T>] : plugins,
+      isModuleActive && modulePlugin != null
+        ? [...plugins, modulePlugin]
+        : plugins,
     [isModuleActive, plugins, modulePlugin],
+  );
+  // Admission reads the columns of the named plugins. The module's column
+  // transform applies after admission, as its other transforms do.
+  const moduleTransformColumns = isModuleActive
+    ? modulePlugin?.transformColumns
+    : undefined;
+  const renderedColumns = useMemo(
+    () =>
+      moduleTransformColumns == null
+        ? resolvedColumns
+        : internByIdentity(moduleTransformColumns(resolvedColumns)),
+    [moduleTransformColumns, resolvedColumns],
   );
   // The messages exist only in development, so a production table carries
   // none of their text. The checks stay inline for the bundler.
@@ -834,7 +859,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
         !isModuleActive &&
         isTableAccessibilityModule(accessibilityProp) &&
         mode === 'data'
-          ? `The ${accessibilityModule.mode} accessibility module is inert because ${describeTableAccessibilityInertness(accessibilityModule, {mode, rowModel: admission.rowModel, data: data ?? [], idKey, isRowWindowed: windowAdmitted, hasCallerRole: rest.role != null})}. The table keeps its native role and Tab order.`
+          ? `The ${accessibilityModule.mode} accessibility module is inert because ${describeTableAccessibilityInertness(accessibilityModule, {mode, rowModel: admission.rowModel, data: data ?? [], idKey, isRowWindowed: windowAdmitted, hasCallerRole})}. The table keeps its native role and Tab order.`
           : isModuleActive &&
               rest['aria-label'] == null &&
               rest['aria-labelledby'] == null
@@ -848,11 +873,11 @@ function BaseTableInner<T extends Record<string, unknown>>({
   const logicalPositionColumns = useMemo(
     () =>
       new Set(
-        resolvedColumns.flatMap((column, index) =>
+        renderedColumns.flatMap((column, index) =>
           getLogicalPositionRenderer(column) == null ? [] : [index],
         ),
       ),
-    [resolvedColumns],
+    [renderedColumns],
   );
   // The capability carries the row window, so a Table without one loads no
   // windowing code. Its presence is fixed for this mount: BaseTable remounts
@@ -939,15 +964,15 @@ function BaseTableInner<T extends Record<string, unknown>>({
   const sizedColumns = useMemo(
     () =>
       withLogicalPositionWidths(
-        resolvedColumns,
+        renderedColumns,
         windowPlan.logicalPositionWidths,
       ),
-    [resolvedColumns, windowPlan.logicalPositionWidths],
+    [renderedColumns, windowPlan.logicalPositionWidths],
   );
   const resolvedWidths = resolveColumnWidths(sizedColumns);
   const logicalExtraStyle: Record<string, string> = {};
-  if (sizedColumns !== resolvedColumns) {
-    const floors = resolveColumnFloorWidths(resolvedColumns);
+  if (sizedColumns !== renderedColumns) {
+    const floors = resolveColumnFloorWidths(renderedColumns);
     const sizedFloors = resolveColumnFloorWidths(sizedColumns);
     sizedColumns.forEach((column, index) => {
       const extra =
@@ -959,7 +984,6 @@ function BaseTableInner<T extends Record<string, unknown>>({
   }
 
   // --- Plugin pipeline: table ---
-  // A caller's `role={undefined}` keeps a plugin's role (see the <table>).
   const tableRenderProps = applyPlugins(elementPlugins, p => p.transformTable, {
     htmlProps: {},
     xstyle: children ? [styles.table, styles.tableAutoLayout] : [styles.table],
@@ -1006,7 +1030,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
         xstyle: [],
         content: headerContent,
         columnIndex,
-        columns: resolvedColumns as ReadonlyArray<
+        columns: renderedColumns as ReadonlyArray<
           TableColumn<Record<string, unknown>>
         >,
       };
@@ -1016,7 +1040,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
         initialHeaderRenderProps,
         col,
         columnIndex,
-        resolvedColumns,
+        renderedColumns,
       );
 
       // Apply pre-computed column width styles on the <th>.
@@ -1135,8 +1159,8 @@ function BaseTableInner<T extends Record<string, unknown>>({
     };
     const headerCells =
       columnLayout == null
-        ? resolvedColumns.map(renderHeaderCell)
-        : columnLayout.mapColumns(resolvedColumns, renderHeaderCell);
+        ? renderedColumns.map(renderHeaderCell)
+        : columnLayout.mapColumns(renderedColumns, renderHeaderCell);
 
     // --- Plugin pipeline: header row ---
     const headerRowRenderProps = applyPlugins(
@@ -1152,8 +1176,8 @@ function BaseTableInner<T extends Record<string, unknown>>({
     // --- Render ---
     // A row gap spans every cell of a mounted row: pinned cells, spacers and
     // mounted columns.
-    const mountedCellCount = columnLayout?.cellCount ?? resolvedColumns.length;
-    const hasColumns = resolvedColumns.length > 0;
+    const mountedCellCount = columnLayout?.cellCount ?? renderedColumns.length;
+    const hasColumns = renderedColumns.length > 0;
 
     // The table is at least as wide as the column floors require and at least
     // as wide as any minWidth the consumer (or a plugin) set: whichever is
@@ -1185,7 +1209,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
             : null)}
         {...(columnLayout == null
           ? null
-          : {'aria-colcount': resolvedColumns.length})}
+          : {'aria-colcount': renderedColumns.length})}
         {...tableRenderProps.htmlProps}
         {...mergeProps(
           themeProps('table'),
@@ -1196,7 +1220,11 @@ function BaseTableInner<T extends Record<string, unknown>>({
           tableStyle,
         )}
         {...rest}
-        role={rest.role ?? tableRenderProps.htmlProps.role}
+        {...(isModuleActive && {
+          // An active module has no caller role, but `role={undefined}` in
+          // `rest` would remove the module's role.
+          role: tableRenderProps.htmlProps.role,
+        })}
         {...(columnFocusProps && {
           onFocus: chainEventHandlers(
             tableRenderProps.htmlProps.onFocus,
@@ -1276,7 +1304,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
                             rowKey={rowIdentity.reactKey}
                             contextIdentity={rowIdentity}
                             renderContext={renderContext}
-                            columns={resolvedColumns}
+                            columns={renderedColumns}
                             plugins={elementPlugins}
                             textOverflow={textOverflow}
                             RowComponent={RowComponent}
@@ -1459,17 +1487,23 @@ function BaseTableMount<T extends Record<string, unknown>>(
     getTableRowsWindowing(
       resolveTableVirtualization(props.virtualization).rows,
     ) != null;
-  // So is a change of the accessibility module's runtime, which a change of
-  // mode includes: the runtime is a hook.
+  // So is a change of the accessibility module's mode or runtime: the
+  // runtime is a hook.
   const accessibilityModule = resolveTableAccessibility(
     props.accessibility,
     props.plugins ?? (EMPTY_PLUGINS as TablePlugin<T>[]),
   );
   const runtime = accessibilityModule?.plugin;
-  const [[mountedRuntime, generation], setMounted] = useState([runtime, 0]);
-  if (mountedRuntime !== runtime) {
-    setMounted([runtime, generation + 1]);
+  const moduleMode = accessibilityModule?.mode;
+  const [mounted, setMounted] = useState({
+    runtime,
+    moduleMode,
+    generation: 0,
+  });
+  if (mounted.runtime !== runtime || mounted.moduleMode !== moduleMode) {
+    setMounted({runtime, moduleMode, generation: mounted.generation + 1});
   }
+  const generation = mounted.generation;
   return (
     <BaseTableInner
       key={`${hasRowsWindowing ? 'rows-windowed' : 'rows-unwindowed'}:${generation}`}

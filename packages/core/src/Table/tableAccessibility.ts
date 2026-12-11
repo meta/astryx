@@ -3,7 +3,7 @@
  * @file Private accessibility slot resolution.
  * @input The `accessibility` prop, the plugins in order, and the Table's mode,
  *   row model, row identity, windowing and role.
- * @output The module in effect and the development
+ * @output The module in effect, whether it is active, and the development
  *   diagnostics: a malformed prop, plugin defaults that disagree, and why the
  *   module stays inert.
  * @position Shared Table protocol; BaseTable reads it. Module runtimes live
@@ -86,30 +86,14 @@ export function describeTableAccessibilitySource<
   return '';
 }
 
-/** What Table tells a module's runtime, which decides admission. Internal. */
-export interface TableAccessibilityFacts {
-  /** Data mode, a flat row model, no row windowing and no caller role. */
-  readonly isEligible: boolean;
-  readonly data: ReadonlyArray<Record<string, unknown>> | undefined;
-  readonly idKey: unknown;
-  readonly plugins: ReadonlyArray<Pick<TablePlugin, 'accessibility'>>;
-}
-
-/** The Table facts the development diagnostic names. Internal. */
-export interface TableAccessibilityInertnessInput {
+/** The Table facts that decide whether the module in effect is active. Internal. */
+export interface TableAccessibilityAdmissionInput {
   readonly mode: 'data' | 'children';
   readonly rowModel: string;
   readonly data: ReadonlyArray<Record<string, unknown>>;
   readonly idKey: unknown;
   readonly isRowWindowed: boolean;
   readonly hasCallerRole: boolean;
-}
-
-/** A module runtime's plugin, which Table asks whether it is active. Internal. */
-export interface TableAccessibilityRuntimePlugin<
-  T extends Record<string, unknown>,
-> extends TablePlugin<T> {
-  readonly isAdmitted?: (facts: TableAccessibilityFacts) => boolean;
 }
 
 /**
@@ -135,30 +119,47 @@ export function hasUniqueTableKeys(
   );
 }
 
-/** Why the module in effect stays inert, for the development diagnostic. */
+/**
+ * Whether the module in effect is active. A grid needs data mode, the flat row
+ * model, no row windowing, no caller role and a unique valid key for every
+ * row. A tree grid needs the tree facts of a plugin, and no plugin gives them
+ * through this slot, so a tree grid module stays inert.
+ */
+export function isTableAccessibilityAdmitted(
+  module: TableAccessibilityModule,
+  facts: TableAccessibilityAdmissionInput,
+): boolean {
+  return (
+    module.mode === 'grid' &&
+    facts.mode === 'data' &&
+    !facts.hasCallerRole &&
+    facts.rowModel === 'flat' &&
+    !facts.isRowWindowed &&
+    hasUniqueTableKeys(facts.data, facts.idKey)
+  );
+}
+
+/**
+ * Why the module in effect stays inert in data mode, for the development
+ * diagnostic.
+ */
 export function describeTableAccessibilityInertness(
   module: TableAccessibilityModule,
-  facts: TableAccessibilityInertnessInput,
+  facts: TableAccessibilityAdmissionInput,
 ): string {
-  if (facts.mode !== 'data') {
-    return 'the Table renders children';
-  }
   if (module.mode === 'treeGrid') {
     return 'no plugin gives the tree facts a tree grid needs';
+  }
+  if (facts.hasCallerRole) {
+    return 'the Table has a caller role';
   }
   if (facts.rowModel !== 'flat') {
     return `the "${facts.rowModel}" row model is not flat`;
   }
-  if (facts.idKey == null) {
-    return 'the Table has no explicit idKey';
-  }
-  if (!hasUniqueTableKeys(facts.data, facts.idKey)) {
-    return 'a row has no unique valid key';
-  }
   if (facts.isRowWindowed) {
     return 'row windowing is on';
   }
-  return facts.hasCallerRole
-    ? 'the Table has a caller role'
-    : 'its runtime does not admit this table';
+  return facts.idKey == null
+    ? 'the Table has no explicit idKey'
+    : 'a row has no unique valid key';
 }

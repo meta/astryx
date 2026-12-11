@@ -277,7 +277,7 @@ export const docs = {
       name: 'accessibility',
       type: 'TableAccessibilityModule | null',
       description:
-        "The table's accessibility mode: a module, a plain {mode, plugin} object whose mode is grid or treeGrid. null keeps the native table and ignores a plugin's default module; without the prop, a plugin's default module applies, else the native table. A module that does not apply to the table, for example in children mode, leaves the table native. Changing the module to another mode or runtime remounts the table.",
+        "The table's accessibility mode: a module, a plain {mode, plugin} object whose mode is grid or treeGrid. null keeps the native table and ignores a plugin's default module; without the prop, a plugin's default module applies, else the native table. A grid module applies only to a data table with a flat row model, no row windowing, no role of your own and an idKey that gives every row a unique key; otherwise the table stays native. Changing the module's mode or runtime remounts the table.",
     },
     {
       name: 'rowIndexStart',

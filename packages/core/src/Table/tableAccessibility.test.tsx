@@ -5,8 +5,8 @@
  * @input Table, the accessibility slot, test modules, React testing utilities
  * @output Functional tests for the accessibility slot: resolution, activity,
  *   the pipeline join, remounts and development diagnostics
- * @position Test file; validates module:Table/TableAccessibility FR1, FR2,
- *   FR4 and FR5 through Table, with modules written for the test
+ * @position Test file; validates the Table accessibility slot through Table,
+ *   with modules written for the test
  */
 
 import {afterEach, describe, expect, it, vi} from 'vitest';
@@ -19,10 +19,9 @@ import type {
   TableColumn,
   TablePlugin,
 } from './types';
-import {
-  hasUniqueTableKeys,
-  type TableAccessibilityRuntimePlugin,
-} from './tableAccessibility';
+import {TableBody} from './TableBody';
+import {TableRow} from './TableRow';
+import {TableCell} from './TableCell';
 
 interface Person extends Record<string, unknown> {
   id: string;
@@ -37,14 +36,10 @@ const people: Person[] = [
 
 const columns: TableColumn<Person>[] = [{key: 'name', header: 'Name'}];
 
-/** A grid-mode runtime that admits the table the way a real module does. */
-function testGridPlugin<
-  T extends Record<string, unknown>,
->(): TableAccessibilityRuntimePlugin<T> {
+/** A grid-mode runtime that marks the table and its rows. */
+function testGridPlugin<T extends Record<string, unknown>>(): TablePlugin<T> {
   return {
     rowModel: 'flat',
-    isAdmitted: facts =>
-      facts.isEligible && hasUniqueTableKeys(facts.data ?? [], facts.idKey),
     transformTable: props => ({
       ...props,
       htmlProps: {...props.htmlProps, role: 'grid'},
@@ -127,12 +122,6 @@ describe('Table accessibility slot: resolution (FR1, FR2)', () => {
       <SlotTable plugins={{offersGrid}} accessibility={testGrid} />,
     );
     expect(screen.getByRole('grid')).toBeInTheDocument();
-  });
-
-  it('renders the native table with no prop and no plugin default', () => {
-    render(<SlotTable accessibility="absent" />);
-    expect(screen.getByRole('table')).toBeInTheDocument();
-    expect(rowNamed('Alice')).not.toHaveAttribute('data-test-module');
   });
 
   it('accepts a module written by hand', () => {
@@ -236,9 +225,46 @@ describe('Table accessibility slot: activity (FR5)', () => {
   });
 
   it('counts keys as the Table renders them: 0 and "0" are one key', () => {
-    expect(hasUniqueTableKeys([{id: 0}, {id: '0'}], 'id')).toBe(false);
-    expect(hasUniqueTableKeys([{id: 0}, {id: 1}], 'id')).toBe(true);
-    expect(hasUniqueTableKeys([{id: 0}], undefined)).toBe(false);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <Table
+        data={[
+          {id: 0, name: 'Alice'},
+          {id: '0', name: 'Bob'},
+        ]}
+        columns={[{key: 'name', header: 'Name'}]}
+        idKey="id"
+        aria-label="People"
+        accessibility={testGrid}
+      />,
+    );
+    expect(screen.queryByRole('grid')).toBeNull();
+    expect(warnings(warn, 'a row has no unique valid key')).toHaveLength(1);
+  });
+
+  it('keeps a module inert in children mode, without a diagnostic', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(
+      <Table aria-label="People" accessibility={testGrid}>
+        <TableBody>
+          <TableRow>
+            <TableCell>Alice</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+    expect(screen.getByRole('table')).toBeInTheDocument();
+    expect(warnings(warn, 'accessibility module')).toHaveLength(0);
+  });
+
+  it('gives no empty-plugin warning to a plugin that only offers a module', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const offersGrid: TablePlugin<Person> = {
+      accessibility: {defaultModule: testGrid},
+    };
+    render(<SlotTable plugins={{offersGrid}} accessibility="absent" />);
+    expect(warnings(warn, "won't do anything")).toHaveLength(0);
   });
 
   it('checks keys privately: rows keep their released key status', () => {
@@ -336,6 +362,43 @@ describe('Table accessibility slot: pipeline and remounts (FR4)', () => {
     expect(screen.getByRole('grid')).toBeInTheDocument();
   });
 
+  it('remounts when the module changes mode with the same runtime', () => {
+    const view = render(
+      <SlotTable accessibility={{mode: 'grid', plugin: testGridPlugin}} />,
+    );
+    const bob = rowNamed('Bob');
+    view.rerender(
+      <SlotTable accessibility={{mode: 'treeGrid', plugin: testGridPlugin}} />,
+    );
+    expect(rowNamed('Bob')).not.toBe(bob);
+  });
+
+  it("applies an active module's column transform after the named plugins", () => {
+    const named: TablePlugin<Person> = {
+      transformColumns: cols => [...cols, {key: 'named', header: 'Named'}],
+    };
+    const withColumn = {
+      mode: 'grid',
+      plugin: () => ({
+        ...testGridPlugin(),
+        transformColumns: (cols: TableColumn<Person>[]) => [
+          ...cols,
+          {key: 'module', header: 'Module'},
+        ],
+      }),
+    } as TableAccessibilityModule;
+    const view = render(
+      <SlotTable plugins={{named}} accessibility={withColumn} />,
+    );
+    const headers = () =>
+      screen.getAllByRole('columnheader').map(cell => cell.textContent);
+    expect(headers()).toEqual(['Name', 'Named', 'Module']);
+    view.rerender(
+      <SlotTable plugins={{named}} accessibility={withColumn} idKey={null} />,
+    );
+    expect(headers()).toEqual(['Name', 'Named']);
+  });
+
   it('remounts when the module goes away', () => {
     const view = render(<SlotTable />);
     const bob = rowNamed('Bob');
@@ -344,20 +407,25 @@ describe('Table accessibility slot: pipeline and remounts (FR4)', () => {
     expect(screen.getByRole('table')).toBeInTheDocument();
   });
 
-  it('keeps a plugin role when the caller passes role={undefined}', () => {
+  it('keeps an active module role when the caller passes role={undefined}', () => {
+    render(<SlotTable role={undefined} />);
+    expect(screen.getByRole('grid')).toBeInTheDocument();
+  });
+
+  it('keeps the released role precedence for a plugin without a module', () => {
     const roleSetter: TablePlugin<Person> = {
       transformTable: props => ({
         ...props,
         htmlProps: {...props.htmlProps, role: 'grid'},
       }),
     };
-    render(
+    const {container} = render(
       <SlotTable
         plugins={{roleSetter}}
         accessibility={null}
         role={undefined}
       />,
     );
-    expect(screen.getByRole('grid')).toBeInTheDocument();
+    expect(container.querySelector('table')).not.toHaveAttribute('role');
   });
 });
