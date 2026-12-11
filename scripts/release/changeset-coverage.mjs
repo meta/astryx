@@ -1065,6 +1065,40 @@ export function incompatibleApiRows(apiChanges) {
   return rows;
 }
 
+/**
+ * Rule 4. Whether this run has a public API delta to judge. The check fails
+ * closed: no merge base, an API report step that did not succeed, or a missing,
+ * unparseable or uncompared `api-changes.json` leaves the delta unavailable,
+ * so a removal can never pass because the report did not run. A package that
+ * is new at the head has nothing to remove and is judged as having no delta.
+ * @param {{base: string|undefined, reportOutcome: string|undefined, text: string|null}} input
+ * @returns {{apiChanges: object} | {unavailable: string}}
+ */
+export function apiDeltaInput({base, reportOutcome, text}) {
+  if (!base) return {unavailable: 'this pull request has no merge base'};
+  if (reportOutcome != null && reportOutcome !== 'success')
+    return {unavailable: `the API report step ended with "${reportOutcome}"`};
+  if (text == null) return {unavailable: 'api-changes.json is missing'};
+  let apiChanges;
+  try {
+    apiChanges = JSON.parse(text);
+  } catch {
+    return {unavailable: 'api-changes.json is not valid JSON'};
+  }
+  if (!apiChanges || !Array.isArray(apiChanges.packages))
+    return {unavailable: 'api-changes.json has no package list'};
+  if (!apiChanges.baseRecord)
+    return {unavailable: "the merge base's API surface was not found"};
+  const unknown = apiChanges.packages
+    .filter(entry => entry.baseUnknown)
+    .map(entry => entry.pkg);
+  if (unknown.length)
+    return {
+      unavailable: `the merge base's API surface is unknown for ${unknown.join(', ')}`,
+    };
+  return {apiChanges};
+}
+
 const CODEMOD_PATH = /^packages\/cli\/assets\/codemods\/transforms\//;
 
 /**
@@ -1182,25 +1216,28 @@ function main(argv) {
       until: {type: 'string', default: 'origin/main'},
       explain: {type: 'boolean', default: false},
       changes: {type: 'string'},
+      'report-outcome': {type: 'string'},
     },
   });
   const [mode] = positionals;
   const root = path.resolve(values.root);
 
-  if (mode === 'api-delta' && values.base && values.changes) {
-    if (!fs.existsSync(values.changes)) {
-      console.log(
-        `No API changes at ${values.changes}; no public API delta to judge.`,
+  if (mode === 'api-delta') {
+    const input = apiDeltaInput({
+      base: values.base,
+      reportOutcome: values['report-outcome'],
+      text:
+        values.changes && fs.existsSync(values.changes)
+          ? fs.readFileSync(values.changes, 'utf8')
+          : null,
+    });
+    if (input.unavailable) {
+      console.error(
+        `✗ API delta unavailable; cannot judge breaking changes: ${input.unavailable}.`,
       );
-      return 0;
+      return 1;
     }
-    const apiChanges = JSON.parse(fs.readFileSync(values.changes, 'utf8'));
-    if (!apiChanges.baseRecord) {
-      console.log(
-        "The merge base's API surface was not compared; no public API delta to judge.",
-      );
-      return 0;
-    }
+    const {apiChanges} = input;
     const mergeBase = git(root, [
       'merge-base',
       values.base,
@@ -1327,7 +1364,7 @@ function main(argv) {
   console.error(
     'usage: changeset-coverage.mjs pr --base <ref> [--head <ref>] [--released <ref>] [--explain]\n' +
       '       changeset-coverage.mjs release [--since <tag>] [--until <ref>] [--released <ref>] [--explain]\n' +
-      '       changeset-coverage.mjs api-delta --base <ref> [--head <ref>] --changes <api-changes.json>',
+      '       changeset-coverage.mjs api-delta --base <ref> [--head <ref>] --changes <api-changes.json> [--report-outcome <outcome>]',
   );
   return 2;
 }

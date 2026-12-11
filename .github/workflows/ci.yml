@@ -3378,6 +3378,7 @@ jobs:
         run: echo "::notice::This pull request's head has no cli.mjs; merging main runs the API change report."
 
       - name: Report API changes
+        id: api-report
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && github.event_name == 'pull_request') && hashFiles('scripts/api-report/cli.mjs') != ''
         continue-on-error: true
         timeout-minutes: 2
@@ -3406,16 +3407,19 @@ jobs:
       # A pull request that removes or narrows public API needs a [breaking]
       # Changeset naming the package (scripts/release/changeset-coverage.mjs
       # rule 4); check:changesets admits it only once main declares the next
-      # breaking version. With no API changes compared, nothing is judged.
+      # breaking version. It fails closed: when the report above did not
+      # succeed (it may continue on error) or wrote no comparison, the delta is
+      # unavailable and the step fails.
       - name: Require a [breaking] Changeset for removed or narrowed API
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && github.event_name == 'pull_request') && hashFiles('scripts/api-report/cli.mjs') != ''
         timeout-minutes: 2
         env:
           BASE_SHA: ${{ steps.merge-base.outputs.sha }}
+          REPORT_OUTCOME: ${{ steps.api-report.outcome }}
         run: |
-          [ -n "$BASE_SHA" ] || exit 0
           node scripts/release/changeset-coverage.mjs api-delta \
-            --base "$BASE_SHA" --head HEAD --changes api-changes.json
+            --base "$BASE_SHA" --head HEAD --changes api-changes.json \
+            --report-outcome "$REPORT_OUTCOME"
 
       - name: Upload analysis artifact
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && (github.event_name == 'pull_request' || inputs.operation == 'release-check')

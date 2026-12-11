@@ -13,6 +13,7 @@
 import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
 import {
+  apiDeltaInput,
   checkApiDelta,
   classifyPath,
   cliJsonIds,
@@ -1328,5 +1329,101 @@ describe('rule 4 — a public API delta that removes or narrows needs [breaking]
     );
     expect(report).toBeGreaterThan(-1);
     expect(gate).toBeGreaterThan(report);
+  });
+});
+
+describe('rule 4 — the API delta fails closed when it is unavailable', () => {
+  const file = (packages, baseRecord = 'main') =>
+    JSON.stringify({version: 2, baseRecord, packages});
+  const unavailable = input => apiDeltaInput(input).unavailable;
+
+  it('fails when the API report step did not succeed', () => {
+    expect(
+      unavailable({base: 'abc', reportOutcome: 'failure', text: file([])}),
+    ).toBe('the API report step ended with "failure"');
+    expect(
+      unavailable({base: 'abc', reportOutcome: 'skipped', text: null}),
+    ).toMatch(/ended with "skipped"/);
+  });
+
+  it('fails when api-changes.json is missing or unparseable after the report ran', () => {
+    expect(
+      unavailable({base: 'abc', reportOutcome: 'success', text: null}),
+    ).toBe('api-changes.json is missing');
+    expect(
+      unavailable({
+        base: 'abc',
+        reportOutcome: 'success',
+        text: '{"version": 2,',
+      }),
+    ).toBe('api-changes.json is not valid JSON');
+  });
+
+  it('fails a pull request with no merge base', () => {
+    expect(
+      unavailable({base: '', reportOutcome: 'success', text: file([])}),
+    ).toBe('this pull request has no merge base');
+  });
+
+  it("fails when the merge base's surface was not found, or is unknown for a package", () => {
+    expect(
+      unavailable({
+        base: 'abc',
+        reportOutcome: 'success',
+        text: file([], null),
+      }),
+    ).toBe("the merge base's API surface was not found");
+    const unknown = {
+      pkg: '@astryxdesign/core',
+      baseline: true,
+      baseUnknown: true,
+      baseSource: 'unknown',
+      rows: [],
+    };
+    expect(
+      unavailable({
+        base: 'abc',
+        reportOutcome: 'success',
+        text: file([unknown]),
+      }),
+    ).toMatch(/unknown for @astryxdesign\/core/);
+  });
+
+  it('judges a package that is new at the head as having nothing to remove', () => {
+    const added = {
+      pkg: '@astryxdesign/new',
+      baseline: true,
+      baseSource: 'build',
+      rows: [],
+    };
+    const input = apiDeltaInput({
+      base: 'abc',
+      reportOutcome: 'success',
+      text: file([added]),
+    });
+    expect(input.unavailable).toBeUndefined();
+    expect(
+      checkApiDelta({apiChanges: input.apiChanges, changesets: [], changes: []})
+        .problems,
+    ).toEqual([]);
+  });
+
+  it('gates on the report step outcome in CI, with no silent pass', () => {
+    const workflow = fs.readFileSync(
+      new URL('../../.github/workflows/ci.yml', import.meta.url),
+      'utf8',
+    );
+    const start = workflow.indexOf(
+      '- name: Require a [breaking] Changeset for removed or narrowed API',
+    );
+    const step = workflow.slice(
+      start,
+      workflow.indexOf('\n      - name:', start + 1),
+    );
+    expect(workflow).toMatch(/- name: Report API changes\n\s+id: api-report\n/);
+    expect(step).toContain('REPORT_OUTCOME: ${{ steps.api-report.outcome }}');
+    expect(step).toContain('--report-outcome "$REPORT_OUTCOME"');
+    expect(step).not.toMatch(/exit 0/);
+    expect(step).not.toMatch(/continue-on-error/);
   });
 });
