@@ -522,9 +522,8 @@ export function useTouchTriggerInternal(
   // A finger's compatibility arrival on a trigger that saw no pointer of its
   // own: a tap moved the trigger under the finger. It lasts while that tap's
   // compatibility events run: until one task after the tap's click, or for
-  // FINGER_ARRIVAL_MS when no click comes. A pointercancel, a later pointer
-  // press, the trigger's own pointer, its mouse departure and a key press end
-  // it sooner.
+  // FINGER_ARRIVAL_MS when no click comes. A later pointer press, the
+  // trigger's own pointer, its mouse departure and a key press end it sooner.
   const isFingerArrivalRef = useRef(false);
   const fingerArrivalTimerRef = useRef<{view: Window; id: number} | null>(null);
   const endFingerArrival = useCallback(() => {
@@ -548,8 +547,8 @@ export function useTouchTriggerInternal(
   // While a hover trigger is attached, the shared input stream hears
   // `pointerover` and `pointerdown` in the trigger's window. So it knows the
   // last pointer's type. The stream also hears what ends a finger's arrival:
-  // a `pointerdown`, a `pointercancel`, a `keydown` and the tap's `click`. A
-  // trigger that moves to another window subscribes there.
+  // a `pointerdown`, a `keydown` and the tap's `click`. A trigger that moves
+  // to another window subscribes there.
   const pointerStreamRef = useRef<{
     view: Window;
     release: () => void;
@@ -569,11 +568,6 @@ export function useTouchTriggerInternal(
     }
     const releaseOver = subscribeInput(view, 'pointerover', ignorePointer);
     const releaseDown = subscribeInput(view, 'pointerdown', endFingerArrival);
-    const releaseCancel = subscribeInput(
-      view,
-      'pointercancel',
-      endFingerArrival,
-    );
     const releaseKey = subscribeInput(view, 'keydown', event => {
       if (!event.metaKey && !event.altKey && !event.ctrlKey) {
         endFingerArrival();
@@ -589,7 +583,6 @@ export function useTouchTriggerInternal(
       release: () => {
         releaseOver();
         releaseDown();
-        releaseCancel();
         releaseKey();
         releaseClick();
       },
@@ -599,8 +592,8 @@ export function useTouchTriggerInternal(
   // Focus a finger press gave the trigger. For the trigger's own finger, no
   // navigation key since. A finger's arrival decides on its own while it
   // lasts, because the modality store can miss the press of a tap that
-  // mounted the trigger. A focus that script moves after a tap elsewhere is
-  // not one.
+  // mounted the trigger. A focus that script moves once the tap's click has
+  // run, or a second after a tap that sends none, is not one.
   const isTouchInteraction = useCallback(
     () =>
       isFingerArrivalRef.current ||
