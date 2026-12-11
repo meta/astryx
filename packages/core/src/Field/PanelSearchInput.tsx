@@ -39,13 +39,13 @@
  * that use it, not public API.
  */
 
-import {useCallback, useState, type Ref} from 'react';
+import {useCallback, type Ref} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import {Icon} from '../Icon/Icon';
 import {InputClearButton} from './InputClearButton';
 import {mergeProps} from '../utils/mergeProps';
-import {useInteractionModalityTracking} from '../utils/interactionModality';
+import {useKeyboardFocus} from '../hooks/useKeyboardFocus';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {
   colorVars,
@@ -225,27 +225,25 @@ export function PanelSearchInput({
 }: PanelSearchInputProps) {
   // `:focus-visible` matches a text input focused by POINTER as well (CSS
   // Selectors 4, verified in Chromium), so it cannot express "keyboard focus"
-  // by itself. Gate it on how the user last interacted; the CSS condition
-  // stays `:focus-visible`, this only narrows it.
-  const [isKeyboardFocus, setIsKeyboardFocus] = useState(false);
-
-  const {ref: modalityRef, readModality} = useInteractionModalityTracking();
-  const mergedInputRef = useMergedRefs(ref, modalityRef);
+  // by itself. The CSS condition stays `:focus-visible`; this only narrows it.
+  const keyboardFocus = useKeyboardFocus();
+  const {isKeyboardFocus} = keyboardFocus;
+  const mergedInputRef = useMergedRefs(ref, keyboardFocus.ref);
 
   const handleFocus = useCallback(
     (e: React.FocusEvent<HTMLInputElement>) => {
-      setIsKeyboardFocus(readModality() === 'keyboard');
+      keyboardFocus.onFocus();
       onFocus?.(e);
     },
-    [onFocus, readModality],
+    [keyboardFocus, onFocus],
   );
 
   const handleBlur = useCallback(
     (e: React.FocusEvent<HTMLInputElement>) => {
-      setIsKeyboardFocus(false);
+      keyboardFocus.onBlur();
       onBlur?.(e);
     },
-    [onBlur],
+    [keyboardFocus, onBlur],
   );
 
   const handleClear = useCallback(

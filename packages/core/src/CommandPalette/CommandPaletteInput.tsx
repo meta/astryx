@@ -13,14 +13,7 @@
  * - /packages/cli/assets/templates/blocks/components/CommandPalette/ (showcase blocks)
  */
 
-import {
-  use,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import {use, useCallback, useEffect, useRef, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {Icon} from '../Icon';
 import {Spinner} from '../Spinner';
@@ -37,7 +30,7 @@ import {useDialogContext} from '../Dialog/DialogContext';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
-import {useInteractionModalityTracking} from '../utils/interactionModality';
+import {useKeyboardFocus} from '../hooks/useKeyboardFocus';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
@@ -222,25 +215,24 @@ export function CommandPaletteInput({
     registerSettle(settleBusyAnnouncement);
     return () => registerSettle(null);
   }, [registerSettle, settleBusyAnnouncement]);
-  const [isKeyboardFocus, setIsKeyboardFocus] = useState(false);
-
   // Text-entry controls match :focus-visible after pointer focus in Chromium.
   // Keep the shared selector, but narrow its ring to focus acquired through
   // keyboard navigation so a click or pointer-opened palette stays unringed.
-  const {ref: modalityRef, readModality} = useInteractionModalityTracking();
+  const keyboardFocus = useKeyboardFocus();
+  const {isKeyboardFocus} = keyboardFocus;
   const handleFocus = useCallback(
     (event: React.FocusEvent<HTMLInputElement>) => {
-      setIsKeyboardFocus(readModality() === 'keyboard');
+      keyboardFocus.onFocus();
       onFocus?.(event);
     },
-    [onFocus, readModality],
+    [keyboardFocus, onFocus],
   );
   const handleBlur = useCallback(
     (event: React.FocusEvent<HTMLInputElement>) => {
-      setIsKeyboardFocus(false);
+      keyboardFocus.onBlur();
       onBlur?.(event);
     },
-    [onBlur],
+    [keyboardFocus, onBlur],
   );
 
   // Use context values as fallback
@@ -316,7 +308,7 @@ export function CommandPaletteInput({
       </span>
       <input
         {...props}
-        ref={useMergedRefs(ref, inputRef, modalityRef)}
+        ref={useMergedRefs(ref, inputRef, keyboardFocus.ref)}
         {...(isKeyboardFocus
           ? focusOutlineProps.focusVisible(styles.input)
           : focusOutlineProps.suppressed(styles.input))}

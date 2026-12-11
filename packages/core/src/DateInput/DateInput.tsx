@@ -27,6 +27,7 @@ import {
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
+import {useKeyboardFocus} from '../hooks/useKeyboardFocus';
 import {useEntryErrorBehavior} from '../Field/useEntryErrorBehavior';
 import type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
 import {
@@ -945,9 +946,15 @@ function PointerDateField({
     [popover, commitPendingInput, isEffectivelyDisabled, isPending],
   );
 
+  // Browsers match `:focus-visible` on a text field after a click or a tap,
+  // so the disabled field's ring asks how focus came.
+  const disabledRingFocus = useKeyboardFocus();
   const inputWrapper = (
     <div
+      onFocusCapture={disabledRingFocus.onFocus}
+      onBlurCapture={disabledRingFocus.onBlur}
       ref={el => {
+        disabledRingFocus.ref(el);
         fieldElementRef.current = el;
         popover.triggerRef(el);
         // Anchor + hover/focus listeners for the disabled-message tooltip.
@@ -972,7 +979,9 @@ function PointerDateField({
           // keeps its ordinary paint and shows the Spinner (spec:AST-085
           // FR6, family:buttons FR4).
           isDisabled && inputWrapperStyles.disabled,
-          isEffectivelyDisabled && inputDisabledFocusStyles.inputFocusRing,
+          isEffectivelyDisabled &&
+            disabledRingFocus.isKeyboardFocus &&
+            inputDisabledFocusStyles.inputFocusRing,
           fieldStatus && inputStatusBorderStyles[fieldStatus.type],
           fieldStatus &&
             !isEffectivelyDisabled &&

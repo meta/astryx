@@ -36,6 +36,7 @@ import {
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
+import {useKeyboardFocus} from '../hooks/useKeyboardFocus';
 import {BottomSheet} from '../BottomSheet';
 import {Button} from '../Button';
 import {useCalendarConstraints, type ISODateString} from '../Calendar';
@@ -1268,6 +1269,10 @@ export function TouchDateTimeField({
     </div>
   );
 
+  // Browsers match `:focus-visible` on a text field after a click or a tap,
+  // so each disabled segment's ring asks how focus came.
+  const dateRingFocus = useKeyboardFocus();
+  const timeRingFocus = useKeyboardFocus();
   return (
     <Field
       {...container}
@@ -1307,6 +1312,9 @@ export function TouchDateTimeField({
           controlStyle,
         )}>
         <div
+          ref={dateRingFocus.ref}
+          onFocusCapture={dateRingFocus.onFocus}
+          onBlurCapture={dateRingFocus.onBlur}
           onClick={event => {
             if (event.target === event.currentTarget) {
               openSheet('date');
@@ -1323,7 +1331,9 @@ export function TouchDateTimeField({
               sizeStyles[size],
               styles.touchDateWrapper,
               isEffectivelyDisabled && inputWrapperStyles.disabled,
-              isEffectivelyDisabled && inputDisabledFocusStyles.withinRing,
+              isEffectivelyDisabled &&
+                dateRingFocus.isKeyboardFocus &&
+                inputDisabledFocusStyles.withinRing,
               status && inputStatusBorderStyles[status.type],
               status &&
                 !isEffectivelyDisabled &&
@@ -1401,6 +1411,9 @@ export function TouchDateTimeField({
         </div>
 
         <div
+          ref={timeRingFocus.ref}
+          onFocusCapture={timeRingFocus.onFocus}
+          onBlurCapture={timeRingFocus.onBlur}
           onClick={event => {
             if (event.target === event.currentTarget) {
               openSheet('time');
@@ -1417,7 +1430,9 @@ export function TouchDateTimeField({
               sizeStyles[size],
               styles.touchTimeWrapper,
               isEffectivelyDisabled && inputWrapperStyles.disabled,
-              isEffectivelyDisabled && inputDisabledFocusStyles.withinRing,
+              isEffectivelyDisabled &&
+                timeRingFocus.isKeyboardFocus &&
+                inputDisabledFocusStyles.withinRing,
               status && inputStatusBorderStyles[status.type],
               status &&
                 !isEffectivelyDisabled &&

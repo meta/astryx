@@ -30,6 +30,7 @@ import {
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
+import {useKeyboardFocus} from '../hooks/useKeyboardFocus';
 import {
   plainDateFromISO,
   type PlainDate,
@@ -837,6 +838,9 @@ export function DateRangeInput({
     value: optimisticValue ? displayValue : placeholder,
   });
 
+  // Browsers match `:focus-visible` on a text field after a click or a tap,
+  // so the disabled field's ring asks how focus came.
+  const disabledRingFocus = useKeyboardFocus();
   return (
     <Field
       {...container}
@@ -861,7 +865,10 @@ export function DateRangeInput({
       labelTooltip={labelTooltip}
       width={width}>
       <div
+        onFocusCapture={disabledRingFocus.onFocus}
+        onBlurCapture={disabledRingFocus.onBlur}
         ref={el => {
+          disabledRingFocus.ref(el);
           fieldRef.current = el;
           popover.triggerRef(el);
           // Anchor + hover/focus listeners for the disabled-message tooltip.
@@ -886,7 +893,9 @@ export function DateRangeInput({
             sizeStyles[size],
             inputRowSizeStyles[size],
             isEffectivelyDisabled && inputWrapperStyles.disabled,
-            isEffectivelyDisabled && inputDisabledFocusStyles.withinRing,
+            isEffectivelyDisabled &&
+              disabledRingFocus.isKeyboardFocus &&
+              inputDisabledFocusStyles.withinRing,
             status && inputStatusBorderStyles[status.type],
             status &&
               !isEffectivelyDisabled &&
