@@ -313,12 +313,12 @@ export const docs = {
             [
               'Plot area',
               'Keep it square-cornered (`--radius-none`) and transparent unless it needs its own background.',
-              'Leave room for axis labels.',
+              'Plot margins depend on the renderer and the space needed for axis labels.',
             ],
             [
               'Title and description',
               'See [Typography](/docs/visualization-foundations?tab=guidelines#chart-styling-typography) for text styles.',
-              'Use `--spacing-1` between the title and description and `--spacing-4` before the plot.',
+              'Keep the title and description together. Use `--spacing-1` between them and `--spacing-4` before the plot.',
             ],
           ],
         },
@@ -437,7 +437,7 @@ export const docs = {
             ],
             [
               'Filled keys',
-              'Match the series color and any non-color cue. Use `--radius-element` within [shared corner limit](/docs/visualization-foundations?tab=guidelines#chart-styling-corner-radius-limits). To keep a square key from becoming a circle, keep the radius below half its width.',
+              'Match the series color and any non-color cue. Use `--radius-element` within [shared corner limit](/docs/visualization-foundations?tab=guidelines#chart-styling-corner-radius-limits). An 8 × 8 px key with 4 px corners becomes a circle. To keep it a rounded square, use a radius below half its width.',
             ],
             [
               'Line and point keys',
@@ -460,7 +460,7 @@ export const docs = {
           rows: [
             [
               'Tooltip card',
-              'Use an Astryx `Card` with `--color-background-surface`, `--color-border`, `--radius-container`, and `--shadow-med` for the same surface treatment as `HoverCard`.',
+              'Show the tooltip as a card above the chart. Use an Astryx `Card` with `--color-background-surface`, `--color-border`, `--radius-container`, and `--shadow-med` for the same surface treatment as `HoverCard`.',
             ],
             [
               'Text',
@@ -487,7 +487,7 @@ export const docs = {
           rows: [
             [
               'Target, threshold, or reference line',
-              'Use `--color-data-neutral` and a distinct line style. Label the target or threshold value. See [Reference colors](/docs/visualization-references#reference).',
+              'Use `--color-data-neutral` and a distinct line style. Label the target or threshold value. See [Reference guidance](/docs/visualization-foundations?tab=guidelines#color-sets-reference) for usage and [Reference colors](/docs/visualization-references#reference) for the token.',
             ],
             [
               'Annotation labels',
