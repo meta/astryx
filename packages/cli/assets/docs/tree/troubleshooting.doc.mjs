@@ -43,7 +43,7 @@ export const docs = {
             ],
             [
               "`Error: unknown subcommand 'integration verify'`, or `Error: Pass --check to verify the integration tarball.`",
-              'Your CLI is older than `integration verify`. Run `{@pm install @astryxdesign/cli@latest --dev}`. On the older CLI, the same check is `integration pack --check`.',
+              'Your CLI is older than `integration verify`. Run `{@pm install @astryxdesign/cli@latest @astryxdesign/core@latest --dev}`. On the older CLI, the same check is `integration pack --check`.',
             ],
             [
               'Note: `integration pack --check` is deprecated.',
