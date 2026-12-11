@@ -399,9 +399,8 @@ Every record is either:
   `architecture:template-authoring`. A public hook without a conforming example
   is a docs gap, tracked as an issue in the repository's issue queue (DEC-16).
   A pull request that adds a hook export to Core without an example fails CI
-  when a TypeScript module in the package declares the hook (INV34); a hook
-  from a JavaScript module falls to review, and a Lab hook without an example
-  stays a docs gap.
+  (INV34); a hook outside what CI checks (INV34's limit) falls to review, and
+  a Lab hook without an example stays a docs gap.
 
 ### Source comments
 
@@ -1422,9 +1421,7 @@ The example-coverage report checks hook examples the way it checks
 component-doc examples: it reports missing and non-conforming examples and never
 gates a merge or release (owner decision, 2026-09-30). A new public component or
 hook export from Core is the one exception: CI fails the pull request that adds it without
-an example when a TypeScript module in the package declares it, and review
-covers JavaScript modules and what else INV34's limit leaves out (INV34,
-DEC-26).
+an example, and review covers what INV34's limit leaves out (INV34, DEC-26).
 
 Rejected: an example that renders a component which calls the hook internally,
 because the reader never sees the hook wired.
@@ -1555,9 +1552,8 @@ rules.
 The owner said: "can we make sure all new components and hooks get examples
 that show up on the docsite", and on 2026-12-10: "Lab can be exempt". A pull
 request that adds a public component or hook to Core adds its docs entry and an
-example on its docsite page. CI fails it otherwise when a TypeScript module in
-the package declares the export; JavaScript modules fall to review (INV34's
-limit). Lab's entry points are exempt: a Lab component or hook without an
+example on its docsite page. CI fails it otherwise, and what CI does not check
+falls to review (INV34's limit). Lab's entry points are exempt: a Lab component or hook without an
 example is a docs issue (DEC-16). The check reads the package entry points at the
 pull request's base and head, so a public component or hook that already lacks
 an example does not fail it; that gap stays a docs issue (DEC-16).
