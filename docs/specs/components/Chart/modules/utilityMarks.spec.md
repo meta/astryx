@@ -8,7 +8,7 @@ archive_reason: null
 superseded_by: null
 approved_by: marie-lucas
 approved_at: 2026-12-03
-owners: [cixzhang]
+owners: [cixzhang, marie-lucas]
 review_triggers: [public-api, behavior, theming]
 verified_by:
   [
