@@ -521,6 +521,8 @@ a measured, sourced difference exists.
   on the same event, the innermost element's recognizer MUST win. Watchers
   are exempt from this exclusivity: they recognize alongside a claiming
   winner, which never fails or cancels them (DEC-7).
+  A toast's swipe takes no part in this arbitration: no recognizer attaches
+  to a toast's ancestors, so nothing competes for its touch (FR19).
 - **FR16 — Gestures keep the event clock.** Recognizers MUST read time from the
   input events' timestamps. Durations (a long press, the interval between
   taps) MUST be deadlines on that clock, so a blocked main thread delays the
@@ -584,7 +586,9 @@ a measured, sourced difference exists.
   a tap's wobble before cancelling MUST still cancel before a kept move could
   commit the native pan (DEC-29). A toast's swipe MAY cancel its
   touch's moves from a first move toward its dismiss edge (`component:Toast`
-  FR4).
+  FR4). It holds that touch through a non-passive listener on its own card,
+  outside the gesture host, and ends its swipe when the browser takes the
+  touch (FR20).
   A recognizer that is cancelled while its touch is moving, other than by the
   browser taking that touch (FR20), such as a long press dragged past its
   tolerance after it began, keeps owning that touch until it lifts and MAY
