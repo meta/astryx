@@ -25,8 +25,7 @@ export const listItem: NativeAdditions = {
   webOnly: {
     target: 'HTML link target',
     rel: 'HTML link relationship',
-    swipeActions:
+    swipe:
       "a native platform's swipe actions work only inside its own scrolling list, so a row elsewhere could not honor them",
-    swipeBehavior: 'applies only with swipeActions',
   },
 };

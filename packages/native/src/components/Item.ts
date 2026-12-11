@@ -27,8 +27,7 @@ export const item: NativeAdditions = {
     target: 'HTML link target',
     rel: 'HTML link relationship',
     'data-testid': 'web test selector; native platforms use the base id',
-    swipeActions:
+    swipe:
       "a native platform's swipe actions work only inside its own scrolling list, so a row elsewhere could not honor them",
-    swipeBehavior: 'applies only with swipeActions',
   },
 };

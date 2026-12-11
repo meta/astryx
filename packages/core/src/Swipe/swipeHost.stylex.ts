@@ -4,9 +4,8 @@
  * @file swipeHost.stylex.ts
  * @input Uses StyleX
  * @output Exports swipeHostStyles: the style a swipeable row's root takes
- * @position Shared by createSwipe.ts, which hands it to the row with the swipe
- *   actions. Also by Item.tsx's released `swipeActions` path, which applies it
- *   from the row's first render, as before
+ * @position Read by createSwipe.ts, which hands it to the row with the swipe
+ *   actions
  *
  * The root translates by the travel the gesture writes on it every frame (see
  * useSwipeAction). `pan-y` lets the browser keep scrolling the list while the

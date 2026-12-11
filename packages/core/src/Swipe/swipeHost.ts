@@ -123,10 +123,9 @@ export interface Swipe<Id extends string = string> {
 }
 
 /**
- * An action as a row runs it: one `createSwipe` made, or an entry of the
- * deprecated `swipeActions`. Such an entry's `id` is optional, and its
- * handler takes nothing. The row calls `onActivate` with the entry's `id` and
- * its key.
+ * An action as a row runs it: one `createSwipe` made. Its `id` is optional
+ * here, so an entry from an untyped caller without one still renders and
+ * fires. The row calls `onActivate` with the entry's `id` and its key.
  */
 export interface SwipeEntry {
   readonly id?: string;

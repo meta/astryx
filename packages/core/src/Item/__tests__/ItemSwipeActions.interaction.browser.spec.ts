@@ -19,7 +19,7 @@
  *   with the entries pinned or riding at every frame. Storyboards. Under Reduce
  *   Motion a release, that tap, a confirm and a back-out land with no travel,
  *   at the bottom of an opacity dip.
- * @position Interaction proofs of Item's swipeActions, in the shape of
+ * @position Interaction proofs of Item's swipe actions, in the shape of
  *   BottomSheetDetent.interaction.browser.spec.ts, the harness exemplar. The
  *   gesture writes the row's travel as a custom property on its root every
  *   frame, and each part's transform reads it. So curves are read from a log of

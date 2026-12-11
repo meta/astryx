@@ -535,7 +535,6 @@ export const DEFERRED_LOADS = [
   ['DateRangeInput/DateRangeSheet.tsx', './DateRangeSheetFrame'],
   ['DropdownMenu/lazyMenuBottomSheet.ts', './MenuBottomSheetActionList'],
   ['DropdownMenu/lazyMenuBottomSheet.ts', './MenuBottomSheet'],
-  ['Item/Item.tsx', '../Swipe/SwipeActionsLayer'],
   ['MobileNav/MobileNavToggle.tsx', './MobileNav'],
   ['Popover/lazyPopoverBottomSheet.ts', '../BottomSheet/BottomSheet'],
   ['PowerSearch/PowerSearch.tsx', './PowerSearchBottomSheet'],

@@ -10,7 +10,7 @@
  *   two-entry row rests it open and fires nothing, and so does a fling. A drag
  *   from the open row fires the outermost entry. From the confirm, Archive is
  *   drawn whole or not at all, and no entry's colour shows behind another.
- * @position Browser-only regression test for Item's swipeActions. jsdom can
+ * @position Browser-only regression test for Item's swipe actions. jsdom can
  *   hold the declared rules but not the paint or the geometry, and a real
  *   device has already disagreed with jsdom once on this gesture. The swipe
  *   reads each touch's pointer, the same on every device; the context's

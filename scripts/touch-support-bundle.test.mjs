@@ -13,10 +13,9 @@
  *   carries only the gesture code its touch components import; two components
  *   that import the touch module share one copy per page; only the internal
  *   `internal/touch` entry reaches it, and no consumer doc or component
- *   `import()` does, but for `Item`'s loader for its deprecated swipe props,
- *   the one `import()` of swipe code, which this guard counts out of
- *   `Item`'s import by name; the names that entry gives Lab are not in the
- *   root entry; and what `Item` alone and `ListItem` alone load at once (the
+ *   `import()` does; no `import()` in Core loads swipe code; the names that
+ *   entry gives Lab are not in the root entry; and what `Item` alone and
+ *   `ListItem` alone load at once (the
  *   entry output and the chunks it reaches by static import) holds no byte
  *   of a swipe module, while `Item` with `createSwipe` holds them
  * @position Node test over source, so it needs no build. Its build files
@@ -59,12 +58,11 @@ beforeAll(() => {
 /**
  * The modules the swipe runs on (`spec:AST-057` FR10): the shared gesture
  * core, the animator, the snap-point drag, the panels' rendering, and the
- * row's gesture code with its UIKit table. The reader of a swipe value and
- * DEP-0017's row style are `Item`'s handoff and deprecated path, not swipe
- * modules.
+ * row's gesture code with its UIKit table. The reader of a swipe value is
+ * `Item`'s handoff, not a swipe module.
  */
 const SWIPE_MODULE =
-  /^packages\/core\/src\/(gestures\/|animator\/|dragToSnapPoints\/|motion\/animator\.ts$|motion\/uikit\/swipeActions\.ts$|Swipe\/(?!swipeHost(\.stylex)?\.ts$))/;
+  /^packages\/core\/src\/(gestures\/|animator\/|dragToSnapPoints\/|motion\/animator\.ts$|motion\/uikit\/swipeActions\.ts$|Swipe\/(?!swipeHost\.ts$))/;
 
 afterAll(() => {
   fs.rmSync(scratch, {recursive: true, force: true});
@@ -94,43 +92,6 @@ const BUILD_OPTIONS = {
   metafile: true,
   write: false,
   logLevel: 'silent',
-};
-
-/**
- * The one `import()` of swipe code: `Item`'s loader for its deprecated
- * `swipeActions` and `swipeBehavior` (`spec:AST-057` DEP-0017), which loads the
- * gesture the first time a row has them, so an import of `Item` loads none of
- * it at once. Removed with the props (`spec:AST-057` CLN-0025).
- */
-const DEPRECATED_SWIPE_LOADER = {
-  importer: 'packages/core/src/Item/Item.tsx',
-  target: 'packages/core/src/Swipe/SwipeActionsLayer',
-};
-
-/**
- * The rest of DEP-0017's deprecated-path exception, beside its loader: the
- * released row style a row given the deprecated `swipeActions` takes from its
- * first render. It holds no gesture code. Removed with the props
- * (`spec:AST-057` CLN-0025).
- */
-const DEPRECATED_SWIPE_STYLE = 'packages/core/src/Swipe/swipeHost.stylex';
-
-/**
- * Counts DEP-0017's loader's chunk out of the import that holds the loader, as
- * the size report's code splitting does; every other `import()` stays in.
- */
-const DEPRECATED_SWIPE_LOADED_LATER = {
-  name: 'deprecated-swipe-loader',
-  setup(build) {
-    build.onResolve({filter: /SwipeActionsLayer$/}, args =>
-      args.kind === 'dynamic-import' &&
-      path.relative(REPO, args.importer) === DEPRECATED_SWIPE_LOADER.importer &&
-      path.relative(REPO, path.resolve(args.resolveDir, args.path)) ===
-        DEPRECATED_SWIPE_LOADER.target
-        ? {path: args.path, external: true}
-        : undefined,
-    );
-  },
 };
 
 /**
@@ -436,7 +397,6 @@ async function gestureCarriers(imports) {
     ...BUILD_OPTIONS,
     entryPoints: entries.map(entry => path.join(REPO, entry)),
     splitting: false,
-    plugins: [DEPRECATED_SWIPE_LOADED_LATER],
   });
   const outputs = new Map(
     Object.values(metafile.outputs).map(output => [output.entryPoint, output]),
@@ -686,7 +646,7 @@ describe('the touch module internals', () => {
     expect(dynamic.map(file => path.relative(REPO, file))).toEqual([]);
   });
 
-  it('reach Core only through DEP-0017\u2019s loader by import(): the one loader of swipe code', () => {
+  it('load no swipe module through an import() in Core', () => {
     const loaders = filesUnder(CORE_SRC, /\.(ts|tsx)$/)
       .filter(file => !/\.(test|spec)\.(ts|tsx)$|__tests__/.test(file))
       .flatMap(file =>
@@ -700,12 +660,10 @@ describe('the touch module internals', () => {
         ]),
       )
       .filter(([, target]) => target.startsWith('packages/core/src/Swipe/'));
-    expect(loaders).toEqual([
-      [DEPRECATED_SWIPE_LOADER.importer, DEPRECATED_SWIPE_LOADER.target],
-    ]);
+    expect(loaders).toEqual([]);
   });
 
-  it('reach a Core component from swipe actions only through the reader of a swipe value and DEP-0017\u2019s row style', () => {
+  it('reach a Core component from swipe actions only through the reader of a swipe value', () => {
     const imports = filesUnder(CORE_SRC, /\.(ts|tsx)$/)
       .filter(file => !/\.(test|spec)\.(ts|tsx)$|__tests__/.test(file))
       .filter(file => {
@@ -724,8 +682,7 @@ describe('the touch module internals', () => {
       )
       .filter(([, target]) => target.startsWith('packages/core/src/Swipe/'));
     expect(imports).toEqual([
-      [DEPRECATED_SWIPE_LOADER.importer, 'packages/core/src/Swipe/swipeHost'],
-      [DEPRECATED_SWIPE_LOADER.importer, DEPRECATED_SWIPE_STYLE],
+      ['packages/core/src/Item/Item.tsx', 'packages/core/src/Swipe/swipeHost'],
       // ListItem keys its swipe value for its Item; it reads the value only.
       [
         'packages/core/src/List/ListItem.tsx',

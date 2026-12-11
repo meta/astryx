@@ -16,7 +16,6 @@ import {cleanup, render, screen} from '@testing-library/react';
 import {createSwipe} from '../Swipe/createSwipe';
 import userEvent from '@testing-library/user-event';
 import {rulesDeclaredFor} from '../__tests__/pressState';
-import {swipeLayerLoaded} from '../Item/__tests__/swipeLayerLoaded';
 
 /**
  * The element's injected rules split by the touch gate: inside
@@ -1217,6 +1216,11 @@ describe('List', () => {
   });
 });
 
+/** One trailing Archive action, for the rows below that need swipe actions. */
+const archiveSwipe = createSwipe({
+  trailing: [{id: 'archive', label: 'Archive', onActivate: () => {}}],
+});
+
 /** A row whose press goes to a control inside it (`interactiveRef`), with swipe actions. */
 function DelegateSwipeRow() {
   const ref = useRef<HTMLButtonElement>(null);
@@ -1229,9 +1233,7 @@ function DelegateSwipeRow() {
           Open
         </button>
       }
-      swipeActions={{
-        trailing: [{id: 'archive', label: 'Archive', onActivate: () => {}}],
-      }}
+      swipe={archiveSwipe}
     />
   );
 }
@@ -1331,24 +1333,13 @@ describe('List and swipe actions', () => {
   it('under a finger, raises a swipeable interactive row above the rows after it: it is a stacking context, so its touch band’s own z-index orders only inside it', () => {
     render(
       <List>
-        <ListItem
-          label="Swipeable"
-          onClick={() => {}}
-          swipeActions={{
-            trailing: [{id: 'archive', label: 'Archive', onActivate: () => {}}],
-          }}
-        />
+        <ListItem label="Swipeable" onClick={() => {}} swipe={archiveSwipe} />
         <ListItem label="Pressable" onClick={() => {}} />
-        <ListItem
-          label="Static"
-          swipeActions={{
-            trailing: [{id: 'archive', label: 'Archive', onActivate: () => {}}],
-          }}
-        />
+        <ListItem label="Static" swipe={archiveSwipe} />
         <ListItem
           label="Empty sides"
           onClick={() => {}}
-          swipeActions={{leading: [], trailing: []}}
+          swipe={createSwipe({leading: [], trailing: []})}
         />
         <DelegateSwipeRow />
       </List>,
@@ -1387,13 +1378,7 @@ describe('List and swipe actions', () => {
   it('raises nothing in a ListItem outside a List, where nothing isolates it: its touch band and a swipeable row take no z-index', () => {
     render(
       <ul>
-        <ListItem
-          label="Outside"
-          onClick={() => {}}
-          swipeActions={{
-            trailing: [{id: 'archive', label: 'Archive', onActivate: () => {}}],
-          }}
-        />
+        <ListItem label="Outside" onClick={() => {}} swipe={archiveSwipe} />
       </ul>,
     );
     const {touch} = touchGatedRules(screen.getByText('Outside').closest('li')!);
@@ -1435,29 +1420,5 @@ describe('List and swipe actions', () => {
       'aria-hidden',
       'true',
     );
-  });
-
-  it('passes the deprecated swipeActions and swipeBehavior through to the row unchanged (spec:AST-057 DEP-0017)', async () => {
-    render(
-      <List>
-        <ListItem
-          label="A"
-          data-testid="row"
-          swipeBehavior="commit"
-          swipeActions={{
-            trailing: [{id: 'archive', label: 'Archive', onActivate: () => {}}],
-          }}
-        />
-      </List>,
-    );
-    const row = screen.getByTestId('row');
-    expect(row.tagName).toBe('LI');
-    expect(row.parentElement).toBe(screen.getByRole('list'));
-    // The panel arrives with the lazily loaded swipe layer.
-    await swipeLayerLoaded(row);
-    const panel = row.querySelector('[data-swipe-panel="trailing"]');
-    expect(panel).not.toBeNull();
-    // Commit: presentational.
-    expect(panel).toHaveAttribute('aria-hidden', 'true');
   });
 });

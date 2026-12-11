@@ -216,19 +216,6 @@ export const docs = {
             "Swipe actions for touch, made by createSwipe({leading?, trailing?, swipeBehavior?}): the verbs a sideways drag uncovers on each side, outermost last, each `{id, label, icon?, onActivate({id, itemKey}), isDisabled?, variant?: ItemSwipeActionVariant, hasRemoval?}`; `itemKey` is the `ListItem`'s, `undefined` on a plain `Item`. `leading` is uncovered by a drag toward the inline end, `trailing` toward the inline start. A finger, a pen or a trackpad's two-finger swipe drags the row; a mouse drag and a mouse wheel's notches never do, and a mostly vertical drag stays the scroller's. An open row closes on a touch tap on its own content, which activates nothing and paints no press, on a press elsewhere, when the list or page scrolls with focus outside it, and on Escape while focus is inside the open row. A finger swipe does not move focus into the row. The gesture is a touch accelerator and never a row's only path to a verb: a verb reachable only by swipe is unreachable by keyboard and by mouse, so every entry must also be reachable through the row's own content. Served on a row whose role permits interactive descendants (a listitem, a row with no role) and not on an option, a menu item, or a row that is the enlarged target of a native radio. The element containing the rows clips in the inline axis with overflow-inline: clip — List does; any other host does it once. `hasRemoval` only says the row holds out after the action fires instead of springing back. The swipe is the same on every device: a finger or a pen swipes the row whatever the primary pointer, a touchscreen laptop's included, and so does a trackpad's two-finger swipe, which moves the row with the fingers and lets it go at their speed; a mouse never does. The swipe's code comes with createSwipe, so a row given swipe is swipeable at its first paint and an app that never imports createSwipe ships none of it. Define the swipe once at module scope, or in useMemo when its handlers need component state. A new value with the same ids neither closes an open row nor restarts its settle; one with other ids closes it.",
         },
         {
-          name: 'swipeActions',
-          type: '{leading?: ItemSwipeAction[]; trailing?: ItemSwipeAction[]}',
-          description:
-            "Deprecated (DEP-0017): pass swipe={createSwipe({leading, trailing})} instead. Each entry is `{id?, label, icon?, onActivate, isDisabled?, variant?: 'neutral' | 'accent' | 'destructive', hasRemoval?}`. Still works, with the swipe's current behavior, loading the swipe the first time a row has it, and is ignored when swipe is set; astryx upgrade rewrites static uses.",
-        },
-        {
-          name: 'swipeBehavior',
-          type: "'reveal' | 'commit'",
-          description:
-            "Deprecated (DEP-0017): pass swipeBehavior in createSwipe's options instead. Still works beside swipeActions, with the swipe's current behavior, and is ignored when swipe is set; astryx upgrade rewrites static uses.",
-          default: "'reveal'",
-        },
-        {
           name: 'ref',
           type: 'React.Ref<HTMLElement>',
           description:
@@ -374,8 +361,6 @@ export const docsZh = {
         'data-testid': '自动化测试的选择器。',
         layout: '标签与描述的排列方式。stacked 将描述放在标签下方的单独一行；inline 将两者保持在一行，描述优先省略，使行适配固定高度的容器。',
         swipe: '触摸滑动操作，由 createSwipe({leading?, trailing?, swipeBehavior?}) 创建：横向拖动时在两侧露出的操作，最外侧的放在最后，每项为 `{id, label, icon?, onActivate({id, itemKey}), isDisabled?, variant?: ItemSwipeActionVariant, hasRemoval?}`；`itemKey` 为 `ListItem` 的键，普通 `Item` 上为 `undefined`。向行内结束方向拖动露出 `leading`，向行内起始方向拖动露出 `trailing`。手指、触控笔或触控板双指滑动会拖动该行；鼠标拖动和滚轮不会，偏垂直的拖动仍交给滚动容器。滑动只是触摸快捷方式，绝不是某个操作的唯一入口：每项操作也必须能通过行自身的内容触达。只在允许交互后代的行上生效（listitem 或无 role 的行），option、menuitem 或作为原生单选扩大点击区的行不支持。包含这些行的元素需在行内轴上 overflow-inline: clip（List 已处理）。在模块作用域定义一次 swipe，或在处理函数需要组件状态时放进 useMemo。',
-        swipeActions: "已弃用（DEP-0017）：请改为传入 swipe={createSwipe({leading, trailing})}。每项为 `{id?, label, icon?, onActivate, isDisabled?, variant?: 'neutral' | 'accent' | 'destructive', hasRemoval?}`。仍然有效，首次有行使用时加载滑动功能；设置 swipe 时被忽略；astryx upgrade 会改写静态用法。",
-        swipeBehavior: '已弃用（DEP-0017）：请改为在 createSwipe 的选项中传入 swipeBehavior。与 swipeActions 一起仍然有效；设置 swipe 时被忽略；astryx upgrade 会改写静态用法。',
       },
     },
   ],
@@ -516,8 +501,6 @@ export const docsDense = {
         'data-testid': 'Test selector.',
         layout: 'label/description layout: stacked = description on its own line; inline = one line, description ellipsizes first',
         swipe: 'touch swipe actions from createSwipe({leading?, trailing?, swipeBehavior?}); each {id,label,icon?,onActivate({id,itemKey}),isDisabled?,variant?,hasRemoval?}; finger/pen/trackpad drag, never mouse; never the only path to a verb; host clips with overflow-inline: clip (List does); define once at module scope or in useMemo',
-        swipeActions: 'deprecated (DEP-0017): use swipe={createSwipe({leading, trailing})}; ignored when swipe is set; astryx upgrade rewrites static uses',
-        swipeBehavior: "deprecated (DEP-0017): pass swipeBehavior in createSwipe's options; ignored when swipe is set",
       },
     },
   ],

@@ -2330,7 +2330,7 @@
 "onClick",
 "href",
 "isSelected",
-"swipeActions"
+"swipe"
 ]
 },
 "Kbd":{
@@ -2627,7 +2627,7 @@
 "isDisabled",
 "isSelected",
 "interactiveRef",
-"swipeActions",
+"swipe",
 "align"
 ]
 },

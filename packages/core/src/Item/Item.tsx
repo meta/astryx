@@ -18,10 +18,7 @@
  * value carries the swipe's runtime. This module hands the runtime the row's
  * root and facts, then renders what it gets back. The runtime gates the row,
  * routes its keys and attaches the gesture to the root. This module imports
- * nothing of the gesture. Its only swipe code is the deprecated path for
- * `swipeActions` and `swipeBehavior`. That path keeps the released loader,
- * row style, role gate, key bridge and coexistence warning.
- * Item.source-build.test.mjs pins the import graph.
+ * nothing of the gesture. Item.source-build.test.mjs pins the import graph.
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/Item/Item.doc.mjs
@@ -32,15 +29,7 @@
  * - /packages/cli/assets/templates/blocks/components/Item/ (showcase blocks)
  */
 
-import {
-  lazy,
-  Suspense,
-  use,
-  useCallback,
-  useId,
-  useRef,
-  type ReactNode,
-} from 'react';
+import {use, useCallback, useId, useRef, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {
   colorVars,
@@ -91,17 +80,6 @@ import {
   type Swipe,
   type SwipeBridge,
 } from '../Swipe/swipeHost';
-// The deprecated path's row style: a row given `swipeActions` takes it from
-// its first render, as released.
-import {swipeHostStyles} from '../Swipe/swipeHost.stylex';
-
-// The released loader: the deprecated `swipeActions` load the gesture and the
-// panels the first time a row has them. While the chunk loads the row is
-// already painted and at rest. The panels show nothing at rest, so nothing
-// appears or moves when the layer mounts.
-const DeprecatedSwipeLayer = lazy(
-  async () => import('../Swipe/SwipeActionsLayer'),
-);
 
 // =============================================================================
 // Types
@@ -111,28 +89,6 @@ export type ItemAlign = 'center' | 'start' | 'first-line';
 export type ItemDensity = 'compact' | 'balanced' | 'spacious';
 
 export type {ItemSwipeActionVariant, ItemSwipeBehavior};
-
-/**
- * @deprecated Use `SwipeAction`, whose `id` is required and whose
- * `onActivate` receives the action's `id` and the row's `itemKey`.
- */
-export interface ItemSwipeAction {
-  id?: string;
-  label: string;
-  icon?: ReactNode;
-  onActivate: () => void | Promise<void>;
-  isDisabled?: boolean;
-  /** @default 'accent' */
-  variant?: ItemSwipeActionVariant;
-  /** @default false */
-  hasRemoval?: boolean;
-}
-
-/** @deprecated Use `CreateSwipeOptions`. */
-export interface ItemSwipeActions {
-  leading?: ItemSwipeAction[];
-  trailing?: ItemSwipeAction[];
-}
 
 export interface ItemProps extends BaseProps<HTMLElement> {
   /** Ref forwarded to the root element. */
@@ -310,20 +266,6 @@ export interface ItemProps extends BaseProps<HTMLElement> {
   swipe?: Swipe;
 
   /**
-   * @deprecated Pass `swipe={createSwipe({leading, trailing})}`;
-   * `astryx upgrade` rewrites it. Still works, with the swipe's current
-   * behavior; ignored when `swipe` is set.
-   */
-  swipeActions?: ItemSwipeActions;
-
-  /**
-   * @deprecated Pass `swipeBehavior` in `createSwipe`'s options;
-   * `astryx upgrade` rewrites it. Ignored when `swipe` is set.
-   * @default 'reveal'
-   */
-  swipeBehavior?: ItemSwipeBehavior;
-
-  /**
    * Test ID for testing frameworks.
    */
   'data-testid'?: string;
@@ -348,58 +290,34 @@ const ARIA_SELECTED_ROLES = new Set([
 ]);
 
 /**
- * The deprecated path's released role gate: roles whose content model permits
- * interactive descendants, so a swipe panel's buttons may live inside the
- * row. A row with no role at all qualifies too; `option`, the `menuitem*`
- * roles and the rest do not. A row given `swipe` is gated by its runtime
- * (Swipe/createSwipe.ts).
- */
-const SWIPE_ROLES = new Set(['listitem']);
-
-/**
  * Whether a row serves swipe actions, and so is a stacking context at rest:
- * its root translates. Swipe actions need a role that permits interactive
- * descendants, since a swipe panel holds buttons. That is a `listitem`, or no
- * role at all. A root that is itself a link is not served, nor is a role that
- * forbids interactive descendants. A disabled row, a row with no entry on
- * either side, and the enlarged target of a nested control are not served
- * either. `swipe` wins over the deprecated `swipeActions`. Internal: under a
- * finger, List/ListItem.tsx raises such a row, so its touch band stays above
- * the rows after it.
+ * its root translates. The runtime the `swipe` value carries decides
+ * (Swipe/createSwipe.ts). Internal: under a finger, List/ListItem.tsx raises
+ * such a row, so its touch band stays above the rows after it.
  */
 export function servesSwipeActions({
   swipe,
-  swipeActions,
   isDisabled,
   isDelegate,
   isLinkRoot,
   role,
 }: {
   readonly swipe: Swipe | undefined;
-  readonly swipeActions: ItemSwipeActions | undefined;
   readonly isDisabled: boolean;
   readonly isDelegate: boolean;
   readonly isLinkRoot: boolean;
   readonly role: string | null | undefined;
 }): boolean {
-  if (swipe != null) {
-    return (
-      swipeHostOf(swipe)?.serves({
-        role: role ?? undefined,
-        isDisabled,
-        isDelegate,
-        isLinkRoot,
-      }) ?? false
-    );
+  if (swipe == null) {
+    return false;
   }
   return (
-    swipeActions != null &&
-    ((swipeActions.leading?.length ?? 0) > 0 ||
-      (swipeActions.trailing?.length ?? 0) > 0) &&
-    !isDisabled &&
-    !isDelegate &&
-    !isLinkRoot &&
-    (role == null || SWIPE_ROLES.has(role))
+    swipeHostOf(swipe)?.serves({
+      role: role ?? undefined,
+      isDisabled,
+      isDelegate,
+      isLinkRoot,
+    }) ?? false
   );
 }
 
@@ -655,8 +573,6 @@ export function Item({
   isSelected = false,
   isDisabled = false,
   swipe,
-  swipeActions,
-  swipeBehavior,
   xstyle,
   className,
   style,
@@ -728,9 +644,8 @@ export function Item({
       pressBelongsToControl,
     );
 
-  // The bridge the swipe layer fills, on a row given `swipe` and on the
-  // deprecated path. It is empty until the layer has mounted, when the
-  // forwarder below does nothing.
+  // The bridge the swipe layer fills on a row given `swipe`. It is empty until
+  // the layer has mounted, when the forwarder below does nothing.
   const swipeBridgeRef = useRef<SwipeBridge | null>(null);
   const setSwipeBridge = useCallback((bridge: SwipeBridge | null) => {
     swipeBridgeRef.current = bridge;
@@ -746,34 +661,6 @@ export function Item({
         ) ?? null)
       : null;
 
-  // The deprecated path, as released, for the deprecated `swipeActions` and
-  // `swipeBehavior`. `swipe` wins over them.
-  const deprecatedSwipe = swipe == null ? swipeActions : undefined;
-  const deprecatedLeading = deprecatedSwipe?.leading ?? [];
-  const deprecatedTrailing = deprecatedSwipe?.trailing ?? [];
-  const hasDeprecatedSwipe = servesSwipeActions({
-    swipe: undefined,
-    swipeActions: deprecatedSwipe,
-    isDisabled,
-    isDelegate,
-    isLinkRoot,
-    role,
-  });
-  // The released warning for the released props.
-  useDevWarning(
-    'Item',
-    '`swipeBehavior="commit"` fires no entry on a side with two or more ' +
-      'entries. Give a committing side one entry, or use ' +
-      '`swipeBehavior="reveal"`.',
-    hasDeprecatedSwipe &&
-      swipeBehavior === 'commit' &&
-      (deprecatedLeading.length > 1 || deprecatedTrailing.length > 1),
-  );
-  useDevWarning(
-    'Item',
-    '`swipe` is set, so the deprecated `swipeActions` and `swipeBehavior` are ignored.',
-    swipe != null && (swipeActions != null || swipeBehavior != null),
-  );
   const linkRootProps = isLinkRoot
     ? {
         // A disabled row keeps its place in the tree but goes nowhere.
@@ -1049,11 +936,10 @@ export function Item({
       : isInteractive
         ? handleContainerClick
         : undefined;
-  // The root forwards its key events into the bridge the swipe layer fills, on
-  // both paths, as released. Until the layer has mounted the forwarder does
-  // nothing.
+  // The root forwards its key events into the bridge the swipe layer fills.
+  // Until the layer has mounted the forwarder does nothing.
   const swipeHandlers =
-    swipeAttachment != null || hasDeprecatedSwipe
+    swipeAttachment != null
       ? {
           onKeyDown: (event: React.KeyboardEvent) =>
             swipeBridgeRef.current?.onKeyDown(event),
@@ -1134,7 +1020,6 @@ export function Item({
           isSelected && styles.selected,
           isDisabled && !hasParentRole && styles.disabled,
           swipeAttachment?.rootStyle,
-          hasDeprecatedSwipe && swipeHostStyles.root,
           xstyle,
         ),
         className,
@@ -1169,19 +1054,8 @@ export function Item({
         </ItemDescriptionContext>
       </ItemTrailingContext>
       {/* The panels: out-of-flow children of this root, so the row gains no
-          element. Suspense and lazy add none either, and the fallback is
-          nothing; at rest a panel shows nothing. */}
+          element. At rest a panel shows nothing. */}
       {swipeAttachment?.layer}
-      {hasDeprecatedSwipe && (
-        <Suspense fallback={null}>
-          <DeprecatedSwipeLayer
-            onBridge={setSwipeBridge}
-            leading={deprecatedLeading}
-            trailing={deprecatedTrailing}
-            behavior={swipeBehavior ?? 'reveal'}
-          />
-        </Suspense>
-      )}
     </Component>
   );
 }

@@ -197,6 +197,7 @@ export function MobileAndTouch() {
       <ListItem
         label={row.label}
         onClick={openRow}
+        // @ts-expect-error -- the 0.7.0 post shows swipeActions, which 0.8.0 removes.
         swipeActions={{
           trailing: [
             {
