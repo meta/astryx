@@ -35,6 +35,7 @@ import {
   focusVars,
 } from '../theme/tokens.stylex';
 import {isRenderable, mergeProps, rtlStyles} from '../utils';
+import {selectionRangesOf} from '../utils/selectionLock';
 import {useClipboardCopy} from '../hooks/useClipboard';
 import {useScrollableArea} from '../hooks/useScrollableArea';
 import {scrollEdgeFadeStyles} from '../hooks/scrollEdgeFade';
@@ -431,7 +432,7 @@ const styles = stylex.create({
     columnGap: 0,
   },
   // The glyph is the source's own text: read by assistive technology, kept
-  // out of a drag selection (copy returns the exact source anyway).
+  // out of a selection. The copy control writes the source with its glyphs.
   diffMarker: {
     color: colorVars['--color-text-secondary'],
     userSelect: 'none',
@@ -819,15 +820,80 @@ function useTokenLines(
 }
 
 // ---------------------------------------------------------------------------
+// Selection copy
+// ---------------------------------------------------------------------------
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function selectedSourceText(code: HTMLElement, range: Range): string {
+  const parts: string[] = [];
+  for (const line of code.querySelectorAll('[data-line]')) {
+    // The code is the last element of a line. A diff marker comes before it.
+    const content = line.lastElementChild;
+    if (content == null || !range.intersectsNode(line)) {
+      continue;
+    }
+    const part = code.ownerDocument.createRange();
+    part.selectNodeContents(content);
+    if (range.compareBoundaryPoints(Range.START_TO_START, part) > 0) {
+      part.setStart(range.startContainer, range.startOffset);
+    }
+    if (range.compareBoundaryPoints(Range.END_TO_END, part) < 0) {
+      part.setEnd(range.endContainer, range.endOffset);
+    }
+    parts.push(part.toString());
+  }
+  return parts.join('\n');
+}
+
+// The page owns a copy that reaches outside the code, so the browser keeps it.
+function copySelectedCode(event: React.ClipboardEvent<HTMLElement>): void {
+  const clipboard = event.nativeEvent.clipboardData;
+  if (event.defaultPrevented || clipboard == null) {
+    return;
+  }
+  const code = event.currentTarget;
+  const ranges = selectionRangesOf(code.ownerDocument.defaultView);
+  if (ranges.length !== 1) {
+    return;
+  }
+  const [selected] = ranges;
+  if (
+    !code.contains(selected.startContainer) ||
+    !code.contains(selected.endContainer)
+  ) {
+    return;
+  }
+  const range = code.ownerDocument.createRange();
+  range.setStart(selected.startContainer, selected.startOffset);
+  range.setEnd(selected.endContainer, selected.endOffset);
+  const text = selectedSourceText(code, range);
+  if (text === '') {
+    return;
+  }
+  clipboard.setData('text/plain', text);
+  // One preformatted block: a rich text editor then draws each line one time.
+  clipboard.setData('text/html', `<pre><code>${escapeHtml(text)}</code></pre>`);
+  event.preventDefault();
+}
+
+// ---------------------------------------------------------------------------
 // Span-mode code element
 // ---------------------------------------------------------------------------
 
+// An empty line holds a line break element in each highlight mode. It keeps
+// the line's height, and a selection copies it as an empty line.
 function buildSpanLine(
   lineText: string,
   tokens: SyntaxToken[],
 ): React.ReactNode {
   if (tokens.length === 0) {
-    return lineText || '\u200b';
+    return lineText || <br />;
   }
 
   const parts: React.ReactNode[] = [];
@@ -851,7 +917,7 @@ function buildSpanLine(
   if (cursor < lineText.length) {
     parts.push(lineText.slice(cursor));
   }
-  return parts.length > 0 ? parts : '\u200b';
+  return parts.length > 0 ? parts : <br />;
 }
 
 function SpanCodeContent({
@@ -905,7 +971,7 @@ function SpanCodeContent({
             </span>
             <span dir="auto" {...stylex.props(styles.lineContent)}>
               {kind === 'header'
-                ? content || '\u200b'
+                ? content || <br />
                 : buildSpanLine(content, tokens)}
             </span>
           </>
@@ -924,6 +990,7 @@ function SpanCodeContent({
 
   return (
     <code
+      onCopy={copySelectedCode}
       {...stylex.props(
         styles.code,
         sizeStyle,
@@ -1003,7 +1070,7 @@ function RangeCodeContent({
   const renderLineContent = useCallback(
     (line: string): React.ReactNode => (
       <span dir="auto" {...stylex.props(styles.lineContent)}>
-        {line || '\u200b'}
+        {line || <br />}
       </span>
     ),
     [],
@@ -1012,6 +1079,7 @@ function RangeCodeContent({
   return (
     <code
       ref={codeRef}
+      onCopy={copySelectedCode}
       {...stylex.props(
         styles.code,
         sizeStyle,
