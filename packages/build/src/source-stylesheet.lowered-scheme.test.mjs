@@ -5,8 +5,9 @@
  * @input source-stylesheet.js's lowered-scheme functions and Core's list
  * @output Core declares a listed default again only under a theme on html,
  *   where no switch is defined and the default is inherited unchanged, with
- *   Core's value; a dark scheme in a style attribute on html gets the dark
- *   switches; a Core with no list gets no rules
+ *   Core's value; a dark-only scheme in html's style attribute, or either
+ *   scheme with a dark reader, gets the dark switches; a page with no theme
+ *   gets no switches; a Core with no list gets no rules
  * @position The prebuilt and source builds of Core both print these rules
  */
 
@@ -65,18 +66,32 @@ describe('coreLoweredSchemeRules', () => {
     expect(rules).not.toContain('--spacing-1');
   });
 
-  it('sets the light switches where none is defined', () => {
+  it('sets the light switches on theme roots, and on the body’s children only under a theme on html', () => {
     expect(rules).toContain(
-      ':where([data-astryx-theme], html > body > *) { --lightningcss-light: initial; --lightningcss-dark: ; }',
+      ':where([data-astryx-theme], html[data-astryx-theme] > body > *) { --lightningcss-light: initial; --lightningcss-dark: ; }',
     );
+    expect(rules).not.toContain('html > body');
   });
 
-  it('gives the dark switches under a dark scheme in a style attribute on html', () => {
-    expect(rules).toContain(
-      ':where(html[style*="color-scheme: dark" i], html[style*="color-scheme:dark" i]) :where([data-astryx-theme], body > *) { --lightningcss-light: ; --lightningcss-dark: initial; }',
-    );
-    expect(rules).toMatch(
-      /@media \(prefers-color-scheme: dark\) \{\n\s+:where\(html\[style\*="color-scheme: light dark" i\], html\[style\*="color-scheme:light dark" i\]\) :where\(\[data-astryx-theme\], body > \*\) \{ --lightningcss-light: ; --lightningcss-dark: initial; \}/,
+  it('gives the dark switches under a dark-only scheme in html’s style, and under either scheme with a dark reader', () => {
+    const [forced, either] = rules
+      .split('\n')
+      .filter(line => line.includes('--lightningcss-dark: initial'));
+    for (const form of [
+      'html[style*="color-scheme: dark" i]:not([style*="color-scheme: dark light" i])',
+      'html[style*="color-scheme:dark" i]',
+      'html[style*="color-scheme: only dark" i]',
+      'html[data-astryx-theme][style*="color-scheme:only dark" i]',
+    ]) {
+      expect(forced).toContain(form);
+    }
+    expect(forced).toContain(') [data-astryx-theme], :where(');
+    expect(forced).toContain(') > body > * {');
+    for (const form of ['light dark', 'dark light']) {
+      expect(either).toContain(`html[style*="color-scheme: ${form}" i]`);
+    }
+    expect(rules.indexOf('@media (prefers-color-scheme: dark) {')).toBeLessThan(
+      rules.indexOf(either),
     );
   });
 

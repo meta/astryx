@@ -465,11 +465,31 @@ function inheritedDefaultRule(selector, {name, inherited, value}, indent) {
 
 const DARK_SWITCHES = '--lightningcss-light: ; --lightningcss-dark: initial;';
 
-/** `html` with `scheme` in its style attribute, with or without the space. */
-function inlineScheme(scheme) {
-  return [`color-scheme: ${scheme}`, `color-scheme:${scheme}`]
-    .map(text => `html[style*="${text}" i]`)
+/**
+ * `element` whose style attribute sets `color-scheme` to one of `values` and
+ * to none of `except`, with or without the space after the colon.
+ */
+function inlineScheme(element, values, except = []) {
+  const forms = value => [`color-scheme: ${value}`, `color-scheme:${value}`];
+  const excluded = except
+    .flatMap(forms)
+    .map(text => `:not([style*="${text}" i])`)
+    .join('');
+  return values
+    .flatMap(forms)
+    .map(text => `${element}[style*="${text}" i]${excluded}`)
     .join(', ');
+}
+
+const INLINE_DARK = [['dark', 'only dark'], ['dark light']];
+const INLINE_EITHER = [['light dark', 'dark light']];
+
+/** The rule that gives the dark switches under a scheme in `html`'s style. */
+function inlineDarkRule([values, except = []], indent) {
+  return (
+    `${indent}:where(${inlineScheme('html', values, except)}) [data-astryx-theme], ` +
+    `:where(${inlineScheme('html[data-astryx-theme]', values, except)}) > body > * { ${DARK_SWITCHES} }\n`
+  );
 }
 
 /**
@@ -477,23 +497,23 @@ function inlineScheme(scheme) {
  * bundler that lowers `light-dark()` defines its light and dark switches only
  * where a stylesheet declares `color-scheme`. Without one, every lowered
  * value holds both sides and is invalid. The probe reads as both sides only
- * when lowering happened; then, where no switch is defined, the body's
- * children and each theme root get the light switches. A scheme in a style
- * attribute on `html` (a bundler never reads it) gives them the dark switches
- * when it is dark, or dark with a dark reader. Under a theme on `html`, the
- * body's children declare each listed default again where they inherit it
- * unchanged. So does a theme root below `html`, whose inherited switches
- * would otherwise resolve the theme's own tokens without Core's. Its parent
- * already has switches, so only the inherited-value gate applies there. A
- * page with no
- * theme keeps the defaults it inherits, so a default never lands without the
- * defaults it pairs with. A scheme in a
- * stylesheet the bundler reads defines the switches, so none of this applies.
- * A theme declares its own scheme-dependent tokens again
- * (generateLoweredSchemeCSS, packages/core/src/theme/generateThemeRules.ts).
- * The prebuilt and full source builds fail when a listed default is missing
- * or differs. A build that compiles only some modules (`strict` false, as the
- * PostCSS and Vite plugins run) declares again only the defaults it compiled.
+ * when lowering happened. Then, where no switch is defined, each theme root
+ * and, under a theme on `html`, the body's children get the light switches. A
+ * scheme in `html`'s style attribute (a bundler never reads it) gives them
+ * the dark switches when it is dark only, or both with a dark reader. Under a
+ * theme on `html`, the body's children declare each listed default again
+ * where they inherit it unchanged. So does a theme root below `html`, whose
+ * switches would otherwise resolve the theme's own tokens without Core's. Its
+ * parent can already have switches, so only the probe and the
+ * inherited-value gate apply there. A page with no theme gets none of these
+ * rules. A scheme on `html` in a stylesheet the bundler reads defines the
+ * switches, so these rules do not apply; under a scheme on `body` only, a
+ * theme root below it still gains Core's listed defaults. A theme declares its
+ * own scheme-dependent tokens again (generateLoweredSchemeCSS,
+ * packages/core/src/theme/generateThemeRules.ts). The prebuilt and `@astryx;`
+ * source builds fail when a listed default is missing or differs. The PostCSS
+ * and Vite plugins (`strict` false) skip such a default, because they read
+ * the app's own Core, whose list can be older or newer than its styles.
  */
 function coreLoweredSchemeRules(css, tokens, {strict = true} = {}) {
   const defaults = new Map();
@@ -520,10 +540,10 @@ function coreLoweredSchemeRules(css, tokens, {strict = true} = {}) {
     ':root { --_astryx-scheme-probe: light-dark(#010203, #040506); }\n' +
     '@container (style(--_astryx-scheme-probe: #010203 #040506) or style(--_astryx-scheme-probe: #010203#040506)) {\n' +
     '  @container not (style(--lightningcss-light) or style(--lightningcss-dark)) {\n' +
-    '    :where([data-astryx-theme], html > body > *) { --lightningcss-light: initial; --lightningcss-dark: ; }\n' +
-    `    :where(${inlineScheme('dark')}) :where([data-astryx-theme], body > *) { ${DARK_SWITCHES} }\n` +
+    '    :where([data-astryx-theme], html[data-astryx-theme] > body > *) { --lightningcss-light: initial; --lightningcss-dark: ; }\n' +
+    inlineDarkRule(INLINE_DARK, '    ') +
     '    @media (prefers-color-scheme: dark) {\n' +
-    `      :where(${inlineScheme('light dark')}) :where([data-astryx-theme], body > *) { ${DARK_SWITCHES} }\n` +
+    inlineDarkRule(INLINE_EITHER, '      ') +
     '    }\n' +
     redeclared(':where(html[data-astryx-theme]) > body > *', '    ') +
     '  }\n' +

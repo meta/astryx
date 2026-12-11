@@ -363,39 +363,42 @@ var(--text-body-leading)` for its own theme (`component:Theme` FR1), so text
   dark switches only where a stylesheet declares `color-scheme`, so on a page
   with no scheme every lowered value is invalid. Core's stylesheet, prebuilt
   or compiled from source by any `@astryxdesign/build` integration, declares
-  a probe token whose lowered value holds both sides. Only then, and only
-  where no switch is defined, the rules below apply. The body's children and
-  each theme root get the light switches. A `color-scheme` in a style
-  attribute on `html`, which a bundler never reads, gives them the dark
-  switches when it is `dark`, or `light dark` with a dark reader. The theme
-  compiler, which runtime Theme and the theme build share
-  (`generateLoweredSchemeCSS`), declares each theme's scheme-dependent root
-  and adaptation tokens again on the body's children, with the status roles
-  each adaptation derives. Core's stylesheet declares its listed defaults
-  again on the body's children under a theme on `html`, and on each theme
-  root below `html` (`theme/loweredSchemeCoreTokens.json`, which a script
-  generates: the scheme-dependent defaults that not every first-party theme
-  names, and the text colour of each listed fill), each only where that
-  element inherits Core's own lowered default unchanged (a theme root below
-  `html` sits under switches, so only that gate applies to it), so a listed default
-  the page, a family or another theme sets is kept, and a listed fill never
-  lands without its text colour. A scheme in a stylesheet the bundler reads, on `html` or `body`
-  (`reset.css` or the page's own CSS in any layer), defines the switches, so
-  that page renders as it does without these rules. These rules make
-  `--lightningcss-light` and `--lightningcss-dark`, the switch names
-  Lightning CSS reads, public custom properties of `astryx.css`. No rule
-  declares `color-scheme`, and an unlowered page is unchanged. A theme only
-  on a wrapper also gets light values inside it. INV23 gap: a token a page
-  overrides on `:root` under a theme on `html` takes the theme's value on
-  the body's children instead of the page's. A dark scheme set only by
-  `<meta name="color-scheme">` gets light values, not dark. A theme that
-  sets no Core colour keeps transparent cards and menus. A family build, a
-  wrapper theme's surfaces read from a portal outside it, a page with no
-  theme, the focus ring under a theme that sets its
-  accent, a dark scheme the page sets on an element below `body` in a layer
-  before `astryx-base`, and browsers without container style queries on
-  custom properties (Safari before 18, Firefox before 151) keep the invalid
-  values.
+  a probe token whose lowered value holds both sides. Only then do the rules
+  below apply. Where no switch is defined, each theme root and, under a
+  theme on `html`, the body's children get the light switches. A
+  `color-scheme` in a style attribute on `html`, which a bundler never reads,
+  gives them the dark switches when it is `dark` or `only dark`, or `light
+dark` or `dark light` with a dark reader. The theme compiler, which runtime
+  Theme and the theme build share (`generateLoweredSchemeCSS`), declares each
+  theme's scheme-dependent root and adaptation tokens again on the body's
+  children, with the status roles each adaptation derives. Core's stylesheet
+  declares its listed defaults again on the body's children under a theme on
+  `html`, and on each theme root below `html`
+  (`theme/loweredSchemeCoreTokens.json`, which a script generates: the
+  scheme-dependent defaults that not every first-party theme names, and the
+  text colour of each listed fill), each only where that element inherits
+  Core's own lowered default unchanged, so a listed default the page, a
+  family or another theme sets is kept, and a listed fill never lands
+  without its text colour. A theme root below `html` can sit under switches
+  already, so only the probe and that gate apply to it. A scheme on `html`
+  in a stylesheet the bundler reads (`reset.css` or the page's own CSS in any
+  layer) defines the switches, so that page renders as it does without these
+  rules; under a scheme on `body` only, a theme root below it also gets
+  Core's listed defaults. A page with no theme gets none of these rules.
+  These rules make `--lightningcss-light` and `--lightningcss-dark`, the
+  switch names Lightning CSS reads, public custom properties of `astryx.css`.
+  No rule declares `color-scheme`, and an unlowered page is unchanged. INV23
+  gap: a token a page overrides on `:root` under a theme on `html` takes the
+  theme's value on the body's children instead of the page's. A dark scheme
+  set only by `<meta name="color-scheme">` gets light values, not dark. A
+  surface whose colours a theme leaves to Core, outside a runtime Theme
+  wrapper, keeps transparent fills: cards and menus under a theme that sets
+  no Core colour, and a portal under a theme that sets only some. A family
+  build, a wrapper theme's surfaces read from a portal outside it, the focus
+  ring under a theme that sets its accent, a dark scheme the page sets on an
+  element below `body` in a layer before `astryx-base`, and browsers without
+  container style queries on custom properties (Safari before 18, Firefox
+  before 151) keep the invalid values.
 
 This record does not own:
 
