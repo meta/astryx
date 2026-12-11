@@ -31,8 +31,8 @@ export function useBrowsedMonth(
   maxMonthIndex: number,
 ): readonly [number, (index: number | null) => void] {
   // The draft has no source that changes. A hydrated sheet learns its opening
-  // month after the first render: the draft then reads that month, and the
-  // clamp below stores it in that same render. A source change would drop
+  // month after the first render. The draft then reads that month, and the
+  // clamp below stores it in the same render. A source change would drop
   // that render's edit.
   const openingMonthIndex = useCallback(
     () => anchoredMonthIndex,
