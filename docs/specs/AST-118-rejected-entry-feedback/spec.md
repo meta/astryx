@@ -238,15 +238,16 @@ interface TimeInputEntryError {
   `warning` or `success` caller status never replaces a rejection's message, on
   any member, with or without `onEntryErrorChange`, and a caller `error` status
   without a message keeps the field's message. A caller `error` status with a
-  message shows in place of the field's message on every member, with or
-  without the callback (`spec:AST-120` FR5). While a caller `error` status
-  shows in place of the field's message, `aria-invalid` stays set while the
-  rejection stands. Without the callback, the rejection's own message
-  is announced once: by the field's status when that status shows it before the
-  caller's message, else by the field's alert. With the callback, the caller's
-  message is the one announced, and a rejection that starts under an unchanged
-  caller error message changes no status, so the field's alert announces that
-  message once.
+  message shows in place of the field's message on every member, with or without
+  the callback (`spec:AST-120` FR5). While a caller `error` status shows in
+  place of the field's message, `aria-invalid` stays set while the rejection
+  stands. Without the callback, the rejection's own message is announced once:
+  by the field's status when that status shows it before the caller's message,
+  else by the field's alert. With the callback, the caller's message is the one
+  announced, and a rejection that starts under an unchanged caller error message
+  changes no status, so the field's alert announces that message once. When a
+  caller `error` status with a message ends while the rejection stands, the
+  field's status shows the rejection's message again and announces that change.
 - **FR8 — `NumberInput` and `TimeInput` report their rejections.** Each takes an
   optional `onEntryErrorChange`, which receives a `NumberInputEntryError` or a
   `TimeInputEntryError` each time the rejection the field reveals changes, and
@@ -286,7 +287,9 @@ interface TimeInputEntryError {
   invalid state (FR1–FR3).
 - **AR2 — One announcement per rejection.** Each rejection that appears is
   announced once, at the urgency `spec:AST-086` FR5 gives an error (FR5, FR7).
-  A stopped submission can repeat it (`spec:AST-120` FR3).
+  A stopped submission can repeat it (`spec:AST-120` FR3), and a field's status
+  that shows the rejection's message again, after a caller `error` status with
+  a message ends, announces that change (FR7).
 - **AR3 — Not by color alone.** In a standalone field, a rejection is a visible
   message tied to the control by `aria-describedby`, never only a text color
   (WCAG 2.2 1.4.1, 3.3.1). Where FR7 shows a caller `error` status in its

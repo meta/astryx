@@ -2772,6 +2772,42 @@ describe('DateInput onEntryErrorChange', () => {
     expect(shownStatus()).toBe('HOST MESSAGE');
   });
 
+  it('without the callback, the status announces the rejection again when a caller error message ends', async () => {
+    const announced = recordAssertiveAnnouncements();
+    const field = (status?: DateInputProps['status']) => (
+      <DateInput
+        label="Due"
+        onChange={() => {}}
+        max={'2026-12-31'}
+        status={status}
+      />
+    );
+    const {container, rerender} = render(field());
+    const input = screen.getByRole('combobox');
+    const alert = within(container).getByRole('alert');
+    fireEvent.change(input, {target: {value: '02/31/2026'}});
+    await waitFor(() => {
+      expect(announced).toEqual([NONEXISTENT_MESSAGE]);
+    });
+    rerender(field({type: 'error', message: 'HOST MESSAGE'}));
+    await waitFor(() => {
+      expect(announced).toEqual([NONEXISTENT_MESSAGE, 'HOST MESSAGE']);
+    });
+
+    rerender(field());
+    expect(container.querySelector('.astryx-field-status')).toHaveTextContent(
+      NONEXISTENT_MESSAGE,
+    );
+    expect(alert).toHaveTextContent('');
+    await waitFor(() => {
+      expect(announced).toEqual([
+        NONEXISTENT_MESSAGE,
+        'HOST MESSAGE',
+        NONEXISTENT_MESSAGE,
+      ]);
+    });
+  });
+
   it('without the callback, leaves the alert empty when a caller error message arrives after the status announced the rejection', async () => {
     const announced = recordAssertiveAnnouncements();
     const field = (status?: DateInputProps['status']) => (

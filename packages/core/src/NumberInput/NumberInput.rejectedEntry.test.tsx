@@ -405,6 +405,30 @@ describe('NumberInput rejected entry and a caller status', () => {
     expect(announced).toEqual(['Pick 1 to 40 seats']);
   });
 
+  it('announces the rejection again through the status when the app error ends', async () => {
+    const announced = recordAssertiveAnnouncements();
+    const {container, rerender} = render(field());
+    const input = getInput();
+    reject(input);
+    await waitFor(() => {
+      expect(announced).toEqual([MESSAGE]);
+    });
+    const status = {type: 'error' as const, message: 'Pick 1 to 40 seats'};
+    rerender(field({status}));
+    await waitFor(() => {
+      expect(announced).toEqual([MESSAGE, 'Pick 1 to 40 seats']);
+    });
+
+    rerender(field());
+    expect(container.querySelector('.astryx-field-status')!.textContent).toBe(
+      MESSAGE,
+    );
+    expect(getAlert(container).textContent).toBe('');
+    await waitFor(() => {
+      expect(announced).toEqual([MESSAGE, 'Pick 1 to 40 seats', MESSAGE]);
+    });
+  });
+
   it('leaves the alert empty when an app error arrives after the status announced the rejection', async () => {
     const announced = recordAssertiveAnnouncements();
     const {container, rerender} = render(field());

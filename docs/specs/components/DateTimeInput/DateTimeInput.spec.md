@@ -230,7 +230,9 @@ durable constraints and their verification target.
   date segment's alert carries only the rejection message that no status
   announces, so each message is announced once; with the callback, a rejection
   that starts under an unchanged caller error message is announced once by that
-  alert, as `component:DateInput` AR3 states. After a stopped submission, the alert
+  alert, as `component:DateInput` AR3 states. A caller `error` status that ends
+  while the rejection stands makes the field status announce the field's message
+  again, as that requirement states. After a stopped submission, the alert
   announces the message that `spec:AST-120` FR3 states (FR17).
   The pointer date segment's description names the calendar only when its
   resolved calendar differs from the provider's resolved calendar, else
