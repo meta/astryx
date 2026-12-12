@@ -404,10 +404,9 @@ function withAstryx(nextConfig = {}) {
       config.resolve = config.resolve || {};
 
       // Leave `resolve.symlinks` at webpack's default (true). Under pnpm's
-      // isolated layout a package's own dependencies (`intl-messageformat`
-      // for Core, `lucide-react` for the neutral theme) sit beside its real
-      // path, not under the app's `node_modules`, so resolving from the
-      // symlink path cannot find them.
+      // isolated layout a package's own dependencies (`lucide-react` for the
+      // neutral theme) sit beside its real path, not under the app's
+      // `node_modules`, so resolving from the symlink path cannot find them.
 
       // Call user's webpack config if provided
       const merged = existingWebpack
