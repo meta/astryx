@@ -117,9 +117,7 @@ async function compiledCss({consumer}) {
 describe('scrollEdgeFade source-build compatibility', () => {
   it('compiles after a consumer preset lowers computed keys, to the same CSS', async () => {
     const packageCss = await compiledCss({consumer: false});
-    expect(packageCss).toMatch(
-      /@media \(pointer: coarse\)\{[^}]*\{mask-image:linear-gradient\(to right,/,
-    );
+    expect(packageCss).toMatch(/\{mask-image:linear-gradient\(to right,/);
 
     const consumerCss = await compiledCss({consumer: true});
     expect(consumerCss).toBe(packageCss);

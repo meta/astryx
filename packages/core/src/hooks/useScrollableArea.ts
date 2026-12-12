@@ -265,6 +265,59 @@ function useStableComposedRef(
   );
 }
 
+// Each classic scrollbar's thickness plus the border beyond it, for the
+// scroll-edge fade's mask (scrollEdgeFade.ts): the vertical one, then the
+// horizontal one.
+const SCROLLBAR_VARS = ['--_scroll-bar-x', '--_scroll-bar-y'] as const;
+
+/**
+ * Writes where the viewport's classic scrollbars are onto the viewport, so the
+ * fade's mask keeps them crisp. An overlay scrollbar takes no space and
+ * measures 0. The values are browser geometry, not rendered state, so the hook
+ * writes them on its own node and React never renders for them. Unchanged
+ * values are not written again. Returns whether it wrote.
+ */
+function writeScrollbarSizes(
+  viewport: HTMLElement,
+  computedStyle: CSSStyleDeclaration,
+): boolean {
+  // jsdom and a hidden viewport report no geometry; NaN reads as 0.
+  const border = (side: 'Top' | 'Right' | 'Bottom' | 'Left') =>
+    parseFloat(computedStyle[`border${side}Width`]) || 0;
+  const x =
+    viewport.offsetWidth -
+    viewport.clientWidth -
+    border('Left') -
+    border('Right');
+  const y =
+    viewport.offsetHeight -
+    viewport.clientHeight -
+    border('Top') -
+    border('Bottom');
+  // A vertical scrollbar sits on the left in RTL.
+  const sizes = [
+    x > 0
+      ? x + border(computedStyle.direction === 'rtl' ? 'Left' : 'Right')
+      : 0,
+    y > 0 ? y + border('Bottom') : 0,
+  ];
+  let wrote = false;
+  SCROLLBAR_VARS.forEach((name, index) => {
+    const value = `${sizes[index]}px`;
+    if (viewport.style.getPropertyValue(name) !== value) {
+      viewport.style.setProperty(name, value);
+      wrote = true;
+    }
+  });
+  return wrote;
+}
+
+function clearScrollbarSizes(viewport: HTMLElement): void {
+  for (const name of SCROLLBAR_VARS) {
+    viewport.style.removeProperty(name);
+  }
+}
+
 /**
  * Adds axis-aware scroll behavior to caller-owned viewport and content boxes.
  * The returned prop getters compose refs and preserve caller props, so spread
@@ -362,6 +415,9 @@ export function useScrollableArea({
       );
     };
     let hasContentInvalidation = true;
+    // The viewport's style attribute right after the hook's own scrollbar
+    // write. A style mutation that leaves it so is that write, not a change.
+    let ownStyle: string | null = null;
     let hasLayoutInvalidation = true;
 
     // Measures now; `measure` is the frame callback that also clears the
@@ -435,6 +491,9 @@ export function useScrollableArea({
       setMapping(current =>
         mappingsEqual(current, nextMapping) ? current : nextMapping,
       );
+      if (writeScrollbarSizes(viewport, computedStyle)) {
+        ownStyle = viewport.getAttribute('style');
+      }
     };
 
     const measure = () => {
@@ -538,7 +597,13 @@ export function useScrollableArea({
     // change how mounted content fits.
     const onMutations = (records: MutationRecord[]) => {
       const counted = records.filter(
-        record => !isUnmappedAncestorStyle(record),
+        record =>
+          !isUnmappedAncestorStyle(record) &&
+          !(
+            record.target === viewport &&
+            record.attributeName === 'style' &&
+            viewport.getAttribute('style') === ownStyle
+          ),
       );
       if (counted.length === 0) {
         return;
@@ -634,6 +699,7 @@ export function useScrollableArea({
       isActive = false;
       measureRef.current = null;
       unregisterScrollOwner(viewport);
+      clearScrollbarSizes(viewport);
       stopObservingViewport?.();
       stopObservingContent?.();
       mutationObserver?.disconnect();

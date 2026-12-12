@@ -93,6 +93,8 @@ function setGeometry(
       HTMLElement,
       | 'clientWidth'
       | 'clientHeight'
+      | 'offsetWidth'
+      | 'offsetHeight'
       | 'scrollWidth'
       | 'scrollHeight'
       | 'scrollLeft'
@@ -345,6 +347,70 @@ describe('useScrollableArea', () => {
     });
     flushFrame();
     expect(calls.at(-1)).toEqual([true, true]);
+    stop();
+  });
+
+  it('gives the viewport its classic scrollbar thickness, and that write measures nothing again', async () => {
+    render(<Fixture />);
+    const viewport = screen.getByTestId('viewport');
+    makeMeasurable(viewport);
+    // Content that overflows inline, inside the fixture's 1px border, with no
+    // scrollbar yet. Two frames let the overflow style settle.
+    setGeometry(viewport, {
+      offsetWidth: 102,
+      offsetHeight: 102,
+      scrollWidth: 180,
+    });
+    flushFrame();
+    await act(async () => {});
+    flushFrame();
+    await act(async () => {});
+
+    // A 15px classic scrollbar appears.
+    const writes: string[] = [];
+    const setProperty = viewport.style.setProperty.bind(viewport.style);
+    vi.spyOn(viewport.style, 'setProperty').mockImplementation(
+      (name, value, priority) => {
+        if (name.startsWith('--_scroll-bar-')) {
+          writes.push(`${name}: ${value}`);
+        }
+        setProperty(name, value, priority);
+      },
+    );
+    const viewportReads = () =>
+      vi
+        .mocked(window.getComputedStyle)
+        .mock.calls.filter(([element]) => element === viewport).length;
+    // A resize that changes nothing measures once and writes nothing; it
+    // gives the style reads one measure makes.
+    const readsAtRest = viewportReads();
+    void act(() => window.dispatchEvent(new Event('resize')));
+    flushFrame();
+    await act(async () => {});
+    flushFrame();
+    await act(async () => {});
+    const readsPerMeasure = viewportReads() - readsAtRest;
+    expect(readsPerMeasure).toBeGreaterThan(0);
+    const readsBefore = viewportReads();
+    setGeometry(viewport, {offsetHeight: 117});
+    void act(() => window.dispatchEvent(new Event('resize')));
+    flushFrame();
+    await act(async () => {});
+    flushFrame();
+    await act(async () => {});
+    // One measure for the resize. The hook's own write starts no second one,
+    // and each changed variable is written once.
+    expect(viewportReads() - readsBefore).toBe(readsPerMeasure);
+    expect(writes).toEqual(['--_scroll-bar-y: 16px']);
+    expect(viewport.getAttribute('style')).toMatch(/_scroll-bar-y:\s*16px/);
+    expect(viewport.getAttribute('style')).toMatch(/_scroll-bar-x:\s*0px/);
+
+    const calls: [boolean, boolean][] = [];
+    const stop = subscribeScrollGeometry(viewport, (isContent, isLayout) =>
+      calls.push([isContent, isLayout]),
+    );
+    flushFrame();
+    expect(calls).toEqual([]);
     stop();
   });
 
