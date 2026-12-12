@@ -1111,6 +1111,10 @@
     "defaultMessage": "Select row",
     "description": "Aria label for the \"select row\" checkbox on a Table row."
   },
+  "@astryx.table.selection.selectionColumn": {
+    "defaultMessage": "Selection",
+    "description": "Visually hidden name of a Table's selection column header when the table allows one selected row, so the column of row radios has a name."
+  },
   "@astryx.table.selection.selectRowNamed": {
     "defaultMessage": "Select {label}",
     "description": "Aria label for a Table row's selection checkbox when a per-row label is available (via getRowLabel). `label` is the row's human-readable identity, e.g. \"Alice\"."
