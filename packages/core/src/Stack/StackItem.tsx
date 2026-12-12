@@ -92,7 +92,7 @@ export interface StackItemProps extends BaseProps<HTMLElement> {
  */
 export function StackItem({
   crossAlignSelf,
-  size,
+  size = 'static',
   isScrollable,
   as: element = 'div',
   xstyle,
