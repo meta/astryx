@@ -57,6 +57,7 @@ export {useTableStickyColumns} from './plugins/stickyColumns';
 export {useTableGroupedRows} from './plugins/groupedRows';
 export {useTableRowIndex} from './plugins/rowIndex';
 export {useTableInfiniteScroll} from './plugins/infiniteScroll';
+export {useTableLoadingState} from './plugins/loadingState';
 export {useTableRowStatus} from './plugins/rowStatus';
 export {useTableRowExpansion} from './plugins/rowExpansion';
 export {useTableTreeData, useTableTreeState} from './plugins/tree';
@@ -139,6 +140,7 @@ export type {UseTableStickyColumnsConfig} from './plugins/stickyColumns';
 export type {UseTableRowExpansionConfig} from './plugins/rowExpansion';
 export type {UseTableRowIndexConfig} from './plugins/rowIndex';
 export type {UseTableInfiniteScrollConfig} from './plugins/infiniteScroll';
+export type {UseTableLoadingStateConfig} from './plugins/loadingState';
 export type {
   UseTableGroupedRowsConfig,
   UseTableGroupedRowsResult,

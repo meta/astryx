@@ -4,8 +4,9 @@
 
 /**
  * @file useBusyAnnouncement.ts
- * @input Whether the owning control is busy, the words to announce, and a ref
- *   to an element inside the control
+ * @input Whether the owning control is busy, the words to announce, a ref to
+ *   an element inside the control, and whether another owner announces the
+ *   busy start
  * @output Announces each busy start once, through the shared polite channel
  *   or a persistent region inside the open modal dialog holding the control
  * @position Core a11y hook for controls that show a decorative busy Spinner.
@@ -16,12 +17,15 @@
 // once for each busy start (AST-086). A re-render or a StrictMode replay does
 // not repeat it, and the settle re-arms it. An owner calls the returned function
 // when it announces the outcome. A busy start that is not yet announced is
-// then dropped, so it never follows its own outcome. While a native modal is
+// then dropped, so it never follows its own outcome. The same happens when
+// another owner takes the busy start. The busy start then stays quiet until it
+// ends. While a native modal is
 // open, the page-body channel is not exposed. So a control in a modal
 // announces through that dialog's polite region, also in a modal that an app
 // renders without Astryx.
 
 import {useCallback, useEffect, useRef, type RefObject} from 'react';
+import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
 import {
   announceInModal,
   enclosingModalDialog,
@@ -35,6 +39,7 @@ export function useBusyAnnouncement(
   isBusy: boolean,
   message: string,
   elementRef: RefObject<Element | null>,
+  isAnnouncedElsewhere?: boolean,
 ): () => void {
   const announce = useAnnounce();
   const hasAnnouncedRef = useRef(false);
@@ -45,8 +50,28 @@ export function useBusyAnnouncement(
   // Or how to take back its write inside a modal, wherever the modal moves
   // it, until it settles.
   const modalMessageRef = useRef<WithdrawAnnouncement | null>(null);
-  // Syncs the live region with `isBusy`. When it becomes true, the busy message
-  // is announced one frame later.
+  // Whether the busy start is still beginning: until the task that commits it
+  // ends, including updates the commit's layout effects cause.
+  const isStartRef = useRef(true);
+  // Effect: synchronizes the hand-off with the task that commits a busy start.
+  // Not a callback, ref callback or CSS because only the commit's own task can
+  // tell whether another owner was busy as the busy start began; its passive
+  // Effect can run in a later task.
+  useIsomorphicLayoutEffect(() => {
+    if (!isBusy) {
+      isStartRef.current = true;
+      return;
+    }
+    // Another owner busy as this busy start begins announces it, so it stays
+    // quiet until it ends.
+    if (isAnnouncedElsewhere && isStartRef.current) {
+      hasAnnouncedRef.current = true;
+    }
+    queueMicrotask(() => (isStartRef.current = false));
+  }, [isAnnouncedElsewhere, isBusy]);
+  // Effect: synchronizes the polite live region with `isBusy`. Not a callback,
+  // ref callback or CSS because the message waits a frame for a modal's
+  // showModal(), and a hand-off cancels a frame still pending.
   useEffect(() => {
     if (!isBusy) {
       hasAnnouncedRef.current = false;
@@ -78,7 +103,7 @@ export function useBusyAnnouncement(
       cancelAnimationFrame(frame);
       frameRef.current = null;
     };
-  }, [announce, elementRef, isBusy, message]);
+  }, [announce, elementRef, isAnnouncedElsewhere, isBusy, message]);
 
   return useCallback(() => {
     if (frameRef.current != null) {
