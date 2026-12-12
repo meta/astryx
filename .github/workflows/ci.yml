@@ -3116,14 +3116,8 @@ jobs:
           script: |
             const {mainArtifactRunId} = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/lib/main-artifact.cjs`);
             const tags = await github.paginate(github.rest.repos.listTags, {...context.repo, per_page: 100});
-            const version = name => name.slice(1).split('.').map(Number);
-            const stable = tags
-              .filter(tag => /^v\d+\.\d+\.\d+$/.test(tag.name))
-              .sort((a, b) => {
-                const [x, y] = [version(a.name), version(b.name)];
-                return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
-              });
-            const latest = stable.at(-1);
+            const {latestStableTag} = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/lib/latest-release-tag.cjs`);
+            const latest = latestStableTag(tags);
             if (!latest) {
               core.setFailed('No vX.Y.Z release tag was found.');
               return;

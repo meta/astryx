@@ -1741,6 +1741,7 @@ describe('rule 4 — CI reads the latest release surface', () => {
     const find = byId('released-surface');
     expect(find.uses).toMatch(/^actions\/github-script@/);
     expect(find.with.script).toContain('mainArtifactRunId');
+    expect(find.with.script).toContain('latestStableTag(tags)');
     expect(find.with.script).toContain('api-surface-main-${cut}');
     expect(find.with.script).toContain('...main');
     expect(byId('released-download').if).toContain(
