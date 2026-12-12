@@ -24,7 +24,8 @@ affects_consumer_docs: [docsite]
 {
   "paths": [
     "apps/docsite/src/components/component-detail/ExampleBlock.tsx",
-    "apps/docsite/src/components/component-detail/ShowcasePreview.tsx"
+    "apps/docsite/src/components/component-detail/ShowcasePreview.tsx",
+    "apps/docsite/src/components/component-detail/zeroSizeRecovery.ts"
   ]
 }
 ```
@@ -112,10 +113,6 @@ fallbacks; neither decides how a frame sizes a preview.
 - **FR4 — Other previews keep their unrecovered layout.** A preview that is
   not recovered keeps the size and position its frame gives it. This spec does
   not change how the frame centers or scrolls it.
-
-FR1 gap: an example card, and the showcase stage at the small-viewport layout,
-lay a collapsed preview out at zero inline size, so the Chart example and the
-Chart showcase render blank there.
 
 ### Platform support
 
