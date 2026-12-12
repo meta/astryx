@@ -14,6 +14,7 @@ verified_by:
   [
     packages/core/src/Table/plugins/rowExpansion/useTableRowExpansion.test.tsx,
     apps/storybook/stories/TableRowExpansion.stories.tsx,
+    packages/core/src/Table/__tests__/TableRowExpandSlot.a11y.browser.spec.ts,
     scripts/check-i18n-catalog.mjs,
     scripts/check-knowledge.mjs,
   ]
@@ -85,6 +86,7 @@ The detail-row expansion control names the row it acts on without making callers
 ### Performance and resources
 
 - **PR1:** naming adds no dataset scan, observation, asynchronous work or independent expansion state. Existing hook lifetimes remain owned by the hook.
+- **PR2:** a collapsed expansion toggle has no positioned box, and no transform other than the RTL mirror, at rest, because WebKit pays for every positioned or transformed box in a table on each frame of a row glide (Table FR15). The toggle is therefore its own button, not Core IconButton: Button carries a positioned box, a transformed box (its press scale) and an absolutely positioned loading live region at rest.
 - Known limit (non-normative): a toggle re-renders only the rows whose expanded state changed when the caller's row callbacks are stable; when they change on every render, a toggle still re-renders every row.
 
 ## Accessibility contract
@@ -104,12 +106,13 @@ The detail-row expansion control names the row it acts on without making callers
 
 ## Verification map
 
-| Contract | Verification                                                            | States                                                      | Failure expectation                                                           |
-| -------- | ----------------------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| FR1-FR2  | Row-expansion tests and Storybook accessible-name probes                | Omitted, blank, named, collapsed, expanded                  | Removing interpolation or blank fallback produces wrong names                 |
-| FR3      | Provider-placement/locale-update regressions                            | Provider around only Table; locale changes                  | Resolving in the caller's hook context fails the control-name assertions      |
-| FR4      | Existing panel/menu/keyboard tests and matched browser checks           | Named controls and context-menu action                      | Named menu copy or altered state/focus fails compatibility checks             |
-| FR5      | TableRowGlide and TableStickyDividers browser specs; FR14 unit coverage | Open and closed panels, pinned cells, theme and app borders | A row divider above an open panel, or none below it, fails the divider checks |
+| Contract | Verification                                                            | States                                                      | Failure expectation                                                                       |
+| -------- | ----------------------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| FR1-FR2  | Row-expansion tests and Storybook accessible-name probes                | Omitted, blank, named, collapsed, expanded                  | Removing interpolation or blank fallback produces wrong names                             |
+| FR3      | Provider-placement/locale-update regressions                            | Provider around only Table; locale changes                  | Resolving in the caller's hook context fails the control-name assertions                  |
+| FR4      | Existing panel/menu/keyboard tests and matched browser checks           | Named controls and context-menu action                      | Named menu copy or altered state/focus fails compatibility checks                         |
+| FR5      | TableRowGlide and TableStickyDividers browser specs; FR14 unit coverage | Open and closed panels, pinned cells, theme and app borders | A row divider above an open panel, or none below it, fails the divider checks             |
+| PR2      | `TableRowExpandSlot.a11y.browser.spec.ts`                               | Collapsed and open toggles, LTR and RTL                     | A collapsed toggle with a positioned box, or a transform other than the RTL mirror, fails |
 
 ## Decision log
 
