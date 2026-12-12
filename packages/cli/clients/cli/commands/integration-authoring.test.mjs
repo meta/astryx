@@ -352,7 +352,27 @@ describe('integration authoring CLI', () => {
     expect(result.status).not.toBe(0);
     expect(parseEnvelope(result.stdout)).toMatchObject({
       code: 'ERR_INVALID_ARGUMENT',
-      error: 'Option "to" does not apply to integration kind "component".',
+      error: 'Option "--to" does not apply to integration kind "component".',
+    });
+  });
+
+  it('names --type when refusing it on another kind', async () => {
+    const result = await runCli(
+      [
+        'integration',
+        'add',
+        'component',
+        'AcmeWidget',
+        '--type',
+        'page',
+        '--json',
+      ],
+      tmpDir,
+    );
+    expect(result.status).not.toBe(0);
+    expect(parseEnvelope(result.stdout)).toMatchObject({
+      code: 'ERR_INVALID_ARGUMENT',
+      error: 'Option "--type" does not apply to integration kind "component".',
     });
   });
 });
