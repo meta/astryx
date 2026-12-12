@@ -1952,3 +1952,42 @@ describe('BaseTypeahead opening query (component:BaseTypeahead FR18)', () => {
     expect(inner).toHaveValue('');
   });
 });
+
+describe('BaseTypeahead accessible name (component:BaseTypeahead AR2)', () => {
+  const fruitSource: SearchSource<SearchableItem> = {
+    search: () => [{id: 'a', label: 'Apple'}],
+    bootstrap: () => [],
+  };
+
+  it('names the input from label', () => {
+    render(
+      <BaseTypeahead
+        searchSource={fruitSource}
+        value={null}
+        onChange={() => {}}
+        label="Fruit"
+      />,
+    );
+
+    expect(screen.getByRole('combobox', {name: 'Fruit'})).toBeInTheDocument();
+  });
+
+  it("names the input from a composed owner's visible label instead of label", () => {
+    render(
+      <>
+        <span id="fruit-heading">Favorite fruit</span>
+        <BaseTypeahead
+          searchSource={fruitSource}
+          value={null}
+          onChange={() => {}}
+          label="Fruit"
+          aria-labelledby="fruit-heading"
+        />
+      </>,
+    );
+
+    expect(
+      screen.getByRole('combobox', {name: 'Favorite fruit'}),
+    ).toBeInTheDocument();
+  });
+});
