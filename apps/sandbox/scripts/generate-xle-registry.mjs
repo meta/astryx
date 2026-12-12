@@ -15,7 +15,7 @@
 
 import {writeFileSync, mkdirSync} from 'node:fs';
 import {dirname, resolve} from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
@@ -23,10 +23,10 @@ const REPO = resolve(ROOT, '../..');
 const OUT = resolve(ROOT, 'src/generated/xle-registry.json');
 
 const {buildRegistry, serializeRegistry} = await import(
-  resolve(REPO, 'packages/cli/foundation/xle/registry.mjs')
+  pathToFileURL(resolve(REPO, 'packages/cli/foundation/xle/registry.mjs')).href
 );
 const {discoverTemplates} = await import(
-  resolve(REPO, 'packages/cli/api/template/template.mjs')
+  pathToFileURL(resolve(REPO, 'packages/cli/api/template/template.mjs')).href
 );
 
 const registry = await buildRegistry({cwd: REPO});
