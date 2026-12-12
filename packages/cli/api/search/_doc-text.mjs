@@ -24,7 +24,12 @@ export function sectionProse(section) {
       for (const item of block.items) {
         const text = typeof item === 'string' ? item : item?.text;
         if (typeof text === 'string') prose.push(text);
+        // An item's image is found by what its alt says.
+        if (typeof item?.image?.alt === 'string') prose.push(item.image.alt);
       }
+    } else if (block.type === 'image') {
+      if (typeof block.alt === 'string') prose.push(block.alt);
+      if (typeof block.caption === 'string') prose.push(block.caption);
     } else if (block.type === 'table' && Array.isArray(block.rows)) {
       for (const row of block.rows) prose.push(row.map(plain).join(' '));
     } else if (block.type === 'code' && typeof block.code === 'string') {

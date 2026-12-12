@@ -1,6 +1,6 @@
 {
   "name": "@astryxdesign/cli",
-  "version": "0.7.23",
+  "version": "0.7.24",
   "displayName": "CLI",
   "description": "The Astryx CLI: scaffold projects, browse templates, generate themes, and get agent-ready docs from the command line.",
   "author": "Meta Open Source",
@@ -147,7 +147,7 @@
     "zod": "^4.6.7"
   },
   "peerDependencies": {
-    "@astryxdesign/core": "0.7.23"
+    "@astryxdesign/core": "0.7.24"
   },
   "peerDependenciesMeta": {
     "@astryxdesign/core": {
