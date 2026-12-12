@@ -366,21 +366,24 @@ describe('the legend and palette slots', () => {
     ]);
   });
 
-  it('keeps the rendered swatch color after a re-render', () => {
-    const series = [dotGL('v', {color: '#3b82f6'}), line('w')];
-    const {container, rerender} = renderChart(series);
+  it('updates the rendered swatch when a re-render changes the color', () => {
+    const {container, rerender} = renderChart([
+      dotGL('v', {color: '#3b82f6'}),
+      line('w'),
+    ]);
+    expect(swatchColors(container)[0]).toBe('#3b82f6');
     rerender(
       <Chart
         data={DATA}
         xKey="x"
         xDomain={[0, 4]}
         yDomain={[0, 100]}
-        series={[dotGL('v', {color: '#3b82f6'}), line('w')]}
+        series={[dotGL('v', {color: '#e11d48'}), line('w')]}
         legend>
         <CaptureContext />
       </Chart>,
     );
-    expect(swatchColors(container)[0]).toBe('#3b82f6');
+    expect(swatchColors(container)[0]).toBe('#e11d48');
   });
 
   it('keeps caller-supplied legend items', () => {
