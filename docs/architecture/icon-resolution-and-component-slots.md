@@ -283,7 +283,8 @@ This record does not choose the migration design or timeline.
 - **INV10 — Existing keys coexist.** Shipped slots and extension keys remain
   supported until a separate compatibility decision changes them. New Core slots
   use `ComponentIconSlotMap` and `componentIcons`. A complete `IconRegistry`
-  may omit `drag` until 0.8.0 (`spec:AST-032` DEP-0018, `CLN-0030`).
+  maps every shared name, `drag` included (`spec:AST-032` DEP-0018,
+  `CLN-0030`).
 - **INV11 — A selected function answers the request.** Once a function entry or slot
   function is selected, its result is final for that resolution. Public theme
   reads never call or return a slot function.
@@ -395,10 +396,11 @@ calls.
 
 ### CLN-0030 — `IconRegistry` requires `drag`
 
-| Field     | Value                                                                                 |
-| --------- | ------------------------------------------------------------------------------------- |
-| id        | `CLN-0030`                                                                            |
-| lifecycle | `spec:AST-032` DEP-0018                                                               |
-| delta     | `IconRegistry` requires `drag`: a complete registry that omits it fails to type-check |
-| rollback  | Restore the transitional optional `drag` from the final-patch baseline                |
-| state     | `pending` — lands in 0.8.0, the next minor, with its `[breaking]` Changeset           |
+| Field     | Value                                                                                                                                  |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| id        | `CLN-0030`                                                                                                                             |
+| lifecycle | `spec:AST-032` DEP-0018                                                                                                                |
+| delta     | `IconRegistry` requires `drag`: a complete registry that omits it fails to type-check                                                  |
+| codemod   | None: each app draws its own `drag` artwork, so no rewrite can supply it; the type checker names each complete registry without `drag` |
+| rollback  | Restore the transitional optional `drag` from the final-patch baseline                                                                 |
+| state     | `complete`                                                                                                                             |
