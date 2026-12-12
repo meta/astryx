@@ -67,7 +67,7 @@ import {useFocusTrapEscapeCompatibilitySignal} from '../hooks/useFocusTrap';
 import {dispatchLayerEscapeKeyDown} from '../Layer/layerStack';
 import {useLayerDismissal} from '../Layer/useLayerDismissal';
 import {useBackdropPress} from '../Layer/useBackdropPress';
-import {composeEventHandlers} from '../utils';
+import {composeEventHandlers} from '../utils/composeEventHandlers';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {mergeRefs} from '../utils/mergeRefs';
 import {isElement, isHTMLElement} from '../utils/nodeType';

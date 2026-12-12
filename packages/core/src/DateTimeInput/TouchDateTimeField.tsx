@@ -77,13 +77,13 @@ import {localeTextStyles} from '../utils/textDirection';
 import {getWeekdayHeaders} from '../Calendar/getWeekdayHeaderNames';
 import {
   formatISOTime,
-  isImeKeyEvent,
-  isRenderable,
   clampTime,
-  mergeProps,
   parseISOTime,
   type ISOTimeString,
-} from '../utils';
+} from '../utils/timeParser';
+import {isImeKeyEvent} from '../utils/ime';
+import {isRenderable} from '../utils/isRenderable';
+import {mergeProps} from '../utils/mergeProps';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {joinAriaIDs} from '../utils/inputAria';

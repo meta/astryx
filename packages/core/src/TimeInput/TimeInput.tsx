@@ -53,15 +53,14 @@ import {
   type ISOTimeString,
   formatISOTime,
   adjustTime,
-  isImeKeyEvent,
   isTimeInRange,
-  mergeProps,
-  getInputARIA,
-} from '../utils';
+} from '../utils/timeParser';
+import {isImeKeyEvent} from '../utils/ime';
+import {mergeProps} from '../utils/mergeProps';
+import {getInputARIA, joinAriaIDs} from '../utils/inputAria';
 import {type TimeInputEntryError, useTypedTime} from './useTypedTime';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
-import {joinAriaIDs} from '../utils/inputAria';
 import {
   useFieldInputStyling,
   type FieldInputBaseProps,

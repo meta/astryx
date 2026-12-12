@@ -40,7 +40,7 @@ import {
   buildDividerStyles,
   mergeXStyle,
 } from './useTableCellStyles';
-import {mergeProps} from '../utils';
+import {mergeProps} from '../utils/mergeProps';
 import {glidingDividerStyles} from './glidingDivider';
 import {themeProps} from '../utils/themeProps';
 

@@ -118,7 +118,8 @@ import type {
   SearchableItem,
   SearchSource,
 } from '../Typeahead/types';
-import {composeEventHandlers, mergeProps} from '../utils';
+import {composeEventHandlers} from '../utils/composeEventHandlers';
+import {mergeProps} from '../utils/mergeProps';
 import {getInputARIA, joinAriaIDs} from '../utils/inputAria';
 import {isFocusDetached} from '../utils/isFocusDetached';
 import {removeControlOf} from '../privateAttributes/tokenRemove.stylex';

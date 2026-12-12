@@ -81,8 +81,9 @@ import {
   getSelectableOptions,
 } from '../Selector/utils';
 import {useMultiComboboxInternal} from './hooks';
-import {getInputARIA, isImeKeyEvent, mergeProps} from '../utils';
-import {joinAriaIDs} from '../utils/inputAria';
+import {getInputARIA, joinAriaIDs} from '../utils/inputAria';
+import {isImeKeyEvent} from '../utils/ime';
+import {mergeProps} from '../utils/mergeProps';
 import {
   disabledInteractionProps,
   withholdCallerHandlers,
