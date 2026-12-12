@@ -59,7 +59,7 @@ import {declaredColorModes} from '../discovery/color-modes.mjs';
 import {alphaOf, parseColor, relativeLuminance} from '../color/css-color.mjs';
 import {installedPackageOf} from './package-resolve-hooks.mjs';
 import {moduleExportSource, resolvePackageModule} from '../discovery/module-exports.mjs';
-import {readOfficialList} from '../discovery/official-list.mjs';
+import {releasedWithCorePackages} from '../discovery/official-list.mjs';
 
 /** How long one page may take to render before it is stopped. */
 export const RENDER_TIMEOUT_MS = 60_000;
@@ -71,24 +71,6 @@ export {MODULE_EXTENSIONS, PAGE_EXTENSIONS} from './embedded-files.mjs';
  * does not know, with the prop's name.
  */
 export const REACT_UNKNOWN_PROP = /React does not recognize the `([^`]+)` prop|Unknown event handler property `([^`]+)`/;
-
-/**
- * The packages Astryx releases with Core, such as its themes, as the official
- * package list this CLI carries marks them; none when the list is unreadable.
- * @returns {Set<string>}
- */
-function releasedWithCore() {
-  try {
-    const list = readOfficialList();
-    return new Set(
-      (Array.isArray(list?.packages) ? list.packages : [])
-        .filter((/** @type {any} */ pkg) => pkg?.releasedWithCore === true)
-        .map((/** @type {any} */ pkg) => pkg.package),
-    );
-  } catch {
-    return new Set();
-  }
-}
 
 /**
  * A warning for each of the first five lines the page printed while it
@@ -2870,7 +2852,7 @@ export async function renderPage(entry, options = {}) {
       if (version) packages[name] = version;
     }
     const file = path.basename(options.output);
-    const withCore = releasedWithCore();
+    const withCore = releasedWithCorePackages();
     const facts = {
       cli: options.version ?? null,
       format: formatFor(embedded),

@@ -113,7 +113,8 @@ export function headerNote(facts) {
     "Inside a project, the project's own CLI answers these commands. A project CLI older than",
     `${facts.cli ?? 'the one that rendered this file'} writes the page without this note; to keep the note, update that CLI first,`,
     'with Core and every package Astryx releases with Core that the project installs, such as its',
-    'theme, at the same version. Then run the codemods, with OLD_CORE the Core version it had:',
+    'theme, at the same version (add -E when package.json pins Core exactly). Then run the codemods,',
+    'with OLD_CORE the Core version the project had:',
     `       npm install ${cliUpdateSpecs(facts.cli ?? 'latest', facts.withCore)}`,
     `       ${cliCommand(null)} upgrade --from OLD_CORE --apply`,
     ...(facts.install.length > 0

@@ -75,7 +75,10 @@ import {
   readReleaseFacts,
 } from './project.mjs';
 import {samePath} from '../fs/path-compare.mjs';
-import {readOfficialList} from '../discovery/official-list.mjs';
+import {
+  officialPackages,
+  releasedWithCorePackages,
+} from '../discovery/official-list.mjs';
 import {updateNoticesOff} from './update-notice-env.mjs';
 import {binStartedRun} from './run-context.mjs';
 import {installGuidanceFor} from '../env/cli-command.mjs';
@@ -516,42 +519,6 @@ function savesExactly(facts, version) {
  */
 export function exactAddFlag(pm) {
   return pm === 'bun' ? '--exact' : '-E';
-}
-
-/**
- * The official packages this CLI carries a list of, which `discover` reads,
- * each with whether Astryx releases it with Core. Empty when the CLI carries
- * no readable list.
- * @returns {Array<{name: string, withCore: boolean}>}
- */
-function officialPackages() {
-  /** @type {any} */
-  let list;
-  try {
-    list = readOfficialList();
-  } catch {
-    return [];
-  }
-  return (Array.isArray(list?.packages) ? list.packages : [])
-    .filter((/** @type {any} */ pkg) => typeof pkg?.package === 'string')
-    .map((/** @type {any} */ pkg) => ({
-      name: pkg.package,
-      withCore: pkg.releasedWithCore === true,
-    }));
-}
-
-/**
- * The packages Astryx releases with Core, such as its themes, as the official
- * package list this CLI carries marks them. Each names Core's exact release
- * as its peer.
- * @returns {Set<string>}
- */
-function releasedWithCorePackages() {
-  return new Set(
-    officialPackages()
-      .filter(pkg => pkg.withCore)
-      .map(pkg => pkg.name),
-  );
 }
 
 /**

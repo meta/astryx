@@ -36,6 +36,7 @@ describe('the project CLI update in the note', () => {
       '         npx @astryxdesign/cli upgrade --from OLD_CORE --apply\n',
     );
     expect(note).not.toContain('--save-dev');
+    expect(note).toContain('(add -E when package.json pins Core exactly)');
   });
 
   it('names Core and the CLI alone when the page used no package released with Core', () => {
