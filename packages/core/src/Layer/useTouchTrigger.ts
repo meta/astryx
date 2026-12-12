@@ -56,6 +56,7 @@ import {useCommittedRef} from '../hooks/useCommittedRef';
 import {
   TOUCH_POINTER_TYPES,
   afterGestureClick,
+  afterNextBrowserClick,
   currentGesture,
   currentGestureHasClicked,
   listenForGestures,
@@ -381,29 +382,6 @@ function lastPointerTypeAt(trigger: Element | null): string | null {
 }
 
 /**
- * Calls `callback` once, in the task after the next browser click in `view`.
- * A tap the gesture counter did not count (one that adds a frame's first
- * trigger) still ends there. Returns the cancel.
- */
-function afterNextClickIn(view: Window, callback: () => void): () => void {
-  let timer: number | null = null;
-  const onClick = (event: MouseEvent) => {
-    if (event.detail === 0) {
-      return;
-    }
-    view.removeEventListener('click', onClick, true);
-    timer = view.setTimeout(callback, 0);
-  };
-  view.addEventListener('click', onClick, true);
-  return () => {
-    view.removeEventListener('click', onClick, true);
-    if (timer != null) {
-      view.clearTimeout(timer);
-    }
-  };
-}
-
-/**
  * How long a finger's arrival lasts when no click ends its tap. iOS WebKit
  * can wait for page changes after a tap's compatibility mouseover before it
  * sends the rest of the tap's mouse events.
@@ -639,7 +617,7 @@ export function useTouchTriggerInternal(
         view,
         timer: view.setTimeout(endFingerArrival, FINGER_ARRIVAL_MS),
         cancelClick: currentGestureHasClicked()
-          ? afterNextClickIn(view, endFingerArrival)
+          ? afterNextBrowserClick(view, endFingerArrival)
           : afterGestureClick(endFingerArrival),
       };
     }

@@ -25,10 +25,12 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {
   afterGestureClick,
+  afterNextBrowserClick,
   afterRelease,
   claimContextMenuPress,
   claimPress,
   currentGesture,
+  currentGestureHasClicked,
   currentInputTarget,
   isPressInFlight,
   isReleaseInFlight,
@@ -658,6 +660,53 @@ describe('the release in flight and afterRelease', () => {
     browserClick(button);
     vi.runOnlyPendingTimers();
     expect(callback).not.toHaveBeenCalled();
+  });
+});
+
+describe('afterNextBrowserClick', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    document.body.replaceChildren();
+  });
+
+  it('runs once, in the task after the next browser click, after a gesture that already clicked', () => {
+    const target = document.createElement('button');
+    document.body.append(target);
+    currentGesture();
+    target.dispatchEvent(touchPointerEvent('pointerdown', 7));
+    target.dispatchEvent(touchPointerEvent('pointerup', 7));
+    browserClick(target);
+    expect(currentGestureHasClicked()).toBe(true);
+    const callback = vi.fn();
+    afterNextBrowserClick(window, callback);
+    target.click();
+    vi.runOnlyPendingTimers();
+    expect(callback).not.toHaveBeenCalled();
+    browserClick(target);
+    expect(callback).not.toHaveBeenCalled();
+    vi.runOnlyPendingTimers();
+    expect(callback).toHaveBeenCalledTimes(1);
+    browserClick(target);
+    vi.runOnlyPendingTimers();
+    expect(callback).toHaveBeenCalledTimes(1);
+  });
+
+  it('never runs once cancelled, before or after the click', () => {
+    const target = document.createElement('button');
+    document.body.append(target);
+    const before = vi.fn();
+    afterNextBrowserClick(window, before)();
+    browserClick(target);
+    const after = vi.fn();
+    const cancel = afterNextBrowserClick(window, after);
+    browserClick(target);
+    cancel();
+    vi.runOnlyPendingTimers();
+    expect(before).not.toHaveBeenCalled();
+    expect(after).not.toHaveBeenCalled();
   });
 });
 

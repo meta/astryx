@@ -12,7 +12,8 @@
  *   press is down or being released (afterRelease runs a callback once that
  *   release is handled), whether that release brings no click
  *   (isReleaseWithoutClick, afterPressEnd), a callback after the gesture's click
- *   (afterGestureClick), the press claims (claimPress,
+ *   (afterGestureClick) or after the next browser click in a window
+ *   (afterNextBrowserClick), the press claims (claimPress,
  *   claimContextMenuPress), counting in another document (listenForGestures),
  *   and the touch tap recognizer (useTapRecognizer, TOUCH_POINTER_TYPES)
  * @position Internal to the package, not exported. useLayer reads it to tell
@@ -426,6 +427,42 @@ export function afterGestureClick(callback: () => void): () => void {
   return () => {
     waiter.isCancelled = true;
     state.clickWaiters.delete(waiter);
+  };
+}
+
+/**
+ * Calls `callback` once, in the task after the next browser click in `view`,
+ * whichever gesture it belongs to. Use it where `afterGestureClick` registers
+ * nothing because the counted gesture has already clicked: a press in a
+ * document the counter did not count yet still ends at its own click. A
+ * click a script dispatches (`detail` 0) does not count. Returns the cancel.
+ */
+export function afterNextBrowserClick(
+  view: Window,
+  callback: () => void,
+): () => void {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let stop: (() => void) | null = null;
+  stop = subscribeInput(
+    view,
+    'click',
+    event => {
+      if (event.detail === 0) {
+        return;
+      }
+      stop?.();
+      stop = null;
+      timer = setTimeout(callback, 0);
+    },
+    {first: true},
+  );
+  return () => {
+    stop?.();
+    stop = null;
+    if (timer != null) {
+      clearTimeout(timer);
+      timer = null;
+    }
   };
 }
 
