@@ -6,6 +6,7 @@ import {
   Table,
   VStack,
   useTableCellPlaceholder,
+  useTableErrorBoundary,
   useTableLoadingState,
 } from '@astryxdesign/core';
 const rows = Array.from({length: 4}, (_, index) => ({
@@ -83,4 +84,30 @@ function PendingPrices() {
 }
 export const PendingCells: StoryObj = {
   render: () => <PendingPrices />,
+};
+function BadRow() {
+  const errors = useTableErrorBoundary();
+  return (
+    <Table
+      data={rows}
+      columns={[
+        {
+          key: 'name',
+          header: 'Product',
+          renderCell: row => {
+            if (row.id === '1') {
+              throw new Error('This product cannot be shown');
+            }
+            return String(row.name);
+          },
+        },
+        {key: 'status', header: 'Status'},
+      ]}
+      idKey="id"
+      plugins={{errors}}
+    />
+  );
+}
+export const FailedRow: StoryObj = {
+  render: () => <BadRow />,
 };

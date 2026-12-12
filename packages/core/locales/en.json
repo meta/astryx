@@ -1099,6 +1099,10 @@
     "defaultMessage": "Row status",
     "description": "Screen-reader-only column header for the narrow status-indicator gutter a Table gains from useTableRowStatus. Sighted users see a blank gutter; assistive tech announces this as the column name."
   },
+  "@astryx.table.rowError": {
+    "defaultMessage": "This row couldn't be shown",
+    "description": "Text shown in place of a table row's cells when the row failed to render. Sentence; the row itself stays in place among the other rows."
+  },
   "@astryx.table.selection.bulkActionsLabel": {
     "defaultMessage": "Bulk actions",
     "description": "Accessible name for the contextual Toolbar shown while Table rows are selected."
