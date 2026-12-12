@@ -6,7 +6,7 @@
  * @file useCalendarSystem.ts
  * @input InternationalizationContext, an optional component `calendar`
  * @output The calendar system a date component shows, and the helpers that
- *   normalize a calendar identifier
+ *   normalize a calendar identifier and read one from a locale tag
  * @position Internal i18n hook; read by InternationalizationProvider, date
  *   components, and the public calendar hooks. Not re-exported from the i18n
  *   barrel.
@@ -14,12 +14,20 @@
 
 import {use} from 'react';
 import {InternationalizationContext} from './InternationalizationContext';
+import type {Locale} from './types';
 import {
   type CalendarSystem,
   isCalendarSystem,
   isCalendarSystemAvailable,
 } from '../utils/calendarSystem';
 import {warnOnce} from '../utils/devWarning';
+
+// TC39's Intl era and monthCode proposal resolves the `islamic` keyword to
+// `islamic-tbla`. A `calendar` prop takes only `CalendarSystem` identifiers, so
+// the alias applies to the keyword.
+const LOCALE_CALENDAR_ALIASES: Readonly<Record<string, CalendarSystem>> = {
+  islamic: 'islamic-tbla',
+};
 
 /**
  * Normalizes a calendar identifier. An identifier outside `CalendarSystem`
@@ -38,6 +46,29 @@ export function resolveCalendarSystem(
     `The calendar "${id}" is not supported; showing Gregorian dates.`,
   );
   return 'gregory';
+}
+
+/**
+ * The calendar that a locale tag names with a `-u-ca-` keyword, such as
+ * `th-TH-u-ca-buddhist`. A locale without the keyword names no calendar, so
+ * `fa-IR` returns `undefined` and its default calendar never applies.
+ */
+export function getExplicitLocaleCalendar(
+  locale: Locale,
+  source: string,
+): CalendarSystem | undefined {
+  let requested: string | undefined;
+  try {
+    requested = new Intl.Locale(locale).calendar;
+  } catch {
+    return undefined;
+  }
+  return requested == null
+    ? undefined
+    : resolveCalendarSystem(
+        LOCALE_CALENDAR_ALIASES[requested] ?? requested,
+        source,
+      );
 }
 
 /**
