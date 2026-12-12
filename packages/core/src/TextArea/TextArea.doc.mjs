@@ -342,7 +342,7 @@ export const docs = {
       {
         name: '--_textarea-inline-padding',
         description:
-          "Inline padding of the textarea's text. The wrapper stays flush (padding: 0) so the native resize grip sits in the true corner; this var carries the inset on the inner <textarea>, and the start icon, status/spinner, and character counter align to it.",
+          "Inline padding of the textarea's text. The wrapper stays flush (padding: 0), so the textarea fills its width and the native resize grip sits at the textarea's end edge above the counter row; this var carries the inset on the inner <textarea>, and the start icon, status/spinner, and character counter align to it.",
         default: 'var(--spacing-2)',
         private: true,
       },
