@@ -4,19 +4,14 @@
 
 /**
  * @file MenuBottomSheet.tsx
- * @input Uses BottomSheet
+ * @input Uses BottomSheet and useSheetPresence
  * @output Internal action-sheet host for menu content; nothing of the sheet renders while it is closed
  * @position Shared by DropdownMenu and ContextMenu adaptive presentations
  */
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from 'react';
+import type {ReactNode, RefObject} from 'react';
 import {BottomSheet} from '../BottomSheet/BottomSheet';
+import {useSheetPresence} from '../BottomSheet/useSheetPresence';
 
 interface MenuBottomSheetProps {
   finalFocusRef?: RefObject<HTMLElement | null>;
@@ -40,25 +35,7 @@ export function MenuBottomSheet({
   label,
   children,
 }: MenuBottomSheetProps) {
-  const [isMounted, setIsMounted] = useState(isOpen);
-  if (isOpen && !isMounted) {
-    setIsMounted(true);
-  }
-  const panelRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (isOpen || !isMounted) {
-      return;
-    }
-    const dialog = panelRef.current?.closest('dialog');
-    if (dialog == null || !dialog.open) {
-      // eslint-disable-next-line @eslint-react/set-state-in-effect -- the native <dialog> has already closed, so the exit is over: unmount the sheet
-      setIsMounted(false);
-      return;
-    }
-    const handleClose = () => setIsMounted(false);
-    dialog.addEventListener('close', handleClose);
-    return () => dialog.removeEventListener('close', handleClose);
-  }, [isMounted, isOpen]);
+  const {isMounted, panelRef} = useSheetPresence(isOpen);
 
   if (!isMounted) {
     return null;

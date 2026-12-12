@@ -467,74 +467,105 @@ function hasTests(pkg, componentName) {
   );
 }
 
+// Every readable story file in the stories tree, nested folders included
+// (Charts keeps its stories in `charts/`), with its lowercased file name and
+// its title. A story that cannot be read is left out with a warning, so the
+// other stories keep their links.
+let storyFileList = null;
+function storyFiles() {
+  if (storyFileList) return storyFileList;
+  const storiesDir = path.join(process.cwd(), STORYBOOK_STORIES);
+  let names = [];
+  try {
+    names = fs.readdirSync(storiesDir, {recursive: true});
+  } catch {
+    names = [];
+  }
+  storyFileList = names
+    .filter(file => file.endsWith('.stories.tsx'))
+    .sort()
+    .flatMap(file => {
+      let content;
+      try {
+        content = fs.readFileSync(path.join(storiesDir, file), 'utf8');
+      } catch (error) {
+        console.warn(
+          `::warning::cannot read story ${file}; no Storybook link uses it: ${error.message}`,
+        );
+        return [];
+      }
+      const titleMatch = content.match(/title:\s*['"]([^'"]+)['"]/);
+      return [
+        {
+          name: path.basename(file).toLowerCase(),
+          title: titleMatch ? titleMatch[1] : null,
+        },
+      ];
+    });
+  return storyFileList;
+}
+
+// Charts component names start with "Chart", and only Charts story file names
+// can omit it.
+const UNPREFIXED_STORY_PACKAGES = {charts: 'chart'};
+
+// The story files of a component, best match first. A file matches when its
+// name contains the component's name or the name of one of its XDS exports.
+// When a match has a title in the package's Storybook namespace, only those
+// matches count, so a Charts component gets its Charts page and not a Lab
+// page with the same file name. A Charts story file in the Charts namespace
+// can also omit the Chart prefix (Tooltip.stories.tsx documents
+// ChartTooltip).
+function componentStoryFiles(pkg, componentName) {
+  const searchNames = [
+    componentName,
+    ...getExports(pkg, componentName)
+      .filter(e => e.startsWith('XDS'))
+      .map(e => e.replace(/^XDS/, '')),
+  ].map(name => name.toLowerCase());
+  const fileNames = names => names.map(name => `${name}.stories.tsx`);
+  const exactNames = fileNames(searchNames);
+  const prefix = UNPREFIXED_STORY_PACKAGES[pkg.packageName];
+  const unprefixedNames = prefix
+    ? fileNames(
+        searchNames
+          .filter(
+            name => name.startsWith(prefix) && name.length > prefix.length,
+          )
+          .map(name => name.slice(prefix.length)),
+      )
+    : [];
+  const files = storyFiles();
+  const inNamespace = file =>
+    pkg.storyNamespaces.includes(file.title?.split('/')[0]);
+  const named = files.filter(file =>
+    searchNames.some(name => file.name.includes(name)),
+  );
+  const namedInNamespace = named.filter(inNamespace);
+  const unprefixed = files.filter(
+    file =>
+      inNamespace(file) &&
+      unprefixedNames.includes(file.name) &&
+      !named.includes(file),
+  );
+  const own = [...namedInNamespace, ...unprefixed];
+  const candidates = own.length > 0 ? own : named;
+  const rank = file =>
+    exactNames.includes(file.name) ? 0 : unprefixed.includes(file) ? 1 : 2;
+  return candidates.sort((a, b) => rank(a) - rank(b));
+}
+
 // Check if component has stories (checks both directory name and exported component names)
 function hasStories(pkg, componentName) {
-  const storiesDir = path.join(process.cwd(), STORYBOOK_STORIES);
-  try {
-    const files = fs.readdirSync(storiesDir);
-    if (
-      files.some(
-        f =>
-          f.toLowerCase().includes(componentName.toLowerCase()) &&
-          f.endsWith('.stories.tsx'),
-      )
-    )
-      return true;
-    const exports = getExports(pkg, componentName);
-    const xdsComponents = exports.filter(e => e.startsWith('XDS'));
-    return xdsComponents.some(comp => {
-      const name = comp.replace(/^XDS/, '');
-      return files.some(
-        f =>
-          f.toLowerCase().includes(name.toLowerCase()) &&
-          f.endsWith('.stories.tsx'),
-      );
-    });
-  } catch {
-    return false;
-  }
+  return componentStoryFiles(pkg, componentName).length > 0;
 }
 
 // Get the Storybook story title for a component (e.g., "Core/Button").
 function getStoryTitle(pkg, componentName) {
-  const storiesDir = path.join(process.cwd(), STORYBOOK_STORIES);
-  try {
-    const files = fs.readdirSync(storiesDir);
-    const exports = getExports(pkg, componentName);
-    const searchNames = [
-      componentName,
-      ...exports
-        .filter(e => e.startsWith('XDS'))
-        .map(e => e.replace(/^XDS/, '')),
-    ];
-    const storyFiles = files.filter(
-      f =>
-        f.endsWith('.stories.tsx') &&
-        searchNames.some(name => f.toLowerCase().includes(name.toLowerCase())),
-    );
-    if (storyFiles.length === 0) return null;
-    const exactMatch = storyFiles.find(f =>
-      searchNames.some(
-        name => f.toLowerCase() === `${name.toLowerCase()}.stories.tsx`,
-      ),
-    );
-    const orderedFiles = exactMatch
-      ? [exactMatch, ...storyFiles.filter(f => f !== exactMatch)]
-      : storyFiles;
-    const titles = orderedFiles
-      .map(storyFile => {
-        const content = fs.readFileSync(
-          path.join(storiesDir, storyFile),
-          'utf8',
-        );
-        const titleMatch = content.match(/title:\s*['"]([^'"]+)['"]/);
-        return titleMatch ? titleMatch[1] : null;
-      })
-      .filter(Boolean);
-    return titles.length > 0 ? titles[0] : null;
-  } catch {
-    return null;
-  }
+  return (
+    componentStoryFiles(pkg, componentName).find(file => file.title)?.title ??
+    null
+  );
 }
 
 // Count lines of code in a file (excluding blank lines and comments)

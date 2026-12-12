@@ -18,7 +18,8 @@ export const docs = {
     {
       name: 'entries',
       type: 'LogEntry[]',
-      description: 'Array of log entry objects to render.',
+      description:
+        "Rows to render. Each entry is {id, timestamp, level, message, source?, detail?}: a stable unique id, a pre-formatted timestamp string, a level of 'info', 'warn', 'error' or 'debug', the message, an optional source name, and optional detail content that turns the row into a disclosure button for that panel.",
       required: true,
     },
     {
@@ -30,7 +31,9 @@ export const docs = {
     {
       name: 'isFollowing',
       type: 'boolean',
-      description: 'Controlled follow-pinning state to auto-scroll to the newest entry.',
+      description:
+        'Pins the scroll to the newest entry as entries append, and makes the log region announce new rows (aria-live="polite"). Scrolling up unpins it; "Jump to latest" pins it again. Controlled when provided. Uncontrolled, it starts unpinned: new rows neither scroll into view nor announce until the user selects "Jump to latest", which appears after they scroll away from the bottom. Pass isFollowing to tail from the start.',
+      default: 'false',
     },
     {
       name: 'onFollowChange',
@@ -65,4 +68,7 @@ export const docs = {
       description: 'StyleX styles for layout customization.',
     },
   ],
+  theming: {
+    targets: [{className: 'astryx-log-stream', visualProps: ['variant']}],
+  },
 };

@@ -63,6 +63,27 @@ export const SingleChoice: Story = {
   },
 };
 
+export const SingleClearable: Story = {
+  name: 'Single choice, clearable',
+  render: () => {
+    const [plan, setPlan] = useState<string | null>('basic');
+    return (
+      <SelectableCardGroup
+        label="Plan"
+        description="Press the chosen plan again to clear it"
+        type="singleClearable"
+        value={plan}
+        onChange={setPlan}>
+        {PLANS.map(p => (
+          <SelectableCard key={p.id} value={p.id} label={p.name} width={160}>
+            <PlanContent name={p.name} price={p.price} />
+          </SelectableCard>
+        ))}
+      </SelectableCardGroup>
+    );
+  },
+};
+
 export const MultipleChoice: Story = {
   name: 'Multiple choice (checkboxes)',
   render: () => {

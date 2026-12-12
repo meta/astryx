@@ -8,7 +8,7 @@ archive_reason: null
 superseded_by: null
 approved_by: null
 approved_at: null
-owners: [cixzhang]
+owners: [cixzhang, marie-lucas]
 review_triggers: [public-api, behavior, layout, theming, accessibility]
 verified_by:
   [
@@ -21,6 +21,8 @@ modules:
     module:Chart/referenceLine,
     module:Chart/trendLine,
     module:Chart/utilityMarks,
+    module:Chart/xPlacement,
+    module:Chart/yPlacement,
   ]
 families: []
 design_specs: []

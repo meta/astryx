@@ -6,6 +6,9 @@ import {SelectableCard} from '@astryxdesign/core/SelectableCard';
 import {Text} from '@astryxdesign/core/Text';
 import {Button} from '@astryxdesign/core/Button';
 import {CheckboxInput} from '@astryxdesign/core/CheckboxInput';
+import {Link} from '@astryxdesign/core/Link';
+import {SelectableCardGroup} from '@astryxdesign/core/SelectableCardGroup';
+import {TextInput} from '@astryxdesign/core/TextInput';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
 
 const meta: Meta<typeof SelectableCard> = {
@@ -229,6 +232,63 @@ export const WithNestedButton: Story = {
           <Button label="Details" variant="secondary" onClick={() => {}} />
         </VStack>
       </SelectableCard>
+    );
+  },
+};
+
+function NestedControls({name}: {name: string}) {
+  const [note, setNote] = useState('');
+  const [isGift, setIsGift] = useState(false);
+  return (
+    <VStack gap={2}>
+      <Text type="body" weight="bold">
+        {name}
+      </Text>
+      <Button
+        label={`${name} details`}
+        variant="secondary"
+        onClick={() => {}}
+      />
+      <Link href="#terms">{`${name} terms`}</Link>
+      <TextInput label={`${name} note`} value={note} onChange={setNote} />
+      <CheckboxInput
+        label={`${name} gift`}
+        value={isGift}
+        onChange={setIsGift}
+      />
+      <div
+        contentEditable
+        suppressContentEditableWarning
+        role="textbox"
+        aria-label={`${name} message`}>
+        Message
+      </div>
+    </VStack>
+  );
+}
+
+export const NestedContent: Story = {
+  render: function NestedContent() {
+    const [isSelected, setIsSelected] = useState(false);
+    const [plan, setPlan] = useState<string | null>('basic');
+    return (
+      <VStack gap={4}>
+        <SelectableCard
+          label="Standalone"
+          isSelected={isSelected}
+          onChange={setIsSelected}
+          width={280}>
+          <NestedControls name="Standalone" />
+        </SelectableCard>
+        <SelectableCardGroup label="Plan" value={plan} onChange={setPlan}>
+          <SelectableCard value="basic" label="Basic" width={280}>
+            <NestedControls name="Basic" />
+          </SelectableCard>
+          <SelectableCard value="pro" label="Pro" width={280}>
+            <NestedControls name="Pro" />
+          </SelectableCard>
+        </SelectableCardGroup>
+      </VStack>
     );
   },
 };

@@ -4,7 +4,8 @@
 /**
  * @file SelectableCardAudit.a11y.chromium.spec.ts
  * @input Exact-head SelectableCard stories: rest, selection, keyboard focus
- *   and toggles, hover, every color variant selected, a nested button, the
+ *   and toggles, hover, every color variant selected, a nested button,
+ *   nested controls standalone and in a group, the
  *   disabled cards, a narrow width and forced colors, in light and dark and
  *   both directions
  * @output Screenshots and fail-closed sensor receipts for the SelectableCard
@@ -30,6 +31,7 @@ const EVIDENCE = path.resolve('test-results/selectable-card-audit-evidence');
 const MULTI_STORY = 'core-selectablecard--multi-select';
 const VARIANTS_STORY = 'core-selectablecard--color-variants';
 const NESTED_STORY = 'core-selectablecard--with-nested-button';
+const NESTED_CONTENT_STORY = 'core-selectablecard--nested-content';
 const DISABLED_STORY = 'core-selectablecard--disabled';
 
 type Mode = 'light' | 'dark';
@@ -578,6 +580,85 @@ cases.push({
       clicked.cards[0]?.checked === false,
       'a click on the nested button toggled the card',
     );
+  },
+});
+
+cases.push({
+  key: 'nested-content__light__ltr',
+  group: 'nested content',
+  story: NESTED_CONTENT_STORY,
+  mode: 'light',
+  theme: 'neutral',
+  direction: 'ltr',
+  viewport: {width: 900, height: 1400},
+  run: async (page, check, frame) => {
+    const selection = async () =>
+      page.evaluate(() =>
+        JSON.stringify(
+          [
+            ...document.querySelectorAll<HTMLInputElement>(
+              '#storybook-root input[type="checkbox"], #storybook-root input[type="radio"]',
+            ),
+          ]
+            .filter(input =>
+              /^(Standalone|Basic|Pro)$/.test(
+                input.getAttribute('aria-label') ?? '',
+              ),
+            )
+            .map(input => [input.getAttribute('aria-label'), input.checked]),
+        ),
+      );
+    const rest = await selection();
+    check(
+      rest ===
+        JSON.stringify([
+          ['Standalone', false],
+          ['Basic', true],
+          ['Pro', false],
+        ]),
+      `the nested-content story does not start with Basic chosen: ${rest}`,
+    );
+    const changed: string[] = [];
+    for (const card of ['Standalone', 'Pro']) {
+      const controls = {
+        button: page.getByRole('button', {name: `${card} details`}),
+        link: page.getByRole('link', {name: `${card} terms`}),
+        input: page.getByRole('textbox', {name: `${card} note`}),
+        checkbox: page.getByRole('checkbox', {name: `${card} gift`}),
+        editable: page.getByRole('textbox', {name: `${card} message`}),
+      };
+      for (const [kind, control] of Object.entries(controls)) {
+        for (const action of [
+          'click',
+          'Space',
+          'Enter',
+          'ArrowRight',
+          'ArrowDown',
+        ]) {
+          const before = await selection();
+          if (action === 'click') {
+            await control.click();
+          } else {
+            await control.focus();
+            await page.keyboard.press(action);
+          }
+          await settle(page);
+          if (page.url().includes('#terms')) {
+            await page.goBack();
+            await settle(page);
+          }
+          const now = await selection();
+          if (now !== before) {
+            changed.push(`${card} ${kind} ${action}: ${before} -> ${now}`);
+          }
+        }
+      }
+    }
+    check(
+      changed.length === 0,
+      `a click or key in a nested control changed the selection: ${changed.join('; ')}`,
+    );
+    await frame('nested-content', {rest, changed});
   },
 });
 

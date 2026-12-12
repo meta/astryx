@@ -158,7 +158,7 @@ describe(
     });
 
     it('--type theme returns only themes, each with the command that adds it', async () => {
-      const {data} = await search('warm', {...OPTS, type: 'theme'});
+      const {data} = await search('restrained', {...OPTS, type: 'theme'});
       expect(data.results.map(r => r.name)).toContain('neutral');
       for (const r of data.results) {
         expect(r.domain).toBe('theme');
@@ -257,6 +257,31 @@ describe(
       expect(r.status).toBe(0);
       expect(r.stdout).toContain('No results');
     });
+
+    it(
+      'points a no-match query to the listing of the --type domain',
+      async () => {
+        const run = getCliInvocation(REPO_ROOT);
+        const cases = [
+          ['component', 'component --list'],
+          ['hook', 'hook --list'],
+          ['template', 'template'],
+          ['doc', 'docs'],
+          ['theme', 'theme list'],
+        ];
+        for (const [type, command] of cases) {
+          const r = await runCli(
+            ['search', 'zzqqxx_no_match', '--type', type],
+            REPO_ROOT,
+          );
+          expect(r.status, type).toBe(0);
+          expect(r.stdout, type).toContain(
+            `Try a broader term, or browse: ${run} ${command}\n`,
+          );
+        }
+      },
+      90_000,
+    );
 
     it(
       'takes every word after `search` as one query',
@@ -549,9 +574,13 @@ describe(
         expect(text.stderr).toMatch(
           /^astryx: components, hooks, and templates were not searched: /mu,
         );
+        // With nothing found, it points at the docs, not the component list.
+        const miss = await runCli(['search', 'zzqqxx_no_match'], empty);
+        expect(miss.status).toBe(0);
+        expect(miss.stdout).toMatch(/browse: .* docs\n/u);
         // A themes-only search needs no core, like a docs-only one.
         const themes = await runCli(
-          ['--json', 'search', 'warm', '--type', 'theme'],
+          ['--json', 'search', 'restrained', '--type', 'theme'],
           empty,
         );
         expect(themes.status).toBe(0);

@@ -45,11 +45,11 @@ export const docs = {
           type: 'list',
           style: 'dont',
           items: [
-            'Build content-first and wrap each section in a Card, producing a padded scroll column',
+            'Build content-first and wrap each section in a `Card`, producing a padded scroll column',
             'Stretch prose, forms, or lists across a wide region instead of capping with contentWidth',
             "Carry a template's 1440 frame or three-column grid over to a single short form, instead of capping the form at 640 in its own column",
-            'SideNav when the nav is really filters or controls, or must hold wide elements like breadcrumbs',
-            'TopNav when top-slot ownership is unclear, or the hierarchy is deep or still growing',
+            '`SideNav` when the nav is really filters or controls, or must hold wide elements like breadcrumbs',
+            '`TopNav` when top-slot ownership is unclear, or the hierarchy is deep or still growing',
             'Both bars when the ecosystem layer is thin, so the second only wastes space',
             'Deviate from the template navigation pairing without a stated reason',
           ],
@@ -68,9 +68,9 @@ export const docs = {
           type: 'list',
           style: 'ordered',
           items: [
-            'Pick the frame: AppShell for nav apps, Layout with LayoutPanel in a start or end slot for multi-pane tools, or a plain content column for documents and forms',
+            'Pick the frame: `AppShell` for nav apps, `Layout` with `LayoutPanel` in a start or end slot for multi-pane tools, or a plain content column for documents and forms',
             'Give every fixed region a width budget, so no region has to negotiate for space at render time',
-            'Read the content to set fill or capped: tables, charts, and boards fill their region; prose, forms, and lists cap with Layout contentWidth so lines never over-stretch',
+            'Read the content to set fill or capped: tables, charts, and boards fill their region; prose, forms, and lists cap with `Layout` contentWidth so lines never over-stretch',
             'Set each region container policy, rows or card grid, before writing content',
           ],
         },
@@ -106,15 +106,15 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'When the frame leaves navigation open, default to SideNav: it absorbs destinations you have not planned yet. App type and destination count are guiding indicators, not determining rules.',
+          text: 'When the frame leaves navigation open, default to `SideNav`: it absorbs destinations you have not planned yet. App type and destination count are guiding indicators, not determining rules.',
         },
         {
           type: 'list',
           style: 'unordered',
           items: [
-            'SideNav, the default: grouping needed, customizable nav, items with secondary actions, or nav that collapses. Trackers, consoles, and settings usually start here',
-            'TopNav: a shallow nav you expect to stay shallow, context that must stay visible, or a control- and filter-heavy page; add a TabList for a second level. Media libraries often sit here, over grid content',
-            'Both: a genuine suite, where TopNav carries ecosystem-wide concerns (context switcher, global search) and SideNav carries product nav',
+            '`SideNav`, the default: grouping needed, customizable nav, items with secondary actions, or nav that collapses. Trackers, consoles, and settings usually start here',
+            '`TopNav`: a shallow nav you expect to stay shallow, context that must stay visible, or a control- and filter-heavy page; add a `TabList` for a second level. Media libraries often sit here, over grid content',
+            'Both: a genuine suite, where `TopNav` carries ecosystem-wide concerns (context switcher, global search) and `SideNav` carries product nav',
             'Neither: messaging and feeds use a column frame of rail, nav, stream, and panel',
           ],
         },
@@ -123,13 +123,19 @@ export const docs = {
           lang: 'tsx',
           label: 'Navigation passed to AppShell',
           code: `// Default: product nav on the side.
-<AppShell sideNav={<SideNav>{/* items */}</SideNav>} />
+<AppShell sideNav={<SideNav><SideNavItem label="Home" href="/" /></SideNav>}>
+  {page}
+</AppShell>
 
 // Shallow, stable nav on a control-heavy page.
-<AppShell topNav={<TopNav>{/* items */}</TopNav>} />
+<AppShell topNav={<TopNav>{/* items */}</TopNav>}>{page}</AppShell>
 
 // Suite: ecosystem concerns on top, product nav on the side.
-<AppShell topNav={<TopNav />} sideNav={<SideNav />} />`,
+<AppShell
+  topNav={<TopNav />}
+  sideNav={<SideNav><SideNavItem label="Home" href="/" /></SideNav>}>
+  {page}
+</AppShell>`,
         },
         {
           type: 'prose',

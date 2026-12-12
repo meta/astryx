@@ -333,6 +333,8 @@ const GESTURE_USERS = new Set([
   'CommandPalette',
   'ContextMenu',
   'DateInput',
+  // DateRangeInput: its touch sheet is a BottomSheet, which holds the page.
+  'DateRangeInput',
   'Dialog',
   'Drawer',
   'DropdownMenu',

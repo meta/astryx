@@ -52,7 +52,7 @@ export const docs = {
       name: 'options',
       type: 'readonly TransferListOption<T>[]',
       description:
-        'Complete option pool with optional metadata, grouping, transfer constraints, and reorder constraints.',
+        "Complete option pool. Each option has value and label, plus optional description (searchable, not shown), group (a heading on the available side), isTransferDisabled and disabledMessage. Which options keep their place is the reorderable object's isReorderable.",
       required: true,
     },
     {
@@ -84,7 +84,7 @@ export const docs = {
       name: 'hasSearch',
       type: 'boolean',
       description:
-        'Shows a shared search field that filters both lists by label, description and group.',
+        'Shows a shared search field that filters both lists by label, description and group. A description is matched only when it is a string.',
       default: 'false',
     },
     {
@@ -98,12 +98,13 @@ export const docs = {
       name: 'searchLabel',
       type: 'string',
       description: 'Accessible label for the shared search field.',
+      default: "'Search ' followed by label",
     },
     {
       name: 'searchPlaceholder',
       type: 'string',
       description: 'Placeholder shown in the shared search field.',
-      default: "'Search...'",
+      default: "'Search…'",
     },
     {
       name: 'reorderable',
@@ -255,10 +256,16 @@ export const docs = {
   examples: [
     {
       label: 'Reorderable selected rows',
-      code: `const reorderable = useMemo(
+      code: `const [fields, setFields] = useState(['name', 'status']);
+const reorderable = useMemo(
   () =>
     createReorderable<string>({
-      onReorder: ({key, to}) => setFields(fields => moveTo(fields, key, to)),
+      onReorder: ({key, to}) =>
+        setFields(fields => {
+          const next = fields.filter(field => field !== key);
+          next.splice(to, 0, key);
+          return next;
+        }),
       isReorderable: value => value !== 'name',
     }),
   [],
@@ -266,7 +273,11 @@ export const docs = {
 
 <TransferList
   label="Report fields"
-  options={fieldOptions}
+  options={[
+    {value: 'name', label: 'Name'},
+    {value: 'status', label: 'Status'},
+    {value: 'owner', label: 'Owner'},
+  ]}
   reorderable={reorderable}
   value={fields}
   onChange={setFields}
@@ -274,7 +285,17 @@ export const docs = {
     },
     {
       label: 'Saved views in a custom ComplexSelector',
-      code: `const savedViews = {
+      code: `const fieldOptions = [
+  {value: 'name', label: 'Name'},
+  {value: 'status', label: 'Status'},
+  {value: 'owner', label: 'Owner'},
+  {value: 'team', label: 'Team'},
+];
+const savedViewOptions = [
+  {value: 'standard', label: 'Standard'},
+  {value: 'ownership', label: 'Ownership'},
+];
+const savedViews: Record<string, string[]> = {
   standard: ['name', 'status', 'owner'],
   ownership: ['name', 'owner', 'team'],
 };
@@ -343,7 +364,7 @@ export const docsDense = {
     label: 'Accessible control label.',
     isLabelHidden: 'Hide control label visually, preserving its name.',
     description: 'Supporting control guidance.',
-    options: 'Full pool with metadata, groups, and transfer constraints.',
+    options: 'Full pool: value, label, description? (searchable, not shown), group?, isTransferDisabled?, disabledMessage?. Reorder limits come from reorderable.isReorderable.',
     value: 'Selected values in display order.',
     onChange:
       'Called after each add/remove/bulk change; moves go to onReorder.',
@@ -352,7 +373,7 @@ export const docsDense = {
     hasSearch: 'Shared list filter; default false.',
     isDisabled:
       'Disable every control; rows and search stay focusable; default false.',
-    searchLabel: 'Accessible search label.',
+    searchLabel: "Accessible search label. Default 'Search ' + label.",
     searchPlaceholder: 'Search placeholder.',
     reorderable:
       'createReorderable object (its isReorderable says which values move; its onReorder gets {key, to} in value terms); paused while searching.',

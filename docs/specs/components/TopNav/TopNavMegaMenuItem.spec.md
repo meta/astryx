@@ -58,8 +58,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 ## Current-state impact
 
 - **Color transition under reduced motion.** The desktop tile's background color
-  still animates when reduced motion is requested; `design:reduced-motion` DR3
-  allows no animated property for a fine pointer.
+  still animates when reduced motion is requested; `design:reduced-motion` DR2 allows only a short opacity change, under every pointer.
 
 ## Ownership boundary
 

@@ -104,7 +104,7 @@ export const docs = {
       name: 'hasSearch',
       type: 'boolean',
       description:
-        'Shows a shared search field that filters both lists by label, description and group.',
+        'Shows a shared search field that filters both lists by label, description and group. A description is matched only when it is a string.',
       default: 'false',
     },
     {
@@ -117,7 +117,7 @@ export const docs = {
       name: 'searchPlaceholder',
       type: 'string',
       description: 'Placeholder shown in the shared search field.',
-      default: "'Search...'",
+      default: "'Search…'",
     },
     {
       name: 'reorderable',
@@ -313,7 +313,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          "Commit add, remove, and bulk changes immediately. A drag leaves the rows still: the row dims in place, a copy of it follows the finger or pointer, and an insertion line marks where it would land; the reorderable object's onReorder runs once on release.",
+          "Commit add, remove, and bulk changes immediately. A drag leaves the rows still: the row dims in place, a copy of it follows the finger or pointer, and an insertion line marks where it would land. In immediate behavior the reorderable object's onReorder runs once on release; in staged behavior the move changes the draft, and Apply reports it through onChange.",
       },
       {
         guidance: false,
@@ -377,7 +377,13 @@ export const docs = {
     },
     {
       label: 'Staged commit',
-      code: `const [fields, setFields] = useState(['name', 'status']);
+      code: `const fieldOptions = [
+  {value: 'name', label: 'Name'},
+  {value: 'status', label: 'Status'},
+  {value: 'owner', label: 'Owner'},
+  {value: 'team', label: 'Team'},
+];
+const [fields, setFields] = useState(['name', 'status']);
 
 <TransferListSelector
   label="Visible fields"
@@ -394,10 +400,16 @@ export const docs = {
     },
     {
       label: 'Independent transfer and reorder constraints',
-      code: `const reorderable = useMemo(
+      code: `const [fields, setFields] = useState(['name', 'status']);
+const reorderable = useMemo(
   () =>
     createReorderable<string>({
-      onReorder: ({key, to}) => setFields(fields => moveTo(fields, key, to)),
+      onReorder: ({key, to}) =>
+        setFields(fields => {
+          const next = fields.filter(field => field !== key);
+          next.splice(to, 0, key);
+          return next;
+        }),
       // Status keeps its place, but can be removed.
       isReorderable: value => value !== 'status',
     }),
