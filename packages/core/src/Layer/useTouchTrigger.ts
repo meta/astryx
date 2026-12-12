@@ -600,8 +600,8 @@ export function useTouchTriggerInternal(
 
   // Whether the trigger's focus comes from a finger. A finger's arrival
   // decides alone while it lasts, because the modality store can miss the
-  // press of a tap that mounts the trigger. Otherwise the trigger's own finger
-  // decides, until a navigation key.
+  // press of a tap that mounts the trigger. Otherwise the trigger's own last
+  // pointer decides. A navigation key ends that until the next pointer press.
   const isTouchInteraction = useCallback(
     () =>
       isFingerArrivalRef.current ||
