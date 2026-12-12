@@ -144,7 +144,7 @@ describe('visual, accessibility and RTL owners', () => {
             : `#!/bin/sh\nprintf '%s' '${config}'\n`,
           {mode: 0o755},
         );
-        return spawnSync('bash', ['-e', '-c', undecided.run], {
+        const result = spawnSync('bash', ['-e', '-c', undecided.run], {
           env: {
             PATH: `${bin}:${process.env.PATH}`,
             GH_TOKEN: 't',
@@ -153,14 +153,41 @@ describe('visual, accessibility and RTL owners', () => {
             VISUAL_JOB: 'cancelled',
           },
           encoding: 'utf8',
-        }).status;
+        });
+        return {status: result.status, stdout: result.stdout};
       } finally {
         fs.rmSync(dir, {recursive: true, force: true});
       }
     };
-    expect(runUndecided('{"prBlocksOwnChanges": true}')).toBe(1);
-    expect(runUndecided('{"prBlocksOwnChanges": false}')).toBe(0);
-    expect(runUndecided(null)).toBe(0);
+    expect(runUndecided('{"prBlocksOwnChanges": true}').status).toBe(1);
+    const off = runUndecided('{"prBlocksOwnChanges": false}');
+    expect(off.status).toBe(0);
+    expect(off.stdout).toContain('blocking is off, so this reports only');
+    // An unreadable switch (a failed download, or anything but one JSON object) is a
+    // main-side read: it reports only, warns, and never says "blocking is off".
+    for (const [config, tool] of [
+      [null, 'curl failed'],
+      ['{"prBlocksOwnChanges": tru', 'parse failed'],
+      // Two documents, or one value that is not an object: blocking.mjs reads
+      // these as unreadable too.
+      ['{"prBlocksOwnChanges": true}{"x": 1}', 'parse failed'],
+      ['[]', 'parse failed'],
+      // JSON.parse refuses what a looser reader would take: NaN, a leading
+      // zero, a byte-order mark.
+      ['{"prBlocksOwnChanges": NaN}', 'parse failed'],
+      ['{"prBlocksOwnChanges": true, "n": 01}', 'parse failed'],
+      ['\ufeff{"prBlocksOwnChanges": true}', 'parse failed'],
+    ]) {
+      const unreadable = runUndecided(config);
+      expect(unreadable.status, tool).toBe(0);
+      expect(unreadable.stdout, tool).toContain(
+        `::warning title=Visual blocking state unreadable::Blocking state unreadable (${tool}`,
+      );
+      expect(unreadable.stdout, tool).toContain(
+        `blocking state unreadable (${tool}), so this run reports only`,
+      );
+      expect(unreadable.stdout, tool).not.toContain('blocking is off');
+    }
     // The decide step runs on every pull request and reads an incomplete
     // scope or capture as the pull request's own incomplete run.
     expect(blocking.if).toBe(
