@@ -25,6 +25,7 @@ const selectedRow = {
   // Icons that paint in currentColor follow the row's text.
   color: 'var(--color-text-primary)',
   '--color-icon-primary': selectedRowPrimary,
+  '--color-text-secondary': selectedRowSecondary,
   '--color-icon-secondary': selectedRowSecondary,
 };
 
@@ -309,21 +310,9 @@ export const neutralTheme = defineTheme({
     tokenizer: inputEdge,
     'power-search-sheet-field': inputEdge,
     'input-group-text': inputEdge,
-    item: {
-      selected: {
-        ...selectedRow,
-        '--color-text-secondary': selectedRowSecondary,
-      },
-    },
-    'tree-list-item': {
-      selected: {
-        ...selectedRow,
-        '--color-text-secondary': selectedRowSecondary,
-      },
-    },
-    'command-palette-item': {
-      selected: selectedRow,
-    },
+    item: {selected: selectedRow},
+    'tree-list-item': {selected: selectedRow},
+    'command-palette-item': {selected: selectedRow},
     // A dropzone's hint sits on the same fill while a file is dragged over.
     // That state has no target, so the dropzone takes the lift at rest too.
     'file-input': {

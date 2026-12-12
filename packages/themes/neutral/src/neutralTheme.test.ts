@@ -107,17 +107,12 @@ describe('neutral input and selection colors', () => {
       '--color-text-primary': primary,
       color: 'var(--color-text-primary)',
       '--color-icon-primary': primary,
+      '--color-text-secondary': secondary,
       '--color-icon-secondary': secondary,
     };
-    for (const target of ['item', 'tree-list-item']) {
-      expect(neutralTheme.components?.[target]?.selected).toEqual({
-        ...row,
-        '--color-text-secondary': secondary,
-      });
+    for (const target of ['item', 'tree-list-item', 'command-palette-item']) {
+      expect(neutralTheme.components?.[target]?.selected).toEqual(row);
     }
-    expect(neutralTheme.components?.['command-palette-item']?.selected).toEqual(
-      row,
-    );
     const [fillLight, fillDark] = ['#848484', '#777777'];
     for (const [text, fillColor] of [
       ['#000000', fillLight],
@@ -522,7 +517,7 @@ describe('neutral selected fill', () => {
 
   // A selected row has its own fill, and also shows the hover overlay over it
   // (`--color-overlay-hover`: black at 0x0D in light, white at 0x0D in dark).
-  it.each(['item', 'tree-list-item'] as const)(
+  it.each(['item', 'tree-list-item', 'command-palette-item'] as const)(
     '%s selected text reads at 4.5:1 on its fill and on the hovered fill',
     target => {
       const selected = neutralTheme.components?.[target]?.selected;
