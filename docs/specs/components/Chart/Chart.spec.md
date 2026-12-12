@@ -21,6 +21,7 @@ modules:
     module:Chart/referenceLine,
     module:Chart/trendLine,
     module:Chart/utilityMarks,
+    module:Chart/xPlacement,
   ]
 families: []
 design_specs: []
