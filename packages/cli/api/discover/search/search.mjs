@@ -379,8 +379,13 @@ export async function search(packages, query, opts) {
     };
   }
 
-  // Fuzzy fallback over installed components.
-  const fuzzyMatches = installedComponents
+  // Fuzzy fallback over installed components. Honor the same type and only
+  // filters as rankItems(), because these entries are all installed components.
+  const fuzzyCandidates =
+    (type == null || type === 'component') && only !== 'available'
+      ? installedComponents
+      : [];
+  const fuzzyMatches = fuzzyCandidates
     .map(entry => ({
       ...entry,
       distance: levenshteinDistance(lower, entry.name.toLowerCase()),

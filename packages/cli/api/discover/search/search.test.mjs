@@ -114,6 +114,62 @@ describe('discover.search leaf', () => {
     });
   });
 
+  it('omits fuzzy suggestions when type excludes components', async () => {
+    let err;
+    try {
+      await search(packages, 'Alfa', {type: 'theme'});
+    } catch (e) {
+      err = e;
+    }
+    expect(err).toBeInstanceOf(AstryxError);
+    expect(err.code).toBe('ERR_NOT_FOUND');
+    expect(err.message).toBe('"Alfa" not found in any package');
+    expect(err.suggestions).toBeUndefined();
+  });
+
+  it('omits fuzzy suggestions when only is available', async () => {
+    let err;
+    try {
+      await search(packages, 'Alfa', {only: 'available'});
+    } catch (e) {
+      err = e;
+    }
+    expect(err).toBeInstanceOf(AstryxError);
+    expect(err.code).toBe('ERR_NOT_FOUND');
+    expect(err.message).toBe('"Alfa" not found in any package');
+    expect(err.suggestions).toBeUndefined();
+  });
+
+  it('keeps fuzzy suggestions for type component and only installed', async () => {
+    let byType;
+    try {
+      await search(packages, 'Alfa', {type: 'component'});
+    } catch (e) {
+      byType = e;
+    }
+    expect(byType).toBeInstanceOf(AstryxError);
+    expect(byType.code).toBe('ERR_NOT_FOUND');
+    expect(byType.message).toBe('"Alfa" not found');
+    expect(byType.suggestions?.[0]).toEqual({
+      name: '@acme/widgets/Alpha',
+      reason: 'similar name',
+    });
+
+    let byOnly;
+    try {
+      await search(packages, 'Alfa', {only: 'installed'});
+    } catch (e) {
+      byOnly = e;
+    }
+    expect(byOnly).toBeInstanceOf(AstryxError);
+    expect(byOnly.code).toBe('ERR_NOT_FOUND');
+    expect(byOnly.message).toBe('"Alfa" not found');
+    expect(byOnly.suggestions?.[0]).toEqual({
+      name: '@acme/widgets/Alpha',
+      reason: 'similar name',
+    });
+  });
+
   it('throws ERR_NOT_FOUND without suggestions for a far miss', async () => {
     let err;
     try {
