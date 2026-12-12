@@ -6,14 +6,15 @@
  * @file tableModePlugin.tsx
  * @input A doc table's headers and the mode columns tableModes.ts found.
  * @output A Table plugin: the mode columns get a fixed width and the other
- *   columns share the rest. On a phone each mode column has a short header,
+ *   columns share the rest; a fixed-width column among them, such as Name,
+ *   grows from its width. On a phone each mode column has a short header,
  *   while assistive technology still reads the full one.
  * @position TableBlock.tsx adds it to a table that has mode columns.
  */
 
 import * as stylex from '@stylexjs/stylex';
 import {Text} from '@astryxdesign/core/Text';
-import {pixel, type TablePlugin} from '@astryxdesign/core/Table';
+import {pixel, proportional, type TablePlugin} from '@astryxdesign/core/Table';
 import {
   ModeHeader,
   PHONE_HEADERS,
@@ -77,7 +78,12 @@ export function tableModePlugin(
       columns.map(column => {
         const mode = modeOf(column.key);
         if (mode == null) {
-          return column;
+          return column.width?.type === 'pixel'
+            ? {
+                ...column,
+                width: proportional(1, {minWidth: column.width.value}),
+              }
+            : column;
         }
         return {
           ...column,

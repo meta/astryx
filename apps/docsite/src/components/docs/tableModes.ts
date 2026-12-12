@@ -43,7 +43,8 @@ function drawnModes(text: string): string[] {
  * light tags only and exactly one holds dark tags only. A cell with no tag,
  * such as `Matches series` or `—`, does not stop its column. A mode column
  * whose header draws a swatch tag stops the pair: a phone hides the full
- * header, and the tag's value with it.
+ * header, and the tag's value with it. A table of only the two mode columns
+ * has no other column to take the room, so it keeps its columns.
  */
 export function findTableModes(
   headers: readonly string[],
@@ -55,7 +56,7 @@ export function findTableModes(
   });
   const light = columnMode.flatMap((mode, i) => (mode === 'light' ? [i] : []));
   const dark = columnMode.flatMap((mode, i) => (mode === 'dark' ? [i] : []));
-  if (light.length !== 1 || dark.length !== 1) {
+  if (light.length !== 1 || dark.length !== 1 || headers.length < 3) {
     return null;
   }
   if (
