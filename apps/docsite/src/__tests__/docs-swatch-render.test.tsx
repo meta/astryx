@@ -67,6 +67,29 @@ function guidance(items: {guidance: boolean; description: string}[]) {
   return renderToStaticMarkup(<BestPracticesBlock items={items} swatches />);
 }
 
+/** The backdrop and color scheme of each drawn tag's swatch frame. */
+function drawnBackdrops(html: string): string[] {
+  return [
+    ...html.matchAll(
+      /<span[^>]*aria-hidden="true"[^>]*style="([^"]*)"[^>]*>|<span[^>]*style="([^"]*)"[^>]*aria-hidden="true"[^>]*>/g,
+    ),
+  ].map(match => {
+    const style = match[1] ?? match[2] ?? '';
+    const backdrop = /background-color:\s*([^;]+)/.exec(style)?.[1] ?? '';
+    const scheme = /color-scheme:\s*([^;]+)/.exec(style)?.[1] ?? '';
+    return `${scheme} ${backdrop.trim()}`;
+  });
+}
+
+describe("a tag's swatch backdrop", () => {
+  it("is the color token tables' backdrop for the tag's mode", () => {
+    const html = renderToStaticMarkup(
+      <>{renderInlineMarkdown(`${LIGHT} and ${DARK}`)}</>,
+    );
+    expect(drawnBackdrops(html)).toEqual(['light #FFFFFF', 'dark #1C1C1E']);
+  });
+});
+
 describe('a link label', () => {
   it('draws each swatch tag inside the link', () => {
     const html = renderToStaticMarkup(

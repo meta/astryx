@@ -21,8 +21,11 @@ import {
   swatchTexts,
 } from '../../../packages/cli/foundation/doc-compiler/swatch.mjs';
 
-/** The colors every swatch is drawn on and outlined with, in its mode. */
-const FRAME_TOKENS = ['--color-background-body', '--color-border-gray'];
+/**
+ * The color every swatch is outlined with, in its mode. The backdrop is the
+ * color token tables' own (ColorSwatch.tsx), not a theme token.
+ */
+const FRAME_TOKENS = ['--color-border-gray'];
 
 /**
  * Each text on a page that a swatch tag can sit in, with the page and the
@@ -54,7 +57,7 @@ export function swatchProblemsInPages(pages) {
 
 /**
  * The source of swatchColors.ts: the light and dark value of each token a
- * page's tag names, and of the tokens every swatch is framed with. A mode in
+ * page's tag names, and of the token every swatch is outlined with. A mode in
  * which a token does not resolve is null; a tag in that mode fails the build.
  * @param {{topic: string, sections?: any[]}[]} pages
  * @returns {string}
