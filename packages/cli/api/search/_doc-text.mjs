@@ -7,7 +7,10 @@
  */
 
 import {unlinkText} from '../../foundation/doc-compiler/links.mjs';
-import {renderSwatches} from '../../foundation/doc-compiler/swatch.mjs';
+import {
+  renderSwatches,
+  unescapeSwatches,
+} from '../../foundation/doc-compiler/swatch.mjs';
 
 /**
  * The words one section says: its prose, headings, and list items.
@@ -71,7 +74,8 @@ export function codeTerms(part) {
   /** @param {unknown} text */
   const scan = text => {
     for (const m of String(text ?? '').matchAll(/`([^`\s]{2,40})`/g)) {
-      terms.add(m[1]);
+      // A code span shows an escaped swatch tag with one `@` fewer.
+      terms.add(unescapeSwatches(m[1]));
     }
   };
   for (const block of part?.content || []) {

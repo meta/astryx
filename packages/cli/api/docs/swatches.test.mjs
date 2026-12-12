@@ -16,6 +16,7 @@ import * as path from 'node:path';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 import {docs} from './docs.mjs';
 import {search} from '../search/search.mjs';
+import {codeTerms} from '../search/_doc-text.mjs';
 import {runCli} from '../../test-utils/run-cli.mjs';
 import {REPO_ROOT} from '../../test-utils/repo-root.mjs';
 import {findDocCommands} from '../../foundation/discovery/runner-commands.mjs';
@@ -641,6 +642,18 @@ describe('a section summary', () => {
     },
     SLOW,
   );
+});
+
+describe('a search keyword from a code span', () => {
+  it('shows an escaped tag with one @ fewer, as the code span does', () => {
+    expect(
+      codeTerms({
+        content: [
+          {type: 'prose', text: 'Write `{@@swatch}` and `{@@@swatch}`.'},
+        ],
+      }),
+    ).toEqual(['{@swatch}', '{@@swatch}']);
+  });
 });
 
 describe('a typed doc', () => {
