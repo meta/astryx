@@ -33,21 +33,24 @@ affects_consumer_docs: [docsite]
 
 A person reading a component page on the Docsite sees each example and
 showcase working. Each preview renders inside a frame: the example card's
-preview box, or the showcase stage at the top of the page. A frame lays a
-preview out at the preview's own content size and centers it. A preview that
-takes all of its width from its container, such as a chart that fills the
-width it is given, has no content width of its own. A frame that sizes it to
-its content gives it no width, and the preview renders blank.
+preview box, or the showcase stage at the top of the page. A preview's
+unrecovered layout is the layout its frame gives it with no recovery. The
+example card, and the showcase stage at the small-viewport layout, size a
+preview to its content there. In the wide stage, for example, the Chart
+showcase's percentage width resolves against the stage, so it takes the
+stage's width. A preview that takes all of its width from its container, such
+as a chart that fills the width it is given, has no content width of its own.
+A frame that sizes it to its content gives it no width, and the preview
+renders blank.
 
 This spec owns one rule for those frames: zero-size recovery. When the
 current preview collapses to zero inline size in a frame that has room, the
-frame offers the preview that room. Every other preview keeps the size and
-position it has at its content size.
+frame offers the preview that room. Every other preview keeps its
+unrecovered layout.
 
-The rule is a display-only presentation choice of the Docsite
-(`spec:AST-033` FR2). It is a separate record because `spec:AST-033` owns
-Docsite interaction and product-data rules and `spec:AST-028` owns template
-fixtures and preview fallbacks; neither decides how a frame sizes a preview.
+This is a separate record because `spec:AST-033` owns Docsite interaction
+and product-data rules and `spec:AST-028` owns template fixtures and preview
+fallbacks; neither decides how a frame sizes a preview.
 
 ## Non-goals
 
@@ -62,6 +65,8 @@ fixtures and preview fallbacks; neither decides how a frame sizes a preview.
 - Preview height, the frame's minimum height, the showcase stage's gutters and
   aspect ratio, and how a frame centers and scrolls a preview that is not
   recovered.
+- The structure of a frame's elements. This spec prescribes none, and a frame
+  keeps its wrappers for the previews it does not recover.
 - An authoring field. `TemplateDoc` and component docs gain no field, and the
   generated example and showcase registries carry no sizing fact.
 - Equivalent internal implementations remain valid when they satisfy this
@@ -74,7 +79,7 @@ fixtures and preview fallbacks; neither decides how a frame sizes a preview.
   - the preview is the frame's current, loaded preview, not its loading or
     error placeholder;
   - the frame is rendered with an inline size greater than zero;
-  - laid out at its content size, the preview has zero inline size and a block
+  - in its unrecovered layout, the preview has zero inline size and a block
     size greater than zero.
 
   An observation made while the preview is loading, has failed, or while the
@@ -101,14 +106,13 @@ fixtures and preview fallbacks; neither decides how a frame sizes a preview.
   mounted.** A recovered preview stays recovered while the same preview stays
   mounted in the same frame, including across viewport resizes, theme or color
   scheme changes, and media loads. Replacing the preview, remounting the frame,
-  or a change between the stage's wide and small-viewport layouts starts from
-  the content size again, and FR1 applies anew. An observation of a preview
+  or a change between the stage's wide and small-viewport layouts starts again
+  from the unrecovered layout, and FR1 applies anew. An observation of a preview
   that is no longer current changes nothing (`spec:AST-033` FR10–FR12).
 
-- **FR4 — Other previews keep their content size.** A preview that is not
-  recovered keeps the size and position it has at its content size: the frame
-  centers a preview that fits, and keeps the leading edge of a wider one in
-  view, where the frame scrolls to show the rest.
+- **FR4 — Other previews keep their unrecovered layout.** A preview that is
+  not recovered keeps the size and position its frame gives it. This spec does
+  not change how the frame centers or scrolls it.
 
 FR1 gap: an example card, and the showcase stage at the small-viewport layout,
 lay a collapsed preview out at zero inline size, so the Chart example and the
@@ -118,18 +122,14 @@ Chart showcase render blank there.
 
 - Supported feature floor: the browsers the Docsite supports.
 - Unsupported behavior: when a frame cannot read a preview's layout, it keeps
-  the preview at its content size (FR4).
+  the preview's unrecovered layout (FR4).
 - Browser evidence: a production Docsite build in a real browser, at a wide
   and a small-viewport width. Layout cannot be observed in jsdom.
 
 ## Current-state impact
 
 - Docsite component pages: a collapsed example or showcase renders at the
-  frame's available width. In a census of every example and showcase frame at
-  a wide and a small-viewport width, the collapsed previews were the Chart
-  page's "Chart - Trend Comparison" example, the Chart showcase on the Chart
-  and ChartBar pages, and the Lab Comments showcase. The census found them; it
-  does not limit the rule to them.
+  frame's available width.
 - Every other example and showcase keeps its current layout (FR4).
 - No architecture, family, contributing or consumer-doc record changes.
 
@@ -140,7 +140,7 @@ Chart showcase render blank there.
 | FR1, FR2 | Docsite browser spec on a production build                                           | The Chart example card and the Chart and Comments showcases, at a wide and a small-viewport width; a preview whose content arrives after it loads; a preview that starts as a placeholder; a frame that starts hidden and becomes visible; right-to-left | A collapsed preview stays at zero width, the chart draws no `svg` or one of zero width, or a placeholder, error or hidden frame triggers recovery |
 | FR2      | The same spec                                                                        | A recovered preview with a child wider than the frame; a preview that fixes its own width at zero                                                                                                                                                        | The frame stops scrolling inline for the wide child, or forces a width or height on the preview                                                   |
 | FR3      | The same spec                                                                        | A recovered preview across a resize between two widths of one layout; a change between the wide and small-viewport layouts; a replaced preview; a remount                                                                                                | Recovery is lost while the preview stays mounted, or carries over to a replaced preview or a new layout                                           |
-| FR4      | The same spec                                                                        | An example narrower than its card; an example wider than its card                                                                                                                                                                                        | The preview takes the frame's width, moves off center, or loses its leading edge                                                                  |
+| FR4      | The same spec                                                                        | An example narrower than its card; an example wider than its card                                                                                                                                                                                        | The preview's size or position changes                                                                                                            |
 | FR4      | A layout census of every example and showcase frame, before and after a frame change | Every frame on the component pages, at a wide and a small-viewport width                                                                                                                                                                                 | A preview that is not recovered changes the position or size of its content, its frame's height, or whether its frame scrolls                     |
 
 ## Decision log
@@ -171,7 +171,7 @@ recovered preview keeps the offered width while it stays mounted, because a
 preview that fills its frame can no longer show whether it would collapse
 without that width.
 
-Rejected: re-testing at content size after each change — it blanks on resize.
+Rejected: re-testing in the unrecovered layout — a collapsed preview loses its offered width during each re-test.
 
 ## Open questions
 
