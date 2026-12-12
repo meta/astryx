@@ -156,7 +156,7 @@ async function templateRead(name, options = {}) {
       name ? '<name>' : null,
       list ? '--list' : null,
       skeleton ? '--skeleton' : null,
-      type ? '--type' : null,
+      type != null ? '--type' : null,
       packageFilter ? '--package' : null,
     ].filter(Boolean);
     if (ignored.length > 0) {
@@ -206,7 +206,7 @@ async function templateRead(name, options = {}) {
     });
   }
 
-  if (type) assertTemplateType(type);
+  if (type != null) assertTemplateType(type);
 
   const templates =
     packageFilter === '@astryxdesign/core'

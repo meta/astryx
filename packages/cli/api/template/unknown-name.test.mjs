@@ -149,17 +149,25 @@ describe('a template left out by --type or --package', () => {
         {name: 'page', reason: 'valid type'},
         {name: 'block', reason: 'valid type'},
       ];
-      for (const options of [
-        {cwd, type: /** @type {any} */ ('pages')},
-        {cwd, skeleton: true, type: /** @type {any} */ ('pages')},
-      ]) {
-        const error = await template('dashboard', options).catch(e => e);
-        expect(error.code).toBe('ERR_INVALID_ARGUMENT');
-        expect(error.message).toBe(
-          'Unknown template type "pages". Valid types: page, block.',
-        );
-        expect(error.suggestions).toEqual(expectedSuggestions);
+      for (const type of ['pages', '']) {
+        for (const options of [
+          {cwd, type: /** @type {any} */ (type)},
+          {cwd, skeleton: true, type: /** @type {any} */ (type)},
+        ]) {
+          const error = await template('dashboard', options).catch(e => e);
+          expect(error.code).toBe('ERR_INVALID_ARGUMENT');
+          expect(error.message).toBe(
+            `Unknown template type "${type}". Valid types: page, block.`,
+          );
+          expect(error.suggestions).toEqual(expectedSuggestions);
+        }
       }
+      const listError = await template(undefined, {
+        cwd,
+        list: true,
+        type: /** @type {any} */ (''),
+      }).catch(e => e);
+      expect(listError.code).toBe('ERR_INVALID_ARGUMENT');
     },
     SLOW,
   );

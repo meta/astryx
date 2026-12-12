@@ -38,7 +38,7 @@ export function assertTemplateType(type) {
 export function templateList(templates, options = {}) {
   const {type, package: packageFilter} = options;
   let filtered = templates;
-  if (type) {
+  if (type != null) {
     assertTemplateType(type);
     filtered = filtered.filter(t => t.type === type);
   }
