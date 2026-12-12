@@ -77,6 +77,9 @@ const skeletonFade = stylex.keyframes({
 
 const styles = stylex.create({
   root: {
+    // A span lays out as a block, so Skeleton is valid inside a line of text
+    // and keeps the size and line breaks of a block everywhere else.
+    display: 'block',
     backgroundColor: {
       default: colorVars['--color-skeleton'],
       '@media (prefers-contrast: more)': `color-mix(in srgb, ${colorVars['--color-skeleton']}, ${colorVars['--color-text-primary']} 30%)`,
@@ -156,9 +159,9 @@ export type SkeletonRadius = keyof typeof radiusStyles;
 // Component
 // =============================================================================
 
-export interface SkeletonProps extends BaseProps<HTMLDivElement> {
+export interface SkeletonProps extends BaseProps<HTMLSpanElement> {
   /** Ref forwarded to the root element */
-  ref?: React.Ref<HTMLDivElement>;
+  ref?: React.Ref<HTMLSpanElement>;
   /**
    * Width of the skeleton.
    * Accepts a number (pixels) or string (any CSS value).
@@ -222,7 +225,7 @@ export function Skeleton({
   ...props
 }: SkeletonProps) {
   return (
-    <div
+    <span
       ref={ref}
       // The placeholder is decorative, so assistive technology does not
       // announce it as empty content. The surrounding region shows the busy
