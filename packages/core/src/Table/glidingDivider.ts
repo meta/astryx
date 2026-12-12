@@ -9,13 +9,13 @@
  *   carries each row's own border onto the stand-in), `rowEdge`,
  *   `dividerOffset`, and the row and pinned-cell attribute names
  *   plugins/stickyColumns reads
- * @position Table internals. With collapsed borders the table paints every
- *   border at its cell's static place, so a row that moves leaves its divider
- *   behind. For the glide only, the moving row's cells are marked: their
- *   borders go transparent (their width stays, so nothing reflows) and each
- *   cell that scrolls draws its part of the same divider in its ::after,
- *   which moves with the row (a panel playing in draws one line for its
- *   row). A pinned cell draws its own (plugins/stickyColumns).
+ * @position Table internals. With collapsed borders, the table paints each
+ *   border at its cell's static place. So a moving row leaves its divider
+ *   behind. For the glide only, the moving row's cells are marked. Their
+ *   borders go transparent, and their width stays, so nothing reflows. Each
+ *   scrolling cell draws its part of the divider in its ::after, which moves
+ *   with the row. A panel playing in draws one line for its row. A pinned
+ *   cell draws its own (plugins/stickyColumns).
  *
  * SYNC: When modified, update TableCell.tsx, plugins/rowExpansion and
  *   plugins/stickyColumns.
@@ -56,11 +56,10 @@ export const GLIDE_DIVIDER_COLOR = '--_table-row-glide-color';
 
 export const glidingDividerStyles = stylex.create({
   /**
-   * On every cell with a row divider: it goes transparent while the row
-   * moves, and its line cells draw the divider at the row's bottom edge,
-   * where the collapsed border sits (`markGlidingRows`). The line is a box
-   * inside a cell, not a box in the row, so the table's column widths do not
-   * change.
+   * On every cell with a row divider. Its border goes transparent while the
+   * row moves. The line cells draw the divider where the collapsed border
+   * sits (`markGlidingRows`). The line is a box inside a cell, so column
+   * widths stay.
    */
   cell: {
     borderBottomColor: {
@@ -106,10 +105,10 @@ export const glidingDividerStyles = stylex.create({
     },
   },
   /**
-   * On every row: while it moves, its stacking order (`markGlidingRows`)
-   * needs it positioned. Its motion (a `translate`) does that;
-   * `position: relative` does it for a panel playing in, which does not move
-   * and is the containing block of its line.
+   * On every row. While it moves, its stacking order (`markGlidingRows`)
+   * needs it positioned. Its motion (a `translate`) does that. A panel
+   * playing in does not move, so `position: relative` does it there. That
+   * also makes the panel's row the containing block of its line.
    */
   row: {
     position: {
