@@ -518,6 +518,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     answerTap,
     handleMouseArrival,
     handleMouseDeparture,
+    takeAbsorbedEntry,
     syncPointerStream,
   } = useTouchTriggerInternal(
     {
@@ -658,6 +659,18 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
   const handleMouseEnter = useCallback(() => {
     isArrivalUnmovedRef.current = !isTouchPointerRef.current;
   }, [isTouchPointerRef]);
+  // A mouse that rests on the trigger after a tap the gate absorbed gets no
+  // new mouseenter, and the tap's own move used up the first-move open. Its
+  // pointerenter arms that open again.
+  const handleTriggerPointerEnter = useCallback(
+    (event: PointerEvent) => {
+      handlePointerEnter(event);
+      if (takeAbsorbedEntry(event)) {
+        isArrivalUnmovedRef.current = true;
+      }
+    },
+    [handlePointerEnter, takeAbsorbedEntry],
+  );
   const handlePointerMove = useCallback(
     (event: MouseEvent) => {
       if (
@@ -852,7 +865,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     handleFocusIn,
     handleFocusOut,
     handleHeldFocusOut,
-    handlePointerEnter,
+    handlePointerEnter: handleTriggerPointerEnter,
     handlePointerDown,
     focusTrigger,
     isEnabled,

@@ -1726,6 +1726,41 @@ describe('HoverCard', () => {
       });
     });
 
+    it('opens for a mouse that already rests on the trigger after a tap left it under the finger', async () => {
+      const onOpenChange = vi.fn();
+      render(
+        <>
+          <HoverCard
+            content={<span>Card content</span>}
+            onOpenChange={onOpenChange}
+            touchTrigger="none"
+            delay={0}>
+            Ruby Cheung
+          </HoverCard>
+          <button type="button">Composer pill</button>
+        </>,
+      );
+      const pill = screen.getByRole('button', {name: 'Composer pill'});
+      fireEvent.pointerOver(pill, {pointerType: 'touch'});
+      fireEvent.pointerDown(pill, {pointerType: 'touch'});
+      fireEvent.pointerUp(pill, {pointerType: 'touch'});
+      const trigger = screen.getByText('Ruby Cheung');
+      fireEvent.mouseOver(trigger);
+      fireEvent.mouseEnter(trigger);
+      fireEvent.mouseMove(trigger);
+      await new Promise(resolve => setTimeout(resolve, 50));
+      expect(onOpenChange).not.toHaveBeenCalled();
+
+      // The browser counts the mouse inside the trigger already: a mouse that
+      // moves there sends pointer events but no new mouseenter.
+      fireEvent.pointerOver(trigger, {pointerType: 'mouse'});
+      fireEvent.pointerEnter(trigger, {pointerType: 'mouse'});
+      fireEvent.pointerMove(trigger, {pointerType: 'mouse'});
+      await waitFor(() => {
+        expect(onOpenChange).toHaveBeenCalledWith(true);
+      });
+    });
+
     it('opens on focus that script moves after a tap elsewhere', async () => {
       const onOpenChange = vi.fn();
       render(

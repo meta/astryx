@@ -326,6 +326,13 @@ export interface UseTouchTriggerInternalReturn extends UseTouchTriggerReturn {
   /** Call on the trigger's mouse departure: the tap that arrived has ended. */
   handleMouseDeparture: () => void;
   /**
+   * Call on the trigger's `pointerenter`, after `handlePointerEnter`. Returns
+   * true for a mouse or pen whose entry the gate took as a finger's: the
+   * browser counts that pointer inside the trigger already, so no new
+   * `mouseenter` comes, and the caller starts its hover path here.
+   */
+  takeAbsorbedEntry: (event: PointerEvent) => boolean;
+  /**
    * Call from the trigger's ref callback each time it sets or clears the
    * trigger. It holds the input stream's pointer events for
    * `isTouchHover()` while a trigger is attached, and releases them when
@@ -607,8 +614,14 @@ export function useTouchTriggerInternal(
     );
   }, [triggerRef]);
 
+  // Whether the gate took the trigger's mouse entry as a finger's, until its
+  // mouse departure. A mouse that rests on the trigger after the tap sends no
+  // new `mouseenter`.
+  const isEntryAbsorbedRef = useRef(false);
+
   const handleMouseArrival = useCallback(() => {
     const isFinger = isTouchHover();
+    isEntryAbsorbedRef.current = isFinger;
     const view = windowOf(triggerRef.current);
     endFingerArrival();
     if (isFinger && !isTouchPointerRef.current && view != null) {
@@ -624,7 +637,18 @@ export function useTouchTriggerInternal(
     return isFinger;
   }, [isTouchHover, triggerRef, endFingerArrival]);
 
-  const handleMouseDeparture = endFingerArrival;
+  const handleMouseDeparture = useCallback(() => {
+    isEntryAbsorbedRef.current = false;
+    endFingerArrival();
+  }, [endFingerArrival]);
+
+  const takeAbsorbedEntry = useCallback((event: PointerEvent) => {
+    if (!isEntryAbsorbedRef.current || event.pointerType === 'touch') {
+      return false;
+    }
+    isEntryAbsorbedRef.current = false;
+    return true;
+  }, []);
 
   const handlePointerEnter = useCallback(
     (event: PointerEvent) => {
@@ -736,6 +760,7 @@ export function useTouchTriggerInternal(
     isTouchHover,
     handleMouseArrival,
     handleMouseDeparture,
+    takeAbsorbedEntry,
     syncPointerStream,
   };
 }

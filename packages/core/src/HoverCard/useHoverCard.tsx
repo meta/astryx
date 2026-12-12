@@ -365,6 +365,7 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
     isTouchHover,
     handleMouseArrival,
     handleMouseDeparture,
+    takeAbsorbedEntry,
     syncPointerStream,
   } = useTouchTriggerInternal({
     touchTrigger,
@@ -412,6 +413,18 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
     }
     scheduleShow();
   }, [handleMouseArrival, scheduleShow]);
+
+  // A mouse that rests on the trigger after a tap the gate absorbed gets no
+  // new mouseenter, so its pointerenter starts the hover.
+  const handleTriggerPointerEnter = useCallback(
+    (event: PointerEvent) => {
+      handlePointerEnter(event);
+      if (takeAbsorbedEntry(event)) {
+        scheduleShow();
+      }
+    },
+    [handlePointerEnter, takeAbsorbedEntry, scheduleShow],
+  );
 
   const handleMouseLeave = useCallback(() => {
     // On touch the synthesized mouseleave arrives with the next tap elsewhere,
@@ -577,7 +590,7 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
         );
         triggerRef.current.removeEventListener(
           'pointerenter',
-          handlePointerEnter,
+          handleTriggerPointerEnter,
         );
         triggerRef.current.removeEventListener(
           'pointerdown',
@@ -589,7 +602,7 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
         // Attach hover listeners. `pointerenter` runs before the synthesized
         // `mouseenter` a tap produces, which is what lets the hover path know
         // it is looking at a finger.
-        el.addEventListener('pointerenter', handlePointerEnter);
+        el.addEventListener('pointerenter', handleTriggerPointerEnter);
         el.addEventListener('mouseenter', handleMouseEnter);
         el.addEventListener('mouseleave', handleMouseLeave);
         el.addEventListener('pointerdown', handlePointerDown);
@@ -615,7 +628,7 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
       handleMouseLeave,
       handleFocusIn,
       handleFocusOut,
-      handlePointerEnter,
+      handleTriggerPointerEnter,
       handlePointerDown,
       syncPointerStream,
     ],
