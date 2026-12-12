@@ -12,7 +12,12 @@
 
 import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
+import {parse as parseYaml} from 'yaml';
 import {
+  apiDeltaInput,
+  shipsToStablePackage,
+  unavailableMessage,
+  checkApiDelta,
   classifyPath,
   cliJsonIds,
   consumerManifestDelta,
@@ -26,6 +31,8 @@ import {
   memoryTree,
   typedefFields,
 } from './changeset-coverage.mjs';
+import {validateChangeset} from '../check-changesets.mjs';
+import {computeChanges} from '../api-report/changes.mjs';
 
 const WORKSPACE = `packages:
   - 'apps/*'
@@ -1092,5 +1099,845 @@ describe('lint workflow', () => {
     expect(workflow).toContain(
       'node packages/cli/scripts/generate-cli-readme.mjs --check',
     );
+  });
+});
+
+describe('rule 4 — removed or newly required released API needs [breaking]', () => {
+  const changeset = (category, pkg = '@astryxdesign/core', bump = 'patch') => ({
+    file: '.changeset/change.md',
+    text: `---\n'${pkg}': ${bump}\n---\n\n[${category}] Change the API\n@person\n`,
+  });
+  const apiChanges = rows => ({
+    version: 2,
+    baseRecord: 'main',
+    packages: [
+      {
+        pkg: '@astryxdesign/core',
+        baseline: false,
+        baseSource: 'build',
+        counts: {},
+        rows,
+      },
+    ],
+  });
+  const row = (change, item, member, line, before) => ({
+    change,
+    entry: '.',
+    section: member ? 'Components' : 'Types',
+    item,
+    member,
+    line,
+    ...(before == null ? {} : {before}),
+  });
+  const removedExport = row(
+    'removed',
+    'component Chip',
+    null,
+    'component Chip',
+  );
+  const removedProp = row(
+    'removed',
+    'component Button',
+    'tone',
+    "prop tone?: 'neutral' | 'accent'",
+  );
+  const narrowedType = row(
+    'changed',
+    'type ChipSize',
+    null,
+    "type ChipSize = 'sm' | 'md'",
+    "type ChipSize = 'sm' | 'md' | 'lg'",
+  );
+  const addedProp = row(
+    'added',
+    'component Button',
+    'loading',
+    'prop loading?: boolean',
+  );
+  const judge = (rows, changesets, changes = [], releasedRows = rows) =>
+    checkApiDelta({
+      apiChanges: apiChanges(rows),
+      releasedChanges: apiChanges(releasedRows),
+      changesets,
+      changes,
+    });
+
+  it('fails a removed export with only a [fix] Changeset, and names the removed item', () => {
+    const result = judge([removedExport], [changeset('fix')]);
+    expect(result.problems).toHaveLength(1);
+    expect(result.problems[0]).toContain(
+      '@astryxdesign/core: this change removes released public API or makes it required',
+    );
+    expect(result.problems[0]).toContain('. · Types · component Chip: removed');
+  });
+
+  it('fails a removed prop with only a [feat] Changeset', () => {
+    const result = judge([removedProp], [changeset('feat')]);
+    expect(result.problems).toHaveLength(1);
+    expect(result.problems[0]).toContain('component Button · tone: removed');
+  });
+
+  it('leaves a narrowed type to review: it is not judged', () => {
+    // A narrowed type or union edit goes to review (spec:AST-017 FR1).
+    expect(judge([narrowedType], [changeset('fix')])).toEqual({
+      incompatible: [],
+      problems: [],
+      notes: [],
+    });
+  });
+  it('passes an additive-only delta with a [feat] Changeset', () => {
+    const widened = row(
+      'changed',
+      'type ChipSize',
+      null,
+      "type ChipSize = 'sm' | 'md' | 'lg'",
+      "type ChipSize = 'sm' | 'md'",
+    );
+    const result = judge([addedProp, widened], [changeset('feat')]);
+    expect(result).toEqual({incompatible: [], problems: [], notes: []});
+  });
+
+  it('changes nothing for a pull request with no API change', () => {
+    expect(judge([], [])).toEqual({incompatible: [], problems: [], notes: []});
+    expect(
+      checkApiDelta({
+        apiChanges: {version: 2, baseRecord: null, packages: []},
+        releasedChanges: {version: 2, baseRecord: null, packages: []},
+        changesets: [],
+        changes: [],
+      }),
+    ).toEqual({
+      incompatible: [],
+      problems: [],
+      notes: [],
+    });
+  });
+
+  it('fails an optional prop that becomes required, and a new required prop', () => {
+    const required = row(
+      'changed',
+      'component Button',
+      'label',
+      'prop label: string',
+      'prop label?: string',
+    );
+    const newRequired = row(
+      'added',
+      'component Button',
+      'onPress',
+      'prop onPress: () => void',
+    );
+    const result = judge([required, newRequired], [changeset('feat')]);
+    expect(result.incompatible.map(r => r.reason)).toEqual([
+      'is now required',
+      'is a new required prop',
+    ]);
+    expect(result.problems).toHaveLength(1);
+  });
+
+  it('wants the [breaking] Changeset to name the package that lost API', () => {
+    const result = judge(
+      [removedExport],
+      [changeset('breaking', '@astryxdesign/cli', 'minor')],
+    );
+    expect(result.problems).toHaveLength(1);
+  });
+
+  it('does not judge experimental rows, wherever the generator writes the tag', () => {
+    const item = row(
+      'removed',
+      'interface ChipExperimentalOptions',
+      null,
+      'interface ChipExperimentalOptions @experimental',
+    );
+    const member = row(
+      'removed',
+      'component Badge',
+      'glow',
+      'prop glow?: boolean @experimental',
+    );
+    const overload = row(
+      'removed',
+      'component Badge',
+      'overload (props: BadgeProps & { experimental: { glow?: boolean } }) => ReactNode',
+      "overload (props: Omit<BadgeProps, 'tone'> & { experimental: { glow?: boolean } }) => ReactNode @experimental",
+    );
+    const removedAlias = row(
+      'removed',
+      'type ChipDensity',
+      null,
+      "type ChipDensity @experimental = 'compact'",
+    );
+    expect(
+      judge([item, member, overload, removedAlias], [changeset('fix')])
+        .incompatible,
+    ).toEqual([]);
+  });
+
+  it('judges a reachable internal member by its own row, not the internal list', () => {
+    const internal = row(
+      'removed',
+      'function resetChips',
+      null,
+      'function resetChips @internal: () => void',
+    );
+    const listed = {
+      ...row(
+        'removed',
+        'internal resetChips',
+        null,
+        'internal resetChips via .',
+      ),
+      entry: 'Reachable members tagged internal',
+    };
+    const result = judge([internal, listed], [changeset('fix')]);
+    expect(result.incompatible.map(r => r.label)).toEqual([
+      '. · Types · function resetChips',
+    ]);
+    expect(result.problems).toHaveLength(1);
+  });
+
+  it('leaves a signature change it cannot classify, and a new default, to review', () => {
+    const signature = row(
+      'changed',
+      'hook useChip',
+      null,
+      'hook useChip: (id: string) => Chip',
+      'hook useChip: (id: number) => Chip',
+    );
+    const fallback = row(
+      'changed',
+      'component Chip',
+      'size',
+      "prop size?: ChipSize = 'sm'",
+      "prop size?: ChipSize = 'md'",
+    );
+    expect(
+      judge([signature, fallback], [changeset('fix')]).incompatible,
+    ).toEqual([]);
+  });
+
+  it('reminds about a codemod for a removal that adds none, without failing', () => {
+    const breaking = [changeset('breaking', '@astryxdesign/core', 'minor')];
+    const without = judge([removedProp], breaking);
+    expect(without.problems).toEqual([]);
+    expect(without.notes).toEqual([expect.stringContaining('adds no codemod')]);
+    const withCodemod = judge([removedProp], breaking, [
+      {
+        status: 'A',
+        filename:
+          'packages/cli/assets/codemods/transforms/v0.8/button-tone.mjs',
+      },
+    ]);
+    expect(withCodemod.notes).toEqual([]);
+  });
+
+  it('does not count a prop main added after the release and then renamed', () => {
+    const renamedFrom = row(
+      'removed',
+      'component Button',
+      'label',
+      'prop label?: string',
+    );
+    const renamedTo = row(
+      'added',
+      'component Button',
+      'text',
+      'prop text?: string',
+    );
+    // The latest release had neither: against it, only the new name is added.
+    const result = judge(
+      [renamedFrom, renamedTo],
+      [changeset('feat')],
+      [],
+      [renamedTo],
+    );
+    expect(result).toEqual({incompatible: [], problems: [], notes: []});
+  });
+
+  it('fails a prop main added after the release once this change makes it required', () => {
+    const sinceBase = row(
+      'changed',
+      'component Button',
+      'size',
+      'prop size: ButtonSize',
+      'prop size?: ButtonSize',
+    );
+    // The latest release had no size prop: against it, the prop is new and required.
+    const sinceRelease = row(
+      'added',
+      'component Button',
+      'size',
+      'prop size: ButtonSize',
+    );
+    const result = judge([sinceBase], [changeset('feat')], [], [sinceRelease]);
+    expect(result.incompatible.map(r => r.reason)).toEqual(['is now required']);
+    expect(result.problems).toHaveLength(1);
+  });
+  it('reads a row as experimental from its released side, so a stable row cannot be demoted out', () => {
+    const demoted = row(
+      'changed',
+      'component Chip',
+      'label',
+      'prop label: string @experimental',
+      'prop label?: string',
+    );
+    expect(
+      judge([demoted], [changeset('fix')]).incompatible.map(r => r.reason),
+    ).toEqual(['is now required']);
+    const wasExperimental = row(
+      'changed',
+      'component Chip',
+      'glow',
+      'prop glow: boolean',
+      'prop glow?: boolean @experimental',
+    );
+    expect(judge([wasExperimental], [changeset('fix')]).incompatible).toEqual(
+      [],
+    );
+  });
+  it('exempts a member of an experimental item as the item is, read from the report itself', () => {
+    // The generator tags IconSetIcon, not its members (packages/cli/authoring/doctypes/icon-set).
+    const report = item =>
+      `## \`./authoring\`\n\n### Types\n\n\`\`\`text\n${item}\n  matches?: IconSetMatch[]\n  name: string\n\`\`\`\n`;
+    const delta = item => ({
+      version: 2,
+      baseRecord: 'main',
+      packages: computeChanges([
+        {
+          pkg: '@astryxdesign/cli',
+          base: report(item),
+          head: report(item).replace('  matches?: IconSetMatch[]\n', ''),
+        },
+      ]),
+    });
+    const judgeCli = item =>
+      checkApiDelta({
+        apiChanges: delta(item),
+        releasedChanges: delta(item),
+        changesets: [changeset('fix', '@astryxdesign/cli')],
+        changes: [],
+      });
+    expect(
+      judgeCli('interface IconSetIcon @experimental').incompatible,
+    ).toEqual([]);
+    expect(judgeCli('interface IconSetIcon').incompatible).toEqual([
+      {
+        pkg: '@astryxdesign/cli',
+        label: './authoring · Types · interface IconSetIcon · matches',
+        reason: 'removed',
+      },
+    ]);
+  });
+
+  it('reads experimental status from the latest release, so main cannot demote a released stable row', () => {
+    // Main tagged Chip.label experimental after the release; this change removes it.
+    const sinceBase = {
+      ...row(
+        'removed',
+        'component Chip',
+        'label',
+        'prop label?: string @experimental',
+      ),
+      itemLine: 'component Chip(props: ChipProps)',
+    };
+    const sinceRelease = {
+      ...row('removed', 'component Chip', 'label', 'prop label?: string'),
+      itemLine: 'component Chip(props: ChipProps)',
+    };
+    const result = judge([sinceBase], [changeset('fix')], [], [sinceRelease]);
+    expect(result.incompatible.map(r => r.label)).toEqual([
+      '. · Components · component Chip · label',
+    ]);
+    // Experimental at the release: exempt, whatever main says.
+    const experimentalAtRelease = {
+      ...sinceRelease,
+      line: 'prop label?: string @experimental',
+    };
+    expect(
+      judge([sinceRelease], [changeset('fix')], [], [experimentalAtRelease])
+        .incompatible,
+    ).toEqual([]);
+  });
+
+  it('reads an added prop item tag from the release, so tagging a released component experimental cannot hide a new required prop', () => {
+    const tagged = 'component Chip(props: ChipProps) @experimental';
+    const stable = 'component Chip(props: ChipProps)';
+    // Main tagged Chip experimental after the release; this change adds a required prop.
+    const sinceBase = {
+      ...row('added', 'component Chip', 'size', 'prop size: ChipSize'),
+      itemLine: tagged,
+    };
+    const itemSinceRelease = {
+      ...row('changed', 'component Chip', null, tagged, stable),
+      section: 'Components',
+    };
+    const result = judge(
+      [sinceBase],
+      [changeset('fix')],
+      [],
+      [itemSinceRelease, sinceBase],
+    );
+    expect(result.incompatible.map(r => r.reason)).toEqual([
+      'is a new required prop',
+    ]);
+    // Experimental at the release too: exempt.
+    expect(
+      judge([sinceBase], [changeset('fix')], [], [sinceBase]).incompatible,
+    ).toEqual([]);
+  });
+
+  it('treats canonical experimental boundaries as experimental without a tag', () => {
+    const cliExperimental = {
+      ...row(
+        'removed',
+        'interface RenderWarning',
+        null,
+        'interface RenderWarning',
+      ),
+      entry: './api/experimental',
+    };
+    const experimentalProp = row(
+      'removed',
+      'component Badge',
+      'experimental',
+      'prop experimental?: { glow?: boolean }',
+    );
+    const checkApi = (rows, pkg) =>
+      checkApiDelta({
+        apiChanges: {
+          ...apiChanges(rows),
+          packages: [{pkg, baseline: false, baseSource: 'build', rows}],
+        },
+        releasedChanges: {
+          ...apiChanges(rows),
+          packages: [{pkg, baseline: false, baseSource: 'build', rows}],
+        },
+        changesets: [changeset('fix', pkg)],
+        changes: [],
+      });
+    expect(
+      checkApi([cliExperimental], '@astryxdesign/cli').incompatible,
+    ).toEqual([]);
+    expect(
+      checkApi([experimentalProp], '@astryxdesign/core').incompatible,
+    ).toEqual([]);
+    // A path names no experimental boundary for Core.
+    expect(
+      checkApi([cliExperimental], '@astryxdesign/core').incompatible,
+    ).toHaveLength(1);
+  });
+
+  it('leaves an overload swapped for another to review, and fails one only removed', () => {
+    const gone = row(
+      'removed',
+      'component Badge',
+      'overload (props: BadgeProps & { color: string }) => ReactNode',
+      'overload (props: BadgeProps & { color: string }) => ReactNode',
+    );
+    const added = row(
+      'added',
+      'component Badge',
+      'overload (props: BadgeProps & { hue: string }) => ReactNode',
+      'overload (props: BadgeProps & { hue: string }) => ReactNode',
+    );
+    expect(judge([gone, added], [changeset('fix')]).incompatible).toEqual([]);
+    expect(
+      judge([gone], [changeset('fix')]).incompatible.map(r => r.reason),
+    ).toEqual(['removed']);
+  });
+});
+
+describe('rule 4 — the API delta fails closed when it is unavailable', () => {
+  const file = (packages, baseRecord = 'main') =>
+    JSON.stringify({version: 2, baseRecord, packages});
+  // The released delta defaults to the same file, written by a step that succeeded.
+  const withReleased = input => ({
+    releasedOutcome: 'success',
+    releasedText: input.text,
+    ...input,
+  });
+  const unavailable = input => apiDeltaInput(withReleased(input)).unavailable;
+
+  it('fails when the API report step did not succeed', () => {
+    expect(
+      unavailable({base: 'abc', reportOutcome: 'failure', text: file([])}),
+    ).toBe('the step that writes api-changes.json ended with "failure"');
+    expect(
+      unavailable({base: 'abc', reportOutcome: 'skipped', text: null}),
+    ).toMatch(/ended with "skipped"/);
+  });
+
+  it('fails when api-changes.json is missing or unparseable after the report ran', () => {
+    expect(
+      unavailable({base: 'abc', reportOutcome: 'success', text: null}),
+    ).toBe('api-changes.json is missing');
+    expect(
+      unavailable({
+        base: 'abc',
+        reportOutcome: 'success',
+        text: '{"version": 2,',
+      }),
+    ).toBe('api-changes.json is not valid JSON');
+  });
+
+  it('says how to recover when the delta is unavailable', () => {
+    expect(unavailableMessage('api-changes.json is missing')).toBe(
+      '✗ API delta unavailable; cannot judge breaking changes: api-changes.json is missing. ' +
+        "Re-run CI; if the merge base's or the latest release's surface still can't be built, ask CI & Release.",
+    );
+  });
+
+  it('fails a pull request with no merge base', () => {
+    expect(
+      unavailable({base: '', reportOutcome: 'success', text: file([])}),
+    ).toBe('this pull request has no merge base');
+  });
+
+  it("fails when the merge base's surface was not found, or is unknown for a package", () => {
+    expect(
+      unavailable({
+        base: 'abc',
+        reportOutcome: 'success',
+        text: file(
+          [
+            {
+              pkg: '@astryxdesign/core',
+              baseline: false,
+              baseSource: 'build',
+              rows: [],
+            },
+          ],
+          null,
+        ),
+      }),
+    ).toBe("the merge base's API surface was not found");
+    const unknown = {
+      pkg: '@astryxdesign/core',
+      baseline: true,
+      baseUnknown: true,
+      baseSource: 'unknown',
+      rows: [],
+    };
+    expect(
+      unavailable({
+        base: 'abc',
+        reportOutcome: 'success',
+        text: file([unknown]),
+      }),
+    ).toMatch(/unknown for @astryxdesign\/core/);
+  });
+
+  it('passes a pull request whose API report lists no package, compared or not', () => {
+    for (const baseRecord of ['main', null]) {
+      const input = apiDeltaInput(
+        withReleased({
+          base: 'abc',
+          reportOutcome: 'success',
+          text: file([], baseRecord),
+          releasedText: null,
+        }),
+      );
+      expect(input.unavailable).toBeUndefined();
+    }
+  });
+
+  it('judges a package that is new at the head as having nothing to remove', () => {
+    const added = {
+      pkg: '@astryxdesign/new',
+      baseline: true,
+      baseSource: 'build',
+      rows: [],
+    };
+    const input = apiDeltaInput(
+      withReleased({
+        base: 'abc',
+        reportOutcome: 'success',
+        text: file([added]),
+      }),
+    );
+    expect(input.unavailable).toBeUndefined();
+    expect(
+      checkApiDelta({
+        apiChanges: input.apiChanges,
+        releasedChanges: input.releasedChanges,
+        changesets: [],
+        changes: [],
+      }).problems,
+    ).toEqual([]);
+  });
+
+  it('does not read the released delta when the merge-base delta has nothing to judge', () => {
+    const additive = file([
+      {
+        pkg: '@astryxdesign/core',
+        baseline: false,
+        baseSource: 'build',
+        rows: [
+          {
+            change: 'added',
+            entry: '.',
+            section: 'Components',
+            item: 'component Button',
+            member: 'loading',
+            line: 'prop loading?: boolean',
+          },
+        ],
+      },
+    ]);
+    const input = apiDeltaInput({
+      base: 'abc',
+      reportOutcome: 'success',
+      text: additive,
+      releasedOutcome: 'skipped',
+      releasedText: null,
+    });
+    expect(input.unavailable).toBeUndefined();
+  });
+
+  it('fails when the released surface is unavailable', () => {
+    const core = file([
+      {
+        pkg: '@astryxdesign/core',
+        baseline: false,
+        baseSource: 'build',
+        rows: [
+          {
+            change: 'removed',
+            entry: '.',
+            section: 'Components',
+            item: 'component Chip',
+            member: null,
+            line: 'component Chip',
+          },
+        ],
+      },
+    ]);
+    const base = {base: 'abc', reportOutcome: 'success', text: core};
+    expect(
+      unavailable({...base, releasedOutcome: 'success', releasedText: null}),
+    ).toBe(
+      'released surface unavailable: api-changes-released.json is missing',
+    );
+    expect(
+      unavailable({...base, releasedOutcome: 'failure', releasedText: core}),
+    ).toBe(
+      'released surface unavailable: the step that writes api-changes-released.json ended with "failure"',
+    );
+    expect(
+      unavailable({
+        ...base,
+        releasedOutcome: 'success',
+        releasedText: JSON.stringify({
+          version: 2,
+          baseRecord: null,
+          packages: JSON.parse(core).packages,
+        }),
+      }),
+    ).toBe(
+      "released surface unavailable: the latest release's API surface was not found",
+    );
+  });
+
+  it('runs as its own job after build-storybook, on the report outcome, with no silent pass', () => {
+    const workflow = fs.readFileSync(
+      new URL('../../.github/workflows/ci.yml', import.meta.url),
+      'utf8',
+    );
+    const start = workflow.indexOf('\n  breaking-changeset:\n');
+    const job = workflow.slice(start, workflow.indexOf('\n\n  # ', start + 1));
+    const storybook = workflow.slice(
+      workflow.indexOf('\n  build-storybook:\n'),
+      workflow.indexOf('\n  breaking-changeset:\n'),
+    );
+    expect(start).toBeGreaterThan(-1);
+    expect(workflow).toMatch(/- name: Report API changes\n\s+id: api-report\n/);
+    expect(storybook).toContain(
+      'api_report_outcome: ${{ steps.api-report.outcome }}',
+    );
+    expect(storybook).toContain(
+      'merge_base: ${{ steps.merge-base.outputs.sha }}',
+    );
+    expect(storybook).not.toContain('changeset-coverage.mjs api-delta');
+    expect(job).toContain('needs: [admission, build-storybook]');
+    expect(job).toContain(
+      "needs.build-storybook.outputs.interaction_check_base != 'true'",
+    );
+    expect(job).toContain(
+      'REPORT_OUTCOME: ${{ needs.build-storybook.outputs.api_report_outcome }}',
+    );
+    expect(job).toContain('--merge-base "$MERGE_BASE"');
+    expect(job).toContain('--report-outcome "$REPORT_OUTCOME"');
+    expect(job).toContain('name: pr-analysis');
+    expect(job).not.toMatch(/exit 0/);
+  });
+});
+
+describe('rule 4 — CI reads the latest release surface', () => {
+  const ci = parseYaml(
+    fs.readFileSync(
+      new URL('../../.github/workflows/ci.yml', import.meta.url),
+      'utf8',
+    ),
+  );
+  const storybook = ci.jobs['build-storybook'];
+  const byId = id => storybook.steps.find(step => step.id === id);
+
+  it("uses main's artifact for the release cut commit, and builds the tag only when it is missing", () => {
+    const find = byId('released-surface');
+    expect(find.uses).toMatch(/^actions\/github-script@/);
+    expect(find.with.script).toContain('mainArtifactRunId');
+    expect(find.with.script).toContain('latestStableTag(tags)');
+    expect(find.with.script).toContain('api-surface-main-${cut}');
+    expect(find.with.script).toContain('...main');
+    expect(byId('released-download').if).toContain(
+      "steps.released-surface.outputs.run_id != ''",
+    );
+    const build = byId('released-build');
+    expect(build.if).toContain("steps.released-download.outcome != 'success'");
+    expect(build.run).toContain(
+      'git worktree add --detach .released-base "$TAG"',
+    );
+    expect(build.run).toContain(
+      '--surface .api-surface-released --root .released-base',
+    );
+  });
+
+  it('logs which source it used, and fails when there is no released surface', () => {
+    const report = byId('api-released');
+    expect(report.run).toContain('released surface: main artifact ${CUT}');
+    expect(report.run).toContain('released surface: built from ${TAG}');
+    expect(report.run).toMatch(
+      /if \[ ! -f \.api-surface-released\/surface\.json \]; then[\s\S]*?exit 1/,
+    );
+    expect(report.run).toContain(
+      'cp .api-released/api-changes.json api-changes-released.json',
+    );
+    const upload = storybook.steps.find(
+      step => step.name === 'Upload analysis artifact',
+    );
+    expect(upload.with.path).toContain('api-changes-released.json');
+    expect(storybook.outputs.api_released_outcome).toBe(
+      '${{ steps.api-released.outcome }}',
+    );
+  });
+
+  it('passes the released delta to the gate, which skips only for an out-of-scope change or an interaction check', () => {
+    const gate = ci.jobs['breaking-changeset'];
+    const step = gate.steps.at(-1);
+    expect(step.env.RELEASED_OUTCOME).toBe(
+      '${{ needs.build-storybook.outputs.api_released_outcome }}',
+    );
+    expect(step.run).toContain(
+      '--released-changes api-changes-released.json --released-outcome "$RELEASED_OUTCOME"',
+    );
+    expect(gate.if).toContain(
+      "needs.build-storybook.outputs.api_scope == 'true'",
+    );
+    expect(gate.if).toContain(
+      "needs.build-storybook.outputs.interaction_check_base != 'true'",
+    );
+    expect(gate.if).not.toContain('api_report_outcome');
+  });
+});
+
+describe('rule 4 — the test join enforces the breaking-change check', () => {
+  const ci = parseYaml(
+    fs.readFileSync(
+      new URL('../../.github/workflows/ci.yml', import.meta.url),
+      'utf8',
+    ),
+  );
+  const join = ci.jobs.test;
+  const gate = join.steps.find(step =>
+    /needs\.breaking-changeset\.result/.test(String(step.if)),
+  );
+  /** The gate step's condition for a pull request whose breaking-changeset ended `result`. */
+  const runs = result =>
+    // eslint-disable-next-line no-new-func
+    Function(
+      `return ${String(gate.if)
+        .replace(/github\.event_name/g, "'pull_request'")
+        .replace(/needs\.breaking-changeset\.result/g, JSON.stringify(result))
+        .replace(/!=/g, '!==')
+        .replace(/([^!=])==([^=])/g, '$1===$2')};`,
+    )();
+
+  it('needs breaking-changeset, a required context', () => {
+    expect(join.needs).toContain('breaking-changeset');
+    expect(gate).toBeDefined();
+    expect(gate.run.trim().endsWith('exit 1')).toBe(true);
+    expect(gate['continue-on-error']).toBeUndefined();
+  });
+
+  it('fails the join when breaking-changeset fails or is cancelled', () => {
+    expect(runs('failure')).toBe(true);
+    expect(runs('cancelled')).toBe(true);
+  });
+
+  it('passes the join when breaking-changeset succeeds or is skipped', () => {
+    expect(runs('success')).toBe(false);
+    expect(runs('skipped')).toBe(false);
+  });
+});
+
+describe('rule 4 — only a change that ships to a stable package has an API delta', () => {
+  const nameStatus = (baseFiles, headFiles) =>
+    [...new Set([...Object.keys(baseFiles), ...Object.keys(headFiles)])]
+      .filter(file => baseFiles[file] !== headFiles[file])
+      .map(file => ({
+        filename: file,
+        previous_filename: null,
+        status:
+          baseFiles[file] === undefined
+            ? 'A'
+            : headFiles[file] === undefined
+              ? 'D'
+              : 'M',
+      }));
+  const ships = overrides => {
+    const base = repo();
+    const head = repo(overrides);
+    return shipsToStablePackage({
+      changes: nameStatus(base, head),
+      base: memoryTree(base, 'base'),
+      head: memoryTree(head, 'head'),
+    });
+  };
+
+  it('passes a change to Lab, scripts or tests without reading a delta', () => {
+    expect(
+      ships({'packages/lab/src/Thing.tsx': 'export const Thing = 1;\n'}),
+    ).toBe(false);
+    expect(ships({'scripts/check-changesets.mjs': '// changed\n'})).toBe(false);
+    expect(
+      ships({'packages/core/src/Button/Button.test.tsx': 'test(2);\n'}),
+    ).toBe(false);
+  });
+
+  it('judges a change to an input every API report reads, with no stable package file changed', () => {
+    const base = repo({
+      'tsconfig.json': '{}\n',
+      'pnpm-lock.yaml': 'lockfileVersion: 9.0\n',
+    });
+    for (const file of ['tsconfig.json', 'pnpm-lock.yaml']) {
+      const head = {...base, [file]: `${base[file]}# changed\n`};
+      expect(
+        shipsToStablePackage({
+          changes: nameStatus(base, head),
+          base: memoryTree(base, 'base'),
+          head: memoryTree(head, 'head'),
+        }),
+        file,
+      ).toBe(true);
+    }
+  });
+
+  it('judges a change to a stable package source', () => {
+    expect(
+      ships({
+        'packages/core/src/Button/Button.tsx': 'export const Button = 2;\n',
+      }),
+    ).toBe(true);
   });
 });
