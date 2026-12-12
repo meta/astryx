@@ -506,7 +506,7 @@ describe('Node-tooling CI routing', () => {
       // result when it ends undecided (spec:AST-030 FR12).
       'pr-visual',
       'no-new-effects',
-      // A removed or narrowed public API needs a [breaking] Changeset; a
+      // A removed or newly required public API needs a [breaking] Changeset; a
       // skip passes (changeset-coverage.test.mjs).
       'breaking-changeset',
     ]);

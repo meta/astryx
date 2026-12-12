@@ -46,6 +46,7 @@ import {isDeepStrictEqual, parseArgs} from 'node:util';
 import {fileURLToPath} from 'node:url';
 import {parseFrontmatter} from '../check-changesets.mjs';
 import {parseWorkspaceGlobs} from '../lib/workspace-globs.mjs';
+import {SHARED_INPUTS} from '../api-report/cli.mjs';
 import {
   isStableReleasePackage,
   validateHistoricalReleaseMergeBack,
@@ -1006,8 +1007,7 @@ function rowShape(row, line) {
 /**
  * Why a changed row breaks callers, or null when this check does not tell: an
  * optional member that becomes required. A narrowed type, a union edit and any
- * other signature change go to review (spec:AST-017 FR8).
- * @returns {string|null}
+ * other signature change go to review (spec:AST-017 FR1).
  */
 export function requiredOf(row) {
   const before = rowShape(row, row.before);
@@ -1043,12 +1043,10 @@ const rowKey = (pkg, row) =>
  * rows: each repeats a member whose own row is judged. An overload's identity
  * is its signature, so an item that loses one overload and gains another is a
  * changed signature for review, not a removal. A package with no comparison
- * yields no row. Not checked here, and left to review (spec:AST-017 FR8): a
- * narrowed type or union edit, an untagged member of an experimental item, an
- * item that loses more overloads than it gains, and a required experimental
- * prop.
- * @param {{packages: Array<object>}} apiChanges
- * @returns {Array<{pkg: string, key: string, label: string, reason: string}>}
+ * yields no row. Not checked here, and left to review (spec:AST-017 FR1): a
+ * narrowed type or union edit, an item that loses more overloads than it gains,
+ * and a required experimental prop. An untagged member of an experimental item
+ * is judged as stable.
  */
 function incompatibleRowsOf(apiChanges) {
   const rows = [];
@@ -1186,11 +1184,30 @@ export function unavailableMessage(reason) {
 }
 
 /**
- * Rule 4. Whether a change ships anything to a stable package (rule 1's
- * classifier): only such a change has a public API delta to judge (INV24). A
- * change to Lab, tests, scripts or records passes without one.
+ * Rule 4. Whether a change can alter a stable package's public API: it ships
+ * to a stable package (rule 1's classifier), or it changes an input every API
+ * report reads (the report's SHARED_INPUTS: the root tsconfig, the lockfile,
+ * the CSS and declaration builds). Only such a change has a public API delta
+ * to judge (INV24); a change to Lab, tests, or other scripts or records passes
+ * without one.
  */
 export function shipsToStablePackage({changes, base, head}) {
+  // A test, fixture or snapshot under a shared package directory feeds no
+  // report (rule 1's classifier says the same).
+  const sharedInput = file =>
+    SHARED_INPUTS.some(input =>
+      file.startsWith(`${input}/`)
+        ? isPackageReleasePath(file)
+        : file === input,
+    );
+  if (
+    changes.some(
+      change =>
+        sharedInput(change.filename) ||
+        (change.previous_filename && sharedInput(change.previous_filename)),
+    )
+  )
+    return true;
   return checkCoverage({changes, base, head}).required.size > 0;
 }
 
@@ -1344,7 +1361,7 @@ function main(argv) {
     });
     if (!ships) {
       console.log(
-        '✓ Public API delta — this change ships nothing to a stable package; no API delta to judge.',
+        '✓ Public API delta — this change ships nothing to a stable package and changes no shared report input; no API delta to judge.',
       );
       return 0;
     }
@@ -1368,7 +1385,9 @@ function main(argv) {
     });
     for (const note of result.notes) console.log(`note: ${note}`);
     if (result.problems.length) {
-      console.error('\n✗ Public API delta needs a [breaking] Changeset:\n');
+      console.error(
+        '\n✗ Removed or newly required public API needs a [breaking] Changeset:\n',
+      );
       for (const problem of result.problems) console.error(`  - ${problem}`);
       console.error('\nSee "When CI requires one" in CONTRIBUTING.md.\n');
       return 1;

@@ -2793,16 +2793,16 @@ jobs:
           echo "::error title=New Effects::no-new-effects ended '$RESULT': this pull request adds an Effect that does not pass, or the check could not run. Its summary lists each site and what to do (architecture:react-component-runtime INV3, INV3a)."
           exit 1
 
-      # A removed or narrowed public API needs a [breaking] Changeset
+      # A removed or newly required public API needs a [breaking] Changeset
       # (breaking-changeset). It skips when the API report is out of scope
       # (documentation, records or tooling only, or an interaction check), and
       # a skip passes here; a failure or a cancel fails the join.
-      - name: Fail on removed or narrowed API without a [breaking] Changeset
+      - name: Fail on removed or newly required API without a [breaking] Changeset
         if: github.event_name == 'pull_request' && needs.breaking-changeset.result != 'success' && needs.breaking-changeset.result != 'skipped'
         env:
           RESULT: ${{ needs.breaking-changeset.result }}
         run: |
-          echo "::error title=Breaking Changeset::breaking-changeset ended '$RESULT': this pull request removes or narrows public API with no [breaking] Changeset naming the package, or its API delta was unavailable. Its log names each item and what to do (spec:AST-017 FR7, DEC-36)."
+          echo "::error title=Breaking Changeset::breaking-changeset ended '$RESULT': this pull request removes released public API or makes a prop required with no [breaking] Changeset naming the package, or its API delta was unavailable. Its log names each item and what to do (spec:AST-017 FR7, DEC-36)."
           exit 1
 
       - name: Require expected test-owner outcomes
@@ -3101,7 +3101,7 @@ jobs:
           path: .api-surface-base
 
       # The latest release's API surface, for breaking-changeset: a removed or
-      # narrowed row counts only when a release shipped it (spec:AST-017 FR2).
+      # newly required row counts only when a release shipped it (spec:AST-017 FR2).
       # Main keeps the surface of each commit (deploy.yml); this reads the one
       # of the main commit the latest release was cut from. Repairs on a
       # release branch are test-only (spec:AST-017 DEC-32), so that surface is
@@ -3429,7 +3429,7 @@ jobs:
           EOF
 
       # API changes (architecture:public-component-api INV24), evidence for
-      # review; breaking-changeset fails a removed or narrowed row that has no
+      # review; breaking-changeset fails a removed or newly required row that has no
       # [breaking] Changeset (spec:AST-017 FR7). Each
       # published package's report from this build, compared with the merge
       # base's surface (Main's record of it, else the base built above). A
@@ -3793,7 +3793,7 @@ jobs:
           [ "${{ needs.build-storybook.result }}" = "success" ] || exit 1
           [ "${{ needs.typecheck.result }}" = "success" ] || exit 1
 
-  # A pull request that removes or narrows public API needs a [breaking]
+  # A pull request that removes public API or makes a prop required needs a [breaking]
   # Changeset naming the package (scripts/release/changeset-coverage.mjs
   # rule 4); check:changesets admits it only once main declares the next
   # breaking version. It judges build-storybook's two API reports, against
@@ -3803,7 +3803,7 @@ jobs:
   # interaction check, and a documentation, records or tooling-only change,
   # compare no API, so it skips.
   breaking-changeset:
-    name: Breaking Changeset for removed or narrowed API
+    name: Breaking Changeset for removed or newly required API
     needs: [admission, build-storybook]
     if: github.event_name == 'pull_request' && !cancelled() && needs.admission.result == 'success' && needs.build-storybook.result == 'success' && needs.build-storybook.outputs.api_scope == 'true' && needs.build-storybook.outputs.interaction_check_base != 'true'
     runs-on: ubuntu-latest
@@ -3849,7 +3849,7 @@ jobs:
         with:
           name: pr-analysis
 
-      - name: Require a [breaking] Changeset for removed or narrowed API
+      - name: Require a [breaking] Changeset for removed or newly required API
         timeout-minutes: 2
         env:
           MERGE_BASE: ${{ needs.build-storybook.outputs.merge_base }}

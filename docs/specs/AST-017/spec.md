@@ -268,9 +268,10 @@ one removal merged ahead of the decision to allow it.
   ship in a patch (FR22); reachable members tagged internal are public API
   (`architecture:public-component-api` INV12) and are judged. Whether any other
   signature change breaks callers, and whether a codemod applies (FR8), stays with
-  review. Not checked mechanically, and left to review under FR8: a narrowed type or
-  union edit, an untagged member of an experimental item, an item that loses more
-  overloads than it gains, and a required experimental prop. Classify each published
+  review. Not checked mechanically, and left to review under FR1: a narrowed type or
+  union edit, an item that loses more overloads than it gains, and a required
+  experimental prop. An untagged member of an experimental item is judged as
+  stable; tag the member `@experimental` to exempt it. Classify each published
   package update in
   multi-package work. A fixed-group version-only co-bump needs no Changeset entry by
   itself, but a generated dependency or peer-range edit is part of that package's
@@ -1481,9 +1482,9 @@ release is a patch a deprecation path is required — deprecate in the patch, re
 a later minor. The two mechanical gates are pull-request checks: one fails a
 `[breaking]` Changeset while `main` declares a patch version and admits it while
 `main` declares a minor; the other fails a pull request whose generated public API
-delta removes released public API or makes a prop required with no `[breaking]`
-Changeset naming the package (FR7, DEC-36). Everything else — lifecycle records,
-cleanup ids, the release
+delta removes released public API, makes an optional member required or adds a
+required component prop with no `[breaking]` Changeset naming the package (FR7,
+DEC-36). Everything else — lifecycle records, cleanup ids, the release
 manifest, transition rows, migration-evidence cells — is description: the manifest is
 generated at the cut from the consumed Changesets exactly as authored and frozen with
 the cut as the minor's migration inventory, and the cut fails closed on any
@@ -1763,16 +1764,17 @@ gives one component two import paths.
 breaking changes unless the next targetted version is a breaking version" (13:55:38 PT)
 
 A pull request whose generated public API delta removes public API that the latest
-release ships, or makes a prop required, carries a `[breaking]` Changeset naming the
-package (FR7). `pnpm check:changesets` admits
+release ships, makes an optional member required or adds a required component prop
+carries a `[breaking]` Changeset naming the package (FR7). `pnpm check:changesets` admits
 that Changeset only when main declares the next minor while `0.x` (FR46, FR48), so
 the change cannot land in a patch. Rows tagged experimental are exempt, because
 experimental changes ship in a patch (FR22); reachable members tagged internal are
 public API and are not. The delta decides only these mechanical cases; codemods stay
 with review under FR8, because whether a rewrite is mechanical cannot be checked by
-a machine. Not checked mechanically, and left to review under FR8: a narrowed type
-or union edit, an untagged member of an experimental item, an item that loses more
-overloads than it gains, and a required experimental prop.
+a machine. Not checked mechanically, and left to review under FR1: a narrowed type
+or union edit, an item that loses more overloads than it gains, and a required
+experimental prop. An untagged member of an experimental item is judged as stable;
+tag the member `@experimental` to exempt it.
 
 ## Open questions
 

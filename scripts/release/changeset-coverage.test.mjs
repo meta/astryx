@@ -1296,29 +1296,6 @@ describe('rule 4 — a public API delta that removes or narrows needs [breaking]
     expect(result.problems).toHaveLength(1);
   });
 
-  it('reads a tag written after an item name', () => {
-    const removed = row(
-      'removed',
-      'type ChipTone',
-      null,
-      "type ChipTone @deprecated = 'neutral' | 'accent'",
-    );
-    const experimental = row(
-      'removed',
-      'type ChipDensity',
-      null,
-      "type ChipDensity @experimental = 'compact'",
-    );
-    expect(
-      judge([removed, experimental], [changeset('fix')]).incompatible,
-    ).toEqual([
-      {
-        pkg: '@astryxdesign/core',
-        label: '. · Types · type ChipTone',
-        reason: 'removed',
-      },
-    ]);
-  });
   it('leaves a signature change it cannot classify, and a new default, to review', () => {
     const signature = row(
       'changed',
@@ -1844,6 +1821,24 @@ describe('rule 4 — only a change that ships to a stable package has an API del
     expect(
       ships({'packages/core/src/Button/Button.test.tsx': 'test(2);\n'}),
     ).toBe(false);
+  });
+
+  it('judges a change to an input every API report reads, with no stable package file changed', () => {
+    const base = repo({
+      'tsconfig.json': '{}\n',
+      'pnpm-lock.yaml': 'lockfileVersion: 9.0\n',
+    });
+    for (const file of ['tsconfig.json', 'pnpm-lock.yaml']) {
+      const head = {...base, [file]: `${base[file]}# changed\n`};
+      expect(
+        shipsToStablePackage({
+          changes: nameStatus(base, head),
+          base: memoryTree(base, 'base'),
+          head: memoryTree(head, 'head'),
+        }),
+        file,
+      ).toBe(true);
+    }
   });
 
   it('judges a change to a stable package source', () => {
