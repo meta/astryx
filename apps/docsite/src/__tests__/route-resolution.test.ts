@@ -130,7 +130,7 @@ describe('route resolution', () => {
         'use-integrations',
         'visualization',
         'visualization-accessibility',
-        'visualization-chart-types-and-anatomy',
+        'visualization-chart-types',
         'visualization-foundations',
         'visualization-layout-and-interactions',
         'visualization-references',
@@ -142,9 +142,23 @@ describe('route resolution', () => {
   it('shows data visualization as an overview page with five sub-pages under it', () => {
     const root = pageBySlug.get('visualization');
     expect(root?.category).toBe('guide');
-    expect(root?.sections.map(section => section.title)).toEqual(['Overview']);
+    // The overview, then the choose-a-chart and chart-anatomy guides.
+    expect(root?.sections.map(section => section.title)).toEqual([
+      'Overview',
+      'Choose a chart',
+      'Do you need a chart?',
+      'Match the data to a chart type',
+      'How many series',
+      'Anatomy',
+      'Name and describe the chart',
+      'Give a text alternative',
+      'Axes and grid',
+      'Legends',
+      'Tooltips',
+      'Annotations',
+    ]);
     const subpages = [
-      ['visualization-chart-types-and-anatomy', 'Chart types & anatomy'],
+      ['visualization-chart-types', 'Chart types'],
       ['visualization-foundations', 'Foundations'],
       ['visualization-layout-and-interactions', 'Layout & interactions'],
       ['visualization-accessibility', 'Accessibility'],
@@ -163,6 +177,86 @@ describe('route resolution', () => {
     expect(entry?.children.map(child => child.topic).sort()).toEqual(
       subpages.map(([slug]) => slug).sort(),
     );
+  });
+
+  it('shows the chart types guide on the Chart types page, from its old slugs too', () => {
+    const page = pageBySlug.get('visualization-chart-types');
+    const titles = page?.sections.map(section => section.title) ?? [];
+    // The page opens with the guide's first chart type; the namespace has no
+    // intro.
+    expect(titles).toEqual([
+      'Bar charts',
+      'Line charts',
+      'Area charts',
+      'Combining marks',
+      'Scatter charts',
+    ]);
+    const start = '/docs/visualization-chart-types#bar-charts';
+    expect(docRedirects['visualization-chart-types-common-chart-types']).toBe(
+      start,
+    );
+    // The page and its guide were `visualization/chart-types-and-anatomy`
+    // and `…/chart-types`.
+    expect(pageBySlug.has('visualization-chart-types-and-anatomy')).toBe(false);
+    expect(docRedirects['visualization-chart-types-and-anatomy']).toBe(
+      '/docs/visualization-chart-types',
+    );
+    expect(
+      docRedirects['visualization-chart-types-and-anatomy-chart-types'],
+    ).toBe(start);
+  });
+
+  it('opens the choose-a-chart and chart-anatomy guides on the data visualization page, from their old slugs and anchors too', () => {
+    const root = pageBySlug.get('visualization');
+    const chartTypes = pageBySlug.get('visualization-chart-types');
+    const rootIds = buildOutline(root?.sections ?? []);
+    const chartTypesIds = buildOutline(chartTypes?.sections ?? []);
+    for (const [guide, anchor] of [
+      ['choose-a-chart', 'choose-a-chart'],
+      ['chart-anatomy', 'anatomy'],
+    ]) {
+      const target = `/docs/visualization#${anchor}`;
+      expect(rootIds.sectionIds).toContain(anchor);
+      expect(docRedirects[`visualization-${guide}`], guide).toBe(target);
+      // The guide's slug from when it sat under Chart types.
+      const old = `visualization-chart-types-and-anatomy-${guide}`;
+      expect(pageBySlug.has(old), old).toBe(false);
+      expect(docRedirects[old], old).toBe(target);
+    }
+    // A saved link to any of the guides' sections or headings on the Chart
+    // types page forwards to the same anchor on the data visualization page.
+    // The page's old slug redirects to its new one and the browser keeps the
+    // anchor, so the forwards sit on the new slug. Every anchor on the data
+    // visualization page after the overview is one of theirs.
+    const moved = docAnchorRedirects['visualization-chart-types'] ?? {};
+    expect(docAnchorRedirects['visualization-chart-types-and-anatomy']).toBe(
+      undefined,
+    );
+    const guideAnchors = [
+      ...rootIds.sectionIds,
+      ...rootIds.blockIds.values(),
+    ].filter(id => !id.startsWith('overview'));
+    expect(guideAnchors).toContain('tooltips-do-and-don-t');
+    expect(Object.keys(moved).sort()).toEqual([...guideAnchors].sort());
+    for (const anchor of guideAnchors) {
+      expect(moved[anchor], anchor).toBe(`/docs/visualization#${anchor}`);
+    }
+    // The Chart types page's own anchors stay on it.
+    for (const anchor of [
+      ...chartTypesIds.sectionIds,
+      ...chartTypesIds.blockIds.values(),
+    ]) {
+      expect(Object.hasOwn(moved, anchor), anchor).toBe(false);
+    }
+    // No anchor on the data visualization page forwards to Foundations as a
+    // data-colors anchor.
+    const dataColors = docAnchorRedirects['visualization'] ?? {};
+    for (const anchor of [
+      ...rootIds.sectionIds,
+      ...rootIds.blockIds.values(),
+    ]) {
+      expect(Object.hasOwn(dataColors, anchor), anchor).toBe(false);
+    }
   });
 
   it('opens the data-colors guide on the Foundations page, from its old slug too', () => {

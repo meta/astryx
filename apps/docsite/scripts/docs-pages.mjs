@@ -47,13 +47,24 @@ export const NESTED_NAMESPACE_PAGES = new Map([
   [
     'visualization',
     [
-      'visualization/chart-types-and-anatomy',
+      'visualization/chart-types',
       'visualization/foundations',
       'visualization/layout-and-interactions',
       'visualization/accessibility',
       'visualization/references',
     ],
   ],
+]);
+
+/**
+ * Older slugs of a nested namespace's page (NESTED_NAMESPACE_PAGES), by its
+ * route, which redirect to it: the Chart types page was
+ * `visualization/chart-types-and-anatomy` while it also held the anatomy
+ * guidance.
+ * @type {Map<string, string[]>}
+ */
+export const NESTED_PAGE_ALIASES = new Map([
+  ['visualization/chart-types', ['visualization-chart-types-and-anatomy']],
 ]);
 
 /**
@@ -87,8 +98,10 @@ export const ROOT_PAGE_ALIASES = new Map([
  * the integration guides were `cli/integrations/…` (/docs/cli-integrations-…)
  * before `authoring` took them, and the Writing docs page and one older alias
  * pointed into them. The data-colors guide sat directly under `visualization`
- * before Foundations held it. Each opens where its guide's new slug does,
- * on the root page or on a nested namespace's page.
+ * before Foundations held it. The choose-a-chart and chart-anatomy guides sat
+ * under Chart types before the root page held them, and the chart types guide
+ * was `visualization/chart-types-and-anatomy/chart-types`. Each opens where its
+ * guide's new slug does, on the root page or on a nested namespace's page.
  * @type {Map<string, {prefix?: string, pages: Record<string, string>}>}
  */
 export const MOVED_GUIDE_SLUGS = new Map([
@@ -109,6 +122,12 @@ export const MOVED_GUIDE_SLUGS = new Map([
       pages: {
         'visualization-data-colors-in-renderers':
           'visualization-foundations-data-colors-in-renderers',
+        'visualization-chart-types-and-anatomy-choose-a-chart':
+          'visualization-choose-a-chart',
+        'visualization-chart-types-and-anatomy-chart-anatomy':
+          'visualization-chart-anatomy',
+        'visualization-chart-types-and-anatomy-chart-types':
+          'visualization-chart-types-common-chart-types',
       },
     },
   ],
@@ -202,21 +221,33 @@ export function sectionAnchors(sections) {
 }
 
 /**
- * Guides that were once the only guide on a root namespace's page, by that
- * page's slug, and now sit on a nested namespace's page. A saved link to one
- * of their sections on the root page (/docs/<root>#<anchor>) opens the same
- * section on the new page. The browser does this, because a server redirect
- * never receives the anchor.
+ * Guides that moved to another page, by the slug of the page that held them,
+ * with their routes now. Each guide opened its old page, or followed the
+ * guides listed before it there, and its sections keep their titles, so each
+ * keeps its anchors. A saved link to one of their sections on the old page
+ * (/docs/<old page>#<anchor>) opens the same section on the new page. The
+ * browser does this, because a server redirect never receives the anchor.
+ * When the old page's slug itself changed, the key is its new slug: the old
+ * slug redirects there (NESTED_PAGE_ALIASES), and the browser keeps the
+ * anchor across that redirect. The data-colors guide moved from the root page
+ * to Foundations; the choose-a-chart and chart-anatomy guides moved from
+ * Chart types (then /docs/visualization-chart-types-and-anatomy) to the root
+ * page.
  * @type {Map<string, string[]>}
  */
 export const MOVED_GUIDE_ANCHORS = new Map([
   ['visualization', ['visualization/foundations/data-colors-in-renderers']],
+  [
+    'visualization-chart-types',
+    ['visualization/choose-a-chart', 'visualization/chart-anatomy'],
+  ],
 ]);
 
 /**
- * Where each old anchor of a moved guide opens: its anchor as it was when the
- * guide was alone on the old page, to the same section on the page that holds
- * the guide now.
+ * Where each old anchor of a moved guide opens: its anchor as the guide's
+ * own outline builds it, to the same section on the page that holds the guide
+ * now. That is its anchor on the old page when no title before it on that
+ * page repeats one of its titles.
  * @param {Array<{title: string, content?: any[]}>} guideSections
  * @param {{topic: string, sections: any[]}} page the page that holds the guide
  * @param {string} firstAnchor the anchor where the guide starts on that page
@@ -396,8 +427,8 @@ export async function namespacePage(readDocs, route, options = {}) {
 /**
  * The pages of a root namespace: its own page without its nested namespaces
  * that have a page of their own, and one page for each of those, marked with
- * the root page as its `parent`. A namespace with no guide below it has no
- * page.
+ * the root page as its `parent`, whose older slugs (NESTED_PAGE_ALIASES)
+ * redirect to it. A namespace with no guide below it has no page.
  * @param {(topic?: string, section?: string, options?: object) => Promise<any>} readDocs
  * @param {string} root
  * @param {{aliases?: string[], nested?: string[]}} [options] older slugs of
@@ -416,7 +447,10 @@ export async function rootNamespacePages(readDocs, root, options = {}) {
   });
   const nested = [];
   for (const route of nestedRoutes) {
-    const page = await namespacePage(readDocs, route, {slug: routeSlug(route)});
+    const page = await namespacePage(readDocs, route, {
+      slug: routeSlug(route),
+      aliases: NESTED_PAGE_ALIASES.get(route) ?? [],
+    });
     if (!page) continue;
     if (rootPage) page.page.parent = rootPage.page.topic;
     nested.push(page);

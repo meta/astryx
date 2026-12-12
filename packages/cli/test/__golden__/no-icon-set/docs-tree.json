@@ -1471,7 +1471,9 @@
     "type": "docs.node",
     "children": [
       "visualization/visualization-overview",
-      "visualization/chart-types-and-anatomy",
+      "visualization/choose-a-chart",
+      "visualization/chart-anatomy",
+      "visualization/chart-types",
       "visualization/foundations",
       "visualization/layout-and-interactions",
       "visualization/accessibility",
@@ -1493,17 +1495,44 @@
     ],
     "mentions": []
   },
-  "visualization/chart-types-and-anatomy": {
-    "type": "docs.node",
-    "children": [
-      "visualization/chart-types-and-anatomy/chart-types-and-anatomy-about"
+  "visualization/chart-anatomy": {
+    "type": "docs.detail",
+    "sections": [
+      "anatomy",
+      "name-and-describe-the-chart",
+      "give-a-text-alternative",
+      "axes-and-grid",
+      "legends",
+      "tooltips",
+      "annotations"
     ],
     "mentions": []
   },
-  "visualization/chart-types-and-anatomy/chart-types-and-anatomy-about": {
+  "visualization/chart-types": {
+    "type": "docs.node",
+    "children": [
+      "visualization/chart-types/common-chart-types"
+    ],
+    "mentions": []
+  },
+  "visualization/chart-types/common-chart-types": {
     "type": "docs.detail",
     "sections": [
-      "chart-types-and-anatomy-about"
+      "bar-charts",
+      "line-charts",
+      "area-charts",
+      "combining-marks",
+      "scatter-charts"
+    ],
+    "mentions": []
+  },
+  "visualization/choose-a-chart": {
+    "type": "docs.detail",
+    "sections": [
+      "choose-a-chart",
+      "do-you-need-a-chart",
+      "match-the-data-to-a-chart-type",
+      "how-many-series"
     ],
     "mentions": []
   },
