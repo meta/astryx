@@ -8,6 +8,7 @@ import {Table, pixel} from '@astryxdesign/core/Table';
 import {VStack} from '@astryxdesign/core/Layout';
 import {MarkdownText} from '../MarkdownText';
 import {DocImage} from './DocImage';
+import {docsSwatchPlugins} from './docsSwatchPlugins';
 import type {
   ContentBlock,
   DocImageSource,
@@ -38,7 +39,14 @@ export function guidanceRow(
     : {guidance, description: item.text, image: item.image};
 }
 
-export function BestPracticesBlock({items}: {items: BestPracticesItem[]}) {
+export function BestPracticesBlock({
+  items,
+  swatches = false,
+}: {
+  items: BestPracticesItem[];
+  /** Draws each swatch tag: a doc page's guidance, read with tags kept. */
+  swatches?: boolean;
+}) {
   const data = items.map(item => ({
     guidance: item.guidance as unknown,
     description: item.description as unknown,
@@ -64,19 +72,23 @@ export function BestPracticesBlock({items}: {items: BestPracticesItem[]}) {
           {
             key: 'description',
             header: 'Practices',
-            renderCell: (item: Record<string, unknown>) =>
-              item.image == null ? (
-                <MarkdownText type="body">
+            renderCell: (item: Record<string, unknown>) => {
+              const description = (
+                <MarkdownText
+                  type="body"
+                  inlinePlugins={swatches ? docsSwatchPlugins : undefined}>
                   {item.description as string}
                 </MarkdownText>
+              );
+              return item.image == null ? (
+                description
               ) : (
                 <VStack gap={3}>
-                  <MarkdownText type="body">
-                    {item.description as string}
-                  </MarkdownText>
+                  {description}
                   <DocImage image={item.image as DocImageSource} />
                 </VStack>
-              ),
+              );
+            },
           },
         ]}
         density="spacious"

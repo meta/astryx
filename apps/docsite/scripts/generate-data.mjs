@@ -59,7 +59,7 @@ import {
   runWithCliDoor,
 } from './lib/cli-command.mjs';
 import {
-  docs as readDocs,
+  docs as readDocsApi,
   template as queryTemplates,
 } from '@astryxdesign/cli/api';
 import {
@@ -69,6 +69,11 @@ import {
 } from '../../../packages/cli/foundation/discovery/template-adapter.mjs';
 import {fillTemplatePlaceholders} from '../../../packages/cli/foundation/discovery/template-placeholders.mjs';
 import docsiteConfig from '../astryx.config.mjs';
+import {
+  swatchColorsSource,
+  swatchGrammarSource,
+  swatchProblemsInPages,
+} from './docs-swatches.mjs';
 import {
   integrationContentEnabled,
   integrationPackagesForTarget,
@@ -131,6 +136,14 @@ console.log(
 fs.mkdirSync(OUT_DIR, {recursive: true});
 
 // ── Helpers ────────────────────────────────────────────────────────────
+
+/**
+ * Every docs read for the site keeps swatch tags as written: the site draws
+ * each one (InlineSwatch.tsx).
+ * @type {typeof readDocsApi}
+ */
+const readDocs = (topic, section, options = {}) =>
+  readDocsApi(topic, section, {...options, swatches: true});
 
 const COPYRIGHT_HEADER =
   '// Copyright (c) Meta Platforms, Inc. and affiliates.\n\n';
@@ -2114,6 +2127,14 @@ async function generateDocsRegistry() {
     path.join(DOCSITE_ROOT, 'public'),
     docImageUses(docTopics),
   );
+  const swatchProblems = swatchProblemsInPages(docTopics);
+  if (swatchProblems.length > 0) {
+    throw new Error(
+      `docs: a swatch tag names no color token or mode:\n  ${swatchProblems.join('\n  ')}`,
+    );
+  }
+  writeRegistry('swatchColors.ts', swatchColorsSource(docTopics));
+  writeRegistry('swatchGrammar.ts', swatchGrammarSource());
   // Docs write commands as bare `astryx ...`. The site shows them as
   // `npx @astryxdesign/cli ...`, which runs before any install, and as plain
   // `astryx ...` on the global mode page, whose readers installed it. Each is

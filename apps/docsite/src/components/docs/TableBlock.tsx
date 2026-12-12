@@ -62,7 +62,8 @@ export function TableBlock({
 
   const columns: TableColumn<Record<string, unknown>>[] = headers.map(h => ({
     key: h,
-    header: h,
+    // A header cell can hold a swatch tag, as a body cell can.
+    header: h.includes('{@') ? <>{renderInlineMarkdown(h)}</> : h,
     // Every column gets an explicit width so it has a min-width floor. Without
     // one, text-heavy columns squish to near-zero and character-wrap on narrow
     // viewports; with a floor, the table's horizontal scroll wrapper takes over
