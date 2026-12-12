@@ -7,7 +7,8 @@
  * @output Proof that a swatch tag draws a decorative swatch of the tag's
  *   mode, then its value as text, whatever mode the reader views the page in;
  *   that the value text, which carries the color, meets 4.5:1; and that the
- *   swatch is the /docs/color token table's rounded square
+ *   swatch is the /docs/color token table's rounded square, and the value
+ *   text the table's value text, in its font, size, color, and gap
  * @position Docsite browser tests; the Vitest suite runs without StyleX and
  *   checks the tag's parse and the generated colors
  */
@@ -100,9 +101,10 @@ async function expectBothModes(page: Page) {
     await expect(found.swatch).toHaveAttribute('aria-hidden', 'true');
     await expect(found.tag).toHaveText(value);
     // The swatch is below 3:1 by design; the text is the cue that must read.
-    expect(await valueTextContrast(found.tag), value).toBeGreaterThanOrEqual(
-      4.5,
-    );
+    expect(
+      await valueTextContrast(found.tag.locator('> .astryx-text')),
+      value,
+    ).toBeGreaterThanOrEqual(4.5);
   }
 }
 
@@ -141,6 +143,53 @@ test('a swatch tag is the color token table’s rounded square', async ({
   expect(parseFloat(tag.radius)).toBeGreaterThan(0);
   expect(parseFloat(tag.radius)).toBeLessThan(tag.width / 2);
 });
+
+/**
+ * A value text's style, and the gap between it and the swatch before it.
+ * @param {Element} element
+ */
+function valueTextStyle(element: Element) {
+  const style = getComputedStyle(element);
+  const swatch = element.previousElementSibling as Element;
+  return {
+    fontFamily: style.fontFamily,
+    fontSize: style.fontSize,
+    lineHeight: style.lineHeight,
+    fontWeight: style.fontWeight,
+    letterSpacing: style.letterSpacing,
+    color: style.color,
+    gap:
+      element.getBoundingClientRect().left -
+      swatch.getBoundingClientRect().right,
+  };
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`a swatch tag's value text is the color token table's on a ${colorScheme} page`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({colorScheme});
+    await page.goto('/docs/authoring', {waitUntil: 'domcontentloaded'});
+    const inline: ReturnType<typeof valueTextStyle>[] = [];
+    for (const {value} of Object.values(EXPECTED)) {
+      const text = (await swatchFor(page, value)).tag.locator('> .astryx-text');
+      await expect(text).toHaveText(value);
+      inline.push(await text.evaluate(valueTextStyle));
+    }
+    expect(inline[1]).toEqual(inline[0]);
+    await page.goto('/docs/color', {waitUntil: 'domcontentloaded'});
+    const tableText = page
+      .locator('#astryx-app-shell-main span[style*="color-scheme"]')
+      .first()
+      .locator('xpath=..')
+      .locator('> .astryx-text');
+    await expect(tableText).toBeVisible();
+    // The table takes the reader's mode once the page hydrates.
+    await expect
+      .poll(() => tableText.evaluate(valueTextStyle))
+      .toEqual(inline[0]);
+  });
+}
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`swatch tags keep their own mode on a ${colorScheme} page`, async ({

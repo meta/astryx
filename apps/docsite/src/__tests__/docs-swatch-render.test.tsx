@@ -39,7 +39,7 @@ const DARK = '{@swatch --color-text-primary dark}';
 function drawnValues(html: string): string[] {
   return [
     ...html.matchAll(
-      /<span[^>]*aria-hidden="true"[^>]*>(?:<span[^>]*><\/span>)*<\/span>(#[0-9A-F]{6,8})/g,
+      /<span[^>]*aria-hidden="true"[^>]*>(?:<span[^>]*><\/span>)*<\/span><span[^>]*>(#[0-9A-F]{6,8})<\/span>/g,
     ),
   ].map(match => match[1]);
 }

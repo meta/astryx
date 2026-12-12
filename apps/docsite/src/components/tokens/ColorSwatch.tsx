@@ -6,14 +6,17 @@
  * @file ColorSwatch.tsx
  * @input A color, and for a mode swatch the mode it shows and, optionally,
  *   the backdrop and outline to draw it with.
- * @output A rounded-square swatch of the color.
- * @position The one swatch the docsite draws for a color: the color token
- *   tables (ColorTokenTable.tsx) and a doc's swatch tags (InlineSwatch.tsx)
- *   both use it, so the two keep one shape, size, and border.
+ * @output A rounded-square swatch of the color, and the color's value as
+ *   text.
+ * @position The one swatch and value text the docsite draws for a color: the
+ *   color token tables (ColorTokenTable.tsx) and a doc's swatch tags
+ *   (InlineSwatch.tsx) both use them, so the two keep one shape, size,
+ *   border, and text style.
  */
 
-import type {CSSProperties} from 'react';
+import type {CSSProperties, ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {Text} from '@astryxdesign/core/Text';
 
 const styles = stylex.create({
   surface: {
@@ -93,5 +96,17 @@ export function ContextSwatch({
 export function Swatch({value}: {value: string}) {
   return (
     <span {...stylex.props(styles.swatch)} style={{backgroundColor: value}} />
+  );
+}
+
+/**
+ * A color's value as text beside its swatch. Its style comes from the theme
+ * around it: the token tables sit in the neutral theme.
+ */
+export function ColorValueText({children}: {children: ReactNode}) {
+  return (
+    <Text type="code" color="secondary">
+      {children}
+    </Text>
   );
 }

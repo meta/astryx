@@ -97,6 +97,39 @@ export function themeTokenForMode(
   return buildTokenMap(rawTheme, mode)[name] ?? '';
 }
 
+/**
+ * A token's value in a theme, over Core's defaults, as CSS for both modes: a
+ * mode pair becomes `light-dark()`, and each `var()` reference resolves
+ * through the same theme. Set on an element, it makes that element read the
+ * token as it reads inside the theme.
+ */
+export function themeTokenCss(
+  rawTheme: Parameters<typeof buildTokenMap>[0],
+  name: string,
+): string {
+  const values: Record<string, TokenValue | undefined> = {
+    ...tokenDefaults,
+    ...extraDefaults,
+    ...(rawTheme?.__inputTokens ?? rawTheme?.tokens),
+  };
+  const css = (token: string, seen: ReadonlySet<string>): string => {
+    const value = values[token];
+    if (value == null) {
+      return '';
+    }
+    const text = Array.isArray(value)
+      ? `light-dark(${value[0]}, ${value[1]})`
+      : value;
+    return text.replace(/var\((--[\w-]+)\)/g, (whole, inner: string) => {
+      if (seen.has(inner)) {
+        return whole;
+      }
+      return css(inner, new Set([...seen, inner])) || whole;
+    });
+  };
+  return css(name, new Set([name]));
+}
+
 export function hasDualMode(_theme: UseThemeReturn): boolean {
   return true;
 }

@@ -3,7 +3,6 @@
 'use client';
 
 import {HStack} from '@astryxdesign/core/Layout';
-import {Text} from '@astryxdesign/core/Text';
 import {Table, pixel} from '@astryxdesign/core/Table';
 import {useMediaQuery} from '@astryxdesign/core/hooks';
 import type {TokenTableProps} from './types';
@@ -12,7 +11,7 @@ import {
   hasDualMode,
   getTokensByPrefix,
 } from './helpers';
-import {ContextSwatch, Swatch} from './ColorSwatch';
+import {ColorValueText, ContextSwatch, Swatch} from './ColorSwatch';
 
 export function ColorTokenTable({theme}: TokenTableProps) {
   const tokens = getTokensByPrefix(theme, '--color-');
@@ -45,9 +44,9 @@ export function ColorTokenTable({theme}: TokenTableProps) {
                   <ContextSwatch value={light} surface="light" />
                   <ContextSwatch value={dark} surface="dark" />
                   {!isMobile && (
-                    <Text type="code" color="secondary">
+                    <ColorValueText>
                       {isSame ? light : `${light} / ${dark}`}
-                    </Text>
+                    </ColorValueText>
                   )}
                 </HStack>
               );
@@ -72,9 +71,7 @@ export function ColorTokenTable({theme}: TokenTableProps) {
             <HStack gap={2} vAlign="center">
               <Swatch value={item.light as string} />
               {!isMobile && (
-                <Text type="code" color="secondary">
-                  {item.light as string}
-                </Text>
+                <ColorValueText>{item.light as string}</ColorValueText>
               )}
             </HStack>
           ),

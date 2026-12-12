@@ -6,12 +6,15 @@
  * @file InlineSwatch.tsx
  * @input A swatch tag's color token and mode, from authored docs text.
  * @output A decorative swatch of the token's color in that mode, then the
- *   color as text.
+ *   color as text, drawn as the color token tables draw a value.
  * @position Renders each swatch tag in /docs prose, list items, and table
  *   cells, through inlineMarkdown.tsx.
  *
- * The swatch is the color token tables' own (ColorSwatch.tsx), with their
- * corner radius from the neutral theme. Its colors
+ * The swatch and the value text are the color token tables' own
+ * (ColorSwatch.tsx). The tables sit inside the neutral theme, so the tag
+ * reads the radius, the gap, and the tokens the value text reads from the
+ * neutral theme too. The value stays in capitals, as the CLI writes it. Its
+ * colors
  * come from the CLI's swatch table (generated into swatchColors.ts), so it
  * shows the tag's mode whatever mode the reader views the page in: it sits
  * over that mode's page background, so a translucent color looks as it does
@@ -22,8 +25,9 @@
 import * as stylex from '@stylexjs/stylex';
 import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {neutralTheme} from '@astryxdesign/theme-neutral/built';
-import {ContextSwatch} from '../tokens/ColorSwatch';
-import {themeTokenForMode} from '../tokens/helpers';
+import type {CSSProperties} from 'react';
+import {ColorValueText, ContextSwatch} from '../tokens/ColorSwatch';
+import {themeTokenCss, themeTokenForMode} from '../tokens/helpers';
 import {swatchColors} from '../../generated/swatchColors';
 
 /**
@@ -35,6 +39,24 @@ const TABLE_SWATCH_RADIUS = themeTokenForMode(
   '--radius-element',
   'light',
 );
+
+/**
+ * The tokens the gap and the value text read, as the neutral theme sets
+ * them, so the tag draws its value as the tables do.
+ */
+const TABLE_TOKENS = Object.fromEntries(
+  [
+    '--spacing-2',
+    '--font-family-code',
+    '--text-code-size',
+    '--text-code-leading',
+    '--text-code-weight',
+    '--color-text-secondary',
+  ].map(name => [
+    name,
+    themeTokenCss(neutralTheme as Parameters<typeof themeTokenCss>[0], name),
+  ]),
+) as CSSProperties;
 
 const styles = stylex.create({
   tag: {
@@ -61,7 +83,7 @@ export function InlineSwatch({
     return <>{`{@swatch ${token} ${mode}}`}</>;
   }
   return (
-    <span {...stylex.props(styles.tag)}>
+    <span style={TABLE_TOKENS} {...stylex.props(styles.tag)}>
       <ContextSwatch
         value={color}
         surface={mode}
@@ -72,7 +94,7 @@ export function InlineSwatch({
         radius={TABLE_SWATCH_RADIUS || undefined}
         decorative
       />
-      {color}
+      <ColorValueText>{color}</ColorValueText>
     </span>
   );
 }
