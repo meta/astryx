@@ -24,8 +24,8 @@
  *    squash title plus a fresh structural replay against that immutable tag is
  *    exempt. A title mismatch fails closed; it never broadens trust.
  * 4. Public API delta (`api-delta` mode): a pull request whose API changes
- *    remove a public row, narrow a type, make an optional member required, or
- *    add a required component prop, both against its merge base
+ *    remove a public row, make an optional member required, or add a required
+ *    component prop, both against its merge base
  *    (`api-changes.json`) and against the latest release
  *    (`api-changes-released.json`), needs a `[breaking]` Changeset naming that
  *    package. Rows tagged experimental are
@@ -587,12 +587,9 @@ function splitTopLevel(text, separator) {
   const parts = [];
   let depth = 0;
   let current = '';
-  let previous = '';
   for (const char of text) {
     if ('{[(<'.includes(char)) depth++;
-    else if ('}])>'.includes(char) && !(char === '>' && previous === '='))
-      depth--;
-    previous = char;
+    else if ('}])>'.includes(char)) depth--;
     if (char === separator && depth === 0) {
       parts.push(current.trim());
       current = '';
@@ -1006,29 +1003,17 @@ function rowShape(row, line) {
   return null;
 }
 
-const LITERAL =
-  /^(?:'[^']*'|"[^"]*"|`[^`]*`|-?\d+(?:\.\d+)?|true|false|null|undefined)$/;
-
 /**
- * Why a changed row breaks callers, or null when this check cannot tell. It
- * tells two cases: an optional member that becomes required, and a union that
- * loses a member while every member it loses is a literal or every member it
- * keeps was already there. Any other signature change goes to review.
+ * Why a changed row breaks callers, or null when this check does not tell: an
+ * optional member that becomes required. A narrowed type, a union edit and any
+ * other signature change go to review (spec:AST-017 FR8).
  * @returns {string|null}
  */
-export function narrowingOf(row) {
+export function requiredOf(row) {
   const before = rowShape(row, row.before);
   const after = rowShape(row, row.line);
   if (!before || !after) return null;
-  if (before.optional && !after.optional) return 'is now required';
-  const was = splitTopLevel(before.type, '|');
-  const now = splitTopLevel(after.type, '|');
-  const lost = was.filter(member => !now.includes(member));
-  if (lost.length === 0) return null;
-  const onlyLiterals = lost.every(member => LITERAL.test(member));
-  const subset = now.every(member => was.includes(member));
-  if (!onlyLiterals && !subset) return null;
-  return `no longer accepts ${lost.join(', ')}`;
+  return before.optional && !after.optional ? 'is now required' : null;
 }
 
 const INTERNAL_LIST = 'Reachable members tagged internal';
@@ -1058,7 +1043,10 @@ const rowKey = (pkg, row) =>
  * rows: each repeats a member whose own row is judged. An overload's identity
  * is its signature, so an item that loses one overload and gains another is a
  * changed signature for review, not a removal. A package with no comparison
- * yields no row.
+ * yields no row. Not checked here, and left to review (spec:AST-017 FR8): a
+ * narrowed type or union edit, an untagged member of an experimental item, an
+ * item that loses more overloads than it gains, and a required experimental
+ * prop.
  * @param {{packages: Array<object>}} apiChanges
  * @returns {Array<{pkg: string, key: string, label: string, reason: string}>}
  */
@@ -1084,7 +1072,7 @@ function incompatibleRowsOf(apiChanges) {
           row.member?.startsWith('overload ') &&
           gainsOverload.has(`${row.entry}\0${row.section}\0${row.item}`);
         reason = swapped ? null : 'removed';
-      } else if (row.change === 'changed') reason = narrowingOf(row);
+      } else if (row.change === 'changed') reason = requiredOf(row);
       else if (
         row.change === 'added' &&
         row.member &&
@@ -1152,8 +1140,9 @@ function readDelta({outcome, text, file, base}) {
  * (`api-changes-released.json`). The check fails closed: no merge base, a
  * report step that did not succeed, or a missing, unparseable or uncompared
  * file leaves the delta unavailable, so a removal can never pass because a
- * report did not run. A pull request whose report lists no package has nothing
- * to judge, and a package new at the head has nothing to remove.
+ * report did not run. When the merge-base delta has no row this check judges,
+ * the released delta is not read: there is nothing to confirm against it. A
+ * package new at the head has nothing to remove.
  * @param {{base: string|undefined, reportOutcome: string|undefined, text: string|null,
  *   releasedOutcome: string|undefined, releasedText: string|null}} input
  * @returns {{apiChanges: object, releasedChanges: object} | {unavailable: string}}
@@ -1173,7 +1162,7 @@ export function apiDeltaInput({
     base: 'merge base',
   });
   if (head.unavailable) return head;
-  if (head.delta.packages.length === 0)
+  if (incompatibleRowsOf(head.delta).length === 0)
     return {apiChanges: head.delta, releasedChanges: {packages: []}};
   const released = readDelta({
     outcome: releasedOutcome,
@@ -1196,10 +1185,19 @@ export function unavailableMessage(reason) {
   );
 }
 
+/**
+ * Rule 4. Whether a change ships anything to a stable package (rule 1's
+ * classifier): only such a change has a public API delta to judge (INV24). A
+ * change to Lab, tests, scripts or records passes without one.
+ */
+export function shipsToStablePackage({changes, base, head}) {
+  return checkCoverage({changes, base, head}).required.size > 0;
+}
+
 const CODEMOD_PATH = /^packages\/cli\/assets\/codemods\/transforms\//;
 
 /**
- * Rule 4. A package whose released public API this change removes or narrows needs a
+ * Rule 4. A package whose released public API this change removes or makes required needs a
  * `[breaking]` Changeset, added or edited by the change, naming it; while 0.x
  * check:changesets then admits that Changeset only when main declares the next
  * minor. Whether a codemod can rewrite callers is a review call, so a missing
@@ -1234,9 +1232,9 @@ export function checkApiDelta({
   for (const [pkg, rows] of byPkg) {
     if (breaking.has(pkg)) continue;
     problems.push(
-      `${pkg}: this change removes or narrows public API, and no [breaking] Changeset it adds names '${pkg}':\n` +
+      `${pkg}: this change removes released public API or makes it required, and no [breaking] Changeset it adds names '${pkg}':\n` +
         rows.map(r => `        - ${r.label}: ${r.reason}`).join('\n') +
-        `\n      Removing or narrowing public API breaks callers, so it ships only in the next\n` +
+        `\n      Removing public API or making it required breaks callers, so it ships only in the next\n` +
         `      breaking version (the next minor while 0.x). Add a [breaking] Changeset naming\n` +
         `      '${pkg}' (pnpm changeset:new); check:changesets admits it once main declares that minor.`,
     );
@@ -1247,7 +1245,7 @@ export function checkApiDelta({
   );
   if (incompatible.length && !addsCodemod)
     notes.push(
-      'This change removes or narrows public API and adds no codemod under packages/cli/assets/codemods/transforms/. ' +
+      'This change removes public API or makes it required and adds no codemod under packages/cli/assets/codemods/transforms/. ' +
         'If callers can be rewritten mechanically, add one; review decides.',
     );
   return {incompatible, problems, notes};
@@ -1332,6 +1330,24 @@ function main(argv) {
   const root = path.resolve(values.root);
 
   if (mode === 'api-delta') {
+    const mergeBase = git(root, [
+      'merge-base',
+      values.base,
+      values.head,
+    ]).trim();
+    const changes = diffChanges(root, mergeBase, values.head);
+    const head = gitTree(root, values.head);
+    const ships = shipsToStablePackage({
+      changes,
+      base: gitTree(root, mergeBase),
+      head,
+    });
+    if (!ships) {
+      console.log(
+        '✓ Public API delta — this change ships nothing to a stable package; no API delta to judge.',
+      );
+      return 0;
+    }
     const input = apiDeltaInput({
       base: values['merge-base'] ?? values.base,
       reportOutcome: values['report-outcome'],
@@ -1344,16 +1360,10 @@ function main(argv) {
       return 1;
     }
     const {apiChanges, releasedChanges} = input;
-    const mergeBase = git(root, [
-      'merge-base',
-      values.base,
-      values.head,
-    ]).trim();
-    const changes = diffChanges(root, mergeBase, values.head);
     const result = checkApiDelta({
       apiChanges,
       releasedChanges,
-      changesets: changedChangesets(changes, gitTree(root, values.head)),
+      changesets: changedChangesets(changes, head),
       changes,
     });
     for (const note of result.notes) console.log(`note: ${note}`);
@@ -1364,7 +1374,7 @@ function main(argv) {
       return 1;
     }
     console.log(
-      `✓ Public API delta — ${result.incompatible.length ? `${result.incompatible.length} removed or narrowed row(s), each package has a [breaking] Changeset` : 'nothing removed or narrowed'}`,
+      `✓ Public API delta — ${result.incompatible.length ? `${result.incompatible.length} removed or newly required row(s), each package has a [breaking] Changeset` : 'nothing released removed or made required'}`,
     );
     return 0;
   }

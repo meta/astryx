@@ -15,6 +15,7 @@ import {describe, expect, it} from 'vitest';
 import {parse as parseYaml} from 'yaml';
 import {
   apiDeltaInput,
+  shipsToStablePackage,
   unavailableMessage,
   checkApiDelta,
   classifyPath,
@@ -1164,7 +1165,7 @@ describe('rule 4 — a public API delta that removes or narrows needs [breaking]
     const result = judge([removedExport], [changeset('fix')]);
     expect(result.problems).toHaveLength(1);
     expect(result.problems[0]).toContain(
-      '@astryxdesign/core: this change removes or narrows public API',
+      '@astryxdesign/core: this change removes released public API or makes it required',
     );
     expect(result.problems[0]).toContain('. · Types · component Chip: removed');
   });
@@ -1175,39 +1176,14 @@ describe('rule 4 — a public API delta that removes or narrows needs [breaking]
     expect(result.problems[0]).toContain('component Button · tone: removed');
   });
 
-  it('passes a narrowed type with a [breaking] Changeset naming the package', () => {
-    const result = judge(
-      [narrowedType],
-      [changeset('breaking', '@astryxdesign/core', 'minor')],
-    );
-    expect(result.incompatible).toEqual([
-      {
-        pkg: '@astryxdesign/core',
-        label: '. · Types · type ChipSize',
-        reason: "no longer accepts 'lg'",
-      },
-    ]);
-    expect(result.problems).toEqual([]);
+  it('leaves a narrowed type to review: it is not judged', () => {
+    // A narrowed type or union edit goes to review (spec:AST-017 FR8).
+    expect(judge([narrowedType], [changeset('fix')])).toEqual({
+      incompatible: [],
+      problems: [],
+      notes: [],
+    });
   });
-
-  it('leaves that [breaking] Changeset to check:changesets, which refuses it while main declares a patch', () => {
-    const entry = changeset('breaking', '@astryxdesign/core', 'minor');
-    expect(judge([narrowedType], [entry]).problems).toEqual([]);
-    const names = new Set(['@astryxdesign/core']);
-    expect(
-      validateChangeset('change.md', entry.text, {
-        pre1: true,
-        pubNames: names,
-        allNames: names,
-        declaredTier: 'patch',
-        declaredVersion: '0.7.24',
-      }),
-    ).toContain(
-      'change.md: [breaking] cannot merge while main declares patch 0.7.24. ' +
-        'Plan the minor first, or keep the change compatible through deprecation.',
-    );
-  });
-
   it('passes an additive-only delta with a [feat] Changeset', () => {
     const widened = row(
       'changed',
@@ -1285,15 +1261,14 @@ describe('rule 4 — a public API delta that removes or narrows needs [breaking]
       'overload (props: BadgeProps & { experimental: { glow?: boolean } }) => ReactNode',
       "overload (props: Omit<BadgeProps, 'tone'> & { experimental: { glow?: boolean } }) => ReactNode @experimental",
     );
-    const narrowedAlias = row(
-      'changed',
+    const removedAlias = row(
+      'removed',
       'type ChipDensity',
       null,
       "type ChipDensity @experimental = 'compact'",
-      "type ChipDensity @experimental = 'compact' | 'cozy'",
     );
     expect(
-      judge([item, member, overload, narrowedAlias], [changeset('fix')])
+      judge([item, member, overload, removedAlias], [changeset('fix')])
         .incompatible,
     ).toEqual([]);
   });
@@ -1321,46 +1296,29 @@ describe('rule 4 — a public API delta that removes or narrows needs [breaking]
     expect(result.problems).toHaveLength(1);
   });
 
-  it('reads a tag written after an item name when it compares types', () => {
-    const narrowed = row(
-      'changed',
+  it('reads a tag written after an item name', () => {
+    const removed = row(
+      'removed',
       'type ChipTone',
       null,
-      "type ChipTone @deprecated = 'neutral'",
       "type ChipTone @deprecated = 'neutral' | 'accent'",
     );
-    expect(judge([narrowed], [changeset('fix')]).incompatible).toEqual([
+    const experimental = row(
+      'removed',
+      'type ChipDensity',
+      null,
+      "type ChipDensity @experimental = 'compact'",
+    );
+    expect(
+      judge([removed, experimental], [changeset('fix')]).incompatible,
+    ).toEqual([
       {
         pkg: '@astryxdesign/core',
         label: '. · Types · type ChipTone',
-        reason: "no longer accepts 'accent'",
+        reason: 'removed',
       },
     ]);
   });
-
-  it('splits a union around a function type', () => {
-    const narrowed = row(
-      'changed',
-      'type Handler',
-      null,
-      "type Handler = 'none' | (() => void)",
-      "type Handler = 'none' | (() => void) | 'auto'",
-    );
-    const widened = row(
-      'changed',
-      'type Other',
-      null,
-      "type Other = 'a' | ((x: string) => void) | 'b'",
-      "type Other = 'a' | ((x: string) => void)",
-    );
-    expect(
-      judge([narrowed, widened], [changeset('fix')]).incompatible.map(r => [
-        r.label,
-        r.reason,
-      ]),
-    ).toEqual([['. · Types · type Handler', "no longer accepts 'auto'"]]);
-  });
-
   it('leaves a signature change it cannot classify, and a new default, to review', () => {
     const signature = row(
       'changed',
@@ -1419,49 +1377,47 @@ describe('rule 4 — a public API delta that removes or narrows needs [breaking]
     expect(result).toEqual({incompatible: [], problems: [], notes: []});
   });
 
-  it('passes a narrowing that does not narrow the released type', () => {
-    // Main widened ChipSize after the release; this change takes the widening back.
+  it('fails a prop main added after the release once this change makes it required', () => {
     const sinceBase = row(
       'changed',
-      'type ChipSize',
-      null,
-      "type ChipSize = 'sm' | 'md'",
-      "type ChipSize = 'sm' | 'md' | 'lg'",
+      'component Button',
+      'size',
+      'prop size: ButtonSize',
+      'prop size?: ButtonSize',
     );
-    expect(judge([sinceBase], [changeset('fix')], [], []).incompatible).toEqual(
-      [],
+    // The latest release had no size prop: against it, the prop is new and required.
+    const sinceRelease = row(
+      'added',
+      'component Button',
+      'size',
+      'prop size: ButtonSize',
     );
-  });
-
-  it('still fails a removal from the released surface', () => {
-    const result = judge([removedProp], [changeset('feat')], [], [removedProp]);
+    const result = judge([sinceBase], [changeset('feat')], [], [sinceRelease]);
+    expect(result.incompatible.map(r => r.reason)).toEqual(['is now required']);
     expect(result.problems).toHaveLength(1);
-    expect(result.problems[0]).toContain('component Button · tone: removed');
   });
-
   it('reads a row as experimental from its released side, so a stable row cannot be demoted out', () => {
     const demoted = row(
       'changed',
-      'type ChipTone',
-      null,
-      "type ChipTone @experimental = 'neutral'",
-      "type ChipTone = 'neutral' | 'accent'",
+      'component Chip',
+      'label',
+      'prop label: string @experimental',
+      'prop label?: string',
     );
     expect(
       judge([demoted], [changeset('fix')]).incompatible.map(r => r.reason),
-    ).toEqual(["no longer accepts 'accent'"]);
+    ).toEqual(['is now required']);
     const wasExperimental = row(
       'changed',
-      'type ChipGlow',
-      null,
-      "type ChipGlow = 'soft'",
-      "type ChipGlow @experimental = 'soft' | 'hard'",
+      'component Chip',
+      'glow',
+      'prop glow: boolean',
+      'prop glow?: boolean @experimental',
     );
     expect(judge([wasExperimental], [changeset('fix')]).incompatible).toEqual(
       [],
     );
   });
-
   it('treats canonical experimental boundaries as experimental without a tag', () => {
     const cliExperimental = {
       ...row(
@@ -1473,11 +1429,10 @@ describe('rule 4 — a public API delta that removes or narrows needs [breaking]
       entry: './api/experimental',
     };
     const experimentalProp = row(
-      'changed',
+      'removed',
       'component Badge',
       'experimental',
       'prop experimental?: { glow?: boolean }',
-      "prop experimental?: { glow?: boolean; tone?: 'soft' | 'hard' }",
     );
     const checkApi = (rows, pkg) =>
       checkApiDelta({
@@ -1521,21 +1476,6 @@ describe('rule 4 — a public API delta that removes or narrows needs [breaking]
     expect(
       judge([gone], [changeset('fix')]).incompatible.map(r => r.reason),
     ).toEqual(['removed']);
-  });
-
-  it('runs in the CI workflow after the API changes are written', () => {
-    const workflow = fs.readFileSync(
-      new URL('../../.github/workflows/ci.yml', import.meta.url),
-      'utf8',
-    );
-    const report = workflow.indexOf(
-      'node scripts/api-report/cli.mjs --changes',
-    );
-    const gate = workflow.indexOf(
-      'node scripts/release/changeset-coverage.mjs api-delta',
-    );
-    expect(report).toBeGreaterThan(-1);
-    expect(gate).toBeGreaterThan(report);
   });
 });
 
@@ -1658,13 +1598,50 @@ describe('rule 4 — the API delta fails closed when it is unavailable', () => {
     ).toEqual([]);
   });
 
+  it('does not read the released delta when the merge-base delta has nothing to judge', () => {
+    const additive = file([
+      {
+        pkg: '@astryxdesign/core',
+        baseline: false,
+        baseSource: 'build',
+        rows: [
+          {
+            change: 'added',
+            entry: '.',
+            section: 'Components',
+            item: 'component Button',
+            member: 'loading',
+            line: 'prop loading?: boolean',
+          },
+        ],
+      },
+    ]);
+    const input = apiDeltaInput({
+      base: 'abc',
+      reportOutcome: 'success',
+      text: additive,
+      releasedOutcome: 'skipped',
+      releasedText: null,
+    });
+    expect(input.unavailable).toBeUndefined();
+  });
+
   it('fails when the released surface is unavailable', () => {
     const core = file([
       {
         pkg: '@astryxdesign/core',
         baseline: false,
         baseSource: 'build',
-        rows: [],
+        rows: [
+          {
+            change: 'removed',
+            entry: '.',
+            section: 'Components',
+            item: 'component Chip',
+            member: null,
+            line: 'component Chip',
+          },
+        ],
       },
     ]);
     const base = {base: 'abc', reportOutcome: 'success', text: core};
@@ -1793,16 +1770,6 @@ describe('rule 4 — CI reads the latest release surface', () => {
     );
     expect(gate.if).not.toContain('api_report_outcome');
   });
-
-  it("keeps main's API surface for 90 days", () => {
-    const deploy = fs.readFileSync(
-      new URL('../../.github/workflows/deploy.yml', import.meta.url),
-      'utf8',
-    );
-    expect(deploy).toMatch(
-      /name: api-surface-main-\$\{\{ needs\.main-commit\.outputs\.sha \}\}\n\s+path: api-surface\/\n\s+retention-days: 90/,
-    );
-  });
 });
 
 describe('rule 4 — the test join enforces the breaking-change check', () => {
@@ -1842,5 +1809,48 @@ describe('rule 4 — the test join enforces the breaking-change check', () => {
   it('passes the join when breaking-changeset succeeds or is skipped', () => {
     expect(runs('success')).toBe(false);
     expect(runs('skipped')).toBe(false);
+  });
+});
+
+describe('rule 4 — only a change that ships to a stable package has an API delta', () => {
+  const nameStatus = (baseFiles, headFiles) =>
+    [...new Set([...Object.keys(baseFiles), ...Object.keys(headFiles)])]
+      .filter(file => baseFiles[file] !== headFiles[file])
+      .map(file => ({
+        filename: file,
+        previous_filename: null,
+        status:
+          baseFiles[file] === undefined
+            ? 'A'
+            : headFiles[file] === undefined
+              ? 'D'
+              : 'M',
+      }));
+  const ships = overrides => {
+    const base = repo();
+    const head = repo(overrides);
+    return shipsToStablePackage({
+      changes: nameStatus(base, head),
+      base: memoryTree(base, 'base'),
+      head: memoryTree(head, 'head'),
+    });
+  };
+
+  it('passes a change to Lab, scripts or tests without reading a delta', () => {
+    expect(
+      ships({'packages/lab/src/Thing.tsx': 'export const Thing = 1;\n'}),
+    ).toBe(false);
+    expect(ships({'scripts/check-changesets.mjs': '// changed\n'})).toBe(false);
+    expect(
+      ships({'packages/core/src/Button/Button.test.tsx': 'test(2);\n'}),
+    ).toBe(false);
+  });
+
+  it('judges a change to a stable package source', () => {
+    expect(
+      ships({
+        'packages/core/src/Button/Button.tsx': 'export const Button = 2;\n',
+      }),
+    ).toBe(true);
   });
 });

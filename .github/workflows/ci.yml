@@ -3006,8 +3006,8 @@ jobs:
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
         uses: ./.github/actions/setup
 
-      # Main keeps each commit's size records and API surface for 14 days
-      # (deploy.yml): every public component's sizes, every published
+      # Main keeps each commit's size records for 14 days and its API surface
+      # for 90 (deploy.yml): every public component's sizes, every published
       # package's, and every published package's API report. The merge base is
       # compared from them; it is built here only when Main kept no component
       # record for it. The lookup runs before the Storybook build so that build
@@ -3474,7 +3474,9 @@ jobs:
 
       # Main kept no surface of the latest release's cut commit, or its
       # download failed: build the release tag and record its surface. It runs
-      # only then, so its minutes show up only when it is needed.
+      # only then, so its minutes show up only when it is needed. Its bound
+      # keeps it inside this job's own; when it runs out, breaking-changeset
+      # fails closed and a re-run tries again.
       - name: Note a head that predates cli.mjs, for the released surface build
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && github.event_name == 'pull_request' && env.INTERACTION_CHECK_BASE != 'true' && steps.released-surface.outputs.tag != '' && steps.released-download.outcome != 'success') && hashFiles('scripts/api-report/cli.mjs') == ''
         run: echo "::notice::This pull request's head has no cli.mjs, so the latest release's API surface is not built and breaking-changeset fails closed; merging main runs it."
@@ -3483,7 +3485,7 @@ jobs:
         id: released-build
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && github.event_name == 'pull_request' && env.INTERACTION_CHECK_BASE != 'true' && steps.released-surface.outputs.tag != '' && steps.released-download.outcome != 'success' && hashFiles('scripts/api-report/cli.mjs') != ''
         continue-on-error: true
-        timeout-minutes: 20
+        timeout-minutes: 8
         env:
           TAG: ${{ steps.released-surface.outputs.tag }}
         run: |

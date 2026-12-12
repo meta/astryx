@@ -772,8 +772,8 @@ release keep working. Name an id the way the failure prints it, such as
 slugs and docs routes, are data and may change.
 
 CI also reads the pull request's API changes after it builds the packages. When
-they remove a public export, prop or type member, narrow a type (a union loses a
-member, or an optional member becomes required), or add a required component prop,
+they remove a public export, prop or type member, make an optional member
+required, or add a required component prop,
 and the latest release ships what changes, the pull request needs a `[breaking]`
 Changeset naming that package. API that main added after the latest release is not
 judged: changing it again breaks no released caller. While `0.x`,
