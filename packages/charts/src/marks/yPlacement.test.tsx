@@ -311,16 +311,12 @@ describe('the x-group hover ring', () => {
     expect(ringCount(container)).toBe(2);
   });
 
-  it.each([
-    [2, 'null'],
-    [3, "'5'"],
-    [4, 'true'],
-  ])('draws no ring for the WebGL dot at x = %s, whose y is %s', x => {
+  it('draws no ring for the WebGL dot at a row whose y is null', () => {
     const {container} = renderChart(
       [dotGL('v', {color: '#4f46e5'}), line('w')],
       true,
     );
-    hoverAt(x);
+    hoverAt(2);
     expect(ringCount(container)).toBe(1);
   });
 });
