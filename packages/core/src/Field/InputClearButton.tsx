@@ -123,7 +123,15 @@ export interface InputClearButtonProps {
    * visible tooltip is always the localized generic "Clear".
    */
   label: string;
+  /**
+   * Called with the click event when a pointer press, Enter, or Space
+   * activates the button.
+   */
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  /**
+   * StyleX styles for the button, applied after its own. Must be a
+   * `stylex.create()` value, not an inline style object.
+   */
   xstyle?: stylex.StyleXStyles;
   /** Extra class names merged onto the clear glyph beside its canonical target. */
   iconClassName?: string;
@@ -197,6 +205,16 @@ function renderInputClearButton({
   );
 }
 
+/**
+ * The clear button the built-in inputs use, for a custom input that needs the
+ * same themed clear action. It shows the localized "Clear" tooltip and takes
+ * its accessible name from `label`.
+ *
+ * @example
+ * ```
+ * <InputClearButton label="Clear search" onClick={() => setQuery('')} />
+ * ```
+ */
 export function InputClearButton(props: InputClearButtonProps): ReactNode {
   const t = useComponentTranslator();
   return renderInputClearButton({
