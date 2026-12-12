@@ -328,7 +328,10 @@ function checkRest(
   );
   const glyph =
     rest.glyphColor == null ? 0 : contrast(rest.glyphColor, rest.surface);
-  check(glyph >= NON_TEXT_CONTRAST, `glyph contrast ${glyph.toFixed(2)}`);
+  check(
+    glyph >= NON_TEXT_CONTRAST,
+    `glyph contrast ${glyph.toFixed(2)} (${rest.glyphColor} on ${rest.surface})`,
+  );
   if (rest.field != null) {
     const toEnd =
       item.direction === 'ltr'
@@ -412,7 +415,10 @@ async function interact(
     `outline ${JSON.stringify(focus.outline)}`,
   );
   const outline = contrast(focus.outline.color, focus.surface);
-  check(outline >= NON_TEXT_CONTRAST, `outline contrast ${outline.toFixed(2)}`);
+  check(
+    outline >= NON_TEXT_CONTRAST,
+    `outline contrast ${outline.toFixed(2)} (${focus.outline.color} on ${focus.surface})`,
+  );
   const axe = await checkAxe(page, check);
   await frame('focus', {
     ...focus,
@@ -497,7 +503,7 @@ for (const [mode, systemScheme] of [
       const outline = contrast(focus.outline.color, focus.surface);
       check(
         outline >= NON_TEXT_CONTRAST,
-        `forced outline contrast ${outline.toFixed(2)}`,
+        `forced outline contrast ${outline.toFixed(2)} (${focus.outline.color} on ${focus.surface})`,
       );
       await frame('focus', {
         ...focus,
