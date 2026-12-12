@@ -121,6 +121,8 @@ function createHarness({
     creator: {login: 'github-actions[bot]'},
     created_at: '2026-08-30T09:00:00Z',
   },
+  // When the head was pushed: its commit's committer date.
+  headPushedAt = '2026-08-30T09:30:00Z',
 } = {}) {
   const files = changedFiles ?? [changedFile];
   const state = {
@@ -223,7 +225,13 @@ function createHarness({
           return {data: {body}};
         },
       },
+      checks: {
+        listSuitesForRef: async () => ({data: {check_suites: []}}),
+      },
       repos: {
+        getCommit: async () => ({
+          data: {commit: {committer: {date: headPushedAt}}},
+        }),
         compareCommitsWithBasehead: async ({basehead}) => ({
           data: {files: filesAt[basehead.split('...')[1]] ?? files},
         }),
@@ -1960,6 +1968,188 @@ describe('spec owner workflow reconciliation', () => {
           state: 'pending',
           description:
             'Mirrors review-required · spec too large to reconcile automatically',
+        });
+      });
+
+      describe('when an earlier run already decided this head', () => {
+        const earlierSuccess = (createdAt = '2026-08-30T10:00:00Z') => ({
+          ...trustedStatus({
+            runId: 99n,
+            state: 'success',
+            description: 'Mirrors review-required \u00b7 spec ok (@cixzhang)',
+          }),
+          created_at: createdAt,
+        });
+        const approvedGate = {
+          ...reviewGate(
+            '\u2705 Spec approved by @cixzhang \u00b7 Review complete.',
+            'success',
+          ),
+          target_url: canonicalRunUrl(repository, '99', '1'),
+          created_at: '2026-08-30T10:00:00Z',
+        };
+
+        it('restores that success after an /approve-spec run too large to decide', async () => {
+          // A maintainer's dispatch decides success; the comment run of the
+          // same /approve-spec has a newer run id and claims the head, then
+          // stops at the budget.
+          const harness = createHarness({
+            changedFiles: moved,
+            headContent: currentRecord,
+            baseContent: currentRecord,
+            statuses: [approvedGate, earlierSuccess()],
+          });
+          countRequests(harness);
+
+          await commentRun(harness, ownerComment(`/approve-spec ${head}`));
+
+          // Written under this run's own link, so a later run finds it.
+          expect(latestGateStatus(harness.state)).toMatchObject({
+            state: 'success',
+            target_url: canonicalRunUrl(repository, '100', '1'),
+          });
+          // Its page names the run it restored and asks for no dispatch.
+          expect(harness.state.summary).toContain(
+            canonicalRunUrl(repository, '99', '1'),
+          );
+          expect(
+            harness.state.calls.some(call =>
+              call.startsWith('warning:Stopped after'),
+            ),
+          ).toBe(false);
+          expect(latestReviewGate(harness.state)).toMatchObject({
+            state: 'success',
+          });
+        });
+
+        it('still waits as too large after a /revoke-spec run too large to decide', async () => {
+          const harness = createHarness({
+            changedFiles: moved,
+            headContent: currentRecord,
+            baseContent: currentRecord,
+            statuses: [approvedGate, earlierSuccess()],
+          });
+          countRequests(harness);
+
+          await commentRun(harness, ownerComment(`/revoke-spec ${head}`));
+
+          expect(latestReviewGate(harness.state)).toMatchObject({
+            state: 'pending',
+            description: tooLarge,
+          });
+        });
+
+        it('keeps the success through a second /approve-spec run too large to decide', async () => {
+          const harness = createHarness({
+            changedFiles: moved,
+            headContent: currentRecord,
+            baseContent: currentRecord,
+            statuses: [approvedGate, earlierSuccess()],
+          });
+          countRequests(harness);
+
+          await commentRun(harness, ownerComment(`/approve-spec ${head}`));
+          harness.github.__rateLimitBackoff.requests = 0;
+          await commentRun(
+            harness,
+            ownerComment(`/approve-spec ${head}`, '2026-08-30T10:09:00Z'),
+            101n,
+          );
+
+          expect(latestGateStatus(harness.state)).toMatchObject({
+            state: 'success',
+            target_url: canonicalRunUrl(repository, '101', '1'),
+          });
+          expect(latestReviewGate(harness.state)).toMatchObject({
+            state: 'success',
+          });
+        });
+
+        it('still waits as too large after an owner revoked that success', async () => {
+          const harness = createHarness({
+            changedFiles: moved,
+            headContent: currentRecord,
+            baseContent: currentRecord,
+            statuses: [approvedGate, earlierSuccess()],
+            comments: [
+              ownerComment(`/revoke-spec ${head}`, '2026-08-30T10:02:00Z'),
+            ],
+          });
+          countRequests(harness);
+
+          await commentRun(harness, ownerComment(`/approve-spec ${head}`));
+
+          expect(latestReviewGate(harness.state)).toMatchObject({
+            state: 'pending',
+            description: tooLarge,
+          });
+        });
+
+        it('still waits as too large after an owner reviewed since that success', async () => {
+          const harness = createHarness({
+            changedFiles: moved,
+            headContent: currentRecord,
+            baseContent: currentRecord,
+            statuses: [approvedGate, earlierSuccess()],
+            reviews: [
+              {
+                user: {login: 'cixzhang'},
+                state: 'CHANGES_REQUESTED',
+                commit_id: head,
+                submitted_at: '2026-08-30T10:03:00Z',
+              },
+            ],
+          });
+          countRequests(harness);
+
+          await commentRun(harness, ownerComment(`/approve-spec ${head}`));
+
+          expect(latestReviewGate(harness.state)).toMatchObject({
+            state: 'pending',
+            description: tooLarge,
+          });
+        });
+
+        it('still waits as too large after a review was dismissed since that success', async () => {
+          const harness = createHarness({
+            changedFiles: moved,
+            headContent: currentRecord,
+            baseContent: currentRecord,
+            statuses: [approvedGate, earlierSuccess()],
+            timeline: [
+              {
+                event: 'review_dismissed',
+                created_at: '2026-08-30T10:03:00Z',
+                actor: {login: 'someone'},
+                dismissed_review: {review_id: 7, state: 'approved'},
+              },
+            ],
+          });
+          countRequests(harness);
+
+          await commentRun(harness, ownerComment(`/approve-spec ${head}`));
+
+          expect(latestReviewGate(harness.state)).toMatchObject({
+            state: 'pending',
+            description: tooLarge,
+          });
+        });
+
+        it('still waits as too large when that success is older than the head push', async () => {
+          const harness = createHarness({
+            changedFiles: moved,
+            headContent: currentRecord,
+            baseContent: currentRecord,
+            statuses: [approvedGate, earlierSuccess('2026-08-30T09:00:00Z')],
+          });
+          countRequests(harness);
+
+          await commentRun(harness, ownerComment(`/approve-spec ${head}`));
+
+          expect(latestReviewGate(harness.state)).toMatchObject({
+            state: 'pending',
+            description: tooLarge,
+          });
         });
       });
 
