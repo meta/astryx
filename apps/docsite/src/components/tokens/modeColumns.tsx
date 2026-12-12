@@ -7,8 +7,8 @@
  * @input A table with a column of light values and a column of dark values.
  * @output The mode column header: the full header, and on a phone a short
  *   one while the full one stays for assistive technology. A Table plugin
- *   that sizes the mode columns from a custom property that a media-query
- *   style sets on the table.
+ *   that sizes the mode columns from a custom property that a style sets on
+ *   the table.
  * @position Shared by the color token tables (ColorTokenTable.tsx) and the
  *   doc tables with swatch tags (TableBlock.tsx).
  */
@@ -27,9 +27,9 @@ export const PHONE_HEADERS = {light: 'Light', dark: 'Dark'} as const;
 export const PHONE_MODE_COLUMN = 68;
 
 /**
- * The mode column width. Each table sets `--docs-color-mode-column` with a
- * media-query style, so CSS picks the width and the server render already
- * fits the reader's screen.
+ * The mode column width. Each table sets `--docs-color-mode-column` in CSS,
+ * so CSS picks the width and the server render already fits the reader's
+ * screen.
  */
 const MODE_COLUMN_WIDTH = 'var(--docs-color-mode-column)';
 

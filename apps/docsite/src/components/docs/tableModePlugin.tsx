@@ -5,11 +5,12 @@
 /**
  * @file tableModePlugin.tsx
  * @input A doc table's headers and the mode columns tableModes.ts found.
- * @output A Table plugin: the mode columns get a fixed width and the other
- *   columns share the rest, none below its floor; a fixed-width column among
- *   them, such as Name, grows from its width. A table whose floors need more
- *   room than the page gives scrolls sideways. On a phone each mode column
- *   has a short header, while assistive technology still reads the full one.
+ * @output A Table plugin: each mode column takes half the room the other
+ *   columns' floors leave in the table's frame, from 110px to 144px, and the
+ *   other columns share the rest, none below its floor; a fixed-width column
+ *   among them, such as Name, grows from its width. A frame too narrow for
+ *   the floors scrolls sideways. On a phone each mode column has a short
+ *   header, while assistive technology still reads the full one.
  * @position TableBlock.tsx adds it to a table that has mode columns.
  */
 
@@ -33,33 +34,13 @@ import type {TableModes} from './tableModes';
 type Row = Record<string, unknown>;
 
 /**
- * The mode column width at each screen width. A swatch is 28px and a value
- * is at most nine characters (`#RRGGBBAA`). A 144px column holds both on one
- * line. A 110px column puts the value under its swatch, and holds a whole
- * value and a whole word such as "container". A table whose other columns'
- * floors need more than WIDE_ROOM takes the narrow column at every width, so
- * those columns keep their floors; every table takes it on a phone.
+ * A swatch is 28px and a value is at most nine characters (`#RRGGBBAA`). A
+ * WIDE_MODE_COLUMN column holds both on one line. A NARROW_MODE_COLUMN column
+ * puts the value under its swatch, and holds a whole value and a whole word
+ * such as "container".
  */
-const widths = stylex.create({
-  wide: {
-    '--docs-color-mode-column': {
-      default: '144px',
-      '@media (max-width: 768px)': '110px',
-    },
-  },
-  narrow: {
-    '--docs-color-mode-column': '110px',
-  },
-});
-
-/** The narrowest mode column, which sets the table's minimum width. */
+const WIDE_MODE_COLUMN = 144;
 const NARROW_MODE_COLUMN = 110;
-
-/**
- * The room two wide mode columns leave for the other columns' floors: the
- * docs column is 708px wide at 1280px, beside the page outline.
- */
-const WIDE_ROOM = 708 - 2 * 144;
 
 /** The narrowest a column may get: its fixed width, or its floor. */
 function floorOf(column: TableColumn<Row>): number {
@@ -76,6 +57,15 @@ const styles = stylex.create({
     flexWrap: 'wrap',
     rowGap: 4,
   },
+  // The table's frame is the container the mode column width reads.
+  frame: {
+    containerType: 'inline-size',
+  },
+  // Each mode column takes half the room the other columns' floors leave in
+  // the frame, between the narrow and the wide width.
+  modeColumns: (otherFloors: string) => ({
+    '--docs-color-mode-column': `clamp(${NARROW_MODE_COLUMN}px, (100cqi - ${otherFloors}) / 2, ${WIDE_MODE_COLUMN}px)`,
+  }),
 });
 
 export function tableModePlugin(
@@ -91,11 +81,32 @@ export function tableModePlugin(
   const otherFloors = tableColumns
     .filter(column => modeOf(column.key) == null)
     .reduce((sum, column) => sum + floorOf(column), 0);
+  const widths = modeColumnWidths<Row>(
+    key => modeOf(key) != null,
+    styles.modeColumns(`${otherFloors}px`),
+  );
   return {
-    ...modeColumnWidths<Row>(
-      key => modeOf(key) != null,
-      otherFloors > WIDE_ROOM ? widths.narrow : widths.wide,
-    ),
+    ...widths,
+    // The table is never narrower than the other columns' floors beside the
+    // mode columns at the width they draw, so no column goes below its floor;
+    // a frame too narrow for that scrolls sideways.
+    transformTable: props => {
+      const next = widths.transformTable?.(props) ?? props;
+      return {
+        ...next,
+        htmlProps: {
+          ...next.htmlProps,
+          style: {
+            ...next.htmlProps.style,
+            minWidth: `calc(${otherFloors}px + 2 * var(--docs-color-mode-column))`,
+          },
+        },
+      };
+    },
+    transformScrollWrapper: props => ({
+      ...props,
+      xstyle: [...props.xstyle, styles.frame],
+    }),
     transformColumns: columns =>
       columns.map(column => {
         const mode = modeOf(column.key);
