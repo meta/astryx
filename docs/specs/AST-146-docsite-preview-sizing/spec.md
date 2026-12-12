@@ -65,8 +65,7 @@ fallbacks; neither decides how a frame sizes a preview.
 - Preview height, the frame's minimum height, the showcase stage's gutters and
   aspect ratio, and how a frame centers and scrolls a preview that is not
   recovered.
-- The structure of a frame's elements. This spec prescribes none, and a frame
-  keeps its wrappers for the previews it does not recover.
+- The structure of a frame's elements. This spec prescribes none.
 - An authoring field. `TemplateDoc` and component docs gain no field, and the
   generated example and showcase registries carry no sizing fact.
 - Equivalent internal implementations remain valid when they satisfy this
@@ -100,7 +99,7 @@ fallbacks; neither decides how a frame sizes a preview.
   whose own styles fix its inline size at zero stays at zero. The frame keeps
   the example root's layout reset (`component:Layout` FR8) and the stage's
   gutters. A showcase that does not collapse in the wide stage keeps the
-  structure it has there.
+  size and position it has there.
 
 - **FR3 — Recovery follows the current preview and holds while it is
   mounted.** A recovered preview stays recovered while the same preview stays
