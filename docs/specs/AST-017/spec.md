@@ -820,8 +820,8 @@ one removal merged ahead of the decision to allow it.
   main that changes every fixed-group package version, every generated exact internal
   pin, the lockfile, and version-stamped compatibility asset to the successor plan. The
   default is the cut version's patch successor. The minor successor is used only when
-  Cindy explicitly names that minor as the next plan; pending `[breaking]` Changesets
-  are not that decision. The plan MUST NOT merge before the cut version's first
+  Cindy or Ivor (`@imdreamrunner`) explicitly names that minor as the next plan;
+  either one alone decides. Pending `[breaking]` Changesets are not that decision. The plan MUST NOT merge before the cut version's first
   publication effect (FR49) makes it non-reusable. Under DEC-34, a tagged version with
   no publication effect anywhere stays reusable for an owner recut from the moment its
   tag appears, however often a recut replaces that tag, until its first publication
@@ -1066,7 +1066,7 @@ fail closed. A release branch releases the cut's declaration unchanged and admit
 incompatible work only when it is a minor; the Changeset cannot choose that version
 itself. Published branch bytes squash back into current main without regeneration,
 post-cut consumption, or plan changes. Release tooling prepares the separate successor
-plan at cut time—patch by default, minor only when Cindy names it—and holds it until the
+plan at cut time—patch by default, minor only when Cindy or Ivor names it—and holds it until the
 cut version becomes non-reusable. It may then land before or after merge-back without
 holding unrelated main work; a terminal cut with neither an immutable tag nor stable
 package publication closes it unmerged.
@@ -1384,7 +1384,7 @@ contracts readers and automation rely on.
 ### DEC-15 — Main declares the plan; publication enforces ordering
 
 **Reference:** `spec:AST-017/DEC-15`
-**Decider:** `cixzhang`, `2026-10-09`; revised `2026-10-12`
+**Decider:** `cixzhang`, `2026-10-09`; revised `2026-10-12` and `2026-12-11`
 
 Main's `package.json` carries the owner-selected next planned version. Release tooling
 runs on a release branch and takes the cut declaration unchanged; admission, versioning,
@@ -1392,7 +1392,8 @@ changelogs, and stable publication happen there. Later main planning cannot chan
 branch release. After publication, a three-way squash projection returns the exact
 release-owned branch bytes to current main while preserving post-cut work and main's
 declaration. A separate owner change declares the patch successor by default, or the
-minor successor only when Cindy names it.
+minor successor only when Cindy or Ivor (`@imdreamrunner`) names it. Either one
+alone decides; neither needs the other's approval.
 
 Required pull-request lint does not compare main's declaration with stable or an active
 cut, because prerelease ordering belongs to canary publication rather than ordinary PR
