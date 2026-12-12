@@ -365,7 +365,6 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
     isTouchHover,
     handleMouseArrival,
     handleMouseDeparture,
-    takeAbsorbedEntry,
     syncPointerStream,
   } = useTouchTriggerInternal({
     touchTrigger,
@@ -403,30 +402,37 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
     }, hideDelay);
   }, [isOpen, clearTimeouts, hideLayer, hideDelay]);
 
+  // Whether this trigger's mouse entry came from a finger, until its mouse
+  // leave. A mouse that then rests on the trigger gets no new mouseenter.
+  const isEntryAbsorbedRef = useRef(false);
+
   // Event handlers
   const handleMouseEnter = useCallback(() => {
     // A tap synthesizes mouseenter. On touch the tap path owns the decision,
     // so hover must not also fire — without this a hover card opens on every
     // tap of its trigger and has nothing to close it.
-    if (handleMouseArrival()) {
+    isEntryAbsorbedRef.current = handleMouseArrival();
+    if (isEntryAbsorbedRef.current) {
       return;
     }
     scheduleShow();
   }, [handleMouseArrival, scheduleShow]);
 
-  // A mouse that rests on the trigger after a tap the gate absorbed gets no
-  // new mouseenter, so its pointerenter starts the hover.
+  // A mouse or pen that arrives while a finger's entry holds starts the hover
+  // from its pointerenter.
   const handleTriggerPointerEnter = useCallback(
     (event: PointerEvent) => {
       handlePointerEnter(event);
-      if (takeAbsorbedEntry(event)) {
+      if (isEntryAbsorbedRef.current && event.pointerType !== 'touch') {
+        isEntryAbsorbedRef.current = false;
         scheduleShow();
       }
     },
-    [handlePointerEnter, takeAbsorbedEntry, scheduleShow],
+    [handlePointerEnter, scheduleShow],
   );
 
   const handleMouseLeave = useCallback(() => {
+    isEntryAbsorbedRef.current = false;
     // On touch the synthesized mouseleave arrives with the next tap elsewhere,
     // which the outside-tap dismissal already handles.
     handleMouseDeparture();

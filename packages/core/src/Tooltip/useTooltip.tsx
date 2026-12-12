@@ -518,7 +518,6 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     answerTap,
     handleMouseArrival,
     handleMouseDeparture,
-    takeAbsorbedEntry,
     syncPointerStream,
   } = useTouchTriggerInternal(
     {
@@ -635,15 +634,16 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     }
   }, []);
 
-  // Event handlers
+  // Event handlers. Returns whether the hover counts.
   const handleHover = useCallback(() => {
     // A tap synthesizes mouseenter. On touch the tap path owns the decision,
     // so hover must not also fire — including the tap that just opened the
     // tooltip, which would otherwise be double-handled.
     if (handleMouseArrival()) {
-      return;
+      return false;
     }
     scheduleShow();
+    return true;
   }, [handleMouseArrival, scheduleShow]);
 
   // Set from a mouse or pen's arrival on the trigger until it first moves
@@ -659,18 +659,6 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
   const handleMouseEnter = useCallback(() => {
     isArrivalUnmovedRef.current = !isTouchPointerRef.current;
   }, [isTouchPointerRef]);
-  // A mouse that rests on the trigger after a tap the gate absorbed gets no
-  // new mouseenter, and the tap's own move used up the first-move open. Its
-  // pointerenter arms that open again.
-  const handleTriggerPointerEnter = useCallback(
-    (event: PointerEvent) => {
-      handlePointerEnter(event);
-      if (takeAbsorbedEntry(event)) {
-        isArrivalUnmovedRef.current = true;
-      }
-    },
-    [handlePointerEnter, takeAbsorbedEntry],
-  );
   const handlePointerMove = useCallback(
     (event: MouseEvent) => {
       if (
@@ -680,8 +668,12 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       ) {
         return;
       }
-      isArrivalUnmovedRef.current = false;
-      handleHover();
+      // A tap's own move does not use up the first-move open. A mouse that
+      // then rests on the trigger gets no new mouseenter, so its first move
+      // opens the tooltip.
+      if (handleHover()) {
+        isArrivalUnmovedRef.current = false;
+      }
     },
     [handleHover],
   );
@@ -865,7 +857,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     handleFocusIn,
     handleFocusOut,
     handleHeldFocusOut,
-    handlePointerEnter: handleTriggerPointerEnter,
+    handlePointerEnter,
     handlePointerDown,
     focusTrigger,
     isEnabled,
