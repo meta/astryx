@@ -1472,6 +1472,27 @@ export class GestureHost {
       : Number.NEGATIVE_INFINITY;
   }
 
+  /**
+   * @internal Whether a finger or pen down inside `node` is one a recognizer
+   * holds now: its gesture on that press began. On Android that press's own
+   * menu event is the holder's, not a context request's (contextRequest.ts).
+   */
+  isPressHeldIn(node: Node): boolean {
+    return this.arena.touches.some(
+      touch =>
+        touch.phase !== 'ended' &&
+        touch.phase !== 'cancelled' &&
+        touch.target instanceof Node &&
+        containsAlongFlatTree(node, touch.target) &&
+        this.arena
+          .participantsOf(touch.id)
+          .some(
+            recognizer =>
+              recognizer.state === 'began' || recognizer.state === 'changed',
+          ),
+    );
+  }
+
   private registrationFor(element: Element): Registration {
     this.watchPointer();
     let registration = this.registry.get(element);

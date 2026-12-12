@@ -3,7 +3,8 @@
 /**
  * @file selectionLock.ts
  * @input The elements a held touch contact presses, and the touch's target
- * @output lockSelection and locksSelectionFor give a held finger's lock.
+ * @output lockSelection and locksSelectionFor give a held finger's lock,
+ *   and lockSelectionWhileHeld holds it for a hold no recognizer takes.
  *   lockDragSelection gives a claimed mouse or pen drag's hold, which keeps
  *   the page's selection. startsOnSelectableText and selectionRangesOf are
  *   what a mouse or pen press reads.
@@ -117,6 +118,68 @@ export function lockSelection(
     };
   }
   return lockStyles(set);
+}
+
+/**
+ * Lock the selection on `element` from a finger's or a pen's touch-down
+ * that `takesPress` accepts until that contact lifts or cancels. It is for
+ * a hold that a recognizer does not take, so the recognizer brings no lock.
+ * iOS starts its own selection under a still finger, so the lock starts at
+ * the touch-down. Returns the detach.
+ */
+export function lockSelectionWhileHeld(
+  element: Element,
+  takesPress: (event: PointerEvent) => boolean,
+): () => void {
+  const view = element.ownerDocument.defaultView;
+  if (view == null) {
+    return () => {};
+  }
+  const held = new Map<number, () => void>();
+  const release = (event: PointerEvent) => {
+    held.get(event.pointerId)?.();
+    held.delete(event.pointerId);
+  };
+  // A listener on the window sees only the host of a shadow root that holds
+  // the element, and a closed root hides the rest. So inside a shadow root
+  // the touch-down is read on that root, in the capture phase.
+  const onDown = (event: PointerEvent) => {
+    if (locksSelectionFor(event.pointerType) && takesPress(event)) {
+      release(event);
+      held.set(
+        event.pointerId,
+        lockSelection([element], event.composedPath()[0] ?? event.target),
+      );
+    }
+  };
+  const root = element.getRootNode();
+  const unsubscribe = [
+    root instanceof view.ShadowRoot
+      ? listenOn(root, 'pointerdown', onDown)
+      : subscribeInput(view, 'pointerdown', onDown),
+    subscribeInput(view, 'pointerup', release),
+    subscribeInput(view, 'pointercancel', release),
+  ];
+  return () => {
+    for (const stop of unsubscribe) {
+      stop();
+    }
+    for (const unlockHeld of held.values()) {
+      unlockHeld();
+    }
+    held.clear();
+  };
+}
+
+/** A capture listener on `target`; call the result to remove it. */
+function listenOn(
+  target: EventTarget,
+  type: 'pointerdown',
+  listener: (event: PointerEvent) => void,
+): () => void {
+  const handle = (event: Event) => listener(event as PointerEvent);
+  target.addEventListener(type, handle, true);
+  return () => target.removeEventListener(type, handle, true);
 }
 
 /** How a drag's selection hold ends: at a lift, or at a cancel. */

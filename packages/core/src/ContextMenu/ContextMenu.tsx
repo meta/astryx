@@ -6,8 +6,10 @@
  * @input Uses React, StyleX, useLayer, shared layer dismissal, the lazily
  *   loaded menu sheet (DropdownMenu/lazyMenuBottomSheet), useListFocus, and the
  *   shared menu-presentation resolver
- * @output Exports ContextMenu with cursor-popover and touch-sheet presentations
- * @position Core implementation; consumed by index.ts
+ * @output Exports ContextMenu with cursor-popover and touch-sheet presentations,
+ *   and ContextMenuAttached, the same menu for the element createContextMenu
+ *   attaches it to (internal)
+ * @position Core implementation; consumed by index.ts and createContextMenu.tsx
  *
  * Right-click context menu positioned at the cursor. The cursor point is
  * captured as an offset *inside the trigger* and materialized as a 1px
@@ -36,6 +38,7 @@
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/ContextMenu/ContextMenu.doc.mjs
  * - /packages/core/src/ContextMenu/ContextMenu.test.tsx
+ * - /packages/core/src/ContextMenu/createContextMenu.tsx (ContextMenuAttached)
  * - /packages/core/src/ContextMenu/index.ts
  * - /apps/storybook/stories/ContextMenu.stories.tsx
  * - /packages/cli/assets/templates/blocks/components/ContextMenu/ (showcase blocks)
@@ -45,6 +48,7 @@ import React, {
   useCallback,
   useEffect,
   useId,
+  useImperativeHandle,
   useMemo,
   useRef,
   useState,
@@ -110,6 +114,7 @@ import type {
 } from '../DropdownMenu/DropdownMenu';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {claimEvent, contextMenuClaims} from './contextMenuClaims';
 import {
   useAdaptivePresentation,
   type AdaptivePresentation,
@@ -314,6 +319,50 @@ interface ContextMenuCompoundProps extends ContextMenuBaseProps {
 
 export type ContextMenuProps = ContextMenuDataProps | ContextMenuCompoundProps;
 
+/**
+ * @internal A request the headless context menu forwards to the menu
+ * (createContextMenu.tsx): what made it, and its client point, none for a
+ * key or for `open()` without one.
+ */
+export interface ContextMenuAttachedRequest {
+  readonly kind: 'hold' | 'pointer' | 'keyboard' | 'open';
+  readonly point: {readonly x: number; readonly y: number} | null;
+}
+
+/** @internal How the headless context menu opens and closes the menu. */
+export interface ContextMenuAttachedHandle {
+  open(request: ContextMenuAttachedRequest): void;
+  close(): void;
+}
+
+/**
+ * @internal The element the headless context menu attaches the menu to,
+ * which is the trigger, the handle its own open() and close() reach the
+ * menu through, and where a request puts the menu's anchor
+ * (attachedAnchor.ts).
+ */
+export interface ContextMenuAttachment {
+  readonly element: HTMLElement;
+  readonly handleRef: React.Ref<ContextMenuAttachedHandle | null>;
+  readonly anchorOffset: (
+    anchor: HTMLElement | null,
+    point: ContextMenuAttachedRequest['point'],
+  ) => {x: number; y: number};
+}
+
+/** @internal The menu createContextMenu renders for its element. */
+export type ContextMenuAttachedProps = Pick<
+  ContextMenuBaseProps,
+  'label' | 'isDisabled' | 'onOpenChange' | 'presentation'
+> & {attachment: ContextMenuAttachment} & (
+    | {items: ContextMenuOption[]; menuContent?: undefined}
+    | {items?: undefined; menuContent: ReactNode}
+  );
+
+type ContextMenuRootProps = ContextMenuProps & {
+  attachment?: ContextMenuAttachment | null;
+};
+
 // =============================================================================
 // ContextMenu
 // =============================================================================
@@ -341,6 +390,14 @@ export type ContextMenuProps = ContextMenuDataProps | ContextMenuCompoundProps;
  * </ContextMenu>
  * ```
  */
+export function ContextMenu(props: ContextMenuProps): React.JSX.Element;
+
+/**
+ * ContextMenu's menu and its trigger, or, given an `attachment`, the menu
+ * alone for the element the headless context menu attaches it to
+ * (createContextMenu.tsx): that element is the trigger, and the factory's
+ * requests reach the menu through the attachment's handle.
+ */
 export function ContextMenu({
   children,
   menuWidth,
@@ -361,8 +418,9 @@ export function ContextMenu({
   onTouchEnd: onTouchEndProp,
   onTouchCancel: onTouchCancelProp,
   'data-testid': testId,
+  attachment = null,
   ...rest
-}: ContextMenuProps) {
+}: ContextMenuRootProps): React.JSX.Element {
   const t = useComponentTranslator();
   const label = labelFromProps ?? t('@astryx.contextMenu.label');
   const backLabel = t('@astryx.dropdownMenu.back');
@@ -448,10 +506,11 @@ export function ContextMenu({
     onHide: useCallback(() => {
       setIsOpen(false);
       onOpenChange?.(false);
-      // Restore focus to the element that was focused before opening.
+      // Restore focus to the element that was focused before opening, also
+      // in a shadow root, which `document.contains` does not see into.
       const toRestore = triggerFocusRef.current;
       triggerFocusRef.current = null;
-      if (toRestore && document.contains(toRestore)) {
+      if (toRestore?.isConnected) {
         toRestore.focus();
       }
     }, [onOpenChange]),
@@ -639,23 +698,17 @@ export function ContextMenu({
   // trigger (rather than storing viewport coordinates on the menu itself) is
   // what makes the menu context-relative: it scrolls with the content and the
   // browser auto-flips it against the viewport edges via CSS anchor positioning.
-  const openAtLocalPoint = useCallback(
-    (localX: number, localY: number, focusEl: HTMLElement | null) => {
-      const rect = getAnchorBaseRect();
-      const x = rect ? keepAnchorInside(localX, rect.width) : localX;
-      const y = rect ? keepAnchorInside(localY, rect.height) : localY;
+  // Puts the anchor at (x, y), keeps where focus returns on close, and shows
+  // the menu: the trigger's opens and the headless menu's open share it.
+  const showMenu = useCallback(
+    (x: number, y: number, focusEl: HTMLElement | null) => {
       positionRef.current = {x, y};
       const anchorEl = cursorAnchorRef.current;
       if (anchorEl) {
         anchorEl.style.left = `${x}px`;
         anchorEl.style.top = `${y}px`;
       }
-      // Remember the element focused before opening so we can restore it on
-      // close (Escape or outside-click), instead of dropping focus to <body>.
-      triggerFocusRef.current =
-        document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : focusEl;
+      triggerFocusRef.current = focusEl;
       if (usesBottomSheet) {
         updateOpenState(true);
       } else {
@@ -666,15 +719,91 @@ export function ContextMenu({
         layer.show();
       }
     },
-    [getAnchorBaseRect, layer, updateOpenState, usesBottomSheet],
+    [layer, updateOpenState, usesBottomSheet],
+  );
+  const openAtLocalPoint = useCallback(
+    (localX: number, localY: number, focusEl: HTMLElement | null) => {
+      const rect = getAnchorBaseRect();
+      // Remember the element focused before opening so we can restore it on
+      // close (Escape or outside-click), instead of dropping focus to <body>.
+      showMenu(
+        rect ? keepAnchorInside(localX, rect.width) : localX,
+        rect ? keepAnchorInside(localY, rect.height) : localY,
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : focusEl,
+      );
+    },
+    [getAnchorBaseRect, showMenu],
+  );
+
+  // The headless context menu's open (createContextMenu.tsx). Its anchor
+  // sits absolutely inside the factory's own container, a fixed box at the
+  // viewport's corner, at the request's client point. A key's request, and open() without a point, open at the
+  // element's bottom-left corner, as the trigger's keyboard path does.
+  // Focus returns to the element on close.
+  const openAttached = useCallback(
+    (request: ContextMenuAttachedRequest) => {
+      if (attachment == null || isDisabled) {
+        return;
+      }
+      // A held finger is still down: its compatibility mousedown belongs to
+      // the press that opened the menu.
+      openingGestureRef.current =
+        request.kind === 'hold' ? currentGesture() : null;
+      // One measurement pass per open, before the one write. The factory's
+      // own module reads the boxes, so a page with no headless menu loads
+      // none of that code.
+      const {x, y} = attachment.anchorOffset(
+        cursorAnchorRef.current,
+        request.point,
+      );
+      showMenu(x, y, attachment.element);
+    },
+    [attachment, isDisabled, showMenu],
+  );
+  useImperativeHandle(
+    attachment?.handleRef,
+    () => ({open: openAttached, close: () => closeMenu()}),
+    [openAttached, closeMenu],
+  );
+
+  // The trigger answers context requests. An attached menu around it leaves
+  // the requests that start on the trigger to this menu. The claim rides the
+  // cursor anchor, which this menu owns inside its trigger. So a replaced
+  // trigger element claims at once, and a disabled one never does. A
+  // caller's own ref on the trigger runs only for the element. A detached
+  // element left in the set is never an event's target again.
+  const claimTrigger = useCallback(
+    (anchor: HTMLElement | null) => {
+      const trigger = attachment == null ? anchor?.parentElement : null;
+      if (trigger == null) {
+        return;
+      }
+      if (isDisabled) {
+        contextMenuClaims.delete(trigger);
+        return;
+      }
+      contextMenuClaims.add(trigger);
+      // Its keys are claimed too, as they bubble. A closed shadow root hides
+      // the trigger from an attached menu's walk, and Shift+F10 would reach
+      // that menu. An attached menu inside the trigger answers first.
+      trigger.addEventListener('keydown', claimEvent);
+      return () => trigger.removeEventListener('keydown', claimEvent);
+    },
+    [attachment, isDisabled],
   );
 
   const handleContextMenu = useCallback(
     (e: React.MouseEvent) => {
-      if (isDisabled) {
+      // An attached menu inside the trigger answered this request already.
+      if (isDisabled || contextMenuClaims.has(e.nativeEvent)) {
         return;
       }
       e.preventDefault();
+      // An attached menu around the trigger reads this, since a closed
+      // shadow root hides the trigger from its walk.
+      contextMenuClaims.add(e.nativeEvent);
       const rect = getAnchorBaseRect();
       // A keyboard-initiated contextmenu (Shift+F10 / the Menu key) fires a
       // `contextmenu` event whose coordinates are (0, 0) in several browsers.
@@ -750,7 +879,10 @@ export function ContextMenu({
   );
   const handleTriggerTouchStart = useCallback(
     (event: React.TouchEvent<HTMLElement>) => {
-      handleLongPressTouchStart(event);
+      // An attached menu inside the trigger owns a hold that starts on it.
+      if (!contextMenuClaims.has(event.nativeEvent)) {
+        handleLongPressTouchStart(event);
+      }
       onTouchStartProp?.(event);
     },
     [handleLongPressTouchStart, onTouchStartProp],
@@ -927,55 +1059,83 @@ export function ContextMenu({
   const SheetForContent = usesSheetActionList
     ? MenuBottomSheet
     : MenuBottomSheetWithoutActionList;
+  const triggerElementRef = useMergedRefs(ref, triggerRef);
+  const cursorAnchorElementRef = useMergedRefs(
+    cursorAnchorRef,
+    layer.ref,
+    claimTrigger,
+  );
 
+  const cursorAnchor = (
+    <span
+      ref={cursorAnchorElementRef}
+      aria-hidden="true"
+      {...mergeProps(stylex.props(styles.cursorAnchor), {
+        style: {
+          left: `${positionRef.current.x}px`,
+          top: `${positionRef.current.y}px`,
+        },
+      })}
+    />
+  );
+  const surface = usesBottomSheet ? (
+    <SheetForContent
+      isOpen={isOpen}
+      onOpenChange={updateOpenState}
+      label={sheetLabel}>
+      {renderedBottomSheetContent}
+    </SheetForContent>
+  ) : (
+    layer.render(<LayerDepthProvider>{renderedMenu}</LayerDepthProvider>, {
+      placement: 'below',
+      alignment: 'start',
+      xstyle: [popoverXstyle, layerAnimations.below],
+    })
+  );
+
+  // The headless context menu's element is the trigger: the menu adds no
+  // wrapper around it.
   return (
     <>
-      <TriggerElement
-        ref={useMergedRefs(ref, triggerRef)}
-        {...triggerProps}
-        onContextMenu={handleTriggerContextMenu}
-        onTouchStart={handleTriggerTouchStart}
-        onTouchMove={handleTriggerTouchMove}
-        onTouchEnd={handleTriggerTouchEnd}
-        onTouchCancel={handleTriggerTouchCancel}
-        data-testid={testId}
-        {...stylex.props(
-          styles.trigger,
-          ...(triggerXstyle
-            ? Array.isArray(triggerXstyle)
-              ? triggerXstyle
-              : [triggerXstyle]
-            : []),
-        )}>
-        {children}
-        <span
-          ref={useMergedRefs(cursorAnchorRef, layer.ref)}
-          aria-hidden="true"
-          {...mergeProps(stylex.props(styles.cursorAnchor), {
-            style: {
-              left: `${positionRef.current.x}px`,
-              top: `${positionRef.current.y}px`,
-            },
-          })}
-        />
-      </TriggerElement>
-
-      {usesBottomSheet ? (
-        <SheetForContent
-          isOpen={isOpen}
-          onOpenChange={updateOpenState}
-          label={sheetLabel}>
-          {renderedBottomSheetContent}
-        </SheetForContent>
+      {attachment != null ? (
+        cursorAnchor
       ) : (
-        layer.render(<LayerDepthProvider>{renderedMenu}</LayerDepthProvider>, {
-          placement: 'below',
-          alignment: 'start',
-          xstyle: [popoverXstyle, layerAnimations.below],
-        })
+        <TriggerElement
+          ref={triggerElementRef}
+          {...triggerProps}
+          onContextMenu={handleTriggerContextMenu}
+          onTouchStart={handleTriggerTouchStart}
+          onTouchMove={handleTriggerTouchMove}
+          onTouchEnd={handleTriggerTouchEnd}
+          onTouchCancel={handleTriggerTouchCancel}
+          data-testid={testId}
+          {...stylex.props(
+            styles.trigger,
+            ...(triggerXstyle
+              ? Array.isArray(triggerXstyle)
+                ? triggerXstyle
+                : [triggerXstyle]
+              : []),
+          )}>
+          {children}
+          {cursorAnchor}
+        </TriggerElement>
       )}
+      {surface}
     </>
   );
 }
 
 ContextMenu.displayName = 'ContextMenu';
+
+/** ContextMenu with its `attachment`, which only this folder passes. */
+const ContextMenuRoot: (props: ContextMenuRootProps) => React.JSX.Element =
+  ContextMenu;
+
+/**
+ * @internal The menu createContextMenu renders for its element, which is the
+ * trigger.
+ */
+export function ContextMenuAttached(props: ContextMenuAttachedProps) {
+  return <ContextMenuRoot {...props}>{null}</ContextMenuRoot>;
+}

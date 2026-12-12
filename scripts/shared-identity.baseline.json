@@ -7,6 +7,13 @@
         "packages/core/src/Layer/inputHold.ts"
       ],
       "reason": "INV16: the animator and the input hold share one curve-end map by name, with no module of its own"
+    },
+    "@astryxdesign/core/gestures/context-request/answered": {
+      "files": [
+        "packages/core/src/gestures/contextRequest.ts",
+        "packages/core/src/ContextMenu/contextMenuClaims.ts"
+      ],
+      "reason": "component:ContextMenu FR10: the element's context request and ContextMenu share one record of answered requests by name, so a page that renders ContextMenu alone loads no gesture module (architecture:component-import-boundaries INV10)"
     }
   },
   "entries": {
