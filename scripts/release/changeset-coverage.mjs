@@ -1021,17 +1021,25 @@ const INTERNAL_LIST = 'Reachable members tagged internal';
 /**
  * Whether a row is experimental (spec:AST-017 FR22: it ships in a patch). Its
  * tags come from the released side of the row (the line a removed row had, the
- * line before a change) and from its item's line on that side, so a member of
+ * line before a change) and from its item's line on that side (for an added
+ * member, the item's line at the release), so a member of
  * an experimental item is exempt as the item is, and a stable row cannot leave
  * the check by gaining the tag. A canonical experimental boundary counts
  * without a tag: a component's optional `experimental` prop object (FR21), and
  * the CLI's own experimental entry points, whose marking the CLI's records own
  * (FR54).
  */
-function experimentalRow(pkg, row) {
+function experimentalRow(pkg, row, releasedItemLines) {
   const changed = row.change === 'changed';
   const line = changed ? row.before : row.line;
-  const itemLine = changed ? row.beforeItemLine : row.itemLine;
+  // An added member has no released line of its own; its item's released line
+  // is the `before` of the item's changed row, else the line it has now.
+  const itemKey = `${row.entry}\0${row.section}\0${row.item}`;
+  const itemLine = changed
+    ? row.beforeItemLine
+    : row.change === 'added' && releasedItemLines?.has(itemKey)
+      ? releasedItemLines.get(itemKey)
+      : row.itemLine;
   if (untagged(line).tags.has('experimental')) return true;
   if (itemLine && untagged(itemLine).tags.has('experimental')) return true;
   if (/^component /.test(row.item) && row.member === 'experimental')
@@ -1061,6 +1069,11 @@ function incompatibleRowsOf(apiChanges, {judgeExperimental = true} = {}) {
   for (const entry of apiChanges?.packages ?? []) {
     if (entry.baseline || entry.baseUnknown) continue;
     const all = entry.rows ?? [];
+    const releasedItemLines = new Map(
+      all
+        .filter(r => r.change === 'changed' && !r.member)
+        .map(r => [`${r.entry}\0${r.section}\0${r.item}`, r.before]),
+    );
     const gainsOverload = new Set(
       all
         .filter(r => r.change === 'added' && r.member?.startsWith('overload '))
@@ -1068,7 +1081,11 @@ function incompatibleRowsOf(apiChanges, {judgeExperimental = true} = {}) {
     );
     for (const row of all) {
       if (row.entry === INTERNAL_LIST) continue;
-      if (judgeExperimental && experimentalRow(entry.pkg, row)) continue;
+      if (
+        judgeExperimental &&
+        experimentalRow(entry.pkg, row, releasedItemLines)
+      )
+        continue;
       const label = [row.entry, row.section, row.item, row.member]
         .filter(Boolean)
         .join(' · ');

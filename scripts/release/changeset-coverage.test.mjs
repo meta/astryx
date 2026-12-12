@@ -1460,6 +1460,33 @@ describe('rule 4 — removed or newly required released API needs [breaking]', (
     ).toEqual([]);
   });
 
+  it('reads an added prop item tag from the release, so tagging a released component experimental cannot hide a new required prop', () => {
+    const tagged = 'component Chip(props: ChipProps) @experimental';
+    const stable = 'component Chip(props: ChipProps)';
+    // Main tagged Chip experimental after the release; this change adds a required prop.
+    const sinceBase = {
+      ...row('added', 'component Chip', 'size', 'prop size: ChipSize'),
+      itemLine: tagged,
+    };
+    const itemSinceRelease = {
+      ...row('changed', 'component Chip', null, tagged, stable),
+      section: 'Components',
+    };
+    const result = judge(
+      [sinceBase],
+      [changeset('fix')],
+      [],
+      [itemSinceRelease, sinceBase],
+    );
+    expect(result.incompatible.map(r => r.reason)).toEqual([
+      'is a new required prop',
+    ]);
+    // Experimental at the release too: exempt.
+    expect(
+      judge([sinceBase], [changeset('fix')], [], [sinceBase]).incompatible,
+    ).toEqual([]);
+  });
+
   it('treats canonical experimental boundaries as experimental without a tag', () => {
     const cliExperimental = {
       ...row(
