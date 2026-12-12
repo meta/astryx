@@ -11,12 +11,12 @@ import type {ReactTestRenderer} from 'react-test-renderer';
 import {
   NavigationRoot,
   createNavigationRef,
-  createStack,
   createTabs,
   useNavigation,
   useNavigationInspector,
   useRouterState,
 } from '../src/navigation';
+import {createStack} from '../src/navigation/stack/createStack';
 import type {
   LinkingOptions,
   NavigationRef,

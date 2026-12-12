@@ -7,12 +7,12 @@ import {mockNavigationHosts} from '../../platform/src/testing';
 import type {NavigationHostsMock} from '../../platform/src/testing';
 import {
   NavigationRoot,
-  createStack,
   useNavigation,
   useOptionalNavigation,
   useOptionalRoute,
   useRoute,
 } from './index';
+import {createStack} from './stack/createStack';
 
 let hosts: NavigationHostsMock;
 beforeEach(() => {

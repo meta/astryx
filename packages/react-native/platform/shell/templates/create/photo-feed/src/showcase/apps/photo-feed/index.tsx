@@ -3,11 +3,8 @@
 import React from 'react';
 import {View} from 'react-native';
 import {AstryxProvider, useAstryx} from '@astryxdesign/react-native';
-import {
-  createStack,
-  createTabs,
-  tabIcon,
-} from '@astryxdesign/react-native/navigation';
+import {createTabs, tabIcon} from '@astryxdesign/react-native/navigation';
+import {createStack} from '@astryxdesign/react-native/unstable/navigation';
 import {INLINE_ROOT_HEADER, PUSHED_HEADER} from '../../headers';
 import {reportingTab} from '../../shared/tabBarChrome';
 import {PhotoChrome} from './chrome';

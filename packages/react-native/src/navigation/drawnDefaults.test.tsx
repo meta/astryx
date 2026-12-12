@@ -15,12 +15,8 @@ import {
   resetDrawnDefaultWarningsForTesting,
   tabSpecs,
 } from './chrome/drawnDefaults';
-import {
-  NavigationRoot,
-  createNavigationRef,
-  createStack,
-  createTabs,
-} from './index';
+import {NavigationRoot, createNavigationRef, createTabs} from './index';
+import {createStack} from './stack/createStack';
 
 let hosts: NavigationHostsMock;
 beforeEach(() => {

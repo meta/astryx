@@ -17,15 +17,12 @@ import type {AstryxPerformanceEntry} from '../platform/performance/marks';
 import {
   NavigationRoot,
   createNavigationRef,
-  createStack,
   createTabs,
   useNavigation,
 } from './index';
-import type {
-  ParamListBase,
-  StackNavigationProp,
-  TabsNavigationProp,
-} from './index';
+import {createStack} from './stack/createStack';
+import type {ParamListBase, TabsNavigationProp} from './index';
+import type {StackNavigationProp} from './core/types';
 import {stackTopChange} from './core/performance';
 import type {NavigatorState} from './router/types';
 

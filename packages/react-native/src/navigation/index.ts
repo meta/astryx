@@ -6,23 +6,6 @@
  */
 
 // Navigators and root
-export {createStack} from './stack/createStack';
-export type {StackNavigatorProps, StackNavigatorSet} from './stack/createStack';
-export type {StackOptions} from './stack/options';
-export {
-  StackHeader,
-  StackHeaderButton,
-  StackHeaderLargeTitle,
-  StackHeaderSearch,
-  StackHeaderTitle,
-  stackHeaderOptions,
-} from './stack/StackHeader';
-export type {
-  StackHeaderButtonProps,
-  StackHeaderProps,
-  StackHeaderSearchProps,
-  StackHeaderTitleProps,
-} from './stack/StackHeader';
 export {createTabs} from './tabs/createTabs';
 export type {TabsNavigatorProps, TabsNavigatorSet} from './tabs/createTabs';
 export type {NavigatorRender} from './core/render';
@@ -55,57 +38,19 @@ export type {
   DockedBarOptions,
   DockedBarPlacement,
 } from './chrome/dockedBar';
-export {
-  ScreenFill,
-  ScreenScroll,
-  ScreenView,
-  useScreenContentStyle,
-  useScreenScrollProps,
-} from './chrome/screen';
-export type {ScreenScrollFill, ScreenScrollOptions} from './chrome/screen';
-export type {
-  ScreenRefresh,
-  ScreenScrollComponentProps,
-  ScreenScrollProps,
-  ScreenViewProps,
-} from './chrome/screen';
+export {ScreenFill} from './chrome/screen';
 
 // Option helpers from tokens
 export {
-  DEFAULT_LARGE_TITLE_TYPE,
-  NO_SCROLL_EDGE_EFFECTS,
-  SCROLL_EDGE_EFFECTS,
-  SHEET_DETENTS,
   TAB_BAR_MINIMIZE_BEHAVIOR,
-  chatScreenOptions,
-  largeTitleFont,
-  searchBarOptions,
-  sheetOptions,
-  stackOptions,
   tabIcon,
   tabOptions,
-  titleMenuOptions,
   useNavigationOptions,
 } from './chrome/options';
 export {themed} from './core/themed';
 export type {ThemeOptionSet} from './core/themed';
-export type {
-  LargeTitleType,
-  NavigationOptionsSet,
-  NavigationTheme,
-  SearchBarOverrides,
-  StackOptionsOverrides,
-  TitleMenu,
-} from './chrome/options';
-export type {
-  BarItem,
-  HeaderProps,
-  NavigationIcon,
-  NavigationMenu,
-  ScrollEdgeEffect,
-  SearchBarOptions,
-  TitleStyle,
-} from './stack/options';
+export type {NavigationOptionsSet, NavigationTheme} from './chrome/options';
+export type {NavigationIcon} from './stack/options';
 export type {TabBarIconProps} from './tabs/options';
 
 // Hooks
@@ -169,10 +114,8 @@ export type {
 } from './routerState';
 
 // Actions and routers
-export {CommonActions, StackActions, TabActions} from './router/actions';
+export {CommonActions, TabActions} from './router/actions';
 export type {NavigateOptions} from './router/actions';
-/** @experimental The pure reducers, for tests and router adapters; apps use the navigators. */
-export {stackRouter} from './router/stackRouter';
 /** @experimental */
 export {tabsRouter} from './router/tabsRouter';
 
@@ -205,10 +148,6 @@ export type {
   ScreenConfigProps,
   ScreenListeners,
   ScreenProps,
-  StackActionsProp,
-  StackEventMap,
-  StackNavigationProp,
-  StackScreenProps,
   TabScreenProps,
   TabsActionsProp,
   TabsEventMap,

@@ -16,7 +16,7 @@ const manifestModule = await import('./astryx.integration.mjs');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
 /** `AstryxIntegration`'s keys (`@astryxdesign/cli/integration`); `astryx.integration.d.ts` carries the same list. */
-const MANIFEST_KEYS = ['providerId', 'components', 'templates', 'codemods', 'docs', 'themes', 'experimental', 'agentDocs', 'issuesUrl', 'docsiteUrl', 'cliCommand'];
+const MANIFEST_KEYS = ['providerId', 'components', 'templates', 'codemods', 'docs', 'themes', 'experimental', 'agentDocs', 'issuesUrl', 'docsiteUrl', 'cliCommand', 'base'];
 const BLOCK_TYPES = ['prose', 'heading', 'code', 'table', 'list'];
 
 test('the default export is a manifest with contract keys only, and every root it names exists', () => {
@@ -24,6 +24,7 @@ test('the default export is a manifest with contract keys only, and every root i
   assert.equal(typeof manifest, 'object');
   const unknown = Object.keys(manifest).filter(key => !MANIFEST_KEYS.includes(key));
   assert.deepEqual(unknown, [], 'an unknown key makes an older CLI refuse the manifest');
+  assert.deepEqual(manifest.base, {}, 'a base that serves content only: no adapters');
   for (const root of ['components', 'templates', 'codemods', 'docs', 'themes']) {
     if (manifest[root] === undefined) continue;
     assert.match(manifest[root], /^\.\//, `${root} is a relative path`);

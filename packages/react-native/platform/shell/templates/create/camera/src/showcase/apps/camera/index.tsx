@@ -2,7 +2,7 @@
 
 import React from 'react';
 import {AstryxProvider} from '@astryxdesign/react-native';
-import {createStack} from '@astryxdesign/react-native/navigation';
+import {createStack} from '@astryxdesign/react-native/unstable/navigation';
 import type {CameraRootParams} from './routes';
 import {CameraScreen} from './screens/CameraScreen';
 import {ReviewScreen} from './screens/ReviewScreen';

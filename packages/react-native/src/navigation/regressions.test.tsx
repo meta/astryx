@@ -30,19 +30,19 @@ import {NativePresentationProvider} from '../platform/hosts/NativePresentationPr
 import {
   NavigationRoot,
   createNavigationRef,
-  createStack,
   createTabs,
   usePreventRemove,
 } from './index';
+import {createStack} from './stack/createStack';
 import type {
   BackBehavior,
   LinkingOptions,
   NavigatorScreenParams,
   ParamListBase,
   ScreenProps,
-  StackNavigationProp,
   TabBarProps,
 } from './index';
+import type {StackNavigationProp} from './core/types';
 import type {NavigationAction, NavigatorState, Route} from './router/types';
 
 type HomeList = {

@@ -13,8 +13,10 @@ import type {ReactTestRenderer} from 'react-test-renderer';
 import {mockNavigationHosts} from '../../../platform/src/testing';
 import type {NavigationHostsMock} from '../../../platform/src/testing';
 import {themedElement} from '../../../test/render';
-import {NavigationRoot, createNavigationRef, createStack} from '../index';
-import type {ScreenProps, StackOptions} from '../index';
+import {NavigationRoot, createNavigationRef} from '../index';
+import {createStack} from './createStack';
+import type {ScreenProps} from '../index';
+import type {StackOptions} from './options';
 
 type List = {Home: undefined; Detail: undefined};
 

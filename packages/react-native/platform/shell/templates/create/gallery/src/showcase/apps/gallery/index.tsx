@@ -1,11 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import React, {useLayoutEffect} from 'react';
-import {
-  createStack,
-  createTabs,
-  tabIcon,
-} from '@astryxdesign/react-native/navigation';
+import {createTabs, tabIcon} from '@astryxdesign/react-native/navigation';
+import {createStack} from '@astryxdesign/react-native/unstable/navigation';
 import {PUSHED_HEADER} from '../../headers';
 import type {
   GalleryRootParams,

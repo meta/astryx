@@ -8,6 +8,7 @@
   },
   "include": [
     "src/**/*",
+    "lab/**/*",
     "test/**/*",
     "scripts/**/*.ts"
   ],

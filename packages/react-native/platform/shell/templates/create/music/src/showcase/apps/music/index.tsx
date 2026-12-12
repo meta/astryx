@@ -4,11 +4,8 @@ import React, {useCallback, useRef} from 'react';
 import {View} from 'react-native';
 import {useAstryx} from '@astryxdesign/react-native';
 import type {IconName} from '@astryxdesign/react-native';
-import {
-  createStack,
-  createTabs,
-  tabIcon,
-} from '@astryxdesign/react-native/navigation';
+import {createTabs, tabIcon} from '@astryxdesign/react-native/navigation';
+import {createStack} from '@astryxdesign/react-native/unstable/navigation';
 import type {
   MusicRootParams,
   MusicStackParams,

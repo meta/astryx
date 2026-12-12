@@ -32,12 +32,14 @@ import type {StackOptions} from './options';
 import {resolveRender} from '../core/render';
 import type {NavigatorRender} from '../core/render';
 
+/** @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release. */
 export type StackNavigatorProps<ParamList extends ParamListBase> =
   NavigatorCommonProps<ParamList, StackOptions> & {
     /** `system`: the platform's navigation bar; `drawn`: no native bar, screens draw theirs (`header`). Default from the theme. */
     render?: NavigatorRender;
   };
 
+/** @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release. */
 export type StackNavigatorSet<ParamList extends ParamListBase> = {
   Navigator: (props: StackNavigatorProps<ParamList>) => React.JSX.Element;
   Screen: <Name extends keyof ParamList & string>(
@@ -131,6 +133,7 @@ function StackNavigatorWithHost({
   );
 }
 
+/** @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release. */
 export function createStack<
   ParamList extends ParamListBase = ParamListBase,
 >(): StackNavigatorSet<ParamList> {

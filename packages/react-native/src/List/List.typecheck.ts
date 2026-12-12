@@ -4,7 +4,7 @@
 import type React from 'react';
 import type {ListProps} from './List';
 import type {ListHandle} from '../index';
-import type {ScreenScrollProps} from '../navigation';
+import type {ScreenScrollProps} from '../navigation/chrome/screen';
 
 export const accepted: ListProps[] = [
   {},

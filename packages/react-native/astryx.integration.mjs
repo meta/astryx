@@ -5,8 +5,9 @@
 // the integration contract carries — a docs topic (`astryx docs react-native`), the agent-docs lines, the command its
 // users type, and a discover source — and no code: the React Native commands are this package's own bin,
 // `astryx-react-native` (platform/cli/index.js). The contract's keys: `components`, `templates`, `codemods`, `docs`,
-// `themes`, `experimental`, `agentDocs`, `issuesUrl`, `docsiteUrl`, `cliCommand`, `providerId`; named exports `debug`,
-// `gapReport`, `discover`. Unknown keys are refused by older CLIs, so nothing else goes here (astryx.integration.test.mjs).
+// `themes`, `experimental`, `agentDocs`, `issuesUrl`, `docsiteUrl`, `cliCommand`, `providerId`, `base`; named exports
+// `debug`, `gapReport`, `discover`. The package is a base (`base`): an app that installs it and no Core reads it as its
+// base. It declares no adapters, so it serves content only (astryx.integration.test.mjs).
 // `cliCommand` is NOT set: in the Astryx CLI's contract it is the prefix users type to run the ASTRYX CLI (the CLI
 // prints every follow-up with it, `<cliCommand> docs …`), not this package's bin — `astryx-react-native docs` is an
 // unknown verb (exit 2). The CLI's own default prefix is right for our users; the agent-doc line names our bin.
@@ -17,6 +18,8 @@ const {name, version, description} = require('./package.json');
 
 /** @type {import('./astryx.integration').AstryxIntegrationManifest} */
 export default {
+  /** The package is a base that serves content only: it declares no adapters. */
+  base: {},
   /** Reference topics `astryx docs` serves beside the built-in ones: `platform/docs/cli/react-native.doc.mjs`. */
   docs: './platform/docs/cli',
   /** What the CLI appends to the agent block it manages in a project that installs this package. */

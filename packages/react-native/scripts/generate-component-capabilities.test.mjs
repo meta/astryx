@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {test} from 'node:test';
 
-import {OUTPUT, generate, parseModule, render} from './generate-component-capabilities.mjs';
+import {OUTPUT, PACKAGE_ROOT, generate, nameEntries, parseModule, render} from './generate-component-capabilities.mjs';
 
 const map = generate();
 
@@ -30,7 +30,10 @@ test('the dragging components, swipe rows and native-presentation controls need 
 test('every capability-named entry needs its capability; the router names need navigation', () => {
   for (const name of ['camera', 'controls', 'media', 'microphone', 'pdf', 'photos', 'web']) assert.equal(map.entries[`./${name}`], name);
   assert.equal(map.entries['./preview'], undefined, 'the doc app host is not an app capability');
-  assert.deepEqual(map.names.createStack, {...map.names.createStack, entry: './navigation', capabilities: ['navigation']});
+  // The package that exports ./unstable/navigation (the open package) exports the stack navigator from there.
+  const exportsMap = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8')).exports;
+  const stackEntry = './unstable/navigation' in exportsMap ? './unstable/navigation' : './navigation';
+  assert.deepEqual(map.names.createStack, {...map.names.createStack, entry: stackEntry, capabilities: ['navigation']});
   assert.equal(map.names.createStack.renderModes, undefined, 'a stack needs its host in every render mode');
   assert.deepEqual(map.names.createTabs.renderModes, ['system']);
   assert.deepEqual(map.names.WebView.capabilities, ['web']);
@@ -107,4 +110,9 @@ test('a small package: reads, spec imports, the loader stop and the component bo
   assert.deepEqual(small.names.createStack.capabilities, ['navigation']);
   assert.deepEqual(small.names.createTabs.renderModes, ['system']);
   fs.rmSync(root, {recursive: true, force: true});
+});
+
+test("the mapped entries: the root, ./navigation and each ./unstable/* entry the package exports (the open package's ./unstable/navigation)", () => {
+  assert.deepEqual(nameEntries({'.': './src/index.ts', './navigation': './src/navigation/index.ts', './theme': './src/theme/index.ts'}), ['.', './navigation']);
+  assert.deepEqual(nameEntries({'.': './src/index.ts', './unstable/navigation': './lab/navigation/index.ts', './unstable/*': './lab/*.ts'}), ['.', './navigation', './unstable/navigation']);
 });

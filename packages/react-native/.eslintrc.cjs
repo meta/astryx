@@ -22,7 +22,7 @@ module.exports = {
   settings: {react: {version: '19.3'}},
   overrides: [
     {
-      files: ['src/**/*.{ts,tsx}'],
+      files: ['src/**/*.{ts,tsx}', 'lab/**/*.{ts,tsx}'],
       excludedFiles: ['**/*.test.ts', '**/*.test.tsx', '**/__tests__/**'],
       rules: {'no-restricted-imports': ['error', libraryRestrictedImports]},
     },

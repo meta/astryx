@@ -25,16 +25,14 @@ import type {NavigationHostsMock} from '../../../platform/src/testing';
 import {InsetsProvider} from '../../platform/insets';
 import {themedElement} from '../../../test/render';
 import {findByTestID} from '../../../test/tree';
+import {NavigationRoot, createNavigationRef, createTabs} from '../index';
 import {
-  NavigationRoot,
   ScreenScroll,
-  createNavigationRef,
-  createStack,
-  createTabs,
   useScreenContentStyle,
   useScreenScrollProps,
-} from '../index';
-import type {StackOptions} from '../index';
+} from './screen';
+import {createStack} from '../stack/createStack';
+import type {StackOptions} from '../stack/options';
 
 let hosts: NavigationHostsMock;
 

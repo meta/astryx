@@ -4,10 +4,10 @@ import React, {useState} from 'react';
 import {Button, Text} from '@astryxdesign/react-native';
 import {
   NavigationRoot,
-  ScreenScroll,
   createTabs,
   tabIcon,
 } from '@astryxdesign/react-native/navigation';
+import {ScreenScroll} from '@astryxdesign/react-native/unstable/navigation';
 import {createStyles} from '@astryxdesign/react-native/styles';
 
 // Two drawn tabs and no stack: the library draws the tab bar itself, so this template runs on iOS and Android alike.

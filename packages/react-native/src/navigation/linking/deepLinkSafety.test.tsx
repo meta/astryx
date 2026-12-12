@@ -14,10 +14,10 @@ import type {NavigationHostsMock} from '../../../platform/src/testing';
 import {
   NavigationRoot,
   createNavigationRef,
-  createStack,
   getStateFromPath,
   useLinkTo,
 } from '../index';
+import {createStack} from '../stack/createStack';
 import type {
   LinkingConfig,
   LinkingOptions,

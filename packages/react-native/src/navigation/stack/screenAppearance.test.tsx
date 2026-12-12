@@ -19,12 +19,13 @@ import type {Astryx} from '../../theme/useAstryx';
 import {
   NavigationRoot,
   createNavigationRef,
-  createStack,
-  stackOptions,
   themed,
   useNavigationOptions,
 } from '../index';
-import type {ScreenProps, StackOptions} from '../index';
+import {createStack} from './createStack';
+import {stackOptions} from '../chrome/options';
+import type {ScreenProps} from '../index';
+import type {StackOptions} from './options';
 import {hex} from '../chrome/color';
 import {
   otherModeColors,

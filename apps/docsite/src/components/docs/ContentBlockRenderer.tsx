@@ -49,9 +49,12 @@ export function ContentBlockRenderer({block}: {block: ContentBlock}) {
         (block.items ?? []).some(item => typeof item !== 'string')
       ) {
         const guidance = block.style === 'do';
+        // Doc pages read their content with swatch tags kept, so the rows
+        // draw them, as every other block here does.
         return (
           <BestPracticesBlock
             items={(block.items ?? []).map(item => guidanceRow(guidance, item))}
+            swatches
           />
         );
       }

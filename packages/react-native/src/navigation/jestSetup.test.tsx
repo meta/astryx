@@ -11,7 +11,8 @@ import {
   mockNavigationHosts,
   resetPlatformForTesting,
 } from '../../platform/src/testing';
-import {NavigationRoot, createStack} from './index';
+import {NavigationRoot} from './index';
+import {createStack} from './stack/createStack';
 
 type Params = {Home: undefined};
 const Stack = createStack<Params>();

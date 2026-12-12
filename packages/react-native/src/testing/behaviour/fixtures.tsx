@@ -17,21 +17,23 @@ import {
 } from '../../../platform/src/testing/behaviour/runtime';
 import {
   NavigationRoot,
-  ScreenScroll,
   createNavigationRef,
-  createStack,
   createTabs,
   useContentWidth,
   usePreventRemove,
   useScreenInsets,
-  useScreenScrollProps,
 } from '../../navigation';
+import {
+  ScreenScroll,
+  useScreenScrollProps,
+} from '../../navigation/chrome/screen';
+import {createStack} from '../../navigation/stack/createStack';
 import type {
   LinkingOptions,
   NavigatorScreenParams,
   ScreenProps,
-  StackOptions,
 } from '../../navigation';
+import type {StackOptions} from '../../navigation/stack/options';
 import {AstryxAppRoot} from '../../platform/AppRoot';
 
 export type HomeList = {

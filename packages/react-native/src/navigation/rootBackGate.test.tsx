@@ -13,13 +13,10 @@ import type {ReactTestRenderer} from 'react-test-renderer';
 import {mockNavigationHosts} from '../../platform/src/testing';
 import type {NavigationHostsMock} from '../../platform/src/testing';
 import {canConsumeBack, useBackHandler} from '../platform/backRegistry';
-import {
-  NavigationRoot,
-  createNavigationRef,
-  createStack,
-  usePreventRemove,
-} from './index';
-import type {ParamListBase, ScreenProps, StackNavigationProp} from './index';
+import {NavigationRoot, createNavigationRef, usePreventRemove} from './index';
+import {createStack} from './stack/createStack';
+import type {ParamListBase, ScreenProps} from './index';
+import type {StackNavigationProp} from './core/types';
 
 let hosts: NavigationHostsMock;
 const mounted: ReactTestRenderer[] = [];

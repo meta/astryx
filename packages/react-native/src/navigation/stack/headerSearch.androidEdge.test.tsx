@@ -18,7 +18,9 @@ import {findByTestID, queryByTestID} from '../../../test/tree';
 import {peekKeyedChromeScroll} from '../../platform/chromeScroll';
 import {deliverBarEdgeForTesting} from '../chrome/barEdge';
 import {isSearchActive} from '../chrome/searchActive';
-import {NavigationRoot, ScreenScroll, createStack} from '../index';
+import {NavigationRoot} from '../index';
+import {ScreenScroll} from '../chrome/screen';
+import {createStack} from './createStack';
 import {resetHeaderSearchWarnings} from './HeaderSearchField';
 import type {RouterStackOptions} from './options';
 

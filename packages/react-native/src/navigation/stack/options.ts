@@ -22,6 +22,7 @@ export type NavigationIcon = {
  * A native menu (AstryxMenuSpec v1, the system menu's builder): rows with an id, a title, an icon, and nested rows. A row
  * with `items` is a submenu; with `inline` too, a section shown in place between dividers. `onSelect` gets the chosen
  * row's id.
+ * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
  */
 export type NavigationMenu = {
   title?: string;
@@ -80,6 +81,7 @@ type BarItemCommon = {
  * A bar item as data, shared by the native bar (system) and the library's `BarButton`/`BarButtonGroup`
  * (drawn). `headerLeftItems`/`headerRightItems`/`toolbarItems` list items in visual order, leading → trailing (unlike
  * react-native-screens' `unstable_headerRightItems`, whose first item is the trailing-most).
+ * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
  */
 export type BarItem =
   | (BarItemNaming &
@@ -112,6 +114,7 @@ export type HeaderStyle = {
  * The screen's header search (`headerSearchBarOptions`). Under `render="system"` the router draws it with the library's
  * SearchField under the native bar (stack/HeaderSearchField: Astryx's design, the native bar's layout); the native
  * screen receives no search option. The names stay UIKit's.
+ * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
  */
 export type SearchBarOptions = {
   /**
@@ -176,6 +179,7 @@ export type SearchBarOptions = {
 /**
  * The bar's title font. The large title's `fontSize` scales with Dynamic Type; the inline title keeps its size, as the
  * system's does in a bar of fixed height (the Large Content Viewer shows it larger).
+ * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
  */
 export type TitleStyle = {
   fontFamily?: string;
@@ -183,9 +187,13 @@ export type TitleStyle = {
   fontWeight?: string;
   color?: ColorValue;
 };
+/** @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release. */
 export type ScrollEdgeEffect = 'automatic' | 'soft' | 'hard' | 'hidden';
 
-/** What a drawn `header` gets. `navigation` goes back only; a drawn header calls `useNavigation()` for anything more. */
+/**
+ * What a drawn `header` gets. `navigation` goes back only; a drawn header calls `useNavigation()` for anything more.
+ * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
+ */
 export type HeaderProps = {
   route: Route;
   options: StackOptions;
@@ -193,6 +201,7 @@ export type HeaderProps = {
   navigation: {goBack(): void};
 };
 
+/** @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release. */
 export type StackOptions = {
   title?: string;
   headerShown?: boolean;

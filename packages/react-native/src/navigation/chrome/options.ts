@@ -30,19 +30,32 @@ import {withThemeSource} from '../core/themed';
 import type {ThemeOptionSet} from '../core/themed';
 import {chromeAppearance, hex, statusBarStyleOn} from './color';
 
-/** The display types a large title may take (an app may step down for a long name). */
+/**
+ * The display types a large title may take (an app may step down for a long name).
+ * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
+ */
 export type LargeTitleType =
   'display-1' | 'display-2' | 'display-3' | {heading: 1};
+/** @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release. */
 export const DEFAULT_LARGE_TITLE_TYPE: LargeTitleType = 'display-2';
 
-/** The iOS 26+ scroll-edge effects of a stack screen's content. */
+/**
+ * The iOS 26+ scroll-edge effects of a stack screen's content.
+ * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
+ */
 export const SCROLL_EDGE_EFFECTS = {top: 'soft', bottom: 'soft'} as const;
-/** Every scroll-edge effect off (chat transcripts: an inverted list under an opaque bar). */
+/**
+ * Every scroll-edge effect off (chat transcripts: an inverted list under an opaque bar).
+ * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
+ */
 export const NO_SCROLL_EDGE_EFFECTS = {
   top: 'hidden',
   bottom: 'hidden',
 } as const;
-/** A sheet's stops as fractions of the screen: UIKit's medium and large detents. */
+/**
+ * A sheet's stops as fractions of the screen: UIKit's medium and large detents.
+ * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
+ */
 export const SHEET_DETENTS: readonly number[] = [0.5, 1];
 /** The native tab bar minimizes as the observed page scrolls down (iOS 26+). */
 export const TAB_BAR_MINIMIZE_BEHAVIOR = 'onScrollDown' as const;
@@ -76,6 +89,7 @@ export const LARGE_TITLE_MAX_TEXT_SCALE = 1.35;
  * The large title's font: the type's family at least bold (UIKit's large title is bold; the theme's regular display face
  * read thin beside the system's), the registry's nearest face; size = token size × text scale, the scale held at
  * LARGE_TITLE_MAX_TEXT_SCALE.
+ * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
  */
 export function largeTitleFont(
   a: Astryx,
@@ -99,6 +113,7 @@ export function largeTitleFont(
   };
 }
 
+/** @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release. */
 export type StackOptionsOverrides = StackOptions & {
   largeTitleType?: LargeTitleType;
 };
@@ -117,7 +132,10 @@ function androidHeaderStyle(
   };
 }
 
-/** Native stack options from tokens; `overrides` merge last. */
+/**
+ * Native stack options from tokens; `overrides` merge last.
+ * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
+ */
 export function stackOptions(
   a: Astryx,
   overrides: StackOptionsOverrides = {},
@@ -153,6 +171,7 @@ export function stackOptions(
  * the transcript scrolling under it behind the soft top scroll-edge effect (iOS 26+), the page fill as content. The bottom
  * effect is hidden: the transcript ends at the docked composer, so a bottom edge would fade over nothing. Overrides merge
  * last.
+ * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
  */
 export function chatScreenOptions(
   a: Astryx,
@@ -169,7 +188,10 @@ export function chatScreenOptions(
   };
 }
 
-/** A `formSheet` route: two detents, the grabber, the surface fill, no header. Overrides merge last. */
+/**
+ * A `formSheet` route: two detents, the grabber, the surface fill, no header. Overrides merge last.
+ * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
+ */
 export function sheetOptions(
   a: Astryx,
   overrides: StackOptions = {},
@@ -184,12 +206,16 @@ export function sheetOptions(
   };
 }
 
+/** @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release. */
 export type SearchBarOverrides = SearchBarOptions & {
   /** The query the screen filters by: the text as it changes, and '' whenever search ends (cancel, or an empty blur). */
   onQueryChange?: (query: string) => void;
 };
 
-/** Search bar options with the iOS ending: cancel clears the filter, and so does a blur with an empty field. */
+/**
+ * Search bar options with the iOS ending: cancel clears the filter, and so does a blur with an empty field.
+ * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
+ */
 export function searchBarOptions(
   _a: Astryx,
   overrides: SearchBarOverrides = {},
@@ -236,6 +262,7 @@ export function tabOptions(
   };
 }
 
+/** @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release. */
 export type TitleMenu = {
   title: string;
   items?: DropdownMenuProps['items'];
@@ -244,6 +271,7 @@ export type TitleMenu = {
 /**
  * A screen whose title opens a menu (the library's DropdownMenu in its title look, as UIKit's `titleMenu`): `title`
  * (the back button still reads it) and a `headerTitle` view. Spread after the stack's options.
+ * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
  */
 export function titleMenuOptions({
   title,

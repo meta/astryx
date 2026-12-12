@@ -4,7 +4,7 @@ import React, {useCallback, useRef, useState} from 'react';
 import {View} from 'react-native';
 import {useAstryx} from '@astryxdesign/react-native';
 import {createStyles} from '@astryxdesign/react-native/styles';
-import {createStack} from '@astryxdesign/react-native/navigation';
+import {createStack} from '@astryxdesign/react-native/unstable/navigation';
 import {INLINE_ROOT_HEADER, PUSHED_HEADER} from '../../headers';
 import {VideoChrome} from './chrome';
 import {channel} from './data';

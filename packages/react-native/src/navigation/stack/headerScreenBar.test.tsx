@@ -19,7 +19,8 @@ import {AppHeader} from '../../AppHeader/AppHeader';
 import {IconButton} from '../../IconButton/IconButton';
 import {systemBarItem} from '../../platform/chromeConfig';
 import {TextInput} from '../../TextInput/TextInput';
-import {NavigationRoot, createNavigationRef, createStack} from '../index';
+import {NavigationRoot, createNavigationRef} from '../index';
+import {createStack} from './createStack';
 import type {BarItem} from './options';
 
 let hosts: NavigationHostsMock;

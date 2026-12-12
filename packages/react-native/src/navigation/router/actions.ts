@@ -77,6 +77,7 @@ export const CommonActions = {
   }),
 } as const;
 
+/** @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release. */
 export const StackActions = {
   push: (name: string, params?: RouteParams): NavigationAction => ({
     type: 'PUSH',

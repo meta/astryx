@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import React from 'react';
-import {createStack} from '@astryxdesign/react-native/navigation';
+import {createStack} from '@astryxdesign/react-native/unstable/navigation';
 import type {ChatParams} from './nav';
 import {ConversationsScreen} from './screens/ConversationsScreen';
 import {DetailsScreen} from './screens/DetailsScreen';

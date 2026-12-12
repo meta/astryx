@@ -21,22 +21,22 @@ import {mockNavigationHosts} from '../../platform/src/testing';
 import type {NavigationHostsMock} from '../../platform/src/testing';
 import {
   NavigationRoot,
-  ScreenView,
   createNavigationRef,
-  createStack,
   createTabs,
   useNavigationInspector,
   usePreventRemove,
 } from './index';
+import {ScreenView} from './chrome/screen';
+import {createStack} from './stack/createStack';
 import {sameOptionValue} from './core/store';
 import type {
   ParamListBase,
   ScreenProps,
-  StackNavigationProp,
-  StackOptions,
   TabBarProps,
   TabsNavigationProp,
 } from './index';
+import type {StackNavigationProp} from './core/types';
+import type {StackOptions} from './stack/options';
 
 type AnyNav = StackNavigationProp<ParamListBase> &
   TabsNavigationProp<ParamListBase>;

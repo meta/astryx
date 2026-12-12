@@ -4,16 +4,16 @@
  * navigation, nested screen params, named screen-prop helpers, per-navigator event maps, and events that cannot be
  * vetoed.
  */
-import {createNavigationRef, createStack, createTabs} from './index';
+import {createNavigationRef, createTabs} from './index';
+import {createStack} from './stack/createStack';
 import type {
   CompositeScreenProps,
   NavigationProp,
   NavigatorScreenParams,
-  StackNavigationProp,
-  StackScreenProps,
   TabScreenProps,
   TabsNavigationProp,
 } from './index';
+import type {StackNavigationProp, StackScreenProps} from './core/types';
 
 type Tabs = {Feed: undefined; Search: {q: string}};
 type Root = {
@@ -97,7 +97,7 @@ export const typecheckElements = [
 ];
 
 // ---- Bar items: an icon-only item needs an accessibilityLabel ----
-import type {BarItem} from './index';
+import type {BarItem} from './stack/options';
 const named: BarItem[] = [
   {label: 'Edit'},
   {icon: {sf: 'square.and.arrow.up'}, accessibilityLabel: 'Share'},

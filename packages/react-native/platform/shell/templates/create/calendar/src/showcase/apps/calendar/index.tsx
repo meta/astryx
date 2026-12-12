@@ -2,7 +2,7 @@
 
 import React from 'react';
 import {useAstryx} from '@astryxdesign/react-native';
-import {createStack} from '@astryxdesign/react-native/navigation';
+import {createStack} from '@astryxdesign/react-native/unstable/navigation';
 import {INLINE_ROOT_HEADER, PUSHED_HEADER} from '../../headers';
 import type {CalendarRootParams} from './routes';
 import {CalendarScreen} from './screens/CalendarScreen';

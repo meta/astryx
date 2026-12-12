@@ -11,7 +11,6 @@ import {
   Link,
   NavigationRoot,
   createNavigationRef,
-  createStack,
   createTabs,
   getActionFromState,
   getPathFromState,
@@ -21,6 +20,7 @@ import {
   useNavigationInspector,
   usePreventRemove,
 } from '../index';
+import {createStack} from '../stack/createStack';
 import type {
   LinkingConfig,
   LinkingOptions,

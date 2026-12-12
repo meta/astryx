@@ -6,6 +6,8 @@
 
 export interface AstryxIntegrationManifest {
   providerId?: string;
+  /** Makes the package a base; `base: {}` declares a base that serves content only. */
+  base?: {adapters?: Record<string, string>};
   components?: string;
   templates?: string;
   codemods?: string;

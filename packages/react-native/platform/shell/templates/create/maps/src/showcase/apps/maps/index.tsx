@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import React from 'react';
-import {createStack} from '@astryxdesign/react-native/navigation';
+import {createStack} from '@astryxdesign/react-native/unstable/navigation';
 import {MapScreen} from './MapScreen';
 import type {MapsStackParams} from './MapScreen';
 import {PhotosScreen} from './PhotosScreen';

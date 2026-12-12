@@ -22,11 +22,11 @@ import {
 import {
   NavigationRoot,
   createNavigationRef,
-  createStack,
   createTabs,
-  stackOptions,
   useNavigationOptions,
 } from './index';
+import {createStack} from './stack/createStack';
+import {stackOptions} from './chrome/options';
 import type {NavigationMenu, StackOptions} from './stack/options';
 import type {TabsOptions} from './tabs/options';
 

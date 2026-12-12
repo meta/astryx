@@ -36,12 +36,8 @@ import {
   useReportChromeInset,
   useScreenInsets,
 } from './core/insets';
-import {
-  NavigationRoot,
-  createNavigationRef,
-  createStack,
-  createTabs,
-} from './index';
+import {NavigationRoot, createNavigationRef, createTabs} from './index';
+import {createStack} from './stack/createStack';
 
 const WINDOW: Insets4 = {top: 47, right: 0, bottom: 34, left: 0};
 const GUTTER = neutralTheme.light.space.s4;

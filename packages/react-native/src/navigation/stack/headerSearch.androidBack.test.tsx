@@ -22,13 +22,11 @@ import {
   resetKeyboardFrameForTesting,
 } from '../../platform/keyboard';
 import {ScreenFocusProvider} from '../../platform/screenFocus';
-import {
-  NavigationRoot,
-  ScreenScroll,
-  createNavigationRef,
-  createStack,
-} from '../index';
-import type {ScreenProps, StackOptions} from '../index';
+import {NavigationRoot, createNavigationRef} from '../index';
+import {ScreenScroll} from '../chrome/screen';
+import {createStack} from './createStack';
+import type {ScreenProps} from '../index';
+import type {StackOptions} from './options';
 import type {RouterStackOptions} from './options';
 
 type List = {Home: undefined; Detail: undefined};

@@ -11,9 +11,7 @@
     "node": ">=22.13.0"
   },
   "sideEffects": [
-    "./platform/src/testing/jest-setup.ts",
-    "./src/preview/index.ts",
-    "./src/preview/shims.ts"
+    "./platform/src/testing/jest-setup.ts"
   ],
   "exports": {
     ".": {
@@ -75,6 +73,11 @@
       "types": "./src/navigation/index.ts",
       "react-native": "./src/navigation/index.ts",
       "default": "./src/navigation/index.ts"
+    },
+    "./unstable/navigation": {
+      "types": "./lab/navigation/index.ts",
+      "react-native": "./lab/navigation/index.ts",
+      "default": "./lab/navigation/index.ts"
     },
     "./testing": {
       "types": "./platform/src/testing/index.ts",
@@ -141,12 +144,6 @@
       "react-native": "./src/contract/index.ts",
       "default": "./src/contract/index.ts"
     },
-    "./examples": {
-      "types": "./src/examples/index.ts",
-      "react-native": "./src/examples/index.ts",
-      "default": "./src/examples/index.ts"
-    },
-    "./coverage.json": "./src/coverage.json",
     "./internal/config-plugin": {
       "types": "./platform/plugin/internal.d.ts",
       "default": "./platform/plugin/internal.js"
@@ -177,6 +174,8 @@
     "!src/**/__snapshots__",
     "!src/**/*.typecheck.ts",
     "!src/**/*.typecheck.*.ts",
+    "lab/",
+    "!lab/**/*.test.*",
     "AstryxPlatform.podspec",
     "Package.swift",
     "react-native.config.js",
@@ -271,7 +270,7 @@
     "generate": "node scripts/generate-index.mjs && node scripts/generate-contracts.mjs && node scripts/generate-component-capabilities.mjs && node scripts/generate-public-exports.mjs",
     "check:generated": "node scripts/generate-index.mjs --check && node scripts/generate-contracts.mjs --check && node --test scripts/contracts-normalize.test.mjs && node --test scripts/same-code.test.mjs && node --test scripts/native-seam.test.mjs && node --test scripts/generate-component-capabilities.test.mjs && node scripts/generate-component-capabilities.mjs --check && node scripts/generate-public-exports.mjs --check",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.ios.json --noEmit && tsc -p tsconfig.android.json --noEmit",
-    "lint": "eslint --no-eslintrc -c .eslintrc.cjs --ext .js,.mjs,.cjs,.ts,.tsx src test scripts babel jest.config.cjs",
+    "lint": "eslint --no-eslintrc -c .eslintrc.cjs --ext .js,.mjs,.cjs,.ts,.tsx src lab test scripts babel jest.config.cjs",
     "format": "node scripts/format.mjs",
     "format:check": "node scripts/format.mjs --check",
     "test": "jest -c jest.projects.cjs",

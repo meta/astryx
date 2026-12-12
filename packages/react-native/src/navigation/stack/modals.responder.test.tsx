@@ -19,7 +19,8 @@ import {mockNavigationHosts} from '../../../platform/src/testing';
 import type {NavigationHostsMock} from '../../../platform/src/testing';
 import {finger} from '../../../test/responder';
 import {findByTestID} from '../../../test/tree';
-import {NavigationRoot, createNavigationRef, createStack} from '../index';
+import {NavigationRoot, createNavigationRef} from '../index';
+import {createStack} from './createStack';
 
 // The real Modal: its host view claims every touch on start that nothing inside claims.
 jest.mock('react-native/Libraries/Modal/Modal', () =>

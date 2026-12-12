@@ -2,11 +2,8 @@
 
 import React from 'react';
 import {Platform} from 'react-native';
-import {
-  createStack,
-  createTabs,
-  tabIcon,
-} from '@astryxdesign/react-native/navigation';
+import {createTabs, tabIcon} from '@astryxdesign/react-native/navigation';
+import {createStack} from '@astryxdesign/react-native/unstable/navigation';
 import {PUSHED_HEADER} from '../../headers';
 import {reportingTab} from '../../shared/tabBarChrome';
 import {NotesChrome} from './chrome';

@@ -40,14 +40,14 @@ import type {SliderProps} from '@astryxdesign/react-native';
 import * as Astryx from '@astryxdesign/react-native';
 import {PanZoomView} from '@astryxdesign/react-native/controls';
 // import {Toast} from '@astryxdesign/react-native';
-const {createStack} = require('@astryxdesign/react-native/navigation');
+const {createStack} = require('@astryxdesign/react-native/unstable/navigation');
 export {InlineSheet} from '@astryxdesign/react-native';
 import '@astryxdesign/react-native/camera';
 `,
     NAMES,
   );
   const key = entry => `${entry.entry}:${entry.name}:${entry.line}`;
-  assert.deepEqual(found.map(key).sort(), ['.:BottomSheet:1', '.:InlineSheet:7', '.:Text:1', '.:null:3', './camera:null:8', './controls:PanZoomView:4', './navigation:createStack:6'].sort());
+  assert.deepEqual(found.map(key).sort(), ['.:BottomSheet:1', '.:InlineSheet:7', '.:Text:1', '.:null:3', './camera:null:8', './controls:PanZoomView:4', './unstable/navigation:createStack:6'].sort());
 });
 
 test('a sheet without controls fails with the line to add; with controls it passes', () => {
@@ -68,7 +68,7 @@ test('a stack always needs navigation; tabs only under render="system"', () => {
   assert.equal(use.checkCapabilityUse(drawn, readJson(drawn), {map: MAP}).status, 'ok');
   const system = app({'App.tsx': "import {createTabs} from '@astryxdesign/react-native/navigation';\nconst Tabs = createTabs();\nexport const t = <Tabs.Navigator render=\"system\" />;\n"}, pkg);
   assert.match(use.checkCapabilityUse(system, readJson(system), {map: MAP}).fix, /add "navigation"/);
-  const stack = app({'App.tsx': "import {createStack} from '@astryxdesign/react-native/navigation';\n"}, pkg);
+  const stack = app({'App.tsx': "import {createStack} from '@astryxdesign/react-native/unstable/navigation';\n"}, pkg);
   assert.match(use.checkCapabilityUse(stack, readJson(stack), {map: MAP}).detail, /createStack \(App\.tsx:1\) needs the "navigation" capability/);
 });
 
