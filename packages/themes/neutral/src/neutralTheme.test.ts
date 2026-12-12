@@ -94,22 +94,33 @@ describe('neutral input and selection colors', () => {
       [1.31, 2.2],
     ]);
     expect(measure(fill)).toEqual([
-      [1.13, 1],
-      [1, 1.14],
+      [3.74, 3.38],
+      [3.31, 3.85],
     ]);
   });
 
-  it('restores only the selected fill on list, tree, and command rows', () => {
-    const fill = lightDark('#f1f1f1', '#262626');
-    for (const target of ['item', 'tree-list-item']) {
-      expect(neutralTheme.components?.[target]?.selected).toEqual({
-        backgroundColor: fill,
-        '--color-text-secondary': lightDark('#474747', '#c6c6c6'),
-      });
+  it('gives list, tree, and command rows a selected fill at 3:1 with text at 4.5:1', () => {
+    const primary = lightDark('#000000', '#000000');
+    const secondary = lightDark('#111111', '#000000');
+    const row = {
+      backgroundColor: lightDark('#848484', '#777777'),
+      '--color-text-primary': primary,
+      color: 'var(--color-text-primary)',
+      '--color-icon-primary': primary,
+      '--color-text-secondary': secondary,
+      '--color-icon-secondary': secondary,
+    };
+    for (const target of ['item', 'tree-list-item', 'command-palette-item']) {
+      expect(neutralTheme.components?.[target]?.selected).toEqual(row);
     }
-    expect(neutralTheme.components?.['command-palette-item']?.selected).toEqual(
-      {backgroundColor: fill},
-    );
+    const [fillLight, fillDark] = ['#848484', '#777777'];
+    for (const [text, fillColor] of [
+      ['#000000', fillLight],
+      ['#111111', fillLight],
+      ['#000000', fillDark],
+    ]) {
+      expect(contrastRatio(text, fillColor)).toBeGreaterThanOrEqual(4.5);
+    }
     expect(neutralTheme.tokens['--color-accent-muted']).toBe(
       lightDark('#d4d4d4', '#474747'),
     );
@@ -461,14 +472,6 @@ describe('neutral selected fill', () => {
     return [match[1], match[2]];
   };
   const foregrounds = {
-    'item selected --color-text-secondary': pair(
-      neutralTheme.components?.item?.selected?.['--color-text-secondary'],
-    ),
-    'tree-list-item selected --color-text-secondary': pair(
-      neutralTheme.components?.['tree-list-item']?.selected?.[
-        '--color-text-secondary'
-      ],
-    ),
     'citation variant:number --color-text-secondary': pair(
       neutralTheme.components?.citation?.['variant:number']?.[
         '--color-text-secondary'
@@ -512,26 +515,29 @@ describe('neutral selected fill', () => {
     expect(contrastRatio(dark, darkFill)).toBeGreaterThanOrEqual(4.5);
   });
 
-  // A selected row also shows the hover overlay over its fill
+  // A selected row has its own fill, and also shows the hover overlay over it
   // (`--color-overlay-hover`: black at 0x0D in light, white at 0x0D in dark).
-  it.each([
-    'item selected --color-text-secondary',
-    'tree-list-item selected --color-text-secondary',
-  ] as const)('%s reads at 4.5:1 on the hovered fill', name => {
-    const [light, dark] = foregrounds[name];
-    const lightHovered = composite(
-      neutralPalettes.neutral.light[0],
-      0x0d,
-      lightFill,
-    );
-    const darkHovered = composite(
-      neutralPalettes.neutral.dark[100],
-      0x0d,
-      darkFill,
-    );
-    expect(contrastRatio(light, lightHovered)).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(dark, darkHovered)).toBeGreaterThanOrEqual(4.5);
-  });
+  it.each(['item', 'tree-list-item', 'command-palette-item'] as const)(
+    '%s selected text reads at 4.5:1 on its fill and on the hovered fill',
+    target => {
+      const selected = neutralTheme.components?.[target]?.selected;
+      const [rowLight, rowDark] = pair(selected?.backgroundColor);
+      const fills = [
+        [rowLight, rowDark],
+        [
+          composite(neutralPalettes.neutral.light[0], 0x0d, rowLight),
+          composite(neutralPalettes.neutral.dark[100], 0x0d, rowDark),
+        ],
+      ];
+      for (const token of ['--color-text-primary', '--color-text-secondary']) {
+        const [light, dark] = pair(selected?.[token]);
+        for (const [fillLight, fillDark] of fills) {
+          expect(contrastRatio(light, fillLight)).toBeGreaterThanOrEqual(4.5);
+          expect(contrastRatio(dark, fillDark)).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    },
+  );
 
   it('scopes the lifted secondary text to selected rows, numbered citations and dropzones in the generated CSS', () => {
     const css = generateThemeCSS(neutralTheme).component;
