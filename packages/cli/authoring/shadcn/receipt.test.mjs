@@ -8,12 +8,13 @@ import {
 import {
   createRegistryReceipt,
   parseRegistryReceipt,
+  receiptSchemaVersionFor,
   registryContentHash,
   registryReceiptTarget,
   serializeRegistryReceipt,
 } from './receipt.mjs';
 
-function receipt() {
+function receipt(sourceVersion = '0.6.0') {
   const target = 'components/astryx/examples/ButtonExample.tsx';
   const receiptTarget = registryReceiptTarget(target, 'example-button-basic');
   return createRegistryReceipt({
@@ -23,8 +24,10 @@ function receipt() {
       aliases: ['examples/button/old-basic'],
       kind: 'example',
     },
-    sourceVersion: '0.6.0',
+    sourceVersion,
     receiptTarget,
+    demoMediaReplaced: 2,
+    demoContentReplaced: 1,
     files: [
       {
         id: 'primary',
@@ -91,6 +94,8 @@ describe('ShadCN registry receipts', () => {
       },
       sourceVersion: '0.6.0',
       receiptTarget: registryReceiptTarget(target, 'example-compiled'),
+      demoMediaReplaced: 0,
+      demoContentReplaced: 0,
       files: [
         {
           id: 'primary',
@@ -104,6 +109,50 @@ describe('ShadCN registry receipts', () => {
     });
 
     expect(parseRegistryReceipt(value).files[0].variants).toEqual([]);
+  });
+
+  it('writes version 3 with the counts for canary and for 0.8.0 on', () => {
+    for (const version of [
+      'canary',
+      '0.8.0',
+      '0.8.0-canary.g1a2b3c4',
+      '0.8.3',
+      '0.9.0',
+      '1.0.0',
+    ]) {
+      expect(receiptSchemaVersionFor(version)).toBe(3);
+      expect(receipt(version)).toMatchObject({
+        schemaVersion: 3,
+        demoMediaReplaced: 2,
+        demoContentReplaced: 1,
+      });
+    }
+  });
+
+  it('keeps version 2, without the counts, for a release that a 0.7 CLI reads', () => {
+    for (const version of ['0.6.0', '0.7.23', '0.7.24-canary.g1a2b3c4']) {
+      expect(receiptSchemaVersionFor(version)).toBe(2);
+      const value = receipt(version);
+      expect(value.schemaVersion).toBe(2);
+      expect(value).not.toHaveProperty('demoMediaReplaced');
+      expect(value).not.toHaveProperty('demoContentReplaced');
+    }
+  });
+
+  it('refuses a version 3 receipt whose counts are missing or not whole', () => {
+    const {demoContentReplaced: _content, ...withoutContent} = receipt('0.8.0');
+    expect(() => parseRegistryReceipt(withoutContent)).toThrow();
+    for (const demoMediaReplaced of [-1, 1.5, '2']) {
+      expect(() =>
+        parseRegistryReceipt({...receipt('0.8.0'), demoMediaReplaced}),
+      ).toThrow();
+    }
+  });
+
+  it('refuses the counts on a version 2 receipt, as a released reader does', () => {
+    expect(() =>
+      parseRegistryReceipt({...receipt('0.8.0'), schemaVersion: 2}),
+    ).toThrow();
   });
 
   it('continues to parse version 1 receipts without variants', () => {
