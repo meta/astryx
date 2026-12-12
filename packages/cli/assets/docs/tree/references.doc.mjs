@@ -11,7 +11,7 @@ export const docs = {
   placement: {parent: 'namespace:visualization', slot: 'guides', order: 50},
   title: 'References',
   summary:
-    'Astryx tokens for chart styling. See {@link namespace:foundations} for guidance on choosing and using chart colors.',
+    'Astryx tokens for chart styling. See Foundations for guidance on choosing and using chart colors.',
   keywords: ['chart tokens', 'data visualization tokens', 'chart styling'],
   slots: {
     guides: {title: 'Guides', accepts: {kinds: ['generic']}},
