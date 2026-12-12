@@ -22,11 +22,13 @@ import {
 import userEvent from '@testing-library/user-event';
 import {FileInput} from './FileInput';
 import {FormLayout} from '../FormLayout';
+import {SizeProvider} from '../SizeContext/SizeContext';
 import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
 import {InternationalizationProvider} from '../i18n';
 import {Theme} from '../theme/Theme';
 import {defineTheme} from '../theme/defineTheme';
 import {getTooltip} from '../__tests__/tooltipDescription';
+import {declaredValue} from '../__tests__/stylexDeclarations';
 
 // The `=1` branch names the file; the `other` branch must not. Both come from
 // this test, so neither can pass against a hardcoded English string.
@@ -1743,4 +1745,119 @@ describe('FileInput status tooltip press', () => {
       expect(openPicker).toHaveBeenCalledTimes(1);
     },
   );
+});
+
+// =============================================================================
+// Family-aligned size (input-field family: field size sm, md, lg)
+// =============================================================================
+
+describe('FileInput size', () => {
+  function fileInputSurface(): HTMLElement {
+    const surface = document.querySelector('.astryx-file-input');
+    if (!(surface instanceof HTMLElement)) {
+      throw new Error('file input surface not found');
+    }
+    return surface;
+  }
+
+  it.each(['sm', 'md', 'lg'] as const)(
+    'reflects size %s on the file-input theme target',
+    size => {
+      render(
+        <FileInput
+          label="Resume"
+          value={null}
+          onChange={() => {}}
+          size={size}
+        />,
+      );
+      expect(fileInputSurface()).toHaveAttribute('data-size', size);
+    },
+  );
+
+  it('defaults to md when no size is passed', () => {
+    render(<FileInput label="Resume" value={null} onChange={() => {}} />);
+    expect(fileInputSurface()).toHaveAttribute('data-size', 'md');
+  });
+
+  it('inherits size sm from a wrapping SizeProvider when no size is passed', () => {
+    render(
+      <SizeProvider value="sm">
+        <FileInput label="Resume" value={null} onChange={() => {}} />
+      </SizeProvider>,
+    );
+    const surface = fileInputSurface();
+    expect(surface).toHaveAttribute('data-size', 'sm');
+    expect(declaredValue(surface, 'min-height')).toBe(
+      'var(--size-element-sm)',
+    );
+  });
+
+  it('explicit size lg overrides a wrapping SizeProvider size sm', () => {
+    render(
+      <SizeProvider value="sm">
+        <FileInput
+          label="Resume"
+          value={null}
+          onChange={() => {}}
+          size="lg"
+        />
+      </SizeProvider>,
+    );
+    const surface = fileInputSurface();
+    expect(surface).toHaveAttribute('data-size', 'lg');
+    expect(declaredValue(surface, 'min-height')).toBe(
+      'var(--size-element-lg)',
+    );
+  });
+
+  it.each(['sm', 'md', 'lg'] as const)(
+    'sizes the compact row to the %s element token',
+    size => {
+      render(
+        <FileInput
+          label="Resume"
+          value={null}
+          onChange={() => {}}
+          size={size}
+        />,
+      );
+      expect(declaredValue(fileInputSurface(), 'min-height')).toBe(
+        `var(--size-element-${size})`,
+      );
+    },
+  );
+
+  it('keeps dropzone geometry while still reflecting size', () => {
+    render(
+      <FileInput
+        label="Resume"
+        value={null}
+        onChange={() => {}}
+        mode="dropzone"
+        size="lg"
+      />,
+    );
+    const surface = fileInputSurface();
+    expect(surface).toHaveAttribute('data-size', 'lg');
+    expect(surface).toHaveAttribute('data-mode', 'dropzone');
+    expect(declaredValue(surface, 'min-height')).toBeNull();
+  });
+
+  it('selects and clears a file at a non-default size', async () => {
+    const handleChange = vi.fn();
+    const user = userEvent.setup();
+    const file = createFile('report.pdf', 1024, 'application/pdf');
+    render(
+      <FileInput
+        label="Resume"
+        value={file}
+        onChange={handleChange}
+        size="sm"
+      />,
+    );
+    expect(screen.getByText('report.pdf')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', {name: 'Clear Resume'}));
+    expect(handleChange).toHaveBeenCalledWith(null);
+  });
 });
