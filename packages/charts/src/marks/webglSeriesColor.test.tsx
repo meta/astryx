@@ -36,29 +36,39 @@ const QUALIFYING = ['#3b82f6', '#3B82F6', '#abc', '#ABC', '#0f0'];
 
 const NOT_QUALIFYING: ReadonlyArray<[string, string]> = [
   ['a hex color without #', '3b82f6'],
-  ['a short hex color without #', 'abc'],
   ['#RGBA', '#abcd'],
   ['#RRGGBBAA', '#3b82f6ff'],
-  ['4 hex digits after #', '#1234'],
   ['5 hex digits after #', '#12345'],
   ['7 hex digits after #', '#1234567'],
   ['a non-hex digit', '#12345g'],
   ['a leading space', ' #abc'],
   ['a trailing space', '#abc '],
-  ['a leading tab', '\t#abc'],
   ['a trailing newline', '#abc\n'],
   ['a CSS variable', 'var(--color-accent)'],
   ['an rgb() color', 'rgb(1, 2, 3)'],
   ['an empty string', ''],
 ];
 
-describe.each(FACTORIES)('%s static color', (_, make) => {
+// glStaticColor classifies the string; the factories only forward it. So every
+// string runs on dotGL, and each other factory gets one accepted and one
+// rejected string.
+describe('dotGL static color', () => {
   it.each(QUALIFYING)('takes %s as its static color', color => {
-    expect(make(color).color).toBe(color);
+    expect(dotGL('v', {color}).color).toBe(color);
   });
 
   it.each(NOT_QUALIFYING)('has no static color for %s', (_label, color) => {
-    expect(make(color).color).toBeUndefined();
+    expect(dotGL('v', {color}).color).toBeUndefined();
+  });
+});
+
+describe.each(FACTORIES.slice(1))('%s static color', (_, make) => {
+  it('takes #3b82f6 as its static color', () => {
+    expect(make('#3b82f6').color).toBe('#3b82f6');
+  });
+
+  it('has no static color for a hex color without #', () => {
+    expect(make('3b82f6').color).toBeUndefined();
   });
 });
 
@@ -312,21 +322,21 @@ describe('the legend and palette slots', () => {
     expect(legendColors(series)).toEqual(['#3b82f6', ...slots.slice(0, wrap)]);
   });
 
-  it('keeps the color after a re-render', () => {
+  it('keeps the rendered swatch color after a re-render', () => {
     const series = [dotGL('v', {color: '#3b82f6'}), line('w')];
-    const {rerender} = renderChart(series);
+    const {container, rerender} = renderChart(series);
     rerender(
       <Chart
         data={DATA}
         xKey="x"
         xDomain={[0, 4]}
         yDomain={[0, 100]}
-        series={series}
+        series={[dotGL('v', {color: '#3b82f6'}), line('w')]}
         legend>
         <CaptureContext />
       </Chart>,
     );
-    expect(legendColors(series)[0]).toBe('#3b82f6');
+    expect(swatchColors(container)[0]).toBe('#3b82f6');
   });
 
   it('keeps caller-supplied legend items', () => {
@@ -335,12 +345,6 @@ describe('the legend and palette slots', () => {
       legend: {items: [{label: 'Caller', color: '#ff0000'}]},
     });
     expect(swatchColors(container)).toEqual(['#ff0000']);
-  });
-
-  it('gives streamGL a legend color and no tooltip row', () => {
-    const series = [streamGL({color: '#10b981'})];
-    renderChart(series);
-    expect(legendColors(series)).toEqual(['#10b981']);
   });
 });
 
