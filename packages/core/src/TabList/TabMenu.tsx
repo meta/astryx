@@ -159,7 +159,7 @@ const styles = stylex.create({
     pointerEvents: 'none',
     transitionProperty: 'opacity, background-color',
     // Under reduced motion the line still cross-fades, within the fade's
-    // limit, as Tab's does. Its color follows the fade.
+    // limit. Its color follows the fade.
     transitionDuration: {
       default: durationVars['--duration-fast'],
       '@media (prefers-reduced-motion: reduce)': INDICATOR_FADE_REDUCED,
