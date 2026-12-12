@@ -419,6 +419,48 @@ describe('Toolbar', () => {
     expect(screen.getByRole('button', {name: 'after'})).toHaveFocus();
   });
 
+  it('arrow keys reach a disabled Button, which stays inert and keeps its tab stop', async () => {
+    const user = userEvent.setup();
+    const onCut = vi.fn();
+    render(
+      <Toolbar
+        label="Edit"
+        startContent={
+          <>
+            <Button label="Copy" />
+            <Button
+              label="Cut"
+              isDisabled
+              tooltip="Select text to cut"
+              onClick={onCut}
+            />
+            <Button label="Paste" />
+          </>
+        }
+      />,
+    );
+    const copy = screen.getByRole('button', {name: 'Copy'});
+    const cut = screen.getByRole('button', {name: 'Cut'});
+    const paste = screen.getByRole('button', {name: 'Paste'});
+    expect(cut).toHaveAttribute('aria-disabled', 'true');
+
+    copy.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(cut).toHaveFocus();
+
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
+    expect(onCut).not.toHaveBeenCalled();
+    expect(cut).toHaveFocus();
+
+    await user.keyboard('{ArrowRight}');
+    expect(paste).toHaveFocus();
+    await user.keyboard('{ArrowLeft}');
+    expect(cut).toHaveFocus();
+    await user.keyboard('{ArrowLeft}');
+    expect(copy).toHaveFocus();
+  });
+
   it('keeps a link member in the arrow order and off the tab order', async () => {
     const user = userEvent.setup();
     render(
