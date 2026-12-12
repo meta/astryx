@@ -24,7 +24,11 @@ import {
 } from '../../../foundation/discovery/component-discovery.mjs';
 import {EXACT_CODEC} from '../../../foundation/fs/exact-codec.mjs';
 import {persistedGather} from '../../../foundation/fs/gather-cache.mjs';
-import {CLI_ROOT, discoverExternalPackages, realDir} from '../../../foundation/fs/paths.mjs';
+import {
+  CLI_ROOT,
+  discoverExternalPackages,
+  realDir,
+} from '../../../foundation/fs/paths.mjs';
 import {ERROR_CODES} from '../../../foundation/response/error-codes.mjs';
 import {AstryxError} from '../../error.mjs';
 import {
@@ -36,7 +40,7 @@ import {
 import {compareText} from '../../../foundation/text/compare-text.mjs';
 
 /**
- * @typedef {import('../component.type.mjs').ComponentListResponse} ComponentListResponse
+ * @typedef {{type: 'component.list', data: import('../component.type.mjs').ComponentListData}} ComponentListResponse
  * @typedef {import('../component.type.mjs').ComponentListEntry} ComponentListEntry
  * @typedef {import('../component.type.mjs').ComponentBriefEntry} ComponentBriefEntry
  */
@@ -61,7 +65,12 @@ async function legacyImport(ext, name, coreDir, docOpts) {
       // Keep list resilient; validation owns malformed docs.
     }
   }
-  return withOwnership(docs, {package: ext.name, sourcePath: null}, name, coreDir).import;
+  return withOwnership(
+    docs,
+    {package: ext.name, sourcePath: null},
+    name,
+    coreDir,
+  ).import;
 }
 
 /**
@@ -129,7 +138,11 @@ async function replacementEntry(replacement, detail, {zh, dense, lang}) {
     docs?.import,
   );
   if (detail === 'names') {
-    return {name: replacement.name, package: replacement.package, import: importPath};
+    return {
+      name: replacement.name,
+      package: replacement.package,
+      import: importPath,
+    };
   }
   if (detail === 'compact') {
     return {
@@ -140,7 +153,11 @@ async function replacementEntry(replacement, detail, {zh, dense, lang}) {
     };
   }
   if (docs == null) {
-    return {name: replacement.name, package: replacement.package, description: ''};
+    return {
+      name: replacement.name,
+      package: replacement.package,
+      description: '',
+    };
   }
   const {package: _owner, ...doc} = docs;
   return {
@@ -207,7 +224,10 @@ const COMPONENT_LIST_CODEC = {
  * @param {Parameters<typeof componentList>[1]} options
  * @returns {Promise<ComponentListResponse>}
  */
-async function componentListNow(coreDir, {cwd, category, detail, zh, dense, lang}) {
+async function componentListNow(
+  coreDir,
+  {cwd, category, detail, zh, dense, lang},
+) {
   const components = discoverComponents(coreDir);
   // An active integration replacement takes its Core component's slot in
   // every list view (spec:AST-035 FR11); the Core original stays reachable
@@ -292,10 +312,18 @@ async function componentListNow(coreDir, {cwd, category, detail, zh, dense, lang
             const docs = await loadComponentDoc(readme, {zh, lang, dense});
             entries.push(memberEntry(docs, comp, coreDir) ?? coreEntry(docs));
           } catch {
-            entries.push({name: `XDS${comp}`, package: CORE_PACKAGE, description: ''});
+            entries.push({
+              name: `XDS${comp}`,
+              package: CORE_PACKAGE,
+              description: '',
+            });
           }
         } else {
-          entries.push({name: `XDS${comp}`, package: CORE_PACKAGE, description: ''});
+          entries.push({
+            name: `XDS${comp}`,
+            package: CORE_PACKAGE,
+            description: '',
+          });
         }
       }
       return {
@@ -334,7 +362,9 @@ async function componentListNow(coreDir, {cwd, category, detail, zh, dense, lang
       for (const comp of comps) {
         const replacement = replacements.forTarget(comp);
         if (replacement) {
-          result[cat].push(await replacementEntry(replacement, 'compact', docOpts));
+          result[cat].push(
+            await replacementEntry(replacement, 'compact', docOpts),
+          );
           continue;
         }
         const readme = findComponentReadme(coreDir, comp);
@@ -383,19 +413,31 @@ async function componentListNow(coreDir, {cwd, category, detail, zh, dense, lang
       for (const comp of comps) {
         const replacement = replacements.forTarget(comp);
         if (replacement) {
-          result[cat].push(await replacementEntry(replacement, 'full', docOpts));
+          result[cat].push(
+            await replacementEntry(replacement, 'full', docOpts),
+          );
           continue;
         }
         const readme = findComponentReadme(coreDir, comp);
         if (readme && readme.endsWith('.doc.mjs')) {
           try {
             const docs = await loadComponentDoc(readme, {zh, lang, dense});
-            result[cat].push(memberEntry(docs, comp, coreDir) ?? coreEntry(docs));
+            result[cat].push(
+              memberEntry(docs, comp, coreDir) ?? coreEntry(docs),
+            );
           } catch {
-            result[cat].push({name: `XDS${comp}`, package: CORE_PACKAGE, description: ''});
+            result[cat].push({
+              name: `XDS${comp}`,
+              package: CORE_PACKAGE,
+              description: '',
+            });
           }
         } else {
-          result[cat].push({name: `XDS${comp}`, package: CORE_PACKAGE, description: ''});
+          result[cat].push({
+            name: `XDS${comp}`,
+            package: CORE_PACKAGE,
+            description: '',
+          });
         }
       }
     }

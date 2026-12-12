@@ -40,6 +40,7 @@ import {
   resolveComponentReplacement,
   unscopedComponentOwners,
   linkComponentResponse,
+  componentTheme,
   linkBlockDescriptions,
 } from './_adapter.mjs';
 import {componentList} from './list/list.mjs';
@@ -217,6 +218,13 @@ function batchFailure(selector, error) {
  */
 async function componentBatch(selectors, options, coreDir) {
   const loadedIntegrations = await loadIntegrationsSafely(options.cwd);
+  // Detail batches carry `data.theme` on each found row. Resolve it once
+  // before the loop so a theme module that throws stops the batch with
+  // `ERR_THEME_LOAD` before any receipt is produced, instead of turning every
+  // found row into a per-row failure.
+  const needsTheme =
+    !options.props && !options.source && !options.showcase && !options.blocks;
+  const theme = needsTheme ? await componentTheme(options.cwd) : undefined;
   /** @type {import('./component.type.mjs').ComponentBatchResult[]} */
   const results = [];
   for (const value of selectors) {
@@ -224,13 +232,17 @@ async function componentBatch(selectors, options, coreDir) {
     try {
       const target = parseComponentSelector(value, options.package);
       requireInstalledSelectorVersion(target, coreDir, loadedIntegrations);
+      const raw = await componentRead(target.name, {
+        ...options,
+        lang: options.lang ?? undefined,
+        package: target.package,
+      });
+      const linked = await linkComponentResponse(raw, options.cwd);
       const result =
         /** @type {import('./component.type.mjs').ComponentSingleResponse} */ (
-          await component(target.name, {
-            ...options,
-            lang: options.lang ?? undefined,
-            package: target.package,
-          })
+          linked.type === 'component.detail'
+            ? {...linked, data: {...linked.data, theme}}
+            : linked
         );
       results.push({selector, status: 'found', result});
     } catch (error) {
@@ -276,7 +288,13 @@ export async function component(name, options = {}) {
       docPackageManager(cwd),
       async () =>
         /** @type {any} */ (
-          await linkComponentResponse(await componentRead(name, options), cwd)
+          await withTheme(
+            await linkComponentResponse(
+              await componentRead(name, options),
+              cwd,
+            ),
+            cwd,
+          )
         ),
       cwd,
     ),
@@ -284,10 +302,34 @@ export async function component(name, options = {}) {
 }
 
 /**
- * {@link component}, with each `{@link}` in its doc text as written.
+ * A detail or list response with `data.theme`, the configured theme's custom
+ * values that the text view marks with `*`. A batch carries it on each found
+ * detail row. Props, source, showcase, and blocks print no theme values, so
+ * they do not load the theme.
+ *
+ * @template {{type: string, data?: any}} T
+ * @param {T} response
+ * @param {string} cwd
+ * @returns {Promise<T>}
+ */
+async function withTheme(response, cwd) {
+  if (
+    response.type !== 'component.detail' &&
+    response.type !== 'component.list'
+  )
+    return response;
+  return {
+    ...response,
+    data: {...response.data, theme: await componentTheme(cwd)},
+  };
+}
+
+/**
+ * {@link component}, with each `{@link}` in its doc text as written and no
+ * `data.theme` yet.
  * @param {string|string[]} [name]
  * @param {Parameters<typeof component>[1]} [options]
- * @returns {ReturnType<typeof component>}
+ * @returns {Promise<Awaited<ReturnType<typeof component>> | Awaited<ReturnType<typeof componentList>>>}
  */
 async function componentRead(name, options = {}) {
   const {
