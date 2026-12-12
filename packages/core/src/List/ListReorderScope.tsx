@@ -4,8 +4,8 @@
 
 /**
  * @file ListReorderScope.tsx
- * @input A reorderable object made by createReorderable, and the element
- *   whose children are the rows
+ * @input A reorderable object made by createReorderable, the element that
+ *   holds the rows, and optionally a `ReorderRows` that finds them
  * @output `useListReorderScope`, a reorder session over rows that are not
  *   ListItems. `ListReorderScope` gives those rows the session as a
  *   reorderable List gives its own: `ListReorderHandle` inside a row finds it
@@ -25,6 +25,7 @@ import {
   useReorderCommit,
   useReorderSession,
   type ListReorderContextValue,
+  type ReorderRows,
 } from './listReorderContext';
 
 /**
@@ -32,14 +33,22 @@ import {
  * run by `reorderable`'s engine, or null without an object. `hintId` names
  * the handles' instructions, which `ListReorderScope` renders. The object may
  * be made on every render: the session lasts as long as its engine and reads
- * the object's latest callbacks.
+ * the object's latest callbacks. `rows`, when given, finds the rows instead
+ * of the element's children, and can place them in a longer order that is
+ * not all mounted. Keep it stable: a new one starts a new session.
  */
 export function useListReorderScope(
   reorderable: Reorderable | undefined,
   getList: () => HTMLElement | null,
   hintId: string,
+  rows?: ReorderRows,
 ): ListReorderContextValue | null {
-  const {session, options} = useReorderSession(reorderable, getList, hintId);
+  const {session, options} = useReorderSession(
+    reorderable,
+    getList,
+    hintId,
+    rows,
+  );
   useReorderCommit(session);
   return useMemo(
     () => (session == null || options == null ? null : {session, options}),
