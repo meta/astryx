@@ -38,6 +38,33 @@ import {quoteCommandArgument} from '../../foundation/env/package-manager.mjs';
  */
 
 /**
+ * The dry run of the migration a refused `--list` named: its --from and the
+ * flags that pick what it migrates. A --path the user typed is kept even when
+ * it is ./src: it is read from the folder the command runs in.
+ * @param {UpgradeOptions} options
+ * @returns {string}
+ */
+function migrationCommand(options) {
+  return [
+    'astryx upgrade --from',
+    quoteCommandArgument(String(options.from)),
+    ...(options.force ? ['--force'] : []),
+    ...(options.codemod
+      ? ['--codemod', quoteCommandArgument(String(options.codemod))]
+      : []),
+    ...[options.skipCodemod ?? []]
+      .flat()
+      .flatMap(name => ['--skip-codemod', quoteCommandArgument(String(name))]),
+    ...[options.integration ?? []]
+      .flat()
+      .flatMap(spec => ['--integration', quoteCommandArgument(String(spec))]),
+    ...(typeof options.path === 'string'
+      ? ['--path', quoteCommandArgument(options.path)]
+      : []),
+  ].join(' ');
+}
+
+/**
  * Run the upgrade pipeline. Validates the invocation, then dispatches to the
  * list/status/run leaves. Returns the leaf's receipt; throws AstryxError on
  * failure. Progress is emitted through the shared `logger` (silent by default).
@@ -75,10 +102,10 @@ export async function upgrade(options = {}, {cwd = process.cwd()} = {}) {
         msg,
         [
           {name: 'astryx upgrade --list', reason: 'list the codemods'},
-          ...(options.from
+          ...(isValidSemver(options.from)
             ? [
                 {
-                  name: `astryx upgrade --from ${quoteCommandArgument(String(options.from))}`,
+                  name: migrationCommand(options),
                   reason: 'show what a migration from that version changes',
                 },
               ]
