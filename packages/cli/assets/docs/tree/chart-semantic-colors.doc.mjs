@@ -29,7 +29,7 @@ export const docs = {
         },
         {
           type: 'table',
-          headers: ['Token', 'Role', 'Light mode', 'Dark mode'],
+          headers: ['Token', 'Role', 'Core default (light)', 'Core default (dark)'],
           rows: [
             [
               '`--color-data-categorical-green`',

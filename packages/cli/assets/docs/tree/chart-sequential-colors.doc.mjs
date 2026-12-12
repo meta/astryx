@@ -36,7 +36,7 @@ export const docs = {
         },
         {
           type: 'table',
-          headers: ['Token', 'Light mode', 'Dark mode'],
+          headers: ['Token', 'Core default (light)', 'Core default (dark)'],
           rows: [
             [
               '`--color-data-blue-5`',
@@ -72,7 +72,7 @@ export const docs = {
         },
         {
           type: 'table',
-          headers: ['Token', 'Light mode', 'Dark mode'],
+          headers: ['Token', 'Core default (light)', 'Core default (dark)'],
           rows: [
             [
               '`--color-data-teal-5`',
@@ -108,7 +108,7 @@ export const docs = {
         },
         {
           type: 'table',
-          headers: ['Token', 'Light mode', 'Dark mode'],
+          headers: ['Token', 'Core default (light)', 'Core default (dark)'],
           rows: [
             [
               '`--color-data-purple-5`',
@@ -144,7 +144,7 @@ export const docs = {
         },
         {
           type: 'table',
-          headers: ['Token', 'Light mode', 'Dark mode'],
+          headers: ['Token', 'Core default (light)', 'Core default (dark)'],
           rows: [
             [
               '`--color-data-pink-5`',
@@ -180,7 +180,7 @@ export const docs = {
         },
         {
           type: 'table',
-          headers: ['Token', 'Light mode', 'Dark mode'],
+          headers: ['Token', 'Core default (light)', 'Core default (dark)'],
           rows: [
             [
               '`--color-data-orange-5`',
@@ -216,7 +216,7 @@ export const docs = {
         },
         {
           type: 'table',
-          headers: ['Token', 'Light mode', 'Dark mode'],
+          headers: ['Token', 'Core default (light)', 'Core default (dark)'],
           rows: [
             [
               '`--color-data-shamrock-5`',
@@ -252,7 +252,7 @@ export const docs = {
         },
         {
           type: 'table',
-          headers: ['Token', 'Light mode', 'Dark mode'],
+          headers: ['Token', 'Core default (light)', 'Core default (dark)'],
           rows: [
             [
               '`--color-data-red-5`',
@@ -288,7 +288,7 @@ export const docs = {
         },
         {
           type: 'table',
-          headers: ['Token', 'Light mode', 'Dark mode'],
+          headers: ['Token', 'Core default (light)', 'Core default (dark)'],
           rows: [
             [
               '`--color-data-yellow-5`',
@@ -324,7 +324,7 @@ export const docs = {
         },
         {
           type: 'table',
-          headers: ['Token', 'Light mode', 'Dark mode'],
+          headers: ['Token', 'Core default (light)', 'Core default (dark)'],
           rows: [
             [
               '`--color-data-gray-5`',
@@ -369,7 +369,7 @@ export const docs = {
         },
         {
           type: 'table',
-          headers: ['Token', 'Light mode', 'Dark mode'],
+          headers: ['Token', 'Core default (light)', 'Core default (dark)'],
           rows: [
             [
               '`--color-data-yellow-1`',
@@ -420,7 +420,7 @@ export const docs = {
         },
         {
           type: 'table',
-          headers: ['Token', 'Light mode', 'Dark mode'],
+          headers: ['Token', 'Core default (light)', 'Core default (dark)'],
           rows: [
             [
               '`--color-data-yellow-1`',

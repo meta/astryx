@@ -34,8 +34,8 @@ export const docs = {
             'Element',
             'Tokens and type',
             'Treatment',
-            'Light mode',
-            'Dark mode',
+            'Neutral theme (light)',
+            'Neutral theme (dark)',
           ],
           rows: [
             [

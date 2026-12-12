@@ -39,7 +39,7 @@ export const docs = {
         },
         {
           type: 'table',
-          headers: ['Token', 'Light mode', 'Dark mode'],
+          headers: ['Token', 'Core default (light)', 'Core default (dark)'],
           rows: [
             [
               '`--color-data-blue-5`',
@@ -109,7 +109,7 @@ export const docs = {
         },
         {
           type: 'table',
-          headers: ['Token', 'Light mode', 'Dark mode'],
+          headers: ['Token', 'Core default (light)', 'Core default (dark)'],
           rows: [
             [
               '`--color-data-red-5`',

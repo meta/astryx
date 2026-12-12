@@ -35,8 +35,8 @@ export const docs = {
             'Radius or shape',
             'Treatment',
             'Spacing',
-            'Light mode',
-            'Dark mode',
+            'Neutral theme (light)',
+            'Neutral theme (dark)',
           ],
           rows: [
             [

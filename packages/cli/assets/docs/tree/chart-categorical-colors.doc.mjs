@@ -28,7 +28,7 @@ export const docs = {
         },
         {
           type: 'table',
-          headers: ['Token', 'Light mode', 'Dark mode'],
+          headers: ['Token', 'Core default (light)', 'Core default (dark)'],
           rows: [
             [
               '`--color-data-categorical-blue`',

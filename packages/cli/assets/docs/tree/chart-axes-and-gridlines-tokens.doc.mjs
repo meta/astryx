@@ -30,8 +30,8 @@ export const docs = {
             'Tokens',
             'Treatment',
             'Spacing',
-            'Light mode',
-            'Dark mode',
+            'Neutral theme (light)',
+            'Neutral theme (dark)',
           ],
           rows: [
             [

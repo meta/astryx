@@ -36,8 +36,8 @@ export const docs = {
             'Tokens',
             'Radius or shape',
             'Treatment',
-            'Light mode',
-            'Dark mode',
+            'Neutral theme (light)',
+            'Neutral theme (dark)',
           ],
           rows: [
             [

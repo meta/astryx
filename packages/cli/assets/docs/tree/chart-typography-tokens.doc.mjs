@@ -29,8 +29,8 @@ export const docs = {
             'Text',
             'Tokens and style',
             'Use',
-            'Light mode',
-            'Dark mode',
+            'Neutral theme (light)',
+            'Neutral theme (dark)',
           ],
           rows: [
             [
