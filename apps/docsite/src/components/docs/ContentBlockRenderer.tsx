@@ -7,11 +7,8 @@ import {CodeBlockRenderer} from './CodeBlock';
 import {TableBlock} from './TableBlock';
 import {ListBlock} from './ListBlock';
 import {DocImage} from './DocImage';
-import {
-  BestPracticesBlock,
-  guidanceRow,
-  isGuidanceList,
-} from './BestPracticesBlock';
+import {BestPracticesBlock, guidanceRow} from './BestPracticesBlock';
+import {isGuidanceList} from './docOutline';
 import {Heading} from '@astryxdesign/core/Text';
 import type {ContentBlock} from '../../generated/docsRegistry';
 
