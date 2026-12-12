@@ -43,6 +43,7 @@ import {
  * @property {'brief' | 'compact' | 'full'} detail
  * @property {string | null} lang
  * @property {boolean} [images] keep the guides' images, with site paths
+ * @property {boolean} [swatches] keep the guides' swatch tags as written
  */
 
 /**
@@ -52,10 +53,17 @@ import {
  * @param {DocsTree} tree
  * @param {TreeNode} node
  * @param {DepthRead} [read] how far down to go, and how much of each doc below
+ * @param {boolean} [swatches] keep the node's own swatch tags as written
  * @returns {Promise<import('../docs.type.mjs').DocsNode>}
  */
-export async function nodeView(catalog, tree, node, read) {
-  const {content} = await nodeContent(catalog, tree, node);
+export async function nodeView(
+  catalog,
+  tree,
+  node,
+  read,
+  swatches = read?.swatches === true,
+) {
+  const {content} = await nodeContent(catalog, tree, node, {swatches});
   const slots = node.slots.filter(slot => slot.children.length > 0);
   /** @type {import('../docs.type.mjs').DocsNode} */
   const view = {
@@ -159,7 +167,8 @@ async function childBelow(catalog, tree, child, level, read) {
  * @param {DocsCatalog} catalog
  * @param {DocsTree} tree
  * @param {TreeNode} child
- * @param {DepthRead} read its language, and whether it keeps images
+ * @param {DepthRead} read its language, and whether it keeps images and
+ *   swatch tags
  * @returns {Promise<{content?: any[], sections?: any[]}>}
  */
 async function childText(catalog, tree, child, read) {
@@ -173,10 +182,13 @@ async function childText(catalog, tree, child, read) {
     return {
       sections: detailView(await compileTopic(catalog, entry, read.lang), {
         images: read.images === true,
+        swatches: read.swatches === true,
       }).sections,
     };
   }
-  const {content} = await nodeContent(catalog, tree, child);
+  const {content} = await nodeContent(catalog, tree, child, {
+    swatches: read.swatches === true,
+  });
   return {content};
 }
 
@@ -294,7 +306,7 @@ export function typedEdges(tree, node) {
 
 /**
  * @param {string} route
- * @param {{cwd?: string}} [options]
+ * @param {{cwd?: string, swatches?: boolean}} [options]
  * @returns {Promise<import('../docs.type.mjs').DocsNodeResponse>}
  */
 export async function node(route, options = {}) {
@@ -305,6 +317,12 @@ export async function node(route, options = {}) {
     type: 'docs.node',
     // The docs tree names each node's npm package as its provider.
     package: found.node.provider,
-    data: await nodeView(found.catalog, found.tree, found.node),
+    data: await nodeView(
+      found.catalog,
+      found.tree,
+      found.node,
+      undefined,
+      options.swatches === true,
+    ),
   };
 }

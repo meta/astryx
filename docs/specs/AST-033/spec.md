@@ -410,13 +410,9 @@ Known conformance gaps remain implementation work:
   navigation that owns it;
 - analytics still permits unrestricted string context for item, package, category,
   source, type, tab, view, and toggle-value fields, and nested template-preview
-  activation can reach the same semantic action twice;
+  activation can reach the same semantic action twice; and
 - existing interaction tests do not yet cover the complete primary-selection,
-  Back/Forward, close, cancellation, and supersession matrix; and
-- FR24 gap: the changelog records no cutoff version and links every release
-  section by the bare-word rule, so a release section above its package's
-  cutoff links bare words that spell a component name and leaves a code span
-  that holds one name as plain code.
+  Back/Forward, close, cancellation, and supersession matrix.
 
 The Code tab, Open in Playground, the Sandbox code view, and the Docsite MCP's
 `component` showcase answer carry example source after the demo-content element

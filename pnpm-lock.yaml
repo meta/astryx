@@ -123,6 +123,9 @@ importers:
       cldr-misc-full:
         specifier: ^48.2.0
         version: 48.2.0(cldr-core@48.2.0)
+      colorjs.io:
+        specifier: ^0.7.1
+        version: 0.7.1
       dom-accessibility-api:
         specifier: ^0.6.3
         version: 0.6.3
@@ -4401,6 +4404,9 @@ packages:
 
   code-block-writer@13.0.3:
     resolution: {integrity: sha512-Oofo0pq3IKnsFtuHqSF7TqBfr71aeyZDVJ0HpmqB7FBM2qEigL0iPONSCZSO9pE9dZTAxANe5XHG9Uy0YMv8cg==}
+
+  colorjs.io@0.7.1:
+    resolution: {integrity: sha512-LY7OHnJZxHwT5UlzNa9bbhHHDbzB6yE5+3MIPwJEQKRvSCt/T4G7epsj+9j2BExUIIfXFIJGsIXUKdfrK9Q5tA==}
 
   commander@11.1.0:
     resolution: {integrity: sha512-yPVavfyCcRhmorC7rWlkHn15b4wDVgVmBA7kV4QVBsF7kv/9TKJAbAXVTxvTnwP8HHKjRCJDClKbciiYS7p0DQ==}
@@ -10513,6 +10519,8 @@ snapshots:
       - '@types/react-dom'
 
   code-block-writer@13.0.3: {}
+
+  colorjs.io@0.7.1: {}
 
   commander@11.1.0: {}
 

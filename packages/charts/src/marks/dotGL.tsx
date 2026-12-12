@@ -264,7 +264,8 @@ export function dotGL(dataKey: string, options: DotGLOptions): SeriesDef {
       for (let i = 0; i < data.length; i++) {
         const d = data[i];
         const px = xPixel(d, xKey, xScale);
-        const v = typeof d[dataKey] === 'number' ? (d[dataKey] as number) : 0;
+        const raw = d[dataKey];
+        const v = typeof raw === 'number' && Number.isFinite(raw) ? raw : NaN;
         points.push({px, py: yScale(v), py0: yScale(0), dataIndex: i});
       }
       return points;

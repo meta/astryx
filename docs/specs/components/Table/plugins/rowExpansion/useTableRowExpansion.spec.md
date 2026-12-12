@@ -14,6 +14,7 @@ verified_by:
   [
     packages/core/src/Table/plugins/rowExpansion/useTableRowExpansion.test.tsx,
     apps/storybook/stories/TableRowExpansion.stories.tsx,
+    packages/core/src/Table/__tests__/TableRowExpandSlot.a11y.browser.spec.ts,
     scripts/check-i18n-catalog.mjs,
     scripts/check-knowledge.mjs,
   ]
@@ -31,31 +32,31 @@ references:
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                       |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Public contract         | Optional `getRowLabel?: (item: T) => string` supplies row identity, not action wording.                                        |
-| Behavior                | A nonblank trimmed label gives a localized named expansion control; omitted or blank labels retain generic names.              |
-| End-user impact         | The accessible name identifies the row controlled by an expand/collapse button.                                                |
-| Builder impact          | Callers opt in only when they have a human-readable row identity.                                                              |
-| Compatibility/readiness | Additive optional API; existing expansion behavior and generic labels remain. Implementation release verification is separate. |
-| Review checks           | Reject hook-callsite locale capture, new visual content, selection semantics, or named context-menu copy.                      |
-| Governing rules         | Table FR7 owns placement; internationalization owns catalogs and provider scope; this module owns the naming slice only.       |
+| Area                    | Contract                                                                                                                                                                                     |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | Optional `getRowLabel?: (item: T) => string` supplies row identity, not action wording.                                                                                                      |
+| Behavior                | A nonblank trimmed label gives a localized named expansion control; omitted or blank labels retain generic names.                                                                            |
+| End-user impact         | The accessible name identifies the row controlled by an expand/collapse button.                                                                                                              |
+| Builder impact          | Callers opt in only when they have a human-readable row identity.                                                                                                                            |
+| Compatibility/readiness | Additive optional API; existing expansion behavior and generic labels remain. Implementation release verification is separate.                                                               |
+| Review checks           | Reject hook-callsite locale capture, new visual content, selection semantics, or named context-menu copy.                                                                                    |
+| Governing rules         | Table FR7 owns placement; internationalization owns catalogs and provider scope; this module owns the naming slice, the panel divider (FR5) and the toggle's resting boxes (PR2; Table PR2). |
 
 This table is a review projection; the body below is authoritative.
 
 ## Intent
 
-The detail-row expansion control names the row it acts on without making callers own verbs, expansion-state wording or localization. This record contracts that accessible-name slice of the existing hook, and the divider an open or entering panel carries (FR5).
+The detail-row expansion control names the row it acts on without making callers own verbs, expansion-state wording or localization. This record contracts that accessible-name slice of the existing hook, the divider an open or entering panel carries (FR5), and the toggle's resting boxes (PR2), a render constraint `component:Table` PR2 leaves to the module whose transform creates it.
 
 ## Compatibility and migration
 
 - Released default preserved: yes; omitting the option keeps localized generic expand/collapse names.
-- Compatibility class: additive optional callback, and the panel-divider rule of the shipped hook, with no row-key, motion or interaction change.
+- Compatibility class: additive optional callback, and the panel-divider rule and resting toggle of the shipped hook, with no row-key, motion or interaction change.
 - Migration decision: DEC-1. Consumer usage belongs in `useTableRowExpansion.doc.mjs`.
 
 ## Ownership boundary
 
-**Owns:** the optional row-label callback, whitespace normalization, named-control messages, consumption of the rendered control's translation context, naming verification, and the divider an open or entering panel carries (FR5).
+**Owns:** the optional row-label callback, whitespace normalization, named-control messages, consumption of the rendered control's translation context, naming verification, the divider an open or entering panel carries (FR5), and the toggle's resting boxes (PR2).
 
 **Does not own:** internationalization-provider scope and update semantics, Table rendering/composition, expansion state, row keys, panel anatomy other than its divider, motion, interaction handlers, selection, or the complete hook configuration. Table and their existing owners retain those contracts. The selection plugin's callback behavior is not changed by this record.
 
@@ -85,6 +86,7 @@ The detail-row expansion control names the row it acts on without making callers
 ### Performance and resources
 
 - **PR1:** naming adds no dataset scan, observation, asynchronous work or independent expansion state. Existing hook lifetimes remain owned by the hook.
+- **PR2:** a collapsed expansion toggle, the button and every element inside it, has no positioned box, and no transform other than the RTL mirror, at rest, because WebKit pays for every positioned or transformed box in a table on each frame of a row glide (Table FR15).
 - Known limit (non-normative): a toggle re-renders only the rows whose expanded state changed when the caller's row callbacks are stable; when they change on every render, a toggle still re-renders every row.
 
 ## Accessibility contract
@@ -104,12 +106,13 @@ The detail-row expansion control names the row it acts on without making callers
 
 ## Verification map
 
-| Contract | Verification                                                            | States                                                      | Failure expectation                                                           |
-| -------- | ----------------------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| FR1-FR2  | Row-expansion tests and Storybook accessible-name probes                | Omitted, blank, named, collapsed, expanded                  | Removing interpolation or blank fallback produces wrong names                 |
-| FR3      | Provider-placement/locale-update regressions                            | Provider around only Table; locale changes                  | Resolving in the caller's hook context fails the control-name assertions      |
-| FR4      | Existing panel/menu/keyboard tests and matched browser checks           | Named controls and context-menu action                      | Named menu copy or altered state/focus fails compatibility checks             |
-| FR5      | TableRowGlide and TableStickyDividers browser specs; FR14 unit coverage | Open and closed panels, pinned cells, theme and app borders | A row divider above an open panel, or none below it, fails the divider checks |
+| Contract | Verification                                                            | States                                                      | Failure expectation                                                                       |
+| -------- | ----------------------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| FR1-FR2  | Row-expansion tests and Storybook accessible-name probes                | Omitted, blank, named, collapsed, expanded                  | Removing interpolation or blank fallback produces wrong names                             |
+| FR3      | Provider-placement/locale-update regressions                            | Provider around only Table; locale changes                  | Resolving in the caller's hook context fails the control-name assertions                  |
+| FR4      | Existing panel/menu/keyboard tests and matched browser checks           | Named controls and context-menu action                      | Named menu copy or altered state/focus fails compatibility checks                         |
+| FR5      | TableRowGlide and TableStickyDividers browser specs; FR14 unit coverage | Open and closed panels, pinned cells, theme and app borders | A row divider above an open panel, or none below it, fails the divider checks             |
+| PR2      | `TableRowExpandSlot.a11y.browser.spec.ts`                               | Collapsed and open toggles, LTR and RTL                     | A collapsed toggle with a positioned box, or a transform other than the RTL mirror, fails |
 
 ## Decision log
 

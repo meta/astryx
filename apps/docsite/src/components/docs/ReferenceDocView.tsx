@@ -49,7 +49,7 @@ function BestPracticesSection({
       <AnchorHeading id={id} level={2} type="display-3">
         {section.title}
       </AnchorHeading>
-      <BestPracticesBlock items={items} />
+      <BestPracticesBlock items={items} swatches />
     </VStack>
   );
 }
@@ -114,7 +114,11 @@ export function ReferenceDocView({
                       }
                     }
                     return (
-                      <BestPracticesBlock key={blockIndex} items={items} />
+                      <BestPracticesBlock
+                        key={blockIndex}
+                        items={items}
+                        swatches
+                      />
                     );
                   }
                   return (

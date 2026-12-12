@@ -22,6 +22,7 @@ modules:
     module:Chart/trendLine,
     module:Chart/utilityMarks,
     module:Chart/xPlacement,
+    module:Chart/yPlacement,
   ]
 families: []
 design_specs: []

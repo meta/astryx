@@ -46,6 +46,7 @@ import {
  * @param {boolean} [options.dense]
  * @param {string} [options.cwd]
  * @param {boolean} [options.images] keep images, with site paths
+ * @param {boolean} [options.swatches] keep swatch tags as written
  * @returns {Promise<import('../../docs.type.mjs').DocsDetailSectionResponse>}
  */
 export async function section(topic, sectionName, options = {}) {
@@ -64,7 +65,10 @@ export async function section(topic, sectionName, options = {}) {
     );
   }
 
-  return sectionResponse(resolved, sections, match, options);
+  return sectionResponse(resolved, sections, match, {
+    images: options.images === true,
+    swatches: options.swatches === true,
+  });
 }
 
 /**
@@ -88,14 +92,14 @@ function requireSectionName(sectionName) {
  * @param {Awaited<ReturnType<typeof resolveTopicDocs>>} resolved
  * @param {any[]} sections the topic's reader sections
  * @param {any} match one of them
- * @param {{images?: boolean}} [options]
+ * @param {{images?: boolean, swatches?: boolean}} [read]
  * @returns {Promise<import('../../docs.type.mjs').DocsDetailSectionResponse>}
  */
 async function sectionResponse(
   {catalog, node, lang, entry},
   sections,
   match,
-  options = {},
+  read = {},
 ) {
   // A section read on its own inlines its token refs, as the whole topic does;
   // otherwise a section that is only a token-ref prints blank. Only this
@@ -119,10 +123,7 @@ async function sectionResponse(
     type: 'docs.detail.section',
     // The package that wrote this section: the topic's own, or an extension's.
     package: sectionPackageOf(entry, node)(match.id),
-    data: {
-      ...sectionView(node, linked, {images: options.images === true}),
-      links,
-    },
+    data: {...sectionView(node, linked, read), links},
   };
 }
 

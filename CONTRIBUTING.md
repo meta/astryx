@@ -717,9 +717,11 @@ It writes a normal `.changeset/<id>.md` — commit it with your PR. The body loo
 '@astryxdesign/core': patch
 ---
 
-[fix] Spinner inherits the variant foreground on themed buttons (#2717)
+[fix] `Spinner` inherits the variant foreground on themed buttons (#2717)
 @yourhandle
 ```
+
+To link a component or hook to its docsite page from a release note, write its name as code, such as `` `Spinner` ``; a bare name stays plain text.
 
 You can also pass everything as flags for non-interactive use:
 
