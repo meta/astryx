@@ -24,6 +24,7 @@ export {
   generateThemeRules,
   generateThemeRulesSplit,
   type ThemeCSSOutput,
+  generateLoweredSchemeCSS,
   type ThemeRulesSplit,
 } from './generateThemeRules';
 export {

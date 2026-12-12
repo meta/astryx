@@ -124,7 +124,9 @@ contract does not claim token-granular pruning that the compiler does not provid
   The `@astryxdesign/build` PostCSS integration compiles every module Core
   publishes rather than a reachable graph. Its output MUST contain exactly one
   canonical 56-variable group, with every canonical name and value, whether or
-  not the product imports `dataVars`.
+  not the product imports `dataVars`; the lowered-scheme re-declaration of
+  `architecture:theme-compilation` INV23 repeats only values `:root` defines,
+  unchanged.
 
   Core's prebuilt `@astryxdesign/core/astryx.css` MUST contain exactly one
   canonical 56-variable group even when no Core component consumes it. The
@@ -315,7 +317,11 @@ dark` on the page root or on a theme's own scope: a theme follows the page's
   `reset.css` or the host's own `color-scheme` on `html`. A host with no scheme
   of its own keeps it when it loads a theme stylesheet. Family aggregation
   pins each member's scope to a mode `html` forces, and declares nothing when
-  `html` forces none. These environment declarations do not permit theme build
+  `html` forces none. A themed page with no scheme whose bundler lowers
+  `light-dark()` still gets light values, or dark ones from a dark-only
+  `color-scheme` in a style attribute on `html`
+  (`architecture:theme-compilation` INV23), with no `color-scheme`
+  declaration. These environment declarations do not permit theme build
   to emit data defaults globally.
 
 ### Compatibility, migration, and documentation
@@ -412,8 +418,11 @@ exactly once in the StyleX variable group. It MUST not claim per-property
 pruning. PostCSS integration verification MUST run the documented configuration
 over a product that does not import `dataVars`, in development and production
 modes, and compare the output with the canonical source: every name and value
-exactly once, declared on `:root` inside `@layer astryx-base`. Distribution verification MUST prove Core's
-prebuilt stylesheet defines all 56 canonical values exactly once and a
+exactly once on `:root` inside `@layer astryx-base`, and the INV23
+re-declaration repeating only `:root` values, unchanged. Distribution verification MUST prove Core's
+prebuilt stylesheet defines all 56 canonical values exactly once on `:root`;
+the lowered-scheme re-declaration of `architecture:theme-compilation` INV23
+repeats only values `:root` defines, unchanged. It MUST also prove a
 satellite/provider pair does not duplicate the group. A production application
 using only the prebuilt CSS and the compiled public `dataVars` entry MUST paint
 canonical and authored values in both light/dark modes and both stylesheet load

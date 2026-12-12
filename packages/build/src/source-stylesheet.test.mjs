@@ -68,7 +68,12 @@ describe('a source build against the prebuilt stylesheets', () => {
       ...TARGETS[name],
       provider: provider && TARGETS[provider],
     });
-    const sheet = buildCss.composePackageStylesheet('', processRules(rules));
+    const css = processRules(rules);
+    const sheet = buildCss.composePackageStylesheet(
+      '',
+      css,
+      TARGETS[name].trailer?.(css),
+    );
     // Everything after the banner: the layer order, then the rules.
     return sheet.slice(sheet.indexOf(buildCss.ASTRYX_LAYER_ORDER));
   }

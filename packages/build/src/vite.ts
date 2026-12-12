@@ -31,6 +31,19 @@ function keyRelations(rules: unknown[]): unknown[] {
   return relationKeyer.keyRelations(rules);
 }
 
+// Core's lowered-scheme rules, from the source build's CommonJS module beside
+// babel.js, loaded on first use like the marker reader.
+type CoreTrailerFrom = (cwd: string, css: string) => string;
+let coreTrailerReader: CoreTrailerFrom | undefined;
+function coreTrailerFrom(cwd: string, css: string): string {
+  coreTrailerReader ??= (
+    createRequire(import.meta.url)(
+      path.resolve(__dirname, 'source-stylesheet.js'),
+    ) as {coreTrailerFrom: CoreTrailerFrom}
+  ).coreTrailerFrom;
+  return coreTrailerReader(cwd, css);
+}
+
 const LIBRARY_PATTERN = 'node_modules/@astryxdesign/';
 
 /**
@@ -333,6 +346,7 @@ export function astryxStylex(
                 libraryLayer,
                 productLayer,
                 classNamePrefixes,
+                rootDir,
               }),
             );
           },
@@ -352,6 +366,7 @@ export function astryxStylex(
       productLayer,
       lightningcssOptions: stylexOptions.lightningcssOptions,
       classNamePrefixes,
+      rootDir,
     }),
   ];
 }
@@ -382,6 +397,8 @@ function renderSplitLayers(
     productLayer: string;
     /** The StyleX class-name prefixes in play: library, then product. */
     classNamePrefixes: readonly string[];
+    /** The app's folder, where Core's lowered-scheme list is found. */
+    rootDir?: string;
   },
 ): string {
   if (!rulesById || rulesById.size === 0) return '';
@@ -418,13 +435,24 @@ function renderSplitLayers(
     collectedConstants,
     options.classNamePrefixes,
   );
-  const render = (rules: unknown[], layer: string) =>
-    rules.length
-      ? `@layer ${layer} {\n${stylexBabelPlugin.processStylexRules([...constantRules, ...keyRelations(rules)] as never, {useLayers: true})}\n}`
+  const compile = (rules: unknown[]) =>
+    stylexBabelPlugin.processStylexRules(
+      [...constantRules, ...keyRelations(rules)] as never,
+      {useLayers: true},
+    );
+  const render = (rules: unknown[], layer: string, trailer = false) => {
+    if (!rules.length) return '';
+    const css = compile(rules);
+    // The library layer ends with Core's lowered-scheme rules, as Core's
+    // prebuilt stylesheet does.
+    const rest = trailer
+      ? coreTrailerFrom(options.rootDir ?? process.cwd(), css)
       : '';
+    return `@layer ${layer} {\n${css}${rest ? `\n${rest}` : ''}\n}`;
+  };
 
   return [
-    render(libraryRules, options.libraryLayer),
+    render(libraryRules, options.libraryLayer, true),
     render(productRules, options.productLayer),
   ]
     .filter(Boolean)
@@ -512,6 +540,8 @@ function buildLayerSplitPlugin(
     lightningcssOptions?: unknown;
     /** The StyleX class-name prefixes in play: library, then product. */
     classNamePrefixes: readonly string[];
+    /** The app's folder, where Core's lowered-scheme list is found. */
+    rootDir?: string;
   },
 ): Plugin {
   const stylex = basePlugin as {
@@ -519,6 +549,7 @@ function buildLayerSplitPlugin(
     __stylexCollectCss?: () => string;
   };
   let base = '/';
+  let rootDir = options.rootDir;
 
   return {
     name: 'astryx-build-layer-split',
@@ -526,6 +557,7 @@ function buildLayerSplitPlugin(
     enforce: 'post',
     configResolved(config) {
       base = config.base ?? '/';
+      rootDir ??= config.root;
     },
     writeBundle(outputOptions, bundle) {
       const rulesById = stylex.__stylexGetSharedStore?.().rulesById;
@@ -535,7 +567,7 @@ function buildLayerSplitPlugin(
       if (!merged) return;
 
       const split = postProcessCss(
-        renderSplitLayers(rulesById, options),
+        renderSplitLayers(rulesById, {...options, rootDir}),
         options.lightningcssOptions,
       );
 
@@ -856,6 +888,7 @@ function astryxStylexLegacy(options: AstryxVitePluginLegacyOptions): Plugin[] {
                 libraryLayer,
                 productLayer,
                 classNamePrefixes,
+                rootDir: server.config.root,
               }),
             );
           },

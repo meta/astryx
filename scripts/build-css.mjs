@@ -41,6 +41,7 @@ const {
   collectRules,
   processRules,
   layerBlock,
+  coreTrailer,
 } = createRequire(import.meta.url)(
   '../packages/build/src/source-stylesheet.js',
 );
@@ -63,6 +64,7 @@ export const TARGETS = {
     // Dist consumers cannot retain its defineVars call, so astryx.css provides
     // this group even without a Core component import (spec:AST-066 FR3).
     stylexEntries: STYLEX_ENTRIES['@astryxdesign/core'],
+    trailer: css => coreTrailer(css, CORE_SRC),
   },
   lab: {
     src: path.resolve(ROOT, 'packages/lab/src'),
@@ -165,10 +167,11 @@ export const ASTRYX_LAYER_ORDER = LAYER_ORDER;
 
 /**
  * Wrap a package's compiled StyleX rules as its prebuilt stylesheet: a banner,
- * the layer-order registration, then every rule inside `@layer astryx-base`.
+ * the layer-order registration, then every rule inside `@layer astryx-base`,
+ * the package's own trailing rules last.
  */
-export function composePackageStylesheet(banner, css) {
-  return `/* ${banner} */\n/* Auto-generated. Do not edit manually. */\n\n${layerBlock(css)}`;
+export function composePackageStylesheet(banner, css, trailer = '') {
+  return `/* ${banner} */\n/* Auto-generated. Do not edit manually. */\n\n${layerBlock(trailer ? `${css}\n${trailer}` : css)}`;
 }
 
 /**
@@ -268,7 +271,11 @@ async function main() {
   const outPath = path.resolve(target.dist, target.outFile);
   await fs.writeFile(
     outPath,
-    composePackageStylesheet(target.banner, combinedCSS),
+    composePackageStylesheet(
+      target.banner,
+      combinedCSS,
+      target.trailer?.(combinedCSS),
+    ),
     'utf8',
   );
   console.log(
