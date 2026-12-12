@@ -61,10 +61,9 @@ export function hasKind(entry, kind) {
 }
 
 /**
- * Where a catalog package stands against the project. An entry the official
- * list supplied is checked against the project's own package.json
- * (`officialDeclared`); any other entry against the folder discover runs in
- * (`declared`).
+ * Where a catalog package stands against the project. Both declaration sets
+ * come from the nearest package.json. Official entries use `officialDeclared`
+ * when supplied; other entries use `declared`.
  * @param {CatalogPackage} pkg
  * @param {Set<string>} installedNames
  * @param {Set<string>} declared
