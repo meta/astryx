@@ -3,7 +3,7 @@
 'use client';
 
 import {HStack} from '@astryxdesign/core/Layout';
-import {Table, pixel} from '@astryxdesign/core/Table';
+import {Table, pixel, proportional} from '@astryxdesign/core/Table';
 import {useMediaQuery} from '@astryxdesign/core/hooks';
 import type {TokenTableProps} from './types';
 import {
@@ -12,6 +12,28 @@ import {
   getTokensByPrefix,
 } from './helpers';
 import {ColorValueText, ContextSwatch, Swatch} from './ColorSwatch';
+
+const MODE_COLUMNS = [
+  {mode: 'light', header: 'Light mode'},
+  {mode: 'dark', header: 'Dark mode'},
+] as const;
+
+function ModeValue({
+  value,
+  mode,
+  showValue,
+}: {
+  value: string;
+  mode: 'light' | 'dark';
+  showValue: boolean;
+}) {
+  return (
+    <HStack gap={2} vAlign="center">
+      <ContextSwatch value={value} surface={mode} />
+      {showValue && <ColorValueText>{value}</ColorValueText>}
+    </HStack>
+  );
+}
 
 export function ColorTokenTable({theme}: TokenTableProps) {
   const tokens = getTokensByPrefix(theme, '--color-');
@@ -30,28 +52,23 @@ export function ColorTokenTable({theme}: TokenTableProps) {
       <Table
         data={data as Record<string, unknown>[]}
         columns={[
-          {key: 'tokenName', header: 'Token', width: pixel(260)},
           {
-            key: 'value',
-            header: 'Value',
-            renderCell: (item: Record<string, unknown>) => {
-              const light = item.light as string;
-              const dark = item.dark as string;
-              const isSame = light === dark;
-
-              return (
-                <HStack gap={2} vAlign="center">
-                  <ContextSwatch value={light} surface="light" />
-                  <ContextSwatch value={dark} surface="dark" />
-                  {!isMobile && (
-                    <ColorValueText>
-                      {isSame ? light : `${light} / ${dark}`}
-                    </ColorValueText>
-                  )}
-                </HStack>
-              );
-            },
+            key: 'tokenName',
+            header: 'Token',
+            width: proportional(1, {minWidth: 110}),
           },
+          ...MODE_COLUMNS.map(({mode, header}) => ({
+            key: mode,
+            header,
+            width: pixel(isMobile ? 112 : 168),
+            renderCell: (item: Record<string, unknown>) => (
+              <ModeValue
+                value={item[mode] as string}
+                mode={mode}
+                showValue={!isMobile}
+              />
+            ),
+          })),
         ]}
         density="spacious"
         dividers="rows"
