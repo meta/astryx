@@ -9,7 +9,7 @@ export default {
   signature:
     'dotGLInteractive(dataKey: string, options: DotGLInteractiveOptions): SeriesDef',
   description:
-    'Creates a WebGL scatter series like dotGL() whose dots the chart tooltip can pick. It draws no hover of its own: with Chart’s tooltip on, on a chart whose primary series are all dot marks, a mouse or a hovering pen gets the card of the eligible dot nearest the pointer, within its radius plus 8 px. A dot drawn for a missing value is never picked. Like dotGL(), it draws a missing, null or non-numeric value at y = 0.',
+    'Creates a WebGL scatter series like dotGL() whose dots the chart tooltip can pick. It draws no hover of its own: with Chart’s tooltip on, on a chart whose primary series are all dot marks, a mouse or a hovering pen gets the card of the eligible dot nearest the pointer, within its radius plus 8 px. Like dot() and dotGL(), it draws no dot for a row whose value is not a finite number, and such a row is never picked.',
   params: [
     {
       name: 'dataKey',
