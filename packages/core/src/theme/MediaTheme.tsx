@@ -9,8 +9,9 @@
  * @position Theme system component; sibling to Theme
  *
  * Provides semantic token overrides for content rendered on a surface
- * with a different luminance than the page background. Used by Toast,
- * Overlay, and other components that render on inverted surfaces.
+ * with a different luminance than the page background. Used by Overlay and
+ * other components that render on inverted surfaces; it applies the chosen
+ * side through the internal MediaThemeSurface, which Toast renders directly.
  *
  * How it works:
  * 1. Sets `data-astryx-media="dark|light"` — the theme's generated CSS
@@ -38,20 +39,8 @@
 
 import * as React from 'react';
 import {useRef} from 'react';
-import * as stylex from '@stylexjs/stylex';
-import {colorVars} from './tokens.stylex';
-import {dataAttr} from '../naming';
 import {useAutoMediaMode} from '../hooks/useAutoMediaMode';
-import {MediaDarkPage, useMediaDarkPageAttribute} from './MediaDarkPage';
-
-const styles = stylex.create({
-  root: {
-    display: 'contents',
-  },
-  active: {
-    color: colorVars['--color-text-primary'],
-  },
-});
+import {MediaThemeSurface} from './MediaThemeSurface';
 
 /** Surface luminance context, or `"off"` for no media context at all. */
 export type MediaThemeMode = 'dark' | 'light' | 'auto' | 'off';
@@ -99,23 +88,10 @@ export function MediaTheme({
   // means the parent is the element that actually paints the surface.
   const detected = useAutoMediaMode(ref, mode === 'auto');
   const resolved = mode === 'auto' ? (detected ?? fallback) : mode;
-  // A surface whose side differs on a dark page names that side too, until
-  // it knows the page's scheme.
-  const darkPage = useMediaDarkPageAttribute();
-
-  // "off" keeps the element — and therefore the React tree and the DOM
-  // structure — identical, so a surface can switch its media context on and
-  // off without remounting its children.
   return (
-    <div
-      ref={ref}
-      {...(resolved === 'off' ? null : {[dataAttr('media')]: resolved})}
-      {...(resolved === 'off' ? null : darkPage)}
-      {...stylex.props(styles.root, resolved !== 'off' && styles.active)}>
-      {/* Surfaces nested inside take their own sides. Always rendered, so
-          the children keep their place in the tree when the side clears. */}
-      <MediaDarkPage side={null}>{children}</MediaDarkPage>
-    </div>
+    <MediaThemeSurface ref={ref} side={resolved}>
+      {children}
+    </MediaThemeSurface>
   );
 }
 
