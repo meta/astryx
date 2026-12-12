@@ -432,9 +432,9 @@ export function afterGestureClick(callback: () => void): () => void {
 
 /**
  * Calls `callback` once, in the task after the next browser click in `view`,
- * whichever gesture it belongs to. Use it where `afterGestureClick` registers
- * nothing because the counted gesture has already clicked: a press in a
- * document the counter did not count yet still ends at its own click. A
+ * whichever gesture it belongs to. Use it when `afterGestureClick` registers
+ * nothing because the counted gesture already clicked. Then a press in a
+ * document the counter does not count yet still ends at its own click. A
  * click a script dispatches (`detail` 0) does not count. Returns the cancel.
  */
 export function afterNextBrowserClick(
