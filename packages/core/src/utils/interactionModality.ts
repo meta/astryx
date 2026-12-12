@@ -7,8 +7,9 @@
  * @input Global pointerdown/keydown events
  * @output useInteractionModalityTracking, useInteractionModalityTrackingFor,
  *   and getInteractionModality, which reads how the user last interacted in a
- *   document, and isTextEntrySincePointer, which reads whether every key
- *   since the last pointer press typed into a text-entry field
+ *   document, isTextEntrySincePointer, which reads whether every key since
+ *   the last pointer press typed into a text-entry field, and
+ *   isTabNavigation, which reads whether the last key was Tab
  * @position Internal document-wide singleton; used where `:focus-visible`
  *   alone is too broad
  */
@@ -44,6 +45,8 @@ type InteractionModalityStore = {
    * field. Undefined in a store that an older bundle made.
    */
   isTextEntrySincePointer?: boolean;
+  /** The last key since the last pointer press. */
+  lastKey?: string;
   isListening: boolean;
   /** Mounted consumers holding a second document's listeners. */
   consumers?: number;
@@ -74,6 +77,7 @@ function getStore(targetDocument: Document): InteractionModalityStore {
     onPointerDown: () => {
       store.modality = 'pointer';
       store.isTextEntrySincePointer = true;
+      store.lastKey = undefined;
     },
     onKeyDown: event => {
       // Modifier-only presses are not navigation — holding Shift before a
@@ -82,6 +86,7 @@ function getStore(targetDocument: Document): InteractionModalityStore {
         return;
       }
       store.modality = 'keyboard';
+      store.lastKey = event.key;
       if (!isTextEntryKey(event)) {
         store.isTextEntrySincePointer = false;
       }
@@ -176,8 +181,12 @@ function trackInteractionModality(): () => void {
  * window gets input there that never reaches the page's listeners. The first
  * consumer installs the document's listener pair and the last one's cleanup
  * removes it. The page's own document keeps its document-lifetime listeners.
+ * Internal: a consumer that is not a hook calls it with its node's document
+ * and calls the returned release when the node goes.
  */
-function trackInteractionModalityIn(targetDocument: Document): () => void {
+export function trackInteractionModalityIn(
+  targetDocument: Document,
+): () => void {
   if (typeof document !== 'undefined' && targetDocument === document) {
     return trackInteractionModality();
   }
@@ -352,6 +361,22 @@ export function isTextEntrySincePointer(
   }
   const store = getStore(targetDocument);
   return store.isTextEntrySincePointer ?? store.modality === 'pointer';
+}
+
+/**
+ * Whether the last key in `target`'s document, or the page's, was Tab, with
+ * or without Shift: focus that arrives now moved in the Tab order.
+ */
+export function isTabNavigation(target?: Document | Node | null): boolean {
+  const targetDocument = documentOf(target);
+  return targetDocument != null && getStore(targetDocument).lastKey === 'Tab';
+}
+
+function documentOf(target?: Document | Node | null): Document | null {
+  if (target == null) {
+    return typeof document === 'undefined' ? null : document;
+  }
+  return target.nodeType === 9 ? (target as Document) : target.ownerDocument;
 }
 
 /** Test-only: restore the initial state between cases. */

@@ -12,6 +12,8 @@ owners: [cixzhang]
 review_triggers: [public-api, behavior, accessibility, interaction]
 verified_by:
   [
+    packages/core/src/Table/plugins/accessibility/tableAccessibilityGrid.listeners.test.tsx,
+    packages/core/src/Table/plugins/accessibility/tableAccessibilityGrid.test.tsx,
     packages/core/src/Table/plugins/tree/useTableTreeData.test.tsx,
     packages/core/src/hooks/useTreeFocus.test.tsx,
     scripts/check-knowledge.mjs,
@@ -205,8 +207,13 @@ docs.
   handlers, listeners or observers. A focus or stop move re-renders at most the
   two rows whose `tabindex` changes. A key press reads only the body row
   sequence and the focused row's controls; the Page keys also read the visible
-  block size and the block sizes of the rows the move passes. Cell-control `tabindex` management runs when a row's cells mount
-  or change, and adds no document-level listener.
+  block size and the block sizes of the rows the move passes. Grid mode also
+  scans the body rows once on Tab or Shift+Tab within a row, and once when
+  focus enters the body rows from outside them. These scans find open shadow
+  roots attached after a cell mounts, which the grid's mutation observer cannot
+  detect, and take their controls out of the Tab order. Other keys do not scan
+  controls in other rows. Cell-control `tabindex` management also runs when a
+  row's cells mount or change, and adds no document-level listener.
 - **PR4 — Shared focus engines.** The tree grid runtime drives rows with the
   shared tree focus hook, `useTreeFocus`, which TreeList also uses. Both
   runtimes resolve direction with `isRtlElement`, find cell controls with the

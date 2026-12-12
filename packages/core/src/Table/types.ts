@@ -441,6 +441,33 @@ export interface TableRenderContext {
   readonly headerRowCount: number;
   /** The scroll container around the `<table>`. Its reference is stable. */
   readonly viewport: React.RefObject<HTMLDivElement | null>;
+  /**
+   * The accessibility mode in effect: `default` unless a module is active.
+   * Table always supplies it.
+   */
+  readonly accessibility?: TableAccessibilityMode;
+}
+
+/** The accessibility pattern a Table element exposes. */
+export type TableAccessibilityMode = 'default' | 'grid' | 'treeGrid';
+
+/**
+ * One accessibility mode for a Table: a plain object that Table accepts by
+ * shape. `plugin` is the mode's runtime, a hook that Table calls on each
+ * render and that returns one plugin. Pass a module constant, such as
+ * `tableAccessibilityGrid`, to `accessibility`.
+ */
+export interface TableAccessibilityModule {
+  readonly mode: 'grid' | 'treeGrid';
+  readonly plugin: <T extends Record<string, unknown>>() => TablePlugin<T>;
+}
+
+/** What a plugin gives the Table's accessibility slot. */
+export interface TablePluginAccessibility {
+  /** The module in effect when the Table has no `accessibility` prop. */
+  readonly defaultModule?: TableAccessibilityModule;
+  /** Whether the plugin's rows allow more than one selected row. */
+  readonly multiselectable?: boolean;
 }
 
 /**
@@ -519,6 +546,12 @@ export interface TablePlugin<
    * only in data mode, with a flat row model and the default scroll wrapper.
    */
   readonly renderState?: TablePluginRenderState;
+  /**
+   * What the plugin gives the accessibility slot: a default module, used when
+   * the Table has no `accessibility` prop, and whether its rows allow multiple
+   * selection.
+   */
+  readonly accessibility?: TablePluginAccessibility;
   /**
    * Transform the column definitions before rendering.
    * Runs before any element-level transforms. Use to filter, reorder,
@@ -655,6 +688,13 @@ export interface BaseTableProps<
   idKey?: (keyof T & string) | ((item: T) => string | number);
   /** Plugins to transform render props at each level */
   plugins?: TablePlugin<T>[];
+  /**
+   * The accessibility module: `tableAccessibilityGrid` makes a flat data table
+   * one grid with a single row Tab stop and arrow keys. `null` keeps a native
+   * table and ignores a plugin's default module; absent, a plugin's default
+   * module applies, else the native table.
+   */
+  accessibility?: TableAccessibilityModule | null;
 
   /**
    * ARIA row index (1-based) assigned to the **first** rendered body row.
