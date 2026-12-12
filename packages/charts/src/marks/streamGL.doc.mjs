@@ -20,7 +20,7 @@ export default {
       name: 'options.color',
       type: 'string',
       description:
-        'Line color as a hex string, such as #2563eb. A #RGB or #RRGGBB color is also the series color the legend and tooltip show; any other string, such as a hex color without #, keeps a palette color there.',
+        'Line color as a hex string, such as #2563eb. A #RGB or #RRGGBB color is also the series color the derived legend shows; streamGL adds no tooltip row or hover ring. Any other string, such as a hex color without #, keeps a palette color in the legend.',
       required: true,
     },
     {

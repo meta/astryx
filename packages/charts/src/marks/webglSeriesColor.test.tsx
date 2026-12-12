@@ -15,6 +15,7 @@ import {render, act, fireEvent} from '@testing-library/react';
 import {Chart} from '../Chart';
 import {useChart} from '../ChartContext';
 import type {ChartContext, SeriesDef} from '../types';
+import type {TooltipSeriesValue} from '../tooltip';
 import {deriveLegendItems} from '../legend';
 import {dotGL} from './dotGL';
 import {dotGLInteractive} from './dotGLInteractive';
@@ -389,17 +390,52 @@ describe('the tooltip', () => {
     expect(highlight?.getAttribute('stroke')).toBe('#3b82f6');
   });
 
-  it('adds no tooltip row for streamGL', () => {
-    const series = [streamGL({color: '#10b981'}), line('w')];
-    renderChart(series, {tooltip: true});
+  /** Hover x = 2 with a custom tooltip render that records its rows. */
+  function hoverWithCustomRender(series: SeriesDef[]) {
+    const calls: TooltipSeriesValue[][] = [];
+    renderChart(series, {
+      tooltip: {
+        render: (_x: unknown, rows: TooltipSeriesValue[]) => {
+          calls.push(rows);
+          return <span data-testid="custom-card">custom card</span>;
+        },
+      },
+    });
     const xScale = chartContext!.xScale as (v: number) => number;
     fireEvent.pointerMove(pointerLayer(), {
       clientX: xScale(2),
       clientY: 10,
       pointerType: 'mouse',
     });
+    return calls;
+  }
+
+  it('adds no tooltip row for streamGL; the line keeps its row', () => {
+    const calls = hoverWithCustomRender([
+      streamGL({color: '#10b981'}),
+      line('w'),
+    ]);
+    expect(calls.length).toBeGreaterThan(0);
+    const rows = calls.at(-1)!;
+    expect(rows.map(r => r.key)).toEqual(['w']);
+    expect(rows[0].value).toBe(40);
+  });
+
+  it('keeps a custom tooltip render, whose rows carry the static color', () => {
+    const calls = hoverWithCustomRender([
+      dotGL('v', {color: '#3b82f6'}),
+      line('w'),
+    ]);
+    const rows = calls.at(-1)!;
+    expect(rows.map(r => [r.key, r.color])).toEqual([
+      ['v', '#3b82f6'],
+      ['w', expect.any(String)],
+    ]);
+    expect(rows[1].color).not.toBe('#3b82f6');
     const card = document.querySelector('[role="tooltip"]');
-    expect(card?.innerHTML).not.toContain('#10b981');
+    expect(card?.querySelector('[data-testid="custom-card"]')).not.toBeNull();
+    // The custom content replaces the default body: no swatch is added.
+    expect(card?.innerHTML).not.toContain('#3b82f6');
   });
 });
 
