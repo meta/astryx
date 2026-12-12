@@ -18,6 +18,7 @@ import {
   buildDocsIndexData,
   withSourceTitle,
 } from '../discovery/docs-section-key.mjs';
+import {swatchesInBlocks} from './swatch.mjs';
 
 /**
  * @param {import('./compile.mjs').CompiledReferenceNode} node
@@ -43,15 +44,17 @@ export function readerSections(node) {
 }
 
 /**
- * How a read shows images: `images` keeps them, with site paths; without it
- * each image reads as its text.
- * @typedef {{images?: boolean}} ImageRead
+ * How a read shows images and swatch tags: `images` keeps images, with site
+ * paths, and without it each image reads as its text; `swatches` keeps each
+ * swatch tag as written, for a surface that draws it, and without it each tag
+ * reads as its value.
+ * @typedef {{images?: boolean, swatches?: boolean}} DocRead
  */
 
 /**
  * `docs.detail`: the whole topic, with every token reference inlined.
  * @param {import('./compile.mjs').CompiledReferenceNode} node a linked node
- * @param {ImageRead} [read]
+ * @param {DocRead} [read]
  * @returns {any}
  */
 export function detailView(node, read = {}) {
@@ -70,12 +73,22 @@ export function detailView(node, read = {}) {
 
 /**
  * `docs.index`: what the topic is, and each section's key, title and summary.
- * The index leaf adds the moves.
+ * The index leaf adds the moves. A summary shows each swatch tag as its value
+ * unless `read.swatches` keeps the tags.
  * @param {import('./compile.mjs').CompiledReferenceNode} node
+ * @param {DocRead} [read]
  * @returns {Omit<import('../../api/docs/docs.type.mjs').DocsIndex, 'links' | 'sections'> & {sections: import('../../api/docs/docs.type.mjs').DocsIndexEntry[]}}
  */
-export function indexView(node) {
-  return buildDocsIndexData(node.doc);
+export function indexView(node, read = {}) {
+  return buildDocsIndexData({
+    ...node.doc,
+    sections: node.doc.sections.map((/** @type {any} */ section) => ({
+      ...section,
+      content: swatchesInBlocks(section.content ?? [], {
+        keep: read.swatches === true,
+      }),
+    })),
+  });
 }
 
 /**
@@ -84,11 +97,12 @@ export function indexView(node) {
  * section's content takes the token reference's place; the section takes the
  * preview type of the last reference that has one, unless it has its own. A
  * reference block becomes the content it includes (see referenceView).
- * Images, the section's own and those a token reference includes, read as
- * their text unless `read.images` asks for them.
+ * Images and swatch tags, the section's own and those a token reference
+ * includes, read as their text and values unless `read.images` and
+ * `read.swatches` ask for them.
  * @param {import('./compile.mjs').CompiledReferenceNode} node
  * @param {any} section a linked section of `node`
- * @param {ImageRead} [read]
+ * @param {DocRead} [read]
  * @returns {any}
  */
 export function sectionView(node, section, read = {}) {
@@ -140,7 +154,10 @@ export function sectionView(node, section, read = {}) {
       ? {...section, content: []}
       : {...section, previewType, content: []},
   );
-  view.content = read.images ? imagesForSite(content) : imagesAsText(content);
+  // Tags render first, so an image read as its text shows a caption's tag
+  // as its value.
+  const swatched = swatchesInBlocks(content, {keep: read.swatches === true});
+  view.content = read.images ? imagesForSite(swatched) : imagesAsText(swatched);
   return withSourceTitle(view, authoredTitle(node, section));
 }
 

@@ -48,6 +48,7 @@ import {
 } from '../../foundation/doc-compiler/tree.mjs';
 import {sortDiagnostics} from '../../foundation/doc-compiler/diagnostics.mjs';
 import {indexView} from '../../foundation/doc-compiler/lenses.mjs';
+import {swatchesInBlocks} from '../../foundation/doc-compiler/swatch.mjs';
 import {
   linkBlocks,
   linkFields,
@@ -242,13 +243,42 @@ export async function lowerTopic(catalog, entry, lang = null) {
 }
 
 /**
- * Each link in a topic that names no doc.
+ * Each link in a topic that names no doc, and each problem swatch tag in the
+ * topic or a translation it ships.
  * @param {DocsCatalog} catalog
  * @param {DocsTopicEntry} entry
  * @returns {Promise<LinkProblem[]>}
  */
 export async function topicLinkProblems(catalog, entry) {
-  return (await linkTopic(catalog, entry, null)).problems;
+  const problems = [...(await linkTopic(catalog, entry, null)).problems];
+  const seen = new Set(problems.map(swatchProblemKey));
+  for (const lang of overlayLanguages(entry)) {
+    let linked;
+    try {
+      linked = await linkTopic(catalog, entry, lang);
+    } catch {
+      // A translation that does not load is reported where it loads; the
+      // base doc's problems above still stand.
+      continue;
+    }
+    for (const problem of linked.problems) {
+      // A translation's untranslated text is the base text, reported above.
+      if (problem.swatch !== true || seen.has(swatchProblemKey(problem))) {
+        continue;
+      }
+      seen.add(swatchProblemKey(problem));
+      problems.push({...problem, lang});
+    }
+  }
+  return problems;
+}
+
+/**
+ * @param {LinkProblem} problem
+ * @returns {string}
+ */
+function swatchProblemKey(problem) {
+  return `${problem.section ?? ''}\u0000${problem.target}\u0000${problem.message}`;
 }
 
 /**
@@ -1350,7 +1380,7 @@ export async function docsLinkProblems(
       if ((problem.include === true) !== references) continue;
       if (leftOut(problem, provider)) continue;
       problems.push(
-        `${where}${problem.section ? ` \u00a7 ${problem.section}` : ''}${problem.field ? ` (${problem.field})` : ''}: ${problem.message}`,
+        `${where}${problem.lang ? ` (${problem.lang} translation)` : ''}${problem.section ? ` \u00a7 ${problem.section}` : ''}${problem.field ? ` (${problem.field})` : ''}: ${problem.message}`,
       );
     }
   };
@@ -1887,15 +1917,23 @@ const typedDocIndexes = new WeakMap();
  * @param {DocsCatalog} catalog
  * @param {DocsTree} tree
  * @param {TreeNode} node
+ * @param {{swatches?: boolean}} [read] `swatches` keeps each swatch tag as
+ *   written
  * @returns {Promise<{content: any[], problems: LinkProblem[]}>}
  */
-export async function nodeContent(catalog, tree, node) {
+export async function nodeContent(catalog, tree, node, read = {}) {
   if (!node.ref?.selfDoc) return {content: [], problems: []};
   const resolve = await linkResolver(catalog, node.providerId);
-  return linkBlocks(
+  const linked = await linkBlocks(
     cliDocSection(node.ref.selfDoc, typedDocIndex(tree)).content,
     resolve,
   );
+  // Linking keeps escaped swatch tags; a typed doc shows tags as values
+  // unless the read keeps them.
+  return {
+    ...linked,
+    content: swatchesInBlocks(linked.content, {keep: read.swatches === true}),
+  };
 }
 
 /**

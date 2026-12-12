@@ -109,6 +109,12 @@ export const doc = {
         "Keep the images in a section of a doc the CLI ships: an image block as {type: 'image', src, alt or decorative, caption?, darkSrc?}, and a do or dont item that carries a picture as {text, image}, each src and darkSrc a path the Astryx docsite serves (/docs-images/...). Without it, or with false, each image reads as its text (an Image: <alt> line, or an item's text then (Image: <alt>)), so the released response types are unchanged; with true, the topic, section, and node responses use their WithImages types. A depth read passes it to every guide below the node.",
     },
     {
+      name: 'options.swatches',
+      type: 'boolean',
+      description:
+        "Keep each swatch tag ({@@swatch <token> <mode>}) in the prose, list items (an item's text beside its picture included), table cells, and image captions of a section as written, for a surface that draws a swatch. Without it, or with false, each tag reads as the token's color in that mode, in capitals (#RRGGBB, or #RRGGBBAA when translucent). The response types do not change. With images: true, both apply. A depth read and a token reference pass it on.",
+    },
+    {
       name: 'options.cwd',
       type: 'string',
       description:

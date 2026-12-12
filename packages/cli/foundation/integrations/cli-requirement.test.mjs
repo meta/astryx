@@ -260,9 +260,13 @@ describe('themesCliProblem and sectionIdsCliProblem', () => {
   });
 
   it('asks for a CLI from 0.7.4 for doc tokens', () => {
-    expect(docTokensCliProblem({name: '@acme/kit'})).toContain('writes doc tokens');
+    expect(docTokensCliProblem({name: '@acme/kit'})).toContain(
+      'writes doc tokens',
+    );
     for (const range of ['>=0.7.4', '^0.7.4', '>=0.8.0']) {
-      expect(docTokensCliProblem({peerDependencies: {'@astryxdesign/cli': range}})).toBeNull();
+      expect(
+        docTokensCliProblem({peerDependencies: {'@astryxdesign/cli': range}}),
+      ).toBeNull();
     }
     for (const range of ['>=0.6.4', '^0.7.0', '>=0.7.3']) {
       expect(
@@ -378,6 +382,9 @@ describe('every feature check names its CLI floor', () => {
       stabilityCliProblem: '0.7.4',
       // Published 0.7.3 refuses a template's `icons`.
       templateIconsCliProblem: '0.7.4',
+      // Tied to the next patch slot: published 0.7.23 shows a swatch tag as
+      // written.
+      swatchTagsCliProblem: '0.7.24',
     });
   });
 });
