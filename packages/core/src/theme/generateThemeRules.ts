@@ -1541,7 +1541,7 @@ function generateComponentRules(
           );
           parts.push(
             wrap(
-              `  ${componentSelector(root.target, '', surface)} {\n${declarations}\n  }`,
+              `  ${componentSelector(root.target, '', surface, pairSide)} {\n${declarations}\n  }`,
             ),
           );
         }

@@ -2992,6 +2992,32 @@ describe('a media surface that flips with the page', () => {
     expect(adapted).not.toMatch(/\[data-astryx-media="(dark|light)"\] \{/);
   });
 
+  it('gives a TabList root inset inside the pair the side its tabs take', () => {
+    const css = generateOnMediaCSS(
+      defineTheme({
+        name: 'flip-tabs',
+        tokens: {
+          '--color-background-inverted': ['#e8f1f6', '#e8f1f6'],
+          '--color-on-dark': ['#ffffff', '#ffffff'],
+          '--color-on-light': ['#111111', '#111111'],
+        },
+        onLight: {components: {tab: {base: {paddingInline: '20px'}}}},
+      }),
+    );
+    const pair =
+      '[data-astryx-media="dark"][data-astryx-media-dark-page="light"]';
+    const root =
+      css
+        .split('}')
+        .find(
+          rule =>
+            rule.includes('.astryx-tab-list') &&
+            rule.includes('--_tab-list-inset-start: 20px'),
+        ) ?? '';
+    // The root inset follows the tabs to the light side, pair included.
+    expect(root).toContain(`:is([data-astryx-media="light"], ${pair})`);
+  });
+
   it('reads an inverted surface written in hsl() for the pair side', () => {
     const css = surfaces({
       '--color-background-inverted': ['hsl(200 40% 94%)', 'hsl(200 40% 94%)'],
