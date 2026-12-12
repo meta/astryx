@@ -156,6 +156,27 @@ describe('docs skills', () => {
     expect(block.data.text).toMatch(/^<!-- ASTRYX:START -->/u);
   });
 
+  it('a skill read shows a swatch tag as its value, and keeps it with swatches: true', async () => {
+    withIntegration({
+      'entities.doc.mjs': skillDoc({
+        prose: 'Text is {@swatch --color-text-primary light}.',
+      }),
+    });
+    const shown = await docs('skills/acme-entities', undefined, {
+      cwd: project,
+    });
+    if (shown.type !== 'docs.skill') throw new Error(shown.type);
+    expect(shown.data.text).toContain('Text is #000000.');
+    const kept = await docs('skills/acme-entities', undefined, {
+      cwd: project,
+      swatches: true,
+    });
+    if (kept.type !== 'docs.skill') throw new Error(kept.type);
+    expect(kept.data.text).toContain(
+      'Text is {@swatch --color-text-primary light}.',
+    );
+  });
+
   it('a skill on a placed guide reads that guide, and init writes it', async () => {
     withIntegration({
       'acme.doc.mjs': `export default {

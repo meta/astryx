@@ -877,6 +877,145 @@ describe('DateInput — calendar surface', () => {
     expect(pane('March 2026')).toBeInTheDocument();
   });
 
+  it('opens on the month of a value set after mount while closed', () => {
+    withLayout(() => {
+      const {rerender} = render(
+        <DateInput
+          nativePicker="never"
+          label="Ship date"
+          presentation="bottom-sheet"
+          onChange={() => {}}
+        />,
+      );
+      rerender(
+        <DateInput
+          nativePicker="never"
+          label="Ship date"
+          presentation="bottom-sheet"
+          value="2026-06-14"
+          onChange={() => {}}
+        />,
+      );
+      expect(field()).toHaveValue('June 14, 2026');
+      fireEvent.click(field());
+    });
+    expect(
+      document.querySelector('[data-title="month-year"]'),
+    ).toHaveTextContent('June 2026');
+    const june = within(pane('June 2026'));
+    expect(
+      june
+        .getByRole('button', {name: /June 14, 2026/})
+        .closest('[role="gridcell"]'),
+    ).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('opens on the month of a value set after mount while closed when min and max are set', () => {
+    withLayout(() => {
+      const {rerender} = render(
+        <DateInput
+          nativePicker="never"
+          label="Ship date"
+          presentation="bottom-sheet"
+          min="2026-01-01"
+          max="2026-12-31"
+          onChange={() => {}}
+        />,
+      );
+      rerender(
+        <DateInput
+          nativePicker="never"
+          label="Ship date"
+          presentation="bottom-sheet"
+          min="2026-01-01"
+          max="2026-12-31"
+          value="2026-08-14"
+          onChange={() => {}}
+        />,
+      );
+      fireEvent.click(field());
+    });
+    expect(
+      document.querySelector('[data-title="month-year"]'),
+    ).toHaveTextContent('August 2026');
+    const august = within(pane('August 2026'));
+    expect(
+      august
+        .getByRole('button', {name: /August 14, 2026/})
+        .closest('[role="gridcell"]'),
+    ).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it("reopens on the value's month after browsing away, the value unchanged", () => {
+    withLayout(() => {
+      render(
+        <DateInput
+          nativePicker="never"
+          label="Ship date"
+          presentation="bottom-sheet"
+          min="2026-01-01"
+          max="2026-12-31"
+          value="2026-03-21"
+          onChange={() => {}}
+        />,
+      );
+      fireEvent.click(field());
+      fireEvent.click(screen.getByRole('button', {name: 'Next month'}));
+      fireEvent.click(screen.getByRole('button', {name: 'Next month'}));
+      expect(
+        document.querySelector('[data-title="month-year"]'),
+      ).toHaveTextContent('May 2026');
+      fireEvent.keyDown(screen.getByRole('dialog'), {key: 'Escape'});
+      fireEvent.click(field());
+      expect(
+        document.querySelector('[data-title="month-year"]'),
+      ).toHaveTextContent('March 2026');
+      const tabStops = [
+        ...document.querySelectorAll<HTMLElement>(
+          '[data-scroller="months"] [data-date]',
+        ),
+      ].filter(day => day.tabIndex === 0);
+      expect(tabStops.map(day => day.dataset.date)).toEqual(['2026-03-21']);
+    });
+  });
+
+  it('repositions the grid when the selected day changes after browsing away', () => {
+    withLayout(() => {
+      const props = {
+        nativePicker: 'never' as const,
+        label: 'Ship date',
+        presentation: 'bottom-sheet' as const,
+        min: '2026-01-01' as ISODateString,
+        max: '2026-12-31' as ISODateString,
+        onChange: () => {},
+      };
+      const {rerender} = render(<DateInput {...props} value="2026-06-14" />);
+      fireEvent.click(field());
+      fireEvent.click(screen.getByRole('button', {name: 'Next month'}));
+      expect(
+        document.querySelector('[data-title="month-year"]'),
+      ).toHaveTextContent('July 2026');
+      fireEvent.keyDown(screen.getByRole('dialog'), {key: 'Escape'});
+      rerender(<DateInput {...props} value="2026-06-20" />);
+      fireEvent.click(field());
+      expect(
+        document.querySelector('[data-title="month-year"]'),
+      ).toHaveTextContent('June 2026');
+      expect(
+        within(pane('June 2026'))
+          .getByRole('button', {name: /June 20, 2026/})
+          .closest('[role="gridcell"]'),
+      ).toHaveAttribute('aria-selected', 'true');
+      // The month the grid shows holds the one tab stop: the selected day.
+      const tabStops = [
+        ...document.querySelectorAll<HTMLElement>(
+          '[data-scroller="months"] [data-date]',
+        ),
+      ].filter(day => day.tabIndex === 0);
+      expect(tabStops.map(day => day.dataset.date)).toEqual(['2026-06-20']);
+    });
+  });
+
   it('mounts a window of months around the visible one, not the whole century', () => {
     // The one test that wants the full default reach.
     renderAndOpen(

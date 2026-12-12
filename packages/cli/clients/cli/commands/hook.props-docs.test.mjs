@@ -95,6 +95,17 @@ describe('a hook documented with props', () => {
     120_000,
   );
 
+  it('names the read language in the commands its short answer prints', async () => {
+    const run = await runCli(
+      ['hook', 'useTableSelectionState', '--detail', 'compact', '--zh'],
+      {cwd},
+    );
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.stdout).toMatch(
+      /hook useTableSelectionState --lang zh --detail full`$/m,
+    );
+  });
+
   it('lists such a hook with its props in the full list', async () => {
     const run = await runCli(['hook', '--list', '--detail', 'full'], {cwd});
     expect(run.status, run.stderr).toBe(0);

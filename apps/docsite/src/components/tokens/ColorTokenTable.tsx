@@ -2,9 +2,7 @@
 
 'use client';
 
-import * as stylex from '@stylexjs/stylex';
 import {HStack} from '@astryxdesign/core/Layout';
-import {Text} from '@astryxdesign/core/Text';
 import {Table, pixel} from '@astryxdesign/core/Table';
 import {useMediaQuery} from '@astryxdesign/core/hooks';
 import type {TokenTableProps} from './types';
@@ -13,60 +11,7 @@ import {
   hasDualMode,
   getTokensByPrefix,
 } from './helpers';
-
-const styles = stylex.create({
-  surface: {
-    width: 28,
-    height: 28,
-    borderRadius: 'var(--radius-element)',
-    flexShrink: 0,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: 'var(--color-border-gray)',
-  },
-  swatchInner: {
-    width: '100%',
-    height: '100%',
-  },
-  swatch: {
-    width: 28,
-    height: 28,
-    borderRadius: 'var(--radius-element)',
-    flexShrink: 0,
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: 'var(--color-border-gray)',
-  },
-});
-
-function ContextSwatch({
-  value,
-  surface,
-}: {
-  value: string;
-  surface: 'light' | 'dark';
-}) {
-  return (
-    <div
-      style={{
-        backgroundColor: surface === 'light' ? '#FFFFFF' : '#1C1C1E',
-        colorScheme: surface,
-      }}
-      {...stylex.props(styles.surface)}>
-      <div
-        {...stylex.props(styles.swatchInner)}
-        style={{backgroundColor: value}}
-      />
-    </div>
-  );
-}
-
-function Swatch({value}: {value: string}) {
-  return (
-    <div {...stylex.props(styles.swatch)} style={{backgroundColor: value}} />
-  );
-}
+import {ColorValueText, ContextSwatch, Swatch} from './ColorSwatch';
 
 export function ColorTokenTable({theme}: TokenTableProps) {
   const tokens = getTokensByPrefix(theme, '--color-');
@@ -99,9 +44,9 @@ export function ColorTokenTable({theme}: TokenTableProps) {
                   <ContextSwatch value={light} surface="light" />
                   <ContextSwatch value={dark} surface="dark" />
                   {!isMobile && (
-                    <Text type="code" color="secondary">
+                    <ColorValueText>
                       {isSame ? light : `${light} / ${dark}`}
-                    </Text>
+                    </ColorValueText>
                   )}
                 </HStack>
               );
@@ -126,9 +71,7 @@ export function ColorTokenTable({theme}: TokenTableProps) {
             <HStack gap={2} vAlign="center">
               <Swatch value={item.light as string} />
               {!isMobile && (
-                <Text type="code" color="secondary">
-                  {item.light as string}
-                </Text>
+                <ColorValueText>{item.light as string}</ColorValueText>
               )}
             </HStack>
           ),

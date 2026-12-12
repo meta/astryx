@@ -106,6 +106,13 @@ export const SECTION_POSITION_CLI = '0.7.4';
  */
 export const DOC_TOKENS_CLI = '0.7.4';
 
+/**
+ * The first stable CLI release that renders a swatch tag
+ * (`{@swatch <token> <mode>}`) as the token's value. Every earlier release
+ * prints it as written, and its doctor names it as an unknown token.
+ */
+export const SWATCH_TAGS_CLI = '0.7.24';
+
 const VERSION_RE =
   /^v?(\d+|[xX*])(?:\.(\d+|[xX*]))?(?:\.(\d+|[xX*]))?(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 
@@ -292,6 +299,22 @@ export function docTokensCliProblem(pkg) {
     'writes doc tokens (`{@command …}`, `{@pm …}` or `{@pm-only …}`) in its docs',
     'prints each token as written, so readers see raw tokens instead of commands',
     DOC_TOKENS_CLI,
+  );
+}
+
+/**
+ * Why a package whose docs write swatch tags would show them raw on an older
+ * CLI, or null when its declared CLI range admits only CLIs that render
+ * them.
+ * @param {any} pkg package.json
+ * @returns {string | null}
+ */
+export function swatchTagsCliProblem(pkg) {
+  return cliRangeProblem(
+    pkg,
+    'writes swatch tags (`{@swatch <token> <mode>}`) in its docs',
+    'prints each tag as written, so readers see raw tags instead of colors',
+    SWATCH_TAGS_CLI,
   );
 }
 
