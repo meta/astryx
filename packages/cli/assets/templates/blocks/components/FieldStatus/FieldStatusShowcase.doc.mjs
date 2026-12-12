@@ -7,7 +7,7 @@ export const doc = {
   name: 'FieldStatus',
   displayName: 'Field Status',
   description:
-    'Field status messages in error, warning, and success states with attached and detached variants.',
+    'Detached field status messages in error, warning, and success states.',
   isReady: true,
   isShowcase: true,
   aspectRatio: 16 / 9,

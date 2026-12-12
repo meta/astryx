@@ -110,7 +110,8 @@ export const doc = {
     {
       name: 'options.dense',
       type: 'boolean',
-      description: 'Return the token-efficient dense doc variant.',
+      description:
+        "Return the doc's dense variant when it has one, and the default text when it has none. A dense variant is not always shorter than the default read.",
     },
   ],
   returns: [

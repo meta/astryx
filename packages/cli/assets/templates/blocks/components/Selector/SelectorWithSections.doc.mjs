@@ -10,5 +10,5 @@ export const doc = {
     'Selector with options grouped into labeled sections.',
   isReady: true,
   aspectRatio: 16 / 9,
-  componentsUsed: ['Selector', 'Center'],
+  componentsUsed: ['Selector'],
 };

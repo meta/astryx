@@ -42,7 +42,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Inside a padded, rounded container, give nested elements a radius of outer radius minus padding so the curves stay concentric. Card does not do this for your content.',
+          text: 'Inside a padded, rounded container, give nested elements a radius of outer radius minus padding so the curves stay concentric. `Card` does not do this for your content.',
         },
         {
           type: 'code',

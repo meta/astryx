@@ -1339,6 +1339,10 @@
     "defaultMessage": "{start} – {end}",
     "description": "The selected range on the date range field trigger. `{start}` and `{end}` are already formatted dates. Example: `Mar 1 – Mar 10`."
   },
+  "@astryx.dateRangeInput.apply": {
+    "defaultMessage": "Apply",
+    "description": "Full-width primary button pinned at the bottom of the mobile date range picker. It saves the chosen start and end dates and closes the picker; until it is pressed, the field keeps its earlier dates. Imperative verb."
+  },
   "@astryx.dateTimeInput.placeholder": {
     "defaultMessage": "Select a date",
     "description": "Grey placeholder inside an empty DateTimeInput field. Note: the English says only \"date\" though the field is date+time — do not add \"and time\" unless natural."

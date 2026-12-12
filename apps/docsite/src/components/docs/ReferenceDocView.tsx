@@ -5,7 +5,12 @@
 import {VStack} from '@astryxdesign/core/Layout';
 import {AnchorHeading} from './AnchorHeading';
 import {ContentBlockRenderer} from './ContentBlockRenderer';
-import {BestPracticesBlock} from './BestPracticesBlock';
+import {
+  BestPracticesBlock,
+  guidanceRow,
+  isGuidanceList,
+  type BestPracticesItem,
+} from './BestPracticesBlock';
 import {DocPageLayout} from './DocPageLayout';
 import {buildOutline, normalizeHeadingLevel} from './docOutline';
 import type {DocSection} from '../../generated/docsRegistry';
@@ -15,12 +20,6 @@ export type SectionOverrides = Record<
   string,
   (section: DocSection, id: string) => ReactNode
 >;
-
-function isGuidanceList(block: DocSection['content'][number] | undefined) {
-  return (
-    block?.type === 'list' && (block.style === 'do' || block.style === 'dont')
-  );
-}
 
 function isBestPracticesSection(section: DocSection): boolean {
   return section.content.every(isGuidanceList);
@@ -33,7 +32,7 @@ function BestPracticesSection({
   section: DocSection;
   id: string;
 }) {
-  const items: {guidance: boolean; description: string}[] = [];
+  const items: BestPracticesItem[] = [];
   for (const block of section.content) {
     if (
       block.type === 'list' &&
@@ -41,7 +40,7 @@ function BestPracticesSection({
     ) {
       const isDo = block.style === 'do';
       for (const item of block.items ?? []) {
-        items.push({guidance: isDo, description: item});
+        items.push(guidanceRow(isDo, item));
       }
     }
   }
@@ -104,18 +103,14 @@ export function ReferenceDocView({
                     if (isGuidanceList(section.content[blockIndex - 1])) {
                       return null;
                     }
-                    const items: {guidance: boolean; description: string}[] =
-                      [];
+                    const items: BestPracticesItem[] = [];
                     for (let j = blockIndex; j < section.content.length; j++) {
                       const run = section.content[j];
                       if (!isGuidanceList(run)) {
                         break;
                       }
                       for (const item of run.items ?? []) {
-                        items.push({
-                          guidance: run.style === 'do',
-                          description: item,
-                        });
+                        items.push(guidanceRow(run.style === 'do', item));
                       }
                     }
                     return (

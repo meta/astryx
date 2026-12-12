@@ -10,5 +10,5 @@ export const doc = {
     'Navigation layout with center-aligned nav items flanked by a logo heading and end actions.',
   isReady: true,
   aspectRatio: 16 / 9,
-  componentsUsed: ['TopNav', 'NavIcon', 'Button'],
+  componentsUsed: ['TopNav', 'NavIcon', 'Button', 'TopNavHeading', 'TopNavItem', 'Icon'],
 };

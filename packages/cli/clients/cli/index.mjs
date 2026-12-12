@@ -649,31 +649,32 @@ export async function createProgram({argv} = {}) {
   program
     .name('astryx')
     .version(pkg.version)
-    // These four change only the reads named in their text; every other
-    // command ignores them.
+    // These change the reads named in their text.
     .option(
       '--zh',
-      'Simplified Chinese for component reads and for docs topics that have a translation (English otherwise)',
+      'Simplified Chinese for component and hook reads and for docs topics that have a translation (English otherwise)',
     )
-    .option('--dense', 'Token-efficient dense text for component <Name> and docs <topic> reads')
+    .option(
+      '--dense',
+      'Dense text for component <Name> and docs <topic> reads, for a doc that has a dense variant (the default text otherwise)',
+    )
     .addOption(
       new Option(
         '--lang <locale>',
-        'Language or format for component and docs reads: en (default), zh (as --zh), or dense (as --dense)',
+        'Language or format for component, hook and docs reads: en (default), zh (as --zh), or dense (as --dense for component and docs reads; a hook read prints its dense text only through --lang dense)',
       ).choices(['en', 'zh', 'dense']),
     )
     .addOption(
       describeOption(new Option('--detail <level>'), [
         'Detail level for component, hook, and docs tree reads (e.g. docs cli/commands/build)',
         {commands: ['theme build'], text: ', and for theme build reports'},
-        '. Lists default to brief, and a component read to compact',
+        '. Lists default to brief, a component read to compact, and a hook or docs read to full',
         {
           commands: ['theme build'],
           text: '; theme build prints one line per built theme unless full, which adds the install example and font recipe',
         },
       ])
-        .choices(['full', 'compact', 'brief'])
-        .default('full'),
+        .choices(['full', 'compact', 'brief']),
     )
     .option(
       '--base <package>',

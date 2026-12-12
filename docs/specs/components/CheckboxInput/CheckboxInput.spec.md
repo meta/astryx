@@ -32,6 +32,7 @@ verified_by:
     packages/core/src/theme/generateThemeRules.test.ts,
     packages/core/src/CheckboxInput/__tests__/Checkbox.a11y.test.tsx,
     packages/core/src/CheckboxInput/__tests__/Checkbox.a11y.chromium.spec.ts,
+    packages/core/src/CheckboxInput/__tests__/Checkbox.inventory.a11y.chromium.spec.ts,
     packages/core/src/theme/themingTargets.test.ts,
     packages/core/src/__tests__/BusyOwnerAnnouncement.test.tsx,
     packages/core/src/Indicator/touchTarget.test.tsx,

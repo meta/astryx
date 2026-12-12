@@ -79,6 +79,8 @@ import {projectThemingDoc} from './lib/theming-doc.mjs';
 import {searchLinkTables} from '../src/lib/searchLinks.mjs';
 import {exampleAnchorId} from '../src/lib/exampleAnchor.mjs';
 import {collectBlogImages} from './lib/blog-images.mjs';
+import {collectDocImages, docImageUses} from './lib/docs-images.mjs';
+import {docsImagesFixturePage} from './lib/docs-images-fixture.mjs';
 import {
   buildTypeDefinitionIndex,
   collectPropTypeRefs,
@@ -438,6 +440,21 @@ function registryExternalDependencySpecs() {
 
 // ── 1. Package Registry ────────────────────────────────────────────────
 
+/**
+ * The peers a package.json marks optional in `peerDependenciesMeta`, with
+ * their ranges. npm never installs them, so an install step names them.
+ * @param {{peerDependencies?: Record<string, string>, peerDependenciesMeta?: Record<string, {optional?: boolean}>}} manifest
+ * @returns {Record<string, string>}
+ */
+function optionalPeers(manifest) {
+  const meta = manifest.peerDependenciesMeta ?? {};
+  return Object.fromEntries(
+    Object.entries(manifest.peerDependencies ?? {}).filter(
+      ([name]) => meta[name]?.optional === true,
+    ),
+  );
+}
+
 function generatePackageRegistry() {
   console.log('Generating package registry...');
 
@@ -496,6 +513,10 @@ function generatePackageRegistry() {
         canaryOnly,
         packageExports: raw.exports ?? null,
         peerDependencies: raw.peerDependencies ?? {},
+        optionalPeerDependencies: optionalPeers(raw),
+        hasComponentSubpaths: Object.keys(raw.exports ?? {}).some(key =>
+          /^\.\/[A-Z]/.test(key),
+        ),
         hasReadme,
         hasChangelog,
         readme,
@@ -523,6 +544,10 @@ export interface PackageMeta {
   packagePath: string;
   canaryOnly: boolean;
   peerDependencies: Record<string, string>;
+  /** Peers \`peerDependenciesMeta\` marks optional: npm does not install them. */
+  optionalPeerDependencies: Record<string, string>;
+  /** Whether the exports map has a subpath per component (\`<pkg>/Button\`). */
+  hasComponentSubpaths: boolean;
   hasReadme: boolean;
   hasChangelog: boolean;
 }
@@ -1943,7 +1968,8 @@ async function docsTreePages() {
           child.route.includes('/') &&
           !held.has(child.route)
         ) {
-          const doc = (await readDocs(child.route)).data;
+          const doc = (await readDocs(child.route, undefined, {images: true}))
+            .data;
           pages.push({
             topic: routeSlug(child.route),
             title: doc.title || child.title,
@@ -1985,7 +2011,7 @@ async function generateDocsRegistry() {
   if (!fs.existsSync(DOCS_DIR)) {
     writeRegistry(
       'docsRegistry.ts',
-      `// Auto-generated — no docs found\nexport const docTopics = [];\nexport const docsCount = 0;\nexport const docsTreeRoutes = [];\nexport const docRedirects = {};\n`,
+      `// Auto-generated — no docs found\nexport const docTopics = [];\nexport const docsCount = 0;\nexport const docsTreeRoutes = [];\nexport const docRedirects = {};\nexport const docsImageSizes = {};\n`,
     );
     fs.writeFileSync(path.join(OUT_DIR, 'docRedirects.json'), '{}\n');
     return {docTopics: [], docsCount: 0};
@@ -2025,7 +2051,10 @@ async function generateDocsRegistry() {
       // it does in `astryx docs`. Only the CLI's own topics are read here, so
       // the read runs from the CLI package. The docsite renders token tables
       // itself, so a resolved token reference is not copied into the registry.
-      const read = await readDocs(topic, undefined, {cwd: CLI_ROOT});
+      const read = await readDocs(topic, undefined, {
+        cwd: CLI_ROOT,
+        images: true,
+      });
       sections = withoutResolvedTokens(read.data.sections);
     }
 
@@ -2057,6 +2086,12 @@ async function generateDocsRegistry() {
     }
     docTopics.push(page);
   }
+  // Canary only: the page the docs images browser check reads.
+  const imagesFixture = await docsImagesFixturePage(readDocs, {
+    canary: DOCSITE_TARGET === 'canary',
+    publicDir: path.join(DOCSITE_ROOT, 'public'),
+  });
+  if (imagesFixture) docTopics.push(imagesFixture);
   applySidebarParents(docTopics);
   const docsTreeRoutes = [...new Set(tree.routes)].sort();
   const docRedirects = Object.fromEntries(
@@ -2071,6 +2106,14 @@ async function generateDocsRegistry() {
   }
 
   docTopics.sort((a, b) => a.topic.localeCompare(b.topic));
+  // Each picture's file must be a still image of a known size, and every file
+  // in public/docs-images must be one a page shows, except a file name the
+  // repository's .gitignore lists (such as .DS_Store); the build fails
+  // otherwise.
+  const docsImageSizes = collectDocImages(
+    path.join(DOCSITE_ROOT, 'public'),
+    docImageUses(docTopics),
+  );
   // Docs write commands as bare `astryx ...`. The site shows them as
   // `npx @astryxdesign/cli ...`, which runs before any install, and as plain
   // `astryx ...` on the global mode page, whose readers installed it. Each is
@@ -2096,6 +2139,17 @@ async function generateDocsRegistry() {
 
   const content = `// Auto-generated by scripts/generate-data.mjs — do not edit
 
+/** A picture's files and text alternative; the paths are site paths. */
+export interface DocImageSource {
+  src: string;
+  darkSrc?: string;
+  alt?: string;
+  decorative?: true;
+}
+
+/** A do or don't item: its text, or its text and its own picture. */
+export type DocListItem = string | {text: string; image: DocImageSource};
+
 export interface ContentBlock {
   type: string;
   text?: string;
@@ -2105,10 +2159,16 @@ export interface ContentBlock {
   level?: number;
   headers?: string[];
   rows?: string[][];
-  items?: string[];
+  items?: DocListItem[];
   style?: string;
   topic?: string;
   section?: string;
+  /** An image block's files, text alternative and caption. */
+  src?: string;
+  darkSrc?: string;
+  alt?: string;
+  decorative?: true;
+  caption?: string;
 }
 
 export interface DocSection {
@@ -2133,6 +2193,8 @@ export interface DocTopic {
   category: string | null;
   /** Slug of the page the sidebar shows this page under, if any */
   parent?: string;
+  /** A canary-only test page: served, but listed nowhere, not even the sitemap */
+  fixture?: true;
   /** Full doc sections with content blocks */
   sections: DocSection[];
 }
@@ -2149,6 +2211,10 @@ export const docsTreeRoutes: string[] = ${JSON.stringify(docsTreeRoutes, null, 2
  *  guide under a namespace page, or a flat topic merged into another page.
  *  next.config.mjs serves them as redirects. */
 export const docRedirects: Record<string, string> = ${JSON.stringify(docRedirects, null, 2)};
+
+/** The CSS size of each docs picture, by site path: its pixel size, halved for
+ *  a file whose name ends in @2x. Read from the files at build. */
+export const docsImageSizes: Record<string, {width: number; height: number}> = ${JSON.stringify(docsImageSizes, null, 2)};
 `;
   writeRegistry('docsRegistry.ts', content);
   fs.writeFileSync(

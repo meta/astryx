@@ -28,6 +28,33 @@ export const docs = {
         'Logical scroll intent, fixed or automatic keyboard owner, overscroll policy, and fitting Sticky containment.',
       required: true,
     },
+    {
+      name: 'options.axis',
+      type: "'inline' | 'block' | 'both'",
+      description: 'Logical axis or axes where native scrolling is allowed.',
+      required: true,
+    },
+    {
+      name: 'options.keyboardAccess',
+      type: "{owner: 'content'} | {owner: 'viewport' | 'contentOrViewport'; label: string; role?: 'group' | 'region'}",
+      description:
+        "Where keyboard scrolling is reached. 'content': your content holds the focusable elements. 'viewport': the viewport joins the tab order while it scrolls, named by the required label. 'contentOrViewport': a named viewport that passes forward Tab entry into its content. role sets the named viewport's role.",
+      required: true,
+    },
+    {
+      name: 'options.overscroll',
+      type: "'allow' | 'contain'",
+      description: "Whether a scrolling axis passes scroll gestures to its ancestors at an edge. 'contain' stops scroll chaining.",
+      default: "'allow'",
+      required: false,
+    },
+    {
+      name: 'options.stickyContainment',
+      type: "'whenScrollable' | 'always'",
+      description: "When the viewport is a Sticky containing boundary. 'always' keeps it one while its content fits.",
+      default: "'whenScrollable'",
+      required: false,
+    },
   ],
   returns: [
     {
@@ -108,6 +135,11 @@ export const docsDense = {
   paramDescriptions: {
     options:
       'axis, fixed/automatic keyboard owner, allow/contain overscroll policy, and fitting Sticky containment.',
+    'options.axis': "'inline' | 'block' | 'both'; required.",
+    'options.keyboardAccess':
+      "required. {owner:'content'} | {owner:'viewport'|'contentOrViewport', label (required), role?:'group'|'region'}; named viewport joins tab order while scrollable; contentOrViewport passes forward Tab into content.",
+    'options.overscroll': "'allow' (default) | 'contain' (stops scroll chaining at edges).",
+    'options.stickyContainment': "'whenScrollable' (default) | 'always' (Sticky boundary even while fitting).",
   },
   returnDescriptions: {
     getViewportProps:
