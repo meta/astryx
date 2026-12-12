@@ -170,6 +170,10 @@ const styles = stylex.create({
     backgroundColor: colorVars['--color-icon-primary'],
     opacity: 1,
   },
+  indicatorUnselected: {
+    backgroundColor: 'transparent',
+    opacity: 0,
+  },
   hoverBg: {
     position: 'absolute',
     zIndex: -1,
@@ -449,14 +453,21 @@ export function TabMenu({
             xstyle={[styles.chevronIcon, popover.isOpen && styles.chevronOpen]}
           />
         </span>
-        {hasSelectedOption && (
-          <span
-            {...mergeProps(
-              themeProps('tab-indicator', {selected: 'selected'}),
-              stylex.props(styles.indicator, styles.indicatorSelected),
-            )}
-          />
-        )}
+        {/* The line stays mounted so that a selection change cross-fades
+            it, as Tab's line does. */}
+        <span
+          {...mergeProps(
+            themeProps('tab-indicator', {
+              selected: hasSelectedOption ? 'selected' : null,
+            }),
+            stylex.props(
+              styles.indicator,
+              hasSelectedOption
+                ? styles.indicatorSelected
+                : styles.indicatorUnselected,
+            ),
+          )}
+        />
       </button>
       {popover.render(
         <div

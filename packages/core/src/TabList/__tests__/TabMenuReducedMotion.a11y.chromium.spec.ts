@@ -5,8 +5,9 @@
  * @input The built TabList Menu With Selected Child story in real Chromium,
  *   with reduced motion on a fine and a touch pointer, and without it
  * @output Browser evidence that a TabMenu's label color, hover fill and option
- *   fill change at once under reduced motion, that its selected indicator
- *   cross-fades in 200 ms or less, and that all keep their fade without it
+ *   fill change at once under reduced motion, that its selection line really
+ *   cross-fades in 200 ms or less when the selection leaves the menu, and that
+ *   all keep their fade without it
  * @position Real-engine proof for design:reduced-motion DR2 and DR3 on
  *   TabMenu; jsdom does not evaluate media queries
  */
@@ -87,9 +88,60 @@ async function durations(page: Page) {
   return {...parts, option};
 }
 
+/**
+ * Moves the selection from the menu's option to a plain tab and reports the
+ * opacity transition that runs on the menu trigger's selection line.
+ */
+async function lineFadeOnDeselect(page: Page) {
+  await page.setViewportSize({width: 720, height: 360});
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=${STORY}&viewMode=story&globals=astryxTheme:neutral`,
+  );
+  const trigger = page.locator('.astryx-tab-menu');
+  await expect(trigger).toBeVisible();
+  await trigger.evaluate(element => {
+    const line = element.querySelector('.astryx-tab-indicator');
+    const seen: {property: string; duration: number}[] = [];
+    (window as unknown as {__lineFade: typeof seen}).__lineFade = seen;
+    line?.addEventListener('transitionrun', event => {
+      const animation = line
+        .getAnimations()
+        .find(
+          item =>
+            (item as CSSTransition).transitionProperty ===
+            (event as TransitionEvent).propertyName,
+        );
+      seen.push({
+        property: (event as TransitionEvent).propertyName,
+        duration: Number(animation?.effect?.getTiming().duration ?? 0),
+      });
+    });
+  });
+  await page.locator('[data-tab-value="home"]').click();
+  await page.waitForTimeout(400);
+  return page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          __lineFade: {property: string; duration: number}[];
+        }
+      ).__lineFade,
+  );
+}
+
 for (const [name, options] of Object.entries(motions)) {
   test.describe(name, () => {
     test.use(options);
+    test("moving the selection off the menu cross-fades the trigger's line in 200 ms or less", async ({
+      page,
+    }) => {
+      const fades = (await lineFadeOnDeselect(page)).filter(
+        fade => fade.property === 'opacity',
+      );
+      expect(fades, 'an opacity transition runs on the line').toHaveLength(1);
+      expect(fades[0].duration).toBeGreaterThan(0);
+      expect(fades[0].duration).toBeLessThanOrEqual(200);
+    });
     test("the trigger's colors and fills and an option's fill change at once, and the indicator cross-fades", async ({
       page,
     }) => {

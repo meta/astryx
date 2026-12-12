@@ -35,15 +35,15 @@ system_specs: []
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                           |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public contract         | `TabMenu` with `label` and `options` (`{value, label, icon?}`); targets `tab-menu`, `tab-menu-dropdown`, and `tab-menu-item`, plus `tab-indicator` when an option is selected.     |
-| Behavior                | A TabList entry that groups several tab values behind a menu button. Its label shows the selected option, else `label`; choosing an option selects that value and closes the menu. |
-| End-user impact         | Users reach overflow tab values from one entry and see which one is selected; keyboard users get APG menu-button behavior with a single tab stop inside the menu.                  |
-| Builder impact          | None.                                                                                                                                                                              |
-| Compatibility/readiness | Records shipped behavior; no public change. Five implementation gaps (see Current-state impact).                                                                                   |
-| Review checks           | Reject options without `menuitemradio` and `aria-checked`, more than one tab stop in the open menu, or a closed menu that leaves focus stranded.                                   |
-| Governing rules         | `component:TabList` (strip edge geometry); `family:overlay-dismissal`; `architecture:interaction-modality`.                                                                        |
+| Area                    | Contract                                                                                                                                                                                           |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | `TabMenu` with `label` and `options` (`{value, label, icon?}`); targets `tab-menu`, `tab-menu-dropdown`, `tab-menu-item`, and `tab-indicator`, with a `selected` state when an option is selected. |
+| Behavior                | A TabList entry that groups several tab values behind a menu button. Its label shows the selected option, else `label`; choosing an option selects that value and closes the menu.                 |
+| End-user impact         | Users reach overflow tab values from one entry and see which one is selected; keyboard users get APG menu-button behavior with a single tab stop inside the menu.                                  |
+| Builder impact          | None.                                                                                                                                                                                              |
+| Compatibility/readiness | Records shipped behavior; no public change. Five implementation gaps (see Current-state impact).                                                                                                   |
+| Review checks           | Reject options without `menuitemradio` and `aria-checked`, more than one tab stop in the open menu, or a closed menu that leaves focus stranded.                                                   |
+| Governing rules         | `component:TabList` (strip edge geometry); `family:overlay-dismissal`; `architecture:interaction-modality`.                                                                                        |
 
 This table is a review projection; the body below is authoritative.
 
@@ -81,8 +81,7 @@ Consumer migration instructions belong in consumer docs and release notes.
   takes selected styling and a checked option takes medium weight, but neither
   target reflects a state. `architecture:component-theming-surface` INV6 has a
   state that changes paint reflected on the owning target.
-- **Selection mounts extra elements.** The trigger mounts its `tab-indicator`
-  only while an option is selected, and an option mounts its check mark only
+- **Selection mounts extra elements.** An option mounts its check mark only
   while checked. `architecture:component-style-authoring` INV7 has states
   expressed through attributes, classes, and styles on existing elements, never
   through extra elements.
