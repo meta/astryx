@@ -377,7 +377,7 @@ FR3 implements the system decision owned by `spec:AST-004/DEC-1`.
 
 **Reference:** `component:Selector/DEC-1`
 **Superseded by:** `component:Selector/DEC-2`, `2026-12-11`
-**Decider:** `cixzhang`, `2026-10-06`; approved on meta/astryx#6809 (`/approve-spec`, 2026-10-07 08:56 PT)
+**Decider:** `cixzhang`, `2026-10-06`; approved with `/approve-spec`, 2026-10-07 08:56 PT
 
 An omitted `presentation` resolves `adaptive` (FR4): the modal bottom sheet on
 compact coarse-pointer screens and the anchored popover elsewhere, so
