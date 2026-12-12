@@ -1,6 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 /** Development fallback diagnostics through the public Table windowing surface. */
+import {useMemo} from 'react';
 import {render, cleanup, act, screen} from '@testing-library/react';
+import {registerFixedHeightColumn} from '../internal/table';
 import {useTableSelection} from './plugins/selection/useTableSelection';
 import {useTableRowStatus} from './plugins/rowStatus/useTableRowStatus';
 import {useTableRowIndex} from './plugins/rowIndex/useTableRowIndex';
@@ -306,6 +308,48 @@ describe('Table windowing admission diagnostics', () => {
     view.rerender(<Fixture reason="renderer" />);
     view.rerender(<Fixture reason="wrap" />);
     expect(warning).toHaveBeenCalledTimes(2);
+  });
+  it('keeps rows windowed for a plugin column that the internal Table entry admits', () => {
+    function AdmittedFixture({isAdmitted}: {isAdmitted: boolean}) {
+      const virtualization = useTableRowsVirtualization({
+        rowHeight: 56,
+        initialViewportHeight: 240,
+      });
+      const plugin = useMemo((): TablePlugin<Item> => {
+        const column: TableColumn<Item> = {
+          key: 'mark',
+          header: 'Mark',
+          renderCell: item => <span>{item.id}</span>,
+        };
+        if (isAdmitted) {
+          registerFixedHeightColumn(column);
+        }
+        return {rowModel: 'flat', transformColumns: next => [column, ...next]};
+      }, [isAdmitted]);
+      return (
+        <Table
+          data={data}
+          columns={columns}
+          idKey="id"
+          virtualization={virtualization}
+          plugins={{plugin}}
+        />
+      );
+    }
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const admitted = render(<AdmittedFixture isAdmitted />);
+    const mounted = admitted.container.querySelectorAll(
+      'tbody > tr[aria-rowindex]',
+    ).length;
+    expect(mounted).toBeGreaterThan(0);
+    expect(mounted).toBeLessThan(data.length);
+    expect(warning).not.toHaveBeenCalled();
+    admitted.unmount();
+    const unadmitted = render(<AdmittedFixture isAdmitted={false} />);
+    expect(unadmitted.container.querySelectorAll('tbody > tr')).toHaveLength(
+      data.length,
+    );
+    expect(warning).toHaveBeenCalledTimes(1);
   });
   it('does not warn for valid bounded windowing', () => {
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});

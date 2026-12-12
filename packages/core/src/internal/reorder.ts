@@ -5,8 +5,9 @@
  * @input A reorderable object made by createReorderable
  * @output `reorderableOptions` and `adaptReorderable`, which run the owner's
  *   engine with other options (a staged selector aims moves at its draft);
- *   `useListReorderScope`, `ListReorderScope` and `isReorderHandle`, List's
- *   reorder session for rows that are not ListItems. None loads reorder code
+ *   `useListReorderScope`, `ListReorderScope` and `ReorderRows`, List's
+ *   reorder session for rows that are not ListItems, which can be part of a
+ *   longer order; and `isReorderHandle`. None loads reorder code
  * @position `@astryxdesign/core/internal/reorder`: an internal Core and Lab
  *   entry, outside the public API, versioned in lockstep with Core
  */
@@ -58,4 +59,5 @@ export {isReorderHandle} from '../privateAttributes/listReorder.stylex';
 export type {
   ListReorderContextValue,
   ListReorderHandleProps,
+  ReorderRows,
 } from '../List/listReorderContext';
