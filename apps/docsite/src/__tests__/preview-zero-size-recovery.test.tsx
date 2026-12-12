@@ -6,13 +6,17 @@
  * @file Zero-size recovery in the docsite's preview frames (spec:AST-146).
  *
  * jsdom has no layout, so these cases stand in for the browser: a fake
- * ResizeObserver delivers sizes the test sets on each element. They prove
+ * ResizeObserver, behind Core's shared observer, reports the elements it
+ * observes, and each element reads the size the test sets for it. They prove
  * which observed states recover a preview, how long recovery holds, and that
  * a stale, pending or obsolete preview never recovers. The production layout
  * itself is proven by e2e/preview-zero-size-recovery.spec.ts.
  */
 
+import {useCallback, useState} from 'react';
+import {flushSync} from 'react-dom';
 import {act, cleanup, render, screen} from '@testing-library/react';
+import {observeResize} from '@astryxdesign/core/utils';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {useZeroSizeRecovery} from '../components/component-detail/zeroSizeRecovery';
 import {ShowcasePreview} from '../components/component-detail/ShowcasePreview';
@@ -67,7 +71,7 @@ vi.mock('../lib/analytics', () => ({trackOpenPlayground: () => {}}));
 /** Sizes the test gives elements, by their `data-size` name. */
 let sizes: Record<string, {width: number; height: number}>;
 
-/** Every ResizeObserver the code under test made, live or not. */
+/** Every ResizeObserver Core's shared observer made, live or not. */
 let observers: FakeResizeObserver[];
 
 class FakeResizeObserver {
@@ -86,9 +90,12 @@ class FakeResizeObserver {
     this.disconnected = true;
     this.observed.clear();
   }
-  /** Calls the callback as the browser does after a layout. */
+  /** Reports every observed element, as the browser does after a layout. */
   deliver() {
-    this.callback([], this as unknown as ResizeObserver);
+    const entries = [...this.observed].map(
+      target => ({target}) as ResizeObserverEntry,
+    );
+    this.callback(entries, this as unknown as ResizeObserver);
   }
 }
 
@@ -102,7 +109,12 @@ function deliverToLiveObservers() {
   });
 }
 
-const liveObservers = () => observers.filter(o => !o.disconnected).length;
+/** The observed elements that are a frame or a preview box in a test. */
+const observedFrameParts = () =>
+  observers
+    .filter(observer => !observer.disconnected)
+    .flatMap(observer => [...observer.observed])
+    .filter(target => (target as HTMLElement).dataset.size != null);
 
 function setSmallViewport(small: boolean) {
   window.matchMedia = (query: string) =>
@@ -185,10 +197,9 @@ function Frame({
 const recovered = () => screen.getByTestId('recovered').textContent;
 
 describe('zero-size recovery (spec:AST-146 FR1)', () => {
-  it('recovers a preview with zero width and some height in a frame with width', () => {
+  it('recovers a preview with zero width and some height in a frame with width, as the frame attaches', () => {
     render(<Frame preview="a" />);
-    expect(recovered()).toBe('false');
-    deliverToLiveObservers();
+    expect(rendered[0]).toBe(false);
     expect(recovered()).toBe('true');
   });
 
@@ -219,7 +230,7 @@ describe('zero-size recovery (spec:AST-146 FR1)', () => {
     render(<Frame preview="a" />);
     deliverToLiveObservers();
     expect(recovered()).toBe('false');
-    expect(liveObservers()).toBe(1);
+    expect(observedFrameParts()).toHaveLength(2);
   });
 
   it('observes nothing while no preview is loaded', () => {
@@ -235,7 +246,7 @@ describe('recovery lifetime (spec:AST-146 FR3)', () => {
     render(<Frame preview="a" />);
     deliverToLiveObservers();
     expect(recovered()).toBe('true');
-    expect(liveObservers()).toBe(0);
+    expect(observedFrameParts()).toHaveLength(0);
 
     sizes.preview = {width: 300, height: 280};
     sizes.frame = {width: 500, height: 200};
@@ -258,7 +269,7 @@ describe('recovery lifetime (spec:AST-146 FR3)', () => {
     rerender(<Frame preview="a" />);
     expect(rendered).not.toContain(true);
     expect(recovered()).toBe('false');
-    expect(liveObservers()).toBe(1);
+    expect(observedFrameParts()).toHaveLength(2);
   });
 
   it('starts again for a new layout, and again when the first layout returns', () => {
@@ -271,7 +282,7 @@ describe('recovery lifetime (spec:AST-146 FR3)', () => {
     rerender(<Frame preview="a" layout="wide" />);
     rerender(<Frame preview="a" layout="small" />);
     expect(rendered).not.toContain(true);
-    expect(liveObservers()).toBe(1);
+    expect(observedFrameParts()).toHaveLength(2);
 
     sizes.preview = {width: 0, height: 280};
     deliverToLiveObservers();
@@ -286,7 +297,7 @@ describe('recovery lifetime (spec:AST-146 FR3)', () => {
     sizes.preview = {width: 120, height: 40};
     rerender(<Frame preview="a" frameKey="two" />);
     expect(recovered()).toBe('false');
-    expect(liveObservers()).toBe(1);
+    expect(observedFrameParts()).toHaveLength(2);
   });
 
   it('starts again when the frame detaches and comes back', () => {
@@ -302,16 +313,64 @@ describe('recovery lifetime (spec:AST-146 FR3)', () => {
     expect(recovered()).toBe('false');
   });
 
-  it('ignores a delivery to an observer the frame no longer uses', () => {
+  it('stops observing a frame node it no longer uses', () => {
     sizes.preview = {width: 120, height: 40};
-    const {rerender} = render(<Frame preview="a" frameKey="one" />);
-    const first = observers[0];
-    rerender(<Frame preview="a" frameKey="two" />);
-    expect(first.disconnected).toBe(true);
+    const {container, rerender} = render(<Frame preview="a" frameKey="one" />);
+    const oldFrame = container.querySelector('[data-size="frame"]');
+    const oldBox = oldFrame?.firstElementChild;
+    expect(observedFrameParts()).toEqual([oldFrame, oldBox]);
 
-    sizes.preview = {width: 0, height: 280};
-    act(() => first.deliver());
-    expect(recovered()).toBe('false');
+    rerender(<Frame preview="a" frameKey="two" />);
+    const parts = observedFrameParts();
+    expect(parts).toHaveLength(2);
+    expect(parts).not.toContain(oldFrame);
+    expect(parts).not.toContain(oldBox);
+  });
+});
+
+/**
+ * A frame whose preview another observer of the frame replaces during a
+ * delivery. That observer registers first, so it runs before the hook's
+ * callback in the same delivery.
+ */
+function FrameWithReplacingPeer() {
+  const [preview, setPreview] = useState('a');
+  const {frameRef} = useZeroSizeRecovery(preview);
+  const ref = useCallback(
+    (frame: HTMLElement | null) => {
+      if (frame == null) {
+        return undefined;
+      }
+      let armed = false;
+      const stopPeer = observeResize(frame, () => {
+        if (armed) {
+          armed = false;
+          flushSync(() => setPreview('b'));
+        }
+      });
+      armed = true;
+      const stopHook = frameRef(frame);
+      return () => {
+        stopHook?.();
+        stopPeer();
+      };
+    },
+    [frameRef],
+  );
+  return (
+    <div ref={ref} data-size="frame">
+      <div key={preview} data-size="preview" />
+    </div>
+  );
+}
+
+describe('observation after cleanup (spec:AST-146 FR3)', () => {
+  it('registers nothing from a delivery that reaches it after its cleanup', () => {
+    sizes.preview = {width: 120, height: 40};
+    const {unmount} = render(<FrameWithReplacingPeer />);
+    deliverToLiveObservers();
+    unmount();
+    expect(observedFrameParts()).toHaveLength(0);
   });
 });
 
@@ -390,7 +449,7 @@ describe('the showcase stage (spec:AST-146 FR2)', () => {
     rerender(<ShowcasePreview name="Second" />);
     const stale = screen.getByTestId('first');
     expect((stale.parentElement as HTMLElement).style.width).toBe('');
-    expect(liveObservers()).toBe(0);
+    expect(observedFrameParts()).toHaveLength(0);
 
     const second = await resolveShowcase('Second', 'second');
     sizeStage(second, true);
@@ -411,7 +470,7 @@ describe('the showcase stage (spec:AST-146 FR2)', () => {
     sizeStage(obsolete, true);
     deliverToLiveObservers();
     expect((obsolete.parentElement as HTMLElement).style.width).toBe('');
-    expect(liveObservers()).toBe(0);
+    expect(observedFrameParts()).toHaveLength(0);
   });
 });
 

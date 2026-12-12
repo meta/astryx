@@ -13,6 +13,7 @@
  */
 
 import {useCallback, useState} from 'react';
+import {observeResize} from '@astryxdesign/core/utils';
 
 interface Recovery {
   preview: unknown;
@@ -61,26 +62,26 @@ export function useZeroSizeRecovery(
         // preview or layout changes. Each of those starts again.
         return () => setRecovery(null);
       }
-      if (typeof ResizeObserver === 'undefined') {
-        return undefined;
-      }
-      // Syncs with the browser's layout: the frame and the preview's box
-      // report their sizes, and a delivery after detach changes nothing.
-      let attached = true;
+      // Syncs with the browser's layout through Core's shared observer: the
+      // frame and the preview's box report their sizes until cleanup.
+      // A delivery already in progress can still call `check` after its
+      // registration ends, so `active` stops it there.
+      let active = true;
       let observedBox: Element | null = null;
-      const observer = new ResizeObserver(() => {
-        if (!attached) {
+      let stopObservingBox: (() => void) | null = null;
+      const check = () => {
+        if (!active) {
           return;
         }
         const box = frame.firstElementChild;
         if (box !== observedBox) {
-          if (observedBox != null) {
-            observer.unobserve(observedBox);
-          }
-          if (box != null) {
-            observer.observe(box);
-          }
+          stopObservingBox?.();
+          stopObservingBox = null;
+          // Set first: registering calls `check` again at once.
           observedBox = box;
+          if (box != null) {
+            stopObservingBox = observeResize(box, check);
+          }
         }
         if (box == null || !isCollapsed(frame, box)) {
           return;
@@ -88,11 +89,12 @@ export function useZeroSizeRecovery(
         // Recovery changes this ref, so React runs the cleanup below and the
         // filled size is never observed.
         setRecovery({preview, layout});
-      });
-      observer.observe(frame);
+      };
+      const stopObservingFrame = observeResize(frame, check);
       return () => {
-        attached = false;
-        observer.disconnect();
+        active = false;
+        stopObservingFrame();
+        stopObservingBox?.();
       };
     },
     [preview, layout, recovered],

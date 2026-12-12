@@ -49,7 +49,7 @@ export function ShowcasePreview({name}: ShowcasePreviewProps) {
   const [error, setError] = useState(false);
   const isSmall = useMediaQuery('(max-width: 768px)');
   const Component = loaded?.Component ?? null;
-  // A showcase with no width of its own gets the space between the gutters.
+  // A showcase with height but no width gets the space between the gutters.
   // Only a result loaded for the current name can recover.
   const {frameRef, recovered} = useZeroSizeRecovery(
     loaded?.name === name ? loaded : null,
@@ -149,7 +149,7 @@ export function ShowcasePreview({name}: ShowcasePreviewProps) {
           <Component />
         </div>
       ) : recovered ? (
-        // A showcase with no width of its own takes the stage's width.
+        // A showcase with height but no width takes the stage's width.
         <div style={{width: '100%'}}>
           <Component />
         </div>
