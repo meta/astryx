@@ -4,7 +4,7 @@
 
 /**
  * @file TreeListItem.tsx
- * @input Uses React, StyleX, theme tokens, TreeListBranches, the shared press
+ * @input Uses React, StyleX, theme tokens, TreeListBranches, treeRowSlots, the shared press
  *   overlays and the compositor press layer
  * @output Exports TreeListItem component (internal, not publicly exported)
  * @position Internal implementation; consumed by TreeList.tsx
@@ -15,7 +15,7 @@
  * - /packages/cli/assets/templates/blocks/components/TreeList/ (showcase blocks)
  */
 
-import {useId, useMemo, useRef, type ReactNode} from 'react';
+import {useCallback, useId, useMemo, useRef, type ReactNode} from 'react';
 import {isRenderable} from '../utils/isRenderable';
 import * as stylex from '@stylexjs/stylex';
 import {
@@ -41,6 +41,7 @@ import {mergeProps} from '../utils/mergeProps';
 import {useFocusAcrossSwap} from '../utils/useFocusAcrossSwap';
 import {useLinkComponent} from '../Link/useLinkComponent';
 import {TreeListBranches} from './TreeListBranches';
+import {attachRowSlot} from './treeRowSlots';
 import type {TreeListDensity, TreeListVariant} from './TreeListTypes';
 import {themeProps} from '../utils/themeProps';
 import {useThemeIndicator} from '../Indicator/useThemeIndicator';
@@ -447,6 +448,13 @@ export function TreeListItem({
   // replaces it; focus on the inner link (after a pointer click) follows the
   // swap instead of falling to the page (spec:AST-085 FR4).
   const anchorRef = useFocusAcrossSwap<HTMLAnchorElement>(linkRef);
+  // A new ref when the row's disabled state changes, so its slot controls
+  // leave or rejoin the Tab order.
+  const slotRef = useCallback(
+    (node: HTMLSpanElement | null) =>
+      node == null ? undefined : attachRowSlot(node, isDisabled),
+    [isDisabled],
+  );
   const isInteractive = onClick != null || href != null;
 
   const handleToggle = useMemo(
@@ -658,7 +666,9 @@ export function TreeListItem({
     <>
       {chevron}
       {isRenderable(startContent) && (
-        <span {...stylex.props(styles.startContent)}>{startContent}</span>
+        <span ref={slotRef} {...stylex.props(styles.startContent)}>
+          {startContent}
+        </span>
       )}
       {href != null && isDisabled ? (
         // A disabled item's anchor has no destination, so neither the row's
@@ -707,7 +717,9 @@ export function TreeListItem({
         <span {...stylex.props(styles.content)}>{labelAndDescription}</span>
       )}
       {isRenderable(endContent) && (
-        <span {...stylex.props(styles.endContent)}>{endContent}</span>
+        <span ref={slotRef} {...stylex.props(styles.endContent)}>
+          {endContent}
+        </span>
       )}
     </>
   );

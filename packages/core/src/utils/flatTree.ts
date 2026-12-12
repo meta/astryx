@@ -43,9 +43,12 @@ export function containsAlongFlatTree(ancestor: Node, node: Node): boolean {
   return false;
 }
 
-/** The focused element of `doc`, inside open shadow roots too. */
+/**
+ * The focused element of `doc` or of a shadow root, closed ones included,
+ * inside the open shadow roots below it too.
+ */
 export function deepActiveElement(
-  doc: Document | null | undefined,
+  doc: Document | ShadowRoot | null | undefined,
 ): Element | null {
   let active = doc?.activeElement ?? null;
   while (active?.shadowRoot?.activeElement != null) {

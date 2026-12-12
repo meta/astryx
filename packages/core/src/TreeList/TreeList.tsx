@@ -4,7 +4,8 @@
 
 /**
  * @file TreeList.tsx
- * @input Uses React, StyleX, theme tokens, TreeListItem, TreeListTypes, useTreeFocus
+ * @input Uses React, StyleX, theme tokens, TreeListItem, TreeListTypes, useTreeFocus,
+ *   treeRowControls
  * @output Exports TreeList component, TreeListProps type
  * @position Core implementation; consumed by index.ts
  *
@@ -37,7 +38,9 @@ import type {
 } from './TreeListTypes';
 import {themeProps} from '../utils/themeProps';
 import {useTreeFocusInternal} from '../hooks/useTreeFocus';
+import {handleRowControlKey, rowControlOf, rowOf} from './treeRowControls';
 import {LayoutChangeSnapshot} from '../motion/LayoutChangeSnapshot';
+import {isElement} from '../utils/nodeType';
 import {useTouchPresentation} from '../utils/touchPresentation';
 import {
   moveFocusLeftBehind,
@@ -641,21 +644,50 @@ export function TreeList({
   });
   const mergedTreeRef = useMergedRefs(treeRef, modalityRef);
 
+  const focusRow = useCallback(
+    (row: HTMLElement) => {
+      takeTabStop(row);
+      row.focus();
+    },
+    [takeTabStop],
+  );
+
+  const handleTreeFocus = useCallback(
+    (e: React.FocusEvent<HTMLUListElement>) => {
+      handleFocus(e);
+      const control = rowControlOf(e.target);
+      const row = control == null ? null : rowOf(control);
+      if (row != null) {
+        // The focused control's row holds the Tab stop, so Tab from the
+        // row's last control moves to the next Tab stop after that control.
+        takeTabStop(row);
+      }
+    },
+    [handleFocus, takeTabStop],
+  );
+
   const handleRootKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
       onKeyDownProp?.(e);
       if (e.defaultPrevented) {
         return;
       }
+      const tree = treeRef.current;
       if (
-        treeRef.current != null &&
-        e.target instanceof Node &&
-        treeRef.current.contains(e.target)
+        tree == null ||
+        !isElement(e.target) ||
+        !tree.contains(e.target) ||
+        handleRowControlKey(e, e.target, focusRow)
       ) {
+        return;
+      }
+      // The tree's keyboard model reads this window's focus, so it runs only
+      // for a tree in this window's document.
+      if (e.target instanceof Node) {
         handleKeyDown(e);
       }
     },
-    [onKeyDownProp, handleKeyDown, treeRef],
+    [onKeyDownProp, handleKeyDown, treeRef, focusRow],
   );
 
   const hasExpandableItems = items.some(
@@ -758,7 +790,7 @@ export function TreeList({
         role="tree"
         aria-label={hasHeader ? undefined : ariaLabel}
         aria-labelledby={hasHeader ? headerId : ariaLabelledby}
-        onFocus={handleFocus}
+        onFocus={handleTreeFocus}
         {...stylex.props(styles.list)}>
         {renderItems(items, 0, [])}
       </ul>
