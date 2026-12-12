@@ -146,28 +146,6 @@ export interface FieldStatusProps extends BaseProps<HTMLDivElement> {
   variant?: FieldStatusVariant;
 }
 
-// A direct `tooltip` resolves to the deprecated signature first; every other
-// call, a `FieldStatusVariant`-typed value included, resolves to the second,
-// which `ComponentProps<typeof FieldStatus>` reads.
-/**
- * @deprecated FieldStatus has no `tooltip` presentation
- * (`component:FieldStatus` FR7): it draws a plain message box with no tooltip.
- * Set `statusVariant="tooltip"` on the field control instead, which shows the
- * message from its on-field status icon. Removed in the next minor release.
- */
-export function FieldStatus(
-  props: FieldStatusProps & {variant: 'tooltip'},
-): React.JSX.Element;
-/**
- * A status message component for form fields: an `attached` message under a
- * field, or a `detached` one with its own status icon.
- *
- * @example
- * ```
- * <FieldStatus type="error" message="This field is required" />
- * ```
- */
-export function FieldStatus(props: FieldStatusProps): React.JSX.Element;
 /**
  * A status message component for form fields.
  *
