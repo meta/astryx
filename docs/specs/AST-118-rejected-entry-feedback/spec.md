@@ -66,7 +66,7 @@ it too.
   keep their meaning; FR7 states which message shows when a caller status and a
   rejection meet.
 - Native constraint validation in the browser, such as `required` and
-  `:invalid`.
+  `:invalid`; `spec:AST-120` adds a member's rejected entry to it.
 - Rejection wording. Each member's record and `spec:AST-111` AR3 own the
   messages; `spec:AST-086` owns their delivery.
 - What a commit does with an entry the member accepts: commit, clamp, or clear
@@ -191,8 +191,9 @@ interface TimeInputEntryError {
   text: the text, its rejection, and its message stay, and a later new
   `value` replaces it (DEC-14). Unreadable date text that Enter or blur
   kept is not pending typed text for `component:DateInput` FR16 and
-  `component:DateTimeInput` FR10: the next Enter with no edit submits a
-  surrounding form, and the hidden input posts the committed date. No member
+  `component:DateTimeInput` FR10: the next Enter with no edit is not held
+  back, so a surrounding form submits unless the kept text stops it
+  (`spec:AST-120` FR2), and the hidden input posts the committed date. No member
   reverts rejected text. A native date or time control restores the committed
   value at blur, because its own value is what a form posts: a form that Enter
   submits before blur posts the value the control holds. Its rejection stays
@@ -214,7 +215,9 @@ interface TimeInputEntryError {
   through the field's alert. A shown status announces itself, and the field's
   alert carries only a message that no shown status announces: inside an
   InputGroup, and where FR7 shows a caller status in place of the field's
-  message. When both segments of a `DateTimeInput` hold a rejection, the field's
+  message. After a stopped submission the alert can also announce a message
+  again (`spec:AST-120` FR3). When both segments of a `DateTimeInput` hold a
+  rejection, the field's
   status shows the date segment's message, which comes first; the time segment's
   rejection sets `aria-invalid` on its input and is announced once through the
   field's alert.
@@ -224,7 +227,8 @@ interface TimeInputEntryError {
   or incomplete keeps the shown rejection and does not announce it again. The
   next commit, or the next complete entry, replaces it with the entry's current
   rejection: a changed message, as when one complete wrong entry is edited into
-  another, is announced once, and the same message is not announced again. A
+  another, is announced once, and the same message is not announced again,
+  except after a stopped submission (`spec:AST-120` FR3). A
   new `value` from the caller, or a date or time the member accepts picked from
   a Calendar, sheet, or native picker, replaces the entry and clears its
   rejection, except a `value` that the caller passes in the same update as an
@@ -244,7 +248,10 @@ interface TimeInputEntryError {
   Without the callback, the field's alert announces the rejection's own message
   once; with it, the caller's message is the one announced, and a rejection
   that starts under an unchanged caller error message changes no status, so the
-  field's alert announces that message once.
+  field's alert announces that message once. `spec:AST-120` FR5 supersedes
+  the `DateInput` and date-segment clause: there too a caller `error` status
+  with a message shows in place of the field's message, with or without the
+  callback.
 - **FR8 — `NumberInput` and `TimeInput` report their rejections.** Each takes an
   optional `onEntryErrorChange`, which receives a `NumberInputEntryError` or a
   `TimeInputEntryError` each time the rejection the field reveals changes, and
@@ -264,8 +271,9 @@ interface TimeInputEntryError {
 - **FR9 — Enter commits every typed field.** Enter in the typed field of each
   member is a commit, so it reveals a text rejection there. In `TimeInput` and
   `DateTimeInput`'s time segment it is not prevented beyond that commit, so a
-  surrounding form submits as it does from any text field: a valid draft has
-  already committed while it was typed, and a rejected draft changes no value.
+  surrounding form submits as it does from any text field, unless a rejected
+  draft stops it (`spec:AST-120` FR2): a valid draft has already committed
+  while it was typed, and a rejected draft changes no value.
   While the time segment's preset-time list is open, Enter picks the typed or
   highlighted time from it and does not submit.
 - **FR10 — Disabled and busy fields reveal no rejection.** While a member is
@@ -283,6 +291,7 @@ interface TimeInputEntryError {
   invalid state (FR1–FR3).
 - **AR2 — One announcement per rejection.** Each rejection that appears is
   announced once, at the urgency `spec:AST-086` FR5 gives an error (FR5, FR7).
+  A stopped submission can repeat it (`spec:AST-120` FR3).
 - **AR3 — Not by color alone.** In a standalone field, a rejection is a visible
   message tied to the control by `aria-describedby`, never only a text color
   (WCAG 2.2 1.4.1, 3.3.1). Where FR7 shows a caller `error` status in its
@@ -338,7 +347,8 @@ behavior made for accessibility conformance to FR53.
   incomplete date text or a date the calendar does not have or that its bounds
   rule out, which `DateInput` and `DateTimeInput` keep after blur, and a
   `NumberInput` without `formatValue` or a `TimeInput` draft that Enter submits
-  before blur (FR4, DEC-13).
+  before blur (FR4, DEC-13). `spec:AST-120` FR2 stops both on a form that runs
+  constraint validation.
 - Two screens an app chose change, as part of the same fix:
   - A `NumberInput`, `TimeInput`, or time segment with a caller `warning` or
     `success` status shows the rejection's message in place of that status
@@ -348,7 +358,8 @@ behavior made for accessibility conformance to FR53.
     its message replaces a caller `status` while it stays, following the
     shipped `DateInput` rule that the field's own message wins; on the latest
     stable release the text reverts and the caller's status stays shown (FR4,
-    FR7).
+    FR7). `spec:AST-120` FR5 supersedes that rule for a caller `error` status
+    with a message.
 
 ### Platform support
 
@@ -361,7 +372,8 @@ behavior made for accessibility conformance to FR53.
   `status`; a real-browser check of the partial years a native date control
   reports while the year is typed, of the native restore at blur, and that blur
   and Enter commit on the typed surfaces, Enter in `TimeInput` and the
-  `DateTimeInput` time segment still submitting its form.
+  `DateTimeInput` time segment still submitting its form unless a rejected
+  draft stops it (`spec:AST-120` FR2).
 
 ## Current-state impact
 
@@ -394,17 +406,17 @@ says otherwise:
 
 ## Verification
 
-| Contract | Verification                                  | Representative states                                                                                                                                                                                                               | Mutation or failure expectation                                                                                                              |
-| -------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| FR1      | Completeness unit cases per kind of entry     | Dates per `spec:AST-111` FR12; `1:3`, `1:30`, `1:30 PM`, `13:30` in 12- and 24-hour fields; `-`, `1a`, `150` with `max={100}` while typed and at commit; `0002-05-10`                                                               | An unfinished entry counts as complete, or a complete one waits                                                                              |
-| FR2, FR3 | Keystroke-by-keystroke suites                 | Each value and text rejection of each member; native date year typing; pasted text                                                                                                                                                  | A rejection appears before the entry is complete, a text rejection appears while typing, or a complete value rejection waits                 |
-| FR4      | Enter and blur suites; native form submission | Each rejection kind; empty entry; `NumberInput` past a bound; a kept `NumberInput` draft in a decimal-comma locale, posted focused and unfocused; a native restore; a form posted after Enter and after blur on each kept rejection | Text reverts or commits, `onChange` fires, a form posts other than FR4 says, a native restore drops its rejection, or a clamp is reported    |
-| FR5, FR7 | Accessibility-tree and live-region assertions | Standalone, horizontal-labels; InputGroup (alert only); each status placement; no caller `status`; an `error`, `warning`, and `success` status; callback or none                                                                    | The signals appear or clear apart, a `warning` or `success` status hides a rejection, the wrong message wins, or an announcement repeats     |
-| FR6      | Edit suites after a shown rejection           | Edit to valid; to empty; to incomplete; to another rejection; caller `value` change, and one at each commit that keeps the entry; calendar pick                                                                                     | A fixed entry keeps its rejection, an incomplete edit clears it or announces it again, or a pick leaves it                                   |
-| FR8      | `NumberInput` and `TimeInput` callback suites | Each kind; the rejection ending by typing, a new `value`, or a new bound; disabling; unmount; an unchanged rejection; native and sheet surfaces                                                                                     | A report is missing, repeats an unchanged rejection, carries the wrong `kind` or `value`, or comes from a surface with no typed text         |
-| FR9      | Enter suites in a form                        | `TimeInput` and the `DateTimeInput` time segment with a rejected draft, a valid draft, and no draft; the preset-time list open                                                                                                      | Enter reveals nothing for a rejected draft, a closed time field prevents the form's submission, or Enter in the open list submits            |
-| FR10     | Disabled and busy suites                      | Rejection shown, then disabled; DateInput text kept while busy; a `NumberInput` draft when disabled                                                                                                                                 | A locked field reveals or reports a rejection, kept DateInput text loses its rejection once editable, or a dropped draft's rejection returns |
-| AR1–AR4  | Screen-reader evidence under `spec:AST-009`   | Each member, typed and native, standalone and grouped, with and without a caller `status`                                                                                                                                           | An unfinished entry is announced, a rejection is heard twice, or a commit discards an entry with no message                                  |
+| Contract | Verification                                  | Representative states                                                                                                                                                                                                               | Mutation or failure expectation                                                                                                                                     |
+| -------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR1      | Completeness unit cases per kind of entry     | Dates per `spec:AST-111` FR12; `1:3`, `1:30`, `1:30 PM`, `13:30` in 12- and 24-hour fields; `-`, `1a`, `150` with `max={100}` while typed and at commit; `0002-05-10`                                                               | An unfinished entry counts as complete, or a complete one waits                                                                                                     |
+| FR2, FR3 | Keystroke-by-keystroke suites                 | Each value and text rejection of each member; native date year typing; pasted text                                                                                                                                                  | A rejection appears before the entry is complete, a text rejection appears while typing, or a complete value rejection waits                                        |
+| FR4      | Enter and blur suites; native form submission | Each rejection kind; empty entry; `NumberInput` past a bound; a kept `NumberInput` draft in a decimal-comma locale, posted focused and unfocused; a native restore; a form posted after Enter and after blur on each kept rejection | Text reverts or commits, `onChange` fires, a form posts other than FR4 says, a native restore drops its rejection, or a clamp is reported                           |
+| FR5, FR7 | Accessibility-tree and live-region assertions | Standalone, horizontal-labels; InputGroup (alert only); each status placement; no caller `status`; an `error`, `warning`, and `success` status; callback or none                                                                    | The signals appear or clear apart, a `warning` or `success` status hides a rejection, the wrong message wins, or an announcement repeats with no stopped submission |
+| FR6      | Edit suites after a shown rejection           | Edit to valid; to empty; to incomplete; to another rejection; caller `value` change, and one at each commit that keeps the entry; calendar pick                                                                                     | A fixed entry keeps its rejection, an incomplete edit clears it or announces it again, or a pick leaves it                                                          |
+| FR8      | `NumberInput` and `TimeInput` callback suites | Each kind; the rejection ending by typing, a new `value`, or a new bound; disabling; unmount; an unchanged rejection; native and sheet surfaces                                                                                     | A report is missing, repeats an unchanged rejection, carries the wrong `kind` or `value`, or comes from a surface with no typed text                                |
+| FR9      | Enter suites in a form                        | `TimeInput` and the `DateTimeInput` time segment with a rejected draft, a valid draft, and no draft; the preset-time list open                                                                                                      | Enter reveals nothing for a rejected draft, a closed time field with no rejected draft prevents the form's submission, or Enter in the open list submits            |
+| FR10     | Disabled and busy suites                      | Rejection shown, then disabled; DateInput text kept while busy; a `NumberInput` draft when disabled                                                                                                                                 | A locked field reveals or reports a rejection, kept DateInput text loses its rejection once editable, or a dropped draft's rejection returns                        |
+| AR1–AR4  | Screen-reader evidence under `spec:AST-009`   | Each member, typed and native, standalone and grouped, with and without a caller `status`                                                                                                                                           | An unfinished entry is announced, a rejection is heard twice with no stopped submission, or a commit discards an entry with no message                              |
 
 ## Decision log
 
@@ -455,6 +467,8 @@ member inside an InputGroup.
 
 **Reference:** `spec:AST-118/DEC-5`
 **Decider:** `nynexman4464`, `2026-11-11`
+**Superseded in part by:** `spec:AST-120/DEC-5` (a caller `error` status with a
+message also wins on `DateInput` and `DateTimeInput`'s date segment)
 
 `NumberInput`, `TimeInput`, and `DateTimeInput`'s time segment show a caller
 `error` status over their own message, and `DateInput` shows its message over
@@ -467,6 +481,8 @@ that change.
 
 **Reference:** `spec:AST-118/DEC-6`
 **Decider:** `nynexman4464`, `2026-11-11`
+**Superseded in part by:** `spec:AST-120/DEC-1` (a rejected draft stops the
+form's submission)
 
 Enter reveals a rejected draft's message, and the field does not prevent it
 beyond that commit, so a form submits from `TimeInput` as it does from any text
@@ -488,6 +504,9 @@ message is new information, so it is announced once (FR6).
 
 **Reference:** `spec:AST-118/DEC-8`
 **Decider:** `nynexman4464`, `2026-11-11`
+**Superseded in part by:** `spec:AST-120/DEC-5` (a caller `error` status with a
+message also wins on `DateInput` and `DateTimeInput`'s date segment, as a
+breaking change that ships in a minor)
 
 Each change makes the four members meet WCAG 2.2 1.4.1 and 3.3.1 in a
 standalone field, and none needs an app to change code, so they ship together
