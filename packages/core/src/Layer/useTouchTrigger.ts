@@ -545,9 +545,9 @@ export function useTouchTriggerInternal(
   }, []);
 
   // While a hover trigger is attached, the shared input stream hears
-  // `pointerover` in the trigger's window, so it knows the last pointer's
-  // type, and the gesture counter counts that window's presses and keys. A
-  // trigger that moves to another window subscribes there.
+  // `pointerover` in the trigger's window, so it knows the last pointer's type.
+  // The gesture counter also counts that window's presses and keys. A trigger
+  // that moves to another window subscribes there.
   const pointerStreamRef = useRef<{
     view: Window;
     release: () => void;
