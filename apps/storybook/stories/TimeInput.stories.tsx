@@ -77,14 +77,7 @@ const meta: Meta<typeof TimeInput> = {
         'adaptive-bottom-sheet',
         'adaptive-native',
       ],
-      description:
-        'Which surface selects the time (spec:AST-043); nativePicker is deprecated',
-    },
-    nativePicker: {
-      control: 'radio',
-      options: ['touch', 'always', 'never'],
-      description:
-        "Deprecated — use presentation ('touch' → 'adaptive-native', 'always' → 'native', 'never' → 'text-input'); presentation wins when both are set",
+      description: 'Which surface selects the time (spec:AST-043)',
     },
     increment: {
       control: 'number',

@@ -6,9 +6,10 @@
  * @output Focused coverage for DateTimeInput's coarse-pointer bottom-sheet picker
  * @position Test file for /packages/core/src/DateTimeInput/
  *
- * Every test renders through a wrapper that passes `nativePicker="never"`, so
- * this suite continues to exercise Astryx's coarse-pointer bottom sheet now
- * that DateTimeInput defaults to the platform date picker on touch.
+ * Every test renders through a wrapper that defaults `presentation` to
+ * `'adaptive-bottom-sheet'`, so this suite exercises Astryx's coarse-pointer
+ * bottom sheet while DateTimeInput defaults to the platform date picker on
+ * touch.
  *
  * The touch surface reuses DateInput's sheet/calendar primitives, so this file
  * keeps coverage at the DateTimeInput integration seams: surface selection,
@@ -51,7 +52,7 @@ function pressScrim(dialog: HTMLElement) {
 }
 
 function DateTimeInput(props: DateTimeInputProps) {
-  return <CoreDateTimeInput {...props} nativePicker="never" />;
+  return <CoreDateTimeInput presentation="adaptive-bottom-sheet" {...props} />;
 }
 
 class MockResizeObserver {

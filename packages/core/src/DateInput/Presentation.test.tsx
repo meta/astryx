@@ -82,40 +82,23 @@ describe('DateInput presentation', () => {
     expect(document.querySelector('input[type="date"]')).not.toBeNull();
   });
 
-  it('presentation wins over nativePicker (FR4)', () => {
+  it('no longer reads the removed nativePicker prop', () => {
     stubPointer(false);
+    // The unknown prop reaches the input element, which React reports.
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     render(
       <DateInput
         label="Ship date"
-        presentation="bottom-sheet"
+        // @ts-expect-error -- DateInput has no `nativePicker` prop.
         nativePicker="always"
         onChange={() => {}}
       />,
     );
-    // A sheet on a fine pointer can only come from `presentation`: the
-    // deprecated `always` alone would have rendered the native field.
-    expect(screen.getByRole('combobox', {name: 'Ship date'})).toHaveAttribute(
-      'readonly',
-    );
-    expect(document.querySelector('input[type="date"]')).toBeNull();
-  });
-
-  it('deprecated nativePicker="never" keeps popover/sheet by pointer (FR3)', () => {
-    stubPointer(false);
-    const {unmount} = render(
-      <DateInput label="Ship date" nativePicker="never" onChange={() => {}} />,
-    );
+    // The default `adaptive-native` keeps the popover on a fine pointer.
     expect(
       screen.getByRole('button', {name: 'Open calendar'}),
     ).toBeInTheDocument();
-    unmount();
-
-    stubPointer(true);
-    render(
-      <DateInput label="Ship date" nativePicker="never" onChange={() => {}} />,
-    );
-    expect(screen.getByRole('combobox', {name: 'Ship date'})).toHaveAttribute(
-      'readonly',
-    );
+    expect(document.querySelector('input[type="date"]')).toBeNull();
+    error.mockRestore();
   });
 });

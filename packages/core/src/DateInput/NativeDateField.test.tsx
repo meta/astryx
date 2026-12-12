@@ -3,12 +3,13 @@
 /**
  * @file NativeDateField.test.tsx
  * @input Uses vitest, @testing-library/react, DateInput
- * @output Unit tests for the OS-picker surface (`nativePicker`)
+ * @output Unit tests for the OS-picker surface (`presentation`)
  * @position Testing; validates NativeDateField.tsx
  *
  * Every test renders through `DateInput` with a pointer stubbed, so the
- * surface selection in DateInput.tsx is exercised too. `nativePicker`
- * defaults to `'touch'`, so a coarse pointer alone gets the native control.
+ * surface selection in DateInput.tsx is exercised too. `presentation`
+ * defaults to `'adaptive-native'`, so a coarse pointer alone gets the native
+ * control.
  *
  * The iOS behaviours these pin — the picker detaching from the field on a
  * programmatic write, React's synthetic change not firing for the picker's
@@ -71,7 +72,7 @@ const HOVER_CAPABLE = /\(\s*hover\s*:\s*hover\s*\)/;
 
 /**
  * Astryx's touch picker mounts a month scroller that observes its own size;
- * jsdom ships no ResizeObserver. Only the `nativePicker="never"` test reaches
+ * jsdom ships no ResizeObserver. Only the `adaptive-bottom-sheet` test reaches
  * it, but stubbing it for the file keeps that test honest about which surface
  * it got.
  */
@@ -168,7 +169,7 @@ afterEach(() => {
 
 const RANGE_MESSAGE = 'Enter a date from March 10, 2026 to March 20, 2026';
 
-describe('DateInput nativePicker', () => {
+describe('DateInput native surface', () => {
   // ===========================================================================
   // Which surface renders
   // ===========================================================================
@@ -189,19 +190,25 @@ describe('DateInput nativePicker', () => {
     expect(input).toHaveAttribute('role', 'combobox');
   });
 
-  it('falls back to Astryx\u2019s touch picker when told never', () => {
+  it('uses Astryx\u2019s touch picker under adaptive-bottom-sheet', () => {
     stubPointer(true);
-    render(<DateInput label="Date" nativePicker="never" onChange={() => {}} />);
+    render(
+      <DateInput
+        label="Date"
+        presentation="adaptive-bottom-sheet"
+        onChange={() => {}}
+      />,
+    );
 
     const input = getInput();
     expect(input).toHaveAttribute('type', 'text');
     expect(input).toHaveAttribute('role', 'combobox');
   });
 
-  it('uses the native control on a mouse device when told always', () => {
+  it('uses the native control on a mouse device under native', () => {
     stubPointer(false);
     render(
-      <DateInput label="Date" nativePicker="always" onChange={() => {}} />,
+      <DateInput label="Date" presentation="native" onChange={() => {}} />,
     );
 
     expect(getInput()).toHaveAttribute('type', 'date');

@@ -5,14 +5,14 @@
 /**
  * @file TimeInput.tsx
  * @input Uses React, Field, NativeTimeSegment, useTypedTime, useEntryErrorBehavior, InputGroupContext, pointer media queries, and shared time utilities
- * @output Exports TimeInput, TimeInputProps, TimeInputNativePicker,
+ * @output Exports TimeInput, TimeInputProps, TimeInputPresentation,
  *   TimeInputEntryError, and EntryErrorBehavior
  * @position Core implementation; consumed by index.ts, tested by TimeInput.test.tsx
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/TimeInput/TimeInput.doc.mjs (props table, features, implementation notes)
  * - /packages/core/src/TimeInput/TimeInput.test.tsx (typed-field tests)
- * - /packages/core/src/TimeInput/NativeTimeInput.test.tsx (native-picker tests)
+ * - /packages/core/src/TimeInput/NativeTimeInput.test.tsx (native-surface tests)
  * - /packages/core/src/TimeInput/index.ts (exports if types change)
  * - /apps/storybook/stories/TimeInput.stories.tsx (storybook stories)
  * - /packages/cli/assets/templates/blocks/components/TimeInput/ (showcase blocks)
@@ -88,11 +88,10 @@ import {useMergedRefs} from '../hooks/useMergedRefs';
 import {NativeTimeSegment} from '../DateTimeInput/NativeTimeSegment';
 import {TouchTimeField} from './TouchTimeField';
 import {
-  effectiveInputPresentation,
+  DEFAULT_INPUT_PRESENTATION,
   resolveInputPresentation,
   type InputPresentation,
 } from '../utils/inputPresentation';
-import {useDevWarning} from '../hooks/useDevWarning';
 import type {FieldStatusPlacement} from '../Field/fieldStatusPlacement';
 import {
   registerEnglishFallback,
@@ -159,9 +158,6 @@ const sizeStyles = stylex.create({
 export type TimeInputSize = keyof typeof sizeStyles;
 
 export type TimeInputHourFormat = '12h' | '24h';
-
-/** @deprecated Use {@link TimeInputPresentation} via the `presentation` prop. */
-export type TimeInputNativePicker = 'touch' | 'always' | 'never';
 
 /** Which surface TimeInput uses for time selection (`spec:AST-043` FR1). */
 export type TimeInputPresentation = InputPresentation;
@@ -310,27 +306,9 @@ export interface TimeInputProps extends Omit<
   increment?: number;
 
   /**
-   * Which time-selection surface to use.
-   *
-   * - `'touch'`: browser/OS picker on coarse pointers, Astryx's typed field on
-   *   fine pointers
-   * - `'always'`: browser/OS picker wherever `<input type="time">` is supported
-   * - `'never'`: Astryx's typed field everywhere
-   *
-   * Native time pickers cannot preserve seconds or Astryx's arrow-key cadence,
-   * so `hasSeconds` or `increment !== 1` keeps the typed field.
-   * @default 'touch'
-   * @deprecated Use `presentation` (`spec:AST-043` FR3):
-   * `'touch'` → `'adaptive-native'`, `'always'` → `'native'`,
-   * `'never'` → `'text-input'`. Still works exactly as released;
-   * `presentation` wins when both are set.
-   */
-  nativePicker?: TimeInputNativePicker;
-
-  /**
    * Which surface selects the time (`spec:AST-043` FR1).
    *
-   * - `'text-input'`: Astryx's typed field only (today's `nativePicker="never"`)
+   * - `'text-input'`: Astryx's typed field only, on every pointer
    * - `'popover'`: no distinct popover exists for TimeInput; resolves to the
    *   typed field (FR1 surface table)
    * - `'bottom-sheet'`: Astryx's bottom-sheet time wheels on every pointer
@@ -497,7 +475,7 @@ function TimeField({
   ref,
   nativeMode = 'off',
   ...restProps
-}: TimeInputProps & {nativeMode?: 'off' | 'adaptive' | 'forced' | 'legacy'}) {
+}: TimeInputProps & {nativeMode?: 'off' | 'adaptive' | 'forced'}) {
   const {rest, container} = useFieldInputStyling('TimeInput', restProps, {
     containerXstyle,
     containerClassName,
@@ -527,15 +505,12 @@ function TimeField({
     placeholderFromProps ?? t('@astryx.timeInput.placeholder');
   const size = useSize(sizeProp, 'md');
   // `forced` (explicit `presentation="native"`, FR2): always native, no
-  // fallback. `adaptive` (`adaptive-native` coarse) and `legacy` (deprecated
-  // `nativePicker="always"`): iOS has no seconds wheel and treats step as
-  // validation rather than wheel cadence, so those keep the typed field —
-  // `legacy` on every pointer, exactly as released.
+  // fallback. `adaptive` (`adaptive-native` coarse): iOS has no seconds wheel
+  // and treats step as validation rather than wheel cadence, so it keeps the
+  // typed field.
   const usesNativeTimePicker =
     nativeMode === 'forced' ||
-    ((nativeMode === 'adaptive' || nativeMode === 'legacy') &&
-      !hasSeconds &&
-      increment === 1);
+    (nativeMode === 'adaptive' && !hasSeconds && increment === 1);
 
   const generatedID = useId();
   const id = idProp ?? generatedID;
@@ -1014,8 +989,7 @@ TimeField.displayName = 'TimeField';
 
 /**
  * A time input whose `presentation` prop chooses the selection surface
- * (`spec:AST-043`); the deprecated `nativePicker` maps to the same surfaces
- * (FR3).
+ * (`spec:AST-043`).
  *
  * Base props (`ref`, `id`, `data-*`, `aria-*`, DOM event handlers) go to the time input.
  * A DOM handler runs after the component's own handler for the same event
@@ -1026,22 +1000,10 @@ export function TimeInput(props: TimeInputProps) {
   const inputGroupState = use(InputGroupInternalContext);
   const isDisabled = props.isDisabled || inputGroupState.isDisabled;
   const isTouch = useMediaQuery(TOUCH_POINTER_QUERY);
-  useDevWarning(
-    'TimeInput',
-    '`nativePicker` is deprecated; use `presentation` instead (`touch` → `adaptive-native`, `always` → `native`, `never` → `text-input`). `presentation` wins when both are set.',
-    props.nativePicker !== undefined,
-  );
-  const effective = effectiveInputPresentation(
-    props.presentation,
-    props.nativePicker,
-    'time',
-  );
+  const effective: InputPresentation =
+    props.presentation ?? DEFAULT_INPUT_PRESENTATION;
   const locale = useLocale();
-  const {
-    presentation: _presentation,
-    nativePicker: _nativePicker,
-    ...surfaceProps
-  } = props;
+  const {presentation: _presentation, ...surfaceProps} = props;
   // Every surface gets the resolved hour format, so the typed text, the
   // native field's resting text, and the sheet wheels agree.
   const rest = {
@@ -1049,19 +1011,7 @@ export function TimeInput(props: TimeInputProps) {
     hourFormat: resolveHourFormat(locale, props.hourFormat),
   };
   if (effective === 'native') {
-    // Deprecated `always` keeps released fallbacks (FR2 legacy); only an
-    // explicit `presentation="native"` is forced.
-    return (
-      <TimeField
-        {...rest}
-        isDisabled={isDisabled}
-        nativeMode={
-          props.presentation === undefined && props.nativePicker === 'always'
-            ? 'legacy'
-            : 'forced'
-        }
-      />
-    );
+    return <TimeField {...rest} isDisabled={isDisabled} nativeMode="forced" />;
   }
   switch (resolveInputPresentation(effective, isTouch)) {
     case 'native':

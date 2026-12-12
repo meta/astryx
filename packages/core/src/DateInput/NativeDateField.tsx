@@ -6,9 +6,8 @@
  * @file NativeDateField.tsx
  * @input Uses React, Field, Icon, InputClearButton, Spinner, useCalendarConstraints, hasEditableDateSegments, useNativeDateRejection
  * @output Exports NativeDateField — the OS-picker touch surface
- * @position One of DateInput's three surfaces. `DateInput` picks the pointer
- *   field on a mouse and, on touch, either `TouchDateField` (the default) or
- *   this one when the consumer opts in with `nativePicker`.
+ * @position One of DateInput's three surfaces. `DateInput` renders this one
+ *   when its `presentation` resolves to the native surface.
  *
  * Hands date picking to the platform: a real `<input type="date">`, whose
  * picker the OS draws — the iOS wheel, the Android calendar dialog. The field
@@ -20,7 +19,7 @@
  * reproducible in a desktop browser.
  *
  * SYNC: When modified, update these files to stay in sync:
- * - /packages/core/src/DateInput/DateInput.tsx (the `nativePicker` prop)
+ * - /packages/core/src/DateInput/DateInput.tsx (the `presentation` prop)
  * - /packages/core/src/DateInput/DateInput.doc.mjs (prop table)
  * - /packages/core/src/DateInput/nativeDateSegments.ts (the engine probe)
  * - /packages/core/src/DateInput/NativeDateField.test.tsx (tests)

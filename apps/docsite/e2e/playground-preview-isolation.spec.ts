@@ -690,7 +690,7 @@ test.describe('restricted preview capabilities', () => {
         const input = useRef(null);
         return <div>
           <p>Native picker restrictions</p>
-          <DateInput label="Appointment" nativePicker="always" value={date} onChange={setDate} />
+          <DateInput label="Appointment" presentation="native" value={date} onChange={setDate} />
           <p>Selected date: {date}</p>
           <input ref={input} type="date" aria-label="Native date probe" />
           <button onClick={() => {

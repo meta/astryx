@@ -46,7 +46,7 @@ function LocaleDateExamples({locale}: {locale: Locale}) {
           value={value}
           onChange={setValue}
           format="date_long"
-          nativePicker="never"
+          presentation="adaptive-bottom-sheet"
         />
         <Text>
           Timestamp:{' '}
