@@ -499,8 +499,8 @@ function ResizeHandle({
     return unobserve;
   }, []);
   // A controlled table answers a resize with new `columnWidths`. In that
-  // commit, a column the app did not save gets its replaced sizes back, so it
-  // keeps its declared sizing. A saved column takes the width React writes.
+  // commit, a column the app did not save gets back the sizes it had when the
+  // resize began. A saved column takes the width React writes.
   // An uncontrolled table keeps the written sizes: they are its result.
   const releaseWrittenSizes = useCallback(
     (handle: HTMLDivElement | null) => {

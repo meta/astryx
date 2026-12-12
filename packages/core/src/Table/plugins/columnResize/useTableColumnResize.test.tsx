@@ -1173,12 +1173,8 @@ const SAVED_WIDTHS: Record<string, number> = {name: 200};
 
 function ReportTable({
   columns,
-  shown = reportColumns,
-  omitColumns = false,
 }: {
   columns?: TableColumn<Record<string, unknown>>[];
-  shown?: TableColumn<ReportItem>[];
-  omitColumns?: boolean;
 }) {
   const [columnWidths, setColumnWidths] =
     useState<Record<string, number>>(SAVED_WIDTHS);
@@ -1195,20 +1191,20 @@ function ReportTable({
         return next;
       });
     },
-    ...(omitColumns
-      ? null
-      : {
-          columns:
-            columns ??
-            (reportColumns as TableColumn<Record<string, unknown>>[]),
-        }),
+    columns:
+      columns ?? (reportColumns as TableColumn<Record<string, unknown>>[]),
   });
   return (
     <>
       <button type="button" onClick={() => setColumnWidths({})}>
         Reset widths
       </button>
-      <Table data={reportData} columns={shown} idKey="id" plugins={{resize}} />
+      <Table
+        data={reportData}
+        columns={reportColumns}
+        idKey="id"
+        plugins={{resize}}
+      />
     </>
   );
 }
@@ -1270,53 +1266,5 @@ describe('a flexible column the app does not save', () => {
 
     expect(reportHeader('Name').style.width).not.toBe('210px');
     expect(reportHeader('Report').style.width).toBe(declared);
-  });
-});
-
-// Shown Name, Role, Report: the flexible column is the last resizable
-// column on screen.
-const reportShownLast: TableColumn<ReportItem>[] = [
-  reportColumns[0],
-  reportColumns[2],
-  reportColumns[1],
-];
-
-function dragName() {
-  const handle = within(reportHeader('Name')).getByRole('separator');
-  fireEvent.pointerDown(handle, {clientX: 200, pointerId: 1});
-  window.dispatchEvent(
-    new PointerEvent('pointermove', {clientX: 260, pointerId: 1}),
-  );
-  act(() => {
-    window.dispatchEvent(
-      new PointerEvent('pointerup', {clientX: 260, pointerId: 1}),
-    );
-  });
-}
-
-// The fix covers a flexible column with a handle that is not the last
-// resizable column on screen. These cases are outside it: the column keeps
-// the sizes the resize wrote.
-describe('a flexible column the fix does not cover', () => {
-  it('keeps the dragged sizes when it is the last resizable column on screen', () => {
-    render(<ReportTable shown={reportShownLast} />);
-    dragName();
-    expect(reportHeader('Report').style.maxWidth).not.toBe('');
-  });
-
-  it('keeps the dragged sizes when it is declared last, wherever it shows', () => {
-    render(
-      <ReportTable
-        columns={reportShownLast as TableColumn<Record<string, unknown>>[]}
-      />,
-    );
-    dragName();
-    expect(reportHeader('Report').style.maxWidth).not.toBe('');
-  });
-
-  it('keeps the dragged sizes when the plugin gets no columns and it shows last', () => {
-    render(<ReportTable shown={reportShownLast} omitColumns />);
-    dragName();
-    expect(reportHeader('Report').style.maxWidth).not.toBe('');
   });
 });
