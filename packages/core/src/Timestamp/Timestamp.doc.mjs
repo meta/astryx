@@ -38,7 +38,7 @@ export const docs = {
       name: 'value',
       type: 'string | number',
       description:
-        'The date/time to display. Accepts Unix timestamps (seconds) or ISO 8601 strings.',
+        'The date/time to display. Accepts Unix time in seconds or milliseconds (a number of 1e12 or more is read as milliseconds, so Date.now() works) or an ISO 8601 string.',
       required: true,
     },
     {
@@ -65,7 +65,7 @@ export const docs = {
       name: 'hasTooltip',
       type: 'boolean',
       description:
-        'Whether to show a copyable hover card with the full date/time on hover or keyboard focus. Applies to relative timestamps and to any format once tooltipEntries is configured.',
+        'Whether to show a hover card with the full date/time on hover or keyboard focus. Applies to relative timestamps and to any format once tooltipEntries is configured. The default row can be copied; configured rows can be copied only when they set isCopyable.',
       default: 'true',
     },
     {
@@ -110,6 +110,29 @@ export const docs = {
       name: 'weight',
       type: "'normal' | 'medium' | 'semibold' | 'bold'",
       description: 'Font weight override.',
+    },
+    {
+      name: 'href',
+      type: 'string',
+      description:
+        "When set, the timestamp is a link to this destination, such as a comment's permalink. The link renders through the shared link component (`as`, else the LinkProvider component, else `<a>`), keeps the timestamp's color, and underlines on hover on hover-capable pointers. The link, not the `<time>`, takes the Tab stop and, when the timestamp has a hover card, is the card's trigger: the card opens on hover and on keyboard focus, and a tap on touch follows the link. Event props, onClick included, stay on the `<time>` element, so put navigation work in the link component. A destination that the shared navigation rule rejects renders no link.",
+    },
+    {
+      name: 'as',
+      type: 'LinkComponentType',
+      description:
+        "Custom link component used when `href` is set (e.g. `next/link`). Overrides the provider-level LinkProvider default. Only applies with an accepted `href`. The component must render an anchor and pass `ref`, `className` and `style` to it: the hover card attaches there, and the link's look comes through them.",
+    },
+    {
+      name: 'target',
+      type: 'string',
+      description:
+        "Link target attribute. Only applies with `href`. A '_blank' target adds `noopener noreferrer` to rel, as Link does.",
+    },
+    {
+      name: 'rel',
+      type: 'string',
+      description: 'Link rel attribute. Only applies with `href`.',
     },
   ],
   theming: {
@@ -178,7 +201,12 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Reach for tooltipEntries when readers need to grab an exact value: an incident log or deploy record where someone pastes the UTC time or Unix seconds elsewhere; configuring entries turns the hover into copy-to-clipboard rows.',
+          'Reach for tooltipEntries when readers need to grab an exact value: an incident log or deploy record where someone pastes the UTC time or Unix seconds elsewhere; configure tooltipEntries and set isCopyable: true on the rows readers should copy.',
+      },
+      {
+        guidance: true,
+        description:
+          "Pass href when the time opens what it dates, like a comment's permalink in a feed. Don't wrap a Timestamp in your own link: its hover card then needs a second tab stop inside the link.",
       },
       {
         guidance: false,
@@ -198,7 +226,7 @@ export const docs = {
       {
         guidance: false,
         description:
-          "Don't stack many zones into one card; it is capped at 300px wide and long labelled lines wrap. Two or three entries read well.",
+          "Don't stack many zones into one card; each row stays on one line, so many labelled zones make a wide card. Two or three entries read well.",
       },
       {
         guidance: false,
@@ -217,7 +245,7 @@ export const docs = {
         name: 'Hover card',
         required: false,
         description:
-          'A copyable hover card showing the full absolute date and time when the display is relative, or the rows configured via tooltipEntries. Its default single row carries the full absolute time.',
+          'A hover card showing the full absolute date and time when the display is relative, or the rows configured via tooltipEntries. Its default single row carries the full absolute time and can be copied; configured rows can be copied only when they set isCopyable.',
       },
       {
         name: 'Hover card row',
@@ -227,9 +255,9 @@ export const docs = {
       },
       {
         name: 'Copy button',
-        required: true,
+        required: false,
         description:
-          "Per-row copy-to-clipboard button in the hover card; copies that row's formatted value.",
+          "Per-row copy-to-clipboard button in the hover card, on rows with isCopyable (always on the default row); copies that row's formatted value.",
       },
     ],
   },
@@ -239,15 +267,15 @@ export const docs = {
 export const docsZh = {
   propDescriptions: {
     value:
-      '\u8981\u663e\u793a\u7684\u65e5\u671f/\u65f6\u95f4\u3002\u63a5\u53d7 Unix \u65f6\u95f4\u6233\uff08\u79d2\uff09\u6216 ISO 8601 \u5b57\u7b26\u4e32\u3002',
+      '\u8981\u663e\u793a\u7684\u65e5\u671f/\u65f6\u95f4\u3002\u63a5\u53d7\u4ee5\u79d2\u6216\u6beb\u79d2\u4e3a\u5355\u4f4d\u7684 Unix \u65f6\u95f4\uff08\u5927\u4e8e\u7b49\u4e8e 1e12 \u7684\u6570\u5b57\u6309\u6beb\u79d2\u8bfb\u53d6\uff0c\u56e0\u6b64\u53ef\u76f4\u63a5\u4f20\u5165 Date.now()\uff09\u6216 ISO 8601 \u5b57\u7b26\u4e32\u3002',
     format:
-      "\u663e\u793a\u683c\u5f0f\u3002'relative' \u663e\u793a '2\u5c0f\u65f6\u524d'\uff0c'date' \u663e\u793a\u65e5\u671f\uff0c'date_long' \u663e\u793a\u957f\u6708\u4efd\u65e5\u671f\uff0c'date_weekday' \u663e\u793a\u661f\u671f+\u65e5\u671f\uff0c'auto' \u6839\u636e\u65f6\u95f4\u8fdc\u8fd1\u81ea\u52a8\u5207\u6362\u3002\u5e26\u65e5\u671f\u7684\u683c\u5f0f\uff08'date'\u3001'date_long'\u3001'date_weekday'\u3001'date_time'\uff0c\u4ee5\u53ca\u60ac\u505c\u5361\u7247\u548c\u65e0\u969c\u788d\u540d\u79f0\u4e2d\u7684\u5b8c\u6574\u65e5\u671f\uff09\u4f7f\u7528 InternationalizationProvider \u7684\u5386\u6cd5\uff08\u5982 calendar=\"persian\"\uff09\uff1b'time'\u3001\u76f8\u5bf9\u683c\u5f0f\u3001'system_*' \u548c 'unix_seconds' \u4e0d\u53d8\u3002",
+      "\u663e\u793a\u683c\u5f0f\u3002'relative' \u4f7f\u7528\u533a\u57df\u8bbe\u7f6e\u539f\u751f\u7684\u957f\u76f8\u5bf9\u65f6\u95f4\u63aa\u8f9e\uff08\u82f1\u6587\u4e3a '2 hours ago'\uff09\uff0c'relative_short' \u4f7f\u7528\u5176\u7a84\u683c\u5f0f\uff08\u82f1\u6587\u4e3a '2h ago'\uff09\uff0c\u9002\u5408\u7d27\u51d1\u754c\u9762\uff1b'date' \u663e\u793a 'Mar 21, 2025'\uff0c'date_long' \u663e\u793a 'March 21, 2025'\uff0c'date_weekday' \u663e\u793a 'Wed, Mar 21, 2025'\uff0c'date_time' \u663e\u793a 'Mar 21, 2025, 2:51 PM'\uff0c'time' \u663e\u793a '2:51 PM'\uff1b'system_*' \u53d8\u4f53\u4f7f\u7528 ISO \u98ce\u683c\u683c\u5f0f\uff1b'unix_seconds' \u663e\u793a\u81ea\u7eaa\u5143\u4ee5\u6765\u7684\u6574\u79d2 Unix \u65f6\u95f4\uff08\u4e0e\u65f6\u533a\u65e0\u5173\u7684\u7edd\u5bf9\u503c\uff09\uff1b'auto' \u6839\u636e\u65f6\u95f4\u8fdc\u8fd1\u4ece\u76f8\u5bf9\u65f6\u95f4\u5207\u6362\u4e3a date_time\u3002\u7edd\u5bf9\u683c\u5f0f\u4ece\u4e0d\u8bfb\u53d6\u5f53\u524d\u65f6\u95f4\u3002'relative'\u3001'relative_short' \u548c 'auto' \u53ea\u5728\u5ba2\u6237\u7aef\u8bfb\u53d6\u5f53\u524d\u65f6\u95f4\uff1a\u670d\u52a1\u7aef\u6e32\u67d3\u6216\u9759\u6001\u9884\u6e32\u67d3\u663e\u793a\u5e26\u6807\u6ce8\u7684 UTC \u5b8c\u6574\u65e5\u671f\u548c\u65f6\u95f4\uff0c\u6c34\u5408\u540e\u5ba2\u6237\u7aef\u5207\u6362\u4e3a\u8be5\u683c\u5f0f\u7684\u6b63\u5e38\u8f93\u51fa\u3002\u5e26\u65e5\u671f\u7684\u683c\u5f0f\uff08'date'\u3001'date_long'\u3001'date_weekday'\u3001'date_time'\uff0c\u4ee5\u53ca\u60ac\u505c\u5361\u7247\u548c\u65e0\u969c\u788d\u540d\u79f0\u4e2d\u7684\u5b8c\u6574\u65e5\u671f\uff09\u4f7f\u7528 InternationalizationProvider \u7684\u5386\u6cd5\uff08\u5982 calendar=\"persian\"\uff09\uff1b'time'\u3001\u76f8\u5bf9\u683c\u5f0f\u3001'system_*' \u548c 'unix_seconds' \u4e0d\u53d8\u3002",
     autoThreshold:
       'auto \u683c\u5f0f\u4ece\u76f8\u5bf9\u65f6\u95f4\u5207\u6362\u5230 date_time \u7684\u9608\u503c\u79d2\u6570\u3002',
     hasTooltip:
-      '\u60ac\u505c\u6216\u952e\u76d8\u805a\u7126\u65f6\u662f\u5426\u663e\u793a\u5305\u542b\u5b8c\u6574\u65e5\u671f/\u65f6\u95f4\u7684\u53ef\u590d\u5236\u60ac\u505c\u5361\u7247\uff08\u76f8\u5bf9\u65f6\u95f4\u6a21\u5f0f\uff0c\u6216\u914d\u7f6e tooltipEntries \u7684\u4efb\u610f\u683c\u5f0f\uff09\u3002',
+      '\u60ac\u505c\u6216\u952e\u76d8\u805a\u7126\u65f6\u662f\u5426\u663e\u793a\u5305\u542b\u5b8c\u6574\u65e5\u671f/\u65f6\u95f4\u7684\u60ac\u505c\u5361\u7247\uff08\u76f8\u5bf9\u65f6\u95f4\u6a21\u5f0f\uff0c\u6216\u914d\u7f6e tooltipEntries \u7684\u4efb\u610f\u683c\u5f0f\uff09\u3002\u9ed8\u8ba4\u884c\u53ef\u590d\u5236\uff1b\u914d\u7f6e\u7684\u884c\u4ec5\u5728\u8bbe\u7f6e isCopyable \u65f6\u53ef\u590d\u5236\u3002',
     tooltipEntries:
-      "\u60ac\u505c\u65f6\u8981\u663e\u793a\u7684\u884c\uff0c\u7528\u4e8e\u540c\u65f6\u5c55\u793a\u591a\u4e2a\u65f6\u533a\u548c/\u6216\u591a\u79cd\u683c\u5f0f\u3002\u6bcf\u9879\u4e3a\u4e00\u884c\uff0c\u6309\u987a\u5e8f\u6e32\u67d3\uff1b\u7701\u7565 timezoneID \u8868\u793a\u6cbf\u7528 Timestamp \u7684 timezoneID\uff08\u672a\u8bbe\u7f6e\u65f6\u4e3a\u67e5\u770b\u8005\u672c\u5730\u65f6\u533a\uff09\uff0c\u4f20\u5165 'local' \u5219\u59cb\u7ec8\u8868\u793a\u67e5\u770b\u8005\u672c\u5730\u65f6\u533a\u3002\u60ac\u505c\u9762\u677f\u59cb\u7ec8\u662f\u53ef\u9010\u884c\u590d\u5236\u5230\u526a\u8d34\u677f\u7684\u4ea4\u4e92\u5f0f\u5361\u7247\uff0c\u8fd9\u4e9b\u914d\u7f6e\u9879\u81ea\u5b9a\u4e49\u5176\u884c\uff1b\u672a\u914d\u7f6e\u65f6\u5361\u7247\u663e\u793a\u4e00\u884c\u9ed8\u8ba4\u7684\u5b8c\u6574\u7edd\u5bf9\u65f6\u95f4\u3002\u914d\u7f6e\u540e\u7edd\u5bf9\u65f6\u95f4\u683c\u5f0f\u4e5f\u4f1a\u56e0\u6b64\u83b7\u5f97\u60ac\u505c\u9762\u677f\u3002",
+      "\u60ac\u505c\u65f6\u8981\u663e\u793a\u7684\u884c\uff0c\u7528\u4e8e\u540c\u65f6\u5c55\u793a\u591a\u4e2a\u65f6\u533a\u548c/\u6216\u591a\u79cd\u683c\u5f0f\u3002\u6bcf\u9879\u4e3a\u4e00\u884c\uff0c\u6309\u987a\u5e8f\u6e32\u67d3\uff1b\u7701\u7565 timezoneID \u8868\u793a\u6cbf\u7528 Timestamp \u7684 timezoneID\uff08\u672a\u8bbe\u7f6e\u65f6\u4e3a\u67e5\u770b\u8005\u672c\u5730\u65f6\u533a\uff09\uff0c\u4f20\u5165 'local' \u5219\u59cb\u7ec8\u8868\u793a\u67e5\u770b\u8005\u672c\u5730\u65f6\u533a\u3002\u6bcf\u9879\u53ef\u8bbe\u7f6e isCopyable\uff08\u9ed8\u8ba4 false\uff09\uff1a\u914d\u7f6e\u7684\u884c\u9ed8\u8ba4\u53ea\u8bfb\uff0c\u4ec5\u8bbe\u7f6e\u4e86 isCopyable \u7684\u884c\u663e\u793a\u590d\u5236\u6309\u94ae\uff1b\u672a\u914d\u7f6e\u65f6\u5361\u7247\u663e\u793a\u4e00\u884c\u9ed8\u8ba4\u7684\u5b8c\u6574\u7edd\u5bf9\u65f6\u95f4\uff0c\u8be5\u884c\u53ef\u590d\u5236\u3002\u914d\u7f6e\u540e\u7edd\u5bf9\u65f6\u95f4\u683c\u5f0f\u4e5f\u4f1a\u56e0\u6b64\u83b7\u5f97\u60ac\u505c\u9762\u677f\u3002",
     isTimezoneShown:
       '\u662f\u5426\u5728\u53ef\u89c1\u6587\u672c\u540e\u9644\u52a0\u65f6\u533a\u7f29\u5199\uff08\u4ec5 date_time \u548c time\uff1bsystem_* \u683c\u5f0f\u4e0d\u9644\u52a0\uff09\u3002',
     isLive:
@@ -256,6 +284,11 @@ export const docsZh = {
     size: '\u663e\u5f0f\u5b57\u4f53\u5927\u5c0f\u8986\u76d6\u3002',
     color: '\u6587\u5b57\u989c\u8272\u3002',
     weight: '\u5b57\u4f53\u7c97\u7ec6\u8986\u76d6\u3002',
+    timezoneID: "绝对时间格式使用的 IANA 时区，如 'UTC' 或 'America/Los_Angeles'。省略（或传入 'local'）时使用查看者所在时区。显式时区在服务端和客户端渲染一致，可避免水合不匹配；相对格式的可见文本忽略它，但已配置的 tooltipEntries 行仍遵循它。未知标识符在开发环境警告一次并回退到查看者时区。",
+    href: '设置后时间戳成为指向该地址的链接，如评论的永久链接。链接通过共享链接组件渲染（`as`，否则 LinkProvider 组件，否则 `<a>`），保留时间戳颜色，并在支持悬停的指针上悬停时显示下划线。Tab 焦点落在链接而非 `<time>` 上；时间戳有悬停卡片时，链接是卡片的触发器。事件属性（包括 onClick）仍在 `<time>` 元素上。共享导航规则拒绝的地址不渲染链接。',
+    as: '设置 `href` 时使用的自定义链接组件（如 `next/link`），覆盖 LinkProvider 的默认值。仅在 `href` 被接受时生效。该组件必须渲染锚点，并把 `ref`、`className` 和 `style` 传给它。',
+    target: "链接 target 属性。仅在设置 `href` 时生效。'_blank' 会像 Link 一样在 rel 中添加 `noopener noreferrer`。",
+    rel: '链接 rel 属性。仅在设置 `href` 时生效。',
   },
   usage: {
     description:
@@ -299,7 +332,7 @@ export const docsZh = {
       {
         guidance: true,
         description:
-          'Reach for tooltipEntries when readers need to grab an exact value: an incident log or deploy record where someone pastes the UTC time or Unix seconds elsewhere; configuring entries turns the hover into copy-to-clipboard rows.',
+          'Reach for tooltipEntries when readers need to grab an exact value: an incident log or deploy record where someone pastes the UTC time or Unix seconds elsewhere; configure tooltipEntries and set isCopyable: true on the rows readers should copy.',
       },
       {
         guidance: false,
@@ -319,7 +352,7 @@ export const docsZh = {
       {
         guidance: false,
         description:
-          "Don't stack many zones into one card; it is capped at 300px wide and long labelled lines wrap. Two or three entries read well.",
+          "Don't stack many zones into one card; each row stays on one line, so many labelled zones make a wide card. Two or three entries read well.",
       },
       {
         guidance: false,
@@ -338,7 +371,7 @@ export const docsZh = {
         name: 'Hover card',
         required: false,
         description:
-          'A copyable hover card showing the full absolute date and time when the display is relative, or the rows configured via tooltipEntries. Its default single row carries the full absolute time.',
+          'A hover card showing the full absolute date and time when the display is relative, or the rows configured via tooltipEntries. Its default single row carries the full absolute time and can be copied; configured rows can be copied only when they set isCopyable.',
       },
       {
         name: 'Hover card row',
@@ -348,9 +381,9 @@ export const docsZh = {
       },
       {
         name: 'Copy button',
-        required: true,
+        required: false,
         description:
-          "Per-row copy-to-clipboard button in the hover card; copies that row's formatted value.",
+          "Per-row copy-to-clipboard button in the hover card, on rows with isCopyable (always on the default row); copies that row's formatted value.",
       },
     ],
   },
@@ -359,7 +392,7 @@ export const docsZh = {
 /** @type {import('@astryxdesign/cli/authoring').ComponentTranslationDoc} */
 export const docsDense = {
   description:
-    'formatted timestamp with relative/absolute/auto modes, live updates, timezone display, and a copyable multi-zone hover card (default single full-time row, customized via tooltipEntries)',
+    'formatted timestamp with relative/absolute/auto modes, live updates, timezone display, and a multi-zone hover card (default single copyable full-time row; tooltipEntries rows copyable only w/ isCopyable)',
   usage: {
     description:
       'Timestamp formats a date or time into readable text. Use for creation dates, update times, or schedules; relative for recency, absolute for precision, auto to switch automatically.',
@@ -395,7 +428,7 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'tooltipEntries when readers must grab an exact value: an incident log or deploy record where someone pastes the UTC time or Unix seconds; entries turn the hover into copy-to-clipboard rows.',
+          'tooltipEntries when readers must grab an exact value: an incident log or deploy record where someone pastes the UTC time or Unix seconds; set isCopyable: true on the rows to copy.',
       },
       {
         guidance: false,
@@ -415,7 +448,7 @@ export const docsDense = {
       {
         guidance: false,
         description:
-          "Don't stack many zones in one card; it caps at 300px and long labels wrap. Two or three read well.",
+          "Don't stack many zones in one card; rows stay on one line, so many labelled zones make a wide card. Two or three read well.",
       },
       {
         guidance: false,
@@ -425,14 +458,15 @@ export const docsDense = {
     ],
   },
   propDescriptions: {
-    value: 'date/time as unix seconds or ISO string',
+    value:
+      'date/time as unix seconds or ms (numbers >= 1e12 read as ms) or ISO string',
     format:
       "display mode: 'relative' (locale-native long wording), 'relative_short' (locale-native narrow wording), 'auto', 'date', 'date_long', 'date_weekday', 'date_time', 'time', 'system_date', 'system_date_time', 'system_time', 'unix_seconds'; date-bearing formats use the provider calendar, system_* and time do not",
     autoThreshold: 'seconds threshold for auto relative\u2192date_time switch',
     hasTooltip:
-      'show copyable full-time hover card on hover or keyboard focus (relative mode, or any format with tooltipEntries)',
+      'show full-time hover card on hover or keyboard focus (relative mode, or any format with tooltipEntries); default row copyable, configured rows only w/ isCopyable',
     tooltipEntries:
-      "hover rows across zones/formats: [{timezoneID?, format?, label?}]; an entry without timezoneID follows the Timestamp timezoneID when set, else the viewer zone ('local' always means the viewer zone), format defaults to 'full'; the hover surface is always a copy-to-clipboard card, these customize its rows (default: a single full-time row), and configuring entries enables the card on absolute formats",
+      "hover rows across zones/formats: [{timezoneID?, format?, label?, isCopyable?}]; an entry without timezoneID follows the Timestamp timezoneID when set, else the viewer zone ('local' always means the viewer zone), format defaults to 'full'; rows are read-only unless isCopyable (default false); with no entries the card shows a single copyable full-time row, and configuring entries enables the card on absolute formats",
     isTimezoneShown:
       'append timezone abbreviation to visible text (date_time and time only)',
     isLive: 'live-update relative time',
@@ -440,5 +474,10 @@ export const docsDense = {
     size: 'font size override',
     color: 'text color',
     weight: 'font weight override',
+    href: 'makes the timestamp a link (<a>/custom); the link is the tab stop and opens the hover card. Event props stay on the <time>. Rejected destinations render no link.',
+    as: 'custom link component for href (e.g. Next Link); must pass ref to its element. Only with href.',
+    target: "link target; '_blank' adds noopener noreferrer. Only with href.",
+    rel: 'link rel. Only with href.',
+    timezoneID: "IANA zone for absolute formats (e.g. 'UTC'); omit/'local' = viewer's zone; explicit zone renders the same on server and client; relative text ignores it; unknown id warns once, falls back",
   },
 };

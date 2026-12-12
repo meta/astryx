@@ -17,7 +17,7 @@
 // literal to these values. Do not use an imported key as a computed StyleX key:
 // it gets a different priority than the literal (6000 against 3200) and
 // reorders the cascade. The iOS supports gate is only for a style that iOS
-// WebKit requires (the 16px input floor), never for a behavior (AST-094).
+// WebKit requires, never for a behavior (AST-094).
 
 import * as stylex from '@stylexjs/stylex';
 
@@ -35,4 +35,11 @@ export const touchKeys = stylex.defineConsts({
    * behaviour; touch behaviour is one model on every touch device.
    */
   iosSupports: '@supports (-webkit-touch-callout: none)',
+  /**
+   * The platform-only iOS gate, at the top level (IOS_PLATFORM_STYLE_KEY):
+   * only for a style iOS and iPadOS require under every pointer, such as the
+   * home indicator's floor. A `@ios-platform-gate: <reason>` comment line
+   * sits right above it.
+   */
+  iosPlatform: '@supports (-webkit-touch-callout: none)',
 });

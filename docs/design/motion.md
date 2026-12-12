@@ -35,8 +35,20 @@ when motion is reduced.
   deceleration rather than ornamental bounce or elasticity; a theme's
   expressive character may overshoot on entrances and moves only
   (`spec:AST-108`).
-- **DR4 — Stable content stays stable.** Motion SHOULD avoid unnecessary layout
-  disruption and preserve reading and interaction context.
+- **DR4 — Stable content stays stable.** An interaction's animation MUST NOT make content lay out
+  again on each frame. The element interacted with and what it directly reveals
+  move by `transform`, `translate`, `scale`, `rotate`, `opacity` or a clip that
+  moves with an edge, and a layout change happens once, not per frame. Content
+  that follows the change moves only where the caller opts into layout motion
+  (`spec:AST-105`), and it moves the same way. Motion preserves reading and
+  interaction context. `spec:AST-094` FR5 is the stricter rule for touch presentations (DEC-2). DR4
+  gap: `component:AppShell` FR17's content area, `component:TreeList` FR8's rows
+  below a branch, `component:LayoutPanel` FR7's pane slide and `component:Toast` FR5's collapse
+  glide by default, without the caller opting into layout motion; and
+  `component:TopNavMenu` FR7's, `component:TopNavMegaMenu` FR9's and
+  `component:SideNavItem` FR12's group height animates per frame, as do
+  `component:ChatComposerDrawer` FR4's collapse (its grid rows) and
+  `component:Outline` FR6's active indicator (its `top` and `height`).
 - **DR5 — Reduced motion preserves meaning.** Every animated transition MUST have
   an immediate or minimally moving form that communicates the same state change.
   `design:reduced-motion` owns the current reduced-motion rule.
@@ -76,9 +88,9 @@ hover.
   (`architecture:interaction-modality` INV11).
 - **Exit guard.** Leaving the trigger MUST NOT flicker the content out: the
   content stays until a short exit delay elapses or, for a container reveal,
-  until its fade completes, so a brush out and back in reads as one hover. Under
-  `prefers-reduced-motion: reduce` a container reveal's fade is instant
-  (`design:reduced-motion` DR3), so its content leaves at once.
+  until its fade completes, so a brush out and back in reads as one hover. Under reduced motion a container reveal's content leaves with DR2's short
+  cross-fade (`design:reduced-motion` DR2), under every pointer. Exit guard gap:
+  under reduced motion the reveal's content leaves at once.
 - **Pointer-specific.** Keyboard focus reveals immediately with no dwell. The
   hover gate never delays touch or a coarse pointer; whether a tap opens a
   surface stays with its owner (`architecture:interaction-modality` INV4).
@@ -94,20 +106,20 @@ hover.
 
 Inventory of hover-to-display surfaces and their defaults:
 
-| Surface                                         | Entry delay                               | Exit guard                              | Conforms                                             |
-| ----------------------------------------------- | ----------------------------------------- | --------------------------------------- | ---------------------------------------------------- |
-| `Tooltip`                                       | on, `delay`                               | `hideDelay`, else the hover bridge      | yes                                                  |
-| `HoverCard`                                     | on, `delay`                               | on, `hideDelay`                         | yes                                                  |
-| `TopNavMenu`                                    | on, `delay`                               | on, `hideDelay`                         | yes                                                  |
-| `TopNavMegaMenu`                                | on, `delay`                               | on, `hideDelay`                         | yes                                                  |
-| `DropdownMenu` submenu                          | on, no option                             | on, no option                           | partial: no `delay` or `hideDelay` option            |
-| `SideNavItem` collapsed flyout                  | on, no option                             | on, no option                           | partial: no `delay` or `hideDelay` option            |
-| `TopNavHeading` menu                            | none on a first open, no option           | on, no option                           | no: first open has no entry delay (gap, FR5)         |
-| `SideNavHeading` menu                           | none on a first open, no option           | on, no option                           | no: first open has no entry delay (gap, FR5)         |
-| `Slider` value tooltip                          | none (`delay` set to zero)                | on                                      | no: zero delay with no recorded reason               |
-| `Overlay` with `showOn="hover"`                 | none, no option                           | exit fade, instant under reduced motion | no: no entry delay                                   |
-| Container reveal (`Thumbnail`, `TreeList` rows) | opt-in                                    | exit fade, instant under reduced motion | partial: entry delay opt-in                          |
-| Markdown heading links                          | none (`module:Markdown/headingLinks` AR3) | exit fade, instant under reduced motion | partial: zero delay recorded in AR3 without a reason |
+| Surface                                         | Entry delay                               | Exit guard                              | Conforms                                                                                                 |
+| ----------------------------------------------- | ----------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `Tooltip`                                       | on, `delay`                               | `hideDelay`, else the hover bridge      | yes                                                                                                      |
+| `HoverCard`                                     | on, `delay`                               | on, `hideDelay`                         | yes                                                                                                      |
+| `TopNavMenu`                                    | on, `delay`                               | on, `hideDelay`                         | yes                                                                                                      |
+| `TopNavMegaMenu`                                | on, `delay`                               | on, `hideDelay`                         | yes                                                                                                      |
+| `DropdownMenu` submenu                          | on, no option                             | on, no option                           | partial: no `delay` or `hideDelay` option                                                                |
+| `SideNavItem` collapsed flyout                  | on, no option                             | on, no option                           | partial: no `delay` or `hideDelay` option                                                                |
+| `TopNavHeading` menu                            | none on a first open, no option           | on, no option                           | no: first open has no entry delay (gap, FR5)                                                             |
+| `SideNavHeading` menu                           | none on a first open, no option           | on, no option                           | no: first open has no entry delay (gap, FR5)                                                             |
+| `Slider` value tooltip                          | none (`delay` set to zero)                | on                                      | no: zero delay with no recorded reason                                                                   |
+| `Overlay` with `showOn="hover"`                 | none, no option                           | exit fade, instant under reduced motion | no: no entry delay; Exit guard gap: the reduced-motion exit is instant                                   |
+| Container reveal (`Thumbnail`, `TreeList` rows) | opt-in                                    | exit fade, instant under reduced motion | partial: entry delay opt-in; Exit guard gap: the reduced-motion exit is instant                          |
+| Markdown heading links                          | none (`module:Markdown/headingLinks` AR3) | exit fade, instant under reduced motion | partial: zero delay recorded in AR3 without a reason; Exit guard gap: the reduced-motion exit is instant |
 
 A surface listed as not conforming is a gap for its owner to close or to justify
 with a recorded use case; this record does not change its shipped behavior.
@@ -145,11 +157,23 @@ promotion.
 - Each surface in the inventory above owns its delay and guard values;
   `architecture:interaction-modality` INV11 owns the hover-intent mechanism.
 
+### Verification
+
+| Contract | Verification                                                                                                                     | Representative states                                                                                                                                      | Failure signal                                                                                                                                                                                                                                             |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DR4      | Real-browser trace of the interaction (`traceRendering`, `watchAnimations` and `trackMarkers` in `internal/interaction-harness`) | A press; an expand and a collapse; an entrance and an exit; a drag that animates (a resize drag lays out on each move as direct manipulation, outside DR4) | A Layout on an animation frame after the first; an animated property that moves or lays out content other than `transform`, `translate`, `scale`, `rotate`, `opacity` or an edge's clip; content outside the change that moves without the caller's opt-in |
+
+Verification gap: no repository-wide static check flags motion code that animates `height`, `width`,
+`top`, `margin` or `grid-template-rows` through the Web Animations API or a CSS
+transition; the browser trace is the check. Narrower checks exist:
+`animatedLayout.boundary.test.ts` for the shared layout-motion module,
+`ProgressBar.test.tsx` for the fill's `width` transition and
+`SideNavRailMotion.test.tsx` for the rail's `width` keyframe.
+
 ## Decision log
 
 This record distills motion intent from the public Design Conventions wiki
-without copying duration values, CSS properties, or audit mechanics. One point
-is decided:
+without copying duration values or audit mechanics. Two points are decided:
 
 ### DEC-1 — Every hover-to-display interaction is debounced
 
@@ -171,6 +195,22 @@ surface's default delay is rejected inside this decision: it trades a pointer
 guard for no benefit to keyboard or touch users, who already see the content at
 once.
 
+### DEC-2 — An interaction never lays content out again on each frame
+
+**Reference:** `design:motion/DEC-2`
+**Decider:** `cixzhang`, `2026-12-04 16:32 PT`
+
+The owner said: "We should never be recomputing thousands of boxes every frame
+from an interaction that should impact the animation of only the element that
+was interacted with". An animation that makes unrelated content lay out again
+costs that work on every frame and every device, and it moves content the
+person did not touch. Animating the moving element's `transform`, `translate`, `scale`, `rotate`,
+`opacity` or edge clip keeps the work on that element, and following content moves only where the caller opts into layout motion (DR4);
+`spec:AST-094` FR5 is the stricter rule for touch presentations.
+
+Rejected: animating a layout property, such as `height` or `top`, on each frame
+of an interaction.
+
 ## Open questions
 
 - **OQ1 — Reference transitions.** Which component interactions should be the
@@ -182,6 +222,6 @@ once.
 
 ## Content boundary
 
-This file defines motion intent and the hover-to-display rule. It does not
-define duration or easing tokens, CSS properties, animation APIs, other
-component behavior, or audit checks.
+This file defines motion intent, the hover-to-display rule, and the properties
+an interaction's animation may move (DR4). It does not define duration or easing
+tokens, animation APIs, other component behavior, or audit checks.

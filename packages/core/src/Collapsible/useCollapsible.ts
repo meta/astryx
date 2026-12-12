@@ -4,8 +4,10 @@
 
 /**
  * @file useCollapsible.ts
- * @input Uses React useState/use, CollapsibleGroupContext
- * @output Exports useCollapsible hook, CollapsibleConfig (formerly CollapsibleConfig), UseCollapsibleOptions, UseCollapsibleReturn types
+ * @input Uses React useState/use/useId, CollapsibleGroupContext
+ * @output Exports useCollapsible hook, CollapsibleConfig,
+ *   UseCollapsibleOptions, UseCollapsibleReturn and the trigger and region
+ *   prop types a separate button and its region spread
  * @position Reusable hook for collapsible behavior — used by Card, Section, etc.
  *
  * Encapsulates the full collapsible state machine:
@@ -21,7 +23,7 @@
  * NOTE: Public hooks use the `useXDS` prefix per Astryx naming conventions.
  */
 
-import {useState, use} from 'react';
+import {useId, useState, use} from 'react';
 import {CollapsibleGroupContext} from './CollapsibleGroupContext';
 
 /**
@@ -51,6 +53,26 @@ export interface UseCollapsibleOptions {
   value?: string;
 }
 
+/**
+ * Props for a separate button that opens and closes the region. While the
+ * hook isn't collapsible, they carry only the pointer: the button gives no
+ * open state and no click.
+ */
+export interface CollapsibleTriggerProps {
+  /** Toggles the region. Absent while the hook isn't collapsible. */
+  onClick?: () => void;
+  /** Whether the region is open. Absent while the hook isn't collapsible. */
+  'aria-expanded'?: boolean;
+  /** The region's id, from `regionProps`. */
+  'aria-controls': string;
+}
+
+/** Props for the element the trigger opens. */
+export interface CollapsibleRegionProps {
+  /** The id the trigger's `aria-controls` names. */
+  id: string;
+}
+
 export interface UseCollapsibleReturn {
   /** Whether collapsible behavior is enabled. */
   isEnabled: boolean;
@@ -58,6 +80,21 @@ export interface UseCollapsibleReturn {
   isOpen: boolean;
   /** Toggle the open/closed state. */
   toggle: () => void;
+  /**
+   * Set the open state, for a region whose own close control reports
+   * `false`, such as a Drawer's `onOpenChange`.
+   */
+  setIsOpen: (next: boolean) => void;
+  /**
+   * Spread on a separate button that opens the region, so it says whether
+   * the region is open and points at it.
+   */
+  triggerProps: CollapsibleTriggerProps;
+  /**
+   * Spread on the element the trigger opens. The hook writes no hiding: that
+   * element decides how it hides.
+   */
+  regionProps: CollapsibleRegionProps;
 }
 
 /**
@@ -77,6 +114,11 @@ export interface UseCollapsibleReturn {
  *   isCollapsible: true,
  *   value: 'section-1',
  * });
+ *
+ * // A separate button that opens a region:
+ * const details = useCollapsible({isCollapsible: {defaultIsOpen: false}});
+ * <Button {...details.triggerProps} label="Details" />
+ * <div {...details.regionProps} hidden={!details.isOpen}>…</div>
  * ```
  */
 export function useCollapsible(
@@ -122,12 +164,13 @@ export function useCollapsible(
   // to observe changes. So in uncontrolled mode we drive internal state AND
   // fire the callback; only in controlled mode do we defer entirely to the
   // parent via the callback.
-  const toggle = () => {
+  const setIsOpen = (next: boolean) => {
     if (isControlledByGroup && value != null) {
-      group.toggle(value);
+      if (next !== isOpen) {
+        group.toggle(value);
+      }
       return;
     }
-    const next = !isOpen;
     // Uncontrolled: internal state is the source of truth, so update it.
     if (config?.isOpen === undefined) {
       setInternalIsOpen(next);
@@ -135,6 +178,20 @@ export function useCollapsible(
     // Always notify — for both controlled and uncontrolled usage.
     config?.onOpenChange?.(next);
   };
+  const toggle = () => setIsOpen(!isOpen);
 
-  return {isEnabled, isOpen, toggle};
+  // The id stays the same for the hook's life, so `aria-controls` names the
+  // region whether or not the region is rendered.
+  const regionId = useId();
+
+  return {
+    isEnabled,
+    isOpen,
+    toggle,
+    setIsOpen,
+    triggerProps: isEnabled
+      ? {onClick: toggle, 'aria-expanded': isOpen, 'aria-controls': regionId}
+      : {'aria-controls': regionId},
+    regionProps: {id: regionId},
+  };
 }

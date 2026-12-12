@@ -19,6 +19,7 @@
  */
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 
@@ -37,6 +38,10 @@ import {
   parseAllowlist,
   parseMustNotReach,
   rowsByCrossing,
+  compareDeferredLoads,
+  deferredLoadsAtBase,
+  deferredLoadsIn,
+  findDeferredLoads,
 } from './check-component-import-boundaries.mjs';
 
 const REPO = path.resolve(import.meta.dirname, '..');
@@ -781,5 +786,133 @@ describe("Core's boundaries", () => {
         pattern.test('gestures/GestureArena'),
       ),
     ).toBe(true);
+  });
+});
+
+describe('the closed list of on-demand loads', () => {
+  function tree(files) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'deferred-'));
+    for (const [file, text] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(dir, file)), {recursive: true});
+      fs.writeFileSync(path.join(dir, file), text);
+    }
+    return dir;
+  }
+
+  it('finds import() in source and skips tests, specs, stories and docs', () => {
+    const dir = tree({
+      'A/A.tsx': "const load = async () => import('./Sheet');\n",
+      'A/A.test.tsx': "await import('./Sheet');\n",
+      'A/A.chromium.spec.ts': "await import('./Spec');\n",
+      'A/A.stories.tsx': "await import('./Story');\n",
+      'A/__tests__/x.ts': "await import('./X');\n",
+      'A/A.doc.mjs': "await import('./Doc');\n",
+      'A/A.test-violations.tsx': "await import('./Violations');\n",
+      'A/a.render-testing.tsx': "await import('./RenderTesting');\n",
+      'A/a.testing.ts': "await import('./Testing');\n",
+    });
+    expect(findDeferredLoads(dir)).toEqual([['A/A.tsx', './Sheet']]);
+  });
+
+  it('reads template, commented-argument and options forms, never a type or a comment', () => {
+    const text = [
+      'const a = () => import(`./Template`);',
+      "const b = () => import(/* chunk */ './Commented');",
+      "const c = () => import('./Options', {with: {type: 'json'}});",
+      "type T = typeof import('./TypeOnly');",
+      "// import('./InComment')",
+    ].join('\n');
+    expect(deferredLoadsIn('A.ts', text)).toEqual([
+      './Template',
+      './Commented',
+      './Options',
+    ]);
+  });
+
+  it('fails a load outside the list and a listed load that is gone, and reports a row the base lacks', () => {
+    expect(
+      compareDeferredLoads(
+        [
+          ['A/A.tsx', './Sheet'],
+          ['C/C.tsx', './New'],
+        ],
+        [
+          ['B/B.tsx', './Card'],
+          ['C/C.tsx', './New'],
+        ],
+        [['B/B.tsx', './Card']],
+      ),
+    ).toEqual({
+      unlisted: ['A/A.tsx → ./Sheet'],
+      gone: ['B/B.tsx → ./Card'],
+      added: ['C/C.tsx → ./New'],
+      ok: false,
+    });
+    expect(
+      compareDeferredLoads([['C/C.tsx', './New']], [['C/C.tsx', './New']], []),
+    ).toMatchObject({added: ['C/C.tsx → ./New'], ok: true});
+  });
+
+  it('counts a second import() of a listed pair as a new load', () => {
+    expect(
+      compareDeferredLoads(
+        [
+          ['A/A.tsx', './Sheet'],
+          ['A/A.tsx', './Sheet'],
+        ],
+        [['A/A.tsx', './Sheet']],
+      ),
+    ).toMatchObject({unlisted: ['A/A.tsx → ./Sheet (call 2)'], ok: false});
+    expect(
+      compareDeferredLoads(
+        [
+          ['A/A.tsx', './Sheet'],
+          ['A/A.tsx', './Sheet'],
+        ],
+        [
+          ['A/A.tsx', './Sheet'],
+          ['A/A.tsx', './Sheet'],
+        ],
+        [['A/A.tsx', './Sheet']],
+      ),
+    ).toMatchObject({
+      unlisted: [],
+      added: ['A/A.tsx → ./Sheet (row 2)'],
+      ok: true,
+    });
+  });
+
+  it("reads the base revision's list from its copy of the script", () => {
+    const script =
+      "export const DEFERRED_LOADS = [\n  ['A/A.tsx', './Sheet'],\n  ['B/B.tsx', './Card'],\n];\n";
+    expect(deferredLoadsAtBase(script)).toEqual([
+      ['A/A.tsx', './Sheet'],
+      ['B/B.tsx', './Card'],
+    ]);
+    expect(deferredLoadsAtBase('no list')).toBeNull();
+  });
+
+  it("matches Core's source today", () => {
+    expect(compareDeferredLoads(findDeferredLoads())).toMatchObject({
+      unlisted: [],
+      gone: [],
+      ok: true,
+    });
+  });
+
+  it('a failing closed list turns the verdict line into a failure', () => {
+    const report = formatReport(compareWithAllowlist(rowsByCrossing([]), []), {
+      deferred: {
+        unlisted: ['A/A.tsx → ./Sheet'],
+        gone: [],
+        added: [],
+        ok: false,
+      },
+    });
+    expect(report).toContain(
+      'import() calls outside the closed DEFERRED_LOADS list',
+    );
+    expect(report).toContain('For the closed list of on-demand loads');
+    expect(report).not.toContain('Component import boundaries hold.');
   });
 });

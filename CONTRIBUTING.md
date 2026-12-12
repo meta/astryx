@@ -717,9 +717,11 @@ It writes a normal `.changeset/<id>.md` — commit it with your PR. The body loo
 '@astryxdesign/core': patch
 ---
 
-[fix] Spinner inherits the variant foreground on themed buttons (#2717)
+[fix] `Spinner` inherits the variant foreground on themed buttons (#2717)
 @yourhandle
 ```
+
+To link a component or hook to its docsite page from a release note, write its name as code, such as `` `Spinner` ``; a bare name stays plain text.
 
 You can also pass everything as flags for non-interactive use:
 
@@ -971,12 +973,14 @@ Storybook story for anything you added or altered.
   `build` and `docsite-test` fail with "Heavy CI deferred". A spec-only or
   Lab-only change is never deferred, nor a pull request labelled
   `release-critical` when someone with write access applied the label last.
-  Once the review app (for an author with write access) or an engineering owner
-  approves that exact head and the spec gate passes, the `CI review pass`
-  workflow runs that head's run again in full. The `review-required` check can
-  show success earlier, at an engineering owner's own push; that does not start
-  the full run. merge-guard's pre-merge re-run also runs everything. **Re-run
-  all jobs** on the latest run runs everything at that head at once.
+  Once the review app (for an author with write access; in React Native lab,
+  only for an engineering owner or a fork a maintainer admitted with `ci:run`)
+  or an engineering owner approves that exact head and the spec gate passes,
+  the `CI review pass` workflow runs that head's run again in full. The
+  `review-required` check can show success earlier, at an engineering owner's
+  own push; that does not start the full run. merge-guard's pre-merge re-run
+  also runs everything. **Re-run all jobs** on the latest run runs everything at
+  that head at once.
 
 ## Code Style
 
@@ -1071,10 +1075,18 @@ and doesn't need network to use.
 
 ### Storybook Issues
 
+Storybook compiles workspace package source through the aliases and
+`astryxStylex` plugin in
+[`apps/storybook/.storybook/main.ts`](apps/storybook/.storybook/main.ts).
+Package builds are not required, and source edits reload without rebuilding.
+
 **"Failed to fetch dynamically imported module"**
 
-- Cause: Core package not built or out of date
-- Fix: `pnpm -F @astryxdesign/core build` then restart Storybook
+- Check the Storybook terminal and browser console for the failed module's
+  import or compilation error.
+- For workspace imports, check the `workspaceAliases` table in
+  `apps/storybook/.storybook/main.ts`. Keep these aliases pointing at source;
+  rebuilding `dist/` does not repair a source compilation error.
 
 **"React is not defined"**
 
@@ -1084,11 +1096,12 @@ and doesn't need network to use.
 **"Unexpected 'stylex.defineVars' call at runtime"**
 
 - Cause: StyleX code trying to run without compilation
-- Fix: Storybook should load from `dist/` not `src/`. Check vite.config.ts aliases.
+- Fix: Check that `astryxStylex` and its StyleX aliases remain configured in
+  `apps/storybook/.storybook/main.ts`, alongside the matching Vite source aliases.
 
 **Changes not appearing in Storybook**
 
-- Rebuild the package: `pnpm -F @astryxdesign/core build`
+- Restart Storybook if source edits stop reloading
 - Hard refresh browser: Cmd+Shift+R (Mac) or Ctrl+Shift+R (Windows)
 - Clear Storybook cache: Remove `apps/storybook/node_modules/.cache`
 
@@ -1098,7 +1111,24 @@ Astryx accepts community translations via Crowdin. To help translate astryx
 into your language, visit <https://crowdin.com/project/astryx>. New locales are
 picked up automatically after a maintainer reviews the auto-generated
 translations PR. Direct PRs against `packages/core/locales/*.json` also work if
-you prefer that flow.
+you prefer that flow. After such a PR merges, a workflow uploads the messages it
+added or changed to Crowdin as approved translations, so the next Crowdin export
+keeps them. If it cannot upload a message, the run fails. It names the message
+when the cause is that message's, for example a key Crowdin does not have yet or
+a locale Crowdin has no language for; if it cannot read Crowdin at all, it fails
+before any upload. A push that merges a pull request titled exactly like a
+Crowdin export (`New Crowdin updates`, `New translations for en.json
+(<language>)`) is skipped, and in a land batch so are the batch's other pull
+requests, so do not title a pull request that way. Four more cases need a
+maintainer: a push of more than 300 files, or one whose commit message carries
+`[skip ci]` or another GitHub skip instruction, does not start the job; any two
+runs that send the same message can reach Crowdin in either order; and a
+message whose English text changes in the same push depends on Crowdin's
+setting for changed source strings. For any of these, a maintainer runs the
+workflow by hand with `since` set to the commit before that push, if no Crowdin
+export has merged since, rather than re-running a failed run, which would send
+that push's older text again. If an export has merged since, the translation is
+re-added in a new pull request.
 
 Calendar’s compact weekday labels, such as `Su` and `Mo`, are generated from
 Unicode CLDR data because browsers do not provide that format.

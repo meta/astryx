@@ -213,16 +213,6 @@ const flyoutStyles = stylex.create({
       MENU_MAX_BLOCK_SIZE_FALLBACK,
     ),
     '--_dropdown-menu-radius': radiusVars['--radius-container'],
-    // Theme corner variables inherit. Reset them, so a nested surface that the
-    // theme does not style hands out its own radius.
-    '--_dropdown-menu-radius-top-left': 'initial',
-    '--_dropdown-menu-radius-top-right': 'initial',
-    '--_dropdown-menu-radius-bottom-right': 'initial',
-    '--_dropdown-menu-radius-bottom-left': 'initial',
-    '--_dropdown-menu-radius-start-start': 'initial',
-    '--_dropdown-menu-radius-start-end': 'initial',
-    '--_dropdown-menu-radius-end-start': 'initial',
-    '--_dropdown-menu-radius-end-end': 'initial',
     '--_dropdown-menu-padding': spacingVars['--spacing-1'],
     padding: spacingVars['--spacing-1'],
     borderRadius: 'var(--_dropdown-menu-radius)',
@@ -315,16 +305,6 @@ const regionStyles = stylex.create({
       MENU_MAX_BLOCK_SIZE_FALLBACK,
     ),
     '--_dropdown-menu-radius': radiusVars['--radius-container'],
-    // Theme corner variables inherit. Reset them, so a nested surface that the
-    // theme does not style hands out its own radius.
-    '--_dropdown-menu-radius-top-left': 'initial',
-    '--_dropdown-menu-radius-top-right': 'initial',
-    '--_dropdown-menu-radius-bottom-right': 'initial',
-    '--_dropdown-menu-radius-bottom-left': 'initial',
-    '--_dropdown-menu-radius-start-start': 'initial',
-    '--_dropdown-menu-radius-start-end': 'initial',
-    '--_dropdown-menu-radius-end-start': 'initial',
-    '--_dropdown-menu-radius-end-end': 'initial',
     '--_dropdown-menu-padding': spacingVars['--spacing-1'],
     borderRadius: 'var(--_dropdown-menu-radius)',
   },
@@ -364,18 +344,10 @@ const regionStyles = stylex.create({
   hidden: {
     display: 'none',
   },
-  // A drilled-in view's frame carries the menu target, so a theme's corner
-  // variables reach it; its rows keep the default corners.
+  // A drilled-in view's frame carries the menu target, so a theme's menu
+  // radius and padding reach it; its rows keep the default corners.
   viewRowCorners: {
     '--_dropdown-menu-radius': radiusVars['--radius-container'],
-    '--_dropdown-menu-radius-top-left': 'initial',
-    '--_dropdown-menu-radius-top-right': 'initial',
-    '--_dropdown-menu-radius-bottom-right': 'initial',
-    '--_dropdown-menu-radius-bottom-left': 'initial',
-    '--_dropdown-menu-radius-start-start': 'initial',
-    '--_dropdown-menu-radius-start-end': 'initial',
-    '--_dropdown-menu-radius-end-start': 'initial',
-    '--_dropdown-menu-radius-end-end': 'initial',
     '--_dropdown-menu-padding': spacingVars['--spacing-1'],
   },
 });

@@ -8,6 +8,7 @@ import {
   shortUsage,
   formatFull,
   formatProps,
+  importNames,
 } from './component-format.mjs';
 
 describe('component accessibility guidance', () => {
@@ -544,6 +545,79 @@ describe('theming override example', () => {
       "Override in defineTheme: `components: {'table': {base: {/* CSS properties */}, 'density:value': {/* variant-specific */}}, 'table-cell': {base: {/* CSS properties */}, 'hover': {/* state-specific */}}}`",
     );
   });
+
+  it('quotes the component key in the derived-property example', () => {
+    const docs = {
+      name: 'HoverCard',
+      description: 'A card.',
+      theming: {
+        targets: [{className: 'astryx-hover-card'}],
+        vars: [{name: '--_radius', private: true}],
+        derived: [{property: 'borderRadius', vars: ['--_radius']}],
+      },
+    };
+
+    expect(formatFull(docs)).toContain(
+      "component overrides: `components: {'hover-card': {base: {borderRadius: '...'}}}`",
+    );
+  });
+});
+
+describe('import line', () => {
+  const family = {
+    name: 'Chat',
+    description: 'A family.',
+    components: [
+      {name: 'ChatMessage', props: []},
+      {name: 'ChatComposer', props: []},
+    ],
+  };
+
+  it('imports the members of a family doc whose name is not a member', () => {
+    expect(importNames(family, 'Chat')).toEqual([
+      'ChatMessage',
+      'ChatComposer',
+    ]);
+    expect(formatCompact(family, 'Chat', '@acme/ui/Chat')).toContain(
+      "**Import:** `import { ChatMessage, ChatComposer } from '@acme/ui/Chat';`",
+    );
+    expect(formatFull(family, {importHint: '@acme/ui/Chat'})).toContain(
+      "**Import:** `import {ChatMessage, ChatComposer} from '@acme/ui/Chat';`",
+    );
+  });
+
+  it('imports the read name when a member or the doc itself carries it', () => {
+    expect(importNames(family, 'ChatMessage')).toEqual(['ChatMessage']);
+    const table = {
+      name: 'Table',
+      components: [{name: 'Table'}, {name: 'TableRow'}],
+    };
+    expect(importNames(table, 'Table')).toEqual(['Table']);
+    const own = {
+      name: 'Menu',
+      props: [{name: 'items'}],
+      components: [{name: 'MenuItem'}],
+    };
+    expect(importNames(own, 'Menu')).toEqual(['Menu']);
+    expect(importNames({name: 'Button', props: []}, 'Button')).toEqual([
+      'Button',
+    ]);
+  });
+
+  it('imports the export’s spelling for a name typed in another case', () => {
+    expect(importNames(family, 'chatmessage')).toEqual(['ChatMessage']);
+    const nav = {
+      name: 'MobileNav',
+      description: 'A nav.',
+      components: [{name: 'MobileNav'}, {name: 'MobileNavToggle'}],
+    };
+    expect(formatCompact(nav, 'mobilenav', '@acme/ui/MobileNav')).toContain(
+      "**Import:** `import { MobileNav } from '@acme/ui/MobileNav';`",
+    );
+    expect(
+      formatCompact({name: 'Button', props: []}, 'button', '@acme/ui/Button'),
+    ).toContain("**Import:** `import { Button } from '@acme/ui/Button';`");
+  });
 });
 
 describe('short answer (compact)', () => {
@@ -599,6 +673,22 @@ describe('short answer (compact)', () => {
     expect(shortUsage({...docs, examples: [{code: long}]}, 'Widget')).toBe(
       '<Widget label="...">...</Widget>',
     );
+  });
+
+  it("uses a sub-component's own example when the answer is scoped from its parent doc", () => {
+    const scoped = {
+      name: 'Handle',
+      parentDoc: 'Splitter',
+      props: [{name: 'size', type: "'sm' | 'md'"}],
+      components: [
+        {name: 'Handle', props: [], examples: [{code: '<Handle size="sm" />'}]},
+      ],
+    };
+    expect(shortUsage(scoped, 'Handle')).toBe('<Handle size="sm" />');
+    expect(formatCompact(scoped, 'Handle', '@acme/s')).toContain('## Usage');
+    // Without a parent doc, an entry's examples are another component's.
+    const {parentDoc: _parentDoc, ...unscoped} = scoped;
+    expect(shortUsage(unscoped, 'Handle')).toBeNull();
   });
 
   it('prints no usage for a component with no example and no required prop', () => {

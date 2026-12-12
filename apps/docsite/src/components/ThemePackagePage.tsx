@@ -55,14 +55,19 @@ import {
 // server then strips on reload, etc.).
 const DEFAULT_THEME_PACKAGE = '@astryxdesign/theme-neutral';
 
-// The CLI command that copies a theme into the consumer's project as
-// editable source (see `astryx theme add`). The destination defaults to
-// `src/themes/<slug>/`. We invoke the scoped package (`@astryxdesign/cli`)
-// rather than the bare `astryx` bin so the copy-paste command works even when
-// the CLI isn't installed yet — bare `npx astryx` would resolve to an
-// unrelated package on the npm registry.
-function themeScaffoldCommand(slug: string): string {
-  return `npx @astryxdesign/cli theme add ${slug}`;
+// The commands that wire a theme into the consumer's app: install the theme
+// package, then `astryx theme add` records its built theme in the app's
+// generated themes module. `theme add` needs the package installed and writes
+// no editable source; `theme eject` forks the source. We invoke the scoped
+// package (`@astryxdesign/cli`) rather than the bare `astryx` bin so the
+// copy-paste command works even when the CLI isn't installed yet — bare
+// `npx astryx` would resolve to an unrelated package on the npm registry.
+function themeUseCommand(pkgName: string, slug: string): string {
+  return `npm install ${pkgName}\nnpx @astryxdesign/cli theme add ${slug}`;
+}
+
+function themeEjectCommand(slug: string): string {
+  return `npx @astryxdesign/cli theme eject ${slug}`;
 }
 
 // Strip "Theme: " prefix and " Theme" suffix from the registered
@@ -341,12 +346,13 @@ interface ThemeActionsProps {
 
 // Shared action cluster for the desktop sidebar and the mobile context
 // block. The primary action ("Use this theme") opens a popover with the
-// CLI command that copies the theme into the consumer's project; "Try in
+// commands that install the theme and add it to the consumer's app, and the
+// command that forks its source; "Try in
 // Playground" is secondary. The preview mode toggle lives beside the page
 // title (ThemeHeading), not here.
 function ThemeActions({selectedPkgName, customizeHref}: ThemeActionsProps) {
   const slug = packageNameToSlug(selectedPkgName);
-  const command = themeScaffoldCommand(slug);
+  const command = themeUseCommand(selectedPkgName, slug);
   // Capitalize the slug for the popover copy — some theme packages have no
   // registered displayName, so the slug is lowercase (e.g. "matcha").
   const displayName = slug.charAt(0).toUpperCase() + slug.slice(1);
@@ -359,11 +365,31 @@ function ThemeActions({selectedPkgName, customizeHref}: ThemeActionsProps) {
         content={
           <VStack gap={2}>
             <Text type="body">
-              Run this in a terminal in your project to add {displayName} as a
-              theme file you can edit.
+              Run these in a terminal in your project to install {displayName}{' '}
+              and add it to your app&apos;s themes.
             </Text>
             <CodeBlock
               code={command}
+              language="bash"
+              size="sm"
+              container="section"
+              width="100%"
+              isWrapped
+              hasLanguageLabel={false}
+              xstyle={styles.commandBlock}
+              onCopy={() => {
+                trackCopy({
+                  page: 'themes',
+                  target: 'cli_command',
+                  item: selectedPkgName,
+                });
+              }}
+            />
+            <Text type="body">
+              For a theme file you can edit, fork its source after the install:
+            </Text>
+            <CodeBlock
+              code={themeEjectCommand(slug)}
               language="bash"
               size="sm"
               container="section"
@@ -711,7 +737,7 @@ export function ThemePackagePage({
               gap={3}
               hasButtons={false}
               hasSnap
-              aria-label="Themes"
+              label="Themes"
               xstyle={mobileCarouselStyle}>
               {themePackages.map(pkg => {
                 const cardTheme = themeObjects[pkg.name];

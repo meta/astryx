@@ -553,6 +553,41 @@ describe('the two-state edge reveal (spec:AST-105 FR9)', () => {
     expect(motion.shown()).toBeNull();
   });
 
+  it('reads no layout when it reports what it shows while its edge rides a glide', async () => {
+    const {handle, panel, column, resize} = rowSetup();
+    const hold = resize(48);
+    const motion = playLayoutEdge(hold!, panel, handle, {
+      edge: 'inline-end',
+      rideWith: column,
+    });
+    await flushMicrotasks();
+    // The first frame starts every motion the change holds, at the change's
+    // start, as a browser's first frame does.
+    for (const entry of played) {
+      entry.startTime = 1000;
+    }
+    const boxes = vi.mocked(HTMLElement.prototype.getBoundingClientRect);
+    const boxesBefore = boxes.mock.calls.length;
+    const styles = vi.spyOn(window, 'getComputedStyle');
+    const extents: (number | undefined)[] = [];
+    for (const t of [0, 60, 120, 180, 240, 300]) {
+      setTimeline(1000 + t);
+      extents.push(motion.shown()?.extent);
+    }
+    // Asked six times, it reads no box and no style. Its extents are the
+    // column's edge on its glide, the ones a read of the boxes then gives.
+    expect(boxes.mock.calls.length - boxesBefore).toBe(0);
+    expect(styles).not.toHaveBeenCalled();
+    const fromReads: number[] = [
+      260, 152.42062830332813, 91.24889839405608, 63.640352757033256,
+      52.82841405370557, 49.03369375603272,
+    ];
+    expect(extents).toHaveLength(fromReads.length);
+    extents.forEach((extent, index) => {
+      expect(extent).toBeCloseTo(fromReads[index], 6);
+    });
+  });
+
   it('only cross-fades under Reduce Motion with a coarse pointer (design:reduced-motion DR2)', async () => {
     media = {
       '(prefers-reduced-motion: reduce)': true,

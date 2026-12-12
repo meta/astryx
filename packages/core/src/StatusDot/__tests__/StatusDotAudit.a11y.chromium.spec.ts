@@ -382,27 +382,21 @@ add(
   {directions: ['ltr', 'rtl']},
 );
 
-// Forced colors: the three status dots keep a solid 1px outline.
+// Forced colors: every dot, accent and neutral too, keeps a solid 1px outline.
 add(
   'forced',
   async (page, check, frame) => {
     const dots = await readDots(page);
     check(dots.length === TONES.length, `${dots.length} dots`);
     for (const dot of dots) {
-      if (
-        dot.variant === 'success' ||
-        dot.variant === 'warning' ||
-        dot.variant === 'error'
-      ) {
-        check(
-          dot.outline.style === 'solid',
-          `${dot.variant}: outline ${dot.outline.style}`,
-        );
-        check(
-          dot.outline.width === '1px',
-          `${dot.variant}: outline width ${dot.outline.width}`,
-        );
-      }
+      check(
+        dot.outline.style === 'solid',
+        `${dot.variant}: outline ${dot.outline.style}`,
+      );
+      check(
+        dot.outline.width === '1px',
+        `${dot.variant}: outline width ${dot.outline.width}`,
+      );
     }
     await frame('forced-colors', {dots});
   },

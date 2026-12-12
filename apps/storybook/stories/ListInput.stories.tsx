@@ -22,6 +22,7 @@ import {NumberInput} from '@astryxdesign/core/NumberInput';
 import {Selector} from '@astryxdesign/core/Selector';
 import {
   createReorderable,
+  FormLayout,
   type ReorderHandleOptions as ReorderHandle,
 } from '@astryxdesign/core';
 import {pixel, proportional} from '@astryxdesign/core/Table';
@@ -288,18 +289,34 @@ function TagOptionsExample({
 type ReorderHandleArgs = {
   placement: 'start' | 'end';
   revealBehavior: 'always' | 'adaptive';
+  labelLayout?: 'vertical' | 'horizontal-labels';
 };
 
 /** The reorderable's `handle` option: the handle's edge and how it reveals. */
 export const ReorderHandleOptions: StoryObj<ReorderHandleArgs> = {
-  args: {placement: 'end', revealBehavior: 'adaptive'},
+  args: {
+    placement: 'end',
+    revealBehavior: 'adaptive',
+    labelLayout: 'vertical',
+  },
   argTypes: {
     placement: {control: 'inline-radio', options: ['end', 'start']},
     revealBehavior: {control: 'inline-radio', options: ['always', 'adaptive']},
+    labelLayout: {
+      control: 'inline-radio',
+      options: ['vertical', 'horizontal-labels'],
+    },
   },
-  render: ({revealBehavior, placement}) => (
-    <TagOptionsExample isReorderable handle={{revealBehavior, placement}} />
-  ),
+  render: ({revealBehavior, placement, labelLayout}) => {
+    const example = (
+      <TagOptionsExample isReorderable handle={{revealBehavior, placement}} />
+    );
+    return labelLayout === 'horizontal-labels' ? (
+      <FormLayout direction="horizontal-labels">{example}</FormLayout>
+    ) : (
+      example
+    );
+  },
 };
 
 /** Controlled tag options with validation at list, item, and field scope. */

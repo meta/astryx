@@ -17,7 +17,7 @@ function CarouselFixture() {
       data-testid="carousel-a11y"
       hasLoop
       hasSnap
-      aria-label="Featured work"
+      label="Featured work"
       style={{width: 240}}>
       {['One', 'Two', 'Three', 'Four'].map(label => (
         <div key={label} style={{width: 180, minWidth: 180, height: 80}}>

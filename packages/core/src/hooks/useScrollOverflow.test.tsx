@@ -439,6 +439,50 @@ describe('useScrollOverflow', () => {
     unmount();
   });
 
+  it('commits an edge change in the scroll event itself, so a spent arrow takes no later press', async () => {
+    const el = document.createElement('div');
+    fakeScrollBox(el, {scrollWidth: 600, clientWidth: 300});
+    stubRendered(el, true);
+    const {result, unmount} = renderHook(() => useScrollOverflow());
+    act(() => {
+      result.current.scrollRef(el);
+    });
+    await layOut(el);
+    expect(result.current.overflowEnd).toBe(true);
+
+    fakeScrollBox(el, {scrollWidth: 600, clientWidth: 300, scrollLeft: 300});
+    act(() => {
+      el.dispatchEvent(new Event('scroll'));
+      // Rendered before the scroll event returns, not when the batch ends.
+      expect(result.current.overflowEnd).toBe(false);
+    });
+    unmount();
+  });
+
+  it('renders nothing for a scroll that changes no edge', async () => {
+    const el = document.createElement('div');
+    fakeScrollBox(el, {scrollWidth: 900, clientWidth: 300, scrollLeft: 100});
+    stubRendered(el, true);
+    let renders = 0;
+    const {result, unmount} = renderHook(() => {
+      renders += 1;
+      return useScrollOverflow();
+    });
+    act(() => {
+      result.current.scrollRef(el);
+    });
+    await layOut(el);
+    expect(result.current.overflowStart).toBe(true);
+    expect(result.current.overflowEnd).toBe(true);
+    const before = renders;
+    fakeScrollBox(el, {scrollWidth: 900, clientWidth: 300, scrollLeft: 200});
+    act(() => {
+      el.dispatchEvent(new Event('scroll'));
+    });
+    expect(renders).toBe(before);
+    unmount();
+  });
+
   it('returns the same fields as before, with no way to report a position', () => {
     const {result, unmount} = renderHook(() => useScrollOverflow());
     expect(Object.keys(result.current).sort()).toEqual([

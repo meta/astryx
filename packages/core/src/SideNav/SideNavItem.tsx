@@ -141,6 +141,26 @@ const styles = stylex.create({
     gap: spacingVars['--spacing-1'],
     pointerEvents: 'auto',
   },
+  // A disabled item's expand control takes the pointer back from
+  // navItemStyles.disabled, because only the item's own link or action is
+  // disabled.
+  operableWhenDisabled: {
+    cursor: {
+      default: 'pointer',
+      ':is(:disabled,[aria-disabled="true"])': 'default',
+    },
+    pointerEvents: 'auto',
+  },
+  // A disabled whole-row parent is operable, so its label keeps text contrast
+  // (4.5:1) with the secondary text color instead of the disabled one.
+  operableParentLabel: {
+    color: colorVars['--color-text-secondary'],
+  },
+  // The chevron belongs to the operable expand control, so it keeps enabled
+  // paint.
+  enabledChevron: {
+    color: colorVars['--color-text-primary'],
+  },
   // The group clips its rows only for the 0fr collapse animation. Nested rows
   // sit flush with the group, so a permanent clip would cut off their focus
   // ring, which paints outside the row. The expanded group therefore stops
@@ -478,7 +498,8 @@ export interface SideNavItemProps extends BaseProps<HTMLElement> {
    */
   children?: ReactNode;
   /**
-   * Enables collapse behavior for items with children.
+   * Collapse behavior for items with children. An item with children is
+   * collapsible by default; pass `false` to keep its children always shown.
    *
    * - `true` — collapsible, starts expanded
    * - Object — configured:
@@ -489,7 +510,7 @@ export interface SideNavItemProps extends BaseProps<HTMLElement> {
    * runs `onClick`, and a separate chevron button expands and collapses the
    * children. Without either, clicking the row toggles them.
    *
-   * @default false
+   * @default true for an item with children
    */
   collapsible?:
     | boolean
@@ -637,9 +658,11 @@ export function SideNavItem({
   const [uncontrolledCollapsed, setUncontrolledCollapsed] = useState(
     itemCollapsibleConfig.defaultIsCollapsed ?? false,
   );
-  const isItemCollapsed = isItemControlled
-    ? itemControlledCollapsed
-    : uncontrolledCollapsed;
+  // `collapsible={false}` always shows the children, even when the item was
+  // collapsed before it stopped being collapsible.
+  const isItemCollapsed =
+    isItemCollapsible &&
+    (isItemControlled ? itemControlledCollapsed : uncontrolledCollapsed);
 
   const toggleItemCollapse = useCallback(() => {
     const next = !isItemCollapsed;
@@ -658,9 +681,13 @@ export function SideNavItem({
   const hasIndependentToggle =
     isItemCollapsible && hasPrimaryAction && !isCollapsed;
   const hasActions = !!actions;
+  // The row itself is the expand toggle: it has no link or action of its own.
+  const isRowExpandToggle =
+    isItemCollapsible && !hasIndependentToggle && !isCollapsed;
+  const isRowActionDisabled = isDisabled && !isRowExpandToggle;
 
   const handleClick = (e: React.MouseEvent) => {
-    if (isDisabled) {
+    if (isRowActionDisabled) {
       e.preventDefault();
       return;
     }
@@ -710,8 +737,13 @@ export function SideNavItem({
         size: 'sm',
         // `inherit` so a selected row's icon follows the row to HighlightText
         // under forced colors. Identical to `primary` otherwise: both token
-        // families are emitted from one expression.
-        color: isSelected ? 'inherit' : isDisabled ? 'disabled' : 'secondary',
+        // families are emitted from one expression. A disabled parent's icon
+        // is its operable flyout trigger's only cue, so it keeps 3:1.
+        color: isSelected
+          ? 'inherit'
+          : isDisabled && !hasChildren
+            ? 'disabled'
+            : 'secondary',
       });
 
     // Shared collapsed item styles — used by trigger, link, and button.
@@ -732,6 +764,7 @@ export function SideNavItem({
           size === 'lg' && styles.itemCollapsedLg,
           isSelected && navItemStyles.selected,
           isDisabled && navItemStyles.disabled,
+          isDisabled && hasChildren && styles.operableWhenDisabled,
         ),
         // Spread after `rest`, so keep the caller's class beside these.
         rest.className,
@@ -858,6 +891,7 @@ export function SideNavItem({
             styles.expandChevron,
             styles.expandChevronInRow,
             !isItemCollapsed && styles.expandChevronExpanded,
+            isDisabled && styles.enabledChevron,
           ]}
         />
       )}
@@ -872,10 +906,14 @@ export function SideNavItem({
 
   const itemStyleArgs = [
     navItemStyles.item,
-    interactionOverlayStyles.backgroundColor,
+    // A disabled row's own action takes no press, so the row paints no hover
+    // fill, even when its expand toggle or actions take the pointer.
+    !isRowActionDisabled && interactionOverlayStyles.backgroundColor,
     navItemStyles[size],
     isSelected && navItemStyles.selected,
     isDisabled && navItemStyles.disabled,
+    isDisabled && isRowExpandToggle && styles.operableWhenDisabled,
+    isDisabled && isRowExpandToggle && styles.operableParentLabel,
   ] as const;
   const rowIndent =
     depth > 0 && indentStyles[size === 'sm' ? 'sm' : 'md'](depth);
@@ -947,7 +985,7 @@ export function SideNavItem({
       ? {'aria-current': isSelected ? ('page' as const) : undefined}
       : {
           'aria-current': isSelected ? ('page' as const) : undefined,
-          'aria-disabled': isDisabled || undefined,
+          'aria-disabled': isRowActionDisabled || undefined,
           'aria-expanded': isItemCollapsible ? !isItemCollapsed : undefined,
           'aria-controls': isItemCollapsible ? `${id}-children` : undefined,
         };
@@ -961,7 +999,7 @@ export function SideNavItem({
           ref={ref}
           href={href}
           as={as}
-          isDisabled={isDisabled}
+          isDisabled={isRowActionDisabled}
           onClick={handleClick}
           {...rest}
           {...rowPrimaryAriaProps}
@@ -993,6 +1031,8 @@ export function SideNavItem({
             {...focusOutlineProps.focusVisible(
               styles.expandToggle,
               interactionOverlayStyles.backgroundColor,
+              isDisabled && styles.operableWhenDisabled,
+              isDisabled && styles.enabledChevron,
             )}>
             <Icon
               icon="chevronDown"
@@ -1015,7 +1055,7 @@ export function SideNavItem({
   } else {
     const ariaProps = {
       'aria-current': isSelected ? ('page' as const) : undefined,
-      'aria-disabled': isDisabled || undefined,
+      'aria-disabled': isRowActionDisabled || undefined,
       'aria-expanded': isItemCollapsible ? !isItemCollapsed : undefined,
       'aria-controls': isItemCollapsible ? `${id}-children` : undefined,
       'data-testid': testId,
@@ -1026,7 +1066,7 @@ export function SideNavItem({
         ref={ref}
         href={href}
         as={as}
-        isDisabled={isDisabled}
+        isDisabled={isRowActionDisabled}
         onClick={handleClick}
         {...rest}
         {...ariaProps}

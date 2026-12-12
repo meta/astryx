@@ -25,7 +25,7 @@ export const docs = {
       name: 'name',
       type: 'string',
       description:
-        'Name of the nearest theme, or default when no provider is present.',
+        'Name of the nearest Theme. Outside a Theme provider it is the registered theme named on the root element, else "default".',
     },
     {
       name: 'mode',
@@ -37,7 +37,7 @@ export const docs = {
       name: 'token',
       type: '(name: string) => string',
       description:
-        'Resolve a single design token to its current CSS value for the effective mode.',
+        'Resolve a single design token to its current CSS value for the effective mode. Returns an empty string for an unknown token name.',
     },
     {
       name: 'tokens',
@@ -92,9 +92,9 @@ export const docsDense = {
   description:
     'Programmatic access to theme tokens for SVG/canvas/charts needing JS values instead of CSS vars.',
   returnDescriptions: {
-    name: 'nearest theme name or default.',
+    name: 'nearest Theme name; outside a provider, registered theme named on root element, else "default".',
     mode: 'resolved light/dark mode.',
-    token: 'resolve one design token for effective mode.',
+    token: 'resolve one design token for effective mode; unknown name → empty string.',
     tokens:
       'all tokens resolved for current mode; stable until theme/mode changes; same resolver as resolveThemeTokens.',
   },

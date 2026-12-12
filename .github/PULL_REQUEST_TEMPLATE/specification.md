@@ -35,6 +35,7 @@
 - R5 pull request or issue references remaining:
 - R6 ruled open questions still listing options:
 - R7 project status (build status or work order):
+- R8 caller rules (a rule on callers to work around a limit Astryx has):
 
 ## Scope
 

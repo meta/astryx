@@ -5,6 +5,10 @@ import {useState} from 'react';
 import {SelectableCard} from '@astryxdesign/core/SelectableCard';
 import {Text} from '@astryxdesign/core/Text';
 import {Button} from '@astryxdesign/core/Button';
+import {CheckboxInput} from '@astryxdesign/core/CheckboxInput';
+import {Link} from '@astryxdesign/core/Link';
+import {SelectableCardGroup} from '@astryxdesign/core/SelectableCardGroup';
+import {TextInput} from '@astryxdesign/core/TextInput';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
 
 const meta: Meta<typeof SelectableCard> = {
@@ -232,6 +236,63 @@ export const WithNestedButton: Story = {
   },
 };
 
+function NestedControls({name}: {name: string}) {
+  const [note, setNote] = useState('');
+  const [isGift, setIsGift] = useState(false);
+  return (
+    <VStack gap={2}>
+      <Text type="body" weight="bold">
+        {name}
+      </Text>
+      <Button
+        label={`${name} details`}
+        variant="secondary"
+        onClick={() => {}}
+      />
+      <Link href="#terms">{`${name} terms`}</Link>
+      <TextInput label={`${name} note`} value={note} onChange={setNote} />
+      <CheckboxInput
+        label={`${name} gift`}
+        value={isGift}
+        onChange={setIsGift}
+      />
+      <div
+        contentEditable
+        suppressContentEditableWarning
+        role="textbox"
+        aria-label={`${name} message`}>
+        Message
+      </div>
+    </VStack>
+  );
+}
+
+export const NestedContent: Story = {
+  render: function NestedContent() {
+    const [isSelected, setIsSelected] = useState(false);
+    const [plan, setPlan] = useState<string | null>('basic');
+    return (
+      <VStack gap={4}>
+        <SelectableCard
+          label="Standalone"
+          isSelected={isSelected}
+          onChange={setIsSelected}
+          width={280}>
+          <NestedControls name="Standalone" />
+        </SelectableCard>
+        <SelectableCardGroup label="Plan" value={plan} onChange={setPlan}>
+          <SelectableCard value="basic" label="Basic" width={280}>
+            <NestedControls name="Basic" />
+          </SelectableCard>
+          <SelectableCard value="pro" label="Pro" width={280}>
+            <NestedControls name="Pro" />
+          </SelectableCard>
+        </SelectableCardGroup>
+      </VStack>
+    );
+  },
+};
+
 export const Disabled: Story = {
   tags: ['visual-theme-matrix'],
   render: () => (
@@ -382,6 +443,41 @@ export const NarrowWidth: Story = {
       description: {
         story:
           'Cards at a narrow width, as in a side panel: text wraps to more lines, and the ring and padding keep their size.',
+      },
+    },
+  },
+};
+
+export const ReadOnlyNestedControls: Story = {
+  name: 'Read-only controls inside',
+  render: () => {
+    const [isSelected, setIsSelected] = useState(false);
+    return (
+      <SelectableCard
+        label="Workspace"
+        isSelected={isSelected}
+        onChange={setIsSelected}
+        width={320}>
+        <VStack gap={2}>
+          <Text type="body" weight="bold">
+            Workspace
+          </Text>
+          <CheckboxInput label="Pinned" value isReadOnly onChange={() => {}} />
+          <input
+            aria-label="Plan code"
+            aria-readonly="true"
+            readOnly
+            value="PRO"
+          />
+        </VStack>
+      </SelectableCard>
+    );
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A read-only checkbox and a read-only text field inside a card keep their own presses: pressing them does not select the card.',
       },
     },
   },

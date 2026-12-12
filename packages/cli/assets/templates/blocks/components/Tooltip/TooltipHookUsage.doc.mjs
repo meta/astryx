@@ -4,13 +4,13 @@
 export const doc = {
   type: 'block',
   exampleFor: 'Tooltip',
-  alsoExampleFor: ['useTooltip'],
+  alsoExampleFor: ['Tooltip', 'useTooltip'],
   alsoShowcaseFor: ['useTooltip'],
   name: 'Tooltip — Hook Usage',
   displayName: 'Tooltip — Hook Usage',
   description:
-    'Tooltip using the useTooltip hook for programmatic control.',
+    'The useTooltip hook wired to a custom trigger without the Tooltip wrapper: the hook supplies the ref, aria-describedby and the rendered tooltip.',
   isReady: true,
   aspectRatio: 4 / 3,
-  componentsUsed: ['Tooltip', 'Button', 'Center'],
+  componentsUsed: ['Button', 'Center'],
 };

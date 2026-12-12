@@ -129,8 +129,9 @@ import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import {normalizeDayOfWeek} from '../utils/dateTypes';
 import {getWeekdayHeaders} from '../Calendar/getWeekdayHeaderNames';
-import {useTouchPresentation} from '../utils/touchPresentation';
+import {MonthPager} from './datePickerTouch';
 import {MonthScroller, type MonthScrollerHandle} from './MonthScroller';
+import {useTouchPresentation} from '../utils/touchPresentation';
 import {MonthYearWheels} from './MonthYearWheels';
 import {
   DEFAULT_MONTH_REACH,
@@ -693,6 +694,8 @@ export function TouchDateField({
     isSheetOpen ? sheetBodyRef : inputRef,
   );
   const [isWheelOpen, setIsWheelOpen] = useState(false);
+  const {isTouch} = useTouchPresentation();
+  const MonthGrid = isTouch ? MonthPager : MonthScroller;
   const scrollerHandleRef = useRef<MonthScrollerHandle | null>(null);
   const previousArrowRef = useRef<HTMLButtonElement | null>(null);
   const nextArrowRef = useRef<HTMLButtonElement | null>(null);
@@ -758,6 +761,8 @@ export function TouchDateField({
       ? null
       : clampIndex(anchoredMonthIndex, minMonthIndex, maxMonthIndex),
   );
+  // Each open remounts the month grid on its anchor month.
+  const [openCount, setOpenCount] = useState(0);
   const monthIndex =
     chosenMonthIndex ??
     clampIndex(anchorMonthIndex, minMonthIndex, maxMonthIndex);
@@ -816,6 +821,17 @@ export function TouchDateField({
 
   const openSheet = useCallback(() => {
     if (!isEffectivelyDisabled) {
+      // Each open starts on the value's month, else today's, clamped to min
+      // and max. A value change does not move the open sheet.
+      const opening =
+        value != null && /^\d{4}-\d{2}-\d{2}$/.test(value)
+          ? plainDateFromISO(value)
+          : today;
+      if (opening != null) {
+        setAnchoredMonthIndex(monthModel.indexOf(opening));
+      }
+      setMonthIndex(null);
+      setOpenCount(count => count + 1);
       // Always onto the calendar, whatever was showing last time. The wheels
       // are a detour taken to reach a far month, not a mode to be left in:
       // reopening into them would answer a question the user has not asked
@@ -823,7 +839,20 @@ export function TouchDateField({
       setIsWheelOpen(false);
       setIsSheetOpen(true);
     }
-  }, [isEffectivelyDisabled]);
+  }, [isEffectivelyDisabled, value, today, monthModel]);
+
+  // An open the sheet reports goes through openSheet, so it starts on the
+  // same month as any other open.
+  const handleSheetOpenChange = useCallback(
+    (nextOpen: boolean) => {
+      if (nextOpen) {
+        openSheet();
+      } else {
+        setIsSheetOpen(false);
+      }
+    },
+    [openSheet],
+  );
 
   const handleClear = useCallback(() => {
     fireChange(undefined);
@@ -985,7 +1014,6 @@ export function TouchDateField({
   // wheels close it is already resting on the new month. Under a finger,
   // UIDatePicker moves a chosen date with these wheels
   // (datePicker.calendar.monthYearWheels.changesDate).
-  const {isTouch} = useTouchPresentation();
   const handleWheelChange = useCallback(
     (next: number) => {
       setMonthIndex(next);
@@ -1233,8 +1261,8 @@ export function TouchDateField({
             styles.panelBeneath,
             isWheelOpen && styles.panelBeneathHidden,
           )}>
-          <MonthScroller
-            key={`${minMonthIndex}:${maxMonthIndex}`}
+          <MonthGrid
+            key={`${minMonthIndex}:${maxMonthIndex}:${anchorMonthIndex}:${openCount}`}
             handleRef={scrollerHandleRef}
             monthModel={monthModel}
             minMonthIndex={minMonthIndex}
@@ -1441,7 +1469,7 @@ export function TouchDateField({
       {statusIcon}
       <BottomSheet
         isOpen={isSheetOpen}
-        onOpenChange={setIsSheetOpen}
+        onOpenChange={handleSheetOpenChange}
         label={t('@astryx.dateInput.dialogLabel')}
         // The picker is a fixed height by construction, so the sheet should be
         // exactly as tall as it is rather than claiming a viewport budget.

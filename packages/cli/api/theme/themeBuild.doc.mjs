@@ -36,7 +36,7 @@ export const doc = {
     'each output against disk, returning the drift: the CI guard for committed, generated theme CSS.',
   importPath: '@astryxdesign/cli/api',
   signature:
-    'themeBuild(file: string, options?: {out?: string, check?: boolean, iconsSpecifier?: string}, ctx?: {cwd?: string}): Promise<ThemeBuildResponse | ThemeBuildCheckResponse | null>',
+    'themeBuild(file: string, options?: {out?: string, check?: boolean, iconsSpecifier?: string}, ctx?: {cwd?: string, projectCore?: boolean}): Promise<ThemeBuildResponse | ThemeBuildCheckResponse | null>',
   keywords: [
     'theme',
     'build',
@@ -80,6 +80,13 @@ export const doc = {
         'Directory the theme file, a relative out path, and the returned output paths resolve against. Every output a build writes is inside it, including the default outputs beside the theme file.',
       default: 'process.cwd()',
     },
+    {
+      name: 'ctx.projectCore',
+      type: 'boolean',
+      description:
+        "Build with the project's installed @astryxdesign/core only, never the Core the CLI carries. Without it, a build uses the project's Core when one is installed and the CLI's own Core otherwise. When the project has no Core of its own, the build fails with ERR_CORE_NOT_FOUND before it writes anything.",
+      default: 'false',
+    },
   ],
   returns: [
     {
@@ -120,7 +127,7 @@ export const doc = {
     },
     {
       code: 'ERR_CORE_NOT_FOUND',
-      when: '@astryxdesign/core/theme cannot be imported; a built, resolvable @astryxdesign/core is required',
+      when: "@astryxdesign/core/theme cannot be imported; a built, resolvable @astryxdesign/core is required. With ctx.projectCore, also when the project's own Core is not installed",
     },
     {
       code: 'ERR_CORE_INCOMPATIBLE',

@@ -21,13 +21,13 @@ import {themeProps} from '../utils/themeProps';
 import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 
 describe('FieldLabel', () => {
-  it('sets the label in the semibold weight', () => {
+  it('sets the label in the medium weight', () => {
     // A 500 weight resolves to the regular face in fonts with no 500 face.
     render(<FieldLabel label="Email" inputID="email-input" />);
     const label = screen.getByText('Email').closest('label');
     expect(label).not.toBeNull();
     expect(declaredValue(label as Element, 'font-weight')).toBe(
-      'var(--font-weight-semibold)',
+      'var(--font-weight-medium)',
     );
   });
 
@@ -391,6 +391,20 @@ describe('FieldLabel', () => {
       // so no synthetic click fires but the control receives focus.
       expect(onClick).not.toHaveBeenCalled();
       expect(document.getElementById('ctrl')).toHaveFocus();
+    });
+
+    it('does not forward a click on a disclosure summary in a ReactNode description', async () => {
+      const user = userEvent.setup();
+      const onClick = renderWithControl({
+        description: (
+          <details>
+            <summary>Why we ask</summary>
+            For receipts
+          </details>
+        ),
+      });
+      await user.click(screen.getByText('Why we ask'));
+      expect(onClick).not.toHaveBeenCalled();
     });
 
     it('does NOT forward description clicks for a group label', async () => {

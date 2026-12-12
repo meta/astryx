@@ -49,7 +49,7 @@ export default function ChatComposerDrawerAttachments() {
         drawer={
           <ChatComposerDrawer>
             <Stack direction="vertical" gap={2} width="100%">
-              <Carousel gap={1}>
+              <Carousel label="Attachments" gap={1}>
                 {IMAGE_ATTACHMENTS.map(img => (
                   <Thumbnail
                     key={img.id}

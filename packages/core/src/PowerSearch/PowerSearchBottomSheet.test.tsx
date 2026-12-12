@@ -360,12 +360,17 @@ const valueTypesConfig: PowerSearchConfig = {
           label: 'is',
           value: {
             type: 'custom',
-            Editor: ({value, onChange, placeholder}) => (
+            Editor: ({value, onChange, onSave, placeholder}) => (
               <input
                 aria-label="Color editor"
                 placeholder={placeholder}
                 value={value ?? ''}
                 onChange={e => onChange(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') {
+                    onSave?.(e.currentTarget.value.toUpperCase());
+                  }
+                }}
               />
             ),
             getString: v => v.toUpperCase(),
@@ -5976,6 +5981,29 @@ describe('PowerSearch sheet value types (FR17)', () => {
           field: 'color',
           operator: 'is',
           value: {type: 'custom', value: 'teal'},
+        },
+      ],
+      'add',
+      0,
+    );
+  });
+
+  it("custom: the editor's onSave stages the value, and Done applies it", () => {
+    const {onChange} = setupValues();
+    openAddFlow();
+    tapRow('Color');
+    const editor = within(sheet()).getByLabelText('Color editor');
+    fireEvent.change(editor, {target: {value: 'teal'}});
+    fireEvent.keyDown(editor, {key: 'Enter'});
+    expect(onChange).not.toHaveBeenCalled();
+    addFilter();
+    done();
+    expect(onChange).toHaveBeenCalledWith(
+      [
+        {
+          field: 'color',
+          operator: 'is',
+          value: {type: 'custom', value: 'TEAL'},
         },
       ],
       'add',

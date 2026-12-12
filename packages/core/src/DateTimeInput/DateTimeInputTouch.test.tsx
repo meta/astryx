@@ -353,6 +353,148 @@ describe('DateTimeInput touch surface', () => {
     expect(dateField()).not.toHaveValue('March 15, 2026, 2:30 PM');
   });
 
+  it('opens on the month of a value set after mount while closed', () => {
+    withMonthLayout(() => {
+      const {rerender} = render(
+        <DateTimeInput
+          label="Meeting"
+          presentation="bottom-sheet"
+          onChange={() => {}}
+        />,
+      );
+      rerender(
+        <DateTimeInput
+          label="Meeting"
+          presentation="bottom-sheet"
+          value={'2026-06-14T09:30' as ISODateTimeString}
+          onChange={() => {}}
+        />,
+      );
+      openDateSheet();
+    });
+    expect(
+      document.querySelector('[data-panel="date"] button[aria-expanded]'),
+    ).toHaveTextContent('June 2026');
+    const junePane = screen.getByRole('grid', {name: 'June 2026'});
+    expect(
+      within(junePane)
+        .getByRole('button', {name: /June 14, 2026/})
+        .closest('[role="gridcell"]'),
+    ).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it("reopens on the value's month after browsing away, the value unchanged", () => {
+    withMonthLayout(() => {
+      render(
+        <DateTimeInput
+          label="Meeting"
+          presentation="bottom-sheet"
+          min={'2026-01-01T00:00' as ISODateTimeString}
+          max={'2026-12-31T23:59' as ISODateTimeString}
+          value={'2026-03-21T09:30' as ISODateTimeString}
+          onChange={() => {}}
+        />,
+      );
+      openDateSheet();
+      fireEvent.click(screen.getByRole('button', {name: 'Next month'}));
+      fireEvent.click(screen.getByRole('button', {name: 'Next month'}));
+      expect(
+        document.querySelector('[data-panel="date"] button[aria-expanded]'),
+      ).toHaveTextContent('May 2026');
+      fireEvent.keyDown(screen.getByRole('dialog'), {key: 'Escape'});
+      openDateSheet();
+      expect(
+        document.querySelector('[data-panel="date"] button[aria-expanded]'),
+      ).toHaveTextContent('March 2026');
+      const tabStops = [
+        ...document.querySelectorAll<HTMLElement>(
+          '[data-scroller="months"] [data-date]',
+        ),
+      ].filter(day => day.tabIndex === 0);
+      expect(tabStops.map(day => day.dataset.date)).toEqual(['2026-03-21']);
+    });
+  });
+
+  it('repositions the date grid when the selected day changes after browsing away', () => {
+    withMonthLayout(() => {
+      const props = {
+        label: 'Meeting',
+        presentation: 'bottom-sheet' as const,
+        min: '2026-01-01T00:00' as ISODateTimeString,
+        max: '2026-12-31T23:59' as ISODateTimeString,
+        onChange: () => {},
+      };
+      const {rerender} = render(
+        <DateTimeInput
+          {...props}
+          value={'2026-06-14T09:30' as ISODateTimeString}
+        />,
+      );
+      openDateSheet();
+      fireEvent.click(screen.getByRole('button', {name: 'Next month'}));
+      expect(
+        document.querySelector('[data-panel="date"] button[aria-expanded]'),
+      ).toHaveTextContent('July 2026');
+      fireEvent.keyDown(screen.getByRole('dialog'), {key: 'Escape'});
+      rerender(
+        <DateTimeInput
+          {...props}
+          value={'2026-06-20T09:30' as ISODateTimeString}
+        />,
+      );
+      openDateSheet();
+      expect(
+        document.querySelector('[data-panel="date"] button[aria-expanded]'),
+      ).toHaveTextContent('June 2026');
+      expect(
+        within(screen.getByRole('grid', {name: 'June 2026'}))
+          .getByRole('button', {name: /June 20, 2026/})
+          .closest('[role="gridcell"]'),
+      ).toHaveAttribute('aria-selected', 'true');
+      // The month the grid shows holds the one tab stop: the selected day.
+      const tabStops = [
+        ...document.querySelectorAll<HTMLElement>(
+          '[data-scroller="months"] [data-date]',
+        ),
+      ].filter(day => day.tabIndex === 0);
+      expect(tabStops.map(day => day.dataset.date)).toEqual(['2026-06-20']);
+    });
+  });
+
+  it('opens on the month of a value set after mount while closed when min and max are set', () => {
+    withMonthLayout(() => {
+      const {rerender} = render(
+        <DateTimeInput
+          label="Meeting"
+          presentation="bottom-sheet"
+          min={'2026-01-01T00:00' as ISODateTimeString}
+          max={'2026-12-31T23:59' as ISODateTimeString}
+          onChange={() => {}}
+        />,
+      );
+      rerender(
+        <DateTimeInput
+          label="Meeting"
+          presentation="bottom-sheet"
+          min={'2026-01-01T00:00' as ISODateTimeString}
+          max={'2026-12-31T23:59' as ISODateTimeString}
+          value={'2026-08-14T09:30' as ISODateTimeString}
+          onChange={() => {}}
+        />,
+      );
+      openDateSheet();
+    });
+    expect(
+      document.querySelector('[data-panel="date"] button[aria-expanded]'),
+    ).toHaveTextContent('August 2026');
+    const augustPane = screen.getByRole('grid', {name: 'August 2026'});
+    expect(
+      within(augustPane)
+        .getByRole('button', {name: /August 14, 2026/})
+        .closest('[role="gridcell"]'),
+    ).toHaveAttribute('aria-selected', 'true');
+  });
+
   it('uses a custom timePlaceholder on the touch time segment', () => {
     render(
       <DateTimeInput

@@ -239,6 +239,9 @@ and any later fill or outline treatment requires separate visual review.
 
 ## Decision links
 
+- `spec:AST-144` — ToggleButtonGroup's single mode is the toggle form of a
+  single choice that can be cleared (FR4).
+
 - `spec:AST-002/DEC-1` — public API admission is explicit and evidence-backed.
 - `family:navigation-destinations` — Button link mode retains the shared
   navigation safety contract.

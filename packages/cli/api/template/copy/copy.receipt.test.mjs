@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file The template.copy receipt discloses replaced demo media and demo
- * content. Templates are picked by what their source contains, not by slug, so
- * catalog renames do not break the suite.
+ * @file The template.copy receipt reports setup needs and replaced demo media
+ * and content. Templates are picked by what their source contains, not by
+ * slug, so catalog renames do not break the suite.
  */
 
 import {describe, it, expect, beforeEach, afterEach} from 'vitest';
@@ -15,6 +15,7 @@ import {templateCopy} from './copy.mjs';
 import {templateShow} from '../show/show.mjs';
 import {templateSkeleton} from '../skeleton/skeleton.mjs';
 import {DEMO_CONTENT_MODULE} from '../../../foundation/discovery/template-adapter.mjs';
+import {recordDeclaredSettings} from '../../../foundation/env/cli-command.mjs';
 
 const SLOW = 60_000;
 const FIXTURE_REF = /\/template-assets\/[\w.-]+\.(\w+)/g;
@@ -47,6 +48,39 @@ async function findTemplate(type, predicate) {
   return {id: found.dirName, refs: fixtureRefs(found.filePath)};
 }
 
+describe('template.copy receipt — missing Astryx packages', () => {
+  let dir;
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tmpl-receipt-'));
+  });
+  afterEach(() => fs.rmSync(dir, {recursive: true, force: true}));
+
+  it('names a theme package the page imports and the project lacks', async () => {
+    const all = /** @type {Array<{dirName: string, type: string, filePath: string}>} */ (
+      await discoverTemplates()
+    );
+    const found = all.find(
+      t =>
+        t.type === 'page' &&
+        fs.existsSync(t.filePath) &&
+        fs
+          .readFileSync(t.filePath, 'utf-8')
+          .includes("from '@astryxdesign/theme-neutral/built'"),
+    );
+    if (!found) throw new Error('no page template imports a theme package');
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({
+        dependencies: {react: '^19.0.0', '@astryxdesign/core': '^0.7.0'},
+      }),
+    );
+    const res = await template(found.dirName, {targetPath: './dest', cwd: dir});
+    expect(res.data.missingPackages).toContain('@astryxdesign/theme-neutral');
+    expect(res.data.missingPackages).not.toContain('@astryxdesign/core');
+    expect(res.data.installCommand).toMatch(/@astryxdesign\/theme-neutral(?!@)/);
+  }, SLOW);
+});
+
 describe('template.copy receipt — replaced demo media', () => {
   let dir;
   beforeEach(() => {
@@ -78,6 +112,83 @@ describe('template.copy receipt — replaced demo media', () => {
     const res = await template(id, {targetPath: './dest', cwd: dir});
     expect(res.data.demoMediaReplaced).toBe(0);
   }, SLOW);
+});
+
+it('scopes install commands to the destination when either path uses a link', () => {
+  const dir = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), 'tmpl $receipt-')),
+  );
+  try {
+    const app = path.join(dir, 'apps', 'web');
+    fs.mkdirSync(app, {recursive: true});
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({
+        workspaces: ['apps/*'],
+        devDependencies: {'@stylexjs/babel-plugin': '^0.19.0'},
+      }),
+    );
+    fs.writeFileSync(
+      path.join(app, 'package.json'),
+      '{"dependencies":{"recharts":"^3.10.1"}}',
+    );
+    const filePath = path.join(dir, 'Scorecard.tsx');
+    fs.writeFileSync(
+      filePath,
+      "import 'recharts';\nimport '@heroicons/react';\nimport '@stylexjs/stylex';\n",
+    );
+    /** @type {Parameters<typeof templateCopy>[0]} */
+    const match = {
+      dirName: 'scorecard',
+      name: 'Scorecard',
+      description: '',
+      type: 'page',
+      filePath,
+      docPath: '',
+    };
+    const linkedApp = path.join(dir, 'linked-app');
+    fs.symlinkSync(app, linkedApp, 'junction');
+    const fromRoot = templateCopy(match, {
+      cwd: dir,
+      targetPath: 'linked-app/src/page.tsx',
+    });
+    const fromApp = templateCopy(match, {
+      cwd: linkedApp,
+      targetPath: 'src/page.tsx',
+      overwrite: true,
+    });
+
+    expect(fromRoot.data.missingPackages).toEqual(['@heroicons/react']);
+    expect(fromApp.data.missingPackages).toEqual(['@heroicons/react']);
+    const installFromApp =
+      process.platform === 'win32'
+        ? 'npm --prefix .. --workspace ./../apps/web install'
+        : 'npm install';
+    expect(fromApp.data.installCommand).toContain(
+      `${installFromApp} @heroicons/react`,
+    );
+    expect(fromRoot.data.installCommand).toContain(
+      'npm --prefix . --workspace ./apps/web install @heroicons/react',
+    );
+    expect(fromRoot.data.notes).toEqual([
+      `Install missing dependencies: ${fromRoot.data.installCommand}`,
+    ]);
+
+    recordDeclaredSettings(dir, [
+      {name: '@example/integration', installGuidance: 'example add {packages}'},
+    ]);
+    const withGuidance = templateCopy(match, {
+      cwd: dir,
+      targetPath: 'apps/web/src/page.tsx',
+      overwrite: true,
+    });
+    expect(withGuidance.data.installGuidance).toBe(
+      'example add @heroicons/react',
+    );
+  } finally {
+    recordDeclaredSettings(dir, []);
+    fs.rmSync(dir, {recursive: true, force: true});
+  }
 });
 
 describe('template.copy receipt — replaced demo content', () => {

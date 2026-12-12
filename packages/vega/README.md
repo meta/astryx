@@ -28,8 +28,11 @@ Renders [Vega](https://vega.github.io/vega/) and [Vega-Lite](https://vega.github
 Vega is published **only** under the `@canary` dist-tag, so you must request that tag explicitly. There is no `latest` version to install yet.
 
 ```bash
-npm install @astryxdesign/vega@canary @astryxdesign/charts@canary @astryxdesign/core@canary vega vega-lite
+npm install @astryxdesign/vega@canary @astryxdesign/charts@canary @astryxdesign/core@canary vega vega-lite vega-util
 ```
+
+`vega`, `vega-lite` and `vega-util` are required peers. The package also needs
+React 19.2 or later (`react` and `react-dom` `>=19.2.0`).
 
 `@astryxdesign/charts` and `@astryxdesign/core` are peer dependencies, so your
 app shares one copy of each: charts owns the shared data-visualization palette
@@ -37,6 +40,9 @@ that Vega charts and the compositional charts both color their series from, and
 the wrapper reads the active `<Theme>` from core to resolve tokens to concrete
 values. A canary pins both peers to its own build, so install them from the
 same `@canary` tag.
+
+`vega`, `vega-lite` and `vega-util` are peer dependencies too, so you choose
+their versions. The `logger` fields in `compileOptions` and `viewOptions` take `vega-util`'s `LoggerInterface`.
 
 > Canary builds follow `main`'s tip, published at most once an hour and on demand (`0.x.y-canary.g<sha>`). They can break between any two versions — pin an exact version if you need stability.
 

@@ -33,8 +33,12 @@ function sortedBy(): string {
 }
 
 function clickHeader(label: string, shiftKey = false): void {
+  // The Sort button is named by its column label, which sits beside it.
   const button = Array.from(container.querySelectorAll('th button')).find(
-    candidate => candidate.textContent?.startsWith(label),
+    candidate =>
+      document
+        .getElementById(candidate.getAttribute('aria-labelledby') ?? '')
+        ?.textContent?.startsWith(label),
   );
   if (button == null) {
     throw new Error(`no sortable header "${label}"`);

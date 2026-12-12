@@ -21,15 +21,6 @@ export {
   type SyntaxToken,
 } from '@astryxdesign/core/CodeBlock';
 
-// SelectableCardGroup — a set of selectable cards with the semantics of its
-// selection: one choice is a radio group, several a group of checkboxes
-export {
-  SelectableCardGroup,
-  SelectableCardGroupItem,
-  type SelectableCardGroupProps,
-  type SelectableCardGroupItemProps,
-} from './SelectableCardGroup';
-
 // CircleCheckIndicator — the iOS multiple-selection circle, a checkbox-family
 // indicator a theme can map to `checkbox`
 export {CircleCheckIndicator} from './CircleCheckIndicator';
@@ -42,9 +33,6 @@ export {
   type EmojiOption,
   type EmojiCategory,
 } from './EmojiPicker';
-
-// CommentPin — avatar-first anchor for one or grouped annotation threads
-export {CommentPin, type CommentPinProps} from './CommentPin';
 
 // Comments family — a panel, standalone thread, and controlled composer
 export {
@@ -75,17 +63,6 @@ export {
   type CommentVersion,
   type CommentActivityEvent,
 } from './Comments';
-
-// TransferList — controlled dual-panel collection input
-export {
-  TransferList,
-  TransferListSelector,
-  transferListVars,
-  type TransferListOption,
-  type TransferListProps,
-  type TransferListSelectorCommitBehavior,
-  type TransferListSelectorProps,
-} from './TransferList';
 
 // LineClamp — clamp arbitrary content to N lines (facebook/astryx#4180)
 export {LineClamp, type LineClampProps} from './LineClamp';
@@ -133,66 +110,23 @@ export {
 // Schedule — experimental full-calendar views
 export * from './Schedule';
 
-// SVG Icon system — CSS-variable-driven multi-variation icons
+// IconNext — Icon plus themeable topoicon glyphs
 export {
-  SVGIcon,
-  type SVGIconProps,
-  type SVGIconVariation,
-  type SVGIconSize,
-  type SVGIconColor,
-  type SVGIconDef,
-  type IconShape,
-  type IconShapeRole,
-  iconVars,
-  variations,
-  opticalSize,
-  xIcon,
-  checkIcon,
-  bellIcon,
-  homeIcon,
-  settingsIcon,
-  calendarIcon,
-  menuIcon,
-  heartIcon,
-  eyeIcon,
-  starIcon,
-  folderIcon,
-  shieldIcon,
-  searchIcon,
-  mailIcon,
-  lockIcon,
-  starterIcons,
-  WeightedSVGIcon,
-  WeightedIconSprite,
-  weightedIconSymbolId,
-  type WeightedSVGIconProps,
-  type WeightedIconSpriteProps,
-  buildWeightedIcon,
-  parseSVGPaths,
-  ICON_WEIGHTS,
-  type IconWeight,
-  type WeightedIconDef,
-  type WeightedIconLayer,
-  type WeightedIconPath,
-  type BuildWeightedIconOptions,
-  registerWeightProbe,
-  xWeightedIcon,
-  checkWeightedIcon,
-  bellWeightedIcon,
-  homeWeightedIcon,
-  settingsWeightedIcon,
-  calendarWeightedIcon,
-  menuWeightedIcon,
-  heartWeightedIcon,
-  eyeWeightedIcon,
-  starWeightedIcon,
-  folderWeightedIcon,
-  shieldWeightedIcon,
-  searchWeightedIcon,
-  mailWeightedIcon,
-  lockWeightedIcon,
-  weightedStarterIcons,
-} from './SVGIcon';
+  IconNext,
+  type IconNextProps,
+  type TopoiconVariant,
+  topoiconGlyphs,
+  isTopoiconGlyph,
+  type TopoiconGlyph,
+  topoiconStarterGlyphs,
+  defineTopoiconSet,
+  withTopoiconAxis,
+  topoiconStandardSet,
+  topoiconMonoSet,
+  type TopoiconAxis,
+  type TopoiconSet,
+  type TopoiconPixelGrid,
+} from './IconNext';
 
 // Chart components — composable d3-based data visualization
 export {
@@ -339,7 +273,10 @@ export * from './CircularProgress';
 // ListInput — compact editor for short collections of simple records
 export * from './ListInput';
 
-export {useTableInfinityVirtualization} from './TableInfinity/useTableInfinityVirtualization';
+export {
+  useTableInfinityVirtualization,
+  type TableInfinityOptions,
+} from './TableInfinity/useTableInfinityVirtualization';
 export {
   useTableInfinityMeasuredRows,
   type TableInfinityMeasuredRows,
@@ -466,3 +403,10 @@ export {
   type UseTableServerPaginationConfig,
   type UseTableServerPaginationResult,
 } from './TableServerPagination/useTableServerPagination';
+
+export {
+  useTablePrefetch,
+  type TablePrefetchRequest,
+  type TablePrefetchTrigger,
+  type UseTablePrefetchOptions,
+} from './TablePrefetch/useTablePrefetch';

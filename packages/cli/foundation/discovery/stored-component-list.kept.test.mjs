@@ -15,6 +15,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import {useTestCacheHome} from '../../test-utils/test-home.mjs';
 import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
 
 const SLOW = 60_000;
@@ -56,9 +57,8 @@ vi.mock('./stored-self-audit.mjs', async importOriginal => {
 let storedComponentList;
 /** @type {import('vitest').Mock} */
 let inputsUnchanged;
-const savedCache = process.env.XDG_CACHE_HOME;
-const CACHE = path.join(TEMP_ROOT, 'cache');
-const STORE = path.join(CACHE, 'astryx', 'catalogs');
+/** The kept store, in a home of the test file's own. */
+const STORE = useTestCacheHome(TEMP_ROOT);
 /** A Core folder, outside the repository, whose files keep their stamps. */
 const CORE = path.join(TEMP_ROOT, 'core');
 const DOC = path.join(CORE, 'src', 'Glint', 'Glint.doc.mjs');
@@ -71,7 +71,6 @@ beforeAll(async () => {
     path.join(FAKE_CLI_ROOT, 'clients', 'cli', 'build-id.generated.json'),
     JSON.stringify({id: 'stored-list-check-test'}),
   );
-  process.env.XDG_CACHE_HOME = CACHE;
   // A run's first kept gather makes the folder; verdicts are kept only in it.
   (await import('../fs/gather-cache.mjs')).makeGatherCacheDir();
   fs.mkdirSync(path.dirname(DOC), {recursive: true});
@@ -93,8 +92,6 @@ beforeAll(async () => {
 });
 
 afterAll(() => {
-  if (savedCache === undefined) delete process.env.XDG_CACHE_HOME;
-  else process.env.XDG_CACHE_HOME = savedCache;
   fs.chmodSync(STORE, 0o700);
   fs.rmSync(TEMP_ROOT, {recursive: true, force: true});
 });

@@ -265,10 +265,10 @@ lit row with the pressed overlay instead (AR1).
   stays the popover's invoker for the extent of the press, the same mechanism
   the layer runtime's keep-open props use. Under a mouse, the trigger holds the
   pointer while the pointer is over it. The menu's layer holds it while the
-  pointer is outside both. When the show waits for another popover operation,
-  the press model no longer tracks that press, so only the invoker hold applies
-  and a release off the trigger dismisses (a gap against
-  `component:DropdownMenu` FR8).
+  pointer is outside both. When a menu's show waits for another popover
+  operation, or a controlled menu opens during a mouse press, the menu takes
+  that press at its show, and the press model decides its release as for a
+  show accepted at once.
 - `family:overlay-dismissal` owns Escape ordering; unchanged here.
 
 ## Verification map

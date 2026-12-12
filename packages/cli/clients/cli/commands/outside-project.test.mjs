@@ -32,6 +32,14 @@ import {
   checkComputerAgentText,
   checkNewestRelease,
 } from '../../../api/doctor/doctor.mjs';
+import {
+  userCacheDir,
+  userConfigDir,
+} from '../../../foundation/env/user-dirs.mjs';
+import {
+  pointUserFolders,
+  restoreUserFolders,
+} from '../../../test-utils/test-home.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CLI_ROOT = path.resolve(HERE, '../../..');
@@ -666,8 +674,9 @@ describe('init outside a project (own)', () => {
     '--user writes only the computer-level agent text and its link, in the home folder',
     async () => {
       const home = tmpDir('home');
-      vi.stubEnv('HOME', home);
-      vi.stubEnv('USERPROFILE', home);
+      // Every per-user folder under this home, so nothing the command
+      // writes lands outside it unseen.
+      const replaced = pointUserFolders(home);
       try {
         const r = await answer(
           ['--json', 'init', '--user'],
@@ -676,11 +685,18 @@ describe('init outside a project (own)', () => {
         expect(r.status).toBe(0);
         expect(r.written).toEqual([]);
         expect(r.envelope.type).toBe('init.user');
-        // The per-user cache and settings may also live under this home
-        // folder.
+        // Besides the agent text, only the CLI's own per-user settings, and
+        // its cache, where it keeps them on this platform (on macOS,
+        // ~/Library/Application Support and ~/Library/Caches).
+        const settings = path.relative(home, userConfigDir()) + path.sep;
+        const cache = path.relative(home, userCacheDir()) + path.sep;
         expect(
           filesIn(home).filter(
-            f => !f.startsWith('.cache') && !f.startsWith('.config'),
+            f =>
+              !f.startsWith(cache) &&
+              ![`${settings}settings.json`, `${settings}state.json`].includes(
+                f,
+              ),
           ),
         ).toEqual([path.join('.agents', 'skills', 'astryx', 'SKILL.md')]);
         // Claude Code's folder is a link to it.
@@ -690,7 +706,7 @@ describe('init outside a project (own)', () => {
             .isSymbolicLink(),
         ).toBe(true);
       } finally {
-        vi.unstubAllEnvs();
+        restoreUserFolders(replaced);
       }
     },
     SLOW,

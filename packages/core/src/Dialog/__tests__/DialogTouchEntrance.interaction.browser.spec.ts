@@ -345,7 +345,131 @@ test.describe('under a finger (spec:AST-094 FR35)', () => {
     await page.keyboard.press('Escape');
     await expect(openDialogs(page)).toHaveCount(0);
   });
+
+  test("once the dialog has entered, a tap on its action runs, though the hold's own release runs late (spec:AST-094 FR35)", async ({
+    page,
+  }) => {
+    await expectActionOnceEntered(page, null);
+  });
+
+  test("once the dialog has entered, a tap on its action runs, though its content animates for longer and the hold's own release runs late (spec:AST-094 FR35)", async ({
+    page,
+  }) => {
+    await expectActionOnceEntered(page, 'longer content');
+  });
+
+  test("once the dialog has entered, a tap on its action runs, though a scroll-driven animation runs on it and the hold's own release runs late (spec:AST-094 FR35)", async ({
+    page,
+  }) => {
+    test.skip(
+      !(await page.evaluate(() => 'ScrollTimeline' in window)),
+      'this engine has no scroll-driven animations',
+    );
+    await expectActionOnceEntered(page, 'scroll-driven');
+  });
 });
+
+/**
+ * Under a finger, with every animation's `finished` settling late, as on a
+ * busy main thread, so the entrance hold's own release waits: opens the Info
+ * dialog, adds `extra` while it enters, and taps its action once its own
+ * entrance has played out. The tap reaches the action while the release
+ * still waits.
+ */
+async function expectActionOnceEntered(
+  page: Page,
+  extra: 'longer content' | 'scroll-driven' | null,
+): Promise<void> {
+  await openStory(page, storybook(), INFO);
+  await page.evaluate(() => {
+    let settle: () => void = () => {};
+    const late = new Promise<void>(resolve => {
+      settle = resolve;
+    });
+    (window as unknown as {__settleFinished: () => void}).__settleFinished =
+      settle;
+    const finished = Object.getOwnPropertyDescriptor(
+      Animation.prototype,
+      'finished',
+    );
+    Object.defineProperty(Animation.prototype, 'finished', {
+      configurable: true,
+      async get(this: Animation) {
+        const animation = await (finished?.get?.call(
+          this,
+        ) as Promise<Animation>);
+        await late;
+        return animation;
+      },
+    });
+  });
+  const driver = await touchDriver(page);
+  await driver.tap(
+    await centerOf(page.getByRole('button', {name: 'Open Info Modal'})),
+  );
+  const entering = () =>
+    (document.querySelector('dialog[open]')?.getAnimations() ?? []).filter(
+      animation =>
+        animation.timeline === document.timeline &&
+        animation.playState === 'running',
+    ).length;
+  await page.waitForFunction(entering);
+  await openDialogs(page).evaluate((dialog, kind) => {
+    if (kind === 'longer content') {
+      // Content that animates for 5 s: longer than the entrance, and no
+      // part of it.
+      const animated = document.createElement('span');
+      dialog.append(animated);
+      animated.animate([{opacity: 1}, {opacity: 0.5}], {duration: 5000});
+    } else if (kind === 'scroll-driven') {
+      // It ends only where a scroll of the page ends.
+      const {ScrollTimeline} = window as unknown as {
+        ScrollTimeline: new (options: {source: Element}) => AnimationTimeline;
+      };
+      new Animation(
+        new KeyframeEffect(
+          dialog,
+          [{outlineColor: 'transparent'}, {outlineColor: 'transparent'}],
+          {duration: 1000},
+        ),
+        new ScrollTimeline({source: document.documentElement}),
+      ).play();
+    }
+  }, extra);
+  await page.waitForFunction(() => {
+    const dialog = document.querySelector('dialog[open]');
+    return (
+      dialog != null &&
+      dialog
+        .getAnimations()
+        .every(
+          animation =>
+            animation.timeline !== document.timeline ||
+            animation.playState !== 'running',
+        )
+    );
+  });
+  await frames(page);
+  const action = page.getByRole('button', {name: 'Got it'});
+  await action.evaluate(button => {
+    const counts = window as unknown as {actionClicks: number};
+    counts.actionClicks = 0;
+    button.addEventListener('click', () => {
+      counts.actionClicks++;
+    });
+  });
+  await driver.tap(await centerOf(action));
+  await expect
+    .poll(async () =>
+      page.evaluate(
+        () => (window as unknown as {actionClicks: number}).actionClicks,
+      ),
+    )
+    .toBe(1);
+  await page.evaluate(() => {
+    (window as unknown as {__settleFinished: () => void}).__settleFinished();
+  });
+}
 
 test.describe('with a mouse on a touch screen', () => {
   test('a click on the backdrop while the dialog enters closes it, as before: only a finger is held', async ({

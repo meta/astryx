@@ -85,7 +85,7 @@ export const docs = {
   ],
   usage: {
     description:
-      'Makes a container element clickable while preserving nested interactive element behavior. Solves the "nested interactive elements" problem: when a card is clickable but contains buttons/links, clicking those should NOT trigger the card\'s action. Detects interactive ancestors between the click target and the container, and ignores text selections. Supports href navigation (including middle-click and Ctrl/Cmd+click for new tabs).',
+      'Makes a container element clickable while preserving nested interactive element behavior. Solves the "nested interactive elements" problem: when a card is clickable but contains buttons/links, clicking those should NOT trigger the card\'s action. Detects interactive ancestors between the click target and the container, and ignores text selections. Supports href navigation (including middle-click and Ctrl/Cmd+click for new tabs). The same rules are exported for surfaces that cannot use the hook: `INTERACTIVE_SELECTORS` lists the selectors that count as a nested interactive element, `hasInteractiveAncestor(target, container)` says whether a click target belongs to one of them inside the container, and `hasTextSelection(node)` says whether the node holds a text selection.',
     bestPractices: [
       {
         guidance: true,
@@ -141,7 +141,7 @@ export const docsDense = {
   },
   usage: {
     description:
-      'Makes container element clickable while preserving nested interactive element behavior. Solves "nested interactive elements" problem: when card is clickable but contains buttons/links, clicking those must NOT trigger card\'s action. Detects interactive ancestors between click target + container, ignores text selections. Supports href navigation (incl. middle-click + Ctrl/Cmd+click for new tabs).',
+      'Makes container element clickable while preserving nested interactive element behavior. Solves "nested interactive elements" problem: when card is clickable but contains buttons/links, clicking those must NOT trigger card\'s action. Detects interactive ancestors between click target + container, ignores text selections. Supports href navigation (incl. middle-click + Ctrl/Cmd+click for new tabs). Shared rules exported for surfaces w/o the hook: `INTERACTIVE_SELECTORS` (nested-interactive selectors), `hasInteractiveAncestor(target, container)`, `hasTextSelection(node)`.',
     bestPractices: [
       {
         guidance: true,

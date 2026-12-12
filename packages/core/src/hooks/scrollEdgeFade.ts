@@ -47,12 +47,12 @@ const FADE = {
 // tablets overlay their scrollbars and show them only while scrolling. So a
 // viewport with its native scrollbar fades only under a coarse primary
 // pointer. A mouse or a trackpad sees no fade.
-const TOUCH = '@media (pointer: coarse)';
-
+// Keep these keys literal. An app's Babel config can turn a computed key into
+// a helper call before StyleX reads it. StyleX cannot evaluate that call.
 const NATIVE = {
-  maskImage: {default: null, [TOUCH]: FADE},
+  maskImage: {default: null, '@media (pointer: coarse)': FADE},
   // Keyboard scrolling brings a focused child clear of the fade.
-  scrollPaddingInline: {default: null, [TOUCH]: FADED},
+  scrollPaddingInline: {default: null, '@media (pointer: coarse)': FADED},
 } as const;
 
 // A viewport that hides its native scrollbar has no other sign, so it fades

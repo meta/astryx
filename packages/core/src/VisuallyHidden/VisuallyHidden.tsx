@@ -5,7 +5,7 @@
  * @input Uses React createElement/ElementType, stylex
  * @output Exports VisuallyHidden component and VisuallyHiddenProps
  * @position Accessibility primitive; renders content in the a11y tree while
- *   hiding it visually (icon-only labels, aria-live regions, SR-only context)
+ *   hiding it visually (icon-only labels, SR-only context)
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/VisuallyHidden/VisuallyHidden.doc.mjs
@@ -24,7 +24,8 @@ import * as stylex from '@stylexjs/stylex';
  * omits `className`/`style` and applies a fixed, non-overridable clip block —
  * styling a visually-hidden node is always a mistake. The accessibility
  * pass-throughs from `BaseProps` (`aria-*`, `role`, `id`, `data-*`, event
- * handlers) remain, since the live-region use case needs them.
+ * handlers) remain, so the hidden text can carry an `id` that a control's
+ * `aria-describedby` or `aria-labelledby` points to.
  *
  * `xstyle` stays declared and documented as ignored, because released 0.7.2
  * accepted it through `BaseProps`: narrowing the interface would force every
@@ -47,8 +48,7 @@ export interface VisuallyHiddenProps extends Omit<
   /**
    * HTML tag to render as. Defaults to `'span'` (inline) for the common
    * icon-label case; pass a block element such as `'div'` when wrapping block
-   * content or hosting an `aria-live` region. This is a structural choice, not
-   * a visual one.
+   * content. This is a structural choice, not a visual one.
    *
    * @default 'span'
    */
@@ -92,17 +92,15 @@ const styles = stylex.create({
  * Renders its children in the accessibility tree while hiding them visually.
  *
  * Use for content that assistive technology must perceive but sighted users
- * should not see: accessible names for icon-only controls, `aria-live`
- * announcement regions, and supplementary screen-reader context.
+ * should not see: accessible names for icon-only controls and supplementary
+ * screen-reader context. It adds no live region of its own; to announce a
+ * change, call `useAnnounce`.
  *
  * @example
  * ```
  * <IconButton icon="trash" label="">
  *   <VisuallyHidden>Delete incident</VisuallyHidden>
  * </IconButton>
- * <VisuallyHidden as="div" aria-live="polite">
- *   {`Moved ${task} to ${column}`}
- * </VisuallyHidden>
  * ```
  */
 export function VisuallyHidden({

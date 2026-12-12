@@ -90,6 +90,16 @@ export interface AnimatorHandle {
    * the per-frame write of a drag.
    */
   set(values: AnimatorValues): void;
+  /**
+   * Moves the given channels by these amounts at once, as when the layout
+   * moves the element under them, and keeps their motion. A channel moving
+   * on a spring keeps its spring, velocity and target, so its motion goes on
+   * from the shifted value. A coasting channel shifts whole, its end
+   * included, except opacity, which coasts on from the shifted value and
+   * still stops at 0 or 1. A channel at rest takes the amount and stays
+   * there. No promise resolves: the motion goes on.
+   */
+  shift(offsets: AnimatorValues): void;
   /** Every channel's value on screen now. */
   get(): AnimatorSnapshot;
   /** Every channel's velocity on screen now, in units per second. */
@@ -133,7 +143,8 @@ function motionValues(values: AnimatorValues | undefined): MotionValues {
 /**
  * A coast from `from` at `velocity` on the momentum decay a scroll view
  * uses, ending at rest. The theme does not change this decay. An opacity
- * coast stops at 0 or 1.
+ * coast stops at 0 or 1, and a shift plans it again from the shifted value,
+ * so it still stops there.
  */
 function momentum(
   from: number,
@@ -150,6 +161,19 @@ function momentum(
     duration,
     at: t => (t >= duration ? end : glide.value(t)),
     velocity: t => (t >= duration ? 0 : glide.velocity(t)),
+    ...(isUnit
+      ? {
+          // A coast that a shift moves past 0 or 1 starts at that edge, so
+          // its value stays between 0 and 1.
+          rebased: (shifted: number, velocity: number) =>
+            momentum(
+              Math.min(1, Math.max(0, shifted)),
+              velocity,
+              threshold,
+              true,
+            ),
+        }
+      : {}),
   };
 }
 
@@ -256,6 +280,11 @@ export function createAttachableAnimator(): {
         motion.set(motionValues(values));
       }
     },
+    shift(offsets) {
+      if (!inactive()) {
+        motion.rebase(motionValues(offsets));
+      }
+    },
     get() {
       return snapshot(channel => motion.get(channel));
     },
@@ -302,8 +331,9 @@ const REST = {x: 0, y: 0, scale: 1, rotate: 0, opacity: 1} as const;
 /**
  * Animates `element` with the motion Core uses. `animate` springs channels to
  * a target on the state-change motion, and `decay` coasts them from a release
- * velocity. `set` jumps them, `get` and `getVelocity` read them, `stop` halts
- * them, and `destroy` lets the element go. Under Reduce Motion every call is
+ * velocity. `set` jumps them, and `shift` moves them by an amount, as a layout
+ * change does, while their motion goes on. `get` and `getVelocity` read them,
+ * `stop` halts them, and `destroy` lets the element go. Under Reduce Motion every call is
  * planned. A move becomes a short cross-fade on a touch screen, and it lands
  * at once with a mouse.
  *

@@ -94,6 +94,12 @@ inputs:
     description: JSON map of a pull-request label to the jobs it adds to `peak`.
     required: false
     default: '{}'
+  auto-legs:
+    description: >-
+      Jobs this run adds to `peak` without a label: the swizzle-proof legs a
+      pull request without `ci:run-swizzle` starts for its own change.
+    required: false
+    default: '0'
   leg-widths:
     description: >-
       JSON map of a matrix job to `{"tight": n, "full": m}`: how many of its
@@ -165,6 +171,7 @@ runs:
         PEAK: ${{ inputs.peak }}
         MAIN: ${{ inputs.main }}
         LABEL_LEGS: ${{ inputs.label-legs }}
+        AUTO_LEGS: ${{ inputs.auto-legs }}
         LEG_WIDTHS: ${{ inputs.leg-widths }}
         WIDE: ${{ inputs.wide }}
         MAX_WAIT_MINUTES: ${{ inputs.max-wait-minutes }}
@@ -234,6 +241,8 @@ runs:
             }
             const extra = JSON.parse(process.env.LABEL_LEGS || '{}');
             for (const label of labels) peak += extra[label] ?? 0;
+            // The swizzle-proof legs this pull request starts without the label.
+            peak += Math.max(0, Number(process.env.AUTO_LEGS) || 0);
             // Only a label someone with write access applied counts. The
             // shared check's own notices name a suite, so they stay quiet here.
             if (labels.includes(RELEASE_CRITICAL)) {

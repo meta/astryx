@@ -16,6 +16,7 @@
  */
 
 import React, {
+  use,
   useCallback,
   useMemo,
   useRef,
@@ -71,6 +72,7 @@ import {
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/PowerSearch/PowerSearchValueEditor.generated';
 import {buildRelativeDateOptions} from './relativeDateOptions';
+import {createSharedContext} from '../utils/sharedContext';
 
 registerEnglishFallback(english);
 
@@ -777,6 +779,9 @@ function DateRangeEditor({
         value={currentValue}
         onChange={handleChange}
         hasClear={false}
+        // The editor sits in PowerSearch's popover. A sheet over that popover
+        // would cover the filter it edits, so the calendar stays a popover.
+        presentation="popover"
       />
     </div>
   );
@@ -941,6 +946,17 @@ function EntityListEditor({
   );
 }
 
+/**
+ * Tells the edit popover that a custom editor called `onSave`. The popover
+ * skips its own Enter save for that key event. Only the popover provides it.
+ */
+export const CustomEditorSaveContext = createSharedContext<(() => void) | null>(
+  'CustomEditorSaveContext',
+  1,
+  null,
+);
+CustomEditorSaveContext.displayName = 'CustomEditorSaveContext';
+
 function CustomEditor({
   operatorValue,
   filterValue,
@@ -949,13 +965,14 @@ function CustomEditor({
 }: {
   operatorValue: OperatorValue & {type: 'custom'};
   filterValue: FilterValue | undefined;
-  onChange: (value: FilterValue) => void;
+  onChange: (value: FilterValue, shouldSave?: boolean) => void;
   isDisabled?: boolean;
 }) {
   const t = useComponentTranslator();
   const currentValue =
     filterValue?.type === 'custom' ? filterValue.value : null;
   const EditorComponent = operatorValue.Editor;
+  const onEditorSave = use(CustomEditorSaveContext);
 
   return (
     <EditorComponent
@@ -963,6 +980,12 @@ function CustomEditor({
       onChange={value => {
         if (value != null) {
           onChange({type: 'custom', value});
+        }
+      }}
+      onSave={value => {
+        onEditorSave?.();
+        if (value != null) {
+          onChange({type: 'custom', value}, true);
         }
       }}
       placeholder={t('@astryx.powersearch.valueEditor.enterValuePlaceholder')}

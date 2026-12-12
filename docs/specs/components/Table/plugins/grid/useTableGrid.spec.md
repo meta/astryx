@@ -3,9 +3,9 @@ schema_version: 3
 template_version: 4
 kind: module
 id: module:Table/useTableGrid
-authority: draft
-archive_reason: null
-superseded_by: null
+authority: archived
+archive_reason: superseded
+superseded_by: module:Table/TableAccessibility
 approved_by: null
 approved_at: null
 owners: [cixzhang]

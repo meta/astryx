@@ -10,6 +10,6 @@ export const doc = {
   aspectRatio: 1,
   isShowcase: true,
   description:
-    'A vertical form layout with text input fields.',
+    'A vertical form layout with nested horizontal rows for paired fields.',
   componentsUsed: ['FormLayout', 'TextInput'],
 };
