@@ -161,6 +161,12 @@ remain in `useTableColumnResize.doc.mjs`.
 - **PR2 — One measurement path.** Indicator extent reuses the module's existing
   shared resize observation of the table. Disclosure adds no observer, and extent
   measurement MUST NOT observe anything whose size the indicator itself changes.
+- **PR3 — The module keeps its width logic.** Its pointer drag, keyboard
+  resize and width measurement read the header cells' layout and write each
+  resizable column's width, through `columnWidths` when the app controls them.
+  None of the shared engines that `architecture:react-component-runtime` INV19
+  lists reads or writes table column widths, so the module holds that logic
+  itself and INV19's size limit does not move it to an engine.
 
 ## Accessibility contract
 
