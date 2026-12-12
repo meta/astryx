@@ -28,15 +28,15 @@ deciding_specs:
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Governing contract      | None. No prop, type, or behavior a person sees changes; each surface's own record keeps what it shows and when.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| System behavior         | A public import carries what renders without interaction. Core loads its modules statically and cuts a module's cost before it defers its load. Only the surfaces INV1 lists load on demand: tooltips and layers that are not immediately visible, on first intent or at a moment their own record names (INV1–INV6). Core adds no other deferred load: none that waits for the first paint or for idle time, and none on intent, except `Item`'s deprecated swipe `import()` until CLN-0025 (INV1, INV11, DEC-6). Lab's emoji data `import()` is outside this scope: INV11 governs Core modules. Opt-in capabilities are reachable only through their own import (INV7). A failing check holds both per entry (INV9, DEC-3).                                                                                                     |
-| End-user impact         | A page carries a listed layer's code only after intent or at a moment its own record names, and no capability it does not import. A page that does not import a feature's module carries none of its code: a Table that never windows carries no windowing code. The first open of a listed layer surface can wait for its module; the trigger, its name, and focus are there before it loads.                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| Builder impact          | A component author imports Core modules statically. A large feature goes in its own module (INV7); an optional feature inside a component stays within 0.3 KB gzip where it is unused (INV10). Only the surfaces INV1 lists use the shared module loader. An app that wants to split its code wraps Core components in `React.lazy` and `Suspense` itself. A load-timing problem is solved by cutting cost first; only a tooltip or a layer that is not immediately visible may instead load on demand, by joining INV1's list (INV1, INV11, DEC-6). The check names the import chain that breaks a boundary.                                                                                                                                                                                                                     |
-| Compatibility/readiness | Additive and internal: no public API changes. Current-state impact lists today's crossings; the allowlist records each one until it is fixed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Review checks           | Reject a static import of a listed surface's module (INV1) or a capability module from a public import outside the allowlist; any Core component's static import of the Tooltip or HoverCard path for its own tooltip or card passes (system model); a static import of another surface's module that exceeds INV10's budget with no allowlist row; an `import()`, `React.lazy`, or module-loader call in Core outside INV1's list, apart from `Item`'s deprecated swipe `import()`, kept until CLN-0025 removes it in 0.8.0; see INV11; a load that waits for the first paint or for idle time, unless it is a listed surface's load at a moment its own record names; an `import()` of a touch module; a listed surface whose trigger loses its ARIA wiring, focus, or an early intent across the load; a layout shift on load. |
-| Governing rules         | DEC-1 (narrowed by DEC-6), DEC-2, DEC-3, DEC-6; `architecture:react-component-runtime` INV13; `architecture:component-style-authoring` INV6; `spec:AST-080` DEC-5; `spec:AST-013` FR9.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Area                    | Contract                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Governing contract      | None. No prop, type, or behavior a person sees changes; each surface's own record keeps what it shows and when.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| System behavior         | A public import carries what renders without interaction. Core loads its modules statically and cuts a module's cost before it defers its load. Only the surfaces INV1 lists load on demand: tooltips and layers that are not immediately visible, on first intent or at a moment their own record names (INV1–INV6). Core adds no other deferred load: none that waits for the first paint or for idle time, and none on intent (INV1, INV11, DEC-6). Lab's emoji data `import()` is outside this scope: INV11 governs Core modules. Opt-in capabilities are reachable only through their own import (INV7). A failing check holds both per entry (INV9, DEC-3).                                                            |
+| End-user impact         | A page carries a listed layer's code only after intent or at a moment its own record names, and no capability it does not import. A page that does not import a feature's module carries none of its code: a Table that never windows carries no windowing code. The first open of a listed layer surface can wait for its module; the trigger, its name, and focus are there before it loads.                                                                                                                                                                                                                                                                                                                               |
+| Builder impact          | A component author imports Core modules statically. A large feature goes in its own module (INV7); an optional feature inside a component stays within 0.3 KB gzip where it is unused (INV10). Only the surfaces INV1 lists use the shared module loader. An app that wants to split its code wraps Core components in `React.lazy` and `Suspense` itself. A load-timing problem is solved by cutting cost first; only a tooltip or a layer that is not immediately visible may instead load on demand, by joining INV1's list (INV1, INV11, DEC-6). The check names the import chain that breaks a boundary.                                                                                                                |
+| Compatibility/readiness | Additive and internal: no public API changes. Current-state impact lists today's crossings; the allowlist records each one until it is fixed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Review checks           | Reject a static import of a listed surface's module (INV1) or a capability module from a public import outside the allowlist; any Core component's static import of the Tooltip or HoverCard path for its own tooltip or card passes (system model); a static import of another surface's module that exceeds INV10's budget with no allowlist row; an `import()`, `React.lazy`, or module-loader call in Core outside INV1's list; a load that waits for the first paint or for idle time, unless it is a listed surface's load at a moment its own record names; an `import()` of a touch module; a listed surface whose trigger loses its ARIA wiring, focus, or an early intent across the load; a layout shift on load. |
+| Governing rules         | DEC-1 (narrowed by DEC-6), DEC-2, DEC-3, DEC-6; `architecture:react-component-runtime` INV13; `architecture:component-style-authoring` INV6; `spec:AST-080` DEC-5; `spec:AST-013` FR9.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 This table is a review projection; the body below is authoritative.
 
@@ -61,10 +61,8 @@ Three kinds of code meet in a component's import:
   ContextMenu menus, and any other layer a trigger opens. Its **surface
   module** holds the code only it needs: its layer, positioning, dismissal,
   content, and its own gesture glue. Most surfaces load statically with their
-  trigger. Only the surfaces INV1 lists load on demand, with two
-  exceptions: `Item`'s deprecated `Swipe/SwipeActionsLayer` `import()`,
-  kept until CLN-0025 removes it in 0.8.0 (INV11), and Lab's emoji data
-  load, which is outside Core (INV1).
+  trigger. Only the surfaces INV1 lists load on demand, with one
+  exception: Lab's emoji data load, which is outside Core (INV1).
 - **An opt-in capability** is behavior a caller turns on by importing and
   passing something: Table row virtualization and the shared windowing
   module (`architecture:list-windowing`), other Table plugins, `createSwipe`,
@@ -119,9 +117,7 @@ one pending load per module, caches a success, and resets after a failure.
   of Popover, Tokenizer, and PowerSearch. In Lab: MediaPlayer's marker popover. These are the long-standing layer surfaces, and the touch sheet that DEC-6's third amendment adds beside the popover Calendar. Every other Core module loads statically, Tooltip and HoverCard code
   included, and so does Text's truncation tooltip path: the truncation
   tooltip of Text and Heading, the cut-text tooltip of Button and
-  TableHeaderCell, and Lab's LineClamp (DEC-6). The one exception is
-  `Item`'s deprecated swipe path, which keeps one `import()` until CLN-0025
-  removes it in 0.8.0; see INV11. A load-timing problem
+  TableHeaderCell, and Lab's LineClamp (DEC-6). A load-timing problem
   is solved by cutting cost first (INV11). A tooltip, or a layer that is not
   immediately visible, may join this list once cutting its cost has been
   weighed: the pull request that adds its load names the surface here and
@@ -137,7 +133,7 @@ one pending load per module, caches a success, and resets after a failure.
   listeners, and the loader call. A module inside a lazily loaded graph
   imports Core modules directly, never through a barrel
   (`scripts/core-single-bundle.test.mjs`). The list grows only by the rule above: a tooltip or a layer that is not immediately visible joins it in the pull request that adds its load, which reports the payload work first (DEC-6, fourth amendment).
-  Every other surface, apart from Item's deprecated swipe layer above, loads
+  Every other surface loads
   statically with its trigger, and INV10 holds its cost where it is unused.
 - **INV2 — Intent starts the load.** For a surface INV1 lists, the load
   starts at the trigger's first `pointerenter` from a mouse or pen, `focus`,
@@ -290,10 +286,7 @@ one pending load per module, caches a success, and resets after a failure.
   slimming: it lives in its own module, which a page that does not import it
   does not pay for (INV7), or it stays within INV10's allowance. An app that
   wants to split its code wraps Core components in `React.lazy` and
-  `Suspense` itself; Core does not split code for the app. One exception:
-  `Item`'s deprecated swipe path keeps one `import()` of its gesture code
-  until CLN-0025 removes it in 0.8.0 (`spec:AST-057` DEP-0017, FR10;
-  `architecture:react-component-runtime` INV13). A load-timing problem is
+  `Suspense` itself; Core does not split code for the app. A load-timing problem is
   solved by cutting cost: a per-module gzip breakdown, removing
   duplication and unused code, smaller implementations, and splitting
   shared modules. Deferring a load is not the first tool: only a tooltip or
@@ -397,8 +390,7 @@ Review against this record when a change:
 - adds or alters a static import from a public import's graph to a surface
   module or a capability module;
 - adds an `import()`, a `React.lazy` call, a module loader, or an intent
-  listener that starts one (INV11 allows none in Core outside INV1's list,
-  apart from `Item`'s deprecated swipe `import()`, kept until CLN-0025 removes it in 0.8.0; see INV11);
+  listener that starts one (INV11 allows none in Core outside INV1's list);
 - adds a surface revealed by interaction, or an opt-in capability; or
 - adds or removes an entry, an allowlist row, or a "Must not reach" row.
 
@@ -548,7 +540,7 @@ its own module, so a page that does not import it pays nothing (INV7). An
 optional feature inside a component adds at most 0.3 KB gzip where it is
 unused (INV10). Core loads its modules statically. The surfaces INV1 lists
 load on demand, and the list grows only by the fourth amendment's rule below
-(INV1); Item's deprecated swipe `import()` stays until CLN-0025 (INV11).
+(INV1).
 Core adds no deferred load outside that list: none on intent, and none that
 waits for the first paint or for idle time. A listed surface loads at its
 first intent or at a moment its own record names, which may be the first
@@ -601,9 +593,8 @@ page.
 > "I think we’ve had them for layers for some time and those are ok" —
 > Owner direction, 2026-12-02 21:12 PT (Cindy)
 
-Only the long-standing layer surfaces INV1 lists load on demand, and
-`Item`'s deprecated swipe path keeps its one `import()` until CLN-0025
-removes it in 0.8.0 (INV1, INV11). Every other Core module loads
+Only the long-standing layer surfaces INV1 lists load on demand (INV1,
+INV11). Every other Core module loads
 statically, Text's truncation tooltip path included, and a load-timing problem is
 solved by cutting cost, never by deferring (INV1, INV11). Narrowed by the
 third amendment below, which adds DateRangeInput's touch sheet to the list.

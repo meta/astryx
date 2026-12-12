@@ -4,9 +4,8 @@
  * @file Item.source-build.test.mjs
  * @input Uses Babel, the core build config, and the Item and Swipe
  *   sources
- * @output Verifies the shipped Item module imports no swipe code except the
- *   deprecated path: the released row style, and the loader for the deprecated
- *   props. createSwipe brings the layer statically
+ * @output Verifies the shipped Item module imports no swipe code and loads
+ *   nothing with import(). createSwipe brings the layer statically
  * @position Regression test for the import graph of the shipped Item module
  */
 
@@ -77,17 +76,17 @@ const SWIPE_CODE =
   /SwipeActionsLayer|useSwipeAction|createSwipe|\/gestures\/|\/motion\/|dragToSnapPoints/;
 
 describe('the shipped Item module and the swipe gesture', () => {
-  it('imports no swipe code: the reader of a swipe value, and DEP-0017\u2019s released row style', async () => {
+  it('imports no swipe code: only the reader of a swipe value', async () => {
     const {statics} = await compiledImportsOf('Item.tsx');
     expect(statics).not.toContainEqual(expect.stringMatching(SWIPE_CODE));
     expect(
       statics.filter(specifier => specifier.startsWith('../Swipe/')),
-    ).toEqual(['../Swipe/swipeHost.js', '../Swipe/swipeHost.stylex.js']);
+    ).toEqual(['../Swipe/swipeHost.js']);
   });
 
-  it('reaches swipe code only through DEP-0017\u2019s loader for the deprecated props', async () => {
+  it('loads nothing with import()', async () => {
     const {dynamics} = await compiledImportsOf('Item.tsx');
-    expect(dynamics).toEqual(['../Swipe/SwipeActionsLayer.js']);
+    expect(dynamics).toEqual([]);
   });
 
   it('keeps the reader of a swipe value free of swipe code: it imports nothing at run time', async () => {

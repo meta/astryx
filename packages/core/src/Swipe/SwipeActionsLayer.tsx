@@ -9,8 +9,7 @@
  * @output Exports SwipeActionsLayer (default): the panels of a row's swipe
  *   actions and the gesture that uncovers them
  * @position Brought by createSwipe.ts, which hands it to a row the swipe
- *   serves; Item.tsx's deprecated path loads it with `import()`. Tested
- *   through Item.test.tsx and Item.source-build.test.mjs.
+ *   serves. Tested through Item.test.tsx and Item.source-build.test.mjs.
  *
  * SYNC: the property names are useSwipeAction.ts's.
  */

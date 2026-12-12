@@ -74,7 +74,7 @@ const VALUE_COMMENT =
   'swipeBehavior})} instead, with an id on each action; this swipeActions ' +
   'value does not show every entry as an object literal, so it was left ' +
   'unchanged. ';
-const UNSET_SWIPE_COMMENT =
+export const UNSET_SWIPE_COMMENT =
   ' TODO(astryx upgrade): swipeActions and swipeBehavior are deprecated ' +
   '(DEP-0017). This row sets swipe, but the upgrade cannot prove it is ' +
   'always set, and Core uses these props when swipe is undefined, so they ' +
@@ -188,6 +188,22 @@ function addComment(j, node, text) {
   }
   node.comments.push(j.commentBlock(text, true, false));
   return true;
+}
+
+/**
+ * Adds `text` once, and drops each comment of `stale` from the node.
+ * @param {any} j @param {any} node @param {string} text
+ * @param {readonly string[]} stale
+ */
+function addCommentReplacing(j, node, text, stale) {
+  const before = node.comments?.length ?? 0;
+  if (before > 0) {
+    node.comments = node.comments.filter(
+      (/** @type {any} */ c) => !stale.includes(c.value),
+    );
+  }
+  const isDropped = (node.comments?.length ?? 0) !== before;
+  return addComment(j, node, text) || isDropped;
 }
 
 /**
@@ -2228,6 +2244,22 @@ function shapeOf(node) {
  * @returns {string | null | undefined}
  */
 export default function transformer(file, api) {
+  return transformSwipeActions(file, api, {
+    unsetSwipeComment: UNSET_SWIPE_COMMENT,
+    staleComments: [],
+  });
+}
+
+/**
+ * The transform with the TODO it leaves on a row whose `swipe` may be unset.
+ * The release that removes the props runs it with its own wording, and drops
+ * the comments in `staleComments` from that row's `swipe`.
+ * @param {import('../../../../authoring/codemod/type').AstryxCodemodFile} file
+ * @param {import('../../../../authoring/codemod/type').CodemodTransformApi} api
+ * @param {{unsetSwipeComment: string, staleComments: readonly string[]}} comments
+ * @returns {string | null | undefined}
+ */
+export function transformSwipeActions(file, api, comments) {
   const j = api.jscodeshift;
   const root = j(file.source);
   let hasChanges = false;
@@ -2337,7 +2369,13 @@ export default function transformer(file, api) {
         if (actions != null && (isUnsetLater || !isSet)) {
           // Core uses `swipeActions` when `swipe` is nullish, and this one
           // may be, so they stay.
-          hasChanges = addComment(j, swipe, UNSET_SWIPE_COMMENT) || hasChanges;
+          hasChanges =
+            addCommentReplacing(
+              j,
+              swipe,
+              comments.unsetSwipeComment,
+              comments.staleComments,
+            ) || hasChanges;
           return;
         }
         // A spread may bring `swipeActions`, which then use this

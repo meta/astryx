@@ -263,8 +263,7 @@ describe('native contracts', () => {
     );
     expect(item!.webOnly.map(prop => prop.name)).toEqual(
       expect.arrayContaining([
-        'swipeActions',
-        'swipeBehavior',
+        'swipe',
         'target',
         'rel',
         'data-testid',
@@ -285,13 +284,7 @@ describe('native contracts', () => {
     expect(row!.core.startContent?.type).toEqual({kind: 'content'});
     expect(Object.keys(row!.core)).not.toContain('density');
     expect(row!.webOnly.map(prop => prop.name)).toEqual(
-      expect.arrayContaining([
-        'swipeActions',
-        'swipeBehavior',
-        'target',
-        'rel',
-        'interactiveRef',
-      ]),
+      expect.arrayContaining(['swipe', 'target', 'rel', 'interactiveRef']),
     );
   });
 

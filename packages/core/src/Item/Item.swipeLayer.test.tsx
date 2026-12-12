@@ -6,8 +6,7 @@
  * @output Verifies a row without swipe actions never renders the swipe layer. A
  *   row given `swipe` renders it into the root at its first render, under a
  *   fine primary pointer as under a phone's
- * @position Companion to Item.test.tsx for where the swipe layer comes from;
- *   Item.deprecatedSwipeLayer.test.tsx covers the deprecated props' loader
+ * @position Companion to Item.test.tsx for where the swipe layer comes from
  */
 
 import {createElement, type ReactNode} from 'react';

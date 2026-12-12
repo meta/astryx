@@ -59,7 +59,7 @@ import {
   ItemTrailingContext,
   type ItemEdgeControl,
 } from '../Item/ItemTrailingContext';
-import type {ItemAlign, ItemSwipeActions, ItemSwipeBehavior} from '../Item';
+import type {ItemAlign} from '../Item';
 import {swipeWithItemKey, type Swipe} from '../Swipe/swipeHost';
 import {themeProps} from '../utils/themeProps';
 import {useMergedRefs} from '../hooks/useMergedRefs';
@@ -171,15 +171,6 @@ export interface ListItemProps extends BaseProps<HTMLLIElement> {
 
   /** Swipe actions from `createSwipe`, passed to `Item` with this row's `itemKey` added. */
   swipe?: Swipe;
-
-  /** @deprecated Pass `swipe` instead. */
-  swipeActions?: ItemSwipeActions;
-
-  /**
-   * @deprecated Set it in `swipe` instead.
-   * @default 'reveal'
-   */
-  swipeBehavior?: ItemSwipeBehavior;
 }
 
 // =============================================================================
@@ -574,7 +565,6 @@ export function ListItem({
     isTouchTarget &&
     servesSwipeActions({
       swipe: restProps.swipe,
-      swipeActions: restProps.swipeActions,
       isDisabled,
       isDelegate: interactiveRef != null,
       isLinkRoot: false,

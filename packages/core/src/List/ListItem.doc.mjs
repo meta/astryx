@@ -120,19 +120,6 @@ export const docs = {
       description:
         "Swipe actions for touch, made by createSwipe({leading?, trailing?, swipeBehavior?}) and passed to Item with this row's itemKey added: the verbs a sideways drag uncovers on each side, each `{id, label, icon?, onActivate({id, itemKey}), isDisabled?, variant?: ItemSwipeActionVariant, hasRemoval?}`, where `itemKey` is this row's. One definition at module scope serves every row. See Item.swipe; List clips its rows in the inline axis for them. A verb reachable only by swipe is unreachable by keyboard and by mouse, so give each entry a second home in the row.",
     },
-    {
-      name: 'swipeActions',
-      type: '{leading?: ItemSwipeAction[]; trailing?: ItemSwipeAction[]}',
-      description:
-        "Deprecated (DEP-0017): pass swipe={createSwipe({leading, trailing})} instead. Each entry is `{id?, label, icon?, onActivate, isDisabled?, variant?: 'neutral' | 'accent' | 'destructive', hasRemoval?}`. Passed through to Item unchanged; astryx upgrade rewrites static uses.",
-    },
-    {
-      name: 'swipeBehavior',
-      type: "'reveal' | 'commit'",
-      description:
-        "Deprecated (DEP-0017): pass swipeBehavior in createSwipe's options instead. Passed through to Item unchanged; astryx upgrade rewrites static uses.",
-      default: "'reveal'",
-    },
   ],
 };
 
@@ -224,19 +211,6 @@ export const docsZh = {
       description:
         "触摸滑动操作，由 createSwipe({leading?, trailing?, swipeBehavior?}) 创建，加入本行的 itemKey 后传递给 Item：横向拖动在每一侧揭示的操作，每项为 `{id, label, icon?, onActivate({id, itemKey}), isDisabled?, variant?: ItemSwipeActionVariant, hasRemoval?}`，其中 `itemKey` 是本行的 itemKey。在模块作用域定义一次即可供每一行使用。参见 Item.swipe；List 会在行内轴上裁剪行。只能通过滑动触达的操作无法用键盘或鼠标触达，因此请在行内为每项再提供一个入口。",
     },
-    {
-      name: 'swipeActions',
-      type: '{leading?: ItemSwipeAction[]; trailing?: ItemSwipeAction[]}',
-      description:
-        "已弃用（DEP-0017）：请改用 swipe={createSwipe({leading, trailing})}。每项为 `{id?, label, icon?, onActivate, isDisabled?, variant?: 'neutral' | 'accent' | 'destructive', hasRemoval?}`。原样传递给 Item；astryx upgrade 会改写静态用法。",
-    },
-    {
-      name: 'swipeBehavior',
-      type: "'reveal' | 'commit'",
-      description:
-        '已弃用（DEP-0017）：请改为在 createSwipe 的选项中传入 swipeBehavior。原样传递给 Item；astryx upgrade 会改写静态用法。',
-      default: "'reveal'",
-    },
   ],
 };
 
@@ -268,7 +242,5 @@ export const docsDense = {
       'Selected state; sets aria-current="true" (on the button or link of an onClick or href row, or the delegated control).',
     itemKey: "The row's identity for List animatedLayout and the key a reorderable List's onReorder reports; a row without one changes at once and has no reorder handle.",
     swipe: "touch swipe actions from createSwipe({leading?, trailing?, swipeBehavior?}), passed to Item with this row's itemKey; one module-scope definition serves every row; see Item.swipe; give each verb a second home in the row",
-    swipeActions: 'deprecated (DEP-0017): use swipe={createSwipe({leading, trailing})}; passed to Item unchanged',
-    swipeBehavior: "deprecated (DEP-0017): pass swipeBehavior in createSwipe's options; passed to Item unchanged",
   },
 };
