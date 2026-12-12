@@ -282,8 +282,10 @@ function InfiniteScrollSurface({
   );
   const t = useComponentTranslator();
   const tableRuntime = use(TableRuntimeContext);
-  // Table bounds its block viewport only while it windows its rows.
-  const hasBlockViewport = tableRuntime?.isBlockViewport === true;
+  // Loading observes inside the Table's region only while its rows window. A
+  // fallback's region grows to its content in a parent with no height, where
+  // the sentinel would always read as visible.
+  const hasWindowedRows = tableRuntime?.hasWindowedRows === true;
   // Table denies loading under a caller's scroll wrapper. A surface rendered
   // outside any Table has no runtime to deny it.
   const isTableAdmitted = tableRuntime?.isLoadingAdmitted !== false;
@@ -346,7 +348,7 @@ function InfiniteScrollSurface({
     const state = resourcesRef.current;
     state.context = context;
     state.viewport = context.viewport.current;
-    const root = hasBlockViewport ? context.viewport.current : null;
+    const root = hasWindowedRows ? context.viewport.current : null;
     const node = sentinelRef.current;
     if (state.root !== root || state.node !== node) {
       disconnect();
