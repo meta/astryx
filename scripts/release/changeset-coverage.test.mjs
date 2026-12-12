@@ -1259,27 +1259,100 @@ describe('rule 4 — a public API delta that removes or narrows needs [breaking]
     expect(result.problems).toHaveLength(1);
   });
 
-  it('does not judge rows tagged internal or experimental, or the internal list', () => {
-    const experimental = row(
+  it('does not judge experimental rows, wherever the generator writes the tag', () => {
+    const item = row(
+      'removed',
+      'interface ChipExperimentalOptions',
+      null,
+      'interface ChipExperimentalOptions @experimental',
+    );
+    const member = row(
       'removed',
       'component Badge',
       'glow',
       'prop glow?: boolean @experimental',
     );
-    const internal = row(
+    const overload = row(
       'removed',
-      'function helper',
-      null,
-      'function helper: () => void @internal',
+      'component Badge',
+      'overload (props: BadgeProps & { experimental: { glow?: boolean } }) => ReactNode',
+      "overload (props: Omit<BadgeProps, 'tone'> & { experimental: { glow?: boolean } }) => ReactNode @experimental",
     );
-    const internalList = {
-      ...row('removed', 'function other', null, 'function other'),
-      entry: 'Reachable members tagged internal',
-    };
+    const narrowedAlias = row(
+      'changed',
+      'type ChipDensity',
+      null,
+      "type ChipDensity @experimental = 'compact'",
+      "type ChipDensity @experimental = 'compact' | 'cozy'",
+    );
     expect(
-      judge([experimental, internal, internalList], [changeset('fix')])
+      judge([item, member, overload, narrowedAlias], [changeset('fix')])
         .incompatible,
     ).toEqual([]);
+  });
+
+  it('judges reachable internal members as public API', () => {
+    const internal = row(
+      'removed',
+      'function resetChips',
+      null,
+      'function resetChips @internal: () => void',
+    );
+    const listed = {
+      ...row(
+        'removed',
+        'internal resetChips',
+        null,
+        'internal resetChips via .',
+      ),
+      entry: 'Reachable members tagged internal',
+    };
+    const result = judge([internal, listed], [changeset('fix')]);
+    expect(result.incompatible.map(r => r.reason)).toEqual([
+      'removed',
+      'removed',
+    ]);
+    expect(result.problems).toHaveLength(1);
+  });
+
+  it('reads a tag written after an item name when it compares types', () => {
+    const narrowed = row(
+      'changed',
+      'type ChipTone',
+      null,
+      "type ChipTone @deprecated = 'neutral'",
+      "type ChipTone @deprecated = 'neutral' | 'accent'",
+    );
+    expect(judge([narrowed], [changeset('fix')]).incompatible).toEqual([
+      {
+        pkg: '@astryxdesign/core',
+        label: '. · Types · type ChipTone',
+        reason: "no longer accepts 'accent'",
+      },
+    ]);
+  });
+
+  it('splits a union around a function type', () => {
+    const narrowed = row(
+      'changed',
+      'type Handler',
+      null,
+      "type Handler = 'none' | (() => void)",
+      "type Handler = 'none' | (() => void) | 'auto'",
+    );
+    const widened = row(
+      'changed',
+      'type Other',
+      null,
+      "type Other = 'a' | ((x: string) => void) | 'b'",
+      "type Other = 'a' | ((x: string) => void)",
+    );
+    expect(
+      judge([narrowed, widened], [changeset('fix')]).incompatible.map(r => [
+        r.label,
+        r.reason,
+      ]),
+    ).toEqual([['. · Types · type Handler', "no longer accepts 'auto'"]]);
   });
 
   it('leaves a signature change it cannot classify, and a new default, to review', () => {
@@ -1378,7 +1451,17 @@ describe('rule 4 — the API delta fails closed when it is unavailable', () => {
       unavailable({
         base: 'abc',
         reportOutcome: 'success',
-        text: file([], null),
+        text: file(
+          [
+            {
+              pkg: '@astryxdesign/core',
+              baseline: false,
+              baseSource: 'build',
+              rows: [],
+            },
+          ],
+          null,
+        ),
       }),
     ).toBe("the merge base's API surface was not found");
     const unknown = {
@@ -1395,6 +1478,17 @@ describe('rule 4 — the API delta fails closed when it is unavailable', () => {
         text: file([unknown]),
       }),
     ).toMatch(/unknown for @astryxdesign\/core/);
+  });
+
+  it('passes a pull request whose API report lists no package, compared or not', () => {
+    for (const baseRecord of ['main', null]) {
+      const input = apiDeltaInput({
+        base: 'abc',
+        reportOutcome: 'success',
+        text: file([], baseRecord),
+      });
+      expect(input.unavailable).toBeUndefined();
+    }
   });
 
   it('judges a package that is new at the head as having nothing to remove', () => {
@@ -1416,22 +1510,36 @@ describe('rule 4 — the API delta fails closed when it is unavailable', () => {
     ).toEqual([]);
   });
 
-  it('gates on the report step outcome in CI, with no silent pass', () => {
+  it('runs as its own job after build-storybook, on the report outcome, with no silent pass', () => {
     const workflow = fs.readFileSync(
       new URL('../../.github/workflows/ci.yml', import.meta.url),
       'utf8',
     );
-    const start = workflow.indexOf(
-      '- name: Require a [breaking] Changeset for removed or narrowed API',
+    const start = workflow.indexOf('\n  breaking-changeset:\n');
+    const job = workflow.slice(start, workflow.indexOf('\n\n  # ', start + 1));
+    const storybook = workflow.slice(
+      workflow.indexOf('\n  build-storybook:\n'),
+      workflow.indexOf('\n  breaking-changeset:\n'),
     );
-    const step = workflow.slice(
-      start,
-      workflow.indexOf('\n      - name:', start + 1),
-    );
+    expect(start).toBeGreaterThan(-1);
     expect(workflow).toMatch(/- name: Report API changes\n\s+id: api-report\n/);
-    expect(step).toContain('REPORT_OUTCOME: ${{ steps.api-report.outcome }}');
-    expect(step).toContain('--report-outcome "$REPORT_OUTCOME"');
-    expect(step).not.toMatch(/exit 0/);
-    expect(step).not.toMatch(/continue-on-error/);
+    expect(storybook).toContain(
+      'api_report_outcome: ${{ steps.api-report.outcome }}',
+    );
+    expect(storybook).toContain(
+      'merge_base: ${{ steps.merge-base.outputs.sha }}',
+    );
+    expect(storybook).not.toContain('changeset-coverage.mjs api-delta');
+    expect(job).toContain('needs: [admission, build-storybook]');
+    expect(job).toContain(
+      "needs.build-storybook.outputs.interaction_check_base != 'true'",
+    );
+    expect(job).toContain(
+      'REPORT_OUTCOME: ${{ needs.build-storybook.outputs.api_report_outcome }}',
+    );
+    expect(job).toContain('--merge-base "$MERGE_BASE"');
+    expect(job).toContain('--report-outcome "$REPORT_OUTCOME"');
+    expect(job).toContain('name: pr-analysis');
+    expect(job).not.toMatch(/exit 0/);
   });
 });

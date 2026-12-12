@@ -26,8 +26,8 @@
  * 4. Public API delta (`api-delta` mode): a pull request whose API changes
  *    (CI's `api-changes.json`) remove a public row, narrow a type, make an
  *    optional member required, or add a required component prop needs a
- *    `[breaking]` Changeset naming that package. Rows tagged internal or
- *    experimental are not judged. A missing codemod is a note for review.
+ *    `[breaking]` Changeset naming that package. Rows tagged experimental are
+ *    not judged. A missing codemod is a note for review.
  *
  * @input  git revisions: a pull request's base and head, or a release range
  * @output problems naming each package or id and the Changeset that resolves it
@@ -585,9 +585,12 @@ function splitTopLevel(text, separator) {
   const parts = [];
   let depth = 0;
   let current = '';
+  let previous = '';
   for (const char of text) {
     if ('{[(<'.includes(char)) depth++;
-    else if ('}])>'.includes(char)) depth--;
+    else if ('}])>'.includes(char) && !(char === '>' && previous === '='))
+      depth--;
+    previous = char;
     if (char === separator && depth === 0) {
       parts.push(current.trim());
       current = '';
@@ -950,16 +953,19 @@ export function newestStableTag(root) {
   );
 }
 
-/** A row's tags (` @experimental`, ` @internal`, …) and the text before them. */
+/**
+ * A row's tags and its text without them. The generator writes a tag after an
+ * item's name (`function reset @internal: () => void`, `type X @experimental =
+ * …`) and after a member's type (`prop glow?: boolean @experimental`).
+ */
 function untagged(line) {
   const tags = new Set();
-  let text = String(line ?? '').trim();
-  for (
-    let m;
-    (m = / @(\w+)$/.exec(text));
-    text = text.slice(0, m.index).trimEnd()
-  )
-    tags.add(m[1]);
+  const text = String(line ?? '')
+    .replace(/ @(deprecated|experimental|internal)\b/g, (_, tag) => {
+      tags.add(tag);
+      return '';
+    })
+    .trim();
   return {text, tags};
 }
 
@@ -1023,13 +1029,12 @@ export function narrowingOf(row) {
   return `no longer accepts ${lost.join(', ')}`;
 }
 
-const INTERNAL_ROWS = 'Reachable members tagged internal';
-
 /**
  * Rule 4. The public API rows a change removes or makes incompatible, from the
  * merge base to the head (CI's `api-changes.json`, written by
- * scripts/api-report/cli.mjs). Rows tagged internal or experimental, and
- * packages with no comparison, are not judged.
+ * scripts/api-report/cli.mjs). Rows tagged experimental ship in a patch and
+ * are not judged; reachable internal members are public API and are. A
+ * package new at the head has nothing to remove.
  * @param {{baseRecord: string|null, packages: Array<object>}} apiChanges
  * @returns {Array<{pkg: string, label: string, reason: string}>}
  */
@@ -1039,12 +1044,11 @@ export function incompatibleApiRows(apiChanges) {
   for (const entry of apiChanges.packages ?? []) {
     if (entry.baseline || entry.baseUnknown) continue;
     for (const row of entry.rows ?? []) {
-      if (row.entry === INTERNAL_ROWS) continue;
       const tags = new Set([
         ...untagged(row.line).tags,
         ...untagged(row.before).tags,
       ]);
-      if (tags.has('internal') || tags.has('experimental')) continue;
+      if (tags.has('experimental')) continue;
       const label = [row.entry, row.section, row.item, row.member]
         .filter(Boolean)
         .join(' · ');
@@ -1087,6 +1091,7 @@ export function apiDeltaInput({base, reportOutcome, text}) {
   }
   if (!apiChanges || !Array.isArray(apiChanges.packages))
     return {unavailable: 'api-changes.json has no package list'};
+  if (apiChanges.packages.length === 0) return {apiChanges};
   if (!apiChanges.baseRecord)
     return {unavailable: "the merge base's API surface was not found"};
   const unknown = apiChanges.packages
@@ -1225,6 +1230,7 @@ function main(argv) {
       explain: {type: 'boolean', default: false},
       changes: {type: 'string'},
       'report-outcome': {type: 'string'},
+      'merge-base': {type: 'string'},
     },
   });
   const [mode] = positionals;
@@ -1232,7 +1238,7 @@ function main(argv) {
 
   if (mode === 'api-delta') {
     const input = apiDeltaInput({
-      base: values.base,
+      base: values['merge-base'] ?? values.base,
       reportOutcome: values['report-outcome'],
       text:
         values.changes && fs.existsSync(values.changes)
@@ -1370,7 +1376,7 @@ function main(argv) {
   console.error(
     'usage: changeset-coverage.mjs pr --base <ref> [--head <ref>] [--released <ref>] [--explain]\n' +
       '       changeset-coverage.mjs release [--since <tag>] [--until <ref>] [--released <ref>] [--explain]\n' +
-      '       changeset-coverage.mjs api-delta --base <ref> [--head <ref>] --changes <api-changes.json> [--report-outcome <outcome>]',
+      '       changeset-coverage.mjs api-delta --base <ref> [--head <ref>] --changes <api-changes.json> [--merge-base <sha>] [--report-outcome <outcome>]',
   );
   return 2;
 }

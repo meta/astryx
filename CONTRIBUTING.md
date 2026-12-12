@@ -776,7 +776,9 @@ they remove a public export, prop or type member, narrow a type (a union loses a
 member, or an optional member becomes required), or add a required component prop,
 the pull request needs a `[breaking]` Changeset naming that package. While `0.x`,
 that Changeset merges only once main declares the next minor. Members marked
-internal or experimental are not judged. If callers can be rewritten mechanically,
+experimental are not judged, since experimental changes ship in a patch; members
+marked internal that an entry point reaches are public API and are judged. If
+callers can be rewritten mechanically,
 add a codemod; the check only reminds you.
 
 ### Release versions

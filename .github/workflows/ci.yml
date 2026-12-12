@@ -2887,6 +2887,10 @@ jobs:
       # No package or docsite code changed: the required join says it is not
       # affected. This job runs in every attempt, a re-run included.
       docs_only: ${{ steps.scope.outputs.docs_only }}
+      # The API report's outcome and its merge base, for breaking-changeset.
+      api_report_outcome: ${{ steps.api-report.outcome }}
+      merge_base: ${{ steps.merge-base.outputs.sha }}
+      interaction_check_base: ${{ env.INTERACTION_CHECK_BASE }}
     env:
       # A release interaction check compares a release candidate with
       # release/interaction-check-base, a throwaway cut far behind main: an
@@ -3404,23 +3408,6 @@ jobs:
           fi
           node scripts/api-report/cli.mjs --changes --base "$BASE_SHA" "${SURFACE[@]}"
 
-      # A pull request that removes or narrows public API needs a [breaking]
-      # Changeset naming the package (scripts/release/changeset-coverage.mjs
-      # rule 4); check:changesets admits it only once main declares the next
-      # breaking version. It fails closed: when the report above did not
-      # succeed (it may continue on error) or wrote no comparison, the delta is
-      # unavailable and the step fails.
-      - name: Require a [breaking] Changeset for removed or narrowed API
-        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && github.event_name == 'pull_request') && hashFiles('scripts/api-report/cli.mjs') != ''
-        timeout-minutes: 2
-        env:
-          BASE_SHA: ${{ steps.merge-base.outputs.sha }}
-          REPORT_OUTCOME: ${{ steps.api-report.outcome }}
-        run: |
-          node scripts/release/changeset-coverage.mjs api-delta \
-            --base "$BASE_SHA" --head HEAD --changes api-changes.json \
-            --report-outcome "$REPORT_OUTCOME"
-
       - name: Upload analysis artifact
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && (github.event_name == 'pull_request' || inputs.operation == 'release-check')
         uses: actions/upload-artifact@v7
@@ -3684,6 +3671,70 @@ jobs:
           echo "typecheck:       ${{ needs.typecheck.result }}"
           [ "${{ needs.build-storybook.result }}" = "success" ] || exit 1
           [ "${{ needs.typecheck.result }}" = "success" ] || exit 1
+
+  # A pull request that removes or narrows public API needs a [breaking]
+  # Changeset naming the package (scripts/release/changeset-coverage.mjs
+  # rule 4); check:changesets admits it only once main declares the next
+  # breaking version. It judges build-storybook's API report and fails closed
+  # when that report did not succeed or wrote no comparison. It is its own job,
+  # so its failure holds neither the analysis artifact nor the build join. An
+  # interaction check compares no API, so it skips.
+  breaking-changeset:
+    name: Breaking Changeset for removed or narrowed API
+    needs: [admission, build-storybook]
+    if: github.event_name == 'pull_request' && !cancelled() && needs.admission.result == 'success' && needs.build-storybook.result == 'success' && needs.build-storybook.outputs.interaction_check_base != 'true' && needs.build-storybook.outputs.api_report_outcome != '' && needs.build-storybook.outputs.api_report_outcome != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      # The merge commit and its first parent: the Changesets this pull
+      # request adds or edits are the difference between them.
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        continue-on-error: true
+        with:
+          fetch-depth: 2
+
+      - name: Checkout (second try)
+        id: checkout_again
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        continue-on-error: true
+        with:
+          fetch-depth: 2
+
+      - name: Stop when the checkout failed twice
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
+        run: |
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
+          exit 1
+
+      - name: Setup Node
+        uses: ./.github/actions/setup
+        with:
+          install: 'false'
+
+      # A missing artifact leaves api-changes.json missing, and the check
+      # below fails closed on that.
+      - name: Download analysis artifact
+        uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: pr-analysis
+
+      - name: Require a [breaking] Changeset for removed or narrowed API
+        timeout-minutes: 2
+        env:
+          MERGE_BASE: ${{ needs.build-storybook.outputs.merge_base }}
+          REPORT_OUTCOME: ${{ needs.build-storybook.outputs.api_report_outcome }}
+        run: |
+          node scripts/release/changeset-coverage.mjs api-delta \
+            --merge-base "$MERGE_BASE" --base HEAD^1 --head HEAD \
+            --changes api-changes.json --report-outcome "$REPORT_OUTCOME"
 
   # CI keeps Storybook's static artifact for visual, accessibility, and RTL
   # checks. Vercel independently hosts both human Storybook and Sandbox

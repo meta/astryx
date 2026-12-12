@@ -261,7 +261,9 @@ one removal merged ahead of the decision to allow it.
   a removed public row, a type that loses a union member, an optional member that
   becomes required, or a new required component prop needs a `[breaking]` Changeset
   naming that package, so the change ships only in the next breaking version
-  (DEC-36). Rows tagged internal or experimental are not judged. Whether any other
+  (DEC-36). Rows tagged experimental are not judged, because experimental changes
+  ship in a patch (FR22); reachable members tagged internal are public API
+  (`architecture:public-component-api` INV12) and are judged. Whether any other
   signature change breaks callers, and whether a codemod applies (FR8), stays with
   review. Classify each published package update in
   multi-package work. A fixed-group version-only co-bump needs no Changeset entry by
@@ -1461,7 +1463,7 @@ Rejected: treating any pixel difference as a released victim; and calling an
 interaction, semantic, data, or machine-output change visual-only because its UI also
 looks different.
 
-### DEC-18 — Two rules and one gate
+### DEC-18 — Two rules and two gates
 
 **Reference:** `spec:AST-017/DEC-18`
 **Decider:** `cixzhang`, `2026-10-11`
@@ -1470,9 +1472,11 @@ Anything going into a planned minor needs no deprecation first; its `[breaking]`
 Changeset describing the change is enough. The two rules that govern compatibility
 are: no breaking change ships without a planned minor, and when the next planned
 release is a patch a deprecation path is required — deprecate in the patch, remove in
-a later minor. The one mechanical gate is the pull-request check that fails a
+a later minor. The two mechanical gates are pull-request checks: one fails a
 `[breaking]` Changeset while `main` declares a patch version and admits it while
-`main` declares a minor. Everything else — lifecycle records, cleanup ids, the release
+`main` declares a minor; the other fails a pull request whose generated public API
+delta removes or narrows public API with no `[breaking]` Changeset naming the package
+(FR7, DEC-36). Everything else — lifecycle records, cleanup ids, the release
 manifest, transition rows, migration-evidence cells — is description: the manifest is
 generated at the cut from the consumed Changesets exactly as authored and frozen with
 the cut as the minor's migration inventory, and the cut fails closed on any
@@ -1754,9 +1758,11 @@ breaking changes unless the next targetted version is a breaking version" (13:55
 A pull request whose generated public API delta removes or narrows public API carries
 a `[breaking]` Changeset naming the package (FR7). `pnpm check:changesets` admits
 that Changeset only when main declares the next minor while `0.x` (FR46, FR48), so
-the change cannot land in a patch. The delta decides only these mechanical
-cases; codemods stay with review under FR8, because whether a rewrite is mechanical
-cannot be checked by a machine.
+the change cannot land in a patch. Rows tagged experimental are exempt, because
+experimental changes ship in a patch (FR22); reachable members tagged internal are
+public API and are not. The delta decides only these mechanical cases; codemods stay
+with review under FR8, because whether a rewrite is mechanical cannot be checked by
+a machine.
 
 ## Open questions
 

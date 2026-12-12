@@ -339,7 +339,8 @@ guidance owns the process used to propose and test APIs.
   delta, each row with a usage example, or says "New public API: none";
   public-API review reads that delta. The delta's rows are evidence and decide
   no acceptance (INV13), with one exception: a removed or narrowed row needs a
-  `[breaking]` Changeset naming its package (`spec:AST-017` FR7, DEC-36).
+  `[breaking]` Changeset naming its package (`spec:AST-017` FR7, DEC-36), unless
+  the row is tagged experimental (`spec:AST-017` FR22).
 - **INV25 — Undeclared public API goes to a human.** Public-API review
   compares each added or changed row of the pull request's API delta (INV24)
   with current records. A row
