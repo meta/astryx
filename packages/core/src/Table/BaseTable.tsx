@@ -18,6 +18,7 @@ import {
   memo,
   useId,
   useMemo,
+  useState,
   useSyncExternalStore,
   type ReactElement,
   type ReactNode,
@@ -95,6 +96,13 @@ import {
   trackRowContext,
 } from './tableRowContextUsage';
 import {devError} from '../utils/devWarning';
+import {
+  describeTableAccessibilityInertness,
+  describeTableAccessibilitySource,
+  isTableAccessibilityAdmitted,
+  isTableAccessibilityModule,
+  resolveTableAccessibility,
+} from './tableAccessibility';
 import {useDevWarningPerMessage} from '../hooks/useDevWarning';
 import {EmptyState} from '../EmptyState';
 import {Text} from '../Text';
@@ -105,6 +113,10 @@ import {
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/Table/BaseTable.generated';
+
+// Bundlers replace this value at build time. The declaration lets a product
+// without Node's types type-check this file.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
 
 registerEnglishFallback(english);
 
@@ -229,6 +241,11 @@ function applyRowPlugins<
 
 // Stable empty array to avoid creating new reference on each render
 const EMPTY_PLUGINS: TablePlugin<Record<string, unknown>>[] = [];
+
+/** The runtime Table calls when no module is in effect. */
+function noModulePlugin(): null {
+  return null;
+}
 
 interface TableBodyCellProps<T extends Record<string, unknown>> {
   item: T;
@@ -650,11 +667,25 @@ function BaseTableInner<T extends Record<string, unknown>>({
   className,
   style,
   ref,
+  // BaseTableMount passes the module in effect.
+  accessibility: accessibilityModule,
+  accessibilityProp,
   ...rest
-}: BaseTableProps<T> & {ref?: Ref<HTMLTableElement>}): ReactElement {
+}: BaseTableProps<T> & {
+  ref?: Ref<HTMLTableElement>;
+  /** Development only: the caller's own `accessibility` value. */
+  accessibilityProp?: unknown;
+}): ReactElement {
   const t = useComponentTranslator();
   // Use stable empty array when no plugins provided
   const plugins = pluginsProp ?? (EMPTY_PLUGINS as TablePlugin<T>[]);
+  // The module's runtime is a hook. A new mode or runtime remounts this
+  // component (BaseTableMount), so each mount calls the same hooks.
+  /* eslint-disable react-compiler/react-compiler -- the module's runtime is fixed per mount (see BaseTableMount) */
+  const useModulePlugin: () => TablePlugin<T> | null =
+    accessibilityModule?.plugin ?? noModulePlugin;
+  const modulePlugin = useModulePlugin();
+  /* eslint-enable react-compiler/react-compiler */
 
   // Admission is resolved before any section renders.
   const runtime = useMemo(() => createTableRuntime(), []);
@@ -773,14 +804,80 @@ function BaseTableInner<T extends Record<string, unknown>>({
     `Windowing disabled: ${windowFallbackReason}. Rendering all rows.`,
     windowFallbackReason != null,
   );
+  const hasCallerRole = rest.role != null;
+  // Table checks the keys privately: the rows keep their released keys and
+  // status.
+  const isModuleActive = useMemo(
+    () =>
+      accessibilityModule != null &&
+      isTableAccessibilityAdmitted(accessibilityModule, {
+        mode,
+        rowModel: admission.rowModel,
+        data: data ?? [],
+        idKey,
+        isRowWindowed: windowAdmitted,
+        hasCallerRole,
+      }),
+    [
+      accessibilityModule,
+      mode,
+      admission.rowModel,
+      data,
+      idKey,
+      windowAdmitted,
+      hasCallerRole,
+    ],
+  );
+  const activeMode = (isModuleActive && accessibilityModule?.mode) || 'default';
+  // An inert module passes every transform through.
+  const elementPlugins = useMemo(
+    () =>
+      isModuleActive && modulePlugin != null
+        ? [...plugins, modulePlugin]
+        : plugins,
+    [isModuleActive, plugins, modulePlugin],
+  );
+  // Admission reads the columns of the named plugins. The module's column
+  // transform applies after admission, as its other transforms do.
+  const moduleTransformColumns = isModuleActive
+    ? modulePlugin?.transformColumns
+    : undefined;
+  const renderedColumns = useMemo(
+    () =>
+      moduleTransformColumns == null
+        ? resolvedColumns
+        : internByIdentity(moduleTransformColumns(resolvedColumns)),
+    [moduleTransformColumns, resolvedColumns],
+  );
+  // The messages exist only in development, so a production table carries
+  // none of their text. The checks stay inline for the bundler.
+  const accessibilityDiagnostic =
+    process.env.NODE_ENV === 'production'
+      ? ''
+      : describeTableAccessibilitySource(accessibilityProp, plugins) ||
+        (accessibilityModule != null &&
+        !isModuleActive &&
+        isTableAccessibilityModule(accessibilityProp) &&
+        mode === 'data'
+          ? `The ${accessibilityModule.mode} accessibility module is inert because ${describeTableAccessibilityInertness(accessibilityModule, {mode, rowModel: admission.rowModel, data: data ?? [], idKey, isRowWindowed: windowAdmitted, hasCallerRole})}. The table keeps its native role and Tab order.`
+          : isModuleActive &&
+              rest['aria-label'] == null &&
+              rest['aria-labelledby'] == null
+            ? 'The accessibility module makes the table a composite widget, which needs an accessible name. Pass aria-label or aria-labelledby to Table.'
+            : '');
+  useDevWarningPerMessage(
+    'Table',
+    accessibilityDiagnostic,
+    accessibilityDiagnostic !== '',
+  );
   const logicalPositionColumns = useMemo(
     () =>
       new Set(
-        resolvedColumns.flatMap((column, index) =>
+        renderedColumns.flatMap((column, index) =>
           getLogicalPositionRenderer(column) == null ? [] : [index],
         ),
       ),
-    [resolvedColumns],
+    [renderedColumns],
   );
   // The capability carries the row window, so a Table without one loads no
   // windowing code. Its presence is fixed for this mount: BaseTable remounts
@@ -808,8 +905,9 @@ function BaseTableInner<T extends Record<string, unknown>>({
         logicalRowCount: data?.length ?? 0,
         headerRowCount,
         viewport: runtime.viewport,
+        accessibility: activeMode,
       }),
-    [mode, admission, data?.length, headerRowCount, runtime],
+    [mode, admission, data?.length, headerRowCount, runtime, activeMode],
   );
 
   // A loading plugin publishes its request state through `renderState`. Table
@@ -866,15 +964,15 @@ function BaseTableInner<T extends Record<string, unknown>>({
   const sizedColumns = useMemo(
     () =>
       withLogicalPositionWidths(
-        resolvedColumns,
+        renderedColumns,
         windowPlan.logicalPositionWidths,
       ),
-    [resolvedColumns, windowPlan.logicalPositionWidths],
+    [renderedColumns, windowPlan.logicalPositionWidths],
   );
   const resolvedWidths = resolveColumnWidths(sizedColumns);
   const logicalExtraStyle: Record<string, string> = {};
-  if (sizedColumns !== resolvedColumns) {
-    const floors = resolveColumnFloorWidths(resolvedColumns);
+  if (sizedColumns !== renderedColumns) {
+    const floors = resolveColumnFloorWidths(renderedColumns);
     const sizedFloors = resolveColumnFloorWidths(sizedColumns);
     sizedColumns.forEach((column, index) => {
       const extra =
@@ -886,7 +984,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
   }
 
   // --- Plugin pipeline: table ---
-  const tableRenderProps = applyPlugins(plugins, p => p.transformTable, {
+  const tableRenderProps = applyPlugins(elementPlugins, p => p.transformTable, {
     htmlProps: {},
     xstyle: children ? [styles.table, styles.tableAutoLayout] : [styles.table],
   } satisfies TableRenderProps);
@@ -932,17 +1030,17 @@ function BaseTableInner<T extends Record<string, unknown>>({
         xstyle: [],
         content: headerContent,
         columnIndex,
-        columns: resolvedColumns as ReadonlyArray<
+        columns: renderedColumns as ReadonlyArray<
           TableColumn<Record<string, unknown>>
         >,
       };
       const cellRenderProps = applyPlugins(
-        plugins,
+        elementPlugins,
         p => p.transformHeaderCell,
         initialHeaderRenderProps,
         col,
         columnIndex,
-        resolvedColumns,
+        renderedColumns,
       );
 
       // Apply pre-computed column width styles on the <th>.
@@ -1061,12 +1159,12 @@ function BaseTableInner<T extends Record<string, unknown>>({
     };
     const headerCells =
       columnLayout == null
-        ? resolvedColumns.map(renderHeaderCell)
-        : columnLayout.mapColumns(resolvedColumns, renderHeaderCell);
+        ? renderedColumns.map(renderHeaderCell)
+        : columnLayout.mapColumns(renderedColumns, renderHeaderCell);
 
     // --- Plugin pipeline: header row ---
     const headerRowRenderProps = applyPlugins(
-      plugins,
+      elementPlugins,
       p => p.transformHeaderRow,
       {
         htmlProps: {},
@@ -1078,8 +1176,8 @@ function BaseTableInner<T extends Record<string, unknown>>({
     // --- Render ---
     // A row gap spans every cell of a mounted row: pinned cells, spacers and
     // mounted columns.
-    const mountedCellCount = columnLayout?.cellCount ?? resolvedColumns.length;
-    const hasColumns = resolvedColumns.length > 0;
+    const mountedCellCount = columnLayout?.cellCount ?? renderedColumns.length;
+    const hasColumns = renderedColumns.length > 0;
 
     // The table is at least as wide as the column floors require and at least
     // as wide as any minWidth the consumer (or a plugin) set: whichever is
@@ -1111,7 +1209,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
             : null)}
         {...(columnLayout == null
           ? null
-          : {'aria-colcount': resolvedColumns.length})}
+          : {'aria-colcount': renderedColumns.length})}
         {...tableRenderProps.htmlProps}
         {...mergeProps(
           themeProps('table'),
@@ -1122,6 +1220,11 @@ function BaseTableInner<T extends Record<string, unknown>>({
           tableStyle,
         )}
         {...rest}
+        {...(isModuleActive && {
+          // An active module has no caller role, but `role={undefined}` in
+          // `rest` would remove the module's role.
+          role: tableRenderProps.htmlProps.role,
+        })}
         {...(columnFocusProps && {
           onFocus: chainEventHandlers(
             tableRenderProps.htmlProps.onFocus,
@@ -1201,8 +1304,8 @@ function BaseTableInner<T extends Record<string, unknown>>({
                             rowKey={rowIdentity.reactKey}
                             contextIdentity={rowIdentity}
                             renderContext={renderContext}
-                            columns={resolvedColumns}
-                            plugins={plugins}
+                            columns={renderedColumns}
+                            plugins={elementPlugins}
                             textOverflow={textOverflow}
                             RowComponent={RowComponent}
                             CellComponent={CellComponent}
@@ -1289,7 +1392,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
   // sticky shadows, virtualization) and inject before/after chrome.
   const scrollWrapperRenderProps = ScrollWrapper
     ? applyPlugins(
-        plugins,
+        elementPlugins,
         p => p.transformScrollWrapper,
         {
           htmlProps: {},
@@ -1321,8 +1424,8 @@ function BaseTableInner<T extends Record<string, unknown>>({
   // Iterates in reverse so the first plugin in the array wraps outermost,
   // matching the mental model: plugins are listed in priority order, and
   // the first plugin's context provider encompasses all others.
-  for (let i = plugins.length - 1; i >= 0; i--) {
-    const plugin = plugins[i];
+  for (let i = elementPlugins.length - 1; i >= 0; i--) {
+    const plugin = elementPlugins[i];
     if (plugin.transformTableContext) {
       try {
         tableElement = plugin.transformTableContext(tableElement);
@@ -1384,10 +1487,31 @@ function BaseTableMount<T extends Record<string, unknown>>(
     getTableRowsWindowing(
       resolveTableVirtualization(props.virtualization).rows,
     ) != null;
+  // So is a change of the accessibility module's mode or runtime: the
+  // runtime is a hook.
+  const accessibilityModule = resolveTableAccessibility(
+    props.accessibility,
+    props.plugins ?? (EMPTY_PLUGINS as TablePlugin<T>[]),
+  );
+  const runtime = accessibilityModule?.plugin;
+  const moduleMode = accessibilityModule?.mode;
+  const [mounted, setMounted] = useState({
+    runtime,
+    moduleMode,
+    generation: 0,
+  });
+  if (mounted.runtime !== runtime || mounted.moduleMode !== moduleMode) {
+    setMounted({runtime, moduleMode, generation: mounted.generation + 1});
+  }
+  const generation = mounted.generation;
   return (
     <BaseTableInner
-      key={hasRowsWindowing ? 'rows-windowed' : 'rows-unwindowed'}
+      key={`${hasRowsWindowing ? 'rows-windowed' : 'rows-unwindowed'}:${generation}`}
       {...props}
+      accessibility={accessibilityModule}
+      {...(process.env.NODE_ENV === 'production'
+        ? null
+        : {accessibilityProp: props.accessibility})}
     />
   );
 }
