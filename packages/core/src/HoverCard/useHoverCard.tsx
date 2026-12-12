@@ -418,17 +418,24 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
     scheduleShow();
   }, [handleMouseArrival, scheduleShow]);
 
-  // A mouse or pen that arrives while a finger's entry holds starts the hover
-  // from its pointerenter.
-  const handleTriggerPointerEnter = useCallback(
+  // A mouse or pen that arrives, or first moves, while a finger's entry holds
+  // starts the hover. A mouse that rests on the trigger through a tap
+  // elsewhere gets a fresh mouseenter but no pointerenter.
+  const handleTriggerPointerMove = useCallback(
     (event: PointerEvent) => {
-      handlePointerEnter(event);
       if (isEntryAbsorbedRef.current && event.pointerType !== 'touch') {
         isEntryAbsorbedRef.current = false;
         scheduleShow();
       }
     },
-    [handlePointerEnter, scheduleShow],
+    [scheduleShow],
+  );
+  const handleTriggerPointerEnter = useCallback(
+    (event: PointerEvent) => {
+      handlePointerEnter(event);
+      handleTriggerPointerMove(event);
+    },
+    [handlePointerEnter, handleTriggerPointerMove],
   );
 
   const handleMouseLeave = useCallback(() => {
@@ -599,6 +606,10 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
           handleTriggerPointerEnter,
         );
         triggerRef.current.removeEventListener(
+          'pointermove',
+          handleTriggerPointerMove,
+        );
+        triggerRef.current.removeEventListener(
           'pointerdown',
           handlePointerDown,
         );
@@ -609,6 +620,7 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
         // `mouseenter` a tap produces, which is what lets the hover path know
         // it is looking at a finger.
         el.addEventListener('pointerenter', handleTriggerPointerEnter);
+        el.addEventListener('pointermove', handleTriggerPointerMove);
         el.addEventListener('mouseenter', handleMouseEnter);
         el.addEventListener('mouseleave', handleMouseLeave);
         el.addEventListener('pointerdown', handlePointerDown);
@@ -635,6 +647,7 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
       handleFocusIn,
       handleFocusOut,
       handleTriggerPointerEnter,
+      handleTriggerPointerMove,
       handlePointerDown,
       syncPointerStream,
     ],

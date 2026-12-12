@@ -1880,6 +1880,50 @@ describe('HoverCard', () => {
       });
     });
 
+    it('reopens for a mouse that rests on the trigger through a tap elsewhere', async () => {
+      const onOpenChange = vi.fn();
+      render(
+        <>
+          <HoverCard
+            content={<span>Card content</span>}
+            onOpenChange={onOpenChange}
+            delay={0}
+            hideDelay={0}>
+            Ruby Cheung
+          </HoverCard>
+          <button type="button">Elsewhere</button>
+        </>,
+      );
+      const trigger = screen.getByText('Ruby Cheung');
+      fireEvent.pointerOver(trigger, {pointerType: 'mouse'});
+      fireEvent.pointerEnter(trigger, {pointerType: 'mouse'});
+      fireEvent.mouseEnter(trigger);
+      await waitFor(() => {
+        expect(onOpenChange).toHaveBeenLastCalledWith(true);
+      });
+
+      // A finger taps another control. Chromium sends the trigger the tap's
+      // mouseleave, then a fresh mouseover and mouseenter for the mouse that
+      // still rests there, and no pointerenter.
+      const elsewhere = screen.getByRole('button', {name: 'Elsewhere'});
+      fireEvent.pointerOver(elsewhere, {pointerType: 'touch'});
+      fireEvent.pointerDown(elsewhere, {pointerType: 'touch'});
+      fireEvent.pointerUp(elsewhere, {pointerType: 'touch'});
+      fireEvent.mouseLeave(trigger);
+      await waitFor(() => {
+        expect(onOpenChange).toHaveBeenLastCalledWith(false);
+      });
+      fireEvent.mouseOver(trigger);
+      fireEvent.mouseEnter(trigger);
+
+      // The mouse moves a few pixels within the trigger.
+      fireEvent.pointerMove(trigger, {pointerType: 'mouse'});
+      fireEvent.mouseMove(trigger);
+      await waitFor(() => {
+        expect(onOpenChange).toHaveBeenLastCalledWith(true);
+      });
+    });
+
     it('closes a mouse-opened card on the compatibility mouseleave of a tap elsewhere', async () => {
       const onOpenChange = vi.fn();
       render(
