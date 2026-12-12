@@ -148,7 +148,9 @@ describe('the packed package', () => {
     const pkg = JSON.parse(
       fs.readFileSync(path.join(CLI_ROOT, 'package.json'), 'utf8'),
     );
-    expect(pkg.scripts.prepack).toContain('scripts/generate-docs-routes.mjs');
+    expect(pkg.scripts['prepack:stores']).toContain(
+      'scripts/generate-docs-routes.mjs',
+    );
     expect(pkg.scripts.postpack).toContain(
       'node scripts/generate-docs-routes.mjs --clean',
     );

@@ -62,3 +62,10 @@ clients/cli/build-id.generated.json
 # has none, so it derives the list from the repository on each run
 # (foundation/discovery/official-list.mjs).
 assets/discover/official-packages.json
+
+# The shipped code's originals, kept by scripts/strip-shipped-comments.mjs
+# while a pack carries the code without its comments; `postpack` puts them
+# back and removes the folder. An original whose file changed after the strip
+# moves to .shipped-comments-kept/.
+.shipped-comments/
+.shipped-comments-kept/

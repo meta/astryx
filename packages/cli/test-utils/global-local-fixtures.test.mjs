@@ -20,7 +20,6 @@ import {
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
-  CLI_DIR,
   packedCli,
   placeCli,
   recyclePlacedCopies,
@@ -114,12 +113,11 @@ describe('placed CLI copies', () => {
   it('reports a write into a shared file, and places the next copy from a fresh unpack', () => {
     const first = placeCli(path.join(tempDir('place'), 'cli'), '9.0.0');
     const rel = path.join('foundation', 'fs', 'paths.mjs');
+    const packed = fs.readFileSync(path.join(first.dir, rel), 'utf8');
     // A write in place, with no unlink first, changes the packed file too.
     fs.appendFileSync(path.join(first.dir, rel), '\n// changed\n');
     expect(() => recyclePlacedCopies()).toThrow(/foundation\/fs\/paths\.mjs/);
     const second = placeCli(path.join(tempDir('place'), 'cli'), '9.0.0');
-    expect(fs.readFileSync(path.join(second.dir, rel), 'utf8')).toBe(
-      fs.readFileSync(path.join(CLI_DIR, rel), 'utf8'),
-    );
+    expect(fs.readFileSync(path.join(second.dir, rel), 'utf8')).toBe(packed);
   });
 });
