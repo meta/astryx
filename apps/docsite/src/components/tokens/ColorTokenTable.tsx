@@ -17,6 +17,18 @@ import {ColorValueText, ContextSwatch, Swatch} from './ColorSwatch';
 const MODES = ['light', 'dark'] as const;
 
 /**
+ * The widest mode columns that let the table fit beside the token column's
+ * minimum, so it never scrolls sideways above the phone layout. The docs
+ * layout adds an outline beside the page above 1024px (DocPageLayout), so the
+ * table gets narrower there and widens again on a larger screen. A wider
+ * column lets a long var() value take fewer lines.
+ */
+const WIDE_MODE_COLUMNS =
+  '(min-width: 900px) and (max-width: 1024px), (min-width: 1165px)';
+const MEDIUM_MODE_COLUMNS =
+  '(min-width: 860px) and (max-width: 1024px), (min-width: 1125px)';
+
+/**
  * Where a table's values come from, and the mode column headers that say so.
  * The token pages draw the tables inside the neutral theme.
  */
@@ -52,6 +64,9 @@ export function ColorTokenTable({
   const resolveInTheme = useResolveTokenForMode();
   const resolveForMode = source === 'core' ? coreTokenForMode : resolveInTheme;
   const isMobile = useMediaQuery('(max-width: 768px)');
+  const isWide = useMediaQuery(WIDE_MODE_COLUMNS);
+  const isMedium = useMediaQuery(MEDIUM_MODE_COLUMNS);
+  const modeWidth = isMobile ? 112 : isWide ? 232 : isMedium ? 212 : 160;
 
   const data = tokens.map(name => ({
     tokenName: name,
@@ -72,7 +87,7 @@ export function ColorTokenTable({
           ...MODES.map(mode => ({
             key: mode,
             header: SOURCE_HEADERS[source][mode],
-            width: pixel(isMobile ? 112 : 232),
+            width: pixel(modeWidth),
             renderCell: (item: Record<string, unknown>) => (
               <ModeValue
                 value={item[mode] as string}

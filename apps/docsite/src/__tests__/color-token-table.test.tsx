@@ -37,15 +37,33 @@ vi.mock('@stylexjs/stylex', () => ({
   when: {ancestor: () => ':hover', descendant: () => ':hover'},
 }));
 
-const screen = vi.hoisted(() => ({narrow: false}));
+// The viewport width the media queries see. A query matches when any of its
+// comma-separated parts has every min-width and max-width it names.
+const screen = vi.hoisted(() => ({
+  width: 1280,
+  matches(query: string): boolean {
+    return query.split(',').some(part => {
+      const limits = [...part.matchAll(/\((min|max)-width:\s*(\d+)px\)/g)];
+      return (
+        limits.length > 0 &&
+        limits.every(([, kind, px]) =>
+          kind === 'min' ? this.width >= Number(px) : this.width <= Number(px),
+        )
+      );
+    });
+  },
+}));
 
 vi.mock('@astryxdesign/core/hooks', async importOriginal => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  useMediaQuery: () => screen.narrow,
+  useMediaQuery: (query: string) => screen.matches(query),
 }));
 
-function renderTable(narrow: boolean): string {
-  screen.narrow = narrow;
+const PHONE = 390;
+const DESKTOP = 1280;
+
+function renderTable(width: number): string {
+  screen.width = width;
   return renderToStaticMarkup(
     <Theme theme={neutralTheme} mode="light">
       <ColorTokenTable theme={{tokens: {}} as unknown as UseThemeReturn} />
@@ -101,7 +119,7 @@ function inlineWidth(cell: string): string | undefined {
 
 describe('the color token table', () => {
   it("shows Token, then the neutral theme's light and dark values", () => {
-    const html = renderTable(false);
+    const html = renderTable(DESKTOP);
     expect(headerCells(html).map(visibleText)).toEqual([
       'Token',
       'Neutral theme (light)',
@@ -110,7 +128,7 @@ describe('the color token table', () => {
   });
 
   it("shows Core's defaults under Core default headers", () => {
-    screen.narrow = false;
+    screen.width = DESKTOP;
     const html = renderToStaticMarkup(
       <Theme theme={neutralTheme} mode="light">
         <ColorTokenTable
@@ -131,7 +149,7 @@ describe('the color token table', () => {
   });
 
   it("shows each mode's swatch and value in that mode's column", () => {
-    const html = renderTable(false);
+    const html = renderTable(DESKTOP);
     const [token, light, dark] = rowCells(html, '--color-text-primary');
     expect(visibleText(token ?? '')).toBe('--color-text-primary');
     expect(visibleText(light ?? '')).toBe('#000000');
@@ -143,7 +161,7 @@ describe('the color token table', () => {
   });
 
   it('writes each hex value in capitals', () => {
-    const html = renderTable(false);
+    const html = renderTable(DESKTOP);
     const [, light, dark] = rowCells(html, '--color-accent');
     expect(visibleText(light ?? '')).toBe('#1B1B1B');
     expect(visibleText(dark ?? '')).toBe('#F1F1F1');
@@ -167,18 +185,39 @@ describe('the color token table', () => {
   });
 
   it('gives the token column the width the mode columns leave', () => {
-    const [token, light, dark] = headerCells(renderTable(false));
+    const [token, light, dark] = headerCells(renderTable(DESKTOP));
     expect(inlineWidth(token ?? '')).toBe('100%');
     expect(inlineWidth(light ?? '')).toMatch(/^\d+px$/);
     expect(inlineWidth(dark ?? '')).toBe(inlineWidth(light ?? ''));
-    const [, narrowLight] = headerCells(renderTable(true));
+    const [, narrowLight] = headerCells(renderTable(PHONE));
     expect(parseInt(inlineWidth(narrowLight ?? '') ?? '', 10)).toBeLessThan(
       parseInt(inlineWidth(light ?? '') ?? '', 10),
     );
   });
 
+  it('fits the table without sideways scroll above the phone layout', () => {
+    // The width the table gets on the docs pages at each viewport width,
+    // measured in Chromium: the page outline takes room above 1024px, and
+    // the content stops growing at 752px.
+    const tableRoom = (viewport: number) =>
+      viewport <= 1024 ? viewport - 308 : Math.min(viewport - 572, 752);
+    for (const viewport of [
+      769, 770, 859, 860, 880, 899, 900, 1024, 1025, 1124, 1125, 1140, 1164,
+      1165, 1280, 1440,
+    ]) {
+      const html = renderTable(viewport);
+      const minWidth = /<table\b[^>]*style="[^"]*min-width:\s*(\d+)px/.exec(
+        html,
+      )?.[1];
+      expect(Number(minWidth), `${viewport}px`).toBeGreaterThan(0);
+      expect(Number(minWidth), `${viewport}px`).toBeLessThanOrEqual(
+        tableRoom(viewport),
+      );
+    }
+  });
+
   it('shows only the swatches on a narrow screen', () => {
-    const html = renderTable(true);
+    const html = renderTable(PHONE);
     expect(headerCells(html).map(visibleText)).toEqual([
       'Token',
       'Neutral theme (light)',
@@ -205,7 +244,7 @@ describe('the All Tokens page', () => {
   const dataTokens = dataRows.map(row => row[0]);
 
   function renderDataSection(): string {
-    screen.narrow = false;
+    screen.width = DESKTOP;
     return renderToStaticMarkup(
       <TokensDocView
         title="All Tokens"
@@ -234,6 +273,15 @@ describe('the All Tokens page', () => {
     const [, light, dark] = rowCells(html, '--color-data-categorical-blue');
     expect(visibleText(light ?? '')).toBe('#0171E3');
     expect(visibleText(dark ?? '')).toBe('#0171E3');
+  });
+
+  it('keeps the section heading at the level it had as a plain section', () => {
+    const html = renderDataSection();
+    const heading =
+      /<(h[1-6])\b[^>]*>(?:(?!<\/h[1-6]>)[\s\S])*Data Visualization Tokens/.exec(
+        html,
+      );
+    expect(heading?.[1]).toBe('h2');
   });
 
   it('lists only the data visualization tokens in that section', () => {
