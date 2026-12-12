@@ -14,39 +14,25 @@ tags:
   - 'Accessibility'
 ---
 
-Astryx v0.8.0 makes touch feel native. Press a menu and slide to an item, drag a switch, swipe a row to run its action, or stack one sheet on another. The motion behind those gestures is now yours to use. Pages also load less JavaScript, tables window large data, date fields show more calendars, and the CLI installs once for your computer.
+Astryx v0.8.0 brings together everything shipped in 24 patch releases, v0.7.1 through v0.7.24 (about 2,800 changelog entries), and the breaking cleanups that waited for a minor release. The release makes the experiences people touch most—menus, switches, lists, sheets and photos on a phone—feel native under a finger and gives you the motion behind them, while pages load less JavaScript, tables window large data, date fields show more calendars, and the CLI installs once for your computer.
 
-The release gathers 24 patch releases, v0.7.1 through v0.7.24 (about 2,800 changelog entries), and the breaking cleanups that waited for a minor release. `astryx upgrade` rewrites three of those cleanups for you. Three need a manual edit if your code uses them, three change how date, time and number fields behave, and two change how you install and upgrade with the CLI.
-
-## Upgrading to 0.8.0
-
-Record the Core version you use today, install every stable Astryx package you use at `0.8.0` in one command, then run the new CLI's upgrade:
-
-```bash
-OLD_VERSION=0.7.22 # replace with the Core version your project uses today
-npm i @astryxdesign/core@0.8.0 @astryxdesign/cli@0.8.0  # plus every other stable @astryxdesign/* package you use, at 0.8.0
-npx @astryxdesign/cli upgrade --from "$OLD_VERSION" --apply
-```
-
-Before you ship, read [What to check after upgrading](#what-to-check-after-upgrading): the behavior changes from the 0.7.x patches and the edits `astryx upgrade` cannot make for you.
-
-## Touch that feels native
+## Touch
 
 On a phone or a tablet, Astryx components now behave the way people expect under a finger.
 
-- **Menus open as you press.** With a finger or a pen, a DropdownMenu or MoreMenu opens as you press its trigger and grows out of it. Slide onto an item and lift to pick it, as with a native menu. Pass `presentation="popover"` to keep tap-to-open.
-- **Switches and segmented controls follow the finger.** Switch lifts its thumb on press and flips once a drag passes halfway. SegmentedControl tracks a drag across its segments and springs the selection into place. Both also work with a mouse and a pen.
-- **Photos page and zoom like a phone's photo viewer.** In Lightbox, drag or flick between items, pinch to zoom, and drag a photo down to close the viewer.
-- **Layers grow into place.** AlertDialog scales into place under a finger, and anchored layers slide in from the side they open on.
-- **Fields stay above the keyboard.** TextInput, TextArea, NumberInput and ChatLayout's composer stay above the on-screen keyboard. Search fields ask for the keyboard's Search key, and `enterKeyHint` names what the Enter key does.
-- **Targets are easier to hit.** Checkboxes, radio options, switches and list rows grow their touch target toward 44 px where the layout has room.
-- **Date ranges open in a sheet.** On a phone or a tablet, DateRangeInput picks the range in a bottom sheet of scrolling months. Pass `presentation="popover"` to keep the popover.
+### Pick a menu item by sliding
+
+With a finger or a pen, a DropdownMenu or MoreMenu opens as you press its trigger and grows out of it. Slide onto an item and lift to pick it, as with a native menu. Pass `presentation="popover"` to keep tap-to-open.
 
 ![On a phone, a finger presses an Actions button and its menu of Edit, Duplicate, Download and Delete grows out of the button while the finger is still down. Without lifting, the finger slides down over Edit to Duplicate, each row highlighting under it, and lifts on Duplicate; the menu closes.](/blog/astryx-v0-8-0/menu-press-and-slide@2x.webp)
 
+### Drag a switch or a segmented control
+
+Switch lifts its thumb on press and flips once a drag passes halfway. SegmentedControl tracks a drag across its segments and springs the selection into place. Both also work with a mouse and a pen.
+
 ![A Day, Week, Month and Year to date segmented control on a phone. A finger presses Day and drags right; the selection follows the finger across Week and Month to Year to date, comes back to Month, and stays on Month when the finger lifts. A tap on Day slides the selection back.](/blog/astryx-v0-8-0/segmented-control-drag@2x.webp)
 
-### Swipe a row to reveal its actions
+### Run a row's action with a swipe
 
 Swipe actions on `Item` and `ListItem` come from one prop, `swipe`, made by `createSwipe`. A full swipe runs the row's main action, as phone lists do, and a two-finger swipe on a trackpad moves the row too.
 
@@ -88,14 +74,23 @@ const reorderable = createReorderable({
 </List>;
 ```
 
-## Motion and gestures you can use
+### Get phone behavior in more places
+
+- **Photos page and zoom like a phone's photo viewer.** In Lightbox, drag or flick between items, pinch to zoom, and drag a photo down to close the viewer.
+- **Layers grow into place.** AlertDialog scales into place under a finger, and anchored layers slide in from the side they open on.
+- **Fields stay above the keyboard.** TextInput, TextArea, NumberInput and ChatLayout's composer stay above the on-screen keyboard. Search fields ask for the keyboard's Search key, and `enterKeyHint` names what the Enter key does.
+- **Targets are easier to hit.** Checkboxes, radio options, switches and list rows grow their touch target toward 44 px where the layout has room.
+- **Date ranges open in a sheet.** On a phone or a tablet, DateRangeInput picks the range in a bottom sheet of scrolling months. Pass `presentation="popover"` to keep the popover.
+
+## Motion
 
 The motion Astryx uses for its own components is now yours to use.
 
-- **Animate an element.** `createAnimator` and `useAnimator` spring an element's position, scale, rotation and opacity, let it coast from a release velocity, or set those values directly. Every call respects the reduced-motion preference.
-- **Animate a size change.** Pass the handle from `useAnimatedLayout` to Collapsible, TreeList, a Table's row expansion, or a List, and a size change glides instead of jumping.
-- **Track a drag and snap it into place.** `createPanGesture`, `createDragToSnapPoints` and their hooks report a drag on an element and settle it at the nearest snap point.
-- **Set the tempo in your theme.** A theme's `motion.tempo` (0.75–1.5) scales every duration and the springs of touch motion. The new `--ease-exit` token times things that leave the screen.
+### Animate an element or a size change
+
+`createAnimator` and `useAnimator` spring an element's position, scale, rotation and opacity, let it coast from a release velocity, or set those values directly. Every call respects the reduced-motion preference.
+
+Pass the handle from `useAnimatedLayout` to Collapsible, TreeList, a Table's row expansion, or a List, and a size change glides instead of jumping.
 
 ```tsx
 import {useAnimatedLayout} from '@astryxdesign/core/hooks';
@@ -111,14 +106,27 @@ const animatedLayout = useAnimatedLayout({containerRef});
 </div>;
 ```
 
-## Sheets, popovers and layers
+### Snap a drag into place
 
-- **Bottom sheets stack.** A sheet opened over another sits on top of it. Only one backdrop dims the page, and Escape or a swipe closes only the top sheet. When one sheet closes as another opens, the new one replaces it smoothly, so multi-step flows no longer need `BottomSheetSwitcher`.
-- **Popovers become sheets on phones.** `Popover` takes `presentation`: `'popover'`, `'bottom-sheet'` or `'adaptive'`. PowerSearch and Tokenizer take the same choice, and adaptive menus and selectors share one rule for what counts as phone-sized.
-- **More control over popovers.** `usePopover` takes `anchorRef` to sit a popover on another element, and `tabBehavior` to choose whether Tab stays inside.
-- **Drawer is in Core.** `Drawer` and `DrawerHeader` ship the full-height side panel; see [New components](#new-components).
+`createPanGesture`, `createDragToSnapPoints` and their hooks report a drag on an element and settle it at the nearest snap point.
+
+### Set the tempo in your theme
+
+A theme's `motion.tempo` (0.75–1.5) scales every duration and the springs of touch motion. The new `--ease-exit` token times things that leave the screen.
+
+## Sheets and popovers
+
+Sheets stack the way people expect, and popovers become sheets on phones.
+
+### Stack one sheet on another
+
+A sheet opened over another sits on top of it. Only one backdrop dims the page, and Escape or a swipe closes only the top sheet. When one sheet closes as another opens, the new one replaces it smoothly, so multi-step flows no longer need `BottomSheetSwitcher`.
 
 ![On a phone, a Places bottom sheet lists Lisbon, Kyoto and Oaxaca, each with a Details button, over a dimmed page. Tapping Kyoto's Details opens a Kyoto sheet on top of it: the Places sheet steps back and stays visible behind, under one dimmed backdrop. A finger swipes the Kyoto sheet down; only that sheet closes, and the Places sheet comes forward again.](/blog/astryx-v0-8-0/stacked-bottom-sheets@2x.webp)
+
+### Show a popover as a sheet on phones
+
+`Popover` takes `presentation`: `'popover'`, `'bottom-sheet'` or `'adaptive'`. PowerSearch and Tokenizer take the same choice, and adaptive menus and selectors share one rule for what counts as phone-sized.
 
 ```tsx
 <Popover label="Filters" presentation="adaptive" content={<FilterForm />}>
@@ -126,7 +134,15 @@ const animatedLayout = useAnimatedLayout({containerRef});
 </Popover>
 ```
 
-## Forms, dates and calendars
+`usePopover` takes `anchorRef` to sit a popover on another element, and `tabBehavior` to choose whether Tab stays inside.
+
+### Open a full-height side panel
+
+Drawer is in Core: `Drawer` and `DrawerHeader` ship the full-height side panel. See [New components](#new-components).
+
+## Forms and dates
+
+Date fields show the calendar people use, and fields hold an entry error until the person is done.
 
 ### Show dates in the calendar people use
 
@@ -154,16 +170,22 @@ Date, time and number fields take `entryErrorBehavior`. With `'blur-or-enter'`, 
 </FormLayout>
 ```
 
-### More for forms
+### Find field edges and set more options
 
 - **Edges people can find.** Text fields, checkboxes and radio boxes use a new theme role, `--color-border-control`, at 3:1 or more against the page (WCAG 2.2 non-text contrast).
 - **Smaller additions.** `CheckboxList` takes `isRequired` and `isOptional`. `TextArea` takes `htmlMaxLength`. TimeInput and DateTimeInput default `hourFormat` to the locale's.
 
-## Tables and data
+## Tables
+
+Tables window large data and load more rows as people scroll.
+
+### Window the rows and columns of a large table
 
 Pass `useTableRowsVirtualization`, `useTableColumnsVirtualization` or both to a Table's `virtualization` prop, and Table mounts only the rows and columns in view. It keeps native table semantics and keeps the focused cell mounted. Row selection and row numbers keep working.
 
 ![A table of 10,000 account rows and 300 metric columns, with row numbers and checkboxes. It scrolls down past rows 200, 400 and 600 to row 900, every screen fully drawn, then scrolls sideways through the metric columns past Metric 200.](/blog/astryx-v0-8-0/table-windowing@2x.webp)
+
+### Load more rows as people scroll
 
 `useTableInfiniteScroll({hasMore, isLoading, onLoadMore})` loads the next batch as people scroll, with a busy button that announces progress. This example uses both:
 
@@ -186,6 +208,8 @@ const infiniteScroll = useTableInfiniteScroll<Order>({
   plugins={{infiniteScroll}}
 />;
 ```
+
+### Link pages, read cut-off headings and theme rows
 
 - **Pagination links.** Pass `getPageHref` and Pagination's controls render as real links.
 - **Full text on focus.** A column heading or Button label that is cut short shows its full text in a tooltip when keyboard focus reaches it.
@@ -218,8 +242,15 @@ If you used them from `@astryxdesign/lab`, import them from `@astryxdesign/core`
 
 ## Themes and icons
 
-- **Status colors you can read.** Status text, icons and input borders use more readable shades, and Info is a status of its own instead of borrowing your accent.
-- **Icons by slot.** `defineTheme({componentIcons})` chooses which shared icon a component's own icon role uses, such as CodeBlock's copy button.
+Themes read more clearly and reach more of each component.
+
+### Read status colors clearly
+
+Status text, icons and input borders use more readable shades, and Info is a status of its own instead of borrowing your accent.
+
+### Choose icons by slot, variant and size
+
+`defineTheme({componentIcons})` chooses which shared icon a component's own icon role uses, such as CodeBlock's copy button.
 
 ```ts
 defineTheme({
@@ -230,8 +261,11 @@ defineTheme({
 });
 ```
 
-- **Icon variants and sizes.** `Icon` takes a `variant`, a theme lists the variants it supports, and a theme icon can pick its artwork by size.
-- **Light and dark blocks.** A theme's component overrides can hold `@light` and `@dark` blocks that apply only in that color mode.
+`Icon` takes a `variant`, a theme lists the variants it supports, and a theme icon can pick its artwork by size.
+
+### Style light and dark modes separately
+
+A theme's component overrides can hold `@light` and `@dark` blocks that apply only in that color mode.
 
 ```ts
 defineTheme({
@@ -246,16 +280,23 @@ defineTheme({
 });
 ```
 
-- **More parts to theme.** Banner, Pagination, Spinner, Stepper, MobileNav and others expose new theme targets. The default look does not change.
-- **Color modes.** Every official theme exports `colorModes`, and `theme add` wires a one-mode theme in that mode.
+### Theme more parts
+
+Banner, Pagination, Spinner, Stepper, MobileNav and others expose new theme targets. The default look does not change. Every official theme exports `colorModes`, and `theme add` wires a one-mode theme in that mode.
 
 ## Code blocks and Markdown
 
+Code blocks highlight more languages with no setup and look the same everywhere.
+
+### Highlight more languages
+
 `CodeBlock` highlights C, C++, SQL, Rust, Kotlin, Swift and Go with no setup. Add your own languages with `createCodeLanguage`, show a diff with `isDiff`, add your own controls with `endContent`, and set the first line number with `startLineNumber`.
 
-Pass the same `codeLanguages` list to `Markdown`, `RichTextEditor` and `RichTextView`, and code looks the same everywhere. Long lines in fenced code wrap on narrow screens.
-
 ![Three CodeBlocks, each with its language name and a copy button: C++ that sums a vector, Rust that parses a port number, and SQL that selects this week's active users. Keywords, types, function names, strings and comments are highlighted with no setup.](/blog/astryx-v0-8-0/code-block-languages@2x.webp)
+
+### Use your own languages everywhere
+
+Pass the same `codeLanguages` list to `Markdown`, `RichTextEditor` and `RichTextView`, and code looks the same everywhere. Long lines in fenced code wrap on narrow screens.
 
 ```tsx
 import {CodeBlock, createCodeLanguage} from '@astryxdesign/core/CodeBlock';
@@ -275,18 +316,20 @@ const zig = createCodeLanguage({
 
 ## CLI and AI tools
 
-- **Install once for your computer.** `npm i -g @astryxdesign/cli`, then run `astryx` in any folder. In a project, the project's own CLI answers.
-- **MCP for AI tools.** For tools that cannot run commands, `astryx mcp` serves every command as a Model Context Protocol tool.
-- **Skills where your agents read them.** `astryx init --to skills` writes the Astryx skill into the project's agent skill folders.
-- **Share a theme in one command.** `astryx theme add` takes a shared theme's folder, `.tgz` archive or URL, checks it and installs it.
-- **Shorter answers.** `astryx component`, `search`, `template --list` and `doctor` print the short answer first.
-- **New doctor checks.** `astryx doctor` warns about a button that does nothing when pressed and about a prop a Core component does not take. `astryx doctor --built` checks a finished build.
-- **Experimental: share a page as one file.** `astryx experimental export` writes a page as one self-contained HTML file, and `astryx experimental import` turns it back into its page.
+The CLI installs once for your computer and works with AI tools.
+
+### Install the CLI once and add the Astryx skill
+
+`npm i -g @astryxdesign/cli`, then run `astryx` in any folder. In a project, the project's own CLI answers. `astryx init --to skills` writes the Astryx skill into the project's agent skill folders.
 
 ```bash
 npm i -g @astryxdesign/cli
 astryx init --to skills
 ```
+
+### Connect AI tools over MCP
+
+For tools that cannot run commands, `astryx mcp` serves every command as a Model Context Protocol tool.
 
 ```json
 {
@@ -299,53 +342,26 @@ astryx init --to skills
 }
 ```
 
-## What to check after upgrading
+### Share themes and check your work
 
-### Behavior changes since 0.7.0
+- **Share a theme in one command.** `astryx theme add` takes a shared theme's folder, `.tgz` archive or URL, checks it and installs it.
+- **Shorter answers.** `astryx component`, `search`, `template --list` and `doctor` print the short answer first.
+- **New doctor checks.** `astryx doctor` warns about a button that does nothing when pressed and about a prop a Core component does not take. `astryx doctor --built` checks a finished build.
+- **Experimental: share a page as one file.** `astryx experimental export` writes a page as one self-contained HTML file, and `astryx experimental import` turns it back into its page.
 
-These shipped in 0.7.x patches. If you are upgrading from 0.7.0, check them:
+## Upgrading to 0.8.0
 
-- **Text and Heading:** single-line truncation breaks at words. Pass `wordBreak="break-all"` for the old behavior.
-- **DateRangeInput:** under a coarse pointer, it picks the range in a bottom sheet. Pass `presentation="popover"` to keep the popover.
-- **DropdownMenu and MoreMenu:** under a finger, an anchored menu opens on press. Pass `presentation="popover"` for the previous behavior.
-- **TimeInput and DateTimeInput:** `hourFormat` defaults to the locale's instead of `'12h'`.
-- **Chat corners:** `--radius-chat` follows the container radius. `astryx upgrade` keeps each theme's chat corners.
-- **Field and checkbox edges:** both use `--color-border-control`.
-- **`ChatSendButton`:** `sendIcon={null}` hides the glyph.
+Record the Core version you use today, install every stable Astryx package you use at `0.8.0` in one command, then run the new CLI's upgrade:
 
-### Breaking changes in 0.8.0
+```bash
+OLD_VERSION=0.7.22 # replace with the Core version your project uses today
+npm i @astryxdesign/core@0.8.0 @astryxdesign/cli@0.8.0  # plus every other stable @astryxdesign/* package you use, at 0.8.0
+npx @astryxdesign/cli upgrade --from "$OLD_VERSION" --apply
+```
 
-**Handled by `astryx upgrade`:**
+Then check the items below. Three need a manual code edit, two change how you install and upgrade with the CLI, three change how date, time and number fields behave, and `astryx upgrade` handles three. If you are upgrading from 0.7.0, also check the seven behavior changes since 0.7.0.
 
-- **`Item` and `ListItem`:** `swipeActions` and `swipeBehavior` are removed. Use `swipe={createSwipe(…)}`.
-- **DateInput, DateTimeInput and TimeInput:** `nativePicker` is removed. Use `presentation`. For static values, the upgrade maps `touch` to `'adaptive-native'`, `always` to `'native'`, and `never` to `'adaptive-bottom-sheet'` (`'text-input'` on TimeInput). `'native'` has no Astryx fallback: a field that used `always` and has seconds, a non-default step or preset times now shows the browser's own control.
-
-  ```diff
-   <DateInput
-     label="Due date"
-     value={due}
-     onChange={setDue}
-  -  nativePicker="never"
-  +  presentation="adaptive-bottom-sheet"
-   />
-  ```
-
-- **`TabList`:** `isFullBleed` is removed. Use `edge="bleed"`.
-
-  ```diff
-   <TabList
-     value={tab}
-     onChange={setTab}
-     aria-label="Project"
-  -  isFullBleed
-  +  edge="bleed"
-     hasDivider>
-     <Tab value="overview" label="Overview" />
-     <Tab value="activity" label="Activity" />
-   </TabList>
-  ```
-
-**Manual changes:**
+### Manual code edits — no codemod (3)
 
 - **`IconRegistry`:** a registry now requires `drag`. Add a `drag` entry to every custom registry.
 
@@ -399,16 +415,72 @@ These shipped in 0.7.x patches. If you are upgrading from 0.7.0, check them:
    </div>
   ```
 
-**Forms and date fields:**
+### CLI and tooling — no codemod (2)
+
+- **Install the CLI and Core at the same version.** The CLI's optional `@astryxdesign/core` peer is now the CLI's own version, so install both in one command at one version. A CLI installed for your computer is not affected.
+- **shadcn copy receipts move to v3.** A block, page or example you install through the Astryx shadcn registry comes with a small receipt file that lets `astryx upgrade` update the copy without losing your edits. Items installed with 0.8.0 or later get a v3 receipt, which older CLIs cannot read, so upgrade the CLI before you upgrade such an item.
+
+### Behavior changes in date, time and number fields — check your app (3)
 
 - **DateInput, DateTimeInput, TimeInput and NumberInput in a form:** a rejected entry now stops the form from submitting by default. When a person presses a submit button or Enter, focus moves to the first rejected field, and only the field's own message shows, with no browser bubble. To let the form submit anyway, use `noValidate` on the form, `formNoValidate` on a submit button, or `form.submit()`. The same applies inside a form to the page box of a Pagination with `variant="input"`, the date and time filters of the Table filter, and PowerSearch's open number and date editors.
 - **DateInput and DateTimeInput:** when your app passes an `error` status with a message, the field shows your message instead of its own rejection message, as NumberInput and TimeInput already do. Before, your message won only with `onEntryErrorChange`. If you relied on the field's own message, read the rejection with `onEntryErrorChange` and word your error for it.
 - **Calendar from the locale:** a `-u-ca-` keyword in the `InternationalizationProvider` locale, such as `th-TH-u-ca-buddhist`, now selects that calendar when no `calendar` prop is set. Stored values stay Gregorian ISO dates. To keep Gregorian dates, set `calendar="gregory"`.
 
-**CLI and tooling:**
+### Behavior changes since 0.7.0 — check your app (7)
 
-- **Install the CLI and Core at the same version.** The CLI's optional `@astryxdesign/core` peer is now the CLI's own version, so install both in one command at one version. A CLI installed for your computer is not affected.
-- **shadcn copy receipts move to v3.** A block, page or example you install through the Astryx shadcn registry comes with a small receipt file that lets `astryx upgrade` update the copy without losing your edits. Items installed with 0.8.0 or later get a v3 receipt, which older CLIs cannot read, so upgrade the CLI before you upgrade such an item.
+These shipped in 0.7.x patches. If you are upgrading from 0.7.0, check them:
+
+- **Text and Heading:** single-line truncation breaks at words. Pass `wordBreak="break-all"` for the old behavior.
+- **DateRangeInput:** under a coarse pointer, it picks the range in a bottom sheet. Pass `presentation="popover"` to keep the popover.
+- **DropdownMenu and MoreMenu:** under a finger, an anchored menu opens on press. Pass `presentation="popover"` for the previous behavior.
+- **TimeInput and DateTimeInput:** `hourFormat` defaults to the locale's instead of `'12h'`.
+- **Chat corners:** `--radius-chat` follows the container radius. `astryx upgrade` keeps each theme's chat corners.
+- **Field and checkbox edges:** both use `--color-border-control`.
+- **`ChatSendButton`:** `sendIcon={null}` hides the glyph.
+
+### Handled by `astryx upgrade` (3)
+
+- **`Item` and `ListItem`:** `swipeActions` and `swipeBehavior` are removed. Use `swipe={createSwipe(…)}`.
+- **DateInput, DateTimeInput and TimeInput:** `nativePicker` is removed. Use `presentation`. For static values, the upgrade maps `touch` to `'adaptive-native'`, `always` to `'native'`, and `never` to `'adaptive-bottom-sheet'` (`'text-input'` on TimeInput).
+
+  ```diff
+   <DateInput
+     label="Due date"
+     value={due}
+     onChange={setDue}
+  -  nativePicker="never"
+  +  presentation="adaptive-bottom-sheet"
+   />
+  ```
+
+- **`TabList`:** `isFullBleed` is removed. Use `edge="bleed"`.
+
+  ```diff
+   <TabList
+     value={tab}
+     onChange={setTab}
+     aria-label="Project"
+  -  isFullBleed
+  +  edge="bleed"
+     hasDivider>
+     <Tab value="overview" label="Overview" />
+     <Tab value="activity" label="Activity" />
+   </TabList>
+  ```
+
+### All 11 breaking changes
+
+1. **`swipeActions` and `swipeBehavior` are removed** ([#14812](https://github.com/meta/astryx/pull/14812)) — use `swipe={createSwipe(…)}` on `Item` and `ListItem`; `astryx upgrade` rewrites them.
+2. **`nativePicker` is removed** ([#14814](https://github.com/meta/astryx/pull/14814)) — use `presentation` on DateInput, DateTimeInput and TimeInput; `astryx upgrade` rewrites static values.
+3. **TabList's `isFullBleed` is removed** ([#14808](https://github.com/meta/astryx/pull/14808)) — use `edge="bleed"`; `astryx upgrade` rewrites it.
+4. **A complete `IconRegistry` requires `drag`** ([#14810](https://github.com/meta/astryx/pull/14810)) — add a `drag` entry drawn in your registry's style; no codemod.
+5. **FieldStatus's `tooltip` variant is removed** ([#14825](https://github.com/meta/astryx/pull/14825)) — set `status` and `statusVariant="tooltip"` on the field control; no codemod.
+6. **The Tooltip and HoverCard surface registry is removed** ([#14819](https://github.com/meta/astryx/pull/14819)) — a capture-phase or native listener that must ignore presses on the surface checks a ref around its content; no codemod.
+7. **The CLI's optional Core peer is the CLI's own version** ([#14811](https://github.com/meta/astryx/pull/14811)) — install the CLI and Core at one version; no codemod.
+8. **shadcn copy receipts move to v3** ([#14816](https://github.com/meta/astryx/pull/14816)) — upgrade the CLI before you upgrade an item installed with 0.8.0 or later; no codemod.
+9. **A rejected entry stops a native form submission** ([#14783](https://github.com/meta/astryx/pull/14783), [#14786](https://github.com/meta/astryx/pull/14786)) — opt out with `noValidate`, `formNoValidate` or `form.submit()`; no codemod.
+10. **An app's error message replaces a date field's rejection message** ([#14776](https://github.com/meta/astryx/pull/14776)) — use `onEntryErrorChange` where you relied on the field's own message; no codemod.
+11. **A `-u-ca-` locale keyword selects the calendar** ([#10000](https://github.com/meta/astryx/pull/10000)) — set `calendar="gregory"` to keep Gregorian dates; no codemod.
 
 ## Thank you
 
