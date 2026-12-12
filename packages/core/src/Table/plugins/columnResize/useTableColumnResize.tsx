@@ -50,6 +50,12 @@ import {
   useComponentTranslator,
 } from '../../../i18n/useComponentTranslator';
 import english from '../../../i18n/generated-english/Table/plugins/columnResize/useTableColumnResize.generated';
+import {
+  applyDragWidth,
+  columnWidthElementsOf,
+  restoreWidth,
+  type ColumnWidthElements,
+} from './columnWidthWrites';
 
 registerEnglishFallback(english);
 
@@ -357,9 +363,8 @@ const headerCellRelative = stylex.create({
 // Drag State (ref-based, not React state — avoids re-renders during drag)
 // =============================================================================
 
-interface ColumnSnapshot {
+interface ColumnSnapshot extends ColumnWidthElements {
   key: string;
-  th: HTMLTableCellElement;
   initialWidth: number;
   minWidth: number;
   maxWidth: number;
@@ -503,7 +508,7 @@ function ResizeHandle({
         const override = currentWidths[key];
         snapshots.push({
           key,
-          th: cell,
+          ...columnWidthElementsOf(cell),
           initialWidth: override ?? (rendered > 0 ? rendered : 0),
           minWidth: col
             ? resolveColumnMinWidth(col.width, configRef.current.minWidth)
@@ -540,9 +545,7 @@ function ResizeHandle({
       const initialWidths = computeColumnWidths(drag, 0);
       snapshots.forEach((s, i) => {
         const px = `${initialWidths[i]}px`;
-        s.th.style.width = px;
-        s.th.style.minWidth = px;
-        s.th.style.maxWidth = px;
+        applyDragWidth(s, px);
       });
       setTableDragging(true);
 
@@ -561,9 +564,7 @@ function ResizeHandle({
 
         d.snapshots.forEach((s, i) => {
           const px = `${widths[i]}px`;
-          s.th.style.width = px;
-          s.th.style.minWidth = px;
-          s.th.style.maxWidth = px;
+          applyDragWidth(s, px);
         });
       }
 
@@ -622,9 +623,7 @@ function ResizeHandle({
 
         // Restore to pre-drag state by clearing all inline styles
         d.snapshots.forEach(s => {
-          s.th.style.width = '';
-          s.th.style.minWidth = '';
-          s.th.style.maxWidth = '';
+          restoreWidth(s);
         });
       }
 
@@ -687,7 +686,7 @@ function ResizeHandle({
         const override = currentWidths[key];
         snapshots.push({
           key,
-          th: cell,
+          ...columnWidthElementsOf(cell),
           initialWidth: override ?? (rendered > 0 ? rendered : 0),
           minWidth: col
             ? resolveColumnMinWidth(col.width, configRef.current.minWidth)
@@ -719,9 +718,7 @@ function ResizeHandle({
       // Apply computed widths to DOM
       snapshots.forEach((s, i) => {
         const px = `${widths[i]}px`;
-        s.th.style.width = px;
-        s.th.style.minWidth = px;
-        s.th.style.maxWidth = px;
+        applyDragWidth(s, px);
       });
 
       // Build updates — all columns except the last (which flexes)
