@@ -220,8 +220,8 @@ function DotGLInteractiveCanvas({
  * WebGL scatter drawn inside the chart's SVG. On a chart whose primary series
  * are all dot marks and with an active tooltip, hovering near a dot with a
  * mouse or a hovering pen shows the nearest eligible dot in the chart tooltip,
- * within its radius plus 8 px; a dot drawn for a missing or non-numeric y is never
- * picked. A chart that mixes it with non-dot primary marks keeps the grouped
+ * within its radius plus 8 px; a row whose y is not a finite number draws no dot
+ * and is never picked. A chart that mixes it with non-dot primary marks keeps the grouped
  * card. For custom content, pass `tooltip={{render: (x, rows) => …}}`.
  *
  * @example
@@ -254,7 +254,8 @@ export function dotGLInteractive(
       for (let i = 0; i < data.length; i++) {
         const d = data[i];
         const px = xPixel(d, xKey, xScale);
-        const v = typeof d[dataKey] === 'number' ? (d[dataKey] as number) : 0;
+        const raw = d[dataKey];
+        const v = typeof raw === 'number' && Number.isFinite(raw) ? raw : NaN;
         points.push({px, py: yScale(v), py0: yScale(0), dataIndex: i});
       }
       return points;
