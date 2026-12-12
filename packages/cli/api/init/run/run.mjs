@@ -647,8 +647,9 @@ function applyTemplate(cwd, {templateName}, invocation, data) {
 
 /**
  * The features `--features` or `--all` names, or null when neither is given.
- * Throws AstryxError for an unknown feature (ERR_UNKNOWN_FEATURE) and for
- * `--all` with `--features` (ERR_INVALID_ARGUMENT). The one parser every
+ * Empty comma-separated items are skipped. Throws AstryxError for an unknown
+ * feature (ERR_UNKNOWN_FEATURE), for `--all` with `--features`, and for
+ * `--features` naming no feature (ERR_INVALID_ARGUMENT). The one parser every
  * init path uses.
  * @param {{features?: string, all?: boolean}} options
  * @returns {string[] | null}
@@ -666,7 +667,15 @@ export function parseFeatures(options) {
     ? VALID_FEATURES
     : String(options.features)
         .split(',')
-        .map(f => f.trim().toLowerCase());
+        .map(f => f.trim().toLowerCase())
+        .filter(f => f.length > 0);
+  if (features.length === 0) {
+    throw new AstryxError(
+      `\`--features\` needs a feature. Valid features: ${VALID_FEATURES.join(', ')}`,
+      undefined,
+      ERROR_CODES.ERR_INVALID_ARGUMENT,
+    );
+  }
   const invalid = features.filter(f => !VALID_FEATURES.includes(f));
   if (invalid.length > 0) {
     throw new AstryxError(
