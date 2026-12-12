@@ -365,8 +365,8 @@ function windowOf(trigger: Element | null): Window | null {
 
 /**
  * The last pointer type the shared input stream heard in the trigger's
- * window: a mouse or pen sends `pointerover` before its `mouseover`, and a
- * tap's compatibility mouse events have no pointer of their own.
+ * window. A mouse or pen sends `pointerover` before its `mouseover`. A tap's
+ * compatibility mouse events have no pointer of their own.
  */
 function lastPointerTypeAt(trigger: Element | null): string | null {
   const view = windowOf(trigger);
@@ -519,10 +519,11 @@ export function useTouchTriggerInternal(
   useEffect(() => disarmOutsideDismiss, [disarmOutsideDismiss]);
 
   // A finger's compatibility arrival on a trigger that saw no pointer of its
-  // own: a tap moved the trigger under the finger. It lasts while that tap's
-  // compatibility events run: until one task after the tap's click, or for
-  // FINGER_ARRIVAL_MS when no click comes. A later pointer press, the
-  // trigger's own pointer, its mouse departure and a key press end it sooner.
+  // own: a tap moved the trigger under the finger. It lasts for that tap's
+  // compatibility events: until one task after the tap's click, or
+  // FINGER_ARRIVAL_MS without a click. A later pointer press, the trigger's own
+  // pointer, its mouse departure, or a key without Ctrl, Alt or Meta ends it
+  // sooner.
   const isFingerArrivalRef = useRef(false);
   const fingerArrivalTimerRef = useRef<{view: Window; id: number} | null>(null);
   const endFingerArrival = useCallback(() => {
