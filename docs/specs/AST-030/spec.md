@@ -778,6 +778,8 @@ they are separately named.
   or `platform/scripts/podfile/` sources, `AstryxPlatform.podspec` or
   `Package.swift` change, and the Android compile when its `platform/android/`,
   `platform/common/`, `platform/include/` or `platform/shell/` sources change.
+  Both compiles also run when the package's `package.json` (its codegen
+  configuration) or `react-native.config.js` (its autolinking) changes.
   Each compile may take up to forty-five minutes, past the fifteen-minute
   pull-request job budget (DEC-16, DEC-33).
 
@@ -813,8 +815,7 @@ they are separately named.
   of the two packages, an incomplete file list, or a base whose classifier has
   no React Native-only lane runs CI as for any pull request. In such a change
   the packages' own manifests, configuration and root scripts are shared
-  configuration (FR2). FR33 gap: a change to the two React Native packages
-  runs CI as for any pull request, and `test` waits on no React Native job.
+  configuration (FR2).
 
 ### Platform support
 
