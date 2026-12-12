@@ -120,16 +120,48 @@ function placementGeometry(placement: LayerPlacement): string {
   }
 }
 
+/** See `spanEdge`: any px of the anchor in view gives a large positive length. */
+const IN_VIEW_STEP = 1000;
+
+/**
+ * An alignment-axis inset of the span: the viewport edge while any part of
+ * the anchor is in view, and the anchor's far edge, less the gutter margin,
+ * once the anchor is fully out past that edge. So a sliding layer goes with
+ * an anchor that has left the viewport instead of staying at the edge. The
+ * anchor's far edge, scaled by `IN_VIEW_STEP`, keeps the inset at the viewport
+ * edge until the last px of the anchor leaves.
+ */
+function spanEdge(
+  property: string,
+  fallback: string,
+  value: string,
+  lift = '',
+): string {
+  const edge = (gutter: string) =>
+    lift
+      ? `calc(min(0px, max(anchor(outside) * ${IN_VIEW_STEP}, anchor(outside) - ${gutter})) ${lift})`
+      : `min(0px, max(calc(anchor(outside) * ${IN_VIEW_STEP}), calc(anchor(outside) - ${gutter})))`;
+  return pair(property, edge(fallback), edge(value));
+}
+
 /**
  * The alignment axis spanning the whole viewport: both insets meet the
- * viewport edges, the gutter is the margin on both edges, and the box centres
- * on the anchor. `anchor-center` shifts the box the least distance that keeps
- * its margin box inside the viewport.
+ * viewport edges (`spanEdge`), the gutter is the margin on both edges, and
+ * the box centres on the anchor. `anchor-center` shifts the box the least
+ * distance that keeps its margin box inside the viewport.
  */
 function spanGeometry(placement: LayerPlacement): string {
+  const inline = [
+    layerViewportInset.gutterInlineFallback,
+    layerViewportInset.gutterInline,
+  ] as const;
+  const block = [
+    layerViewportInset.gutterBlockFallback,
+    layerViewportInset.gutterBlock,
+  ] as const;
   return placement === 'above' || placement === 'below'
-    ? `inset-inline-start:0;inset-inline-end:0;justify-self:anchor-center;${inlineGutter('margin-inline-start')}${inlineGutter('margin-inline-end')}`
-    : `inset-block-start:calc(0px - ${LIFT});inset-block-end:${LIFT};align-self:anchor-center;${blockGutter('margin-block-start')}${blockGutter('margin-block-end')}`;
+    ? `${spanEdge('inset-inline-start', ...inline)}${spanEdge('inset-inline-end', ...inline)}justify-self:anchor-center;${inlineGutter('margin-inline-start')}${inlineGutter('margin-inline-end')}`
+    : `${spanEdge('inset-block-start', ...block, `- ${LIFT}`)}${spanEdge('inset-block-end', ...block, `+ ${LIFT}`)}align-self:anchor-center;${blockGutter('margin-block-start')}${blockGutter('margin-block-end')}`;
 }
 
 function rule(placement: LayerPlacement, side: Side): string {
