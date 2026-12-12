@@ -805,6 +805,11 @@
       "aliases": []
     },
     {
+      "name": "component-lab-table-column-settings-menu",
+      "path": "components/lab/table-column-settings-menu",
+      "aliases": []
+    },
+    {
       "name": "component-lab-three-d-axis",
       "path": "components/lab/three-d-axis",
       "aliases": []
@@ -3385,6 +3390,11 @@
       "aliases": []
     },
     {
+      "name": "example-table-column-settings-menu-many-columns",
+      "path": "examples/table-column-settings-menu/many-columns",
+      "aliases": []
+    },
+    {
       "name": "example-table-column-settings",
       "path": "examples/table/column-settings",
       "aliases": []
@@ -5685,6 +5695,11 @@
     {
       "name": "showcase-tab-default",
       "path": "showcases/tab/default",
+      "aliases": []
+    },
+    {
+      "name": "showcase-table-column-settings-menu-compact",
+      "path": "showcases/table-column-settings-menu/compact",
       "aliases": []
     },
     {
