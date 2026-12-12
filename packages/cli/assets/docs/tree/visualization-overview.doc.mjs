@@ -27,7 +27,7 @@ export const docs = {
           type: 'list',
           style: 'unordered',
           items: [
-            'Chart types: {@link namespace:chart-types-and-anatomy}',
+            'Chart types: {@link namespace:chart-types}',
             'Foundations: {@link namespace:foundations}',
             'Layout & interactions: {@link namespace:layout-and-interactions}',
             'Accessibility: {@link namespace:accessibility}',

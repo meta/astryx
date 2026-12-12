@@ -1473,7 +1473,7 @@
       "visualization/visualization-overview",
       "visualization/choose-a-chart",
       "visualization/chart-anatomy",
-      "visualization/chart-types-and-anatomy",
+      "visualization/chart-types",
       "visualization/foundations",
       "visualization/layout-and-interactions",
       "visualization/accessibility",
@@ -1508,14 +1508,14 @@
     ],
     "mentions": []
   },
-  "visualization/chart-types-and-anatomy": {
+  "visualization/chart-types": {
     "type": "docs.node",
     "children": [
-      "visualization/chart-types-and-anatomy/chart-types"
+      "visualization/chart-types/common-chart-types"
     ],
     "mentions": []
   },
-  "visualization/chart-types-and-anatomy/chart-types": {
+  "visualization/chart-types/common-chart-types": {
     "type": "docs.detail",
     "sections": [
       "bar-charts",
