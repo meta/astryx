@@ -39,19 +39,63 @@ export const docs = {
         },
         {
           type: 'table',
-          headers: ['Token'],
+          headers: ['Token', 'Light mode', 'Dark mode'],
           rows: [
-            ['`--color-data-blue-5`'],
-            ['`--color-data-blue-4`'],
-            ['`--color-data-blue-3`'],
-            ['`--color-data-blue-2`'],
-            ['`--color-data-blue-1`'],
-            ['`--color-data-gray-1`'],
-            ['`--color-data-red-1`'],
-            ['`--color-data-red-2`'],
-            ['`--color-data-red-3`'],
-            ['`--color-data-red-4`'],
-            ['`--color-data-red-5`'],
+            [
+              '`--color-data-blue-5`',
+              '{@swatch --color-data-blue-5 light}',
+              '{@swatch --color-data-blue-5 dark}',
+            ],
+            [
+              '`--color-data-blue-4`',
+              '{@swatch --color-data-blue-4 light}',
+              '{@swatch --color-data-blue-4 dark}',
+            ],
+            [
+              '`--color-data-blue-3`',
+              '{@swatch --color-data-blue-3 light}',
+              '{@swatch --color-data-blue-3 dark}',
+            ],
+            [
+              '`--color-data-blue-2`',
+              '{@swatch --color-data-blue-2 light}',
+              '{@swatch --color-data-blue-2 dark}',
+            ],
+            [
+              '`--color-data-blue-1`',
+              '{@swatch --color-data-blue-1 light}',
+              '{@swatch --color-data-blue-1 dark}',
+            ],
+            [
+              '`--color-data-gray-1`',
+              '{@swatch --color-data-gray-1 light}',
+              '{@swatch --color-data-gray-1 dark}',
+            ],
+            [
+              '`--color-data-red-1`',
+              '{@swatch --color-data-red-1 light}',
+              '{@swatch --color-data-red-1 dark}',
+            ],
+            [
+              '`--color-data-red-2`',
+              '{@swatch --color-data-red-2 light}',
+              '{@swatch --color-data-red-2 dark}',
+            ],
+            [
+              '`--color-data-red-3`',
+              '{@swatch --color-data-red-3 light}',
+              '{@swatch --color-data-red-3 dark}',
+            ],
+            [
+              '`--color-data-red-4`',
+              '{@swatch --color-data-red-4 light}',
+              '{@swatch --color-data-red-4 dark}',
+            ],
+            [
+              '`--color-data-red-5`',
+              '{@swatch --color-data-red-5 light}',
+              '{@swatch --color-data-red-5 dark}',
+            ],
           ],
         },
         {
@@ -65,19 +109,63 @@ export const docs = {
         },
         {
           type: 'table',
-          headers: ['Token'],
+          headers: ['Token', 'Light mode', 'Dark mode'],
           rows: [
-            ['`--color-data-red-5`'],
-            ['`--color-data-red-4`'],
-            ['`--color-data-red-3`'],
-            ['`--color-data-red-2`'],
-            ['`--color-data-red-1`'],
-            ['`--color-data-gray-1`'],
-            ['`--color-data-shamrock-1`'],
-            ['`--color-data-shamrock-2`'],
-            ['`--color-data-shamrock-3`'],
-            ['`--color-data-shamrock-4`'],
-            ['`--color-data-shamrock-5`'],
+            [
+              '`--color-data-red-5`',
+              '{@swatch --color-data-red-5 light}',
+              '{@swatch --color-data-red-5 dark}',
+            ],
+            [
+              '`--color-data-red-4`',
+              '{@swatch --color-data-red-4 light}',
+              '{@swatch --color-data-red-4 dark}',
+            ],
+            [
+              '`--color-data-red-3`',
+              '{@swatch --color-data-red-3 light}',
+              '{@swatch --color-data-red-3 dark}',
+            ],
+            [
+              '`--color-data-red-2`',
+              '{@swatch --color-data-red-2 light}',
+              '{@swatch --color-data-red-2 dark}',
+            ],
+            [
+              '`--color-data-red-1`',
+              '{@swatch --color-data-red-1 light}',
+              '{@swatch --color-data-red-1 dark}',
+            ],
+            [
+              '`--color-data-gray-1`',
+              '{@swatch --color-data-gray-1 light}',
+              '{@swatch --color-data-gray-1 dark}',
+            ],
+            [
+              '`--color-data-shamrock-1`',
+              '{@swatch --color-data-shamrock-1 light}',
+              '{@swatch --color-data-shamrock-1 dark}',
+            ],
+            [
+              '`--color-data-shamrock-2`',
+              '{@swatch --color-data-shamrock-2 light}',
+              '{@swatch --color-data-shamrock-2 dark}',
+            ],
+            [
+              '`--color-data-shamrock-3`',
+              '{@swatch --color-data-shamrock-3 light}',
+              '{@swatch --color-data-shamrock-3 dark}',
+            ],
+            [
+              '`--color-data-shamrock-4`',
+              '{@swatch --color-data-shamrock-4 light}',
+              '{@swatch --color-data-shamrock-4 dark}',
+            ],
+            [
+              '`--color-data-shamrock-5`',
+              '{@swatch --color-data-shamrock-5 light}',
+              '{@swatch --color-data-shamrock-5 dark}',
+            ],
           ],
         },
         {

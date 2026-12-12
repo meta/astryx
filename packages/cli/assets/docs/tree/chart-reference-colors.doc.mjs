@@ -24,8 +24,15 @@ export const docs = {
       content: [
         {
           type: 'table',
-          headers: ['Token', 'Role'],
-          rows: [['`--color-data-neutral`', 'Neutral comparison']],
+          headers: ['Token', 'Role', 'Light mode', 'Dark mode'],
+          rows: [
+            [
+              '`--color-data-neutral`',
+              'Neutral comparison',
+              '{@swatch --color-data-neutral light}',
+              '{@swatch --color-data-neutral dark}',
+            ],
+          ],
         },
       ],
     },

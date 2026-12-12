@@ -25,25 +25,38 @@ export const docs = {
       content: [
         {
           type: 'table',
-          headers: ['Element', 'Tokens', 'Treatment', 'Spacing'],
+          headers: [
+            'Element',
+            'Tokens',
+            'Treatment',
+            'Spacing',
+            'Light mode',
+            'Dark mode',
+          ],
           rows: [
             [
               'Axis line and zero line',
               '`--color-border-emphasized`',
               'Draw the line on the bottom axis; side axes show none unless they show ticks. When the domain spans zero, draw it at zero instead of at the bottom edge. Keep it stronger than the grid.',
               'Position follows the chart domain.',
+              '{@swatch --color-border-emphasized light}',
+              '{@swatch --color-border-emphasized dark}',
             ],
             [
               'Tick labels and axis titles',
               '`--color-text-secondary`',
               'See {@link generic:chart-typography-tokens} for text style.',
               '`--spacing-2` between a label and its axis',
+              '{@swatch --color-text-secondary light}',
+              '{@swatch --color-text-secondary dark}',
             ],
             [
               'Other grid lines',
               '`--color-border`',
               'Use quieter guides so the axis stays distinct.',
               'Position follows the data scale.',
+              '{@swatch --color-border light}',
+              '{@swatch --color-border dark}',
             ],
           ],
         },

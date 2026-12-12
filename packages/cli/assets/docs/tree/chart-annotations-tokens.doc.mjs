@@ -30,31 +30,41 @@ export const docs = {
       content: [
         {
           type: 'table',
-          headers: ['Element', 'Tokens and type', 'Treatment', 'Color'],
+          headers: [
+            'Element',
+            'Tokens and type',
+            'Treatment',
+            'Light mode',
+            'Dark mode',
+          ],
           rows: [
             [
               'Target, threshold, or reference line',
               '`--color-data-neutral`',
               'Label the target or threshold value and use a distinct line treatment. See {@link generic:chart-reference-colors}.',
-              '`--color-data-neutral`',
+              '{@swatch --color-data-neutral light}',
+              '{@swatch --color-data-neutral dark}',
             ],
             [
               'Reference line label',
               '`--color-text-secondary`',
               'Use secondary text for these supporting labels. Inside the plot, at the end of the line. See {@link generic:chart-typography-tokens} for text style.',
-              '`--color-text-secondary`',
+              '{@swatch --color-text-secondary light}',
+              '{@swatch --color-text-secondary dark}',
             ],
             [
               'Annotation labels',
               '`--color-text-secondary`',
               'Use secondary text for supporting annotation labels. See {@link generic:chart-typography-tokens} for text style.',
-              '`--color-text-secondary`',
+              '{@swatch --color-text-secondary light}',
+              '{@swatch --color-text-secondary dark}',
             ],
             [
               'Uncertainty: error bars or a confidence band',
               'Error bars: `--color-text-primary`. Confidence band: series data token.',
               'Error bars in `--color-text-primary`. A band in the series color at 15% opacity. Example: A band around a forecast line shows its range.',
-              'Error bars: `--color-text-primary`. Band matches series',
+              'Error bars: {@swatch --color-text-primary light} Band matches series',
+              'Error bars: {@swatch --color-text-primary dark} Band matches series',
             ],
           ],
         },

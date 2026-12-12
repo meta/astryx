@@ -35,7 +35,8 @@ export const docs = {
             'Radius or shape',
             'Treatment',
             'Spacing',
-            'Color',
+            'Light mode',
+            'Dark mode',
           ],
           rows: [
             [
@@ -44,7 +45,8 @@ export const docs = {
               '`--radius-container`',
               'Use the `Card`’s default background. Round the outer card, not the plot area inside it.',
               '`--spacing-4` padding inside the chart container',
-              '`--color-background-card`',
+              '{@swatch --color-background-card light}',
+              '{@swatch --color-background-card dark}',
             ],
             [
               'Title and description block',
@@ -52,6 +54,7 @@ export const docs = {
               'Not applicable',
               'Keep the title and its description together.',
               '`--spacing-1` from title to description; `--spacing-4` to the plot',
+              '—',
               '—',
             ],
             [
@@ -61,6 +64,7 @@ export const docs = {
               'Match the existing surface. Keep the plot transparent when no separate background is needed.',
               'Use the containing layout’s spacing.',
               'Matches container',
+              'Matches container',
             ],
             [
               'Plot area',
@@ -68,6 +72,7 @@ export const docs = {
               '`--radius-none`',
               'Keep the plot rectangular inside its containing surface.',
               'Plot margins depend on the renderer and label space.',
+              'Matches container',
               'Matches container',
             ],
           ],

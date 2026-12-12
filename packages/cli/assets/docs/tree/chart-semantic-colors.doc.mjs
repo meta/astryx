@@ -29,12 +29,32 @@ export const docs = {
         },
         {
           type: 'table',
-          headers: ['Token', 'Role'],
+          headers: ['Token', 'Role', 'Light mode', 'Dark mode'],
           rows: [
-            ['`--color-data-categorical-green`', 'Positive'],
-            ['`--color-data-yellow-4`', 'Warning'],
-            ['`--color-data-categorical-red`', 'Negative'],
-            ['`--color-data-neutral`', 'Neutral'],
+            [
+              '`--color-data-categorical-green`',
+              'Positive',
+              '{@swatch --color-data-categorical-green light}',
+              '{@swatch --color-data-categorical-green dark}',
+            ],
+            [
+              '`--color-data-yellow-4`',
+              'Warning',
+              '{@swatch --color-data-yellow-4 light}',
+              '{@swatch --color-data-yellow-4 dark}',
+            ],
+            [
+              '`--color-data-categorical-red`',
+              'Negative',
+              '{@swatch --color-data-categorical-red light}',
+              '{@swatch --color-data-categorical-red dark}',
+            ],
+            [
+              '`--color-data-neutral`',
+              'Neutral',
+              '{@swatch --color-data-neutral light}',
+              '{@swatch --color-data-neutral dark}',
+            ],
           ],
         },
         {

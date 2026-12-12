@@ -30,7 +30,8 @@ export const docs = {
             'Radius or shape',
             'Treatment',
             'Spacing',
-            'Color',
+            'Light mode',
+            'Dark mode',
           ],
           rows: [
             [
@@ -39,7 +40,8 @@ export const docs = {
               '`--radius-container`',
               'The tooltip reads as a card above the chart. Render the tooltip in an Astryx `Card` with container radius, like `HoverCard`. `--shadow-med`',
               '`--spacing-3` padding; `--spacing-2` between rows',
-              '`--color-background-surface`, `--color-border`',
+              '{@swatch --color-background-surface light} {@swatch --color-border light}',
+              '{@swatch --color-background-surface dark} {@swatch --color-border dark}',
             ],
             [
               'Tooltip text',
@@ -47,7 +49,8 @@ export const docs = {
               'Not applicable',
               'Show exact values and units. See {@link generic:chart-typography-tokens} for text style.',
               '—',
-              '`--color-text-primary`, `--color-text-secondary`',
+              '{@swatch --color-text-primary light} {@swatch --color-text-secondary light}',
+              '{@swatch --color-text-primary dark} {@swatch --color-text-secondary dark}',
             ],
             [
               'Tooltip keys',
@@ -55,6 +58,7 @@ export const docs = {
               'Matches plotted mark',
               'Repeat its non-color cue too.',
               '—',
+              'Matches series',
               'Matches series',
             ],
           ],

@@ -30,7 +30,8 @@ export const docs = {
             'Radius or shape',
             'Treatment',
             'Spacing',
-            'Color',
+            'Light mode',
+            'Dark mode',
           ],
           rows: [
             [
@@ -39,7 +40,8 @@ export const docs = {
               'Not applicable',
               'Use secondary text for these supporting labels. See {@link generic:chart-typography-tokens} for text style.',
               '`--spacing-3` between items; `--spacing-1` from key to label; `--spacing-4` to the plot',
-              '`--color-text-secondary`',
+              '{@swatch --color-text-secondary light}',
+              '{@swatch --color-text-secondary dark}',
             ],
             [
               'Filled legend keys',
@@ -48,6 +50,7 @@ export const docs = {
               'Match the series color and non-color cue. Apply the shared corner limit (guidance coming in Foundations). An 8×8px key with 4px corners becomes a circle; use a smaller visual cap when the key needs to remain a rounded square.',
               '—',
               'Matches series',
+              'Matches series',
             ],
             [
               'Line and point legend keys',
@@ -55,6 +58,7 @@ export const docs = {
               'Matches plotted mark',
               'Use the same line, dash pattern, or point shape as the plotted mark.',
               '—',
+              'Matches series',
               'Matches series',
             ],
           ],
