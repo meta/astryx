@@ -1762,7 +1762,8 @@ describe('HoverCard', () => {
         {
           name: "focus that script moves after the tap's click",
           act: async trigger => {
-            fireEvent.click(trigger);
+            // The browser's click for a press has a click count.
+            fireEvent.click(trigger, {detail: 1});
             await nextTask();
             fireEvent.focusIn(trigger);
           },
