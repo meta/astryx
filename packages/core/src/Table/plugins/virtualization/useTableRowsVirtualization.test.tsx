@@ -12,6 +12,9 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import * as TableApi from '@astryxdesign/core/Table';
 import {Table} from '../../Table';
 import type {TableColumn} from '../../types';
+import {publishScrollGeometry} from '../../../hooks/scrollGeometrySubscriptions';
+import {useTableInfiniteScroll} from '../infiniteScroll/useTableInfiniteScroll';
+import {useTableColumnsVirtualization} from './useTableColumnsVirtualization';
 import {
   getTableVirtualizationConfig,
   useTableRowsVirtualization,
@@ -179,6 +182,212 @@ describe('actual Table virtualization', () => {
     restore = measure(101 * 48);
     expect(await mountedRows()).toBe(data.length);
     restore();
+  });
+  it('warns in development only when the parent gives no height', async () => {
+    const message = "Every row is mounted because the Table's scroll area";
+    function ColumnsOnly() {
+      const virtualization = useTableColumnsVirtualization({
+        initialViewportWidth: 400,
+      });
+      return (
+        <Table
+          data={data}
+          columns={columns}
+          idKey="id"
+          virtualization={virtualization}
+        />
+      );
+    }
+    // The content box holds the table and, with loading, a Load more row.
+    function WithLoadMore() {
+      const virtualization = useTableRowsVirtualization({
+        rowHeight: 48,
+        initialViewportHeight: 240,
+      });
+      const loading = useTableInfiniteScroll<Item>({
+        hasMore: true,
+        isLoading: false,
+        onLoadMore: async () => {},
+      });
+      return (
+        <Table
+          data={data}
+          columns={columns}
+          idKey="id"
+          virtualization={virtualization}
+          plugins={{loading}}
+        />
+      );
+    }
+    // jsdom has no layout, so this models one. `area` is the scroll area's
+    // height and `parts` the heights of what its content box holds, in CSS
+    // pixels and possibly fractional. Like a browser, offsetHeight and
+    // clientHeight round each box to whole pixels and ignore transforms, while
+    // getBoundingClientRect is fractional and scaled by `scale`. `bar` is a
+    // horizontal scrollbar's thickness, which sits outside clientHeight and
+    // can be a fraction of a pixel under display scaling.
+    const layout = {area: 0, parts: [0], scale: 1, isStretched: false, bar: 0};
+    let reads = 0;
+    const isArea = (el: Element | null) =>
+      el?.matches('[role="group"]') === true;
+    const partIndex = (el: HTMLElement) =>
+      isArea(el.parentElement?.parentElement ?? null)
+        ? Array.from(el.parentElement!.children).indexOf(el)
+        : -1;
+    const held = () => layout.parts.reduce((sum, part) => sum + part, 0);
+    // A grid stretches the content box itself to a sized scroll area, as the
+    // loading plugin's does.
+    const contentBox = () =>
+      layout.isStretched ? Math.max(layout.area, held()) : held();
+    async function settle() {
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+    }
+    async function warnings(
+      area: number,
+      parts: number[],
+      {
+        element = <Fixture />,
+        scale = 1,
+        isStretched = false,
+        bar = 0,
+        resizeTo,
+      }: {
+        element?: React.ReactElement;
+        scale?: number;
+        isStretched?: boolean;
+        bar?: number;
+        resizeTo?: number;
+      } = {},
+    ) {
+      Object.assign(layout, {area, parts, scale, isStretched, bar});
+      reads = 0;
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const client = vi
+        .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return isArea(this) ? Math.round(layout.area) : 0;
+        });
+      const scroll = vi
+        .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return isArea(this) ? Math.round(Math.max(layout.area, held())) : 0;
+        });
+      const offset = vi
+        .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          if (isArea(this)) {
+            return Math.round(layout.area + layout.bar);
+          }
+          if (isArea(this.parentElement)) {
+            return Math.round(contentBox());
+          }
+          const index = partIndex(this);
+          return index < 0 ? 0 : Math.round(layout.parts[index] ?? 0);
+        });
+      const rect = vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: HTMLElement) {
+          const {scale: s} = layout;
+          if (isArea(this)) {
+            return new DOMRect(0, 0, 0, (layout.area + layout.bar) * s);
+          }
+          if (isArea(this.parentElement)) {
+            return new DOMRect(0, 0, 0, contentBox() * s);
+          }
+          const index = partIndex(this);
+          if (index < 0) {
+            return new DOMRect(0, 0, 0, 0);
+          }
+          reads++;
+          const top = layout.parts
+            .slice(0, index)
+            .reduce((sum, part) => sum + part, 0);
+          return new DOMRect(0, top * s, 0, (layout.parts[index] ?? 0) * s);
+        });
+      render(element);
+      await settle();
+      if (resizeTo !== undefined) {
+        // The parent changes height after mount.
+        layout.area = resizeTo;
+        const region = screen.getByRole('table').closest('[role="group"]');
+        act(() => publishScrollGeometry(region as HTMLElement, true, true));
+        await settle();
+      }
+      const calls = warn.mock.calls.filter(call =>
+        String(call[0]).includes(message),
+      ).length;
+      cleanup();
+      offset.mockRestore();
+      rect.mockRestore();
+      client.mockRestore();
+      scroll.mockRestore();
+      warn.mockRestore();
+      return calls;
+    }
+    const allRows = 101 * 48;
+    // A parent with no height: the scroll area is as tall as its content.
+    expect(await warnings(allRows, [allRows])).toBe(1);
+    // The same under a transform that halves every box.
+    expect(await warnings(allRows, [allRows], {scale: 0.5})).toBe(1);
+    // A sized parent with room for every row.
+    expect(await warnings(6000, [allRows])).toBe(0);
+    // A pixel of room, or a pixel too little, does not warn.
+    expect(await warnings(allRows + 1, [allRows])).toBe(0);
+    expect(await warnings(allRows, [allRows + 1])).toBe(0);
+    // A table and a Load more row that each end past half a pixel round up
+    // one by one, but the scroll area rounds their total once.
+    const table = allRows - 0.25;
+    const loadMore = 61.5;
+    const withLoadMore = {element: <WithLoadMore />};
+    expect(
+      await warnings(table + loadMore, [table, loadMore], withLoadMore),
+    ).toBe(1);
+    expect(
+      await warnings(table + loadMore + 1, [table, loadMore], withLoadMore),
+    ).toBe(0);
+    // A horizontal scrollbar 16px thick at a 1.5 display scale is 10.67 CSS
+    // pixels, outside the scroll area's clientHeight.
+    const bar = 16 / 1.5;
+    expect(await warnings(table, [table], {bar})).toBe(1);
+    expect(
+      await warnings(table + loadMore + 1, [table, loadMore], {
+        ...withLoadMore,
+        bar,
+        isStretched: true,
+      }),
+    ).toBe(0);
+    // A sized parent with room, with the content box stretched to the scroll
+    // area.
+    expect(
+      await warnings(6000, [allRows, loadMore], {
+        ...withLoadMore,
+        isStretched: true,
+      }),
+    ).toBe(0);
+    // A sized parent with room that later loses its height.
+    expect(await warnings(6000, [allRows], {resizeTo: allRows})).toBe(1);
+    // A sized parent that holds every row but not the Load more row after
+    // them.
+    expect(await warnings(allRows, [allRows, loadMore], withLoadMore)).toBe(0);
+    // A sized parent that holds a few rows.
+    expect(await warnings(240, [allRows])).toBe(0);
+    // No more rows than the first window mounts anyway.
+    expect(
+      await warnings(9 * 48, [9 * 48], {
+        element: <Fixture items={data.slice(0, 8)} />,
+      }),
+    ).toBe(0);
+    // A columns capability alone does not window rows.
+    expect(await warnings(allRows, [allRows], {element: <ColumnsOnly />})).toBe(
+      0,
+    );
+    // Production builds stay silent and read no layout.
+    vi.stubEnv('NODE_ENV', 'production');
+    expect(await warnings(allRows, [allRows])).toBe(0);
+    expect(reads).toBe(0);
+    vi.unstubAllEnvs();
   });
   it('falls back for an initialViewportHeight that is not a positive finite size', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
