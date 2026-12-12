@@ -163,3 +163,17 @@ describe('setConfigValues', () => {
     expect(readConfig()).toBe(before);
   });
 });
+
+describe('protected config', () => {
+  it('refuses a config .gitignore excludes without 'protected by excluded by', and leaves it unchanged', () => {
+    fs.writeFileSync(path.join(dir, '.gitignore'), 'astryx.config.mjs\n');
+    const before = 'export default {};\n';
+    writeConfig(before);
+    expect(() =>
+      setConfigString(dir, 'experimental.iconSet', 'glyphs'),
+    ).toThrow(
+      /^Could not update astryx\.config\.mjs: it is protected \(excluded by \.gitignore\)\. Set the value at its source yourself\.$/u,
+    );
+    expect(readConfig()).toBe(before);
+  });
+});

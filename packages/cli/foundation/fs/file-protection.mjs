@@ -490,6 +490,17 @@ function generatedCommand(contents) {
  */
 
 /**
+ * The protection of one file as a phrase: `protected (<declaration>; ...)`.
+ * A declaration can already contain `by` (`excluded by .gitignore`), so it
+ * is never glued after "protected by".
+ * @param {readonly {declaration: string}[]} protections
+ * @returns {string}
+ */
+export function describeProtections(protections) {
+  return `protected (${protections.map(item => item.declaration).join('; ')})`;
+}
+
+/**
  * Create an eager, fail-closed resolver. Every declaration under root is parsed
  * before the caller can begin writing consumer files.
  * @param {string} root
