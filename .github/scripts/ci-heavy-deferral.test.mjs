@@ -228,7 +228,10 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
     // The pull request's head repository: this one, or a fork.
     let headRepo = 'o/r';
     let rosters = null;
+    let infos = [];
+    const turnModule = await import('./lib/heavy-turn.mjs');
     const passes = async (states, reviewed = true, pending = null) => {
+      infos = [];
       const outputs = {};
       let looks = 0;
       const done = new AsyncFunction(
@@ -251,7 +254,7 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
         },
         {
           warning: () => {},
-          info: () => {},
+          info: text => infos.push(text),
           setOutput: (key, value) => (outputs[key] = value),
         },
         async specifier =>
@@ -279,6 +282,9 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
                   return state == null ? null : {state};
                 },
                 ownerHandles: text => [String(text)],
+                // The gate line reads the app's state the way the heavy
+                // turn does.
+                reviewAppOn: turnModule.reviewAppOn,
                 isForkPull: (pull, owner, repo) =>
                   pull.head.repo?.full_name?.toLowerCase() !==
                   `${owner}/${repo}`.toLowerCase(),
@@ -287,7 +293,13 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
                 reviewPasses: async () => {
                   throw new Error('the heavy turn read reviewPasses');
                 },
-                heavyReviewPasses: async ({pull, engOwners, reviewApp}) => {
+                heavyReviewPasses: async ({
+                  pull,
+                  engOwners,
+                  reviewApp,
+                  onReason,
+                }) => {
+                  onReason(reviewed ? 'stub: approved' : 'stub: no approval');
                   expect(pull).toEqual({
                     number: 7,
                     head: {sha: 'h1', repo: {full_name: headRepo}},
@@ -323,6 +335,10 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
     ).toEqual(['false', 1]);
     // It says why, so the deferral notice can name the replacing push.
     expect(lastOutputs.push_pending).toBe('true');
+    // The gate line matches the step's own output: a pending push defers.
+    expect(infos.filter(line => line.startsWith('Review gate:'))[0]).toContain(
+      'push pending=true; passes=false.',
+    );
     await passes(['success']);
     expect(lastOutputs.push_pending).toBe('false');
     // A run from this repository reads the variables and no roster file.
@@ -351,7 +367,25 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
       '.github/ENGOWNERS',
       '.github/REVIEW_APP',
     ]);
+    // One log line says what the decision read and why it went that way.
+    const gateLine = () =>
+      infos.filter(line => line.startsWith('Review gate:'));
+    expect(gateLine()).toEqual([
+      'Review gate: fork=true; rosters from main (review app on, 1 owners); review-required=success; heavy turn: stub: approved; push pending=false; passes=true.',
+    ]);
+    await passes(['pending'], false);
+    expect(gateLine()).toEqual([
+      'Review gate: fork=true; rosters from main (review app on, 1 owners); review-required=pending; heavy turn: stub: no approval; push pending=false; passes=false.',
+    ]);
     headRepo = 'o/r';
+    process.env.REVIEW_APP = 'astracat-bot';
+    await passes(['success']);
+    expect(gateLine()[0]).toContain('(review app off, ');
+    process.env.REVIEW_APP = '';
+    await passes([null]);
+    expect(gateLine()).toEqual([
+      'Review gate: fork=false; rosters from the repository variables (review app off, 0 owners); review-required=absent; heavy turn: not asked (no review-required status); push pending=false; passes=false.',
+    ]);
     process.env.ENG_OWNERS = '@owner1';
     process.env.REVIEW_APP = 'astracat-bot[bot]';
     vi.useRealTimers();
@@ -968,6 +1002,39 @@ describe('the PR report on a deferred push', () => {
     ).toBe(false);
   });
 
+  it("still reports when pr-visual is skipped or fails, and fails on pr-visual's visual_blocks output or on a pr-visual that ended undecided (spec:AST-030 FR12)", () => {
+    const github = pushEvent();
+    const join = ci.jobs.test;
+    const blockStep = join.steps.find(
+      step => step.name === "Fail on the pull request's own screenshot changes",
+    );
+    expect(join.needs).toContain('pr-visual');
+    for (const result of ['skipped', 'failure', 'success']) {
+      const needs = {'pr-visual': {result, outputs: {}}};
+      // The join runs whatever pr-visual's result: its condition uses always().
+      expect(evaluate(join.if, {github, needs, jobNeeds: join.needs})).toBe(
+        true,
+      );
+      expect(evaluate(blockStep.if, {github, needs})).toBe(false);
+    }
+    expect(
+      evaluate(blockStep.if, {
+        github,
+        needs: {
+          'pr-visual': {result: 'success', outputs: {visual_blocks: 'true'}},
+        },
+      }),
+    ).toBe(true);
+    expect(
+      evaluate(blockStep.if, {
+        github,
+        needs: {
+          'pr-visual': {result: 'success', outputs: {visual_blocks: 'false'}},
+        },
+      }),
+    ).toBe(false);
+  });
+
   it('writes the record the report reads', () => {
     const record = ci.jobs.test.steps.find(
       step => step.name === 'Record the deferral for the PR report',
@@ -1002,7 +1069,7 @@ describe('the PR report on a deferred push', () => {
         decide.run,
       )[1];
     expect(notice).toContain(
-      'It starts on its own once the review app or an engineering owner approves this exact head and the spec gate passes, while this run is at most six hours old.',
+      'It starts on its own once the review app or an engineering owner approves this exact head (in React Native lab, only an engineering owner for a write-access author who is not one, unless a maintainer admitted the fork with its ci:run label) and the spec gate passes, while this run is at most six hours old.',
     );
     // An older run merges the head with an older main: re-running it would
     // test a different tree, so the notice names the fresh-run paths instead.

@@ -45,7 +45,7 @@ export const docs = {
             ],
             [
               "--color-icon-<status>",
-              "Status icons and marks on the page or a card, such as a StatusDot. Defaults to the text colour.",
+              "Status icons and marks on the page or a card, such as a `StatusDot`. Defaults to the text colour.",
               "—"
             ],
             [
@@ -55,7 +55,7 @@ export const docs = {
             ],
             [
               "--color-<status>",
-              "Strong status fill, such as a Badge.",
+              "Strong status fill, such as a `Badge`.",
               "--color-on-<status>"
             ],
             [
@@ -65,7 +65,7 @@ export const docs = {
             ],
             [
               "--color-<status>-muted",
-              "Pale status fill, such as a Banner.",
+              "Pale status fill, such as a `Banner`.",
               "--color-on-<status>-muted"
             ],
             [

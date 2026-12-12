@@ -23,7 +23,7 @@ export default function CarouselSnap() {
       <Text type="body" weight="bold">
         Team members
       </Text>
-      <Carousel gap={2} hasSnap hasButtons aria-label="Team members">
+      <Carousel gap={2} hasSnap hasButtons label="Team members">
         {TEAM.map(person => (
           <Card key={person.name} width={180} minHeight={140}>
             <Stack direction="vertical" gap={3} hAlign="center">

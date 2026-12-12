@@ -322,6 +322,18 @@ export function realDir(p) {
 }
 
 /**
+ * The folder a printed path is named from. A Windows shell keeps a junction's
+ * linked spelling in its working folder and resolves `..` from it, so there
+ * the folder stays as given. Elsewhere it is the real folder.
+ *
+ * @param {string} p
+ * @returns {string}
+ */
+export function shownDir(p) {
+  return process.platform === 'win32' ? path.resolve(p) : realDir(p);
+}
+
+/**
  * The home folder, resolved through symlinks, or null when there is none.
  *
  * @returns {string|null}

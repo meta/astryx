@@ -5,8 +5,28 @@ Every visual-regression test uses the shared Storybook framework and
 in `release-check`, which `main-heavy-lanes.yml` dispatches after merges to
 `main` (a burst is checked once, at its newest commit) and the release gate dispatches before a cut. A pull request runs its full
 check only with the `ci:run-visual` label; without it, `pr-visual` runs its
-default touched check, which compares only the touched Core components that
-have an accepted baseline shot and never widens (AST-030 FR12, DEC-7).
+default touched check, which compares the touched Core components that have an
+accepted baseline shot, never their reverse dependents (AST-030 FR12, DEC-7). A screenshot the check captures that moves fails it unless the pull request
+updates that screenshot's baseline. Two cases are `main`'s, reported only, for a
+screenshot whose baseline the pull request leaves alone: `main`'s latest green
+release report lists it as changed with the same new image, or `main`
+re-baselined it to the captured image after the branch point
+(`blocking.mjs`, `lib/blocking.mjs`). A pull request that touches more than five
+components, or a shared style, is checked within 120 screenshots, its most
+affected components first (`gate.mjs check --shot-cap`); the rest are named as
+reported only. The `test` join fails on an own change while the pull request's base sets
+`prBlocksOwnChanges` in `visual-gate.config.json`; the pull request cannot flip that switch.
+A run that cannot read `main`'s side (the merge-base baseline, the base branch
+tip's baseline, or `main`'s latest green release report, found among the newest
+20 green `ci.yml` dispatch runs of any operation) reports only. The pull request's own incomplete
+run fails it: a scope or capture step that failed or never ran, or a verdict,
+manifest or baseline that cannot be read. The decision runs on every pull
+request and decides nothing only when the scope steps succeeded and found
+nothing to capture, or the capture succeeded and planned no shot. A touched
+component with no stable story (Stack, for instance) is left out of every
+touched check, so the other touched components keep their verdict, and a pull
+request that touches only such components captures nothing. A `pr-visual` that ends before deciding (a timeout,
+for instance) fails `test` too while the switch is on.
 [AST-030 FR12](../../../docs/specs/AST-030/spec.md) owns this requirement.
 Add coverage to that owner, not to a new component, package, theme, scheduled,
 post-CI, or post-merge workflow.

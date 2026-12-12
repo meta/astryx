@@ -6,7 +6,7 @@ export const doc = {
   exampleFor: 'ChatLayout',
   name: 'ChatLayout — Panel View',
   displayName: 'ChatLayout — Panel View',
-  description: 'Narrow sidebar chat in a constrained container that triggers compact density. Use for side panels, drawers, or embedded chat widgets where horizontal space is limited.',
+  description: 'Narrow sidebar chat in a constrained container, set to compact density with the density prop. Use for side panels, drawers, or embedded chat widgets where horizontal space is limited.',
   isReady: true,
   aspectRatio: 1,
   componentsUsed: ['Chat', 'Markdown'],

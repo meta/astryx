@@ -78,8 +78,7 @@ Consumer migration instructions belong in consumer docs and release notes.
   INV7 has content render once.
 - **Motion under reduced motion.** The chevron's turn and the trigger and item
   color and fill transitions still animate when reduced motion is requested;
-  `design:reduced-motion` DR1–DR3 allow no travel and, for a fine pointer, no
-  animated property.
+  `design:reduced-motion` DR1 and DR2 allow no travel and only a short opacity change, under every pointer.
 - **The `tab-menu` and `tab-menu-item` targets reflect no state.** The trigger
   takes selected styling and a checked option takes medium weight, but neither
   target reflects a state. `architecture:component-theming-surface` INV6 has a

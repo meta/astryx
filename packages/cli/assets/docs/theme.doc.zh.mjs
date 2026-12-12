@@ -82,8 +82,14 @@ export const docsZh = {
       content: [
         {
           type: 'prose',
-          text: "使用 `defineTheme` 进行令牌覆盖、比例配置和组件样式覆盖。新建完整调色板时，请运行 `astryx theme palette generate palette.config.json --out palette.generated.ts`，审核并提交生成的模块和收据，再使用 `import {palette} from './palette.generated';` 导入调色板，让语义令牌引用稳定的色阶，例如 `palette.neutral.light[100]` 和 `palette.neutral.dark[15]`。重新生成已接受的调色板时，所有保留这些引用的映射令牌会一并更新；生成操作不会自动修改主题。完整指南请参阅 {@link generic:author-a-theme}。",
+          text: '使用 `defineTheme` 进行令牌覆盖、比例配置和组件样式覆盖。完整指南——调色板生成、扩展主题、自适应规则、自定义变体和生产构建——请参阅 {@link generic:author-a-theme}。',
         },
+        null,
+        {
+          type: 'prose',
+          text: '要新建一套协调的颜色系统，请运行 `{@command theme palette generate palette.config.json --out palette.generated.ts}`。审核并提交生成的调色板模块和收据，导入它的 `palette` 导出，再让语义令牌引用稳定的色阶。重新生成已接受的调色板时，所有保留这些引用的映射令牌会一并更新；生成操作不会改写主题。',
+        },
+        null,
       ],
     },
     {
@@ -104,6 +110,16 @@ export const docsZh = {
         {
           type: 'prose',
           text: "在令牌值中使用 [浅色, 深色] 元组来自动切换模式。在 Theme 上使用 mode='system'（默认）来跟随操作系统偏好。完整指南：{@link generic:use-a-theme}。",
+        },
+      ],
+    },
+    {
+      section: 'Integration themes',
+      title: '集成主题',
+      content: [
+        {
+          type: 'prose',
+          text: '安装集成后，Astryx 会自动发现它的主题。用 `{@command theme add <name> --package <integration>}` 导入其中一个。只有需要独立的源码分支时才使用 `theme eject`。完整步骤请参阅 {@link generic:use-a-theme}。',
         },
       ],
     },
