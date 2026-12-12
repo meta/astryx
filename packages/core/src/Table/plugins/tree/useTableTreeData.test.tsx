@@ -115,6 +115,22 @@ describe('useTableTreeData — expander', () => {
     expect(within(readmeRow).queryByRole('button')).toBeNull();
   });
 
+  it('renders the row and expand-all toggles as ghost, small IconButtons', () => {
+    render(<TreeTable hasExpandAllControl />);
+    const rowToggle = within(getRowByText('src')).getByRole('button', {
+      name: 'Expand row',
+    });
+    const allToggle = within(screen.getAllByRole('row')[0]).getByRole(
+      'button',
+      {name: /expand all/i},
+    );
+    for (const toggle of [rowToggle, allToggle]) {
+      expect(toggle).toHaveClass('astryx-button');
+      expect(toggle).toHaveAttribute('data-variant', 'ghost');
+      expect(toggle).toHaveAttribute('data-size', 'sm');
+    }
+  });
+
   it('names top-level and nested expansion controls when getRowLabel is provided', () => {
     render(
       <TreeTable

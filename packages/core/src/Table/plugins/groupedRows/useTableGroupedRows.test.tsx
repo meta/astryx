@@ -162,6 +162,16 @@ describe('useTableGroupedRows', () => {
     expect(coreToggle).toHaveAttribute('aria-expanded', 'true');
   });
 
+  it('renders each group toggle as a ghost, small IconButton', () => {
+    render(<Harness />);
+    const coreToggle = screen.getByRole('button', {
+      name: 'Collapse group Core',
+    });
+    expect(coreToggle).toHaveClass('astryx-button');
+    expect(coreToggle).toHaveAttribute('data-variant', 'ghost');
+    expect(coreToggle).toHaveAttribute('data-size', 'sm');
+  });
+
   it('keeps disclosure state on the button, not the native header row', () => {
     render(<Harness initialCollapsed={new Set(['Core'])} />);
     const rows = screen.getAllByRole('row');

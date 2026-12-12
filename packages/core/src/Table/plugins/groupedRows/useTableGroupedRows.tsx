@@ -4,7 +4,7 @@
 
 /**
  * @file useTableGroupedRows.tsx
- * @input React, StyleX, Icon, Table types + the flat data array
+ * @input React, StyleX, Icon, IconButton, Table types + the flat data array
  * @output Exports useTableGroupedRows hook + config/result types with layout-safe group headers
  * @position Grouped-rows plugin; consumed by Table via plugins prop
  *
@@ -17,9 +17,11 @@ import * as stylex from '@stylexjs/stylex';
 import {
   spacingVars,
   colorVars,
+  focusVars,
   fontWeightVars,
 } from '../../../theme/tokens.stylex';
 import {Icon} from '../../../Icon';
+import {IconButton} from '../../../IconButton/IconButton';
 import type {TablePlugin} from '../../types';
 import {
   registerEnglishFallback,
@@ -162,28 +164,14 @@ const styles = stylex.create({
     position: 'sticky',
     zIndex: 1,
   },
-  // Standalone chevron button with no heavy chrome (transparent, borderless,
-  // zero padding) so the icon sits flush with the start of the table
-  // (Ernest review #1) while staying keyboard-operable.
+  // The toggle's 24px box overhangs its 16px glyph by 4px on each side, so
+  // the glyph stays flush with the start of the table (Ernest review #1) and
+  // the header row keeps its height. The cell clips its overflow, so the
+  // focus ring sits inside the box.
   chevron: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: '0',
-    padding: 0,
-    margin: 0,
-    backgroundColor: 'transparent',
-    borderWidth: 0,
-    borderStyle: 'none',
-    cursor: {
-      default: 'pointer',
-      ':is(:disabled,[aria-disabled="true"])': 'default',
-    },
-    color: {
-      default: colorVars['--color-icon-secondary'],
-      ':hover:where(:not(:disabled,[aria-disabled="true"]))':
-        colorVars['--color-icon-primary'],
-    },
+    height: '24px',
+    margin: `calc((16px - 24px) / 2)`,
+    '--button-focus-offset': `calc(-1 * ${focusVars['--focus-outline-width']})`,
   },
   chevronIcon: {
     transitionProperty: 'transform',
@@ -405,17 +393,8 @@ export function useTableGroupedRows<T extends Record<string, unknown>>(
                 )}>
                 {/* Standalone chevron button, flush with the table's start
                     edge (no heavy button chrome) — the keyboard control. */}
-                <button
-                  type="button"
-                  {...stylex.props(
-                    styles.chevron,
-                    renderGroupHeader && styles.customHeaderChevronPinned,
-                  )}
-                  onClick={e => {
-                    e.stopPropagation();
-                    toggle();
-                  }}
-                  aria-label={
+                <IconButton
+                  label={
                     collapsed
                       ? t('@astryx.tableGroupedRows.expandGroup', {
                           groupKey: header.groupKey,
@@ -424,26 +403,39 @@ export function useTableGroupedRows<T extends Record<string, unknown>>(
                           groupKey: header.groupKey,
                         })
                   }
-                  aria-expanded={!collapsed}>
-                  <Icon
-                    icon="chevronRight"
-                    // 16px, not the 12px this started at. The chevron is the
-                    // control for the whole section and sits beside a heading,
-                    // so at 12 it read as decoration on the label rather than
-                    // the thing you press, and it was the smallest hit target
-                    // in the table.
-                    size="sm"
-                    // The rotation rides on the glyph rather than a wrapper
-                    // span so the theme target below reaches both the mark and
-                    // its open/closed transform.
-                    xstyle={[
-                      styles.chevronIcon,
-                      collapsed
-                        ? styles.chevronIconCollapsed
-                        : styles.chevronIconExpanded,
-                    ]}
-                  />
-                </button>
+                  variant="ghost"
+                  size="sm"
+                  xstyle={[
+                    styles.chevron,
+                    renderGroupHeader && styles.customHeaderChevronPinned,
+                  ]}
+                  onClick={e => {
+                    e.stopPropagation();
+                    toggle();
+                  }}
+                  aria-expanded={!collapsed}
+                  icon={
+                    <Icon
+                      icon="chevronRight"
+                      // 16px, not the 12px this started at. The chevron is the
+                      // control for the whole section and sits beside a
+                      // heading, so at 12 it read as decoration on the label
+                      // rather than the thing you press, and it was the
+                      // smallest hit target in the table.
+                      size="sm"
+                      color="secondary"
+                      // The rotation rides on the glyph rather than a wrapper
+                      // span so the theme target below reaches both the mark
+                      // and its open/closed transform.
+                      xstyle={[
+                        styles.chevronIcon,
+                        collapsed
+                          ? styles.chevronIconCollapsed
+                          : styles.chevronIconExpanded,
+                      ]}
+                    />
+                  }
+                />
                 {content}
               </span>
             </td>

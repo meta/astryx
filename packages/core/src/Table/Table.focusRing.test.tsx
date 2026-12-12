@@ -21,10 +21,6 @@ import type {TableColumn} from './types';
 import {useTableTreeData} from './plugins/tree/useTableTreeData';
 import {useTableTreeState} from './plugins/tree/useTableTreeState';
 
-const sharedFocusRingClasses = stylex
-  .props(focusOutlineStyles.focusVisible)
-  .className!.split(' ');
-
 // The scroll wrapper keeps the shared ring but sits it inside its own box,
 // because it bleeds to a clipping container's edges.
 const inset = stylex.create({
@@ -41,9 +37,29 @@ const insetFocusRingClasses = stylex
   // Debug class names name their source file; only the atoms matter.
   .filter(c => !c.includes('__'));
 
-function expectSharedFocusRing(el: Element) {
+// The tree toggles are IconButtons. Button draws the shared ring at its own
+// offset (`--button-focus-offset`), so they carry every shared atom but that.
+const offsetOnly = stylex.create({
+  ring: {
+    outlineOffset: {
+      default: '0',
+      ':focus-visible': focusVars['--focus-outline-offset'],
+    },
+  },
+});
+const offsetClasses = stylex
+  .props(offsetOnly.ring)
+  .className!.split(' ')
+  .filter(c => !c.includes('__'));
+const sharedRingWithoutOffsetClasses = stylex
+  .props(focusOutlineStyles.focusVisible)
+  .className!.split(' ')
+  .filter(c => !c.includes('__') && !offsetClasses.includes(c));
+
+function expectButtonFocusRing(el: Element) {
+  expect(el).toHaveClass('astryx-button');
   const classes = el.className.split(' ');
-  for (const c of sharedFocusRingClasses) {
+  for (const c of sharedRingWithoutOffsetClasses) {
     expect(classes).toContain(c);
   }
 }
@@ -91,13 +107,13 @@ describe('Table: its own tab stops draw the shared focus ring', () => {
 
   it('the tree row expander', () => {
     render(<TreeTable />);
-    expectSharedFocusRing(screen.getByRole('button', {name: /expand row/i}));
+    expectButtonFocusRing(screen.getByRole('button', {name: /expand row/i}));
   });
 
   it('the expand-all toggle', () => {
     render(<TreeTable />);
     const headerRow = screen.getAllByRole('row')[0];
-    expectSharedFocusRing(
+    expectButtonFocusRing(
       within(headerRow).getByRole('button', {name: /expand all/i}),
     );
   });

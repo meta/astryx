@@ -4,7 +4,7 @@
 
 /**
  * @file useTableTreeData.tsx
- * @input React, StyleX, Icon, Table types, theme tokens, i18n (useComponentTranslator)
+ * @input React, StyleX, Icon, IconButton, Table types, theme tokens, i18n (useComponentTranslator)
  * @output Exports useTableTreeData hook + config/meta types
  * @position Tree plugin; consumed by Table via plugins prop.
  *   Pairs with useTableTreeState (owns expansion state + flattening).
@@ -40,14 +40,9 @@ import {
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {
-  colorVars,
-  focusVars,
-  radiusVars,
-  spacingVars,
-} from '../../../theme/tokens.stylex';
-import {focusOutlineProps} from '../../../utils/focusOutline.stylex';
+import {focusVars, spacingVars} from '../../../theme/tokens.stylex';
 import {Icon} from '../../../Icon';
+import {IconButton} from '../../../IconButton/IconButton';
 import {mergeRefs} from '../../../utils';
 import {
   hasInteractiveAncestor,
@@ -339,43 +334,16 @@ const treeStyles = stylex.create({
   indent: (paddingInlineStart: string) => ({
     paddingInlineStart,
   }),
+  // The 24px box the toggle has always had, below IconButton's smallest size,
+  // so the row height and the indent stay the same. IconButton keeps it square.
+  expanderButton: {
+    height: '24px',
+  },
   // A compact row is shorter than the ring around the 24px toggle, and the
   // cell clips its overflow, so there the ring sits inside the toggle.
-  expanderFocusInset: {
-    outlineOffset: {
-      default: null,
-      ':focus-visible': `calc(-1 * ${focusVars['--focus-outline-width']})`,
-    },
-  },
-  expanderButton: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '24px',
+  expanderButtonCompact: {
     height: '24px',
-    backgroundColor: 'transparent',
-    borderWidth: 0,
-    borderStyle: 'none',
-    borderRadius: radiusVars['--radius-inner'],
-    cursor: {
-      default: 'pointer',
-      ':is(:disabled,[aria-disabled="true"])': 'default',
-    },
-    color: colorVars['--color-icon-secondary'],
-    transitionProperty: 'color, background-color',
-    transitionDuration: '150ms',
-    padding: 0,
-    flexShrink: '0',
-    // Match IconButton ghost hover: subtle overlay background
-    backgroundImage: {
-      default: null,
-      ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
-        '@media (hover: hover)': `linear-gradient(${colorVars['--color-overlay-hover']}, ${colorVars['--color-overlay-hover']})`,
-      },
-    },
-    ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
-      color: colorVars['--color-icon-primary'],
-    },
+    '--button-focus-offset': `calc(-1 * ${focusVars['--focus-outline-width']})`,
   },
   chevronIcon: {
     transitionProperty: 'transform',
@@ -451,33 +419,36 @@ function TreeExpander({
       : t('@astryx.tableTree.expandRow');
 
   return (
-    <button
-      type="button"
-      {...focusOutlineProps.focusVisible(
-        treeStyles.expanderButton,
-        isCompact && treeStyles.expanderFocusInset,
-      )}
+    <IconButton
+      label={ariaLabel}
+      variant="ghost"
+      size="sm"
+      xstyle={
+        isCompact ? treeStyles.expanderButtonCompact : treeStyles.expanderButton
+      }
       onClick={e => {
         e.stopPropagation();
         onToggle();
       }}
-      aria-label={ariaLabel}
       aria-expanded={isExpanded}
-      ref={buttonRef}>
-      <Icon
-        icon="chevronRight"
-        size="xsm"
-        // The rotation rides on the glyph rather than a wrapper span so the
-        // theme target below reaches both the mark and its open/closed
-        // transform.
-        xstyle={[
-          treeStyles.chevronIcon,
-          isExpanded
-            ? treeStyles.chevronIconExpanded
-            : treeStyles.chevronIconCollapsed,
-        ]}
-      />
-    </button>
+      ref={buttonRef}
+      icon={
+        <Icon
+          icon="chevronRight"
+          size="xsm"
+          color="secondary"
+          // The rotation rides on the glyph rather than a wrapper span so the
+          // theme target below reaches both the mark and its open/closed
+          // transform.
+          xstyle={[
+            treeStyles.chevronIcon,
+            isExpanded
+              ? treeStyles.chevronIconExpanded
+              : treeStyles.chevronIconCollapsed,
+          ]}
+        />
+      }
+    />
   );
 }
 
@@ -501,12 +472,17 @@ function TreeExpandAllToggle({
   const isCompact = use(TableContext)?.density === 'compact';
   const allExpanded = isAllExpanded === true;
   return (
-    <button
-      type="button"
-      {...focusOutlineProps.focusVisible(
-        treeStyles.expanderButton,
-        isCompact && treeStyles.expanderFocusInset,
-      )}
+    <IconButton
+      label={
+        allExpanded
+          ? t('@astryx.tableTree.collapseAllRows')
+          : t('@astryx.tableTree.expandAllRows')
+      }
+      variant="ghost"
+      size="sm"
+      xstyle={
+        isCompact ? treeStyles.expanderButtonCompact : treeStyles.expanderButton
+      }
       onClick={e => {
         e.stopPropagation();
         if (allExpanded) {
@@ -515,25 +491,23 @@ function TreeExpandAllToggle({
           onExpandAll();
         }
       }}
-      aria-label={
-        allExpanded
-          ? t('@astryx.tableTree.collapseAllRows')
-          : t('@astryx.tableTree.expandAllRows')
+      aria-expanded={allExpanded}
+      icon={
+        <Icon
+          icon="chevronRight"
+          size="xsm"
+          color="secondary"
+          // Same one-element treatment as the row expander: the glyph carries
+          // both the rotation and the theme target.
+          xstyle={[
+            treeStyles.chevronIcon,
+            allExpanded
+              ? treeStyles.chevronIconExpanded
+              : treeStyles.chevronIconCollapsed,
+          ]}
+        />
       }
-      aria-expanded={allExpanded}>
-      <Icon
-        icon="chevronRight"
-        size="xsm"
-        // Same one-element treatment as the row expander: the glyph carries
-        // both the rotation and the theme target.
-        xstyle={[
-          treeStyles.chevronIcon,
-          allExpanded
-            ? treeStyles.chevronIconExpanded
-            : treeStyles.chevronIconCollapsed,
-        ]}
-      />
-    </button>
+    />
   );
 }
 
