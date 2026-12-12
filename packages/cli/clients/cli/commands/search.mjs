@@ -280,7 +280,7 @@ function browseCommand(type, partial) {
   return {
     component: 'component --list',
     hook: 'hook --list',
-    template: 'template --list',
+    template: 'template',
     doc: 'docs',
     theme: 'theme list',
   }[type];

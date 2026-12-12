@@ -265,7 +265,7 @@ describe(
         const cases = [
           ['component', 'component --list'],
           ['hook', 'hook --list'],
-          ['template', 'template --list'],
+          ['template', 'template'],
           ['doc', 'docs'],
           ['theme', 'theme list'],
         ];
