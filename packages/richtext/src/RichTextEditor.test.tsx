@@ -908,8 +908,96 @@ describe('RichTextEditor', () => {
       <RichTextEditor label="Notes" defaultValue={HELLO_STATE} maxLength={5} />,
     );
     await waitFor(() => expect(screen.getByText('11/5')).toBeInTheDocument());
-    // aria-live region announces the overflow for screen readers.
-    expect(screen.getByText('6 characters over the limit')).toBeInTheDocument();
+    // The mounted value announces nothing; the first edit does.
+    // The shared live regions appear with the first announcement.
+    expect(
+      document.querySelector('[data-astryx-live-region="assertive"]')
+        ?.textContent ?? '',
+    ).not.toContain('over the limit');
+  });
+
+  it('counts an emoji as one character', async () => {
+    render(
+      <RichTextEditor
+        label="Notes"
+        defaultValue={markdownToEditorStateJSON('\u{1F600}\u{1F600}\u{1F600}')}
+        maxLength={4}
+      />,
+    );
+    await waitFor(() => expect(screen.getByText('3/4')).toBeInTheDocument());
+  });
+
+  it('announces nothing when an editor near the limit is removed', async () => {
+    const {unmount} = render(
+      <RichTextEditor
+        label="Notes"
+        defaultValue={markdownToEditorStateJSON('x'.repeat(9))}
+        maxLength={10}
+      />,
+    );
+    await waitFor(() => expect(screen.getByText('9/10')).toBeInTheDocument());
+    unmount();
+    // The shared regions write on the next frame; let it pass first.
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 80));
+    });
+    const regionText = (politeness: string) =>
+      document.querySelector(`[data-astryx-live-region="${politeness}"]`)
+        ?.textContent ?? '';
+    expect(regionText('polite')).not.toContain('remaining');
+    expect(regionText('assertive')).not.toContain('over the limit');
+  });
+
+  it('announces the count only when an edit lands in a new zone', async () => {
+    let editor: LexicalEditor | undefined;
+    render(
+      <RichTextEditor
+        label="Notes"
+        defaultValue={markdownToEditorStateJSON('x'.repeat(7))}
+        maxLength={10}
+        plugins={
+          <CaptureEditor
+            onReady={instance => {
+              editor = instance;
+            }}
+          />
+        }
+      />,
+    );
+    await waitFor(() => expect(editor).toBeDefined());
+    const typeAtEnd = (text: string) => {
+      act(() => {
+        editor!.update(
+          () => {
+            $getRoot().selectEnd().insertText(text);
+          },
+          {discrete: true},
+        );
+      });
+    };
+    const politeRegion = () =>
+      document.querySelector('[data-astryx-live-region="polite"]');
+    const assertiveRegion = () =>
+      document.querySelector('[data-astryx-live-region="assertive"]');
+
+    // 8 of 10: the edit enters the near zone.
+    typeAtEnd('x');
+    await waitFor(() =>
+      expect(politeRegion()).toHaveTextContent('2 characters remaining'),
+    );
+    // 9 of 10: the same zone, so nothing new is announced.
+    typeAtEnd('x');
+    await waitFor(() => expect(screen.getByText('9/10')).toBeInTheDocument());
+    // The shared regions write on the next frame; let it pass first.
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 80));
+    });
+    expect(politeRegion()).not.toHaveTextContent('1 character remaining');
+    // 11 of 10: the edit goes over the limit, which is announced assertively.
+    typeAtEnd('xx');
+    await waitFor(() =>
+      expect(assertiveRegion()).toHaveTextContent('1 character over the limit'),
+    );
   });
 
   it('associates the counter with the editor via aria-describedby', async () => {
