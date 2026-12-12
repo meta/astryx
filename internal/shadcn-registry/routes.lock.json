@@ -4186,6 +4186,11 @@
       "aliases": []
     },
     {
+      "name": "example-use-table-cell-placeholder-prices-loading",
+      "path": "examples/use-table-cell-placeholder/prices-loading",
+      "aliases": []
+    },
+    {
       "name": "example-use-table-column-resize-draggable-columns",
       "path": "examples/use-table-column-resize/draggable-columns",
       "aliases": []
@@ -4790,6 +4795,11 @@
     {
       "name": "hook-use-tab-list-context",
       "path": "hooks/use-tab-list-context",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-table-cell-placeholder",
+      "path": "hooks/use-table-cell-placeholder",
       "aliases": []
     },
     {
