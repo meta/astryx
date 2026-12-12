@@ -19,8 +19,14 @@ type InstallPackage = Pick<
 export function getInstallSteps(pkg: InstallPackage): InstallStep[] {
   const installTarget = pkg.canaryOnly ? `${pkg.name}@canary` : pkg.name;
   if (pkg.name.endsWith('/cli')) {
+    // The CLI names its own release of Core as its peer, so npm refuses a CLI
+    // from another release than the project's Core.
     return [
-      {label: 'Install the CLI', code: `npm install -D ${installTarget}`},
+      {
+        label:
+          'Install the CLI at your @astryxdesign/core version (leave out -E when Core has a ^ or ~ range)',
+        code: `npm install -D -E ${pkg.name}@<core version>`,
+      },
       {label: 'Run a command', code: `npx @astryxdesign/cli component --list`},
     ];
   }

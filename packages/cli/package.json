@@ -147,7 +147,7 @@
     "zod": "^4.6.7"
   },
   "peerDependencies": {
-    "@astryxdesign/core": "*"
+    "@astryxdesign/core": "0.7.24"
   },
   "peerDependenciesMeta": {
     "@astryxdesign/core": {

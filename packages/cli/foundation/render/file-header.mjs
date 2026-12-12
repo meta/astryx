@@ -44,8 +44,22 @@ const MAX_LISTED = 24;
  * @property {string[]} [notCarried] - Files the page uses that the file does not carry.
  * @property {Record<string, string>} packages - The packages the page rendered with, by name: their versions.
  * @property {string[]} install - What a render outside a project must install first, as name@version.
+ * @property {string[]} [withCore] - The packages the page rendered with that Astryx releases with Core, such as a theme.
  * @property {string} [title] - The title given with --title.
  */
+
+/**
+ * The packages that update a project's CLI to `version`: Core and the CLI,
+ * then each package in `withCore`. The CLI and every package Astryx releases
+ * with Core name Core's exact release as their peer, so they move together.
+ * @param {string} version
+ * @param {string[]} [withCore]
+ */
+export function cliUpdateSpecs(version, withCore = []) {
+  const names = ['@astryxdesign/core', '@astryxdesign/cli'];
+  for (const name of withCore) if (!names.includes(name)) names.push(name);
+  return names.map(name => `${name}@${version}`).join(' ');
+}
 
 /**
  * The note at the top of a rendered file.
@@ -97,8 +111,12 @@ export function headerNote(facts) {
     '     Offline, run the same commands as astryx: npx cannot fetch the CLI without a network.',
     `If you have the project, edit ${facts.page} there instead, and render it in the same way.`,
     "Inside a project, the project's own CLI answers these commands. A project CLI older than",
-    `${facts.cli ?? 'the one that rendered this file'} writes the page without this note; to keep the note, update that CLI first:`,
-    `       npm install --save-dev @astryxdesign/cli@${facts.cli ?? 'latest'}`,
+    `${facts.cli ?? 'the one that rendered this file'} writes the page without this note; to keep the note, update that CLI first,`,
+    'with Core and every package Astryx releases with Core that the project installs, such as its',
+    'theme, at the same version (add -E when package.json pins Core exactly). Then run the codemods,',
+    'with OLD_CORE the Core version the project had:',
+    `       npm install ${cliUpdateSpecs(facts.cli ?? 'latest', facts.withCore)}`,
+    `       ${cliCommand(null)} upgrade --from OLD_CORE --apply`,
     ...(facts.install.length > 0
       ? [
           'Outside a project, the CLI supplies Astryx, React and StyleX. Install the other packages first:',

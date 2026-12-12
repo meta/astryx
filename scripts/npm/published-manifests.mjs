@@ -26,28 +26,6 @@ import {pathToFileURL} from 'node:url';
 const FIELDS = ['dependencies', 'peerDependencies', 'optionalDependencies'];
 const PACKAGE_PARENTS = ['packages', 'packages/themes'];
 
-// Entries that may keep another spec until a minor release. Narrowing a
-// published range is a breaking change, so the CLI keeps its optional `*`
-// peer on Core until the next minor release pins it to the release version.
-export const PENDING_ALIGNMENT = [
-  {
-    name: '@astryxdesign/cli',
-    field: 'peerDependencies',
-    dependency: '@astryxdesign/core',
-    spec: '*',
-  },
-];
-
-function isPending(name, field, dependency, spec) {
-  return PENDING_ALIGNMENT.some(
-    entry =>
-      entry.name === name &&
-      entry.field === field &&
-      entry.dependency === dependency &&
-      entry.spec === spec,
-  );
-}
-
 /** Each package under `root`, as its directory relative to `root` and its manifest. */
 function workspacePackages(root) {
   return PACKAGE_PARENTS.flatMap(parent => {
@@ -124,10 +102,7 @@ export function alignmentProblems(manifest, versions, canaryOnly = new Set()) {
         problems.push(
           `${manifest.name}: ${field} names ${name}, which only the canary channel publishes`,
         );
-      } else if (
-        spec !== version &&
-        !isPending(manifest.name, field, name, spec)
-      ) {
+      } else if (spec !== version) {
         problems.push(
           `${manifest.name}: ${field} ${name} is "${spec}"; name this release's version, "${version}"`,
         );
