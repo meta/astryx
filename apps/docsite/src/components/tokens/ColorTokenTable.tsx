@@ -29,7 +29,7 @@ const styles = stylex.create({
   modeColumns: {
     '--docs-color-mode-column': {
       default: '160px',
-      '@media (max-width: 768px)': '112px',
+      '@media (max-width: 768px)': '68px',
       '@media (min-width: 860px) and (max-width: 899px)': '212px',
       '@media (min-width: 900px) and (max-width: 1024px)': '232px',
       '@media (min-width: 1125px) and (max-width: 1164px)': '212px',
@@ -40,10 +40,28 @@ const styles = stylex.create({
   value: {
     display: {default: null, '@media (max-width: 768px)': 'none'},
   },
+  // A phone shows the short header. The full one, which names the values'
+  // source, stays for assistive technology, hidden as VisuallyHidden hides.
+  fullHeader: {
+    position: {default: null, '@media (max-width: 768px)': 'absolute'},
+    width: {default: null, '@media (max-width: 768px)': 1},
+    height: {default: null, '@media (max-width: 768px)': 1},
+    margin: {default: null, '@media (max-width: 768px)': -1},
+    padding: {default: null, '@media (max-width: 768px)': 0},
+    overflow: {default: null, '@media (max-width: 768px)': 'hidden'},
+    clip: {default: null, '@media (max-width: 768px)': 'rect(0, 0, 0, 0)'},
+    whiteSpace: {default: null, '@media (max-width: 768px)': 'nowrap'},
+    borderStyle: {default: null, '@media (max-width: 768px)': 'none'},
+    insetBlockStart: {default: null, '@media (max-width: 768px)': 0},
+    insetInlineStart: {default: null, '@media (max-width: 768px)': 0},
+  },
+  phoneHeader: {
+    display: {default: 'none', '@media (max-width: 768px)': 'inline'},
+  },
 });
 
 /** The narrowest mode column, which sets the table's minimum width. */
-const PHONE_MODE_COLUMN = 112;
+const PHONE_MODE_COLUMN = 68;
 
 const modeColumnWidths: TablePlugin<Record<string, unknown>> = {
   transformTable: props => ({
@@ -74,6 +92,24 @@ const SOURCE_HEADERS = {
   theme: {light: 'Neutral theme (light)', dark: 'Neutral theme (dark)'},
   core: {light: 'Core default (light)', dark: 'Core default (dark)'},
 } as const;
+
+/** The mode column headers a phone shows. */
+const PHONE_HEADERS = {light: 'Light', dark: 'Dark'} as const;
+
+/**
+ * A mode column's header: the full header, and on a phone a short one that
+ * fits the swatch-only column. Assistive technology reads the full header.
+ */
+function ModeHeader({full, short}: {full: string; short: string}) {
+  return (
+    <>
+      <span {...stylex.props(styles.fullHeader)}>{full}</span>
+      <span aria-hidden="true" {...stylex.props(styles.phoneHeader)}>
+        {short}
+      </span>
+    </>
+  );
+}
 
 function ModeValue({value, mode}: {value: string; mode: 'light' | 'dark'}) {
   return (
@@ -113,7 +149,12 @@ export function ColorTokenTable({
           },
           ...MODES.map(mode => ({
             key: mode,
-            header: SOURCE_HEADERS[source][mode],
+            header: (
+              <ModeHeader
+                full={SOURCE_HEADERS[source][mode]}
+                short={PHONE_HEADERS[mode]}
+              />
+            ),
             width: pixel(PHONE_MODE_COLUMN),
             renderCell: (item: Record<string, unknown>) => (
               <ModeValue value={item[mode] as string} mode={mode} />

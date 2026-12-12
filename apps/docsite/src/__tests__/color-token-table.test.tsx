@@ -76,6 +76,18 @@ function visibleText(html: string): string {
   return html.replace(/<[^>]+>/g, '').trim();
 }
 
+/** The text assistive technology reads: without what is aria-hidden. */
+function accessibleText(html: string): string {
+  return visibleText(
+    html.replace(/<span[^>]*aria-hidden="true"[^>]*>[^<]*<\/span>/g, ''),
+  );
+}
+
+/** The short header a phone shows in a header cell. */
+function phoneHeader(html: string): string | undefined {
+  return /<span[^>]*aria-hidden="true"[^>]*>([^<]*)<\/span>/.exec(html)?.[1];
+}
+
 function headerCells(html: string): string[] {
   return [...html.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)].map(m => m[0]);
 }
@@ -120,10 +132,15 @@ function inlineWidth(cell: string): string | undefined {
 describe('the color token table', () => {
   it("shows Token, then the neutral theme's light and dark values", () => {
     const html = renderTable(DESKTOP);
-    expect(headerCells(html).map(visibleText)).toEqual([
+    expect(headerCells(html).map(accessibleText)).toEqual([
       'Token',
       'Neutral theme (light)',
       'Neutral theme (dark)',
+    ]);
+    expect(headerCells(html).map(phoneHeader)).toEqual([
+      undefined,
+      'Light',
+      'Dark',
     ]);
   });
 
@@ -138,10 +155,15 @@ describe('the color token table', () => {
         />
       </Theme>,
     );
-    expect(headerCells(html).map(visibleText)).toEqual([
+    expect(headerCells(html).map(accessibleText)).toEqual([
       'Token',
       'Core default (light)',
       'Core default (dark)',
+    ]);
+    expect(headerCells(html).map(phoneHeader)).toEqual([
+      undefined,
+      'Light',
+      'Dark',
     ]);
     const [, light, dark] = rowCells(html, '--color-accent');
     expect(visibleText(light ?? '')).toBe('#0064E0');
@@ -233,7 +255,7 @@ describe('the All Tokens page', () => {
 
   it("draws the data visualization tokens with swatches and Core's defaults", () => {
     const html = renderDataSection();
-    expect(headerCells(html).map(visibleText)).toEqual([
+    expect(headerCells(html).map(accessibleText)).toEqual([
       'Token',
       'Core default (light)',
       'Core default (dark)',
