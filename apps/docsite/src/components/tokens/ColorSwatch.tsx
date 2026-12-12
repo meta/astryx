@@ -16,6 +16,7 @@
 
 import type {CSSProperties} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import type {StyleXStyles} from '@stylexjs/stylex';
 import {Text} from '@astryxdesign/core/Text';
 
 const styles = stylex.create({
@@ -104,9 +105,15 @@ export function Swatch({value}: {value: string}) {
  * as the CLI writes a swatch tag. Its style comes from the theme
  * around it: the token tables sit in the neutral theme.
  */
-export function ColorValueText({children}: {children: string}) {
+export function ColorValueText({
+  children,
+  xstyle,
+}: {
+  children: string;
+  xstyle?: StyleXStyles;
+}) {
   return (
-    <Text type="code" color="secondary">
+    <Text type="code" color="secondary" xstyle={xstyle}>
       {hexInCapitals(children)}
     </Text>
   );

@@ -187,47 +187,23 @@ describe('the color token table', () => {
   it('gives the token column the width the mode columns leave', () => {
     const [token, light, dark] = headerCells(renderTable(DESKTOP));
     expect(inlineWidth(token ?? '')).toBe('100%');
-    expect(inlineWidth(light ?? '')).toMatch(/^\d+px$/);
-    expect(inlineWidth(dark ?? '')).toBe(inlineWidth(light ?? ''));
-    const [, narrowLight] = headerCells(renderTable(PHONE));
-    expect(parseInt(inlineWidth(narrowLight ?? '') ?? '', 10)).toBeLessThan(
-      parseInt(inlineWidth(light ?? '') ?? '', 10),
-    );
+    // CSS picks the mode column width for the screen (the browser test checks
+    // each step).
+    expect(inlineWidth(light ?? '')).toBe('var(--docs-color-mode-column)');
+    expect(inlineWidth(dark ?? '')).toBe('var(--docs-color-mode-column)');
   });
 
-  it('fits the table without sideways scroll above the phone layout', () => {
-    // The width the table gets on the docs pages at each viewport width,
-    // measured in Chromium: the page outline takes room above 1024px, and
-    // the content stops growing at 752px.
-    const tableRoom = (viewport: number) =>
-      viewport <= 1024 ? viewport - 308 : Math.min(viewport - 572, 752);
-    for (const viewport of [
-      769, 770, 859, 860, 880, 899, 900, 1024, 1025, 1124, 1125, 1140, 1164,
-      1165, 1280, 1440,
-    ]) {
-      const html = renderTable(viewport);
-      const minWidth = /<table\b[^>]*style="[^"]*min-width:\s*(\d+)px/.exec(
-        html,
-      )?.[1];
-      expect(Number(minWidth), `${viewport}px`).toBeGreaterThan(0);
-      expect(Number(minWidth), `${viewport}px`).toBeLessThanOrEqual(
-        tableRoom(viewport),
-      );
+  it('renders the same markup for every screen width', () => {
+    const desktop = renderTable(DESKTOP);
+    for (const width of [PHONE, 769, 900, 1025, 1165]) {
+      expect(renderTable(width), `${width}px`).toBe(desktop);
     }
-  });
-
-  it('shows only the swatches on a narrow screen', () => {
-    const html = renderTable(PHONE);
-    expect(headerCells(html).map(visibleText)).toEqual([
-      'Token',
-      'Neutral theme (light)',
-      'Neutral theme (dark)',
-    ]);
-    const [, light, dark] = rowCells(html, '--color-text-primary');
+    const [, light, dark] = rowCells(
+      renderTable(PHONE),
+      '--color-text-primary',
+    );
     expect(swatchColors(light ?? '')).toEqual(['#000000']);
     expect(swatchColors(dark ?? '')).toEqual(['#ffffff']);
-    expect(visibleText(light ?? '')).toBe('');
-    expect(visibleText(dark ?? '')).toBe('');
   });
 });
 

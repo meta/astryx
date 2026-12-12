@@ -2,9 +2,10 @@
 
 'use client';
 
+import * as stylex from '@stylexjs/stylex';
 import {HStack} from '@astryxdesign/core/Layout';
 import {Table, pixel, proportional} from '@astryxdesign/core/Table';
-import {useMediaQuery} from '@astryxdesign/core/hooks';
+import type {TablePlugin} from '@astryxdesign/core/Table';
 import type {TokenTableProps} from './types';
 import {
   coreTokenForMode,
@@ -21,12 +22,49 @@ const MODES = ['light', 'dark'] as const;
  * minimum, so it never scrolls sideways above the phone layout. The docs
  * layout adds an outline beside the page above 1024px (DocPageLayout), so the
  * table gets narrower there and widens again on a larger screen. A wider
- * column lets a long var() value take fewer lines.
+ * column lets a long var() value take fewer lines. CSS picks the width, so
+ * the server render already fits the reader's screen.
  */
-const WIDE_MODE_COLUMNS =
-  '(min-width: 900px) and (max-width: 1024px), (min-width: 1165px)';
-const MEDIUM_MODE_COLUMNS =
-  '(min-width: 860px) and (max-width: 1024px), (min-width: 1125px)';
+const styles = stylex.create({
+  modeColumns: {
+    '--docs-color-mode-column': {
+      default: '160px',
+      '@media (max-width: 768px)': '112px',
+      '@media (min-width: 860px) and (max-width: 899px)': '212px',
+      '@media (min-width: 900px) and (max-width: 1024px)': '232px',
+      '@media (min-width: 1125px) and (max-width: 1164px)': '212px',
+      '@media (min-width: 1165px)': '232px',
+    },
+  },
+  // A phone shows only the swatch, so the token name keeps its room.
+  value: {
+    display: {default: null, '@media (max-width: 768px)': 'none'},
+  },
+});
+
+/** The narrowest mode column, which sets the table's minimum width. */
+const PHONE_MODE_COLUMN = 112;
+
+const modeColumnWidths: TablePlugin<Record<string, unknown>> = {
+  transformTable: props => ({
+    ...props,
+    xstyle: [...props.xstyle, styles.modeColumns],
+  }),
+  transformHeaderCell: (props, column) =>
+    column.key === 'light' || column.key === 'dark'
+      ? {
+          ...props,
+          htmlProps: {
+            ...props.htmlProps,
+            style: {
+              ...props.htmlProps.style,
+              width: 'var(--docs-color-mode-column)',
+              minWidth: 'var(--docs-color-mode-column)',
+            },
+          },
+        }
+      : props,
+};
 
 /**
  * Where a table's values come from, and the mode column headers that say so.
@@ -37,19 +75,11 @@ const SOURCE_HEADERS = {
   core: {light: 'Core default (light)', dark: 'Core default (dark)'},
 } as const;
 
-function ModeValue({
-  value,
-  mode,
-  showValue,
-}: {
-  value: string;
-  mode: 'light' | 'dark';
-  showValue: boolean;
-}) {
+function ModeValue({value, mode}: {value: string; mode: 'light' | 'dark'}) {
   return (
     <HStack gap={2} vAlign="center">
       <ContextSwatch value={value} surface={mode} />
-      {showValue && <ColorValueText>{value}</ColorValueText>}
+      <ColorValueText xstyle={styles.value}>{value}</ColorValueText>
     </HStack>
   );
 }
@@ -63,10 +93,6 @@ export function ColorTokenTable({
   const isDual = hasDualMode(theme);
   const resolveInTheme = useResolveTokenForMode();
   const resolveForMode = source === 'core' ? coreTokenForMode : resolveInTheme;
-  const isMobile = useMediaQuery('(max-width: 768px)');
-  const isWide = useMediaQuery(WIDE_MODE_COLUMNS);
-  const isMedium = useMediaQuery(MEDIUM_MODE_COLUMNS);
-  const modeWidth = isMobile ? 112 : isWide ? 232 : isMedium ? 212 : 160;
 
   const data = tokens.map(name => ({
     tokenName: name,
@@ -78,6 +104,7 @@ export function ColorTokenTable({
     return (
       <Table
         data={data as Record<string, unknown>[]}
+        plugins={{modeColumnWidths}}
         columns={[
           {
             key: 'tokenName',
@@ -87,13 +114,9 @@ export function ColorTokenTable({
           ...MODES.map(mode => ({
             key: mode,
             header: SOURCE_HEADERS[source][mode],
-            width: pixel(modeWidth),
+            width: pixel(PHONE_MODE_COLUMN),
             renderCell: (item: Record<string, unknown>) => (
-              <ModeValue
-                value={item[mode] as string}
-                mode={mode}
-                showValue={!isMobile}
-              />
+              <ModeValue value={item[mode] as string} mode={mode} />
             ),
           })),
         ]}
@@ -114,9 +137,9 @@ export function ColorTokenTable({
           renderCell: (item: Record<string, unknown>) => (
             <HStack gap={2} vAlign="center">
               <Swatch value={item.light as string} />
-              {!isMobile && (
-                <ColorValueText>{item.light as string}</ColorValueText>
-              )}
+              <ColorValueText xstyle={styles.value}>
+                {item.light as string}
+              </ColorValueText>
             </HStack>
           ),
         },
