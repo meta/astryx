@@ -303,8 +303,9 @@ export interface UseTouchTriggerInternalReturn extends UseTouchTriggerReturn {
   /**
    * Whether a mouse arrival on the trigger comes from a finger. The
    * trigger's own finger counts, and so does a last document pointer that
-   * was a finger. Before the page hears any pointer, a device with no
-   * pointer that can hover counts. Gate hover-opening on it. A leave keeps
+   * was a finger. Until the stream hears a pointer after this trigger
+   * attaches, a device with no pointer that can hover counts. Gate
+   * hover-opening on it. A leave keeps
    * the trigger's own check, so a mouse-opened layer still closes.
    */
   isTouchHover: () => boolean;
