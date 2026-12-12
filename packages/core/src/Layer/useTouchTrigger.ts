@@ -75,6 +75,8 @@ import {
   useInteractionModalityTrackingFor,
 } from '../utils/interactionModality';
 import {getLastPointerType, subscribeInput} from '../utils/inputStream';
+import {matchesMediaQuery} from '../utils/coarsePointer';
+import {NO_HOVER_QUERY} from '../utils/touchQueries';
 
 /**
  * How a hover layer behaves on a touch pointer.
@@ -389,15 +391,6 @@ function lastPointerTypeAt(trigger: Element | null): string | null {
 const FINGER_ARRIVAL_MS = 1000;
 
 /**
- * Whether the trigger's device has no pointer that can hover, as on a phone:
- * every mouse event there is a tap's compatibility event.
- */
-function hasNoHoverPointer(trigger: Element | null): boolean {
-  const view = trigger?.ownerDocument.defaultView;
-  return view?.matchMedia?.('(any-hover: none)').matches === true;
-}
-
-/**
  * useTouchTrigger, plus the outside dismissal's arm that useTooltip's hold
  * uses to close on a press or scroll outside.
  *
@@ -603,7 +596,8 @@ export function useTouchTriggerInternal(
     // events, whatever type the page heard before.
     return (
       lastPointerTypeAt(trigger) === 'touch' ||
-      (!hasHeardPointerRef.current && hasNoHoverPointer(trigger))
+      (!hasHeardPointerRef.current &&
+        matchesMediaQuery(trigger?.ownerDocument.defaultView, NO_HOVER_QUERY))
     );
   }, [triggerRef]);
 

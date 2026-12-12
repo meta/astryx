@@ -3,7 +3,8 @@
 /**
  * @file touchQueries.ts
  * @input Nothing: plain strings
- * @output TOUCH_QUERY, the media query for a coarse primary pointer; and
+ * @output TOUCH_QUERY, the media query for a coarse primary pointer;
+ *   NO_HOVER_QUERY, the one for a device with no pointer that can hover; and
  *   IOS_SUPPORTS_QUERY with isIosWebKit, the iOS WebKit engine check
  * @position The dependency-free half of touchPresentation.ts, for code that
  *   must load without React or the theme: the motion foundation, which
@@ -14,6 +15,12 @@
 
 /** The primary pointer is coarse: touch behaviours. */
 export const TOUCH_QUERY = '(pointer: coarse)';
+
+/**
+ * No pointer can hover, as on a phone: every mouse event is a tap's
+ * compatibility event.
+ */
+export const NO_HOVER_QUERY = '(any-hover: none)';
 
 /**
  * The engine is WebKit on iOS or iPadOS: the only one that implements
