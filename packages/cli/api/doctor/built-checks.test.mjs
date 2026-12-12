@@ -36,6 +36,7 @@ function check(target, packages = [], options = {}) {
   return {
     usage: byId('built-astryx-usage'),
     styles: byId('built-astryx-styles'),
+    scheme: byId('built-color-scheme'),
     purity: byId('built-astryx-purity'),
   };
 }
@@ -247,6 +248,223 @@ describe('built-astryx-styles', () => {
     expect(check('dist').styles?.status).toBe('info');
     write({'plain/index.html': '<div>no astryx</div>'});
     expect(check('plain').styles).toBeUndefined();
+  });
+});
+
+describe('built-color-scheme', () => {
+  const CORE_CSS = '@layer astryx-base{.x1a{display:flex}}';
+  // A themed build: light-dark() values with only a forced-mode scheme.
+  const LIGHT_DARK_CSS =
+    '@layer reset,astryx-base,astryx-theme;@layer astryx-theme{:root{--x:light-dark(white,black)}html[data-theme="dark"]{color-scheme:dark}}';
+
+  it('warns when built CSS uses light-dark() with no light-dark scheme declared', () => {
+    write({'dist/assets/index.css': LIGHT_DARK_CSS + CORE_CSS});
+
+    const {usage, scheme} = check('dist');
+    expect(usage?.status).toBe('pass');
+    expect(scheme).toMatchObject({
+      status: 'warn',
+      message: expect.stringContaining(
+        'no built stylesheet or page declares color-scheme: light dark',
+      ),
+      fix: expect.stringContaining("@import '@astryxdesign/core/reset.css';"),
+    });
+    expect(scheme?.fix).toContain('html { color-scheme: light dark; }');
+  });
+
+  it('passes when a built stylesheet declares the light-dark scheme', () => {
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + ':where(html){color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+  });
+
+  it('is left out when built CSS uses no light-dark()', () => {
+    write({'dist/assets/index.css': CORE_CSS});
+    expect(check('dist').scheme).toBeUndefined();
+  });
+
+  it('warns when only a scoped rule declares the scheme, as Core styles do', () => {
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + '.x108lcm5{color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('warn');
+  });
+
+  it('warns when built CSS carries the variables a bundler lowers light-dark() to', () => {
+    write({
+      'dist/assets/index.css':
+        '@layer astryx-base{.x1a{display:flex}.x{background:var(--lightningcss-light, #fff) var(--lightningcss-dark, #000)}}',
+    });
+    expect(check('dist').scheme?.status).toBe('warn');
+  });
+
+  it('passes when the root rule follows an @layer statement', () => {
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS +
+        CORE_CSS +
+        '@layer reset,astryx-base,astryx-theme;:where(html){color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+  });
+
+  it('passes when the root rule follows a @charset statement', () => {
+    write({
+      'dist/assets/index.css':
+        '@charset "UTF-8";:root{color-scheme:light dark}' +
+        LIGHT_DARK_CSS +
+        CORE_CSS,
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+  });
+
+  it('passes on a root declaration in a page style element', () => {
+    write({
+      'dist/index.html':
+        '<!doctype html><style>:root{color-scheme:light dark}</style>',
+      'dist/assets/index.css': LIGHT_DARK_CSS + CORE_CSS,
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+  });
+
+  it('warns when lowered CSS sits beside a page style scheme with no toggle', () => {
+    write({
+      'dist/index.html':
+        '<!doctype html><style>:root{color-scheme:light dark}</style>',
+      'dist/assets/index.css':
+        '@layer astryx-base{.x1a{display:flex}.x{background:var(--lightningcss-light, #fff) var(--lightningcss-dark, #000)}}' +
+        'html[data-theme="light"]{color-scheme:light;--lightningcss-light:#fff;--lightningcss-dark:#000}' +
+        'html[data-theme="dark"]{color-scheme:dark;--lightningcss-light:#fff;--lightningcss-dark:#000}',
+    });
+    expect(check('dist').scheme?.status).toBe('warn');
+  });
+
+  it('passes when a root rule sets the lowered toggles', () => {
+    write({
+      'dist/assets/index.css':
+        '@layer astryx-base{.x1a{display:flex}.x{background:var(--lightningcss-light, #fff) var(--lightningcss-dark, #000)}}' +
+        'html[data-theme="light"]{color-scheme:light;--lightningcss-light:#fff;--lightningcss-dark:#000}' +
+        'html[data-theme="dark"]{color-scheme:dark;--lightningcss-light:#fff;--lightningcss-dark:#000}' +
+        ':root{color-scheme:light dark;--lightningcss-light:#fff;--lightningcss-dark:#000}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+  });
+  it('passes on a root declaration after a statement in a page style element', () => {
+    write({
+      'dist/index.html':
+        '<!doctype html><style>@import "x.css";:root{color-scheme:light dark}</style>',
+      'dist/assets/index.css': LIGHT_DARK_CSS + CORE_CSS,
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+  });
+
+  it('passes on a qualified root selector', () => {
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + 'html.app{color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + ':root:has(body){color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+  });
+
+  it('passes on a root rule in a :where() or :is() list', () => {
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS +
+        CORE_CSS +
+        ':where(html, body){color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + ':is(:root, html){color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + ':where( html ){color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + 'html:root{color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + ':root:dir(ltr){color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+  });
+
+  it('passes on lowered output whose :where(html, body) rule sets the toggles', () => {
+    write({
+      'dist/assets/index.css':
+        '@layer astryx-base{.x1a{display:flex}.x{background:var(--lightningcss-light, #fff) var(--lightningcss-dark, #000)}}' +
+        ':where(html,body){--lightningcss-light:initial;--lightningcss-dark: ;color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+  });
+
+  it('passes on a root rule that holds a nested rule', () => {
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS +
+        CORE_CSS +
+        'html{color-scheme:light dark;&:not(.x){color:red}}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS +
+        CORE_CSS +
+        '@import url("data:text/css;base64,YSB7fQ==");:root{color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+  });
+
+  it('warns when only a custom property ends in color-scheme', () => {
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + ':root{--app-color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('warn');
+  });
+
+  it('passes on further qualified root selector forms', () => {
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS +
+        CORE_CSS +
+        'html:not(:where(:has(.x))){color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS +
+        CORE_CSS +
+        'html:-webkit-full-screen{color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS +
+        CORE_CSS +
+        'html[data-x="a]b"]{color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + '*:root{color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
   });
 });
 
