@@ -12,7 +12,10 @@
 
 import type {Metadata} from 'next';
 import {notFound} from 'next/navigation';
-import {docTopics} from '../../../../generated/docsRegistry';
+import {
+  docAnchorRedirects,
+  docTopics,
+} from '../../../../generated/docsRegistry';
 import {packages} from '../../../../generated/packageRegistry';
 import {components} from '../../../../generated/componentRegistry';
 import {ReferenceDocView} from '../../../../components/docs/ReferenceDocView';
@@ -113,6 +116,7 @@ export default async function DocPage({
         title={topic.title}
         description={topic.description}
         sections={topic.sections}
+        movedAnchors={docAnchorRedirects[topic.topic]}
       />
     );
   }

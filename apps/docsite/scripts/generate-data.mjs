@@ -40,6 +40,8 @@ import {
   ROOT_PAGE_ALIASES,
   applySidebarParents,
   movedGuideRedirects,
+  MOVED_GUIDE_ANCHORS,
+  movedAnchorRedirects,
   mergeFlatTopics,
   namespacePage,
   rootNamespacePages,
@@ -1954,16 +1956,18 @@ async function docsTreePages() {
     const {root: full, nested} = await rootNamespacePages(readDocs, root, {
       aliases: ROOT_PAGE_ALIASES.get(root) ?? [],
     });
+    const nestedRedirects = {};
     for (const page of nested) {
       pages.push(page.page);
-      Object.assign(redirects, page.redirects);
+      Object.assign(nestedRedirects, page.redirects);
     }
+    Object.assign(redirects, nestedRedirects);
     if (!full) continue;
     pages.push(full.page);
     Object.assign(
       redirects,
       full.redirects,
-      movedGuideRedirects(root, full.redirects),
+      movedGuideRedirects(root, {...nestedRedirects, ...full.redirects}),
     );
   }
   while (pending.length > 0) {
@@ -2024,7 +2028,7 @@ async function generateDocsRegistry() {
   if (!fs.existsSync(DOCS_DIR)) {
     writeRegistry(
       'docsRegistry.ts',
-      `// Auto-generated — no docs found\nexport const docTopics = [];\nexport const docsCount = 0;\nexport const docsTreeRoutes = [];\nexport const docRedirects = {};\nexport const docsImageSizes = {};\n`,
+      `// Auto-generated — no docs found\nexport const docTopics = [];\nexport const docsCount = 0;\nexport const docsTreeRoutes = [];\nexport const docRedirects = {};\nexport const docAnchorRedirects = {};\nexport const docsImageSizes = {};\n`,
     );
     fs.writeFileSync(path.join(OUT_DIR, 'docRedirects.json'), '{}\n');
     return {docTopics: [], docsCount: 0};
@@ -2115,6 +2119,24 @@ async function generateDocsRegistry() {
   for (const slug of Object.keys(docRedirects)) {
     if (docTopics.some(topic => topic.topic === slug)) {
       throw new Error(`docs: "${slug}" is both a page and a redirect.`);
+    }
+  }
+  // Saved links to a moved guide's sections on its old root page.
+  /** @type {Record<string, Record<string, string>>} */
+  const docAnchorRedirects = {};
+  for (const [rootSlug, routes] of MOVED_GUIDE_ANCHORS) {
+    for (const route of routes) {
+      const href = docRedirects[routeSlug(route)];
+      const [pagePath, firstAnchor] = (href ?? '').split('#');
+      const page = docTopics.find(topic => `/docs/${topic.topic}` === pagePath);
+      if (!page || !firstAnchor) {
+        throw new Error(`docs: moved guide "${route}" has no page section.`);
+      }
+      const guide = await readDocs(route);
+      Object.assign(
+        (docAnchorRedirects[rootSlug] ??= {}),
+        movedAnchorRedirects(guide.data.sections, page, firstAnchor),
+      );
     }
   }
 
@@ -2232,6 +2254,11 @@ export const docsTreeRoutes: string[] = ${JSON.stringify(docsTreeRoutes, null, 2
  *  guide under a namespace page, or a flat topic merged into another page.
  *  next.config.mjs serves them as redirects. */
 export const docRedirects: Record<string, string> = ${JSON.stringify(docRedirects, null, 2)};
+
+/** Saved section links on a page whose sections moved, by page slug: each old
+ *  anchor to where that section is now. The page forwards them in the
+ *  browser, because a server redirect never receives the anchor. */
+export const docAnchorRedirects: Record<string, Record<string, string>> = ${JSON.stringify(docAnchorRedirects, null, 2)};
 
 /** The CSS size of each docs picture, by site path: its pixel size, halved for
  *  a file whose name ends in @2x. Read from the files at build. */

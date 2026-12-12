@@ -1470,11 +1470,51 @@
   "visualization": {
     "type": "docs.node",
     "children": [
-      "visualization/data-colors-in-renderers"
+      "visualization/visualization-overview",
+      "visualization/chart-types-and-anatomy",
+      "visualization/foundations",
+      "visualization/layout-and-interactions",
+      "visualization/accessibility",
+      "visualization/references"
     ],
     "mentions": []
   },
-  "visualization/data-colors-in-renderers": {
+  "visualization/accessibility": {
+    "type": "docs.node",
+    "children": [
+      "visualization/accessibility/accessibility-about"
+    ],
+    "mentions": []
+  },
+  "visualization/accessibility/accessibility-about": {
+    "type": "docs.detail",
+    "sections": [
+      "accessibility-about"
+    ],
+    "mentions": []
+  },
+  "visualization/chart-types-and-anatomy": {
+    "type": "docs.node",
+    "children": [
+      "visualization/chart-types-and-anatomy/chart-types-and-anatomy-about"
+    ],
+    "mentions": []
+  },
+  "visualization/chart-types-and-anatomy/chart-types-and-anatomy-about": {
+    "type": "docs.detail",
+    "sections": [
+      "chart-types-and-anatomy-about"
+    ],
+    "mentions": []
+  },
+  "visualization/foundations": {
+    "type": "docs.node",
+    "children": [
+      "visualization/foundations/data-colors-in-renderers"
+    ],
+    "mentions": []
+  },
+  "visualization/foundations/data-colors-in-renderers": {
     "type": "docs.detail",
     "sections": [
       "choose-a-path",
@@ -1482,6 +1522,41 @@
       "use-raw-css-variables",
       "draw-canvas-with-resolved-colors",
       "configure-vega-lite"
+    ],
+    "mentions": []
+  },
+  "visualization/layout-and-interactions": {
+    "type": "docs.node",
+    "children": [
+      "visualization/layout-and-interactions/layout-and-interactions-about"
+    ],
+    "mentions": []
+  },
+  "visualization/layout-and-interactions/layout-and-interactions-about": {
+    "type": "docs.detail",
+    "sections": [
+      "layout-and-interactions-about"
+    ],
+    "mentions": []
+  },
+  "visualization/references": {
+    "type": "docs.node",
+    "children": [
+      "visualization/references/references-about"
+    ],
+    "mentions": []
+  },
+  "visualization/references/references-about": {
+    "type": "docs.detail",
+    "sections": [
+      "references-about"
+    ],
+    "mentions": []
+  },
+  "visualization/visualization-overview": {
+    "type": "docs.detail",
+    "sections": [
+      "overview"
     ],
     "mentions": []
   },

@@ -9,24 +9,13 @@ import {VStack} from '@astryxdesign/core/Layout';
 import {MarkdownText} from '../MarkdownText';
 import {DocImage} from './DocImage';
 import {docsSwatchPlugins} from './docsSwatchPlugins';
-import type {
-  ContentBlock,
-  DocImageSource,
-  DocListItem,
-} from '../../generated/docsRegistry';
+import type {DocImageSource, DocListItem} from '../../generated/docsRegistry';
 
 export interface BestPracticesItem {
   guidance: boolean;
   description: string;
   /** The item's own picture, shown below its text in its row. */
   image?: DocImageSource;
-}
-
-/** Whether a block is a do or dont list, which the guidance table shows. */
-export function isGuidanceList(block: ContentBlock | undefined) {
-  return (
-    block?.type === 'list' && (block.style === 'do' || block.style === 'dont')
-  );
 }
 
 /** A do/don't item as the guidance table shows it: its text, and its picture. */

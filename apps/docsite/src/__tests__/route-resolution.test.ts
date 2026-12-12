@@ -2,6 +2,7 @@
 
 import {describe, expect, it} from 'vitest';
 import {
+  docAnchorRedirects,
   docRedirects,
   docTopics,
   docsTreeRoutes,
@@ -97,7 +98,8 @@ describe('route resolution', () => {
     // `cli-experimental-export-pages` is the experimental export guide and
     // `cli-experimental-share-a-page` the task guide that uses it;
     // `calendars` is the calendar systems page.
-    // `visualization` is the data visualization namespace page.
+    // `visualization` is the data visualization overview page, and its five
+    // sub-pages (`visualization-…`) sit under it.
     // `styling` shows under `styling-overview`, and
     // `cli-experimental-icon-sets` and `cli-experimental-icon-set-files`
     // under Icons in Foundations.
@@ -127,23 +129,88 @@ describe('route resolution', () => {
         'theme',
         'use-integrations',
         'visualization',
+        'visualization-accessibility',
+        'visualization-chart-types-and-anatomy',
+        'visualization-foundations',
+        'visualization-layout-and-interactions',
+        'visualization-references',
         'working-with-ai',
       ].sort(),
     );
   });
 
-  it('shows data visualization as one guide page, with each guide slug redirecting into it', () => {
-    const page = pageBySlug.get('visualization');
-    expect(page?.category).toBe('guide');
-    expect(page?.sections.map(section => section.title)).toContain(
+  it('shows data visualization as an overview page with five sub-pages under it', () => {
+    const root = pageBySlug.get('visualization');
+    expect(root?.category).toBe('guide');
+    expect(root?.sections.map(section => section.title)).toEqual(['Overview']);
+    const subpages = [
+      ['visualization-chart-types-and-anatomy', 'Chart types & anatomy'],
+      ['visualization-foundations', 'Foundations'],
+      ['visualization-layout-and-interactions', 'Layout & interactions'],
+      ['visualization-accessibility', 'Accessibility'],
+      ['visualization-references', 'References'],
+    ];
+    for (const [slug, title] of subpages) {
+      const page = pageBySlug.get(slug);
+      expect(page?.title, slug).toBe(title);
+      expect(page?.category, slug).toBe('guide');
+      expect(page?.parent, slug).toBe('visualization');
+    }
+    // The sidebar lists the sub-pages under the overview.
+    const entry = docsSidebarGroups(docTopics).guide.find(
+      ({page}) => page.topic === 'visualization',
+    );
+    expect(entry?.children.map(child => child.topic).sort()).toEqual(
+      subpages.map(([slug]) => slug).sort(),
+    );
+  });
+
+  it('opens the data-colors guide on the Foundations page, from its old slug too', () => {
+    const foundations = pageBySlug.get('visualization-foundations');
+    expect(foundations?.sections.map(section => section.title)).toContain(
       'Choose how your chart renderer reads data colors',
     );
+    const ids = buildOutline(foundations?.sections ?? []).sectionIds;
+    const target =
+      '/docs/visualization-foundations#choose-how-your-chart-renderer-reads-data-colors';
+    expect(ids).toContain('choose-how-your-chart-renderer-reads-data-colors');
+    expect(
+      docRedirects['visualization-foundations-data-colors-in-renderers'],
+    ).toBe(target);
+    expect(docRedirects['visualization-data-colors-in-renderers']).toBe(target);
     expect(pageBySlug.has('visualization-data-colors-in-renderers')).toBe(
       false,
     );
-    expect(docRedirects['visualization-data-colors-in-renderers']).toMatch(
-      /^\/docs\/visualization#/,
-    );
+    // A saved link to any of the guide's sections on the old root page
+    // forwards to the same section on the Foundations page.
+    const moved = docAnchorRedirects['visualization'] ?? {};
+    const guideTitles = [
+      'Choose how your chart renderer reads data colors',
+      'Color SVG charts with dataVars',
+    ];
+    for (const title of guideTitles) {
+      const anchor = title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+      expect(ids).toContain(anchor);
+      expect(moved[anchor], anchor).toBe(
+        `/docs/visualization-foundations#${anchor}`,
+      );
+    }
+    const guideAnchors = buildOutline(
+      foundations?.sections ?? [],
+    ).sectionIds.filter(id => !id.startsWith('overview'));
+    expect(Object.keys(moved).sort()).toEqual(guideAnchors.sort());
+    expect(
+      pageBySlug
+        .get('visualization')
+        ?.sections.some(
+          section =>
+            section.title ===
+            'Choose how your chart renderer reads data colors',
+        ),
+    ).toBe(false);
   });
 
   it('shows Calendars as its own guide page, under Internationalization in the sidebar', () => {

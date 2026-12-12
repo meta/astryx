@@ -25,6 +25,6 @@ export const docs = {
     'Vega',
   ],
   slots: {
-    guides: {title: 'Guides', accepts: {kinds: ['generic']}},
+    guides: {title: 'Guides', accepts: {kinds: ['generic', 'namespace']}},
   },
 };
