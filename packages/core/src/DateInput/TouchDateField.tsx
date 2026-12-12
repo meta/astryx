@@ -76,6 +76,10 @@ import {
   inputStatusFocusWithinStyles,
 } from '../Field';
 import {useInputStatusIcon, useMergedRefs} from '../hooks';
+import {
+  PRESSABLE_CONTAINER_ATTRIBUTE,
+  useClickableContainerProxy,
+} from '../hooks/useClickableContainer';
 import {useResolvedRequired} from '../hooks/useResolvedRequired';
 import {useToday} from '../hooks/useToday';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
@@ -854,6 +858,22 @@ export function TouchDateField({
     [openSheet],
   );
 
+  // The whole control box opens the sheet, its border and padding included,
+  // so a tap anywhere on the closed field reaches the picker. A press on a
+  // control inside it (the input, the calendar button, the clear button)
+  // keeps its own action. While the sheet is open the box opens nothing. The
+  // marker stops a ClickableCard or a clickable row around the field from
+  // also acting on the same press.
+  const controlBoxRef = useRef<HTMLDivElement | null>(null);
+  const {
+    onClick: handleControlBoxClick,
+    onPointerDownCapture: handleControlBoxPointerDownCapture,
+  } = useClickableContainerProxy({
+    containerRef: controlBoxRef,
+    onClick: openSheet,
+    disabled: isEffectivelyDisabled || isSheetOpen,
+  });
+
   const handleClear = useCallback(() => {
     fireChange(undefined);
     // Focus goes back to the field on the NEXT task, not synchronously.
@@ -1363,10 +1383,14 @@ export function TouchDateField({
   const inputWrapper = (
     <div
       ref={el => {
+        controlBoxRef.current = el;
         // Anchor + hover/focus listeners for the disabled-message tooltip.
         // Gated internally by isEnabled, so attaching unconditionally is safe.
         disabledMessageTooltip.ref(el);
       }}
+      {...{[PRESSABLE_CONTAINER_ATTRIBUTE]: 'true'}}
+      onClick={handleControlBoxClick}
+      onPointerDownCapture={handleControlBoxPointerDownCapture}
       {...(inputGroup ? inputGroupItemProps : undefined)}
       {...mergeProps(
         themeProps('date-input', {
