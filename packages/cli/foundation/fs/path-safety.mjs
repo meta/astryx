@@ -34,7 +34,7 @@ export class PathSafetyError extends Error {
     super(message);
     this.name = 'PathSafetyError';
     this.code = code;
-    /** True when the path is inside the root but a symlink in it leads out. */
+    /** True when the path is inside the root and a symlink leads out or cannot be canonicalized. */
     this.viaSymlink = viaSymlink;
   }
 }
@@ -131,8 +131,11 @@ export function assertWithin(targetPath, rootDir, options = {}) {
     }
   } catch (err) {
     if (err instanceof PathSafetyError) throw err;
-    // A symlink loop, a permission error, or a race; fall back to the lexical
-    // result already validated above rather than crash.
+    throw new PathSafetyError(
+      `Invalid ${label} "${targetPath}": could not verify canonical path (${err instanceof Error ? err.message : String(err)}).`,
+      ERROR_CODES.ERR_PATH_TRAVERSAL,
+      {viaSymlink: true},
+    );
   }
 
   return resolved;
