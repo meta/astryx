@@ -116,7 +116,9 @@ one pending load per module, caches a success, and resets after a failure.
   details card; ProgressBar's mark tooltips; the date range picker's popover Calendar and its touch counterpart, DateRangeInput's touch sheet (DEC-6); MobileNav's drawer; the touch sheets of DropdownMenu and
   ContextMenu, which share one menu sheet; the sheets of Selector and
   MultiSelector, which share one selector sheet; and the sheet presentations
-  of Popover, Tokenizer, and PowerSearch. In Lab: MediaPlayer's marker popover. These are the long-standing layer surfaces, and the touch sheet that DEC-6's third amendment adds beside the popover Calendar. Every other Core module loads statically, Tooltip and HoverCard code
+  of Popover, Tokenizer, and PowerSearch; and the toast viewport, with its
+  cards and its swipe, which loads on the first toast or once the page has
+  loaded and the browser is idle (`component:Toast` FR16). In Lab: MediaPlayer's marker popover. These are the long-standing layer surfaces, and the touch sheet that DEC-6's third amendment adds beside the popover Calendar. Every other Core module loads statically, Tooltip and HoverCard code
   included, and so does Text's truncation tooltip path: the truncation
   tooltip of Text and Heading, the cut-text tooltip of Button and
   TableHeaderCell, and Lab's LineClamp (DEC-6). The one exception is

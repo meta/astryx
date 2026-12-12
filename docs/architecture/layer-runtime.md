@@ -488,7 +488,8 @@ text inheritance and visual appearance.
 
 LayerProvider supplies Toast configuration and an outlet for ToastViewport.
 LayerProvider alone renders no empty viewport; Toast registers its viewport when
-imported. The outlet then renders the viewport after the app, on the client
+the viewport loads, with the first toast or once the page is idle
+(`component:Toast` FR16). The outlet then renders the viewport after the app, on the client
 only, and a toast shown before that waits in the outlet. It is not a general
 portal host for all layers. Without a provider, `useToast` creates a separate
 React root under `document.body` and mirrors root theme attributes onto it.
@@ -608,7 +609,8 @@ layers use Layer rendering without joining Escape/platform dismissal.
 - **INV10 — LayerProvider is configuration, not a universal layer host.** It
   carries Toast configuration and the app-declared viewport inset.
   LayerProvider alone renders no empty viewport; Toast registers its viewport
-  when imported. Trigger-
+  when the viewport loads, with the first toast or once the page is idle
+  (`component:Toast` FR16). Trigger-
   associated layers resolve near their JSX position independently of the
   provider; the inset reaches them as a context value each layer carries on
   itself, never by resolving placement through the provider, and a layer with
