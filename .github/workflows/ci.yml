@@ -2594,6 +2594,7 @@ jobs:
         pr-a11y-dependent-audits,
         pr-visual,
         no-new-effects,
+        breaking-changeset,
       ]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' && always() && !cancelled()) }}
     runs-on: ubuntu-slim
@@ -2790,6 +2791,18 @@ jobs:
           RESULT: ${{ needs.no-new-effects.result }}
         run: |
           echo "::error title=New Effects::no-new-effects ended '$RESULT': this pull request adds an Effect that does not pass, or the check could not run. Its summary lists each site and what to do (architecture:react-component-runtime INV3, INV3a)."
+          exit 1
+
+      # A removed or narrowed public API needs a [breaking] Changeset
+      # (breaking-changeset). It skips when the API report is out of scope
+      # (documentation, records or tooling only, or an interaction check), and
+      # a skip passes here; a failure or a cancel fails the join.
+      - name: Fail on removed or narrowed API without a [breaking] Changeset
+        if: github.event_name == 'pull_request' && needs.breaking-changeset.result != 'success' && needs.breaking-changeset.result != 'skipped'
+        env:
+          RESULT: ${{ needs.breaking-changeset.result }}
+        run: |
+          echo "::error title=Breaking Changeset::breaking-changeset ended '$RESULT': this pull request removes or narrows public API with no [breaking] Changeset naming the package, or its API delta was unavailable. Its log names each item and what to do (spec:AST-017 FR7, DEC-36)."
           exit 1
 
       - name: Require expected test-owner outcomes

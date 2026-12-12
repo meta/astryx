@@ -12,6 +12,7 @@
 
 import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
+import {parse as parseYaml} from 'yaml';
 import {
   apiDeltaInput,
   unavailableMessage,
@@ -1541,5 +1542,45 @@ describe('rule 4 — the API delta fails closed when it is unavailable', () => {
     expect(job).toContain('--report-outcome "$REPORT_OUTCOME"');
     expect(job).toContain('name: pr-analysis');
     expect(job).not.toMatch(/exit 0/);
+  });
+});
+
+describe('rule 4 — the test join enforces the breaking-change check', () => {
+  const ci = parseYaml(
+    fs.readFileSync(
+      new URL('../../.github/workflows/ci.yml', import.meta.url),
+      'utf8',
+    ),
+  );
+  const join = ci.jobs.test;
+  const gate = join.steps.find(step =>
+    /needs\.breaking-changeset\.result/.test(String(step.if)),
+  );
+  /** The gate step's condition for a pull request whose breaking-changeset ended `result`. */
+  const runs = result =>
+    // eslint-disable-next-line no-new-func
+    Function(
+      `return ${String(gate.if)
+        .replace(/github\.event_name/g, "'pull_request'")
+        .replace(/needs\.breaking-changeset\.result/g, JSON.stringify(result))
+        .replace(/!=/g, '!==')
+        .replace(/([^!=])==([^=])/g, '$1===$2')};`,
+    )();
+
+  it('needs breaking-changeset, a required context', () => {
+    expect(join.needs).toContain('breaking-changeset');
+    expect(gate).toBeDefined();
+    expect(gate.run.trim().endsWith('exit 1')).toBe(true);
+    expect(gate['continue-on-error']).toBeUndefined();
+  });
+
+  it('fails the join when breaking-changeset fails or is cancelled', () => {
+    expect(runs('failure')).toBe(true);
+    expect(runs('cancelled')).toBe(true);
+  });
+
+  it('passes the join when breaking-changeset succeeds or is skipped', () => {
+    expect(runs('success')).toBe(false);
+    expect(runs('skipped')).toBe(false);
   });
 });
