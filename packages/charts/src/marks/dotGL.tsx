@@ -22,6 +22,7 @@ import {
   registerContextLossHandlers,
   loseContext,
   POINT_SIZE_COMPENSATION,
+  glStaticColor,
 } from '../webgl';
 import {attachOverlayCanvas, registerDotGeometry} from '../pointPick';
 
@@ -256,6 +257,7 @@ export function dotGL(dataKey: string, options: DotGLOptions): SeriesDef {
     type: 'dotGL',
     key: dataKey,
     dataKeys: [dataKey],
+    color: glStaticColor(color),
     layout: {},
 
     resolve(ctx) {

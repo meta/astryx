@@ -20,6 +20,7 @@ import {
   createProgram,
   registerContextLossHandlers,
   loseContext,
+  glStaticColor,
 } from '../webgl';
 import {registerDotGeometry} from '../pointPick';
 
@@ -246,6 +247,7 @@ export function dotGLInteractive(
     type: 'dotGLInteractive',
     key: dataKey,
     dataKeys: [dataKey],
+    color: glStaticColor(color),
     layout: {},
 
     resolve(ctx) {
