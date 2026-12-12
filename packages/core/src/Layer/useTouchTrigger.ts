@@ -372,8 +372,6 @@ function lastPointerTypeAt(trigger: Element | null): string | null {
   return view == null ? null : getLastPointerType(view);
 }
 
-function ignorePointer(): void {}
-
 /**
  * How long a finger's arrival lasts when no click ends its tap. iOS WebKit
  * can wait for page changes after a tap's compatibility mouseover before it
@@ -553,6 +551,10 @@ export function useTouchTriggerInternal(
     view: Window;
     release: () => void;
   } | null>(null);
+  // Whether the stream heard a pointer since this trigger subscribed. A type
+  // heard before that can be stale: a stylus put down, or a mouse since
+  // detached.
+  const hasHeardPointerRef = useRef(false);
   const syncPointerStream = useCallback(() => {
     const trigger = triggerRef.current;
     const view = trigger == null ? null : windowOf(trigger);
@@ -562,12 +564,18 @@ export function useTouchTriggerInternal(
     }
     held?.release();
     pointerStreamRef.current = null;
+    hasHeardPointerRef.current = false;
     endFingerArrival();
     if (view == null) {
       return;
     }
-    const releaseOver = subscribeInput(view, 'pointerover', ignorePointer);
-    const releaseDown = subscribeInput(view, 'pointerdown', endFingerArrival);
+    const releaseOver = subscribeInput(view, 'pointerover', () => {
+      hasHeardPointerRef.current = true;
+    });
+    const releaseDown = subscribeInput(view, 'pointerdown', () => {
+      hasHeardPointerRef.current = true;
+      endFingerArrival();
+    });
     const releaseKey = subscribeInput(view, 'keydown', event => {
       if (!event.metaKey && !event.altKey && !event.ctrlKey) {
         endFingerArrival();
@@ -589,11 +597,10 @@ export function useTouchTriggerInternal(
     };
   }, [triggerRef, endFingerArrival, endFingerArrivalAfter]);
 
-  // Focus a finger press gave the trigger. For the trigger's own finger, no
-  // navigation key since. A finger's arrival decides on its own while it
-  // lasts, because the modality store can miss the press of a tap that
-  // mounted the trigger. A focus that script moves once the tap's click has
-  // run, or a second after a tap that sends none, is not one.
+  // Whether the trigger's focus comes from a finger. A finger's arrival
+  // decides alone while it lasts, because the modality store can miss the
+  // press of a tap that mounts the trigger. Otherwise the trigger's own finger
+  // decides, until a navigation key.
   const isTouchInteraction = useCallback(
     () =>
       isFingerArrivalRef.current ||
@@ -607,12 +614,13 @@ export function useTouchTriggerInternal(
       return true;
     }
     const trigger = triggerRef.current;
-    const lastPointerType = lastPointerTypeAt(trigger);
-    // A pointer the page has heard decides. Before any, a device with no
-    // pointer that can hover sends only a tap's compatibility events.
-    return lastPointerType == null
-      ? hasNoHoverPointer(trigger)
-      : lastPointerType === 'touch';
+    // A pointer heard since this trigger subscribed decides. Until then, a
+    // device with no pointer that can hover sends only a tap's compatibility
+    // events, whatever type the page heard before.
+    return (
+      lastPointerTypeAt(trigger) === 'touch' ||
+      (!hasHeardPointerRef.current && hasNoHoverPointer(trigger))
+    );
   }, [triggerRef]);
 
   const handleMouseArrival = useCallback(() => {
