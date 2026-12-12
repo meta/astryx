@@ -48,6 +48,7 @@ import {Theme, defineTheme} from '../theme';
 import {HoverCard} from './HoverCard';
 import {useHoverCard} from './useHoverCard';
 import {useFocusTrap} from '../hooks/useFocusTrap';
+import {hasInteractiveAncestor} from '../hooks/useClickableContainer';
 import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 
 // Store original matches to restore later
@@ -2166,6 +2167,27 @@ describe('HoverCard surface press', () => {
     // click on its text is not label activation.
     fireEvent.click(screen.getByText('Card content'));
     expect(screen.getByRole('checkbox')).not.toBeChecked();
+  });
+
+  it('is no interactive ancestor of its own content: the layer root stops the press instead (CLN-0028)', () => {
+    render(
+      <div data-testid="container">
+        <HoverCard isOpen content={<span>Hover content</span>}>
+          <button type="button">Trigger</button>
+        </HoverCard>
+      </div>,
+    );
+    const container = screen.getByTestId('container');
+    expect(
+      hasInteractiveAncestor(screen.getByText('Hover content'), container),
+    ).toBe(false);
+    // Positive control: the trigger is a control.
+    expect(
+      hasInteractiveAncestor(
+        screen.getByRole('button', {name: 'Trigger'}),
+        container,
+      ),
+    ).toBe(true);
   });
 });
 
