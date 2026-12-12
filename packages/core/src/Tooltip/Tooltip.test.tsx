@@ -643,6 +643,38 @@ describe('Tooltip', () => {
       });
     });
 
+    it('opens for a mouse that already rests on the trigger after a finger tapped that trigger', async () => {
+      const onOpenChange = vi.fn();
+      render(
+        <Tooltip
+          content="Tooltip text"
+          onOpenChange={onOpenChange}
+          touchTrigger="none"
+          delay={0}>
+          Abbreviation
+        </Tooltip>,
+      );
+      const trigger = screen.getByText('Abbreviation');
+      fireEvent.pointerOver(trigger, {pointerType: 'touch'});
+      fireEvent.pointerEnter(trigger, {pointerType: 'touch'});
+      fireEvent.pointerDown(trigger, {pointerType: 'touch'});
+      fireEvent.pointerUp(trigger, {pointerType: 'touch'});
+      fireEvent.mouseOver(trigger);
+      fireEvent.mouseEnter(trigger);
+      fireEvent.mouseMove(trigger);
+      fireEvent.click(trigger, {detail: 1});
+      await new Promise(resolve => setTimeout(resolve, 50));
+      expect(onOpenChange).not.toHaveBeenCalled();
+
+      // The mouse then rests on the trigger: pointer events, no mouseenter.
+      fireEvent.pointerOver(trigger, {pointerType: 'mouse'});
+      fireEvent.pointerEnter(trigger, {pointerType: 'mouse'});
+      fireEvent.pointerMove(trigger, {pointerType: 'mouse'});
+      await waitFor(() => {
+        expect(onOpenChange).toHaveBeenCalledWith(true);
+      });
+    });
+
     it('opens for a mouse that already rests on the trigger after a tap left it under the finger', async () => {
       const onOpenChange = vi.fn();
       render(

@@ -655,10 +655,12 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
   // `pointermove` before the `mouseenter`, so the `mousemove` that follows it
   // counts too. After a scroll WebKit also sends a move at the point where
   // the mouse already was; that is not a move (isMouseMove).
+  // A finger's arrival arms it too. A finger's moves never open the tooltip,
+  // and a mouse that then rests on the trigger gets no new mouseenter.
   const isArrivalUnmovedRef = useRef(false);
   const handleMouseEnter = useCallback(() => {
-    isArrivalUnmovedRef.current = !isTouchPointerRef.current;
-  }, [isTouchPointerRef]);
+    isArrivalUnmovedRef.current = true;
+  }, []);
   const handlePointerMove = useCallback(
     (event: MouseEvent) => {
       if (
