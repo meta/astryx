@@ -474,9 +474,9 @@ function ResizeHandle({
   // The column's rendered width, which the handle announces. The shared
   // resize observer reports it after layout, so render never reads layout.
   // The handle's ref observes its header cell while the handle is attached.
-  // A controlled table re-attaches the handle on each new `columnWidths`, so
-  // the registration reads no layout between that commit's size writes.
-  // Without ResizeObserver, the handle measures the cell once.
+  // A controlled table re-attaches the handle on each new `columnWidths`.
+  // The registration must read no layout between that commit's size writes.
+  // Without ResizeObserver, the handle measures the cell at each attach.
   const [renderedWidth, setRenderedWidth] = useState<number | null>(null);
   const observeColumn = useCallback((handle: HTMLDivElement | null) => {
     const th = handle?.closest('th');
