@@ -4,7 +4,7 @@
  * @file a11y-spec-files.mjs
  * @input Repository-relative paths
  * @output The browser accessibility spec globs `playwright.config.ts` runs,
- *   the hover specs its Firefox project runs, `isA11ySpecFile`, and
+ *   the specs its Firefox project runs, `isA11ySpecFile`, and
  *   `globToRegExp`, which the Node leg planner's file
  *   list (scripts/vitest-node-files.mjs) shares
  * @position The one list of browser accessibility spec files. The Playwright
@@ -60,6 +60,12 @@ export const FIREFOX_HOVER_SPECS = Object.freeze([
   'packages/core/src/Tooltip/__tests__/TooltipHoverBridge.a11y.chromium.spec.ts',
   'packages/core/src/Tooltip/__tests__/TooltipStillPointer.a11y.browser.spec.ts',
   'packages/core/src/Tooltip/__tests__/TooltipTallContent.a11y.browser.spec.ts',
+]);
+
+/** Firefox also needs real layout to detect misplaced anchors in RTL. */
+export const FIREFOX_A11Y_SPECS = Object.freeze([
+  ...FIREFOX_HOVER_SPECS,
+  'packages/core/src/hooks/__tests__/useKeyboardHintPlacement.a11y.browser.spec.ts',
 ]);
 
 /**

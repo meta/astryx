@@ -49,6 +49,7 @@ import {resolveLayerPortalTarget} from './layerHost';
 import {layerTextReset} from './layerTextReset.stylex';
 import {layerStructureReset} from './layerStructureReset.stylex';
 import {layerViewportInset} from './layerViewportInset.stylex';
+import {viewportFitSuffix} from './layerViewportFallbacks.stylex';
 import {keyboardLiftStyle, useLayerKeyboardClearance} from './LayerTouch';
 import {
   layerEntranceSide,
@@ -225,19 +226,24 @@ const styles = stylex.create({
   // edge, held off the viewport edge by the gutter, and the far inset meets
   // the viewport edge with the gutter as its margin. A margin on the aligned
   // edge would push the layer off its anchor.
+  // Firefox aligns from the wrong edge when both inline insets are set and
+  // the layer and viewport directions differ. The auto inset makes the
+  // anchor edge the only reference. Keep the far margin for overflow checks.
+  // Remove both auto insets and their fallbacks once supported Firefox
+  // versions pass the RTL-on-LTR placement tests with both insets set.
   alignInlineStart: {
     insetInlineStart: stylex.firstThatWorks(
       `max(${layerViewportInset.gutterInline}, anchor(inside))`,
       `max(${layerViewportInset.gutterInlineFallback}, anchor(inside))`,
     ),
-    insetInlineEnd: 0,
+    insetInlineEnd: {default: 0, '@supports (-moz-appearance: none)': 'auto'},
     marginInlineEnd: stylex.firstThatWorks(
       `calc(${layerViewportInset.gutterInline})`,
       `calc(${layerViewportInset.gutterInlineFallback})`,
     ),
   },
   alignInlineEnd: {
-    insetInlineStart: 0,
+    insetInlineStart: {default: 0, '@supports (-moz-appearance: none)': 'auto'},
     insetInlineEnd: stylex.firstThatWorks(
       `max(${layerViewportInset.gutterInline}, anchor(inside))`,
       `max(${layerViewportInset.gutterInlineFallback}, anchor(inside))`,
@@ -1295,9 +1301,7 @@ function portalDir(
  * A slide option fits wherever the layer fits the viewport; its
  * `anchor-center` alignment keeps the layer's margin box, and so the gutter
  * on both edges, inside the viewport. Content taller than either side fits
- * no option, so the browser keeps the base option and its overflow alignment
- * shifts the box into the viewport, which the software keyboard's cap and
- * lift build on.
+ * none of these options.
  */
 export function getPositionTryFallbacks(
   placement: LayerPlacement = 'above',
@@ -2780,6 +2784,16 @@ function useLayerImplementation(
         keepsAnchorClear && positioning === 'anchor'
           ? getAnchorClearFallbacks(placement)
           : '';
+      // With an auto inline inset, Firefox needs extra options when a layer
+      // fits neither above nor below the anchor. Other engines use overflow
+      // alignment to shift the base box into the viewport.
+      const fitFallbacks =
+        !keepsAnchorClear &&
+        isAnchorInView &&
+        alignment !== 'center' &&
+        (placement === 'above' || placement === 'below')
+          ? ` ${viewportFitSuffix[placement]} ${alignment === 'end' ? viewportFitSuffix.flipInline : ''}`
+          : '';
       const anchorStyle: React.CSSProperties =
         positioning === 'custom'
           ? // Consumer authors its own position styles via `style` — keep
@@ -2787,7 +2801,8 @@ function useLayerImplementation(
             {positionAnchor: anchorId}
           : {
               positionAnchor: anchorId,
-              positionTryFallbacks: clearFallbacks || standardFallbacks,
+              positionTryFallbacks:
+                clearFallbacks || `${standardFallbacks}${fitFallbacks}`,
               ...getSelfAlignment(placement, alignment, isAnchorInView),
               ...(clearFallbacks
                 ? {alignSelf: anchorClearAlignment(placement)}

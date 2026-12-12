@@ -3,7 +3,7 @@
 /**
  * @file The Firefox hover specs' report.
  * @input Playwright's JSON report of `playwright.config.ts`'s `firefox` project
- *   (FIREFOX_HOVER_SPECS), and the known failures in
+ *   (FIREFOX_A11Y_SPECS), and the known failures in
  *   .github/firefox-known-failures.json.
  * @output A Markdown report on stdout (the step summary) and in
  *   `<out>/report.md`, with `<out>/report.json`. Its first line counts the
