@@ -6,7 +6,7 @@
  * @file Renders one generated component example and its supporting content.
  * @input An ExampleEntry and owning component name.
  * @output A live, deep-linkable preview with description, code, and install tabs.
- *   An example with height but no width fills the preview box.
+ *   The preview box offers its width to an example with height but no width.
  * @position Used by ComponentDetailClient's Examples section.
  */
 
