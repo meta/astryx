@@ -61,8 +61,8 @@ function realmValue<T>(
 }
 
 /**
- * Every copy of IconNext in the page, such as a swizzled copy and the
- * package, shares one cache, so a glyph drawn by one copy is not drawn again.
+ * Every copy of IconNext in the page shares one cache. A glyph that one copy
+ * draws is not drawn again by another copy.
  */
 const cache = realmValue(
   Symbol.for('@astryxdesign/lab/icon-next/glyph-drawings/v1'),
