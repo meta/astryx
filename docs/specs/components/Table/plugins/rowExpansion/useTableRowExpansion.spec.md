@@ -45,19 +45,19 @@ This table is a review projection; the body below is authoritative.
 
 ## Intent
 
-The detail-row expansion control names the row it acts on without making callers own verbs, expansion-state wording or localization. This record contracts only that accessible-name slice of the existing hook.
+The detail-row expansion control names the row it acts on without making callers own verbs, expansion-state wording or localization. This record contracts that accessible-name slice of the existing hook, and the divider an open or entering panel carries (FR5).
 
 ## Compatibility and migration
 
 - Released default preserved: yes; omitting the option keeps localized generic expand/collapse names.
-- Compatibility class: additive optional callback, with no row-key, panel, motion or interaction change.
+- Compatibility class: additive optional callback, and the panel-divider rule of the shipped hook, with no row-key, motion or interaction change.
 - Migration decision: DEC-1. Consumer usage belongs in `useTableRowExpansion.doc.mjs`.
 
 ## Ownership boundary
 
-**Owns:** the optional row-label callback, whitespace normalization, named-control messages, consumption of the rendered control's translation context, and naming verification.
+**Owns:** the optional row-label callback, whitespace normalization, named-control messages, consumption of the rendered control's translation context, naming verification, and the divider an open or entering panel carries (FR5).
 
-**Does not own:** internationalization-provider scope and update semantics, Table rendering/composition, expansion state, row keys, panel anatomy, motion, interaction handlers, selection, or the complete hook configuration. Table and their existing owners retain those contracts. The selection plugin's callback behavior is not changed by this record.
+**Does not own:** internationalization-provider scope and update semantics, Table rendering/composition, expansion state, row keys, panel anatomy other than its divider, motion, interaction handlers, selection, or the complete hook configuration. Table and their existing owners retain those contracts. The selection plugin's callback behavior is not changed by this record.
 
 ## Public API and concepts
 
@@ -69,13 +69,13 @@ The detail-row expansion control names the row it acts on without making callers
 
 ## Behavioral contract
 
-| ID  | Invariant                                                                                                                                                                                                                                                                           | Basis                                         | Evidence state                                             |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------- |
-| FR1 | `UseTableRowExpansionConfig<T>` accepts optional `getRowLabel?: (item: T) => string`. The hook supplies the existing row item; it does not infer text from columns or DOM or use that text as a row key.                                                                            | Caller-owned identity; DEC-1                  | Approved; implementation verified separately               |
-| FR2 | Trim surrounding whitespace. A nonempty result supplies `{label}` to `@astryx.tableRowExpansion.expandRowNamed` or `collapseRowNamed`, according to expansion state. An absent callback or whitespace-only result uses the existing `expandRow` or `collapseRow` message.           | DEC-1; internationalization message ownership | Approved; implementation verified separately               |
-| FR3 | This module resolves names in the rendered control's translation context; `architecture:internationalization` owns that provider's scope and locale/override updates, including when it surrounds only Table inside the hook's caller.                                              | Internationalization provider boundary        | Verification required                                      |
-| FR4 | The row's context-menu action retains generic localized expand/collapse wording. Row labels do not add visible text, alter layout or change control roles, `aria-expanded`, keyboard operation, focus or panel behavior.                                                            | Table FR7; additive compatibility             | Verification required                                      |
-| FR5 | While a row's panel is open, the panel carries the divider below the row, and the row shows none. While the panel plays in, its one cell draws the stand-in divider across the row's bottom edge, positioned against the panel's row, which does not move (`component:Table` FR14). | Table FR14                                    | Verified by row-expansion glide and divider browser checks |
+| ID  | Invariant                                                                                                                                                                                                                                                                             | Basis                                         | Evidence state                                             |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------- |
+| FR1 | `UseTableRowExpansionConfig<T>` accepts optional `getRowLabel?: (item: T) => string`. The hook supplies the existing row item; it does not infer text from columns or DOM or use that text as a row key.                                                                              | Caller-owned identity; DEC-1                  | Approved; implementation verified separately               |
+| FR2 | Trim surrounding whitespace. A nonempty result supplies `{label}` to `@astryx.tableRowExpansion.expandRowNamed` or `collapseRowNamed`, according to expansion state. An absent callback or whitespace-only result uses the existing `expandRow` or `collapseRow` message.             | DEC-1; internationalization message ownership | Approved; implementation verified separately               |
+| FR3 | This module resolves names in the rendered control's translation context; `architecture:internationalization` owns that provider's scope and locale/override updates, including when it surrounds only Table inside the hook's caller.                                                | Internationalization provider boundary        | Verification required                                      |
+| FR4 | The row's context-menu action retains generic localized expand/collapse wording. Row labels do not add visible text, alter layout or change control roles, `aria-expanded`, keyboard operation, focus or panel behavior.                                                              | Table FR7; additive compatibility             | Verification required                                      |
+| FR5 | While a row's panel is open, the panel carries the divider below the row, and the row shows none. While the panel plays in, its one cell draws the stand-in divider across the panel's bottom edge, positioned against the panel's row, which does not move (`component:Table` FR14). | Table FR14                                    | Verified by row-expansion glide and divider browser checks |
 
 ### Transformation and precedence order
 

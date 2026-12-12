@@ -203,9 +203,8 @@ export function dividerOffset(row: Element, edge: BottomEdge): number | null {
 }
 
 /**
- * How far `row`'s divider hangs below the bottom of a cell's padding box (a
- * moving row's line part, whose containing block is that padding box), read on
- * its first scrolling cell.
+ * How far `row`'s divider hangs below a cell's padding box. A moving row's
+ * line part hangs from that box. It is read on the row's first scrolling cell.
  */
 function cellDividerOffset(row: Element, edge: BottomEdge): number | null {
   const cell =

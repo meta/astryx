@@ -122,7 +122,8 @@ Consumer migration instructions belong in consumer docs and release notes.
 - **ORD1 — Treatment.** Header row → no striping or hover; otherwise striping,
   then hover, from the Table; a moving row → its stacking order for the glide,
   while its scrolling cells draw the divider; then the caller's `xstyle`,
-  `className`, and `style`.
+  `className`, and `style`; while a glide moves the row, its inline `z-index`
+  comes last.
 
 ### Performance and resources
 
