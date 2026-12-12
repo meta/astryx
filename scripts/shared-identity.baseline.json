@@ -482,6 +482,10 @@
       "status": "allowed",
       "reason": "A memo cache; a second cache per copy changes no result."
     },
+    "packages/core/src/utils/lazySurface.ts:retries": {
+      "status": "allowed",
+      "reason": "LazySurfaceBoundary is not exported from any package entry, and every use renders its own boundary around its own lazy surface, so a copy's boundary reads only failures its own surfaces recorded; a shared map changes no result."
+    },
     "packages/core/src/utils/plainDate.ts:dateTimeFormats": {
       "status": "allowed",
       "reason": "A memo cache; a second cache per copy changes no result."

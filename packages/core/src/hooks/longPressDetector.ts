@@ -43,6 +43,11 @@ export interface LongPressDetectorOptions {
   delayMs?: number;
   /** Movement past this distance (px, either axis) cancels the press. Defaults to 10. */
   moveCancelPx?: number;
+  /**
+   * When false, a press that fires still reports, but it claims nothing and
+   * leaves its lift to the browser. Defaults to true.
+   */
+  claimsPress?: boolean;
 }
 
 /**
@@ -142,12 +147,15 @@ export function createLongPressDetector(
     if (at == null) {
       return;
     }
-    liftClaimed = touchPress;
-    liftTouchId = touchPress ? pressTouchId : null;
+    const claims = options.claimsPress !== false;
+    liftClaimed = claims && touchPress;
+    liftTouchId = liftClaimed ? pressTouchId : null;
     cancel();
     // The press acted, so its lift is not a tap: a box under the finger adds
     // no click of its own.
-    claimPress();
+    if (claims) {
+      claimPress();
+    }
     options.onLongPress({x: at.x, y: at.y});
   };
 

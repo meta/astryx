@@ -27,8 +27,6 @@
  */
 
 import React, {
-  lazy,
-  Suspense,
   use,
   useCallback,
   useEffect,
@@ -77,6 +75,7 @@ import {useInputStatusIcon} from '../hooks/useInputStatusIcon';
 import {isStatusButtonPress} from '../hooks/statusButtonPress';
 import {VisuallyHidden} from '../VisuallyHidden';
 import {devPropError, warnOnce} from '../utils/devWarning';
+import {lazySurface, LazySurfaceBoundary} from '../utils/lazySurface';
 import {FOCUSABLE_SELECTOR} from '../hooks/focusableSelector';
 import {useInteractionModalityTracking} from '../utils/interactionModality';
 import type {SizeValue} from '../utils/types';
@@ -778,9 +777,13 @@ const CREATABLE_ID_PREFIX = '__xds_create__';
 // presentation loads its chunk as soon as it is active, so the first press
 // does not wait for the network, while nothing of the sheet is rendered until
 // a press (`architecture:component-style-authoring` INV7).
-const loadTokenizerBottomSheet = async () => import('./TokenizerBottomSheet');
-const LazyTokenizerBottomSheet = lazy(async () =>
-  loadTokenizerBottomSheet().then(module => ({
+const importTokenizerBottomSheet = async () => import('./TokenizerBottomSheet');
+// The preload: a failed preload is silent, and the press asks for the sheet
+// again.
+const loadTokenizerBottomSheet = async () =>
+  importTokenizerBottomSheet().catch(() => {});
+const LazyTokenizerBottomSheet = lazySurface(async () =>
+  importTokenizerBottomSheet().then(module => ({
     default: module.TokenizerBottomSheet,
   })),
 );
@@ -791,9 +794,10 @@ const LazyTokenizerBottomSheet = lazy(async () =>
  * would leave server markup incomplete and abort hydration. The closed sheet
  * has no visible markup, so it first renders right after hydration.
  */
-function TokenizerSheetHost<T extends SearchableItem>(
-  props: TokenizerBottomSheetProps<T>,
-) {
+function TokenizerSheetHost<T extends SearchableItem>({
+  onLoadFailure,
+  ...props
+}: TokenizerBottomSheetProps<T> & {onLoadFailure: () => void}) {
   const isHydrating = useIsHydrating();
   if (isHydrating) {
     return null;
@@ -804,9 +808,14 @@ function TokenizerSheetHost<T extends SearchableItem>(
     TokenizerBottomSheetProps<T>
   >;
   return (
-    <Suspense fallback={null}>
+    <LazySurfaceBoundary
+      resetKey={props.isOpen}
+      onLoadFailure={() => {
+        props.onOpenChange(false);
+        onLoadFailure();
+      }}>
       <Sheet {...props} />
-    </Suspense>
+    </LazySurfaceBoundary>
   );
 }
 
@@ -2432,6 +2441,7 @@ export function Tokenizer<T extends SearchableItem>({
             <TokenizerSheetHost
               isOpen={isSheetOpen}
               onOpenChange={setIsSheetOpen}
+              onLoadFailure={() => setIsSheetPresented(false)}
               finalFocusRef={triggerRef}
               initialQuery={sheetInitialQuery}
               label={label}
