@@ -111,7 +111,13 @@ export function MediaTheme({
       ref={ref}
       {...(resolved === 'off' ? null : {[dataAttr('media')]: resolved})}
       {...(resolved === 'off' ? null : darkPage)}
-      {...stylex.props(styles.root, resolved !== 'off' && styles.active)}>
+      {...stylex.props(
+        // Inline code inside the surface styles itself for it through
+        // stylex.when.ancestor('[data-astryx-media]').
+        stylex.defaultMarker(),
+        styles.root,
+        resolved !== 'off' && styles.active,
+      )}>
       {/* Surfaces nested inside take their own sides. Always rendered, so
           the children keep their place in the tree when the side clears. */}
       <MediaDarkPage side={null}>{children}</MediaDarkPage>

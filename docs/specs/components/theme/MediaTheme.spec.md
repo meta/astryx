@@ -69,6 +69,9 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 - The wrapper, its surface marker, and resolving `auto` with `fallback`
   (FR1–FR3).
+- StyleX's default marker on the wrapper's element, so inline code inside a
+  media surface styles itself for it with `stylex.when.ancestor`
+  (`component:Code` FR2).
 
 **Does not own / non-goals**
 
