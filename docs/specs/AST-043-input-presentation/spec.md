@@ -115,7 +115,7 @@ adaptive-native`; only `TimeInput` accepts all six.
 
 - **FR4 — One surface prop.** `presentation` MUST be the only prop that
   selects the surface. The three inputs MUST NOT read `nativePicker`, and their
-  exported types MUST NOT declare it or a `*NativePicker` type. Where an
+  exported types MUST NOT declare it or a `*NativePicker` type (DEC-4). Where an
   element sets both props, `astryx upgrade` MUST remove `nativePicker` and keep
   `presentation` (CLN-0032).
 
@@ -167,6 +167,9 @@ sheet vs text field), one `astryx` value (same loss), shared `'adaptive'`
 
 **Reference:** `spec:AST-043/DEC-2`
 **Decider:** imdreamrunner, 2026-09-24
+**Superseded in part by:** `spec:AST-043/DEC-4`, 2026-12-11 (0.8.0 removes
+`nativePicker` and its exported types; the `adaptive-native` default and the
+rejections stand)
 
 `adaptive-native` is today's default renamed; `nativePicker` stays working
 (FR3/FR4) — removal is the breaking event, not the rename. Rejected for these
@@ -184,6 +187,17 @@ bottom sheet (the time half of `DateTimeInput`'s sheet) are approved new
 surfaces. This closes the former open question on FR1's forced reach;
 implementation may rely on FR1 as written.
 
+### DEC-4 — 0.8.0 removes `nativePicker`
+
+**Reference:** `spec:AST-043/DEC-4`
+**Decider:** imdreamrunner, 2026-12-11
+
+0.8.0 removes `nativePicker` from `DateInput`, `DateTimeInput`, and
+`TimeInput`, together with the exported `DateInputNativePicker`,
+`DateTimeInputNativePicker`, and `TimeInputNativePicker` types. `presentation`
+is the only surface prop (FR4). `astryx upgrade` rewrites a static
+`nativePicker` value by FR3's mapping (CLN-0032).
+
 ## Deprecation and cleanup records
 
 ### CLN-0032 — Remove `nativePicker`
@@ -191,8 +205,8 @@ implementation may rely on FR1 as written.
 | Field       | Value                                                                                                                                                                                                                                                                                                                                                           |
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | id          | `CLN-0032`                                                                                                                                                                                                                                                                                                                                                      |
-| lifecycle   | No `DEP-*` record: 0.6.4 deprecates `nativePicker` (DEC-2) and ships its `astryx upgrade` codemod                                                                                                                                                                                                                                                               |
-| authority   | FR4. Owner: `imdreamrunner`                                                                                                                                                                                                                                                                                                                                     |
+| lifecycle   | No `DEP-*` record: 0.6.4 deprecates `nativePicker` (DEC-2) and ships its `astryx upgrade` codemod; 0.8.0 removes it (DEC-4)                                                                                                                                                                                                                                     |
+| authority   | DEC-4 and FR4. Owner: `imdreamrunner`                                                                                                                                                                                                                                                                                                                           |
 | delta       | `DateInput`, `DateTimeInput`, and `TimeInput` drop `nativePicker`; the exported `DateInputNativePicker`, `DateTimeInputNativePicker`, and `TimeInputNativePicker` types; the mapping from `nativePicker` to `presentation`; the fallback mode that kept `always`'s Astryx fallbacks; and the development warning. `presentation` is the only surface prop (FR4) |
 | replacement | `presentation`, by FR3's mapping                                                                                                                                                                                                                                                                                                                                |
 | codemod     | 0.8.0's `astryx upgrade` runs the 0.6.4 rewrite (`migrate-native-picker-to-presentation`) again, so an app that upgrades from 0.6.4 or later gets it (FR3, FR4). A value it cannot read stays as written, and TypeScript reports it                                                                                                                             |

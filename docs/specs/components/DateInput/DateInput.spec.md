@@ -488,7 +488,7 @@ clear-glyph target of its own.
 
 ## Decision log
 
-The governing presentation decisions are `spec:AST-043/DEC-1` through `DEC-3`.
+The governing presentation decisions are `spec:AST-043/DEC-1` through `DEC-4`.
 
 ### DEC-1 — A wheel resting on a disabled row continues to the nearest enabled row
 
