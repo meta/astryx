@@ -204,17 +204,13 @@ export function dividerOffset(row: Element, edge: BottomEdge): number | null {
 
 /**
  * How far `row`'s divider hangs below the bottom of a cell's padding box (a
- * moving row's line part, whose containing block is that padding box). It is
- * read on the first scrolling column's cell: a pinned cell draws its own, and
- * a column window's spacer has no border, so its padding box can end lower.
+ * moving row's line part, whose containing block is that padding box), read on
+ * its first scrolling cell.
  */
 function cellDividerOffset(row: Element, edge: BottomEdge): number | null {
   const cell =
-    [...row.children].find(
-      child =>
-        !child.hasAttribute(PINNED_ATTRIBUTE) &&
-        child.getAttribute('aria-hidden') !== 'true',
-    ) ?? row.lastElementChild;
+    [...row.children].find(child => !child.hasAttribute(PINNED_ATTRIBUTE)) ??
+    row.lastElementChild;
   if (!(cell instanceof HTMLElement)) {
     return null;
   }
