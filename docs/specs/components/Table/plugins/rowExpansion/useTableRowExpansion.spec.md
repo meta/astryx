@@ -25,7 +25,6 @@ references:
     architecture:public-component-api,
     spec:AST-009,
     module:Table/useTableTreeData,
-    component:Button,
   ]
 ---
 
@@ -87,7 +86,7 @@ The detail-row expansion control names the row it acts on without making callers
 ### Performance and resources
 
 - **PR1:** naming adds no dataset scan, observation, asynchronous work or independent expansion state. Existing hook lifetimes remain owned by the hook.
-- **PR2:** a collapsed expansion toggle, the button and every element inside it, has no positioned box, and no transform other than the RTL mirror, at rest, because WebKit pays for every positioned or transformed box in a table on each frame of a row glide (Table FR15; DEC-2).
+- **PR2:** a collapsed expansion toggle, the button and every element inside it, has no positioned box, and no transform other than the RTL mirror, at rest, because WebKit pays for every positioned or transformed box in a table on each frame of a row glide (Table FR15).
 - Known limit (non-normative): a toggle re-renders only the rows whose expanded state changed when the caller's row callbacks are stable; when they change on every render, a toggle still re-renders every row.
 
 ## Accessibility contract
@@ -123,14 +122,6 @@ The detail-row expansion control names the row it acts on without making callers
 **Decider:** humbertovirtudes, 2026-11-04.
 
 The optional callback supplies identity only. Trimmed blank text uses the generic name, so opt-in never requires callers to duplicate verbs or localization. Rejected: a full-action-label callback or inference from a display column.
-
-### DEC-2 — A collapsed toggle keeps no positioned box at rest
-
-**Reference:** `module:Table/useTableRowExpansion/DEC-2`
-**Decider:** pending owner confirmation
-
-A collapsed toggle has no positioned box, and no transform other than the RTL mirror, at rest (PR2), so a long table glides without a per-row cost in WebKit.
-Rejected: rendering the toggle with Core IconButton, whose Button keeps positioned and transformed boxes at rest (`component:Button`).
 
 ## Open questions
 
