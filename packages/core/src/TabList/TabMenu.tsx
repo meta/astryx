@@ -46,7 +46,10 @@ import {composeEventHandlers, mergeProps} from '../utils';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
-import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
+import {
+  reducedMotionFadeConsts,
+  reducedMotionTransform,
+} from '../motion/reducedMotion.stylex';
 
 export interface TabMenuOption {
   value: string;
@@ -76,6 +79,9 @@ export interface TabMenuProps extends Omit<
 // =============================================================================
 // Styles
 // =============================================================================
+
+/** The selection line's fade under reduced motion, never longer than the policy's fade. */
+const INDICATOR_FADE_REDUCED = `min(${durationVars['--duration-fast']}, ${reducedMotionFadeConsts.duration})`;
 
 const styles = stylex.create({
   trigger: {
@@ -152,9 +158,11 @@ const styles = stylex.create({
     borderRadius: radiusVars['--radius-full'],
     pointerEvents: 'none',
     transitionProperty: 'opacity, background-color',
+    // Under reduced motion the line still cross-fades, within the fade's
+    // limit, as Tab's does. Its color follows the fade.
     transitionDuration: {
       default: durationVars['--duration-fast'],
-      '@media (prefers-reduced-motion: reduce)': '0s',
+      '@media (prefers-reduced-motion: reduce)': INDICATOR_FADE_REDUCED,
     },
     transitionTimingFunction: easeVars['--ease-standard'],
   },

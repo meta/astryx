@@ -4,9 +4,9 @@
  * @file TabMenuReducedMotion.a11y.chromium.spec.ts
  * @input The built TabList Menu With Selected Child story in real Chromium,
  *   with reduced motion on a fine and a touch pointer, and without it
- * @output Browser evidence that a TabMenu's label color, selected indicator,
- *   hover fill and option fill change at once under reduced motion, and keep
- *   their fade without it
+ * @output Browser evidence that a TabMenu's label color, hover fill and option
+ *   fill change at once under reduced motion, that its selected indicator
+ *   cross-fades in 200 ms or less, and that all keep their fade without it
  * @position Real-engine proof for design:reduced-motion DR2 and DR3 on
  *   TabMenu; jsdom does not evaluate media queries
  */
@@ -90,15 +90,17 @@ async function durations(page: Page) {
 for (const [name, options] of Object.entries(motions)) {
   test.describe(name, () => {
     test.use(options);
-    test("the trigger's colors and fills and an option's fill change at once", async ({
+    test("the trigger's colors and fills and an option's fill change at once, and the indicator cross-fades", async ({
       page,
     }) => {
-      expect(await durations(page)).toEqual({
-        label: '0s',
-        hoverFill: '0s',
-        indicator: '0s',
-        option: '0s',
-      });
+      const {indicator, ...colors} = await durations(page);
+      expect(colors).toEqual({label: '0s', hoverFill: '0s', option: '0s'});
+      const indicatorMs =
+        indicator == null
+          ? Number.NaN
+          : parseFloat(indicator) * (indicator.endsWith('ms') ? 1 : 1000);
+      expect(indicatorMs, `indicator ${indicator}`).toBeGreaterThan(0);
+      expect(indicatorMs, `indicator ${indicator}`).toBeLessThanOrEqual(200);
     });
   });
 }
