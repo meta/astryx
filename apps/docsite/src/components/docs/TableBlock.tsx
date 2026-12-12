@@ -85,7 +85,7 @@ export function TableBlock({
         plugins={
           modes == null
             ? undefined
-            : {modeColumns: tableModePlugin(headers, modes)}
+            : {modeColumns: tableModePlugin(columns, modes)}
         }
         density="spacious"
         dividers="rows"
