@@ -17,6 +17,7 @@ import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 import {docs} from './docs.mjs';
 import {search} from '../search/search.mjs';
 import {codeTerms} from '../search/_doc-text.mjs';
+import {gatherDocs} from '../search/_gather-docs.mjs';
 import {runCli} from '../../test-utils/run-cli.mjs';
 import {REPO_ROOT} from '../../test-utils/repo-root.mjs';
 import {findDocCommands} from '../../foundation/discovery/runner-commands.mjs';
@@ -476,6 +477,36 @@ const MISTAKEN_ZH = overlay('docsZh', {
 
 describe('a problem tag', () => {
   it(
+    "in a translation that does not load leaves the base doc's link problems reported",
+    async () => {
+      scaffold({
+        '@acme/kit': {
+          'swatch-links.doc.mjs': {
+            type: 'generic',
+            name: 'swatch-links',
+            title: 'Links',
+            description: 'A guide with a broken link.',
+            sections: [
+              {
+                id: 'colors',
+                title: 'Colors',
+                content: [{type: 'prose', text: 'See {@link nowhere-at-all}.'}],
+              },
+            ],
+          },
+          'swatch-links.doc.zh.mjs': 'export const docsZh = {;\n',
+        },
+      });
+      const doctor = await runCli(
+        ['doctor', 'integration', 'docs', '@acme/kit'],
+        tmpDir,
+      );
+      expect(doctor.stdout + doctor.stderr).toContain('nowhere-at-all');
+    },
+    SLOW,
+  );
+
+  it(
     'in a translation warns in doctor and doctor integration docs, and is a doc_token note in integration check',
     async () => {
       const dirs = scaffold({
@@ -644,15 +675,45 @@ describe('a section summary', () => {
   );
 });
 
+/** A guide whose code spans write escaped tags. */
+const ESCAPES = {
+  type: 'generic',
+  name: 'swatch-escapes',
+  title: 'Escapes',
+  description: 'Code spans with escaped swatch tags.',
+  sections: [
+    {
+      id: 'one',
+      title: 'One',
+      content: [{type: 'prose', text: 'Write `{@@swatch}` for a tag.'}],
+    },
+    {
+      id: 'two',
+      title: 'Two',
+      content: [{type: 'prose', text: 'Write `{@@@swatch}` for an escape.'}],
+    },
+  ],
+};
+
 describe('a search keyword from a code span', () => {
-  it('shows an escaped tag with one @ fewer, as the code span does', () => {
+  it(
+    "shows a topic section's escaped tag with one @ fewer, as the code span does",
+    async () => {
+      scaffold({'@acme/kit': {'swatch-escapes.doc.mjs': ESCAPES}});
+      const keywords = (await gatherDocs(tmpDir))
+        .filter(each => each._topic === 'swatch-escapes' && each._section)
+        .flatMap(each => each.keywords);
+      expect(keywords).toContain('{@swatch}');
+      expect(keywords).toContain('{@@swatch}');
+      expect(keywords).not.toContain('{@@@swatch}');
+    },
+    SLOW,
+  );
+
+  it('keeps a code span as written: content a typed read already unescaped', () => {
     expect(
-      codeTerms({
-        content: [
-          {type: 'prose', text: 'Write `{@@swatch}` and `{@@@swatch}`.'},
-        ],
-      }),
-    ).toEqual(['{@swatch}', '{@@swatch}']);
+      codeTerms({content: [{type: 'prose', text: 'Write `{@@swatch}`.'}]}),
+    ).toEqual(['{@@swatch}']);
   });
 });
 

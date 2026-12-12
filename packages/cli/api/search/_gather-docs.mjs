@@ -13,7 +13,10 @@ import {
   projectTree,
   holdsOwnName,
 } from '../docs/_adapter.mjs';
-import {swatchesInBlocks} from '../../foundation/doc-compiler/swatch.mjs';
+import {
+  swatchesInBlocks,
+  unescapeSwatches,
+} from '../../foundation/doc-compiler/swatch.mjs';
 import {nodeView} from '../docs/node/node.mjs';
 import {
   sectionKey,
@@ -355,7 +358,9 @@ function topicCandidates(
       keywords: [
         ...(section.title ? [section.title] : []),
         ...headings(section),
-        ...codeTerms(section),
+        // A linked section keeps escaped swatch tags for the read that renders
+        // them; its code span shows one `@` fewer, and so does its keyword.
+        ...codeTerms(section).map(unescapeSwatches),
       ],
       // A hit's description shows each swatch tag as its value.
       description: sectionSummary({

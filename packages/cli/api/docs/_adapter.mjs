@@ -253,7 +253,15 @@ export async function topicLinkProblems(catalog, entry) {
   const problems = [...(await linkTopic(catalog, entry, null)).problems];
   const seen = new Set(problems.map(swatchProblemKey));
   for (const lang of overlayLanguages(entry)) {
-    for (const problem of (await linkTopic(catalog, entry, lang)).problems) {
+    let linked;
+    try {
+      linked = await linkTopic(catalog, entry, lang);
+    } catch {
+      // A translation that does not load is reported where it loads; the
+      // base doc's problems above still stand.
+      continue;
+    }
+    for (const problem of linked.problems) {
       // A translation's untranslated text is the base text, reported above.
       if (problem.swatch !== true || seen.has(swatchProblemKey(problem))) {
         continue;
