@@ -240,21 +240,40 @@ results section reaches the reviewer. Neither replaces the other.
 
 `pnpm check:knowledge` validates record structure: frontmatter, required
 sections, schema and template versions, relationship links, and metadata blocks.
-It fails on no rubric item, by design:
-
-- Whether a sentence is narration (R1), research (R2), or a ruled question (R6)
-  is a judgement about meaning, and a check that guesses at it would be argued
-  with and then ignored.
-- For project status (R7), `pnpm check:knowledge` prints an advisory warning
-  for each build-status or sequencing phrase in a spec or architecture record
-  (`architecture:knowledge-contracts` INV32). It never fails, because the same
-  words can also describe behavior (DEC-20). The reviewer still decides R7.
-- A pull request reference (R3, R5) is detectable, but records approved before
-  this rule carry references that were permitted when they were written, and
-  the file cannot tell which of those a future edit is responsible for. A hard
-  check would fail every one of them; a grandfather list would drift, which is
-  the failure this guide exists to stop. The reviewer's text search is the
-  honest check, and the rubric applies to the records a pull request touches.
+It also fails on three things a file shows on its own
+(`architecture:knowledge-contracts` DEC-20): a phrase from its failing status
+list, which records use only for status (R7); a pull request or issue
+reference (R3, R5) in one of these forms only: a GitHub-shaped pull or issue URL
+or path (`<owner>/<repo>/pull/<n>` or `<owner>/<repo>/issues/<n>`), an `astryx#`
+number, "pull request" or "PR" (or a plural) and a number of up to six digits
+after a space, `#`, `:`, `(` or a dash, "issue" with `#` or a number of three to
+six digits, or a bare `#` with four or five digits that does not start with 0;
+and a Decider line that names no account (a backtick-quoted or `@`-prefixed
+login that is not a date or a record id, or a login an owners file names). A
+Decider label is a Markdown bold label (`**…**`) whose words are letters,
+digits or hyphens and whose last word is "decider", with the colon right after
+it (`**Decider:**`, `**Co-decider:**`, `**Second amendment decider:**`),
+anywhere on a line or in a table cell that also holds the value, outside a code
+span, or a plain `Decider:` that starts a line or list item. A run-on "PR123"
+with three or more digits counts as a reference. What the check does not read: other reference forms (a tracker URL that is not
+GitHub-shaped, a number of seven or more digits); a label with other
+characters (an apostrophe, parentheses, a space before the colon), in HTML
+bold, or alone in a table cell with its value in the next cell;
+the front matter; status phrases outside prose paragraphs (headings, block
+quotes, fenced code, code spans and text in double quotes); references in fenced
+code (and a bare `#` number in a code span; an italic written as `_…_` is read); a label written with underscores
+(`__Decider:__`); anything in fenced code, Decider lines included; status on any
+Decider line; and a Decider line whose value is a placeholder: it starts with
+`pending`, `TBD` or `proposed`, or holds only `<…>` placeholders. Labels are
+read in any letter case. It reads one line at a time, so a reference or a Decider
+value split across lines is the reviewer's to catch. The other status phrases
+are warnings. Lines that held a failing finding when the check arrived are in
+`scripts/knowledge-record-hygiene.baseline.json`; delete a line from it when you
+fix the record, and never add one. It fails on no other rubric item, by design:
+whether a sentence is narration (R1), research (R2), or a ruled question (R6)
+is a judgement about meaning, and a check that guesses at it would be argued
+with and then ignored. The reviewer still decides every line the check does not
+catch.
 
 Rubric results in the pull request description are a convention backed by
 review, not a status check.
