@@ -2,6 +2,6 @@
 '@astryxdesign/cli': patch
 ---
 
-[fix] `astryx discover` uses the nearest project manifest to exclude declared catalog packages from its available list when run from a subdirectory.
+[fix] When run from a subdirectory, `astryx discover` omits catalog packages declared by name in the nearest `package.json` from its available list.
 
 @jonxsong
