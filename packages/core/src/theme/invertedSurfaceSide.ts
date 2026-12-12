@@ -13,6 +13,9 @@
 import {pickInvertedSide} from '../hooks/mediaSide';
 import {parseColor} from '../utils/color';
 
+const WHITE = {r: 255, g: 255, b: 255, a: 1};
+const BLACK = {r: 0, g: 0, b: 0, a: 1};
+
 /** The inverted surfaces whose fill the theme knows. */
 export const INVERTED_SURFACE_TOKENS = [
   '--color-background-inverted',
@@ -30,17 +33,20 @@ export type MediaSide = 'dark' | 'light';
  */
 export function invertedSideIn(
   resolved: Record<string, string>,
-  token: InvertedSurfaceToken,
+  token: string,
 ): MediaSide | null {
   const fill = parseColor(resolved[token] ?? '');
   if (fill === null || fill.a < 1) {
     return null;
   }
+  // An on-color the compiler cannot read stands in as white or black text.
+  // White is the dark side's text, and black is the light side's text. So
+  // the surface's own lightness still picks the side.
   const side = pickInvertedSide(
     fill,
     null,
-    parseColor(resolved['--color-on-dark'] ?? ''),
-    parseColor(resolved['--color-on-light'] ?? ''),
+    parseColor(resolved['--color-on-dark'] ?? '') ?? WHITE,
+    parseColor(resolved['--color-on-light'] ?? '') ?? BLACK,
   );
   return side === 'dark' || side === 'light' ? side : null;
 }
@@ -62,4 +68,21 @@ export function darkPageSides(
     }
   }
   return sides;
+}
+
+/**
+ * The sides a surface token takes on a light page and on a dark page. The
+ * default token is `--color-background-inverted`. A side is null where it
+ * cannot be read. Core's own tokens put it on the dark side on a light page
+ * and the light side on a dark page.
+ */
+export function invertedSurfaceSides(
+  resolved: Record<MediaSide, Record<string, string>>,
+  token: string = '--color-background-inverted',
+): Record<MediaSide, MediaSide> | null {
+  const onLight = invertedSideIn(resolved.light, token);
+  const onDark = invertedSideIn(resolved.dark, token);
+  return onLight === null || onDark === null
+    ? null
+    : {light: onLight, dark: onDark};
 }

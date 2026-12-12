@@ -4,7 +4,8 @@
 
 /**
  * @file useTooltip.tsx
- * @input Uses useLayer, useTouchTriggerInternal, React hooks
+ * @input Uses useLayer, useTouchTriggerInternal, React hooks, and the
+ *   fixed-mode media surface for its content
  * @output Exports useTooltip hook with stable trigger refs for hover/focus/tap tooltips
  *   and imperative show() and hide() for an app-built toggle trigger
  * @position Layer hook; builds on useLayer for tooltip behavior
@@ -58,6 +59,7 @@ import {layerAnimations} from '../Layer/layerAnimations.stylex';
 import {registerLayerSurface} from '../Layer/layerSurfacePress';
 import {noteOutsideDismissal} from '../Layer/outsidePress';
 import {useLayerDismissal} from '../Layer/useLayerDismissal';
+import {MediaThemeSurface} from '../theme/MediaThemeSurface';
 import {themeProps} from '../utils/themeProps';
 import {
   colorVars,
@@ -101,6 +103,17 @@ const styles = stylex.create({
     fontFamily: typographyVars['--font-family-body'],
     fontSize: typeScaleVars['--text-body-size'],
     lineHeight: typeScaleVars['--text-body-leading'],
+  },
+  // Inside the media side, secondary and accent text and icons take the
+  // side's one text color, as primary text has.
+  oneTextColor: {
+    display: 'contents',
+    [colorVars['--color-text-secondary']]: colorVars['--color-text-primary'],
+    [colorVars['--color-text-accent']]: colorVars['--color-text-primary'],
+    [colorVars['--color-icon-primary']]: colorVars['--color-text-primary'],
+    [colorVars['--color-icon-secondary']]: colorVars['--color-text-primary'],
+    [colorVars['--color-icon-accent']]: colorVars['--color-text-primary'],
+    [colorVars['--color-accent']]: colorVars['--color-text-primary'],
   },
   // Position-based margin styles
   // Content wrapper for padding
@@ -1197,7 +1210,13 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
               // controls it.
               aria-hidden={describes || isHoldShown ? undefined : true}
               {...stylex.props(styles.content)}>
-              {children}
+              {/* The surface is Toast's inverted surface. So the content
+                  takes its media side as Toast's does. It names the dark
+                  side, and the light side for a dark page. The theme's
+                  compiled rules choose the side. */}
+              <MediaThemeSurface side="dark" darkPageSide="light">
+                <div {...stylex.props(styles.oneTextColor)}>{children}</div>
+              </MediaThemeSurface>
             </div>,
             {
               ...renderProps,
