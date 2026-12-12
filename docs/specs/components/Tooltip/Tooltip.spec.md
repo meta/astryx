@@ -17,6 +17,7 @@ verified_by:
     packages/core/src/Tooltip/Tooltip.test.tsx,
     packages/core/src/Layer/__tests__/TouchTrigger.a11y.chromium.spec.ts,
     packages/core/src/Tooltip/useTooltip.test.tsx,
+    packages/core/src/Tooltip/useTooltip.firstLoad.test.tsx,
     packages/core/src/Layer/touchTriggerTargets.test.tsx,
     packages/core/src/Tooltip/__tests__/Tooltip.a11y.test.tsx,
     packages/core/src/Tooltip/__tests__/Tooltip.a11y.chromium.spec.ts,
@@ -31,13 +32,21 @@ families: [family:overlay-dismissal]
 design_specs: []
 architecture:
   [
+    architecture:component-import-boundaries,
     architecture:component-theming-surface,
     architecture:interaction-modality,
     architecture:layer-runtime,
     architecture:public-component-api,
   ]
 contributing: []
-system_specs: [spec:AST-003, spec:AST-017, spec:AST-086/FR12, spec:AST-086/FR14]
+system_specs:
+  [
+    spec:AST-003,
+    spec:AST-017,
+    spec:AST-059/FR4,
+    spec:AST-086/FR12,
+    spec:AST-086/FR14,
+  ]
 ---
 
 # Tooltip component contract
@@ -209,7 +218,13 @@ Consumer migration instructions belong in consumer docs and release notes.
   by hover, focus, tap, `isOpen`, or `show()`, in the same commit as that
   show, and then stays mounted. A tooltip that has never opened adds no layer,
   so a page with a tooltip on every row mounts none; its description (AR1) is
-  in the page from the first render.
+  in the page from the first render. The layer's code loads at the trigger's
+  first intent (`architecture:component-import-boundaries` INV1, INV2). A
+  first hover still counts `delay` from its first move and opens when that
+  time ends or when the code has loaded, whichever is later. A first focus, a
+  first tap or a first open request opens when the code has loaded. If the
+  load fails, no tooltip opens, the description stays, and the next intent
+  loads again.
 
 ## Accessibility contract
 
@@ -283,7 +298,7 @@ has no arrow element.
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
 | FR1                  | `Tooltip.test.tsx` role/content suite                                                                                                                                                                                                                                                                                                                       | Rendered surface and supplied content                                                                                                                                                                                                                         | Removing the surface or content fails existing tooltip role and text assertions.                                                                                                                                                                                                                                             | `audit:Tooltip/anatomy`       |
 | FR1 scroll container | `TooltipTallContent.a11y.browser.spec.ts` sticky case                                                                                                                                                                                                                                                                                                       | A tall tooltip whose content starts with a `position: sticky` child, scrolled inside                                                                                                                                                                          | The sticky child scrolls away with the content, or pins to the page instead of the tooltip                                                                                                                                                                                                                                   | —                             |
-| PR2                  | `Tooltip.test.tsx` "Tooltip layer mounts at its first show"                                                                                                                                                                                                                                                                                                 | A hundred closed tooltips; first hover after the delay; first keyboard focus; a hide and a second show                                                                                                                                                        | A closed tooltip that mounts a layer, a first show that mounts two tooltips or opens late, or a second show that mounts a new layer fails.                                                                                                                                                                                   | —                             |
+| PR2                  | `Tooltip.test.tsx` "Tooltip layer mounts at its first show"; `useTooltip.firstLoad.test.tsx` (the layer code loads at the first intent and answers it)                                                                                                                                                                                                      | A hundred closed tooltips; first hover after the delay; first keyboard focus; a hide and a second show                                                                                                                                                        | A closed tooltip that mounts a layer, a first show that mounts two tooltips or opens late, or a second show that mounts a new layer fails.                                                                                                                                                                                   | —                             |
 | FR2–FR8              | `Tooltip.test.tsx`; `useTooltip.test.tsx`                                                                                                                                                                                                                                                                                                                   | Hover, focus, tap, Escape, controlled, default open; `auto` judged when focus arrives (roving member, `<summary>`, non-focusable wrapper)                                                                                                                     | Wrong open or close for an input fails.                                                                                                                                                                                                                                                                                      | `audit:Tooltip/behavior`      |
 | FR4, FR7 reattach    | `useTooltip.test.tsx` detach-and-attach suite; `DropdownMenuTooltip.a11y.chromium.spec.ts`                                                                                                                                                                                                                                                                  | A trigger that detaches while open; keyboard and pointer focus that arrive while detached; a data menu, a compound menu and a bottom sheet: a pointer pick, a keyboard pick, and Escape                                                                       | A tooltip left open after its trigger detaches, a tooltip after a pointer pick, or none for returned keyboard focus, fails.                                                                                                                                                                                                  | `audit:Tooltip/behavior`      |
 | FR7 held closed      | `Tooltip.test.tsx` controlled suite; `useTooltip.test.tsx` controlled suite                                                                                                                                                                                                                                                                                 | With `isOpen={false}`, keyboard focus; with `isOpen={true}`, Escape and a pointer leave                                                                                                                                                                       | A held-closed tooltip that shows on focus, or reports focus other than one `onOpenChange(true)`, fails; Escape on a held-open tooltip that hides it, or a pointer leave that hides it, fails.                                                                                                                                | `audit:Tooltip/behavior`      |

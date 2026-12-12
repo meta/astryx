@@ -28,7 +28,9 @@ import {
 import type {LayerPlacement} from '../Layer';
 import {createModuleLoader} from '../utils/moduleLoader';
 import type {UndescribedTooltip as UndescribedTooltipType} from '../Tooltip/Tooltip';
-import {holdMouseMoves, isMouseMove} from '../utils/inputStream';
+import {holdMouseMoves} from '../utils/inputStream';
+import {useCommittedRef} from '../hooks/useCommittedRef';
+import {createTooltipIntentRecorder} from '../Tooltip/tooltipIntentRecorder';
 import {useTapRecognizer} from '../Layer/gestureCounter';
 import {isElement} from '../utils/nodeType';
 import {
@@ -153,12 +155,6 @@ export function useTruncationTooltipInterest(
       state.interest = null;
     }
   }, []);
-  // Set by a mouse press until the pointer leaves: the press ends the hover,
-  // so a later move does not start it again.
-  const isHoverEndedRef = useRef(false);
-  // Set by the first move of a hover until the pointer leaves, so a hover
-  // measures the text once, not on every move.
-  const isHoverStartedRef = useRef(false);
   // The text holds its window's mouse moves while it can show a tooltip.
   // isMouseMove then tells a still mouse's repeated move from a real move.
   useEffect(() => {
@@ -167,66 +163,36 @@ export function useTruncationTooltipInterest(
     }
     return holdMouseMoves(elementRef?.current?.ownerDocument.defaultView);
   }, [isEnabled, measure, elementRef]);
-  // A hover starts at the first mouse or pen move over the element. A
-  // `pointerenter` also comes when the element appears or moves under a still
-  // pointer. After a scroll, WebKit also sends a move at the still point
-  // (isMouseMove).
-  const onPointerMove = useCallback(
-    (event: PointerEvent<HTMLElement>) => {
-      if (
-        event.pointerType === 'touch' ||
-        isHoverEndedRef.current ||
-        isHoverStartedRef.current ||
-        !isMouseMove(event.nativeEvent)
-      ) {
-        return;
-      }
-      isHoverStartedRef.current = true;
-      want('hover');
-    },
-    [want],
+  // The shared recorder holds the first hover, tap or focus by the rules a
+  // mounted tooltip uses (tooltipIntentRecorder). Its calls read this
+  // render's committed callbacks.
+  const latestRef = useCommittedRef({measureInterest, want, forget});
+  const [recorder] = useState(() =>
+    createTooltipIntentRecorder({
+      canPress: () =>
+        latestRef.current.measureInterest() && !interestRef.current.isRead,
+      isFocusIntent: target =>
+        isElement(target) && target.matches(':focus-visible'),
+      want: (interest, tapEvent) => latestRef.current.want(interest, tapEvent),
+      forget: interest => latestRef.current.forget(interest),
+      tapRecognizer,
+    }),
   );
-  const onPointerLeave = useCallback(() => {
-    isHoverEndedRef.current = false;
-    isHoverStartedRef.current = false;
-    forget('hover');
-  }, [forget]);
+  const onPointerMove = useCallback(
+    (event: PointerEvent<HTMLElement>) => recorder.move(event.nativeEvent),
+    [recorder],
+  );
+  const onPointerLeave = useCallback(() => recorder.leave(), [recorder]);
   const onPointerDown = useCallback(
-    (event: PointerEvent<HTMLElement>) => {
-      if (!measureInterest() || interestRef.current.isRead) {
-        tapRecognizer.forget();
-        return;
-      }
-      const isTouch = tapRecognizer.press(
-        event.nativeEvent,
-        event.currentTarget,
-        tapEvent => want('tap', tapEvent),
-      );
-      // A mouse press cancels a hover show, as a mounted tooltip does. A pen
-      // press waits for its tap.
-      if (!isTouch) {
-        isHoverEndedRef.current = true;
-        forget('hover');
-      }
-    },
-    [measureInterest, tapRecognizer, want, forget],
+    (event: PointerEvent<HTMLElement>) =>
+      recorder.press(event.nativeEvent, event.currentTarget),
+    [recorder],
   );
   const onFocus = useCallback(
-    (event: FocusEvent<HTMLElement>) => {
-      const target = event.target;
-      if (
-        isElement(target) &&
-        target.matches(':focus-visible') &&
-        // Chrome on Android focuses a tapped child before the tap's click.
-        // Skip that focus, so the click still opens the tooltip.
-        !tapRecognizer.isTouchPressCurrent()
-      ) {
-        want('focus');
-      }
-    },
-    [want, tapRecognizer],
+    (event: FocusEvent<HTMLElement>) => recorder.focus(event.target),
+    [recorder],
   );
-  const onBlur = useCallback(() => forget('focus'), [forget]);
+  const onBlur = useCallback(() => recorder.blur(), [recorder]);
   return {
     isWanted,
     tooltip,

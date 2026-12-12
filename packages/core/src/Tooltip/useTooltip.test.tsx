@@ -22,7 +22,8 @@ import {
   afterEach,
 } from 'vitest';
 import {render, screen, fireEvent, act} from '@testing-library/react';
-import {useTooltip, type TooltipOptions} from './useTooltip';
+import {useTooltip} from './tooltipTrigger';
+import type {TooltipOptions} from './useTooltip';
 import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 import {useLayer} from '../Layer/useLayer';
 import {useMergedRefs} from '../hooks/useMergedRefs';

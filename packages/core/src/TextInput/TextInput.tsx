@@ -44,7 +44,7 @@ import {renderIconSlot, type IconType} from '../Icon/Icon';
 import {isRenderable} from '../utils/isRenderable';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {Spinner} from '../Spinner/Spinner';
-import {useTooltip} from '../Tooltip/useTooltip';
+import {useTooltip} from '../Tooltip/tooltipTrigger';
 import {VisuallyHidden} from '../VisuallyHidden/VisuallyHidden';
 import {useDevWarning} from '../hooks/useDevWarning';
 import {getInputARIA} from '../utils/inputAria';

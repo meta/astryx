@@ -13,7 +13,7 @@ import {useRef, type ReactElement} from 'react';
 import {Button} from '../../Button/Button';
 import {isRenderable} from '../../utils/isRenderable';
 import {Tooltip} from '../Tooltip';
-import {useTooltip} from '../useTooltip';
+import {useTooltip} from '../tooltipTrigger';
 import type {TooltipBindingState} from './Tooltip.a11y.states';
 
 const HINT_ID = 'tooltip-a11y-hint';
