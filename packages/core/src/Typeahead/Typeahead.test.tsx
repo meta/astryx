@@ -2992,6 +2992,25 @@ describe('Typeahead disabledMessage', () => {
     expect(input.closest(`.${NESTED_RING}`)).not.toBeNull();
   });
 
+  it('does not ring a disabled field that a click focuses (spec:AST-085 FR6)', async () => {
+    const user = userEvent.setup();
+    render(
+      <Typeahead
+        label="Assignee"
+        searchSource={fruitSource}
+        value={null}
+        onChange={() => {}}
+        isDisabled
+      />,
+    );
+    const input = screen.getByRole('combobox');
+    await user.click(input);
+    expect(input).toHaveFocus();
+    // Browsers match `:focus-visible` on a clicked text field; the ring stays
+    // off for that focus.
+    expect(input.closest(`.${NESTED_RING}`)).toBeNull();
+  });
+
   it('drops a search answer that arrives after the field became disabled', async () => {
     let settle: (items: SearchableItem[]) => void = () => {};
     const searchSource: SearchSource = {

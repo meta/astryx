@@ -51,7 +51,11 @@
 // version keeps its own stack. Each document is its own stack.
 
 import {notifyTopLayerEntry} from '../Layer/modalOutlet';
-import {focusForLastInput, returnFocusForLastInput} from '../utils/focusReturn';
+import {
+  focusForLastInput,
+  hideRingAfterPointerFocus,
+  returnFocusForLastInput,
+} from '../utils/focusReturn';
 import {isModalDialog} from '../utils/nodeType';
 import {realmValue} from '../utils/sharedRealm';
 
@@ -1882,7 +1886,7 @@ function focusFirstEligibleAutofocus(panel: HTMLElement): boolean {
     ) {
       continue;
     }
-    candidate.focus({preventScroll: true});
+    focusForLastInput(candidate, {preventScroll: true});
     if (candidate.ownerDocument.activeElement === candidate) {
       return true;
     }
@@ -1941,10 +1945,15 @@ export function focusSheetPanel(
     focusForLastInput(panel);
     return;
   }
-  if (
-    (isInsidePanel && activeElement?.hasAttribute('data-autofocus') === true) ||
-    focusFirstEligibleAutofocus(panel)
-  ) {
+  if (isInsidePanel && activeElement?.hasAttribute('data-autofocus') === true) {
+    // The native focusing steps placed it, so its ring follows the last input
+    // as a scripted focus does.
+    if (activeElement instanceof HTMLElement) {
+      hideRingAfterPointerFocus(activeElement);
+    }
+    return;
+  }
+  if (focusFirstEligibleAutofocus(panel)) {
     return;
   }
   if (!isInsidePanel && (isModal || reason === 'replace')) {

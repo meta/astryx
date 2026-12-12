@@ -154,16 +154,6 @@ export function editableToClaim(target: unknown): HTMLElement | null {
  * focus ring only after keyboard input, as other script focus does.
  */
 function parkFocus(region: HTMLElement, modality: InteractionModality): void {
-  // WebKit ignores `focusVisible: false`, so a park after touch input also
-  // hides the ring inline until focus leaves.
-  if (modality !== 'keyboard') {
-    region.style.setProperty('outline', 'none');
-    region.addEventListener(
-      'blur',
-      () => region.style.removeProperty('outline'),
-      {once: true},
-    );
-  }
   focusForLastInputTemporarily(region, {preventScroll: true}, modality);
 }
 

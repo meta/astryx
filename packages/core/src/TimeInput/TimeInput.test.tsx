@@ -191,7 +191,7 @@ describe('TimeInput', () => {
     expect(input).toHaveFocus();
   });
 
-  it('restores the focus ring on a focused disabled field (AST-085 FR6)', () => {
+  it('restores the focus ring on a disabled field that keyboard focus reaches (AST-085 FR6)', () => {
     // The same declarations as the field's ring style compile to the same
     // atomic classes; the shared disabled style alone drops them.
     const ringClasses = stylex
@@ -212,6 +212,9 @@ describe('TimeInput', () => {
       .className!.split(' ')
       .filter(name => !name.includes('__'));
     render(<TimeInput label="Time" isDisabled onChange={() => {}} />);
+    // The ring follows keyboard focus only.
+    fireEvent.keyDown(document, {key: 'Tab'});
+    act(() => screen.getByRole('textbox').focus());
     const wrapper = screen.getByRole('textbox').closest('.astryx-time-input')!;
     for (const name of ringClasses) {
       expect(wrapper).toHaveClass(name);

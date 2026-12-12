@@ -35,6 +35,7 @@ import {
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
+import {useKeyboardFocus} from '../hooks/useKeyboardFocus';
 import {useEntryErrorBehavior} from '../Field/useEntryErrorBehavior';
 import type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
 import {
@@ -1735,6 +1736,15 @@ function PointerDateTimeField({
       disabled: isEffectivelyDisabled,
     });
 
+  // Browsers match `:focus-visible` on a text field after a click or a tap,
+  // so each disabled segment's ring asks how focus came.
+  const dateRingFocus = useKeyboardFocus();
+  const dateSegmentRef = useMergedRefs(
+    usesNativePicker ? undefined : popover.triggerRef,
+    dateRingFocus.ref,
+  );
+  const timeRingFocus = useKeyboardFocus();
+  const timeSegmentRef = useMergedRefs(timeContainerRef, timeRingFocus.ref);
   return (
     <Field
       {...container}
@@ -1777,7 +1787,9 @@ function PointerDateTimeField({
         )}>
         {/* Date input */}
         <div
-          ref={usesNativePicker ? undefined : popover.triggerRef}
+          ref={dateSegmentRef}
+          onFocusCapture={dateRingFocus.onFocus}
+          onBlurCapture={dateRingFocus.onBlur}
           {...mergeProps(
             themeProps('date-time-input-date-segment', {
               size,
@@ -1789,7 +1801,9 @@ function PointerDateTimeField({
               sizeStyles[size],
               styles.dateWrapper,
               isEffectivelyDisabled && inputWrapperStyles.disabled,
-              isEffectivelyDisabled && inputDisabledFocusStyles.withinRing,
+              isEffectivelyDisabled &&
+                dateRingFocus.isKeyboardFocus &&
+                inputDisabledFocusStyles.withinRing,
               fieldStatus && inputStatusBorderStyles[fieldStatus.type],
               fieldStatus &&
                 !isEffectivelyDisabled &&
@@ -1936,7 +1950,9 @@ function PointerDateTimeField({
 
         {/* Time input */}
         <div
-          ref={timeContainerRef}
+          ref={timeSegmentRef}
+          onFocusCapture={timeRingFocus.onFocus}
+          onBlurCapture={timeRingFocus.onBlur}
           onClick={usesNativeTimePicker ? undefined : handleTimeWrapperClick}
           onMouseUp={
             usesNativeTimePicker ? undefined : handleTimeWrapperMouseUp
@@ -1956,7 +1972,9 @@ function PointerDateTimeField({
               sizeStyles[size],
               styles.timeWrapper,
               isEffectivelyDisabled && inputWrapperStyles.disabled,
-              isEffectivelyDisabled && inputDisabledFocusStyles.withinRing,
+              isEffectivelyDisabled &&
+                timeRingFocus.isKeyboardFocus &&
+                inputDisabledFocusStyles.withinRing,
               timeStatus && inputStatusBorderStyles[timeStatus.type],
               timeStatus &&
                 !isEffectivelyDisabled &&

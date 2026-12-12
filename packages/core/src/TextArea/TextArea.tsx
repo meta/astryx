@@ -50,12 +50,12 @@ import {Spinner} from '../Spinner';
 import {useTooltip} from '../Tooltip';
 import {mergeProps} from '../utils';
 import {joinAriaIDs} from '../utils/inputAria';
-import type {BaseProps} from '../BaseProps';
 import {
   type FieldInputBaseProps,
   useFieldInputStyling,
 } from '../Field/fieldParts';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
+import {useKeyboardFocus} from '../hooks/useKeyboardFocus';
 import type {SizeValue} from '../utils/types';
 import {useInputContainer} from '../hooks/useInputContainer';
 import {useInputStatusIcon} from '../hooks/useInputStatusIcon';
@@ -606,6 +606,9 @@ export function TextArea({
       inputRef: textareaRef,
       disabled: effectivelyDisabled,
     });
+  // Browsers match `:focus-visible` on a text field after a click or a tap,
+  // so the disabled field's ring asks how focus came.
+  const disabledRingFocus = useKeyboardFocus();
 
   return (
     <Field
@@ -638,9 +641,12 @@ export function TextArea({
           // Handlers are gated internally by isEnabled, and anchor names
           // compose, so attaching unconditionally is safe.
           disabledMessageTooltip.ref(el);
+          disabledRingFocus.ref(el);
         }}
         onClick={handleWrapperClick}
         onMouseUp={handleWrapperMouseUp}
+        onFocus={disabledRingFocus.onFocus}
+        onBlur={disabledRingFocus.onBlur}
         {...mergeProps(
           themeProps('text-area', {
             size,
@@ -653,7 +659,9 @@ export function TextArea({
             inputWrapperStyles.textField,
             styles.wrapper,
             isDisabled && inputWrapperStyles.disabled,
-            isDisabled && inputDisabledFocusStyles.ring,
+            isDisabled &&
+              disabledRingFocus.isKeyboardFocus &&
+              inputDisabledFocusStyles.ring,
             status && inputStatusBorderStyles[status.type],
             status && !isDisabled && inputStatusHoverShadowStyles[status.type],
             status && inputStatusFocusWithinStyles[status.type],

@@ -208,10 +208,22 @@ describe('TextInput', () => {
     }
   });
 
-  it('rings a disabled input under keyboard focus (spec:AST-085 FR6)', () => {
+  it('rings a disabled input under keyboard focus (spec:AST-085 FR6)', async () => {
+    const user = userEvent.setup();
     render(<TextInput label="Name" isDisabled value="" onChange={() => {}} />);
     const wrapper = screen.getByRole('textbox').parentElement!;
+    await user.tab();
+    expect(screen.getByRole('textbox')).toHaveFocus();
     expect(wrapper).toHaveClass(RING);
+  });
+
+  it('does not ring a disabled input after a click, which also matches :focus-visible (spec:AST-085 FR6)', async () => {
+    const user = userEvent.setup();
+    render(<TextInput label="Name" isDisabled value="" onChange={() => {}} />);
+    const input = screen.getByRole('textbox');
+    await user.click(input);
+    expect(input).toHaveFocus();
+    expect(input.parentElement).not.toHaveClass(RING);
   });
 
   it('does not fire onChange when disabled', async () => {

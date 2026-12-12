@@ -255,6 +255,32 @@ export function focusForLastInput(
     element.blur();
   }
   element.focus({...options, focusVisible: false});
+  hideRingAfterPointerFocus(element, modality);
+}
+
+/**
+ * After pointer input, hides a ring the browser drew for focus by script,
+ * until focus leaves the element. WebKit ignores `focusVisible: false` and
+ * matches `:focus-visible` on focus by script, so a row a sheet or dialog
+ * focuses after a tap would show the keyboard ring. Internal.
+ */
+export function hideRingAfterPointerFocus(
+  element: HTMLElement,
+  modality: InteractionModality = getInteractionModality(element),
+): void {
+  if (
+    modality !== 'pointer' ||
+    element.ownerDocument.activeElement !== element ||
+    !element.matches(':focus-visible')
+  ) {
+    return;
+  }
+  element.style.setProperty('outline', 'none');
+  element.addEventListener(
+    'blur',
+    () => element.style.removeProperty('outline'),
+    {once: true},
+  );
 }
 
 /**
