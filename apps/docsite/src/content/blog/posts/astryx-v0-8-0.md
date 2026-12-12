@@ -18,12 +18,12 @@ Astryx v0.8.0 brings together everything shipped in v0.7.1 through v0.7.24 and t
 
 ## Touch that feels native
 
-On a phone or a tablet, Astryx components now follow the touch behavior people know from iOS, on every touch device.
+On a phone or a tablet, Astryx components now follow the touch behavior people know from their phones.
 
 - **Menus open as you press.** Under a finger or a pen, a DropdownMenu or MoreMenu opens as its trigger is pressed and grows out of it. Slide onto an item and lift to pick it, as with a native menu. Pass `presentation="popover"` to keep the tap-to-open behavior.
 - **Switches and segmented controls follow the finger.** Switch lifts its thumb on press and flips past the halfway point of a drag. SegmentedControl tracks a drag across its segments and slides the selection on a spring. Both also work with a mouse and a pen.
-- **Photos page and zoom like the Photos app.** In Lightbox, drag or flick between items, pinch to zoom, and drag a photo down to close the viewer.
-- **Dialogs and alerts arrive the iOS way.** AlertDialog scales into place under a finger, and anchored layers slide in from the side they open on.
+- **Photos page and zoom like a phone's photo viewer.** In Lightbox, drag or flick between items, pinch to zoom, and drag a photo down to close the viewer.
+- **Dialogs and alerts grow into place.** AlertDialog scales into place under a finger, and anchored layers slide in from the side they open on.
 - **Fields stay above the keyboard.** TextInput, TextArea, NumberInput and ChatLayout's composer keep themselves above the on-screen keyboard. Search fields ask for the keyboard's Search key, and `enterKeyHint` names what Return does.
 - **Targets are easier to hit.** Checkboxes, radio options, switches and list rows grow their touch target toward 44 px where the layout has room.
 - **Date ranges open in a sheet.** On a phone or tablet, DateRangeInput picks the range in a bottom sheet of scrolling months. Pass `presentation="popover"` to keep the popover.
@@ -34,7 +34,7 @@ On a phone or a tablet, Astryx components now follow the touch behavior people k
 
 ### Swipe a row to reveal its actions
 
-Swipe actions on `Item` and `ListItem` now come from one prop, `swipe`, made by `createSwipe`. A full swipe works like a UIKit list row, and a trackpad's two-finger swipe moves the row too.
+Swipe actions on `Item` and `ListItem` now come from one prop, `swipe`, made by `createSwipe`. A full swipe runs the row's main action, as phone lists do, and a trackpad's two-finger swipe moves the row too.
 
 ![A phone list of five notifications. A finger drags Notification 2 to the left and a red Dismiss action with a trash icon slides out behind it. The finger keeps going, the action stretches across the whole row, and on release the row is removed and the rows below move up.](/blog/astryx-v0-8-0/swipe-to-dismiss@2x.webp)
 
@@ -65,6 +65,20 @@ The motion Astryx uses for its own components is now yours to use.
 - **`createPanGesture`**, **`createDragToSnapPoints`** and their hooks report a drag on an element and settle it at the nearest snap point.
 - **Themes control tempo.** A theme's `motion.tempo` (0.75–1.5) scales every duration and the springs of touch motion. The new `--ease-exit` token times things that leave the screen.
 
+```tsx
+import {useAnimatedLayout} from '@astryxdesign/core/hooks';
+
+const containerRef = useRef<HTMLDivElement>(null);
+const animatedLayout = useAnimatedLayout({containerRef});
+
+<div ref={containerRef}>
+  <Collapsible trigger="Shipping details" animatedLayout={animatedLayout}>
+    <ShippingDetails />
+  </Collapsible>
+  <OrderTotals />
+</div>;
+```
+
 ### Reorder a list by dragging
 
 ![A phone list of mail folders, each row with a grip handle at its end. A finger holds the handle on Sent until the row lifts, drags it down past Drafts and Archive while a line marks where it will land, and lets go; Sent settles below Archive.](/blog/astryx-v0-8-0/list-reorder@2x.webp)
@@ -81,7 +95,7 @@ const reorderable = createReorderable({
 </List>;
 ```
 
-Each row with an `itemKey` gets a handle. On a touch screen, a finger held on the handle picks up the row, as in an iOS table. A mouse drags the handle at once. On a keyboard, the handle's reorder mode moves the row with Move up and Move down.
+Each row with an `itemKey` gets a handle. On a touch screen, a finger held on the handle picks up the row, as phone lists do. A mouse drags the handle at once. On a keyboard, the handle's reorder mode moves the row with Move up and Move down.
 
 ## Sheets, popovers and layers
 
@@ -91,6 +105,12 @@ Each row with an `itemKey` gets a handle. On a touch screen, a finger held on th
 - **Drawer is in Core.** `Drawer` and `DrawerHeader` ship the full-height side panel, modal or not, with the shared dismissal stack.
 
 ![On a phone, a Places bottom sheet lists Lisbon, Kyoto and Oaxaca, each with a Details button, over a dimmed page. Tapping Kyoto's Details opens a Kyoto sheet on top of it: the Places sheet steps back and stays visible behind, under one dimmed backdrop. A finger swipes the Kyoto sheet down; only that sheet closes, and the Places sheet comes forward again.](/blog/astryx-v0-8-0/stacked-bottom-sheets@2x.webp)
+
+```tsx
+<Popover label="Filters" presentation="adaptive" content={<FilterForm />}>
+  <Button label="Filters" variant="secondary" />
+</Popover>
+```
 
 ## Forms, dates and calendars
 
@@ -108,6 +128,14 @@ Each row with an `itemKey` gets a handle. On a touch screen, a finger held on th
 ![A right-to-left date field labeled تاریخ شروع, Persian for start date, shows 11 Aban 1405 with its calendar open below it: the month of Aban 1405 in Persian digits, with the 11th selected.](/blog/astryx-v0-8-0/date-input-persian@2x.webp)
 
 - **Entry errors at the right time.** Date, time and number fields take `entryErrorBehavior`. `'blur-or-enter'` holds a field's own entry error until the person presses Enter or leaves the field. `FormLayout` sets a default for the whole form with `defaultEntryErrorBehavior`, and `onEntryErrorChange` tells your app why typed text was rejected.
+
+```tsx
+<FormLayout defaultEntryErrorBehavior="blur-or-enter">
+  <DateInput label="Check-in" value={checkIn} onChange={setCheckIn} />
+  <TimeInput label="Arrival time" value={arrival} onChange={setArrival} />
+</FormLayout>
+```
+
 - **Edges people can find.** Text fields, checkboxes and radio boxes use a new theme role, `--color-border-control`, at 3:1 or more against the page (WCAG 2.2 non-text contrast).
 - **Smaller additions.** `CheckboxList` takes `isRequired` and `isOptional`. `TextArea` takes `htmlMaxLength`. TimeInput and DateTimeInput default `hourFormat` to the locale's.
 
@@ -121,15 +149,37 @@ Each row with an `itemKey` gets a handle. On a touch screen, a finger held on th
 
 ![A table of 10,000 account rows and 300 metric columns, with row numbers and checkboxes. It scrolls down past rows 200, 400 and 600 to row 900, every screen fully drawn, then scrolls sideways through the metric columns past Metric 200.](/blog/astryx-v0-8-0/table-windowing@2x.webp)
 
-## New in Core
+```tsx
+const virtualization = useTableRowsVirtualization({
+  rowHeight: 56,
+  initialViewportHeight: 480,
+});
+const infiniteScroll = useTableInfiniteScroll<Order>({
+  hasMore,
+  isLoading,
+  onLoadMore: loadMoreOrders,
+});
 
-Five components moved from Lab to Core. Import them from `@astryxdesign/core`:
+<Table
+  data={orders}
+  columns={columns}
+  idKey="id"
+  virtualization={virtualization}
+  plugins={{infiniteScroll}}
+/>;
+```
+
+## New components
+
+Five new components ship in Core:
 
 - **Drawer** and **DrawerHeader**, a full-height side panel.
 - **InfoTip**, an info button whose press pins its help.
 - **CommentPin**, the avatar-first button that anchors a comment thread.
 - **SelectableCardGroup**, a set of SelectableCards with radio-group or checkbox-group semantics.
 - **TransferList** and **TransferListSelector**, for choosing and ordering a set, such as a table's columns.
+
+If you used them from `@astryxdesign/lab`, import them from `@astryxdesign/core` now.
 
 ![A TransferList titled Visible fields. The left panel lists Name, Owner and Status, each with a remove button and a drag handle, under a Clear button. The right panel, Available fields, lists Priority, Team, Last updated and Created, each with an add button, under an Add all button.](/blog/astryx-v0-8-0/transfer-list@2x.webp)
 
@@ -139,6 +189,16 @@ Five components moved from Lab to Core. Import them from `@astryxdesign/core`:
 
 - **Status colors you can read.** Status text, icons and input borders use readable shades, and Info is a status of its own instead of borrowing your accent.
 - **Icons by slot.** `defineTheme({componentIcons})` chooses which shared icon a component's own icon role uses, such as CodeBlock's copy button.
+
+```ts
+defineTheme({
+  name: 'brand',
+  componentIcons: {
+    'code-block-copy': ({copied}) => ({icon: copied ? 'checkDouble' : 'copy'}),
+  },
+});
+```
+
 - **Icon variants and sizes.** `Icon` takes a `variant`, a theme lists the variants it supports, and a theme icon can pick its artwork by size.
 - **Light and dark blocks.** A theme's component overrides can hold `@light` and `@dark` blocks that apply only in that color mode.
 
@@ -165,6 +225,22 @@ defineTheme({
 
 ![Three CodeBlocks, each with its language name and a copy button: C++ that sums a vector, Rust that parses a port number, and SQL that selects this week's active users. Keywords, types, function names, strings and comments are highlighted with no setup.](/blog/astryx-v0-8-0/code-block-languages@2x.webp)
 
+```tsx
+import {CodeBlock, createCodeLanguage} from '@astryxdesign/core/CodeBlock';
+import {Markdown} from '@astryxdesign/core/Markdown';
+
+const zig = createCodeLanguage({
+  name: 'zig',
+  identifiers: ['zig'],
+  fileExtensions: ['zig'],
+  tokenize: zigTokens,
+});
+
+<CodeBlock language={zig} code={source} />
+<CodeBlock language="tsx" isDiff code={patch} />
+<Markdown codeLanguages={[zig]}>{readme}</Markdown>
+```
+
 ## Faster pages
 
 Pages load less JavaScript and do less work on first paint. A few examples:
@@ -183,6 +259,22 @@ Pages load less JavaScript and do less work on first paint. A few examples:
 - **Shorter answers.** `astryx component`, `search`, `template --list` and `doctor` print short answers first.
 - **New doctor checks.** `astryx doctor` warns about a button that does nothing when pressed and about a prop a Core component does not take. `astryx doctor --built` checks a finished build.
 - **Experimental: share a page as one file.** `astryx experimental export` writes a page as one self-contained HTML file, and `astryx experimental import` turns it back into its page.
+
+```bash
+npm i -g @astryxdesign/cli
+astryx init --to skills
+```
+
+```json
+{
+  "mcpServers": {
+    "astryx": {
+      "command": "npx",
+      "args": ["@astryxdesign/cli", "mcp"]
+    }
+  }
+}
+```
 
 ## Upgrading to 0.8.0
 
@@ -212,13 +304,85 @@ These shipped in v0.7.x patches. If you are upgrading from 0.7.0, check them:
 
 - **`swipeActions` and `swipeBehavior` are removed from `Item` and `ListItem`** → use `swipe={createSwipe(…)}`; `astryx upgrade` rewrites them.
 - **`nativePicker` is removed from DateInput, DateTimeInput and TimeInput** → use `presentation`; `astryx upgrade` rewrites it.
+
+  ```diff
+   <DateInput
+     label="Due date"
+     value={due}
+     onChange={setDue}
+  -  nativePicker="never"
+  +  presentation="adaptive-bottom-sheet"
+   />
+  ```
+
 - **`TabList`'s `isFullBleed` is removed** → use `edge="bleed"`; `astryx upgrade` rewrites it.
+
+  ```diff
+   <TabList
+     value={tab}
+     onChange={setTab}
+     aria-label="Project"
+  -  isFullBleed
+  +  edge="bleed"
+     hasDivider>
+     <Tab value="overview" label="Overview" />
+     <Tab value="activity" label="Activity" />
+   </TabList>
+  ```
 
 **Manual changes:**
 
 - **`IconRegistry` requires `drag`** → add a `drag` entry to every custom registry.
+
+  ```diff
+   const icons: IconRegistry = {
+     ...brandIcons,
+  +  drag: <GripVertical />,
+   };
+  ```
+
 - **FieldStatus's `tooltip` variant is removed** → set `statusVariant="tooltip"` on the field control instead.
+
+  ```diff
+  -<TextInput label="Email" value={email} onChange={setEmail} />
+  -<FieldStatus type="error" message="Enter an email address" variant="tooltip" />
+  +<TextInput
+  +  label="Email"
+  +  value={email}
+  +  onChange={setEmail}
+  +  status={{type: 'error', message: 'Enter an email address'}}
+  +  statusVariant="tooltip"
+  +/>
+  ```
+
 - **The Tooltip and HoverCard surface registry is removed** → `hasInteractiveAncestor` no longer answers true for a press inside a Tooltip or HoverCard surface.
+
+  ```diff
+   const cardRef = useRef<HTMLDivElement>(null);
+
+   <div
+     onClickCapture={event => {
+       const target = event.target as Element;
+  -    if (hasInteractiveAncestor(target, event.currentTarget)) {
+  +    if (
+  +      hasInteractiveAncestor(target, event.currentTarget) ||
+  +      cardRef.current?.contains(target)
+  +    ) {
+         return;
+       }
+       openRow();
+     }}>
+  -  <HoverCard content={<OwnerCard />}>
+  +  <HoverCard
+  +    content={
+  +      <div ref={cardRef}>
+  +        <OwnerCard />
+  +      </div>
+  +    }>
+       <Button label="Ada" variant="ghost" />
+     </HoverCard>
+   </div>
+  ```
 
 **Behavior and tooling:**
 
