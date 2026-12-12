@@ -446,13 +446,27 @@ export interface PowerSearchTokenProps {
  * Renders the full editor popover content for a filter of a given type.
  */
 export interface PowerSearchEditorProps {
+  /** The same config as the PowerSearch the editor edits. */
   readonly config: PowerSearchConfig;
+  /** The filter being created or edited. The editor keeps its own draft of it. */
   readonly filter: PartialFilter;
+  /** `edit` for an existing filter, which also offers Delete; `create` for a new one. */
   readonly mode: 'create' | 'edit';
+  /** Called with the saved filter, or with `null` when Delete removes it. */
   readonly onSave: (filter: PowerSearchFilter | null) => void;
+  /** Called when Cancel or Escape leaves the editor without saving. */
   readonly onCancel: () => void;
+  /**
+   * Label of the save button.
+   * @default the localized "Apply"
+   */
   readonly saveButtonLabel?: string;
+  /**
+   * Disables the field, operator and value controls and hides Delete.
+   * @default false
+   */
   readonly isReadOnly?: boolean;
+  /** The zone the field reads date values in; see PowerSearch `timezoneID`. */
   readonly timezoneID?: string;
 }
 

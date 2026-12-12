@@ -669,6 +669,23 @@
       "next": "button[aria-label=\"Next month\"]"
     }
   },
+  {
+    "component": "PowerSearch",
+    "storyId": "core-powersearch--with-preset-filters",
+    "dims": []
+  },
+  {
+    "component": "PowerSearchFilterEditor",
+    "storyId": "core-powersearch--with-preset-filters",
+    "dims": ["D2"],
+    "setup": {
+      "click": ".astryx-token button[aria-haspopup=\"dialog\"] >> nth=0"
+    },
+    "selectors": {
+      "prev": "[role=\"dialog\"] [role=\"combobox\"] >> nth=0",
+      "next": "[role=\"dialog\"] [role=\"combobox\"] >> nth=1"
+    }
+  },
   {"component": "RadioList", "storyId": "core-radiolist--default", "dims": []},
   {
     "component": "RadioList",
