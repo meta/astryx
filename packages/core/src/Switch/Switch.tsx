@@ -35,8 +35,6 @@ import {
   radiusVars,
   durationVars,
   easeVars,
-  typographyVars,
-  typeScaleVars,
   focusVars,
   shadowVars,
 } from '../theme/tokens.stylex';
@@ -725,12 +723,6 @@ const styles = stylex.create({
     display: 'flex',
     flexDirection: 'column',
     justifyContent: 'center',
-  },
-  description: {
-    fontFamily: typographyVars['--font-family-body'],
-    fontSize: typeScaleVars['--text-supporting-size'],
-    lineHeight: typeScaleVars['--text-supporting-leading'],
-    color: colorVars['--color-text-secondary'],
   },
 });
 
