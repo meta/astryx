@@ -18,8 +18,9 @@ import {ColorValueText, ContextSwatch, Swatch} from './ColorSwatch';
 const MODES = ['light', 'dark'] as const;
 
 /**
- * The widest mode columns that let the table fit beside the token column's
- * minimum, so it never scrolls sideways above the phone layout. The docs
+ * The mode column width steps at fixed breakpoints. Each step's table fits
+ * beside the token column's 110px minimum with room for a classic scrollbar,
+ * so the table does not scroll sideways above the phone layout. The docs
  * layout adds an outline beside the page above 1024px (DocPageLayout), so the
  * table gets narrower there and widens again on a larger screen. A wider
  * column lets a long var() value take fewer lines. CSS picks the width, so
