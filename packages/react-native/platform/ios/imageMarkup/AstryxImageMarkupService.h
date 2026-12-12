@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxImageMarkupService: AstryxImageMarkup's work behind its engine-neutral seam protocol, with no
-// React Native dependency. React Native's Turbo Native Module (AstryxImageMarkup.mm) holds one and forwards to it;
-// another engine links AstryxImageMarkupService.mm and calls it directly.
+// Lab code: not a support claim. AstryxImageMarkupService: AstryxImageMarkup's work behind its engine-neutral seam
+// protocol, with no React Native dependency. React Native's Turbo Native Module (AstryxImageMarkup.mm) holds one and
+// forwards to it; another engine links AstryxImageMarkupService.mm and calls it directly.
 #import <Foundation/Foundation.h>
 #import "AstryxEngineHooks.h"
 #import "AstryxImageMarkupModule.h"

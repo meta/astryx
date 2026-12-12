@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Redirects for a Preview project's requests (AstryxNetwork version 3; the rule is
+// Lab code: not a support claim. Redirects for a Preview project's requests (AstryxNetwork version 3; the rule is
 // src/network/fetch.ts): the project's OkHttp client does not follow redirects itself (AstryxProjectNetworking.client);
 // this application interceptor does, hop by hop, so every hop is decided here.
 //

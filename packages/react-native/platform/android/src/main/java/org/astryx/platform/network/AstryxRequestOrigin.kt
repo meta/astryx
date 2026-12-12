@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. What a Preview project's requests say and see about origins and cookies (src/network/origin.ts),
-// kept free of Android types so JVM tests cover it:
+// Lab code: not a support claim. What a Preview project's requests say and see about origins and cookies
+// (src/network/origin.ts), kept free of Android types so JVM tests cover it:
 // - `Origin` is the platform's: `X-Astryx-Origin: project` picks the project's recorded trust origin (its bundle URL's
 //   origin, recorded by the project host; no Origin when there is none), `self` the request URL's own http(s) origin,
 //   and no mode no Origin for fetch/XMLHttpRequest (React Native's own behaviour) while a WebSocket

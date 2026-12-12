@@ -154,11 +154,11 @@ void AstryxStaticHermesEvaluate(facebook::jsi::Runtime &runtime)
     Report(runtime, "failed", reason, 0);
     return;
   }
-  // main.jsbundle must be this build's app part; anything else (a swapped whole bundle) loads alone, as before.
+  // main.jsbundle must be this build's app part; anything else (a swapped whole bundle) loads alone, as usual.
   NSURL *appURL = [bundle URLForResource:kAppBundleName withExtension:@"jsbundle"];
   NSString *actual = appURL ? BytecodeSourceHash(appURL) : nil;
   if (![appSourceHash isEqualToString:actual ?: @""]) {
-    // A whole bundle swapped in runs as before; a split app part from another build stops at its first statement with
+    // A whole bundle swapped in runs as usual; a split app part from another build stops at its first statement with
     // this reason.
     NSString *reason = [NSString stringWithFormat:@"main.jsbundle is not the app part %@.json records: it loads alone", kRecordName];
     os_log_info(Log(), "%{public}@", reason);

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Behavioural test of AstryxMediaControls (ios/media/AstryxMediaControls.mm): the volume, mute and
-// loop rules AstryxAudio version 3 applies to an AVPlayer. A plain program on the Mac
+// Lab code: not a support claim. Behavioural test of AstryxMediaControls (ios/media/AstryxMediaControls.mm): the
+// volume, mute and loop rules AstryxAudio version 3 applies to an AVPlayer. A plain program on the Mac
 // (scripts/media-test-native-ios.sh compiles it against Foundation and AVFoundation), beside the registry's test.
 #import "../AstryxMediaControls.h"
 

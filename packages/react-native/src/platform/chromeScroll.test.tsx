@@ -661,8 +661,6 @@ describe('router independence', () => {
       'platform/capabilities/GlassSurface.styles.ts',
       'platform/chromeConfig.ts',
       'SearchBar/internal/fieldRef.ts',
-      'FloatingTabBar/FloatingTabBar.tsx',
-      'FloatingHeader/FloatingHeader.tsx',
       'IconButton/internal/glass.tsx',
     ];
     const chromeFolders = [

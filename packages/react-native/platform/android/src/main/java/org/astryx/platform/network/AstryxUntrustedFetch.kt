@@ -1,8 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxNetwork version 5, `fetchUntrusted`: one HTTPS request for a URL the app's code did not choose,
-// from a client that presents NO identity — the platform's default TLS socket factory (never the identity key manager
-// any other client of this process carries), no cookie jar, no cache, no shared credentials — and follows NO redirect
+// Lab code: not a support claim. AstryxNetwork version 5, `fetchUntrusted`: one HTTPS request for a URL the app's code
+// did not choose, from a client that presents NO identity — the platform's default TLS socket factory (never the
+// identity key manager any other client of this process carries), no cookie jar, no cache, no shared credentials — and
+// follows NO redirect
 // (`followRedirects(false)`, `followSslRedirects(false)`: a 3xx is the answer; JavaScript decides each hop). Its own
 // OkHttpClient, built once per process: React Native's OkHttpClientProvider clients always follow redirects with the
 // identity attached, so this is a client of its own by design. The pure request rule (what is accepted, which headers

@@ -94,6 +94,99 @@ const a = <CodeBlock code={src} language="zig" tokenizer={(c) => t(c)} />;`),
     expect(() => parse(fromLocal)).not.toThrow();
   });
 
+  it.each([
+    "import type {createCodeLanguage as makeLanguage} from '@astryxdesign/core/CodeBlock';",
+    "import {type createCodeLanguage as makeLanguage} from '@astryxdesign/core/CodeBlock';",
+  ])(
+    'keeps a type-only import and adds a value import for %s',
+    async typeImport => {
+      const output =
+        await applyTransform(`import {CodeBlock} from '@astryxdesign/core/CodeBlock';
+${typeImport}
+type Factory = typeof makeLanguage;
+const a = <CodeBlock code="const x = 1" language="zig" tokenizer={() => []} />;`);
+
+      expect(output).toContain(typeImport);
+      expect(output).toContain('type Factory = typeof makeLanguage;');
+      expect(flat(output)).toContain(
+        "import { CodeBlock, createCodeLanguage as createCodeLanguage2 } from '@astryxdesign/core/CodeBlock';",
+      );
+      expect(output).toContain('language={createCodeLanguage2(');
+      expect(await applyTransform(output)).toBe(output);
+    },
+  );
+
+  it.each([
+    [
+      'a parameter',
+      `function Page(makeLanguage: string) {
+  return <CodeBlock code={makeLanguage} language="zig" tokenizer={() => []} />;
+}`,
+    ],
+    [
+      'a block binding',
+      `{
+  const makeLanguage = 'block';
+  const b = <CodeBlock code={makeLanguage} language="zig" tokenizer={() => []} />;
+}`,
+    ],
+    [
+      'an enum',
+      `function Page() {
+  enum makeLanguage { Text }
+  return <CodeBlock code={makeLanguage[0]} language="zig" tokenizer={() => []} />;
+}`,
+    ],
+    [
+      'a namespace',
+      `namespace Page {
+  export namespace makeLanguage { export const text = 'namespace'; }
+  export const b = <CodeBlock code={makeLanguage.text} language="zig" tokenizer={() => []} />;
+}`,
+    ],
+    [
+      'an enum member',
+      `enum Page {
+  makeLanguage = 0,
+  'createCodeLanguage2' = 1,
+  Render = Number(() => <CodeBlock code="enum" language="zig" tokenizer={() => []} />),
+}`,
+      'createCodeLanguage3',
+    ],
+    [
+      'an export from a merged namespace',
+      `namespace Page { export const makeLanguage = 'namespace'; }
+namespace Page {
+  export const b = <CodeBlock code="merged" language="zig" tokenizer={() => []} />;
+}`,
+    ],
+  ])(
+    'uses one fresh factory alias when %s shadows the import',
+    async (_, shadowed, alias = 'createCodeLanguage2') => {
+      const output =
+        await applyTransform(`import {CodeBlock, createCodeLanguage as makeLanguage} from '@astryxdesign/core/CodeBlock';
+const a = <CodeBlock code="a" language="zig" tokenizer={() => []} />;
+${shadowed}`);
+
+      expect(output.split(`createCodeLanguage as ${alias}`)).toHaveLength(2);
+      expect(output.split(`language={${alias}(`)).toHaveLength(3);
+      expect(await applyTransform(output)).toBe(output);
+    },
+  );
+
+  it('reuses an unshadowed value import', async () => {
+    const existing =
+      "import {CodeBlock, createCodeLanguage as makeLanguage} from '@astryxdesign/core/CodeBlock';";
+    const output = await applyTransform(`${existing}
+const a = <CodeBlock code="a" language="zig" tokenizer={() => []} />;`);
+
+    expect(output).toContain(existing);
+    expect(output).toContain('language={makeLanguage(');
+    expect(output.match(/from '@astryxdesign\/core\/CodeBlock'/g)).toHaveLength(
+      1,
+    );
+  });
+
   it('reports a tokenizer value it cannot read twice, naming the tokenizer', async () => {
     const output =
       await applyTransform(`import {CodeBlock} from '@astryxdesign/core/CodeBlock';

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxAudioRegistry: the one process-wide owner of what every runtime's AstryxAudio module shares.
-// Main thread only.
+// Lab code: not a support claim. AstryxAudioRegistry: the one process-wide owner of what every runtime's AstryxAudio
+// module shares. Main thread only.
 //
 // One AstryxAudio module exists per runtime (the app's, and one per project Astryx Preview runs), but the players'
 // index for AstryxVideoView, the Now Playing card and the remote-command targets are one per process. The registry

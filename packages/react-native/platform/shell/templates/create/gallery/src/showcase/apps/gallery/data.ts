@@ -507,8 +507,8 @@ export function createRestTracker(): {
  * The list offset after a column commit where the bars are content padding (Android): the top is `top` (0, or minus the
  * list's own top inset). The focal row is centred under the fingers, never above the top and, given the new content's
  * `end` (its highest reachable offset), never past it. A pinch (`followsFingers`) always keeps its photo under the
- * fingers, a pinch that began at the top included: keeping the top there laid the new count out from the top, and the
- * photo under the fingers moved by rows (rc.56 candidate: 1,149 px on a 5 to 3 pinch). A change with no fingers (the
+ * fingers, a pinch that began at the top included: keeping the top there would lay the new count out from the top and
+ * move the photo under the fingers by rows (1,149 px on a 5 to 3 pinch). A change with no fingers (the
  * menu, an accessibility action) that began at the top stays there, so the first month header stays below the bars.
  */
 export function paddedAnchorOffset(input: {
@@ -601,7 +601,7 @@ export interface GridLayout {
  * with a kept one is cheap. Each output is also kept per minute of its instant, which is as fine as any of these
  * formats reads; the store empties itself past a few thousand entries. A formatter holds the locale and time zone it
  * was made in, so both stores empty when the app comes back to the foreground (a locale or zone change in Settings
- * means leaving the app). Engines without `Intl` read through the Date methods as before.
+ * means leaving the app). Engines without `Intl` read through the Date methods.
  */
 type DateParts = 'month' | 'day' | 'time';
 type DateZone = 'utc' | 'local';

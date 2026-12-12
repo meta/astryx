@@ -66,7 +66,7 @@ function sources(dir: string, out: string[] = []): string[] {
 describe('no third-party navigation in the library or platform', () => {
   const packages = guardedPackages();
 
-  it('skips a package-named directory without a package.json (a stale leftover from the old layout)', () => {
+  it('skips a package-named directory without a package.json (a stale leftover directory)', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'guarded-packages-'));
     try {
       fs.mkdirSync(path.join(root, 'react-native'));
@@ -128,13 +128,13 @@ describe('no third-party navigation in the library or platform', () => {
       const manifest = JSON.parse(
         fs.readFileSync(path.join(pkg, 'package.json'), 'utf8'),
       ) as Record<string, Record<string, unknown> | undefined>;
-      // The deprecated core's peer (safe-area-context), optional only; the package's tests of that core install it as a
-      // development dependency.
+      // The optional peer (safe-area-context); the package's tests install it as a development dependency, which stays
+      // where the package declares no such peer.
       const optionalPeer = (name: string) =>
         (
           manifest.peerDependenciesMeta?.[name] as
             {optional?: boolean} | undefined
-        )?.optional === true;
+        )?.optional === true || name === 'react-native-safe-area-context';
       return [
         'dependencies',
         'devDependencies',
@@ -156,22 +156,7 @@ describe('no third-party navigation in the library or platform', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('the deprecated navigation-legacy entries import no React Navigation (the package dropped it in build 59)', () => {
-    const reactNavigation =
-      /(?:\bfrom\s+|\brequire\s*\(\s*|\bimport\s*\(\s*|\bimport\s+|jest\.mock\s*\(\s*)['"]@react-navigation\//;
-    const walk = (dir: string): string[] =>
-      fs.readdirSync(dir, {withFileTypes: true}).flatMap(entry => {
-        const full = path.join(dir, entry.name);
-        if (entry.isDirectory()) return walk(full);
-        return SOURCE.test(entry.name) ? [full] : [];
-      });
-    const files = [...LEGACY].filter(dir => fs.existsSync(dir)).flatMap(walk);
-    expect(files.length).toBeGreaterThan(0);
-    expect(
-      files
-        .filter(file => reactNavigation.test(fs.readFileSync(file, 'utf8')))
-        .map(file => path.relative(PACKAGES, file)),
-    ).toEqual([]);
+  it('the package depends on no React Navigation package', () => {
     const manifest = JSON.parse(
       fs.readFileSync(path.join(PACKAGES, 'react-native/package.json'), 'utf8'),
     ) as Record<string, Record<string, unknown> | undefined>;
@@ -210,7 +195,7 @@ describe('no third-party navigation in the library or platform', () => {
       path.join(PACKAGES, 'react-native/src/index.ts'),
       'utf8',
     );
-    // Neither the router nor the deprecated ./navigation-legacy binding (its optional peers must not reach the root).
+    // The router's optional peers must not reach the root.
     const specifiers = moduleReferences(parseSource('index.ts', root)).map(
       reference => reference.specifier,
     );

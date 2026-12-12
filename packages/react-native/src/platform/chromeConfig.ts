@@ -15,9 +15,9 @@
  *     header: {variant: 'floating', scrollEdge: 'none'},
  *   });
  *
- * Exploration code, not a stable API.
+ * Lab code, not a stable API.
  */
-import type {BarButtonItem} from '../BarButton/BarButton.contract';
+import type {BarButtonItem} from '../BarButton/internal/props';
 import type {DropdownMenuOption} from '../DropdownMenu/DropdownMenu.contract';
 import type {HeaderScrollEdge} from '../AppHeader/AppHeader.contract';
 import type {IconName} from '../icons/registry';

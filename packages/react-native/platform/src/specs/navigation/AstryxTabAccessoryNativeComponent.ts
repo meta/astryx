@@ -18,7 +18,7 @@
  * from the tab accessory environment trait; once when the accessory is first laid out, then on every change.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-10. Stability:
- * exploration.
+ * lab.
  * Version history: 1 — initial.
  */
 import {codegenNativeComponent} from 'react-native';

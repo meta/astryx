@@ -13,8 +13,8 @@
  *   button either); screen-reader users dismiss through the escape paths or the content's own controls.
  * - Insets and the caller's gutter add up (visual audit G2): a layout's own inline padding (Dialog's and AlertDialog's
  *   `space.s4`) is a gutter inside the safe area, so the left and right padding is `inset + gutter`. A specific
- *   `paddingLeft`/`paddingRight` beside the layout's `paddingHorizontal` used to win in Yoga and drop the gutter, so
- *   every modal surface ran edge to edge on a phone.
+ *   `paddingLeft`/`paddingRight` beside the layout's `paddingHorizontal` wins in Yoga and would drop the gutter,
+ *   running every modal surface edge to edge on a phone.
  * - `isHidden`: the caller's surface carries display: none; it is rendered in place with no window, because a
  *   visible but empty window would still take every touch from the app.
  * - Focus: the window (the host's container or the system Modal) moves screen-reader focus into it and back when it

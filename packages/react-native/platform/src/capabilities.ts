@@ -117,11 +117,7 @@ export interface MediaCapabilityModule {
   readonly AstryxAudio: AstryxAudioApi;
   /** The video view the library's `VideoView` composes; its handle arrives through `ref`. */
   readonly NativeVideoView: React.ComponentType<NativeVideoViewProps>;
-  /** @deprecated Use `NativeVideoView`. Removed in 0.8.0. Optional: a module built elsewhere (a test fake) need not carry it. */
-  readonly VideoView?: React.ComponentType<NativeVideoViewProps>;
   isNativeVideoViewAvailable(): boolean;
-  /** @deprecated Use `isNativeVideoViewAvailable()`. Removed in 0.8.0. */
-  isVideoViewAvailable(): boolean;
 }
 
 /** `@astryxdesign/react-native/microphone`. */
@@ -144,11 +140,7 @@ export interface WebCapabilityModule {
   readonly AstryxPageSnapshots: AstryxPageSnapshotsApi;
   /** The web view the library's `WebView` composes; its handle arrives through `ref` (`handleRef` until 0.8.0); every event delivers one object. */
   readonly NativeWebView: React.ComponentType<NativeWebViewProps>;
-  /** @deprecated Use `NativeWebView`. Removed in 0.8.0. Optional: a module built elsewhere (a test fake) need not carry it. */
-  readonly WebView?: React.ComponentType<NativeWebViewProps>;
   isNativeWebViewAvailable(): boolean;
-  /** @deprecated Use `isNativeWebViewAvailable()`. Removed in 0.8.0. */
-  isWebViewAvailable(): boolean;
 }
 
 /** `@astryxdesign/react-native/controls`. */

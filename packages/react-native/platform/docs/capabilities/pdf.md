@@ -1,6 +1,6 @@
 # The `pdf` capability
 
-Exploration-only, private, source-only. It is not a release, is never published, and is not Astryx native support.
+Lab code: not Astryx native support or device qualification.
 
 PdfView (PDFKit on iOS, PdfRenderer on Android) and AstryxPdfModule (a page as a picture file in the AstryxFiles cache). Part of `@astryxdesign/react-native` (native capabilities opted in per app).
 

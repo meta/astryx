@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Revision 13: the reason a renderer's end reports (onWebContentProcessEnded), from WebView's
-// RenderProcessGoneDetail (API 26+). Pure, so the JVM tests pin it.
+// Lab code: not a support claim. Revision 13: the reason a renderer's end reports (onWebContentProcessEnded), from
+// WebView's RenderProcessGoneDetail (API 26+). Pure, so the JVM tests pin it.
 package org.astryx.platform.web
 
 import android.webkit.WebView

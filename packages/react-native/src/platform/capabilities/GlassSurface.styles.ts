@@ -2,7 +2,7 @@
 
 /**
  * GlassSurface styles (nav chrome): the chrome glass's tint and its solid forms, after the
- * reference SwiftUI app's glass modifier (MetaArtifacts `UI/Style/Theme.swift` GlassModifier):
+ * reference SwiftUI app's glass modifier (its `UI/Style/Theme.swift` GlassModifier):
  *   glass                   `glassEffect(.regular.tint(backgroundSurface @ 0.6).interactive())`: the tint keeps the
  *                           scheme's lightness over contrasting content (ink labels stay legible over a white picture in dark)
  *   glass below iOS 26      the platform's GlassView draws a blur material (`intensity`) with its hairline

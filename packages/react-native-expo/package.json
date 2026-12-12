@@ -1,6 +1,6 @@
 {
   "name": "@astryxdesign/react-native-expo",
-  "version": "0.0.1-rc.61",
+  "version": "0.7.24",
   "private": true,
   "description": "Expo support for @astryxdesign/react-native: the Expo config plugin, which links the listed capabilities, writes their host declarations and the library's app-lifecycle calls into Expo's project at prebuild. No native code of its own. List it in app.json \"plugins\".",
   "license": "MIT",
@@ -30,7 +30,7 @@
     "CHANGELOG.md"
   ],
   "peerDependencies": {
-    "@astryxdesign/react-native": "0.0.1-rc.61",
+    "@astryxdesign/react-native": "0.7.24",
     "expo": ">=58.0.0"
   },
   "scripts": {

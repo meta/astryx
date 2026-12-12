@@ -15,7 +15,7 @@
     "NumberFormat.formatRange": "absent",
     "NumberFormat.formatRangeToParts": "absent",
     "NumberFormat.formatToParts": {"android": "required", "ios": "absent"},
-    "PluralRules": "polyfilled",
+    "PluralRules": "absent",
     "RelativeTimeFormat": "absent",
     "Segmenter": "absent",
     "getCanonicalLocales": "required",

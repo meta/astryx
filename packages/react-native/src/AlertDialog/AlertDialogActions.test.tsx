@@ -1,16 +1,14 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Alert Dialog's actions list (AlertDialog with `actions`). It shows exactly what the deprecated ActionSheet showed: the
- * trees are compared node for node on both platforms (one choice and several), and a choice closes the dialog before it
- * runs. These tests check the view tree, not the system sheet or what a device draws.
+ * Alert Dialog's actions list (AlertDialog with `actions`) on both platforms (one choice and several); a choice closes
+ * the dialog before it runs. These tests check the view tree, not the system sheet or what a device draws.
  */
 import React from 'react';
 import {act, type ReactTestRenderer} from 'react-test-renderer';
 import {renderWithTheme} from '../../test/render';
 import {selectingPlatform} from '../../test/platform';
 import {findByTestID, press} from '../../test/tree';
-import {ActionSheet} from '../ActionSheet/ActionSheet';
 import {AlertDialog, type AlertDialogAction} from './AlertDialog';
 
 /** The rendered tree as text, each function by its name (two renders never share closures). */
@@ -35,29 +33,6 @@ const TWO: AlertDialogAction[] = [
 ];
 
 describe('AlertDialog actions list', () => {
-  for (const os of ['ios', 'android'] as const) {
-    for (const [name, actions] of [
-      ['one choice', ONE],
-      ['two choices', TWO],
-    ] as const) {
-      it(`shows what ActionSheet showed (${name}, ${os})`, () => {
-        selectingPlatform(os, () => {
-          const props = {
-            id: 's',
-            isOpen: true,
-            onOpenChange: noop,
-            title: 'Discard draft?',
-            description: 'It is not saved.',
-            actions,
-          };
-          const old = shape(renderWithTheme(<ActionSheet {...props} />));
-          const now = shape(renderWithTheme(<AlertDialog {...props} />));
-          expect(now).toEqual(old);
-        });
-      });
-    }
-  }
-
   it('a choice closes the dialog, then runs', () => {
     const order: string[] = [];
     const tree = renderWithTheme(

@@ -32,7 +32,7 @@ export const examples = defineExamples<TabListProps>({
     },
     {
       kind: 'platform',
-      text: 'React Native 0.88 gives the tab and tablist roles no iOS trait, and the tab-bar trait on the row (tried earlier) made UIKit treat its tabs unevenly (the selected one a tab button, the others plain buttons), so on iOS every tab is a button with the selected state and VoiceOver does not say “tab”. React Native gives a plain view no collection position, so the place (“2 of 3”) is words in the value on both platforms; tabs passed inside a fragment count as one item and get no place. Not heard on a device.',
+      text: 'React Native 0.88 gives the tab and tablist roles no iOS trait, and the tab-bar trait on the row makes UIKit treat its tabs unevenly (the selected one a tab button, the others plain buttons), so on iOS every tab is a button with the selected state and VoiceOver does not say “tab”. React Native gives a plain view no collection position, so the place (“2 of 3”) is words in the value on both platforms; tabs passed inside a fragment count as one item and get no place. Not heard on a device.',
     },
     {
       kind: 'missing',

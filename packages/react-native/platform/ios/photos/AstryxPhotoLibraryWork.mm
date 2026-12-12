@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxPhotoLibraryWork: AstryxPhotoLibrary's work on iOS, the person's photo library, read (src/specs/photos/NativeAstryxPhotoLibrary.ts;
-// the Android twin is android/…/photos/AstryxPhotoLibraryModule.kt). PhotoKit, read-write access level (reading needs it).
+// Lab code: not a support claim. AstryxPhotoLibraryWork: AstryxPhotoLibrary's work on iOS, the person's photo library,
+// read (src/specs/photos/NativeAstryxPhotoLibrary.ts; the Android twin is
+// android/…/photos/AstryxPhotoLibraryModule.kt). PhotoKit, read-write access level (reading needs it).
 //
 // - `getAccess` / `requestAccess`: PHPhotoLibrary's authorization for PHAccessLevelReadWrite; the request asks only while
 //   it is not determined (the system shows its prompt once; then only Settings changes it).
@@ -35,7 +36,7 @@
 //
 // This file has no React Native type: the work answers in the seam's records (AstryxPhotoLibraryModule, seam/README.md)
 // and reports its events to its `eventSink`. React Native's Turbo Native Module (AstryxPhotoLibrary.mm) holds one,
-// converts each call's request into the seam's record, and answers with the same payload as before; another engine
+// converts each call's request into the seam's record, and answers with the module's payload; another engine
 // calls the work directly.
 #import "AstryxPhotoLibraryWork.h"
 #import "AstryxPhotoAssets.h"

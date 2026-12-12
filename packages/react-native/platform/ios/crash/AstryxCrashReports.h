@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The app's own crash reports (src/specs/NativeAstryxCrashReports.ts): MetricKit crash diagnostics,
-// uncaught Objective-C exceptions and fatal signals, kept on the device. Off unless the app declares
+// Lab code: not a support claim. The app's own crash reports (src/specs/NativeAstryxCrashReports.ts): MetricKit crash
+// diagnostics, uncaught Objective-C exceptions and fatal signals, kept on the device. Off unless the app declares
 // `AstryxCrashReports` = YES (Bool) in its Info.plist. See AstryxCrashReports.mm.
 #import <Foundation/Foundation.h>
 

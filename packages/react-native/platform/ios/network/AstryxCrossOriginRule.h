@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The platform's redirect rule for a request it follows itself (AstryxFiles' downloads, Files 3), as
-// pure functions (the Android twin is network/AstryxCrossOriginRule.kt; the XCTest target runs the same vectors). See
-// AstryxCrossOriginRule.mm.
+// Lab code: not a support claim. The platform's redirect rule for a request it follows itself (AstryxFiles' downloads,
+// Files 3), as pure functions (the Android twin is network/AstryxCrossOriginRule.kt; the XCTest target runs the same
+// vectors). See AstryxCrossOriginRule.mm.
 #import <Foundation/Foundation.h>
 
 NS_ASSUME_NONNULL_BEGIN

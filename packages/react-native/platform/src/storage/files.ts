@@ -1,10 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * `AstryxFiles`: files in the app's cache, and saving or sharing a file through the system. Exploration-only; no
- * third-party dependency.
+ * `AstryxFiles`: files in the app's cache, and saving or sharing a file through the system. Lab code, not a support
+ * claim; no third-party dependency.
  *
- * The verb table (the `*Cache` names and `exportFile` stay as deprecated aliases until 0.8.0):
+ * The verb table:
  *
  * - `write(name, data, {encoding?})` writes `<caches>/AstryxFiles/<namespace>/<name>` and resolves its `file://` URI
  *   (namespaced natively as AstryxStorage is); `read(name, {encoding?})` (`data: null` when missing), `remove(name)`.
@@ -12,8 +12,7 @@
  * - The cache as a directory (module version 2): `download(url, {name?, headers?, …})` fetches a URL into the cache
  *   natively (the body never crosses the bridge); `list({prefix?})` (most recently used first), `trim({maxBytes?,
  *   maxAgeMs?})` (least recently used out first; the budget is the app's), `clear({prefix?})`. Reads and downloads
- *   count as use. A download followed by a trim is two calls (`download`, then `trim`); the `trimTo` option that chained
- *   them is deprecated.
+ *   count as use. A download followed by a trim is two calls (`download`, then `trim`).
  * - `saveAs(uri, {name?, mimeType?, rootTag?})` → `{ok: true, uri}`: iOS opens the document picker in export mode (the
  *   person picks a folder in Files); Android opens the Storage Access Framework's create-document picker and copies
  *   the file there. `share(uri, {name?, mimeType?, rootTag?})` → `{ok: true, isCompleted}`: the share sheet (Android
@@ -60,8 +59,6 @@ export type FilesReason =
   | 'busy'
   | 'invalid-url'
   | 'invalid-option'
-  /** @deprecated Never answered: an option this binary predates is the common `unsupported` (src/result.ts). Removed in 0.8.0. */
-  | 'unsupported-option'
   | 'http'
   | 'redirect'
   | 'timeout'
@@ -112,40 +109,6 @@ export type ShareResult = AstryxResult<
 /** The copy's URI where the person saved it, or the person backed out (`cancelled`). */
 export type SaveAsResult = AstryxResult<{uri: string}, FilesReason>;
 
-/** @deprecated Use `WriteResult`. Removed in 0.8.0. */
-export type WriteCacheResult = WriteResult;
-/** @deprecated Use `ReadResult`. Removed in 0.8.0. */
-export type ReadCacheResult = ReadResult;
-/** @deprecated Use `RemoveResult`. Removed in 0.8.0. */
-export type RemoveCacheResult = RemoveResult;
-/** @deprecated Use `ListResult`. Removed in 0.8.0. */
-export type ListCacheResult = ListResult;
-/** @deprecated Use `TrimResult`. Removed in 0.8.0. */
-export type TrimCacheResult = TrimResult;
-/**
- * `exportFile`'s result: `outcome` says which happened, `saved` (with the copy's URI) or `shared` (`uri` null).
- * @deprecated Use `saveAs` (`SaveAsResult`) or `share` (`ShareResult`): the caller chose the mode. Removed in 0.8.0.
- */
-export type ExportResult = AstryxResult<
-  {outcome: 'saved' | 'shared'; uri: string | null},
-  FilesReason
->;
-
-/** @deprecated Use `AstryxFailure<FilesReason>`. Removed in 0.8.0. */
-export type FilesFailure = AstryxFailure<FilesReason>;
-/** @deprecated Use `WriteResult`. Removed in 0.8.0. */
-export type CacheFile = WriteResult;
-/** @deprecated Use `ReadResult`. Removed in 0.8.0. */
-export type CacheRead = ReadResult;
-/** @deprecated Use `SaveAsResult` or `ShareResult`; a cancelled export is now `{ok: false, reason: 'cancelled'}`. Removed in 0.8.0. */
-export type ExportOutcome = ExportResult;
-/** @deprecated Use `DownloadResult`. Removed in 0.8.0. */
-export type Download = DownloadResult;
-/** @deprecated Use `ListResult`. Removed in 0.8.0. */
-export type CacheList = ListResult;
-/** @deprecated Use `TrimResult`. Removed in 0.8.0. */
-export type CacheTrim = TrimResult;
-
 /** The part of an AbortSignal `download` uses (React Native's AbortController provides one). */
 export interface DownloadAbortSignal {
   readonly aborted: boolean;
@@ -177,8 +140,6 @@ export interface DownloadOptions {
   signal?: DownloadAbortSignal;
   /** Called as bytes arrive (at most about ten times a second). */
   onProgress?: (progress: DownloadProgress) => void;
-  /** @deprecated Call `trim({maxBytes})` after the download. Removed in 0.8.0. */
-  trimTo?: number;
 }
 
 /** How a file is handed to the system (`share`, `saveAs`). */
@@ -201,11 +162,6 @@ export interface CacheEntry {
   usedAt: number;
 }
 
-/** @deprecated Use `saveAs(uri, options)` or `share(uri, options)` (`FileHandoffOptions`). Removed in 0.8.0. */
-export interface ExportOptions extends FileHandoffOptions {
-  mode: 'save' | 'share';
-}
-
 const REASONS: ReadonlySet<string> = new Set<
   FilesReason | 'cancelled' | 'error'
 >([
@@ -218,7 +174,6 @@ const REASONS: ReadonlySet<string> = new Set<
   'busy',
   'invalid-url',
   'invalid-option',
-  'unsupported-option',
   'http',
   'redirect',
   'timeout',
@@ -276,7 +231,7 @@ function trimOutcome(raw: RawResult | AstryxFailure<never>): TrimResult {
   };
 }
 
-/** What the native `exportFile` answered, read for `saveAs`, `share` and the deprecated `exportFile`. */
+/** What the native `exportFile` answered, read for `saveAs` and `share`. */
 type NativeExportOutcome = AstryxResult<
   {
     outcome: 'saved' | 'shared';
@@ -286,7 +241,7 @@ type NativeExportOutcome = AstryxResult<
   FilesReason
 >;
 
-/** The native `exportFile` call behind `saveAs`, `share` and the deprecated `exportFile`. */
+/** The native `exportFile` call behind `saveAs` and `share`. */
 async function exportThrough(
   uri: string,
   mode: 'save' | 'share',
@@ -359,40 +314,12 @@ export interface AstryxFilesApi extends AstryxCapability {
   share(uri: string, options?: ShareOptions): Promise<ShareResult>;
   /** The system's save-to picker for the file at `uri`; `ok` with the copy's URI. */
   saveAs(uri: string, options?: SaveAsOptions): Promise<SaveAsResult>;
-  /** @deprecated Use `write`. Removed in 0.8.0. */
-  writeCache(
-    name: string,
-    data: string,
-    options?: {encoding?: 'utf8' | 'base64'},
-  ): Promise<WriteResult>;
-  /** @deprecated Use `read`. Removed in 0.8.0. */
-  readCache(
-    name: string,
-    options?: {encoding?: 'utf8' | 'base64'},
-  ): Promise<ReadResult>;
-  /** @deprecated Use `remove`. Removed in 0.8.0. */
-  removeCache(name: string): Promise<RemoveResult>;
-  /** @deprecated Use `list({prefix})`. Removed in 0.8.0. */
-  listCache(options?: StoragePrefixOptions): Promise<ListResult>;
-  /** @deprecated Use `list({prefix})`. Removed in 0.8.0. */
-  listCache(prefix: string): Promise<ListResult>;
-  /** @deprecated Use `trim`. Removed in 0.8.0. */
-  trimCache(options: TrimOptions): Promise<TrimResult>;
-  /** @deprecated Use `clear({prefix})`. Removed in 0.8.0. */
-  clearCache(options?: StoragePrefixOptions): Promise<TrimResult>;
-  /** @deprecated Use `clear({prefix})`. Removed in 0.8.0. */
-  clearCache(prefix: string): Promise<TrimResult>;
-  /** @deprecated Use `saveAs(uri, options)` or `share(uri, options)`. Removed in 0.8.0. */
-  exportFile(uri: string, options: ExportOptions): Promise<ExportResult>;
 }
 
 export const AstryxFiles: AstryxFilesApi = {
   /** Linked and every method runs: the cache-directory methods are Files 2, so a Files 1 binary answers false (they would answer `unsupported`). */
   isAvailable(): boolean {
     return hasModuleVersion(files(), 2);
-  },
-  version(): number | null {
-    return moduleVersion(files());
   },
   async write(name, data, options = {}) {
     const raw = await call('writeCache', {
@@ -507,8 +434,6 @@ export const AstryxFiles: AstryxFilesApi = {
       mimeType: str(raw?.mimeType) || null,
       httpStatus: num(raw?.httpStatus),
     };
-    if (options.trimTo !== undefined)
-      await AstryxFiles.trim({maxBytes: options.trimTo});
     return result;
   },
   async list(options) {
@@ -562,34 +487,5 @@ export const AstryxFiles: AstryxFilesApi = {
           reason: 'error',
           message: 'The save finished without a location',
         };
-  },
-  // The deprecated names (until 0.8.0) over the verbs.
-  writeCache(name, data, options) {
-    return AstryxFiles.write(name, data, options);
-  },
-  readCache(name, options) {
-    return AstryxFiles.read(name, options);
-  },
-  removeCache(name) {
-    return AstryxFiles.remove(name);
-  },
-  listCache(options?: StoragePrefixOptions | string) {
-    return AstryxFiles.list(
-      typeof options === 'string' ? {prefix: options} : options,
-    );
-  },
-  trimCache(options) {
-    return AstryxFiles.trim(options);
-  },
-  clearCache(options?: StoragePrefixOptions | string) {
-    return AstryxFiles.clear(
-      typeof options === 'string' ? {prefix: options} : options,
-    );
-  },
-  async exportFile(uri, options) {
-    const result = await exportThrough(uri, options.mode, options);
-    return result.ok
-      ? {ok: true, outcome: result.outcome, uri: result.uri}
-      : result;
   },
 };

@@ -184,7 +184,7 @@ interface SwitchDragInput {
  *   a few dp back toward the resting end reads differently (a revert here, a toggle on the label): a slide on the switch
  *   is a drag.
  * - Disabled or loading, the track takes nothing: the row's press (a tap, the long press for the disabled reason) works
- *   as before. Under Reduce Motion the thumb still follows the finger (direct manipulation, no animation) and settles
+ *   unchanged. Under Reduce Motion the thumb still follows the finger (direct manipulation, no animation) and settles
  *   at once. Right to left, toward the on end is leftward.
  * - Ownership (platform/dragOwner): the track is the touch frame, owning both horizontal directions while enabled, so
  *   JavaScript navigators (the doc site's back swipe), the protocol's horizontal scrollers and, through a native
@@ -211,7 +211,7 @@ function useSwitchDrag({
   const owner = useDragOwner({
     owns: switchOwns({isEnabled}),
     enabled: isEnabled,
-    isBackSwipeAllowed,
+    backGesture: isBackSwipeAllowed ? 'always' : undefined,
   });
   const live = React.useRef({
     isEnabled,
@@ -565,7 +565,7 @@ export function SwitchBody(props: SwitchBodyProps): React.JSX.Element {
             // The default: the track and thumb drawn from tokens (Switch.styles.ts; square under Y2K's radius.full 0). This
             // view is the switch element, toggled by a screen reader's activate, and the drag's touch frame: it takes the
             // touch (a tap toggles, a drag moves the thumb; useSwitchDrag), padded to the touch floor; the rest of the row
-            // keeps the row press. Disabled or loading it takes nothing and the row press handles the touch as before.
+            // keeps the row press. Disabled or loading it takes nothing and the row press handles the touch.
             <Track
               {...drag.frameProps}
               {...drag.handlers}

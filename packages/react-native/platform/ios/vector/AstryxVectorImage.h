@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. A `VectorScene` drawn into a UIImage, for native surfaces that take an image rather than a view:
-// the navigation hosts' bar items (a built-in icon's glyph where the glyph has no SF Symbol; vector icons replace the
-// PNG masks, DECISIONS). One drawer: the scene goes through the same reader and CoreGraphics drawing as the
+// Lab code: not a support claim. A `VectorScene` drawn into a UIImage, for native surfaces that take an image rather
+// than a view: the navigation hosts' bar items (a built-in icon's glyph where the glyph has no SF Symbol; vector icons
+// replace the PNG masks, DECISIONS). One drawer: the scene goes through the same reader and CoreGraphics drawing as the
 // `NativeVectorView` the library's `Icon` shows, offscreen, so a glyph in a bar and the same glyph in content match.
 #import <UIKit/UIKit.h>
 

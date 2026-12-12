@@ -23,7 +23,7 @@
 // The capsule's flat edge (`elevation="none"`) keeps core's border but takes the container-edge token
 // (theme/contrast `separatorColor`): `a.border()` in light — iOS 26.2 Messages draws no outline at rest, its white field
 // sits on the bar at about 1.04–1.09:1, and `borderEmphasized` (#d4d4d4 in Neutral, about 1.3:1 against the body) read as a
-// dark 1 pt ring around a 40 pt field — and `borderEmphasized` in dark, as before (Messages' dark field keeps a light rim).
+// dark 1 pt ring around a 40 pt field — and `borderEmphasized` in dark (Messages' dark field keeps a light rim).
 // Increase Contrast moves the light edge to `borderEmphasized` (`a.border()`). The stacked body keeps core's
 // `borderEmphasized` (`flat`).
 import {isIOS} from '../platform/constants';

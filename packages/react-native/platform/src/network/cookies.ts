@@ -352,10 +352,6 @@ export const AstryxCookies: AstryxCookiesApi = {
       typeof module?.setCookie === 'function'
     );
   },
-  /** The Network module's behaviour revision: 2 names and clears; 3 is `getDomainInfo` (nothing for cookies); 4 adds values, flags, `set` and `remove`. */
-  version(): number | null {
-    return moduleVersion(network());
-  },
   async get(url) {
     if (typeof url !== 'string' || !HTTP_URL.test(url))
       return fail<GetReason>('invalid-url', 'An http or https URL');

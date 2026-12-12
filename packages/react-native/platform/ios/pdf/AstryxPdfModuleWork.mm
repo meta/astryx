@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxPdfModule on iOS: a PDF page as a picture file (src/specs/pdf/NativeAstryxPdfModule.ts; the
-// Android twin is android/…/pdf/AstryxPdfModule.kt).
+// Lab code: not a support claim. AstryxPdfModule on iOS: a PDF page as a picture file
+// (src/specs/pdf/NativeAstryxPdfModule.ts; the Android twin is android/…/pdf/AstryxPdfModule.kt).
 //
 // - `renderPage({requestId, uri, pageIndex, maxPixels})`: the calling runtime's document (`file://`; a Preview project only
 //   what it may read, AstryxNamespaceMayReadFile on the symlink-resolved path the render opens, and nothing under the

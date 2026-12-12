@@ -9,7 +9,7 @@ import {fileURLToPath} from 'node:url';
 
 import {historyEntries, latestRevision, platformRevisionProblem} from './revision-history.mjs';
 
-const spec = history => `/**\n * A view.\n *\n * Owner: x. Platforms: iOS, Android. Since: today. Stability: exploration.\n * Version history: ${history}\n */\nexport const REVISION = 0;\n`;
+const spec = history => `/**\n * A view.\n *\n * Owner: x. Platforms: iOS, Android. Since: today. Stability: lab.\n * Version history: ${history}\n */\nexport const REVISION = 0;\n`;
 
 test('entries carry their platform mark, after the dash or before it; an unmarked entry concerns every platform', () => {
   const entries = historyEntries(spec('1 — first release; 2 — `colorScheme` (a revision-1 binary ignores it); 3 (iOS) — glass; 4 — (iOS, Android) both; 5 — (iOS) the first-show large title.'));
@@ -47,7 +47,7 @@ test('a platform may report below the latest only when every entry above is mark
 });
 
 test('a non-platform note in parentheses is not a mark', () => {
-  assert.deepEqual(historyEntries(spec('1 — first; 2 (build 23) — later; 3 — (a revision-2 binary ignores it) more.')), [
+  assert.deepEqual(historyEntries(spec('1 — first; 2 (a later fix) — later; 3 — (a revision-2 binary ignores it) more.')), [
     {revision: 1, platforms: null},
     {revision: 2, platforms: null},
     {revision: 3, platforms: null},

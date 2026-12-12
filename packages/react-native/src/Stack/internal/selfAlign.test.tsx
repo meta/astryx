@@ -6,7 +6,7 @@
  * - inside a library stack that does not stretch (VStack hAlign, HStack vAlign, Center), no node of the part sets
  *   `alignSelf`, so the stack's alignment places it;
  * - in a stretching parent (a default VStack, or a plain View, React Native's stretching column) the part keeps its
- *   `alignSelf: 'flex-start'` hug exactly as before, so default sizes do not move.
+ *   `alignSelf: 'flex-start'` hug, so default sizes do not move.
  * These read the test tree (style props on the host nodes from the parent down to the part), not native layout.
  */
 import React from 'react';
@@ -21,12 +21,10 @@ import {ButtonGroup} from '../../ButtonGroup/ButtonGroup';
 import {Center} from '../../Center/Center';
 import {ChatDictationButton} from '../../Chat/ChatDictationButton';
 import {CheckboxInput} from '../../CheckboxInput/CheckboxInput';
-import {Chip} from '../../Chip/Chip';
 import {Citation} from '../../Citation/Citation';
 import {CodeBlock} from '../../CodeBlock/CodeBlock';
 import {DropdownMenu} from '../../DropdownMenu/DropdownMenu';
 import {HStack} from '../../HStack/HStack';
-import {IconBadge} from '../../IconBadge/IconBadge';
 import {IconButton} from '../../IconButton/IconButton';
 import {Kbd} from '../../Kbd/Kbd';
 import {Spinner} from '../../Spinner/Spinner';
@@ -78,12 +76,6 @@ const PARTS: readonly Part[] = [
     stretchesInRow: false,
   },
   {
-    name: 'Chip',
-    element: <Chip id="part" label="Sort" />,
-    id: 'part',
-    stretchesInRow: false,
-  },
-  {
     name: 'Token',
     element: <Token id="part" label="Design" />,
     id: 'part',
@@ -110,16 +102,6 @@ const PARTS: readonly Part[] = [
   {
     name: 'Spinner',
     element: <Spinner id="part" />,
-    id: 'part',
-    stretchesInRow: false,
-  },
-  {
-    name: 'IconBadge',
-    element: (
-      <IconBadge id="part" count={3}>
-        <View style={{width: 24, height: 24}} />
-      </IconBadge>
-    ),
     id: 'part',
     stretchesInRow: false,
   },

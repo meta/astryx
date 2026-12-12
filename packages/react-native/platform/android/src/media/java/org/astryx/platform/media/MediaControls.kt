@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The volume, mute and loop a player carries (AstryxAudio version 3) as they are read
+// Lab code: not a support claim. The volume, mute and loop a player carries (AstryxAudio version 3) as they are read
 // from JavaScript and applied to a Media3 player: ExoPlayer has one volume and no mute of its own, so mute is kept
 // beside the asked volume and the player hears 0 while muted (unmuting restores the volume, as AVPlayer's `muted`
 // does on iOS); looping is `REPEAT_MODE_ONE`, so the player wraps to the start itself and never reaches `STATE_ENDED`.

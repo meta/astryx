@@ -28,7 +28,7 @@
  *   word-only control is narrower), with the `displayMode` it was measured for (`iconAndLabel` or `label`; a revision 1
  *   binary sends none, and draws icon and label whatever was asked).
  *
- * Owner: @astryxdesign/react-native. Platforms: iOS. Since: 2026-11-12. Stability: exploration.
+ * Owner: @astryxdesign/react-native. Platforms: iOS. Since: 2026-11-12. Stability: lab.
  * Version history: 1 — initial.
  */
 import {codegenNativeComponent} from 'react-native';

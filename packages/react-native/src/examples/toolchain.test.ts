@@ -801,7 +801,7 @@ describe('check-source-rules.mjs: the platform package spec evolution rules', ()
     ' *',
     ' * Version history (getConstants().version): 1 — the first versioned build; 2 — `present?(request)`.',
     ' *',
-    ' * Owner: fixture. Platforms: iOS, Android. Since: today. Stability: exploration.',
+    ' * Owner: fixture. Platforms: iOS, Android. Since: today. Stability: lab.',
     ' */',
     "import {TurboModuleRegistry} from 'react-native';",
     "import type {TurboModule} from 'react-native';",
@@ -912,7 +912,7 @@ describe('check-source-rules.mjs: seam names come from the platform subpath (R7)
   });
 });
 
-describe('check-source-rules.mjs: our sources never rely on a runtime shim (rc.2: no ./polyfills entry)', () => {
+describe('check-source-rules.mjs: our sources never rely on a runtime shim (there is no ./polyfills entry)', () => {
   it('reports the crypto global and fetch redirect modes outside tests and the installers', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-shims-'));
     writeTree(root, {

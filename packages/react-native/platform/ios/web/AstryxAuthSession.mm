@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxAuthSession on iOS: React Native's Turbo Native Module over AstryxAuthSessionService
+// Lab code: not a support claim. AstryxAuthSession on iOS: React Native's Turbo Native Module over
+// AstryxAuthSessionService
 // (AstryxAuthSessionService.mm: web sign-in behind the module's engine-neutral seam protocol). One service per module
 // instance, so the callback still goes only to the runtime that started the sign-in. It converts each call to the
 // seam's records, forwards it and answers with the same payload; another engine links AstryxAuthSessionService without

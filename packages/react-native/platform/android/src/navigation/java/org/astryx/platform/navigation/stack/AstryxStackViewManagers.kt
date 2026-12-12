@@ -1,10 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The Android view managers of the navigation capability's stack host (the host contract): the same
-// codegen components as iOS (`AstryxStackHost`, `AstryxStackScreen`; src/specs/navigation) with the same props and events.
-// The views adopt their generated native seam (<Name>Host): the managers write each changed prop through it, call
-// didUpdateProps after the transaction, and give each view an event sink that sends React Native's events. Colours keep
-// the screen's Android colour path (resolved here, resource colours included).
+// Lab code: not a support claim. The Android view managers of the navigation capability's stack host (the host
+// contract): the same codegen components as iOS (`AstryxStackHost`, `AstryxStackScreen`; src/specs/navigation) with the
+// same props and events. The views adopt their generated native seam (<Name>Host): the managers write each changed prop
+// through it, call didUpdateProps after the transaction, and give each view an event sink that sends React Native's
+// events. Colours keep the screen's Android colour path (resolved here, resource colours included).
 // Registered by AstryxPlatformNavigationPackage. Never recycled: a reused host or screen would keep another subtree's
 // fragments and state.
 package org.astryx.platform.navigation.stack

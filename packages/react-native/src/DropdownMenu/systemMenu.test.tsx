@@ -49,9 +49,12 @@ function FakeSystemMenu(props: SystemMenuProps): React.JSX.Element {
 }
 const FAKE: SystemMenuHost = {
   isAvailable: () => host.available,
-  version: () => null,
   component: FakeSystemMenu,
 };
+
+// The described rows' flags, by the names this flavour writes (describeMenu.ts).
+let DISABLED: object = {isDisabled: true};
+let DESTRUCTIVE: object = {isDestructive: true};
 
 const mounted: ReactTestRenderer[] = [];
 function render(node: React.ReactElement, withHost = true): ReactTestRenderer {
@@ -218,7 +221,7 @@ describe('system menu: description', () => {
               type: 'action',
               id: 'm.2.1',
               title: 'Minimap',
-              disabled: true,
+              ...DISABLED,
               state: 'off',
               keepsMenuPresented: true,
             },
@@ -256,7 +259,7 @@ describe('system menu: description', () => {
               inline: false,
               children: [{type: 'loading', id: 'm.5.loading'}],
             },
-            {type: 'action', id: 'm.6', title: 'Delete', destructive: true},
+            {type: 'action', id: 'm.6', title: 'Delete', ...DESTRUCTIVE},
           ],
         },
       ],
@@ -450,7 +453,7 @@ describe('system menu: ContextMenu and Selector', () => {
         id: 'o.2',
         title: 'Cherry',
         state: 'off',
-        disabled: true,
+        ...DISABLED,
       },
     ]);
     emit(() => host.props?.onSelect({id: 'o.1'}));

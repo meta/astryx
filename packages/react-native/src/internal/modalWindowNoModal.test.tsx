@@ -75,7 +75,6 @@ function failingHost(failures: number) {
   }
   provided = {
     isAvailable: () => true,
-    version: () => null,
     supports: kind => kind === 'overFullScreen',
     component: FailingHost,
   };

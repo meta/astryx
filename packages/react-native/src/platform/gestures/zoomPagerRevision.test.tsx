@@ -10,13 +10,13 @@
 import React from 'react';
 import {Text, UIManager} from 'react-native';
 import {act, create} from 'react-test-renderer';
-import type {PlatformNative} from '../../../platform/src/testing/index';
+import type {PlatformNative} from '../../../platform/src/nativeTypes';
 import {
   resetPlatformForTesting,
   resetPlatformRegistryForTesting,
-  setNativeForTesting,
   setPlatformInfoModuleForTesting,
 } from '../../../platform/src/testing/index';
+import {setNativeForTesting} from '../../../platform/src/nativeHandles';
 import {
   useZoomPagerDoubleTapCenters,
   useZoomPagerTwoFingerPan,

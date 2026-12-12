@@ -266,7 +266,7 @@ static BOOL AstryxChallengeIsPinnedOrigin(NSURLProtectionSpace *space, NSString 
   AstryxWebWarmPage *_warmPage;
   BOOL _adoptedWarmPage;
   NSUInteger _loadEvents;
-  // Revision 13 (content process end): `reloadsOnContentProcessEnd` (default YES: reload as before revision 13);
+  // Revision 13 (content process end): `reloadsOnContentProcessEnd` (default YES: reload the page in the same view);
   // `_contentProcessEnded`: the page's process ended and the view did not reload (the `reload` command loads the page
   // afresh from the last source below); the reports, for the hosted tests.
   BOOL _reloadsOnContentProcessEnd;
@@ -438,7 +438,7 @@ static BOOL AstryxChallengeIsPinnedOrigin(NSURLProtectionSpace *space, NSString 
  * page fits what this view would build — the app runtime's bundle with the same folder, no appended or replaced user
  * agent, page storage on (a warm page is built with the defaults) and no session cookies. The page is this view's from
  * now on: its handler reports to this view, its channel answers this view, and it goes with this view (a taken page is
- * never given back). Answers whether a page was adopted; with none ready the view builds its own as before.
+ * never given back). Answers whether a page was adopted; with none ready the view builds its own.
  */
 - (BOOL)adoptWarmPage
 {
@@ -692,7 +692,7 @@ static NSString *_Nullable OriginOf(NSURL *_Nullable url)
   }
   // Revision 12: adopt a warm page only where this view's page would be the same one (no session cookies to refuse).
   _warm = _pWarm;
-  // Revision 13: whether a page whose content process ends is loaded again by itself (the default, as before).
+  // Revision 13: whether a page whose content process ends is loaded again by itself (the default).
   _reloadsOnContentProcessEnd = _pReloadsOnContentProcessEnd;
   _warmBlocked = (session != nil && session.cookies.count > 0) || _pSessionCookies.count > 0;
   [self ensureWebView];
@@ -1373,7 +1373,7 @@ static NSString *ReasonFor(NSError *error)
 
 // Revision 13: the web content process ended (memory pressure in practice: a page too large to show; WebKit gives no
 // cause, so the reason is `terminated`). Reported as onWebContentProcessEnded; the view loads the page again only with
-// `reloadsOnContentProcessEnd` (the default, as before revision 13), else it stays empty until the `reload` command.
+// `reloadsOnContentProcessEnd` (the default), else it stays empty until the `reload` command.
 - (void)webViewWebContentProcessDidTerminate:(WKWebView *)webView
 {
   if (webView != _webView) return;

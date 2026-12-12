@@ -2,13 +2,13 @@
 
 /**
  * Codegen spec for the Astryx glass view (ios/material/AstryxGlassView.mm: UIKit; android/…/material/
- * AstryxGlassView.kt). Exploration-only. A glass surface whose React children live inside the glass: on iOS 26+ they
- * mount into the contentView of a UIVisualEffectView with UIGlassEffect, so an interactive glass responds to touches on
- * the Pressables inside it (its gesture sees touches on its descendants), and the glass can materialize, morph between
- * shapes and spring to a new layout as UIKit glass does. Inside an AstryxGlassContainerView it groups with its
- * neighbours. Below iOS 26 the glass is a system UIBlurEffect material (`intensity`) with a hairline edge behind the
- * children. Android: a plain view around the children (the library paints the tonal fill; Android has no backdrop
- * blur). `AstryxMaterialView` stays as the leaf material for existing callers.
+ * AstryxGlassView.kt). Lab code: not a support claim. A glass surface whose React children live inside the glass: on
+ * iOS 26+ they mount into the contentView of a UIVisualEffectView with UIGlassEffect, so an interactive glass responds
+ * to touches on the Pressables inside it (its gesture sees touches on its descendants), and the glass can materialize,
+ * morph between shapes and spring to a new layout as UIKit glass does. Inside an AstryxGlassContainerView it groups
+ * with its neighbours. Below iOS 26 the glass is a system UIBlurEffect material (`intensity`) with a hairline edge
+ * behind the children. Android: a plain view around the children (the library paints the tonal fill; Android has no
+ * backdrop blur). `AstryxMaterialView` stays as the leaf material for existing callers.
  *
  * Props:
  * - `variant`: `regular` | `clear` (UIGlassEffectStyle).
@@ -33,7 +33,7 @@
  * shape the view is the target under `pointerEvents` auto (the glass responds), outside it the touch passes through;
  * `box-none` always passes through. Reduce Transparency: UIKit makes the glass opaque; the library paints its opaque surface instead.
  *
- * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-10. Stability: exploration.
+ * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-10. Stability: lab.
  * Version history: 1 — initial.
  */
 import {codegenNativeComponent} from 'react-native';

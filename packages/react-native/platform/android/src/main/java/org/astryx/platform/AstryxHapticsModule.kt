@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Plays the library's haptic moments with View.performHapticFeedback on the current activity's
-// decor view. JS passes HapticFeedbackConstants names, preferred first (the library's androidHapticChain: e.g.
-// SEGMENT_TICK on API 34+, else CLOCK_TICK); this plays the first the device's API level has and nothing when none
+// Lab code: not a support claim. Plays the library's haptic moments with View.performHapticFeedback on the current
+// activity's decor view. JS passes HapticFeedbackConstants names, preferred first (the library's androidHapticChain:
+// e.g. SEGMENT_TICK on API 34+, else CLOCK_TICK); this plays the first the device's API level has and nothing when none
 // does. performHapticFeedback honours the system touch-feedback setting (HAPTIC_FEEDBACK_ENABLED) because no
 // FLAG_IGNORE_GLOBAL_SETTING is passed, and needs no VIBRATE permission. Each play is logged at debug level (tag
 // AstryxHaptics) so an emulator run can verify the calls; an emulator has no motor.

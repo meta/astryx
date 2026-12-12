@@ -374,9 +374,9 @@ function entryUpgradeable(appRoot, generatedNames = null) {
   const dir = path.join(appRoot, ENTRY_DIR);
   const markerFile = path.join(dir, GENERATED_FILE);
   if (!fs.existsSync(markerFile)) {
-    // Before the marker (0.0.1-rc.17 and earlier) every generated file opened with the generator's header. A folder
-    // holding only such files, all with names this generator writes, is its predecessor's output as far as can be told
-    // — regenerated, with the old folder moved aside (`aside`), since a hand edit inside one cannot be ruled out.
+    // A folder without the marker whose files all open with the generator's header and bear names this generator
+    // writes is an earlier generator's output as far as can be told — regenerated, with the old folder moved aside
+    // (`aside`), since a hand edit inside one cannot be ruled out.
     const present = existingFiles(dir, ENTRY_DIR);
     if (!present.length || !generatedNames) return {upgradable: false, why: 'no marker'};
     const header = Buffer.from(GENERATED_NOTE);
@@ -513,7 +513,7 @@ function adoptMarker(appRoot, files, diff) {
 /** The refusal for a .astryx/ that differs and is not an upgrade: what differs, why it was not regenerated, the remedy. */
 function entryDiffMessage(appRoot, diff, files = null) {
   const upgrade = entryUpgradeable(appRoot, files ? [...files.keys()] : null);
-  const why = upgrade.upgradable ? '' : upgrade.why === 'no marker' ? '; it carries no generator marker (written before 0.0.1-rc.18, or by hand)' : `; ${upgrade.why.startsWith('edited') ? 'edited by hand' : upgrade.why}`;
+  const why = upgrade.upgradable ? '' : upgrade.why === 'no marker' ? '; it carries no generator marker (an earlier generator wrote it, or a hand did)' : `; ${upgrade.why.startsWith('edited') ? 'edited by hand' : upgrade.why}`;
   return `${ENTRY_DIR}/ differs from package.json (${[...diff.missing.map(name => `${name} missing`), ...diff.changed.map(name => `${name} differs`), ...diff.extra.map(name => `${name} not generated`)].join(', ')})${why}: run \`shell\` to write it again`;
 }
 

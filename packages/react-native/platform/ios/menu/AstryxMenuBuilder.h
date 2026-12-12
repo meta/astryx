@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The one JSON → UIMenu builder: the system menu host (AstryxSystemMenu) and the navigation hosts' bar
-// item and title menus build their UIMenus here. See AstryxMenuBuilder.mm.
+// Lab code: not a support claim. The one JSON → UIMenu builder: the system menu host (AstryxSystemMenu) and the
+// navigation hosts' bar item and title menus build their UIMenus here. See AstryxMenuBuilder.mm.
 #import <UIKit/UIKit.h>
 
 NS_ASSUME_NONNULL_BEGIN

@@ -2,11 +2,10 @@
 
 /**
  * The platform's warning seam (src/warnings.ts): once per key, development only, printed as given; `/testing` reads
- * and resets it; the deprecated provider names go through it.
+ * and resets it.
  */
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
-import {AstryxNativeProvider, AstryxNativeRoot} from './deprecated';
 import {
   recordedWarnings,
   resetPlatformForTesting,
@@ -44,23 +43,4 @@ test('resetWarnings lets a key warn again; restore() resets it too', () => {
   expect(warnOnce('a', 'first')).toBe(true);
   resetPlatformForTesting();
   expect(hasWarned('a')).toBe(false);
-});
-
-test('the deprecated provider names warn once for the pair, through the seam', () => {
-  let tree!: renderer.ReactTestRenderer;
-  act(() => {
-    tree = renderer.create(
-      <AstryxNativeProvider>
-        <AstryxNativeRoot>{null}</AstryxNativeRoot>
-      </AstryxNativeProvider>,
-    );
-  });
-  expect(warn).toHaveBeenCalledTimes(1);
-  expect(String(warn.mock.calls[0]?.[0])).toMatch(
-    /is deprecated: AstryxAppRoot wires the platform's native hosts itself/,
-  );
-  expect(recordedWarnings().map(entry => entry.key)).toEqual([
-    'deprecated:native-provider',
-  ]);
-  act(() => tree.unmount());
 });

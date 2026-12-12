@@ -1,10 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxSecureStorage's work behind its native seam (the generated AstryxSecureStorageModule
-// interface), with no engine type: strings sealed with AES-GCM under an Android Keystore key per namespace and access
-// class (`whenUnlocked` needs setUnlockedDeviceRequired, API 28+), one value file and one key file per entry in the
-// runtime's namespace directory (its AstryxModuleHost's namespace; StorageSpace.secureDir), on the one storage thread.
-// User presence is not built here.
+// Lab code: not a support claim. AstryxSecureStorage's work behind its native seam (the generated
+// AstryxSecureStorageModule interface), with no engine type: strings sealed with AES-GCM under an Android Keystore key
+// per namespace and access class (`whenUnlocked` needs setUnlockedDeviceRequired, API 28+), one value file and one key
+// file per entry in the runtime's namespace directory (its AstryxModuleHost's namespace; StorageSpace.secureDir), on
+// the one storage thread. User presence is not built here.
 package org.astryx.platform.storage
 
 import android.content.Context

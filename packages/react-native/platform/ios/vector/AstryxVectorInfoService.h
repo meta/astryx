@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxVectorInfoService: AstryxVectorInfo's work behind its engine-neutral seam protocol, with no
-// React Native dependency. React Native's Turbo Native Module (AstryxVectorInfo.mm) holds one and forwards to it;
-// another engine links AstryxVectorInfoService.mm and calls it directly.
+// Lab code: not a support claim. AstryxVectorInfoService: AstryxVectorInfo's work behind its engine-neutral seam
+// protocol, with no React Native dependency. React Native's Turbo Native Module (AstryxVectorInfo.mm) holds one and
+// forwards to it; another engine links AstryxVectorInfoService.mm and calls it directly.
 #import <Foundation/Foundation.h>
 #import "AstryxVectorInfoModule.h"
 

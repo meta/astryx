@@ -19,8 +19,8 @@ import {peekKeyedChromeScroll} from '../../platform/chromeScroll';
 import {deliverBarEdgeForTesting} from '../chrome/barEdge';
 import {isSearchActive} from '../chrome/searchActive';
 import {NavigationRoot, ScreenScroll, createStack} from '../index';
-import type {StackOptions} from '../index';
 import {resetHeaderSearchWarnings} from './HeaderSearchField';
+import type {RouterStackOptions} from './options';
 
 type List = {Inbox: undefined};
 
@@ -56,7 +56,7 @@ function Inbox() {
   );
 }
 
-function mount(options: StackOptions): ReactTestRenderer {
+function mount(options: RouterStackOptions): ReactTestRenderer {
   const S = createStack<List>();
   let tree: ReactTestRenderer | undefined;
   act(() => {

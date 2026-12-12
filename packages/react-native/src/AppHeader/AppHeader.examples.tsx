@@ -20,7 +20,7 @@ import {
   useChromeScrollSource,
 } from '../platform/chromeScroll';
 import {SearchInput} from '../SearchInput/SearchInput';
-import {TabBar} from '../TabBar/TabBar';
+import {TabBar, TabBarItem} from '../TabBar/TabBar';
 import {TextInput} from '../TextInput/TextInput';
 import {AppHeader, type AppHeaderProps} from './AppHeader';
 
@@ -145,14 +145,12 @@ function Screen({
           <TabBar
             id="tabs"
             label="Tabs"
-            items={[
-              {key: 'library', label: 'Library', icon: 'grid'},
-              {key: 'activity', label: 'Activity', icon: 'bell'},
-            ]}
-            selectedKey={tab}
-            onSelect={setTab}
-            minimize="onScrollDown"
-          />
+            value={tab}
+            onChange={setTab}
+            minimize="onScrollDown">
+            <TabBarItem value="library" label="Library" icon="grid" />
+            <TabBarItem value="activity" label="Activity" icon="bell" />
+          </TabBar>
         ) : null}
       </View>
     </ChromeScrollProvider>
@@ -227,7 +225,14 @@ function NavigatorDemo(): React.JSX.Element {
           title: 'Q3 Planning',
           astryxHeader: {
             endContent: END,
-            search: {placeholder: 'Search files', onPress: noop},
+            search: (
+              <SearchInput
+                label="Search files"
+                placeholder="Search files"
+                value=""
+                onChange={noop}
+              />
+            ),
           },
         }}
         back={{title: 'Library'}}
@@ -257,7 +262,7 @@ export const examples = defineExamples<AppHeaderProps>({
     },
     {
       kind: 'platform',
-      text: 'With the content props the search field keeps its capsule and the buttons that take its place materialize in the bar (timed); the deprecated search description’s capsule reshapes into a circle only where the engine has its glass view (elsewhere it fades). Either rises with the large title by moving.',
+      text: 'The search field keeps its capsule and the buttons that take its place materialize in the bar (timed); it rises with the large title by moving.',
     },
     {
       kind: 'missing',
@@ -277,7 +282,7 @@ export const examples = defineExamples<AppHeaderProps>({
     },
     {
       kind: 'platform',
-      text: 'Default size: a large title with a subtitle grows its row to fit (it overflowed the 52 dp row before); Android’s search row holds Material’s 56 dp search bar: 72 dp with the content props (8 dp above and below), 64 dp with the deprecated search description.',
+      text: 'Default size: a large title with a subtitle grows its row to fit (it overflows a fixed 52 dp row); Android’s search row holds Material’s 56 dp search bar: 72 dp (8 dp above and below).',
     },
   ],
   platforms: ['ios', 'android'],

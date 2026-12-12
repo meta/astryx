@@ -14,7 +14,7 @@
  *   app's `renderScrollComponent` makes it the screen's scroll target (the system bar's soft edge follows its top)
  * RN/system control: `FlatList` in document order — not `inverted`. A flipped scroll view (scaleY −1) breaks UIKit's
  *   scroll-edge effect (iOS 26 drew the bar's soft edge over the whole transcript: the "white veil"), flips VoiceOver's
- *   reading order and has its own Android problems, so from 0.1.0-rc.5 the list is bottom-anchored by behaviour:
+ *   reading order and has its own Android problems, so the list is bottom-anchored by behaviour:
  *   - Its own scroller wherever it sits: inside another vertical list (a doc page of sections, an inline transcript in
  *     a settings list) React Native would make it a nested child — its render window from the parent's scroll metrics,
  *     the parent's scroll events as its own — and a list scrolled to its own end would render its top rows for a

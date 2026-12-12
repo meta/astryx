@@ -15,13 +15,14 @@
     "2026-11-13, the deep and babel fixtures crossed 1,452,000 after the day's changes (the full gate measured one-button-deep 1,453,201 B and one-button-babel 1,453,202 B: +30,467 since the glass-path measurement, from Button/IconButton/SearchField reach changes including the surface-aware SearchField fill and its nearest-surface context). The two rows are raised to the measured number + ~2 % (1,482,000); one-button stays inside its row.",
     "2026-11-13, PanZoomView (AstryxPanZoomView 1, a new controls view reached by the controls capability) and the evening's PasteButton display/shape, Large Content glyph and InlineSheet band changes: the full gate measured one-button 3,439,399 B, one-button-deep 1,488,706 B and one-button-babel 1,488,707 B. Rows raised to the measured number + ~2 % (one-button 3,508,000; deep/babel 1,519,000).",
     "2026-11-17, List/press/screen-scroll changes (the press controller checking travel at release, every library press target; the screen-scroll bottom inset; List row one stop) took the deep and babel fixtures past 1,519,000: the release-graph gate measured one-button-deep 1,522,197 B and one-button-babel 1,522,198 B (+3.2 KB; an A/B). one-button stays 2 KB inside its row. The two rows are raised to the measured number + ~2 % (1,553,000).",
-    "2026-11-19, List's reorder hold (a List keeps its rows' order while a row is mid-swipe on Android; src/List/internal/reorderHold.ts, reached from every swipe row through Item): the release-graph gate measured one-button 3,508,957 B, 957 B over 3,508,000 after the days since the last raise used its allowance. The row is raised to the measured number + ~2 % (3,579,000). The deep and babel rows stay inside 1,553,000 (measured 1,484,132 / 1,484,133 B)."
+    "2026-11-19, List's reorder hold (a List keeps its rows' order while a row is mid-swipe on Android; src/List/internal/reorderHold.ts, reached from every swipe row through Item): the release-graph gate measured one-button 3,508,957 B, 957 B over 3,508,000 after the days since the last raise used its allowance. The row is raised to the measured number + ~2 % (3,579,000). The deep and babel rows stay inside 1,553,000 (measured 1,484,132 / 1,484,133 B).",
+    "2026-12-11, plural rules from the optional @formatjs/intl-pluralrules peer (the library's own Intl.PluralRules and its 215 CLDR data modules removed; src/i18n/internal/pluralSelection.ts resolves the package with a guarded require): the fixtures resolve from the doc app's node_modules, and the doc app lists the package (its ar and he localizations), so each fixture now bundles formatjs's class (75 modules, about 115 KB). The release-graph gate measured one-button 3,559,578 B, one-button-deep 1,596,090 B and one-button-babel 1,596,091 B; the rows are raised to the measured numbers + ~2 % (3,631,000 / 1,628,000 / 1,628,000). An app without the package bundles none of it: one-button measured 3,444,466 B with the package removed."
   ],
   "fixtures": {
     "one-button": {
       "entry": "scripts/fixtures/one-button/index.js",
       "platform": "ios",
-      "maxBytes": 3579000,
+      "maxBytes": 3631000,
       "maxAssets": 0,
       "measured": {
         "bytes": 3369437,
@@ -34,7 +35,7 @@
     "one-button-deep": {
       "entry": "scripts/fixtures/one-button-deep/index.js",
       "platform": "ios",
-      "maxBytes": 1553000,
+      "maxBytes": 1628000,
       "maxAssets": 0,
       "measured": {
         "bytes": 1379695,
@@ -47,7 +48,7 @@
     "one-button-babel": {
       "entry": "scripts/fixtures/one-button-babel/index.js",
       "platform": "ios",
-      "maxBytes": 1553000,
+      "maxBytes": 1628000,
       "maxAssets": 0,
       "measured": {
         "bytes": 1379696,

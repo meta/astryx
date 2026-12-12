@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The open sign-in's URL claim the plugin writes into Expo's iOS delegates at prebuild, with the web
-// capability: the two calls of the library's AstryxOpenURLClaim.h (a public header of the AstryxPlatform pod), made by
-// the app's own code before anything else sees a URL. The library changes no method at run time, so these lines are the
-// only place the claim happens under Expo.
+// Lab code: not a support claim. The open sign-in's URL claim the plugin writes into Expo's iOS delegates at prebuild,
+// with the web capability: the two calls of the library's AstryxOpenURLClaim.h (a public header of the AstryxPlatform
+// pod), made by the app's own code before anything else sees a URL. The library changes no method at run time, so these
+// lines are the only place the claim happens under Expo.
 //
 // 1. SceneDelegate.swift (Expo SDK 58's template: `class SceneDelegate: ExpoAppSceneDelegate`): `scene(_:openURLContexts:)`
 //    hands Expo only `AstryxOpenURLUnclaimedContexts(URLContexts)`. Expo's scene delegate passes each URL to the app

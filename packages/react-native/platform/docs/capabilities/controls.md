@@ -1,6 +1,6 @@
 # The `controls` capability
 
-Exploration-only, private, source-only. It is not a release, is never published, and is not Astryx native support.
+Lab code: not Astryx native support or device qualification.
 
 The native button, text field and date pickers behind the library's presentation seam, and the swipe row, drag snap and zoom pager. Part of `@astryxdesign/react-native` (native capabilities opted in per app).
 

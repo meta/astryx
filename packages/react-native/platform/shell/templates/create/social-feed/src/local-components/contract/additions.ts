@@ -141,7 +141,7 @@ export interface RNAdditions extends Omit<NativeAdditions, 'doc'> {
    * LIBRARY DEFAULTS: a core enum prop whose library default differs from core's documented one (menus'
    * `presentation: 'auto'`). The value must be one of the prop's values (core's or libraryValues) and the prop must be in
    * `divergesFromUpstream` with its reason. Replaces the contract's `default`; `null` drops it, for a prop whose unset
-   * value means "another prop decides" (the date family's deprecated `nativePicker`: unset, `presentation` decides).
+   * value means "another prop decides" (the date family's legacy `nativePicker`: unset, `presentation` decides).
    */
   readonly libraryDefaults?: Readonly<Record<string, string | null>>;
   /**

@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The selectable text's styled text, built in one pass (AstryxSelectableText.rebuild).
+// Lab code: not a support claim. The selectable text's styled text, built in one pass (AstryxSelectableText.rebuild).
 //
 // Why not append to a SpannableStringBuilder run by run: every append moves the text's gap and adjusts every span
 // already there, and every setSpan re-sorts and re-indexes the whole span table (restoreInvariants), so a document of n

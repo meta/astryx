@@ -40,13 +40,12 @@ import {mediaPackage, videoViewAvailable} from '../media/native';
 import {probe, useCapabilities, type CapabilitiesState} from './context';
 import {
   PLATFORM_STATUS_NAMES,
-  type CapabilityName,
-  type CapabilityStatus,
   type PlatformStatus,
   type PlatformStatusName,
 } from './types';
 import {webPackage, webViewAvailable} from './useWebView';
 import {nativeAuthSession} from './useAuthSession';
+import {capabilityRevision} from '../../../platform/src/capabilityRevision';
 
 type Probe = {readonly available: boolean; readonly version: number | null};
 
@@ -83,7 +82,7 @@ function object(capability: AstryxCapability | null | undefined): Probe {
   const available = probe(() => capability.isAvailable());
   let version: number | null = null;
   try {
-    version = capability.version();
+    version = capabilityRevision(capability);
   } catch {
     version = null;
   }
@@ -130,7 +129,7 @@ export function probePlatform(): Readonly<Record<PlatformStatusName, Probe>> {
         AstryxSafeArea.isAvailable() &&
         isSafeAreaProviderAvailable() &&
         isSafeAreaViewAvailable(),
-      () => AstryxSafeArea.version(),
+      () => capabilityRevision(AstryxSafeArea),
     ),
     barcode: object(AstryxPlatform.capability('camera')?.AstryxBarcode),
     camera: view(
@@ -142,9 +141,8 @@ export function probePlatform(): Readonly<Record<PlatformStatusName, Probe>> {
     ),
     audio: object(media?.AstryxAudio),
     video: view(videoViewAvailable),
-    webView: view(
-      webViewAvailable,
-      () => web?.AstryxWebViewInfo.version() ?? null,
+    webView: view(webViewAvailable, () =>
+      web ? capabilityRevision(web.AstryxWebViewInfo) : null,
     ),
     authSession: object(nativeAuthSession()),
     nativeButton: view(() => isNativeControlAvailable('Button')),
@@ -204,42 +202,4 @@ export function usePlatformStatus(): Readonly<
 > {
   const state = useCapabilities();
   return React.useMemo(() => platformStatus(state), [state]);
-}
-
-const CAPABILITY_TO_STATUS: Readonly<
-  Record<CapabilityName, PlatformStatusName>
-> = {
-  haptics: 'haptics',
-  symbols: 'symbols',
-  material: 'material',
-  clipboard: 'clipboard',
-  filePicker: 'filePicker',
-  webContent: 'webView',
-  authSession: 'authSession',
-};
-
-/** @deprecated Use `usePlatformStatus()`; `engine` is `'Astryx platform'` where available, else `'default'`. Removed in 0.8.0. */
-export function useCapabilityStatus(): Readonly<
-  Record<CapabilityName, CapabilityStatus>
-> {
-  const status = usePlatformStatus();
-  return React.useMemo(() => {
-    const entries = (Object.keys(CAPABILITY_TO_STATUS) as CapabilityName[]).map(
-      name => {
-        const entry = status[CAPABILITY_TO_STATUS[name]];
-        return [
-          name,
-          {
-            engine: entry.available ? 'Astryx platform' : 'default',
-            available: entry.available,
-            enabled: entry.enabled,
-          },
-        ] as const;
-      },
-    );
-    return Object.fromEntries(entries) as Record<
-      CapabilityName,
-      CapabilityStatus
-    >;
-  }, [status]);
 }

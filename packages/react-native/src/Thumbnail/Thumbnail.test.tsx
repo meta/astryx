@@ -69,8 +69,8 @@ describe('Thumbnail', () => {
   });
 
   it('centres the upload spinner in the frame on both axes, whatever the ring or frame size', () => {
-    // Round-7 review: Spinner's root sets alignSelf flex-start, which beat the overlay's centring, so the ring sat on
-    // the frame's start edge. The ring now sits in its own box with no alignSelf and no size, centred by the overlay.
+    // Spinner's root sets alignSelf flex-start, which would beat the overlay's centring and put the ring on the
+    // frame's start edge. The ring sits in its own box with no alignSelf and no size, centred by the overlay.
     const {root} = renderThumb(<Thumbnail id="t" src={SRC} isLoading />);
     const ring = findAllByRole(root, 'progressbar')[0]!;
     const parentHost = (node: ReactTestInstance) => {

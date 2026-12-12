@@ -22,8 +22,8 @@
  * `restingInset`); its change event comes at an IME animation's start and end. Every Android dock's reports also reach
  * the library's shared keyboard frame (library-internal), whose hide then lands at the IME's start. There is no interactive dismissal
  * there; with a `transcriptNativeID` the native view instead hides the IME when a finger drags that transcript down (once
- * per gesture, the focused field keeps its focus; Google Messages' rule), on the UI thread. A binary older than this
- * change ignores the prop on Android (the keyboard stays up, as before).
+ * per gesture, the focused field keeps its focus; Google Messages' rule), on the UI thread. An Android binary without
+ * the prop ignores it (the keyboard stays up).
  *
  * Without the native view (web, Jest, an older binary) it is a plain `View`: the keyboard's start-and-end positions
  * still arrive through React Native's `Keyboard` events, and nothing follows the finger. Simulator and emulator

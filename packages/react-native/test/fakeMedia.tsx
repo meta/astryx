@@ -60,10 +60,11 @@ function createFakeVideoView(
 ): React.ComponentType<NativeVideoViewProps> {
   function FakeVideoView(props: NativeVideoViewProps): React.JSX.Element {
     views.push(props);
-    const {ref, handleRef, playerId} = props;
-    // The handle comes through `ref` (React 19: a prop) or, until 0.8.0, `handleRef`.
+    const {ref, playerId} = props;
+    // The handle comes through `ref` (React 19: a prop).
+    let handle = ref;
     React.useImperativeHandle(
-      ref ?? handleRef,
+      handle,
       () => ({
         startPictureInPicture: () => pipCalls.push(`start ${playerId}`),
         stopPictureInPicture: () => pipCalls.push('stop'),
@@ -86,12 +87,10 @@ export function fakeMedia({
   const pipCalls: string[] = [];
   const audio: AstryxAudioApi = {
     isAvailable: () => hasAudio,
-    version: () => (hasAudio ? 4 : null),
     supports: feature =>
       feature === 'background'
         ? hasAudio && background
         : feature === 'levels' && hasAudio,
-    supportsBackground: () => hasAudio && background,
     // The audio mode (feature `audio-mode`): accepted; this fake has no output and no session events.
     setAudioMode: async () =>
       hasAudio ? {ok: true} : {ok: false, reason: 'no-module'},
@@ -109,7 +108,7 @@ export function fakeMedia({
       hasAudio ? {ok: true} : {ok: false, reason: 'no-module'},
     setCacheLimit: () =>
       hasAudio ? {ok: true} : {ok: false, reason: 'no-module'},
-    // The round-2 shape: a player with `state` and `subscribe`; the deprecated third argument is one more subscriber.
+    // The round-2 shape: a player with `state` and `subscribe`; a third argument is one more subscriber.
     open: (
       input: MediaSource | {items: readonly MediaSource[]; startIndex?: number},
       options: MediaPlayerOptions = {},
@@ -247,9 +246,7 @@ export function fakeMedia({
   const media: MediaCapabilityModule = {
     AstryxAudio: audio,
     NativeVideoView: nativeVideoView,
-    VideoView: nativeVideoView,
     isNativeVideoViewAvailable: () => video,
-    isVideoViewAvailable: () => video,
   };
   scriptCapabilityPackage('media', media);
   return {audio, players, views, pipCalls, restore: restoreCapabilityPackages};

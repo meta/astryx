@@ -211,7 +211,7 @@ export type ItemNativeSwipe = Pick<
   | 'onThreshold'
   | 'onSettle'
   | 'onCommit'
-  | 'handleRef'
+  | 'ref'
 >;
 
 /** The native swipe row's revision that honours a row's back-gesture contract (`leadingDrag` / `trailingDrag`). */

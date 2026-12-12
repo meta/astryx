@@ -85,7 +85,7 @@ function pick({
   };
 }
 
-/** `own`'s actions with "Show menu" appended and the handler chained (own actions run as before). */
+/** `own`'s actions with "Show menu" appended and the handler chained (own actions run unchanged). */
 export function mergeShowMenu(
   own: AccessibilityActionProps & {onActivate?: () => void},
   menu: Pick<ContextMenuActionValue, 'label' | 'open'>,

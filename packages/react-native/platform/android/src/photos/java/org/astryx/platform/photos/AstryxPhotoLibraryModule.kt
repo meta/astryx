@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxPhotoLibrary on Android, React Native's Turbo Native Module (src/specs/photos/
+// Lab code: not a support claim. AstryxPhotoLibrary on Android, React Native's Turbo Native Module (src/specs/photos/
 // NativeAstryxPhotoLibrary.ts; the iOS twin is ios/photos/AstryxPhotoLibrary.mm). The work lives in AstryxPhotoLibraryWork
 // (AstryxPhotoLibraryWork.kt: MediaStore access, listing, albums, asset info, export and change events behind the native
 // seam, no React Native type; its header describes the behaviour). This module decodes React Native's maps into the

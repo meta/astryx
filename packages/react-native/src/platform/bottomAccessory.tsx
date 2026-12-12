@@ -7,8 +7,8 @@
  *   coordinates, or null), `useBottomAccessoryReport()` (what a docking library component spreads on its dock) and
  *   `useBottomAccessoryTopReport(top)` (a component that knows its resting top: InlineSheet)
  * @position Library addition (Showcase nub): a host's floating control keeps above a docked composer as it
- *   keeps above the keyboard. Build 21: the Chat thread's quoted reply grew the composer past the nub's reserved
- *   bottom band and the nub sat on the quote's ×.
+ *   keeps above the keyboard, so a Chat thread's quoted reply that grows the composer past the nub's reserved
+ *   bottom band does not leave the nub on the quote's ×.
  *
  * The keyboard is a frame the system reports; a composer docked on it (or on the home indicator) is the input accessory
  * the system does not report. Library components that dock a bar at the bottom report their own measured top here, so
@@ -16,7 +16,7 @@
  * host control: only the library's docking components report, inside a scope the host opens. Outside a provider
  * reporting does nothing and the top is null.
  *
- * Limits (exploration): a docked accessory on a screen still mounted under a pushed one keeps reporting (the host
+ * Limits (lab): a docked accessory on a screen still mounted under a pushed one keeps reporting (the host
  * control then rests higher than needed there); a frame is re-measured on its own layout changes, not when an ancestor
  * moves it (a push animation).
  */

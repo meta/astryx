@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. See AstryxEngineHooks.h.
+// Lab code: not a support claim. See AstryxEngineHooks.h.
 #import "AstryxEngineHooks.h"
 
 static AstryxMainQueueSyncRunner sMainQueueSyncRunner;

@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxWebViewInfo's work behind its native seam (the generated AstryxWebViewInfoModule interface),
-// with no engine type: AstryxWebView's behaviour revision in this binary, `channelIsolation` (this device's WebView runs
-// the page channel over document-start scripts and WebMessageListener) and `pageProfile` (the app's page views have a
-// profile of their own, AstryxWebStoreRule.kt).
+// Lab code: not a support claim. AstryxWebViewInfo's work behind its native seam (the generated AstryxWebViewInfoModule
+// interface), with no engine type: AstryxWebView's behaviour revision in this binary, `channelIsolation` (this device's
+// WebView runs the page channel over document-start scripts and WebMessageListener) and `pageProfile` (the app's page
+// views have a profile of their own, AstryxWebStoreRule.kt).
 package org.astryx.platform.web
 
 import org.astryx.platform.seam.AstryxWebViewInfoSeamConstants

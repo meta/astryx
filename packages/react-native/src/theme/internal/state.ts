@@ -454,7 +454,7 @@ const noFallback = (): null => null;
 /**
  * The current provider's inputs, or the no-provider defaults (core default theme, system mode, settings off). Inside a
  * provider (every app) it is one context read: the window's scheme and dimensions are the provider's to follow, so a
- * component does not subscribe to them itself (each useAstryx used to add a dimensions listener and a colour-scheme store,
+ * component does not subscribe to them itself (a dimensions listener and a colour-scheme store per useAstryx would be
  * the bulk of a list cell's mount); outside one it follows them through one external store.
  */
 export function useAstryxContextValue(): AstryxContextValue {

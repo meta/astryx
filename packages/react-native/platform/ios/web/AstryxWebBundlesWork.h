@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxWebBundlesWork: AstryxWebBundles' work behind the engine-neutral AstryxWebBundlesModule. See
-// AstryxWebBundles.mm.
+// Lab code: not a support claim. AstryxWebBundlesWork: AstryxWebBundles' work behind the engine-neutral
+// AstryxWebBundlesModule. See AstryxWebBundles.mm.
 #import <AstryxPlatform/AstryxWebBundlesModule.h>
 #import <Foundation/Foundation.h>
 

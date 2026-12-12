@@ -29,7 +29,7 @@
  * request interception; false: the module answers `unavailable` and the wrapper's `isAvailable()` is false). No fallback.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-12.
- * Stability: exploration.
+ * Stability: lab.
  *
  * What it carries: `capture`, `cancel`, the `isSupported` constant. Every method is optional (R3), takes one request
  * object (R4) and resolves `{status: 'ok' | 'cancelled' | 'error', reason, message}` (R5, R11); the reasons: `timeout`

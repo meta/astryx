@@ -30,6 +30,9 @@ import {codeForm} from '../../scripts/same-code.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'src');
 const TOKEN_REACH = path.join(SRC, 'theme', 'tokenReach.data.json');
+/** The deprecation reading (scripts/deprecation), or null in a tree without the deprecated API (the open package's export). */
+const DEPRECATION_MODULE = path.join(ROOT, '..', 'scripts', 'deprecation', 'index.mjs');
+const DEPRECATION = fs.existsSync(DEPRECATION_MODULE) ? await import(new URL('../../scripts/deprecation/index.mjs', import.meta.url)) : null;
 const ts = createRequire(path.join(ROOT, '..', 'package.json'))('typescript');
 
 /** Block name → the symbols it shows, in order: [file under src/, symbol]. */
@@ -63,7 +66,7 @@ export const BLOCKS = {
   AstryxAudio: [['media/types.ts', 'AstryxAudioApi'], ['media/types.ts', 'MediaPlayer'], ['media/types.ts', 'MediaPlayerOptions']],
   AstryxStorage: [['storage/storage.ts', 'AstryxStorageApi'], ['storage/storage.ts', 'StorageReason']],
   AstryxSecureStorage: [['storage/storage.ts', 'AstryxSecureStorageApi'], ['storage/storage.ts', 'SecureSetOptions'], ['storage/storage.ts', 'SecureStorageReason']],
-  AstryxFiles: [['storage/files.ts', 'AstryxFilesApi'], ['storage/files.ts', 'DownloadOptions'], ['storage/files.ts', 'ExportOptions'], ['storage/files.ts', 'FilesReason']],
+  AstryxFiles: [['storage/files.ts', 'AstryxFilesApi'], ['storage/files.ts', 'DownloadOptions'], ['storage/files.ts', 'FilesReason']],
   AstryxNetwork: [['network/network.ts', 'AstryxNetworkApi'], ['network/network.ts', 'NetworkState'], ['network/network.ts', 'NetworkReason'], ['network/fetchUntrusted.ts', 'UntrustedFetchOptions'], ['network/fetchUntrusted.ts', 'UntrustedFetchResponse'], ['network/fetchUntrusted.ts', 'UntrustedFetchReason']],
   readBundledAsset: [['storage/bundledAsset.ts', 'ReadBundledAssetOptions'], ['storage/bundledAsset.ts', 'BundledAssetErrorCode']],
   AstryxUpdates: [['updates/updates.ts', 'AstryxUpdatesApi'], ['updates/types.ts', 'UpdateProvider'], ['updates/types.ts', 'RunningApp'], ['updates/types.ts', 'UpdateCheck'], ['updates/types.ts', 'UpdateOffer'], ['updates/types.ts', 'UpdateCheckReason'], ['updates/types.ts', 'UpdatesReason'], ['updates/types.ts', 'UseAppUpdateOptions'], ['updates/types.ts', 'AppUpdateState']],
@@ -145,18 +148,17 @@ function tidy(text) {
   const shrunk = text.replace(/\/\*\*((?:(?!\*\/)[\s\S])*)\*\//g, (_all, inner) => {
     const words = inner.replace(/^\s*\*\s?/gm, '').replace(/\s+/g, ' ').trim();
     const sentences = words.split(/(?<=\.)\s/);
-    const deprecated = words.indexOf('@deprecated');
-    if (deprecated >= 0) {
-      // Keep the deprecation and its removal horizon ("Removed in 0.8.0."), not only the first sentence.
-      const tail = words.slice(deprecated).split(/(?<=\.)\s/);
-      const horizon = tail.slice(1).find(sentence => /^Removed\b/.test(sentence));
-      return `/** ${[tail[0], horizon].filter(Boolean).join(' ')} */`;
-    }
+    // A note the internal-only reading (scripts/deprecation) recognizes is kept whole, not only its first sentence; the
+    // open package's export has no such reading.
+    const deprecation = DEPRECATION?.deprecationSentence(words) ?? null;
+    if (deprecation !== null) return `/** ${deprecation} */`;
     return `/** ${sentences[0]} */`;
   });
   return shrunk
     .split('\n')
     .map(line => line.replace(/\s+$/, ''))
+    // The deprecated-only block markers (scripts/deprecated-paths.json) are not API: their contents are kept.
+    .filter(line => !/^\s*\/\/ \/?deprecated-only$/.test(line))
     .join('\n');
 }
 

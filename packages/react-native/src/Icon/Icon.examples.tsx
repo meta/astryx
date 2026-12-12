@@ -25,7 +25,7 @@ export const examples = defineExamples<IconProps>({
     },
     {
       kind: 'missing',
-      text: 'Under a theme with no icon set at all (a custom theme the library has no masks for) a built-in name draws an empty frame of the icon size, not the development error core’s spec asks for: platform symbols (SF Symbols, Material Symbols) are not built in this exploration',
+      text: 'Under a theme with no icon set at all (a custom theme the library has no masks for) a built-in name draws an empty frame of the icon size, not the development error core’s spec asks for: platform symbols (SF Symbols, Material Symbols) are not built in',
     },
   ],
   platforms: ['ios', 'android'],

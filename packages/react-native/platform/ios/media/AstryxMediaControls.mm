@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. See AstryxMediaControls.h.
+// Lab code: not a support claim. See AstryxMediaControls.h.
 #import "AstryxMediaControls.h"
 
 double AstryxMediaVolumeClamped(double volume)

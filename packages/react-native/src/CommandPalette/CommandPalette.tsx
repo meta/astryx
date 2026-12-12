@@ -414,7 +414,7 @@ function PaletteSheet({
   // out only at the dock's settled report (`dockedIme`), where that translation is 0 again: no lift from the keyboard
   // event, no JavaScript per frame. The panel keeps its resting height throughout; its rise stops where its top meets the
   // window's top inset (`room`), and the part of it the IME covers is its own bottom padding (`under`), so its content
-  // ends on the IME's top once settled exactly where the laid-out lift used to put it (BottomSheet's native lift,
+  // ends on the IME's top once settled exactly where the laid-out lift puts it (BottomSheet's native lift,
   // BottomSheet.shared.tsx, the same arithmetic). iOS, the dialog form and binaries without the dock keep the lift below.
   const liftsNatively =
     isAndroid() && !isHidden && isKeyboardDockFollowingAvailable();

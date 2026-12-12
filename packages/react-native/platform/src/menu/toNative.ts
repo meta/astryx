@@ -9,7 +9,12 @@
  *   {t: 'loading', id}
  * The root is {title, heading?, children}; `heading` is drawn as the menu title, `title` is not. Optional fields are omitted rather than sent as false or empty.
  */
-import type {SystemMenuDescription, SystemMenuElement} from './types';
+import type {
+  SystemMenuAction,
+  SystemMenuDescription,
+  SystemMenuElement,
+  SystemMenuGroup,
+} from './types';
 import {sfSymbolFor} from './symbols';
 
 export type NativeMenuJSONElement =
@@ -56,9 +61,7 @@ function element(
     title: node.title,
     ...(node.subtitle !== undefined ? {subtitle: node.subtitle} : null),
     ...(image !== undefined ? {image} : null),
-    ...((node.isDisabled ?? node.disabled) === true
-      ? {disabled: true as const}
-      : null),
+    ...(isDisabledOf(node) === true ? {disabled: true as const} : null),
   };
   if (node.type === 'menu') {
     return {
@@ -81,9 +84,7 @@ function element(
       ? {glyph: node.glyph}
       : null),
     ...(node.state !== undefined ? {state: node.state} : null),
-    ...((node.isDestructive ?? node.destructive) === true
-      ? {destructive: true as const}
-      : null),
+    ...(isDestructiveOf(node) === true ? {destructive: true as const} : null),
     ...(node.keepsMenuPresented === true
       ? {keepsMenuPresented: true as const}
       : null),
@@ -99,4 +100,18 @@ export function toNativeMenu(
     ...(menu.heading !== undefined ? {heading: menu.heading} : null),
     children: menu.children.map(child => element(child, symbols)),
   };
+}
+
+/** The menu node's disabled flag (`isDisabled`). */
+function isDisabledOf(
+  node: SystemMenuAction | SystemMenuGroup,
+): boolean | undefined {
+  let value = node.isDisabled;
+  return value;
+}
+
+/** The menu action's destructive flag (`isDestructive`). */
+function isDestructiveOf(node: SystemMenuAction): boolean | undefined {
+  let value = node.isDestructive;
+  return value;
 }

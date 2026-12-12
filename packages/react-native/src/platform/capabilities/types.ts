@@ -9,11 +9,9 @@
  * older binary, a capability whose native code the app did not opt in) is the platform's answer,
  * `isAvailable() === false`, and the provider's `isPlatformEnabled={false}` makes every component take its fallback.
  *
- * Exploration code, not a stable API: these types may change without notice.
+ * Lab code, not a stable API: these types may change without notice.
  */
 import type {
-  AuthSessionReason,
-  GlassContainerViewProps,
   HapticKind,
   NativeGlassShape,
   NativeGlassViewProps,
@@ -74,9 +72,6 @@ export interface HapticEvent {
 export type IconSource = 'theme' | 'platform';
 export type IconSourcePreference =
   IconSource | ((themeName: string) => IconSource);
-
-/** @deprecated The props of the platform's glass container: `GlassContainerViewProps` from `@astryxdesign/react-native`. Removed in 0.8.0. */
-export type GlassContainerProps = GlassContainerViewProps;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Chrome glass
@@ -199,34 +194,6 @@ export interface PlatformStatus {
   readonly enabled: boolean;
 }
 
-/** @deprecated The engine-set era's seven names; `PlatformStatusName` (`webContent` is `webView`). Removed in 0.8.0. */
-export type CapabilityName =
-  | 'haptics'
-  | 'symbols'
-  | 'material'
-  | 'clipboard'
-  | 'filePicker'
-  | 'webContent'
-  | 'authSession';
-
-/** @deprecated Use `PLATFORM_STATUS_NAMES`. Removed in 0.8.0. */
-export const CAPABILITY_NAMES: readonly CapabilityName[] = [
-  'haptics',
-  'symbols',
-  'material',
-  'clipboard',
-  'filePicker',
-  'webContent',
-  'authSession',
-];
-
-/** @deprecated Use `PlatformStatus` (`engine` is `'Astryx platform'` where available, else `'default'`). Removed in 0.8.0. */
-export interface CapabilityStatus {
-  readonly engine: string;
-  readonly available: boolean;
-  readonly enabled: boolean;
-}
-
 // The platform layer's declarations: the names stay exported here for one build.
 export {FILE_PICKER_SOURCES} from '../../../platform/src/index';
 export type {
@@ -243,9 +210,7 @@ export type {
   NativeWebViewFailure,
   NativeWebViewHandle,
   NativeWebViewProps,
-  WebContentSource,
   WebContentErrorReason,
-  WebContentError,
   WebSessionCookie,
   WebSessionOptions,
   WebViewFeature,
@@ -257,26 +222,6 @@ export type {
   WebEngineViewHandle,
   WebEngineViewProps,
 } from '../../../platform/src/host';
-
-/**
- * @deprecated The first build's sign-in reasons (`useAuthSession().start`): `AuthSessionReason` plus the common
- * `no-module`, `not-allowed` and `error`, which `SignInResult` carries as an `AstryxResult`. Removed in 0.8.0.
- */
-export type AuthSessionUnavailableReason =
-  AuthSessionReason | 'no-module' | 'not-allowed' | 'error';
-
-/**
- * @deprecated The first build's sign-in result, what `useAuthSession().start` still resolves; `signIn` resolves the
- * platform's `SignInResult` (`{ok: true, url} | {ok: false, reason, message?}`). Removed in 0.8.0.
- */
-export type AuthSessionResult =
-  | {readonly status: 'success'; readonly url: string}
-  | {readonly status: 'cancelled'}
-  | {
-      readonly status: 'unavailable' | 'failed';
-      readonly reason: AuthSessionUnavailableReason;
-      readonly message?: string;
-    };
 
 // The platform layer's declarations: the names stay exported here for one build.
 export {HAPTIC_KINDS} from '../../../platform/src/index';

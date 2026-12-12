@@ -44,7 +44,6 @@ export function setWebSessionsModuleForTesting(
 
 export const AstryxWebSessions: AstryxWebSessionsApi = {
   isAvailable: () => module() !== null,
-  version: () => moduleVersion(module()),
   async create(options) {
     // Version 2: an older module would ignore `allowsPageStorage` and the view's page would keep its storage; a privacy
     // guarantee is never silently dropped, so the request is refused as `unsupported`.

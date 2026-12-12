@@ -650,6 +650,7 @@
   .xln7xf2:not(#\#){font:inherit}
   .x15r89dc:not(#\#){grid-area:1 / 1}
   .x10a8y8t:not(#\#){inset:0}
+  .x1anvkwx:not(#\#){inset:auto}
   .xh3736h:not(#\#){inset:unset}
   .xkdpibf:not(#\#){margin:-1px}
   .x1ghz6dp:not(#\#){margin:0}
@@ -2938,7 +2939,7 @@
   .x1s928wv:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#)::after{content:""}
   .x4jt1l0:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#)::before{content:"\200B";content:"\200B" / ""}
   .x1jidjzq:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#)::before{content:"\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0\A\A0"}
-  .x46gnpd:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#)::before{content:attr(data-line)}
+  .x1qwrmnx:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#)::before{content:attr(data-line);content:attr(data-line) / ""}
   .x1mls8ih:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#)::before{content:counter(astryx-list, lower-alpha) "."}
   .xdaf9gw:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#)::before{content:counter(astryx-list, lower-roman) "."}
   .xc2ndz5:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#):not(#\#)::before{content:counter(astryx-list) "."}

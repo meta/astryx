@@ -92,7 +92,6 @@ export function createNativeActionSheet(): ActionSheetHost {
         );
       }
     },
-    version: () => moduleVersion(module()),
   };
 }
 

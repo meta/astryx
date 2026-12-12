@@ -52,7 +52,7 @@
  * module and the thumbnail view are not served to projects).
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-13.
- * Stability: exploration.
+ * Stability: lab.
  *
  * What it carries: The first release: `getAccess`, `requestAccess`, `presentLimitedPicker`, `listAssets`,
  * `exportAssets`, `cancelExport`, `onLibraryChange`, `onExportProgress`. Every method is optional (R3), takes at most

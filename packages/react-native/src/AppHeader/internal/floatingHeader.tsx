@@ -76,7 +76,7 @@ import {useAstryx} from '../../theme/useAstryx';
 import type {
   FloatingHeaderAction,
   FloatingHeaderCoreProps,
-} from '../../FloatingHeader/FloatingHeader.contract';
+} from '../../FloatingHeader/internal/props';
 import {useFloatingHeaderStyles} from '../../FloatingHeader/FloatingHeader.styles';
 import {HeaderInterpolations} from '../../FloatingHeader/internal/interpolations';
 import {
@@ -134,7 +134,7 @@ export function useFloatingHeaderScroll(): {
   onScroll: (...args: unknown[]) => void;
 } {
   // The chrome scroll source (platform/chromeScroll): the screen's when inside a ChromeScrollProvider, else this
-  // component's own (as before).
+  // component's own.
   const {scrollY, onScroll} = useChromeScroll();
   return {scrollY, onScroll};
 }
@@ -162,7 +162,7 @@ const REST_GLYPH = 17;
  */
 const FIELD_HANDOFF = 12;
 
-/** AppHeader's floating variant (the deprecated FloatingHeader is this component under its old name). */
+/** AppHeader's floating variant. */
 export function FloatingHeaderView({
   title,
   titleMenuItems,
@@ -1000,7 +1000,7 @@ export function FloatingHeaderView({
                 fieldBox,
                 {opacity: fieldFade, transform: [{translateY: rise}]},
               ]}>
-              {/* The field's glyph at rest: the bar's glyph at 85 %, as the deprecated starter draws it. */}
+              {/* The field's glyph at rest: the bar's glyph at 85 %, as the search starter draws it. */}
               <View style={[s.fieldGlyph, {width: TARGET / 2}]}>
                 <View style={{transform: [{scale: 0.85}]}}>
                   <IconFrameContext.Provider value={GLYPH}>

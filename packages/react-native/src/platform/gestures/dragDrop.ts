@@ -13,7 +13,7 @@
  * finger in the layer, zones measured at the lift.
  *
  * The rules shared by the native views, the drawn drag and the library's lists are this file's pure functions
- * (insertionIndex, autoScrollStep). Exploration code, not a stable API.
+ * (insertionIndex, autoScrollStep). Lab code, not a stable API.
  *
  *   const dnd = useNativeDragDrop();   // null: draw it (platform off, Jest, a binary without the views)
  *   <dnd.DragItem itemId="card-7" itemType="card" onEnd={({operation, dropped}) => …}>{card}</dnd.DragItem>

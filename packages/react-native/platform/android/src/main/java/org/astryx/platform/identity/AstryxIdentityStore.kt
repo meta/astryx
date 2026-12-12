@@ -1,8 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Where a namespace's client identities live on Android, and how its requests find the one bound to a
-// host (the counterpart of ios/identity/AstryxClientIdentityStore.mm). Used by AstryxClientIdentityModule, the project's
-// TLS key manager (AstryxIdentityKeyManager.kt), the project's web views and AstryxProjectData.clear.
+// Lab code: not a support claim. Where a namespace's client identities live on Android, and how its requests find the
+// one bound to a host (the counterpart of ios/identity/AstryxClientIdentityStore.mm). Used by
+// AstryxClientIdentityModule, the project's TLS key manager (AstryxIdentityKeyManager.kt), the project's web views and
+// AstryxProjectData.clear.
 //
 // - Key and certificate chain: the Android Keystore entry `astryx.identity.<namespace>.<label>`.
 // - Record: `<noBackupFilesDir>/AstryxIdentity/<namespace>/<label>.json` — {hardware, hasCertificate, hosts}.
@@ -123,10 +124,11 @@ internal object AstryxIdentityStore {
 
   /**
    * Whether `*.base` would span more than one site (as iOS): `base` is a public suffix (`co.uk`, `com`, a wildcard
-   * suffix such as `test.kawasaki.jp`) by the bundled Public Suffix List's ICANN section (AstryxPublicSuffix), or has an
-   * empty label.
+   * suffix such as `test.kawasaki.jp`) by the package's Public Suffix List table (AstryxPublicSuffix; without one every
+   * name is a public suffix, so every wildcard is too broad), or has an empty label.
    */
-  fun wildcardBaseTooBroad(base: String): Boolean = base.split('.').any { it.isEmpty() } || AstryxPublicSuffix.isPublicSuffix(base)
+  fun wildcardBaseTooBroad(base: String, table: AstryxPublicSuffix.Table = AstryxPublicSuffix.table()): Boolean =
+      base.split('.').any { it.isEmpty() } || AstryxPublicSuffix.isPublicSuffix(base, table)
 
   /** A binding's host entries, validated and lower-cased; null with the offending entry when one is not allowed. */
   /** The first pattern runtime `namespace` may not bind: the app's own runtime binds exact hosts only (no `*.`). */

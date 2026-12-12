@@ -24,8 +24,8 @@ import {
   DATE_PICKER_VIEW_NAME,
   resetPlatformForTesting,
   resetPlatformRegistryForTesting,
-  setNativeForTesting,
 } from '../../../../platform/src/testing/index';
+import {setNativeForTesting} from '../../../../platform/src/nativeHandles';
 import type {
   DatePickerModuleResult as PickerResult,
   DatePickerModuleSpec as Spec,

@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxFiles on iOS: React Native's Turbo Native Module over AstryxFilesService
+// Lab code: not a support claim. AstryxFiles on iOS: React Native's Turbo Native Module over AstryxFilesService
 // (AstryxFilesService.mm, the module's behaviour behind its engine-neutral seam protocol). It converts each call to the
 // seam's records, forwards it to the work and answers with the same payload; another engine links AstryxFilesService
 // without this file.

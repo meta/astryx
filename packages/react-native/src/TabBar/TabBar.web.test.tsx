@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * TabBar's web shape (lab TabBar's): `<TabBarItem>` children with `value` / `onChange` / `onReselect` / `moreValue`. The
- * earlier `items` form and FloatingTabBar stay (deprecated) and draw exactly the same host tree, on iOS and Android.
+ * TabBar's web shape (lab TabBar's): `<TabBarItem>` children with `value` / `onChange` / `onReselect` / `moreValue`, on
+ * iOS and Android.
  */
 import React from 'react';
 import {Platform, Text} from 'react-native';
@@ -14,7 +14,6 @@ import {
   BottomAccessory,
   useBottomAccessoryPlacement,
 } from '../BottomAccessory/BottomAccessory';
-import {FloatingTabBar} from '../FloatingTabBar/FloatingTabBar';
 import {Icon} from '../Icon/Icon';
 import {IconButton} from '../IconButton/IconButton';
 import {AstryxCapabilitiesProvider} from '../platform/capabilities';
@@ -136,81 +135,7 @@ function MiniPlayer(): React.JSX.Element {
 }
 
 describe('TabBar web shape', () => {
-  describe.each(['ios', 'android'] as const)('%s', os => {
-    it('children draw exactly what the items form draws (badges, dot, disabled, ids, names), with the accessory circle and a bottom accessory', () => {
-      onPlatform(os, () => {
-        const shared: Partial<TabBarProps> = {
-          id: 'bar',
-          label: 'Tabs',
-          scrollSource: createChromeScroll(),
-        };
-        const scroll = shared.scrollSource as ChromeScroll;
-        const old = wrap(
-          <TabBar
-            {...shared}
-            scrollSource={scroll}
-            label="Tabs"
-            items={ITEMS}
-            selectedKey="library"
-            onSelect={jest.fn()}
-            accessory={{label: 'Create', icon: 'plus', onClick: jest.fn()}}
-            accessoryEdge="start"
-            bottomAccessory={
-              <BottomAccessory label="Now playing">{null}</BottomAccessory>
-            }
-          />,
-        );
-        const next = wrap(
-          <TabBar
-            {...shared}
-            scrollSource={scroll}
-            label="Tabs"
-            value="library"
-            onChange={jest.fn()}
-            accessory={
-              <IconButton icon="plus" label="Create" onClick={jest.fn()} />
-            }
-            accessoryEdge="start"
-            bottomAccessory={
-              <BottomAccessory label="Now playing">{null}</BottomAccessory>
-            }>
-            {CHILDREN}
-          </TabBar>,
-        );
-        expect(drawn(next)).toBe(drawn(old));
-        expect(drawn(next)).toContain('bar-bottom-accessory');
-        expect(drawn(next)).toContain('bar-accessory');
-      });
-    });
-
-    it('FloatingTabBar (deprecated) still draws the same bar', () => {
-      onPlatform(os, () => {
-        const old = wrap(
-          <FloatingTabBar
-            id="bar"
-            label="Tabs"
-            items={ITEMS}
-            selectedKey="listen"
-            onSelect={jest.fn()}
-            accessory={{label: 'Create', icon: 'plus', onClick: jest.fn()}}
-          />,
-        );
-        const next = wrap(
-          <TabBar
-            id="bar"
-            label="Tabs"
-            value="listen"
-            onChange={jest.fn()}
-            accessory={
-              <IconButton icon="plus" label="Create" onClick={jest.fn()} />
-            }>
-            {CHILDREN}
-          </TabBar>,
-        );
-        expect(drawn(next)).toBe(drawn(old));
-      });
-    });
-  });
+  describe.each(['ios', 'android'] as const)('%s', os => {});
 
   it('the accessory IconButton is the glass circle: its press, label and id; the label defaults to "Tabs"', () => {
     const onClick = jest.fn();

@@ -122,7 +122,7 @@ static const double kLowest = 692;
 /**
  * A visual review case: a 150 pt grabber
  * drag at ~200 pt/s (the pan reads ~0.1 pt/ms at the lift, SheetProbe readout) ends 41 % of the way to the middle stop.
- * UIKit's sheet returns to its start stop 16/16; before this change the view moved on to the middle stop.
+ * UIKit's sheet returns to its start stop 16/16; so does the view (it does not move on to the middle stop).
  */
 - (void)testASlowShortReleaseReturnsToItsStopAsUIKitsSheet
 {

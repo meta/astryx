@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The platform's redirect rule for a request it follows itself (AstryxFiles' downloads, Files 3), as
-// pure functions so the JVM tests cover it (the iOS twin is ios/network/AstryxCrossOriginRule.mm, same vectors in
-// XCTest). The consolidated API review's rule (§8), which a project's `fetch` follows too:
+// Lab code: not a support claim. The platform's redirect rule for a request it follows itself (AstryxFiles' downloads,
+// Files 3), as pure functions so the JVM tests cover it (the iOS twin is ios/network/AstryxCrossOriginRule.mm, same
+// vectors in XCTest). The consolidated API review's rule (§8), which a project's `fetch` follows too:
 //
 // - A hop is cross-origin when the scheme, host or port differs (default ports filled in).
 // - https → http is refused in every mode.

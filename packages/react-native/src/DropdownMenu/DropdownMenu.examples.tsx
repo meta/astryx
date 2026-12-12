@@ -52,7 +52,7 @@ function controlled(extra: Partial<DropdownMenuProps> = {}) {
 
 /**
  * The core doc's seeded actions, with "Archive project" on the library's `archive` icon (M3: core has no archive glyph
- * and seeds `stop`, an outlined square that read as a placeholder; the native menu now draws SF Symbol archivebox).
+ * and seeds `stop`, an outlined square that reads as a placeholder; the native menu draws SF Symbol archivebox).
  */
 // Core's demo props seed presentation 'popover' (the web default), which here always draws; the
 // examples keep the library's default, 'auto', so the doc site shows the system menu where a host is.

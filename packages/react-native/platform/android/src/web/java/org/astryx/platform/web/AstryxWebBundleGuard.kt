@@ -1,11 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The network block of a bundle view on Android (docs/architecture/web-bundled-origin.md §7, step C;
-// the iOS twin is the WKContentRuleList + navigation policy in ios/web/AstryxWebView.mm): a view that shows a bundled
-// web folder (`source={{bundle}}`) must let nothing reach a network from any frame, worker or media element, and must
-// load nothing until the block is in place. Pure rules here (JVM: AstryxWebBundleGuardTest); AstryxWebView installs
-// them: `WebSettings.blockNetworkLoads` under everything, `shouldInterceptRequest` answering every request the rule
-// blocks with an empty 403 (never null, so Chromium never goes to the network for it), `shouldOverrideUrlLoading`
+// Lab code: not a support claim. The network block of a bundle view on Android (docs/architecture/web-bundled-origin.md
+// §7, step C; the iOS twin is the WKContentRuleList + navigation policy in ios/web/AstryxWebView.mm): a view that shows
+// a bundled web folder (`source={{bundle}}`) must let nothing reach a network from any frame, worker or media element,
+// and must load nothing until the block is in place. Pure rules here (JVM: AstryxWebBundleGuardTest); AstryxWebView
+// installs them: `WebSettings.blockNetworkLoads` under everything, `shouldInterceptRequest` answering every request the
+// rule blocks with an empty 403 (never null, so Chromium never goes to the network for it), `shouldOverrideUrlLoading`
 // cancelling every main-frame navigation outside the bundle origin (reported `pin`, as iOS), and a document-start
 // script in every frame that removes the network primitives interception does not see (WebSocket; EventSource and
 // sendBeacon for good measure — their requests are intercepted too). WebRTC is the hardening script's. Step A adds the

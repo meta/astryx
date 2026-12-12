@@ -16,7 +16,7 @@
  * `https://<name>.astryx-bundle.invalid/` through its web view's request interception — JavaScript sees the same
  * `astryx-bundle://<name>/…` URLs — and claims `bundledOrigin` from this version, the one JavaScript reads for it there;
  * its byte route holds the request's WebView I/O thread for the app's answer). Since: 2026-11-10.
- * Stability: exploration.
+ * Stability: lab.
  *
  * What it carries: `register`, `remove`, `respond`, `write`, `end`, `onRequest`; (Android) `register` and `remove`
  * over the app's assets (`resource` = an `assets/<resource>/` folder), the folder served from the private origin and

@@ -10,25 +10,25 @@ import org.junit.Test
 class AstryxLaunchModulesTest {
   @Test
   fun theDefaultWithoutAnExtra() {
-    assertEquals("ArtifactsLive", AstryxLaunchModules.choose("ArtifactsLive", listOf("ArtifactsLiveMock"), null))
-    assertEquals("ArtifactsLive", AstryxLaunchModules.choose("ArtifactsLive", listOf("ArtifactsLiveMock"), ""))
+    assertEquals("ShowcaseLive", AstryxLaunchModules.choose("ShowcaseLive", listOf("ShowcaseLiveMock"), null))
+    assertEquals("ShowcaseLive", AstryxLaunchModules.choose("ShowcaseLive", listOf("ShowcaseLiveMock"), ""))
   }
 
   @Test
   fun aListedExtraPicksThatModule() {
-    assertEquals("ArtifactsUnmountBench", AstryxLaunchModules.choose("ArtifactsLive", listOf("ArtifactsLiveMock", "ArtifactsUnmountBench"), "ArtifactsUnmountBench"))
+    assertEquals("ShowcaseUnmountBench", AstryxLaunchModules.choose("ShowcaseLive", listOf("ShowcaseLiveMock", "ShowcaseUnmountBench"), "ShowcaseUnmountBench"))
   }
 
   @Test
   fun anUnlistedExtraIsIgnored() {
-    assertEquals("ArtifactsLive", AstryxLaunchModules.choose("ArtifactsLive", listOf("ArtifactsLiveMock"), "Evil"))
+    assertEquals("ShowcaseLive", AstryxLaunchModules.choose("ShowcaseLive", listOf("ShowcaseLiveMock"), "Evil"))
   }
 
   @Test
   fun withoutAListEveryExtraIsIgnored() {
     // A shipped shell: the generator writes no launchModules meta-data, so an extra never changes the module.
-    assertEquals("ArtifactsLive", AstryxLaunchModules.choose("ArtifactsLive", emptyList(), "ArtifactsLiveMock"))
-    assertEquals("ArtifactsLive", AstryxLaunchModules.choose("ArtifactsLive", emptyList(), "ArtifactsLive"))
+    assertEquals("ShowcaseLive", AstryxLaunchModules.choose("ShowcaseLive", emptyList(), "ShowcaseLiveMock"))
+    assertEquals("ShowcaseLive", AstryxLaunchModules.choose("ShowcaseLive", emptyList(), "ShowcaseLive"))
   }
 
   @Test
@@ -39,13 +39,13 @@ class AstryxLaunchModulesTest {
 
   @Test
   fun anAliasExtraCountsOnlyWhenTheShellListsIt() {
-    val extras = mapOf("ArtifactsModule" to "ArtifactsLiveMock")
-    assertEquals(listOf("AstryxLaunchModule", "ArtifactsModule"), AstryxLaunchModules.extraNames("AstryxLaunchModule,ArtifactsModule"))
+    val extras = mapOf("ShowcaseModule" to "ShowcaseLiveMock")
+    assertEquals(listOf("AstryxLaunchModule", "ShowcaseModule"), AstryxLaunchModules.extraNames("AstryxLaunchModule,ShowcaseModule"))
     assertEquals(listOf("AstryxLaunchModule"), AstryxLaunchModules.extraNames(null))
-    assertEquals("ArtifactsLiveMock", AstryxLaunchModules.requested("AstryxLaunchModule,ArtifactsModule") { extras[it] })
+    assertEquals("ShowcaseLiveMock", AstryxLaunchModules.requested("AstryxLaunchModule,ShowcaseModule") { extras[it] })
     assertNull(AstryxLaunchModules.requested(null) { extras[it] })
     // The platform's own name wins when both are given.
-    assertEquals("A", AstryxLaunchModules.requested("ArtifactsModule") { mapOf("AstryxLaunchModule" to "A", "ArtifactsModule" to "B")[it] })
+    assertEquals("A", AstryxLaunchModules.requested("ShowcaseModule") { mapOf("AstryxLaunchModule" to "A", "ShowcaseModule" to "B")[it] })
   }
 
   @Test
@@ -58,12 +58,12 @@ class AstryxLaunchModulesTest {
 
   @Test
   fun aForeignShellSwitchesOnlyToAListedModule() {
-    val allowed = listOf("ArtifactsLiveMock", "ArtifactsLivePerf")
-    assertEquals("ArtifactsLiveMock", AstryxLaunchModules.chooseForForeignShell(allowed, "ArtifactsLiveMock"))
+    val allowed = listOf("ShowcaseLiveMock", "ShowcaseLivePerf")
+    assertEquals("ShowcaseLiveMock", AstryxLaunchModules.chooseForForeignShell(allowed, "ShowcaseLiveMock"))
     // Unlisted, blank, absent, or no list (a shipped build): keep the shell's module (the activity's own).
     assertNull(AstryxLaunchModules.chooseForForeignShell(allowed, "Other"))
     assertNull(AstryxLaunchModules.chooseForForeignShell(allowed, " "))
     assertNull(AstryxLaunchModules.chooseForForeignShell(allowed, null))
-    assertNull(AstryxLaunchModules.chooseForForeignShell(emptyList(), "ArtifactsLiveMock"))
+    assertNull(AstryxLaunchModules.chooseForForeignShell(emptyList(), "ShowcaseLiveMock"))
   }
 }

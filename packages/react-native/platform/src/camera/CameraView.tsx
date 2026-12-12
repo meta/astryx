@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * CameraView: a camera preview with photo capture (exploration-only; not a support claim). The camera package
+ * CameraView: a camera preview with photo capture (lab code; not a support claim). The camera package
  * (`@astryxdesign/react-native/camera`): opting its native code in adds the CAMERA permission and
  * CameraX on Android and AVFoundation capture on iOS; its types live in core.
  *
@@ -145,9 +145,6 @@ export function isCameraViewAvailable(): boolean {
   return AstryxPlatform.isRegistered(CAMERA_VIEW_COMPONENT_NAME);
 }
 
-/** @deprecated Use `isCameraViewAvailable()`. Removed in 0.8.0. */
-export const isCameraAvailable = isCameraViewAvailable;
-
 const STATES: ReadonlySet<string> = new Set([
   'starting',
   'ready',
@@ -164,8 +161,7 @@ export const CameraView = React.forwardRef<CameraViewHandle, CameraViewProps>(
       facing = 'back',
       zoom = 1,
       flash = 'auto',
-      torch,
-      isTorchOn = torch ?? false,
+      isTorchOn: givenTorch,
       isActive = true,
       simulation = NO_SIMULATION,
       codeTypes = NO_CODES,
@@ -186,6 +182,8 @@ export const CameraView = React.forwardRef<CameraViewHandle, CameraViewProps>(
     },
     ref,
   ) {
+    let isTorchOn = givenTorch;
+    isTorchOn ??= false;
     const isSimulated = simulation.isEnabled === true;
     const simulatedSeed = simulation.seed ?? 'camera';
     const simulatedCodes = simulation.codes ?? NO_SIMULATED_CODES;
@@ -193,7 +191,7 @@ export const CameraView = React.forwardRef<CameraViewHandle, CameraViewProps>(
       React.useRef<React.ElementRef<typeof NativeCameraView>>(null);
     const wantsNative = !isSimulated && isCameraViewAvailable();
     // The permission is read before the native view mounts; the view itself never asks. Where it cannot be read
-    // (an iOS binary without the permissions module) the native view mounts at once and asks itself, as before.
+    // (an iOS binary without the permissions module) the native view mounts at once and asks itself, as usual.
     const initialMode = (): Mode =>
       !wantsNative ? 'simulated' : canReadPermissions() ? 'checking' : 'native';
     const [mode, setMode] = React.useState<Mode>(initialMode);
@@ -610,7 +608,6 @@ export const CameraView = React.forwardRef<CameraViewHandle, CameraViewProps>(
           );
           return;
         }
-        // `seed` is the deprecated field (until 0.8.0): a native photo carried its URI there.
         entry.resolve({
           ok: true,
           photo: {
@@ -618,7 +615,6 @@ export const CameraView = React.forwardRef<CameraViewHandle, CameraViewProps>(
             width: native.width,
             height: native.height,
             isSimulated: false,
-            seed: native.uri,
             facing: latest.current.facing,
             takenAt: Date.now(),
           },
@@ -650,7 +646,6 @@ export const CameraView = React.forwardRef<CameraViewHandle, CameraViewProps>(
                 ...SIMULATED_PHOTO_SIZE,
                 isSimulated: true,
                 simulated: {seed: scene},
-                seed: scene,
                 facing: side,
                 takenAt: Date.now(),
               },
@@ -766,7 +761,7 @@ export const CameraView = React.forwardRef<CameraViewHandle, CameraViewProps>(
             Commands.stopRecording(nativeRef.current);
           else if (mode === 'simulated') finishSimulated('stop');
         },
-        // One point object; the positional form is the deprecated alias.
+        // One point object: `{x, y}`.
         focus: (
           pointOrX: number | {readonly x: number; readonly y: number},
           positionalY?: number,

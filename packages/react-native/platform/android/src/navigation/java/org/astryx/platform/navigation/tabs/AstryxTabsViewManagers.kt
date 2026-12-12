@@ -4,7 +4,7 @@
 // AstryxTabScreenView.kt): AstryxTabsHost, AstryxTabScreen, AstryxTabAccessory — the names, props and events of the
 // codegen specs (src/specs/navigation). Each view adopts its generated native seam (<Name>Host); the managers write each
 // changed prop through it, call didUpdateProps after the transaction, and give the view an event sink that sends React
-// Native's events (colours keep the views' Android colour setters, so resource colours resolve as before). Not registered yet (work in progress: AstryxPlatformNavigationPackage.kt says why
+// Native's events (colours keep the views' Android colour setters, so resource colours resolve as usual). Not registered yet (work in progress: AstryxPlatformNavigationPackage.kt says why
 // and how). Props arrive through
 // @ReactProp (Fabric's interop path), so an older binary ignores a prop a newer JavaScript sends. Never recycled: a
 // reused view would keep another navigator's tabs, state wrapper or selection.

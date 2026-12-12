@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. How the app bar puts a trailing item into its toolbar's menu so the toolbar places it from the look
-// it ends up with.
+// Lab code: not a support claim. How the app bar puts a trailing item into its toolbar's menu so the toolbar places it
+// from the look it ends up with.
 //
 // The toolbar's menu presenter decides which items get a slot in the bar and which go behind the overflow button when an
 // item's placement request changes (setShowAsAction), measuring each item as it is at that moment. An item without its

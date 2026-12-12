@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The process-wide decoded cache behind AstryxIconView and the AstryxIcons module.
+// Lab code: not a support claim. The process-wide decoded cache behind AstryxIconView and the AstryxIcons module.
 #import <UIKit/UIKit.h>
 
 NS_ASSUME_NONNULL_BEGIN

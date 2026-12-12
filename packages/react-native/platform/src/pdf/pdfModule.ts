@@ -80,7 +80,6 @@ const invalid = (message: string): PdfRenderPageFailure =>
 
 export const AstryxPdfModule: AstryxPdfModuleApi = {
   isAvailable: () => module() !== null,
-  version: () => moduleVersion(module()),
   canRenderPage() {
     const current = module();
     return (

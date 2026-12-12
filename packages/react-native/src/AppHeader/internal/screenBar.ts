@@ -10,11 +10,12 @@
  */
 import React from 'react';
 import type {Animated} from 'react-native';
-import type {BarButtonItem} from '../../BarButton/BarButton.contract';
+import type {BarButtonItem} from '../../BarButton/internal/props';
 import type {DropdownMenuOption} from '../../DropdownMenu/DropdownMenu.contract';
 import type {ChromeScroll} from '../../platform/chromeScroll';
 import type {RNBaseProps} from '../../contract/base';
-import type {AppHeaderCoreProps, HeaderSearch} from '../AppHeader.contract';
+import type {AppHeaderCoreProps} from '../AppHeader.contract';
+import type {HeaderSearchData as HeaderSearch} from './search';
 
 /**
  * An AppHeader's props once read (the shape the drawn variants take): the variant settled (`large`, `inline`, `floating`),
@@ -36,15 +37,18 @@ export type ResolvedHeaderProps = Omit<
   | 'trailing'
   | 'scrollSource'
   | 'scrollY'
+  | 'mark'
+  | 'titleMenuTitle'
+  | 'collapsedTitleMenu'
 > & {
   variant: 'large' | 'inline' | 'floating';
   leading?: BarButtonItem[];
   trailing?: BarButtonItem[];
-  /** The buttons beside the search field (`searchEndContent`, or the deprecated `controls`). */
+  /** The buttons beside the search field (`searchEndContent`, or `controls`). */
   controls?: BarButtonItem[];
   /**
    * `v2`: the content-props header's motion (the field keeps its capsule; the buttons that take its place join the bar's
-   * trailing glass at the collapse crossing, timed). Absent: the deprecated props' scroll-linked collapse, as before.
+   * trailing glass at the collapse crossing, timed). Absent: the data props' scroll-linked collapse.
    */
   motion?: 'v2';
   /** Elements in the start content that are not bar buttons (hosted in the bar after the leading items). */
@@ -57,6 +61,11 @@ export type ResolvedHeaderProps = Omit<
   titleMenu?: DropdownMenuOption[];
   scrollSource?: ChromeScroll;
   scrollY?: Animated.Value;
+  /** The app's mark (floating: the top row's leading end). */
+  mark?: React.ReactNode;
+  titleMenuTitle?: string;
+  /** Floating: items the title menu gains once collapsed. */
+  collapsedTitleMenu?: DropdownMenuOption[];
 };
 
 /** What a stack screen offers an AppHeader in its content: the stack's render mode and where to declare the bar. */

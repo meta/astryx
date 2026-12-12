@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The web view's feature report (src/specs/NativeAstryxWebViewInfo.ts): AstryxWebView's behaviour
-// revision in this binary.
+// Lab code: not a support claim. The web view's feature report (src/specs/NativeAstryxWebViewInfo.ts): AstryxWebView's
+// behaviour revision in this binary.
 #import <Foundation/Foundation.h>
 
 #import "AstryxWebViewInfoModule.h"

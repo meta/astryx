@@ -3,8 +3,8 @@
 /**
  * scripts/check-spec-rules.mjs: the package keeps its own rules (R1–R16), and the checker reports a header without its
  * fields, a one-platform doc comment without `@platform`, a private name on the public entry, an import from the library,
- * a first-release table that disagrees with a spec (R13, both ways; the deprecation rules R12, R17 and R18 are check-deprecations.mjs's, deprecations.test.ts),
- * and an entry without its typed interface, double or contract suite (R16).
+ * a first-release table that disagrees with a spec (R13, both ways), and an entry without its typed interface, double or
+ * contract suite (R16).
  */
 import {execFileSync} from 'child_process';
 import fs from 'fs';
@@ -43,7 +43,7 @@ const GOOD_SPEC = `/**
  * A module spec.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-09 (fixture). Stability:
- * exploration.
+ * lab.
  */
 import {TurboModuleRegistry} from 'react-native';
 import type {TurboModule} from 'react-native';
@@ -66,11 +66,11 @@ test('a fixture without a header, a tag, a clean public entry or clean layering 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'platform-rules-'));
   writeTree(root, {
     'src/specs/NativeAstryxFixture.ts': GOOD_SPEC.replace(
-      / \* Owner:[\s\S]*?exploration\.\n/,
+      / \* Owner:[\s\S]*?lab\.\n/,
       '',
     ),
     'src/specs/AstryxThingNativeComponent.ts':
-      '/**\n * A view.\n *\n * Owner: x. Platforms: iOS. Since: today. Stability: exploration.\n */\nexport const x = 1;\n',
+      '/**\n * A view.\n *\n * Owner: x. Platforms: iOS. Since: today. Stability: lab.\n */\nexport const x = 1;\n',
     'src/fixture/module.ios.ts':
       "import fixture from '../specs/NativeAstryxFixture';\nexport default fixture;\n",
     'src/fixture/wrapper.ts':
@@ -172,7 +172,7 @@ export default TurboModuleRegistry.get<Spec>('AstryxFiles');
 test('R15 freezes a shipped string union: growing or shrinking it fails, a new union must be recorded', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'platform-rules-'));
   const view = (union: string) =>
-    `/**\n * A view.\n *\n * Owner: x. Platforms: iOS. Since: today. Stability: exploration.\n * Version history: 1 — first release.\n */\nimport type {CodegenTypes, ViewProps} from 'react-native';\nexport interface NativeProps extends ViewProps {\n  look?: CodegenTypes.WithDefault<${union}, 'light'>;\n}\n`;
+    `/**\n * A view.\n *\n * Owner: x. Platforms: iOS. Since: today. Stability: lab.\n * Version history: 1 — first release.\n */\nimport type {CodegenTypes, ViewProps} from 'react-native';\nexport interface NativeProps extends ViewProps {\n  look?: CodegenTypes.WithDefault<${union}, 'light'>;\n}\n`;
   writeTree(root, {
     'src/specs/AstryxThingNativeComponent.ts': view(
       "'light' | 'dark' | 'unspecified'",

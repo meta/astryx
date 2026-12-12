@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The Astryx web view on Android (src/specs/AstryxWebViewNativeComponent.ts has the contract):
-// android.webkit.WebView with safe settings — no file or content access, no file-URL cross access, no geolocation, no
-// multiple windows, mixed content blocked, JavaScript on for the documented channel only.
+// Lab code: not a support claim. The Astryx web view on Android (src/specs/AstryxWebViewNativeComponent.ts has the
+// contract): android.webkit.WebView with safe settings — no file or content access, no file-URL cross access, no
+// geolocation, no multiple windows, mixed content blocked, JavaScript on for the documented channel only.
 //
 // - The channel (AndroidX WebKit where the installed WebView supports it): the bootstrap runs at document start
 //   (WebViewCompat.addDocumentStartJavaScript) and `AstryxBridge` is a web message listener whose messages count only
@@ -322,7 +322,7 @@ public class AstryxWebView(context: Context) : FrameLayout(context) {
         prop("bundlePath") { it.bundlePath = next }
       }
 
-    /** Revision 12: warm pages are iOS-only for now; the value is kept and the view loads its page as before. */
+    /** Revision 12: warm pages are iOS-only for now; the value is kept and the view loads its page as usual. */
     override var warm: Boolean = false
 
     override var applicationNameForUserAgent: String? = null
@@ -1710,7 +1710,7 @@ public class AstryxWebViewManager : SimpleViewManager<AstryxWebView>(), AstryxWe
 
   /**
    * Revision 12: warm pages (`warm`, AstryxWebBundles `prewarm`) are iOS-only for now. The prop is accepted and ignored
-   * (the view loads its page as before); Android does not claim `warmBundle` (src/web/features.ts).
+   * (the view loads its page as usual); Android does not claim `warmBundle` (src/web/features.ts).
    */
   override fun setWarm(view: AstryxWebView, value: Boolean) {
     view.host.warm = value

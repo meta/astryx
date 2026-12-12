@@ -1,10 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxPhotoLibrary on iOS, React Native's Turbo Native Module for the photo library
+// Lab code: not a support claim. AstryxPhotoLibrary on iOS, React Native's Turbo Native Module for the photo library
 // (src/specs/photos/NativeAstryxPhotoLibrary.ts; the Android twin is android/…/photos/AstryxPhotoLibraryModule.kt). The
 // work lives in AstryxPhotoLibraryWork (AstryxPhotoLibraryWork.mm, behind the engine-neutral AstryxPhotoLibraryModule, no
 // React Native type; its header comment describes the behaviour): this module holds one, converts each call's request
-// into the seam's record, answers with the same payload as before, and emits the work's events.
+// into the seam's record, answers with the module's payload, and emits the work's events.
 #import "AstryxPhotoLibrary.h"
 #import "AstryxPhotoLibraryWork.h"
 

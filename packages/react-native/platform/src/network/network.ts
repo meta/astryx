@@ -2,7 +2,7 @@
 
 /**
  * `AstryxNetwork`: whether the device has a usable network path, over what, metered or in a low data mode, and its
- * changes; `useNetworkState()` for components. Exploration-only; no third-party dependency.
+ * changes; `useNetworkState()` for components. Lab code, not a support claim; no third-party dependency.
  *
  * - iOS: Network.framework's path monitor. Android: ConnectivityManager's default network callback (the package
  *   declares ACCESS_NETWORK_STATE).
@@ -13,14 +13,12 @@
  *   (iOS Low Data Mode, Android Data Saver) are separate facts about that route.
  * - `getState()` resolves `{ok: true, isConnected, type, isMetered, isConstrained}` or `{ok: false, reason}`
  *   (`no-module` on web, in Jest and in apps without the package; `unsupported` on a binary that predates it); never
- *   rejects. The native event and result keep the wire keys `connected`/`expensive`/`constrained`; the state object
- *   carries them too as deprecated aliases until 0.8.0.
+ *   rejects. The native event and result keep the wire keys `connected`/`expensive`/`constrained`.
  * - `subscribe(listener)` calls `listener` with each change (never with the current state: read that with getState)
  *   and returns the unsubscribe function; a no-op where the module or its event is missing.
  * - `useNetworkState()` gives a component `{status, state}`: `loading` until the first read, `ready` with the state
  *   (then each change), `unavailable` where the module is missing or cannot read the state (`state: null`).
- * - Cookies moved to `AstryxCookies` (src/network/cookies.ts); `cookieNames(url)` and `clearCookies()` stay as
- *   deprecated wrappers over it until 0.8.0.
+ * - Cookies are `AstryxCookies`'s (src/network/cookies.ts).
  */
 import {useEffect, useState} from 'react';
 import type {AstryxCapability} from '../capability';
@@ -49,31 +47,15 @@ export interface NetworkState {
   isMetered: boolean;
   /** iOS Low Data Mode; Android Data Saver restricting the app. */
   isConstrained: boolean;
-  /** @deprecated Use `isConnected`. Removed in 0.8.0. */
-  connected: boolean;
-  /** @deprecated Use `isMetered`. Removed in 0.8.0. */
-  expensive: boolean;
-  /** @deprecated Use `isConstrained`. Removed in 0.8.0. */
-  constrained: boolean;
 }
 
 /**
  * The reasons `AstryxNetwork` answers besides the common ones: `unavailable` — the device cannot read the state right
  * now (Android without permission to read it; the module torn down while the runtime reloads; src/result.ts);
- * `invalid-url` only from the deprecated cookie wrappers; `invalid-host` from `getDomainInfo` (version 3).
+ * `invalid-host` from `getDomainInfo` (version 3).
  */
 export type NetworkReason = 'unavailable' | 'invalid-url' | 'invalid-host';
 export type NetworkStateResult = AstryxResult<NetworkState, NetworkReason>;
-/** @deprecated Use `AstryxCookies.get` and its `GetCookiesResult`. Removed in 0.8.0. */
-export type CookieNamesResult = AstryxResult<
-  {names: string[]; namespace: string},
-  NetworkReason
->;
-/** @deprecated Use `AstryxCookies.clear` and its `ClearCookiesResult` from cookies. Removed in 0.8.0. */
-export type ClearCookiesResult = AstryxResult<
-  {removed: number; namespace: string},
-  NetworkReason
->;
 /** What `useNetworkState()` returns: `loading` until the first read, `ready` with the state, `unavailable` without it. */
 export interface NetworkStateHook {
   status: 'loading' | 'ready' | 'unavailable';
@@ -82,8 +64,8 @@ export interface NetworkStateHook {
 }
 /**
  * A host's place under the Public Suffix List, ICANN and private sections (module version 3; the table ships with the
- * app). `listVersion` is the bundled table's VERSION line; `''` is the no-table value (no table, or one that did not
- * parse, so every name is its own public suffix) — it stays a string, so a caller tests `listVersion === ''` for the
+ * app when the package carries it). `listVersion` is the table's VERSION line; `''` is the no-table value (no table,
+ * or one that did not parse, so every name is its own public suffix) — it stays a string, so a caller tests `listVersion === ''` for the
  * fail-safe.
  */
 export type DomainInfoResult = AstryxResult<
@@ -95,9 +77,6 @@ export type DomainInfoResult = AstryxResult<
   },
   NetworkReason
 >;
-/** @deprecated Use `NetworkStateResult`. Removed in 0.8.0. */
-export type NetworkResult = NetworkStateResult;
-
 const TYPES: ReadonlySet<string> = new Set<NetworkType>([
   'wifi',
   'cellular',
@@ -139,9 +118,6 @@ export function toNetworkState(
     type,
     isMetered,
     isConstrained,
-    connected: isConnected,
-    expensive: isMetered,
-    constrained: isConstrained,
   };
 }
 
@@ -164,16 +140,12 @@ export interface AstryxNetworkApi extends AstryxCapability<NetworkFeature> {
   ): Promise<UntrustedFetchResult>;
   /** The current state (`isConnected`, `type`, `isMetered`, `isConstrained`); `unavailable` where the device cannot read it now. */
   getState(): Promise<NetworkStateResult>;
-  /** @deprecated Use `AstryxCookies.get(url)`: the names of the cookies this runtime's jar would send to `url`. Removed in 0.8.0. */
-  cookieNames(url: string): Promise<CookieNamesResult>;
-  /** @deprecated Use `AstryxCookies.clear()`: empties this runtime's cookie jar. Removed in 0.8.0. */
-  clearCookies(): Promise<ClearCookiesResult>;
   /** Each change of the network state (not the current one); returns the unsubscribe function. */
   subscribe(listener: (state: NetworkState) => void): () => void;
   /**
-   * `host`'s public suffix and registrable domain by the bundled Public Suffix List (ICANN and private sections, so
-   * `github.io` is a public suffix): the table client-identity wildcard bindings and the cookie API use natively. With
-   * no table (or one that did not parse), every name is its own public suffix (no registrable domain) and `listVersion`
+   * `host`'s public suffix and registrable domain by the Public Suffix List the package carries (ICANN and private
+   * sections, so `github.io` is a public suffix): the table client-identity wildcard bindings and the cookie API use
+   * natively. With no table (a package without it, or one that did not parse), every name is its own public suffix (no registrable domain) and `listVersion`
    * is `''` — the fail-safe, visible in the result.
    */
   getDomainInfo(host: string): Promise<DomainInfoResult>;
@@ -182,9 +154,6 @@ export interface AstryxNetworkApi extends AstryxCapability<NetworkFeature> {
 export const AstryxNetwork: AstryxNetworkApi = {
   isAvailable(): boolean {
     return network() !== null;
-  },
-  version(): number | null {
-    return moduleVersion(network());
   },
   supports(feature) {
     return (
@@ -201,18 +170,6 @@ export const AstryxNetwork: AstryxNetworkApi = {
     if (failed(raw)) return raw;
     if (str(raw?.status) === 'ok') return {ok: true, ...toNetworkState(raw)};
     return failureFrom<NetworkReason>(raw, REASONS);
-  },
-  async cookieNames(url) {
-    const result = await AstryxCookies.get(url);
-    if (!result.ok) return result;
-    return {
-      ok: true,
-      names: result.cookies.map(cookie => cookie.name),
-      namespace: result.namespace,
-    };
-  },
-  async clearCookies() {
-    return AstryxCookies.clear();
   },
   async getDomainInfo(host) {
     const raw = await callNative(network(), 'getDomainInfo', {host});

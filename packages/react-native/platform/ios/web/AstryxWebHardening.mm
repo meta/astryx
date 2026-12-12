@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The hardening script's iOS copy (src/web/hardening.test.ts compares it with src/web/hardening.ts
-// and the Android copy, between the BEGIN and END markers) and WebKit's switches for the same features.
+// Lab code: not a support claim. The hardening script's iOS copy (src/web/hardening.test.ts compares it with
+// src/web/hardening.ts and the Android copy, between the BEGIN and END markers) and WebKit's switches for the same
+// features.
 //
 // WebKit has no public setting for WebRTC: the switches are WKPreferences' private setters and feature flags
 // (`_setPeerConnectionEnabled:`, `+[WKPreferences _features]` with `-_setEnabled:forFeature:`), each used only when this

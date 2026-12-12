@@ -5,7 +5,7 @@
  * entry: what the Astryx library (`@astryxdesign/react-native`'s `platform/hosts`) and the platform's capabilities
  * (`src/<capability>/`: camera, media, web, pdf, controls, preview) need beyond the public API. **Not for apps** (they use
  * `.`); these names change with the library's and the packages' needs — recorded in the CHANGELOG, without the
- * deprecation horizon the public entries promise. `scripts/check-platform-capabilities.mjs` fails when anything else
+ * one-minor notice the public entries promise. The platform capability check fails when anything else
  * imports it.
  *
  * - Composition plumbing for the library: appearance, press slop, picker value helpers, the gesture-owner strategy, the
@@ -31,7 +31,6 @@ export {
   isInside as isPickerValueInside,
   startingValue as pickerStartingValue,
 } from './datePicker/values';
-export {GestureOwnerStrategyContext} from './GestureOwnerView';
 export type {GestureOwnerStrategy} from './GestureOwnerView';
 export {
   ANDROID_HAPTIC_CHAIN,
@@ -124,8 +123,6 @@ export type {WindowStatusBarProps} from './modal/WindowStatusBar';
 // ---- Navigation hosts: native names and the capability hint ------------------------------------------------------
 export {
   HEADER_SLOT_NAME,
-  /** @deprecated Use NAVIGATION_CAPABILITY_HINT. Removed in 0.8.0. */
-  NAVIGATION_ANDROID_HINT,
   NAVIGATION_CAPABILITY_HINT,
   STACK_HOST_NAME,
   STACK_SCREEN_NAME,

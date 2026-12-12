@@ -240,8 +240,8 @@ export function RecycledRows<T>({
       reuseRows={hasRowReuse}
       // Slots keep their child places on both platforms (no native view moves on recycle): VoiceOver and TalkBack order
       // rows by their frames (Android sorts a view's accessibility children by location), and a moved view loses
-      // TalkBack's focus (Android clears it from a removed view), so a recycle at a page scroll sent TalkBack back to the
-      // top of the screen (Labs › Performance, build 145; internal/recycler slotOrder).
+      // TalkBack's focus (Android clears it from a removed view), so a recycle at a page scroll would send TalkBack back to the
+      // top of the screen (internal/recycler slotOrder).
       slotOrder="stable"
       screenReader={assistive}
       // Android: TalkBack's page scroll moves the scroller by its whole height, under the screen's drawn chrome (the

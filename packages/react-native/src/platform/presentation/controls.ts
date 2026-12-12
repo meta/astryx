@@ -26,7 +26,7 @@
  * - The component maps its own props onto the native control's props below (labels, press, disabled, loading, icons,
  *   accessibility); the theme's accent is the native tint. What the native control looks like is the platform's.
  *
- * Exploration code, not a stable API: these types may change without notice. A control joining the seam has its name
+ * Lab code, not a stable API: these types may change without notice. A control joining the seam has its name
  * in NATIVE_CONTROL_NAMES (already listed), adds its host props to NativeControlPropsMap and its platform control to
  * hosts/controls.tsx.
  */
@@ -255,8 +255,6 @@ export interface NativeTextInputProps {
   readonly accessibilityHint?: string;
   /** The field's handle (React 19: `ref` is a prop). */
   readonly ref?: React.Ref<NativeTextInputHandle>;
-  /** @deprecated Use `ref`. Removed in 0.8.0. */
-  readonly handleRef?: React.Ref<NativeTextInputHandle>;
   readonly testID?: string;
   readonly nativeID?: string;
   readonly style?: StyleProp<ViewStyle>;

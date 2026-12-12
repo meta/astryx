@@ -8,7 +8,7 @@
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS (Android: the handle is null until a module ships; the wrapper's
  * React Native AccessibilityInfo fallback answers).
- * Since: 2026-11-10. Stability: exploration.
+ * Since: 2026-11-10. Stability: lab.
  *
  * Every key is a boolean and always present; a setting the OS version does not have reads false.
  *   isReduceTransparency         UIAccessibilityIsReduceTransparencyEnabled (+ …StatusDidChangeNotification)

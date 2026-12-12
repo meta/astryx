@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The order of the activity's back callbacks across React runtimes.
+// Lab code: not a support claim. The order of the activity's back callbacks across React runtimes.
 //
 // The OnBackPressedDispatcher asks its newest enabled callback first. Callbacks owned by a lifecycle move to the end on
 // every ON_START, and the stack host re-adds its own as the newest whenever its back gate turns on (a nested stack must be

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // AstryxSecureStorage: secrets as Keychain generic-password items, one service per namespace
-// (`org.astryx.exploration.secure.<namespace>`, AstryxStorageNamespace), the key as the item's account and the value's
+// (`<prefix>.secure.<namespace>`, AstryxStoreIdentifierPrefix, AstryxStorageNamespace), the key as the item's account and the value's
 // UTF-8 bytes as its data.
 //
 // Access: `accessible` picks the item's accessibility class — `afterFirstUnlock` (default:
@@ -96,7 +96,7 @@ dispatch_queue_t AstryxSecureStorageServiceQueue(void)
 
 - (NSString *)keychainService
 {
-  return [@"org.astryx.exploration.secure." stringByAppendingString:_namespaceProvider()];
+  return AstryxStoreIdentifier([@"secure." stringByAppendingString:_namespaceProvider()]);
 }
 
 - (NSMutableDictionary *)queryForKey:(NSString *_Nullable)key

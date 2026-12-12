@@ -2,9 +2,9 @@
 # Copyright (c) Meta Platforms, Inc. and affiliates.
 
 # The hosted-bundle render gate (macOS only): a preview bundle `astryx-react-native preview bundle` wrote must render
-# in the host app on the iOS Simulator — not only through the dev-server route. Every hosted bundle from
-# 0.0.1-rc.6 to rc.11 threw `undefined is not a function` at start (the bundle's prelude read an ESM module as
-# CommonJS) while dev-server previews worked, so no earlier gate saw it. The release smoke's `bundle-entry` check
+# in the host app on the iOS Simulator — not only through the dev-server route. A hosted bundle
+# whose prelude reads an ESM module as CommonJS throws `undefined is not a function` at start while dev-server
+# previews work, so only a hosted render sees it. The release smoke's `bundle-entry` check
 # (scripts/release/release-smoke.mjs) catches that class hermetically; this script is the other half, the real thing:
 # the packed CLI writes the bundle, `preview serve` serves it on loopback, the Astryx build under test opens the
 # preview link on a booted simulator you name, the confirmation is accepted, and the screen is read back through
@@ -103,8 +103,8 @@ if [ "$DRIVE" = 1 ]; then
   PREVIOUS="$(xcrun simctl get_app_container "$UDID" "$BUNDLE_ID" 2>/dev/null)"
   if [ -n "$PREVIOUS" ] && [ -f "$PREVIOUS/Info.plist" ]; then log "INFO  $BUNDLE_ID build $(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$PREVIOUS/Info.plist" 2>/dev/null) was installed on $UDID; uninstalled, the app under test replaces it"; fi
   # Uninstall first: a reinstall keeps the app's data, and the app restores its last project — with the bundle it
-  # already had — so a run would read the previous run's screen without ever downloading this bundle (seen 11-11:
-  # rc.11 after rc.12 at the same URL showed rc.12's frame; the server logged no GET).
+  # already had — so a run would read the previous run's screen without ever downloading this bundle (one
+  # bundle after another at the same URL shows the earlier one's frame, and the server logs no GET).
   xcrun simctl terminate "$UDID" "$BUNDLE_ID" >/dev/null 2>&1
   xcrun simctl uninstall "$UDID" "$BUNDLE_ID" >>"$OUT/simctl.log" 2>&1
   xcrun simctl install "$UDID" "$APP" >>"$OUT/simctl.log" 2>&1 || { log "FAIL  simctl install $APP ($OUT/simctl.log)"; exit 1; }

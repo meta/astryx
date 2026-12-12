@@ -23,7 +23,7 @@
  * Shard contents (scripts/test-sharding.mjs): with `ASTRYX_JEST_TIMINGS` naming a previous run's Jest `--json` results
  * (the folder a run kept under ASTRYX_JEST_RESULTS_DIR, or one file) the files are packed longest first by those
  * per-suite durations, so shards that run side by side finish together; without it (or when none of the recorded
- * suites is in this run) the sorted paths are dealt round-robin as before. The log line names which.
+ * suites is in this run) the sorted paths are dealt round-robin as usual. The log line names which.
  */
 import {spawn, spawnSync} from 'node:child_process';
 import fs from 'node:fs';

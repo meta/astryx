@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The vector view's report on Android (src/specs/NativeAstryxVectorInfo.ts): a constant-only
-// TurboModule whose `version` is its contract revision (1, revision epoch 1): a binary of this package reads every
-// VectorScene wire version this package's JavaScript writes (SCENE_VERSION, the highest), which
+// Lab code: not a support claim. The vector view's report on Android (src/specs/NativeAstryxVectorInfo.ts): a
+// constant-only TurboModule whose `version` is its contract revision (1, revision epoch 1): a binary of this package
+// reads every VectorScene wire version this package's JavaScript writes (SCENE_VERSION, the highest), which
 // AstryxVectorInfo.version() in src/vector/vectorInfo.ts answers.
 package org.astryx.platform.vector
 

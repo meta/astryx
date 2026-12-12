@@ -79,12 +79,10 @@ export function useMediaPlayer(
     NO_SOURCE(audio),
   );
   const {rate, volume, isMuted, isLooping, maxBitrate} = options;
-  // The current names, with the first build's accepted until 0.8.0 (`background`, `nowPlaying`, `skipInterval`, `video`).
-  const allowsBackground = options.allowsBackground ?? options.background;
-  const showsNowPlaying = options.showsNowPlaying ?? options.nowPlaying;
-  const skipIntervalSeconds =
-    options.skipIntervalSeconds ?? options.skipInterval;
-  const hasVideo = options.hasVideo ?? options.video;
+  let allowsBackground = options.allowsBackground;
+  let showsNowPlaying = options.showsNowPlaying;
+  let skipIntervalSeconds = options.skipIntervalSeconds;
+  let hasVideo = options.hasVideo;
   const resumesAfterInterruption = options.resumesAfterInterruption;
   const uri = source?.uri ?? null;
   // The Now Playing words go with the source; a change of words alone does not reopen it.

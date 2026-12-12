@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Token group — TokenGroup (also the deprecated ChipGroup): a named set of selectable tokens, single or multiple selection, wrapping or in one scrolling row.
+ * Token group — TokenGroup: a named set of selectable tokens, single or multiple selection, wrapping or in one scrolling row.
  * @input children (Chip elements with `value`), label, type, value, onChange, size, isDisabled, layout; id/isHidden
  * @output the chips with `space.s2` gaps, wrapping or in a horizontal scroller; with value/onChange the members are
  *   filter chips (checkboxes, or radios when single) whose presses change the selected values
@@ -36,9 +36,11 @@ import {
   type ChipGroupContextValue,
 } from './chipContext';
 
-/** The group's props, plus the component name the drag owner's warnings use (TokenGroup, or the deprecated ChipGroup). */
+/** The group's props, plus the component name the drag owner's warnings use. */
 export type TokenGroupViewProps = TokenGroupCoreProps &
-  RNBaseProps & {inspectName: 'TokenGroup' | 'ChipGroup'};
+  RNBaseProps & {
+    inspectName: 'TokenGroup';
+  };
 
 /** Within this of a scroll edge counts as at the edge (sub-pixel rounding). */
 const EDGE_EPSILON = 0.5;
@@ -54,7 +56,6 @@ export function TokenGroupView({
   isDisabled = false,
   layout = 'wrap',
   backGesture,
-  isBackSwipeAllowed,
   ...base
 }: TokenGroupViewProps): React.JSX.Element {
   const s = useTokenGroupStyles();
@@ -103,7 +104,7 @@ export function TokenGroupView({
     releasesScroll: layout === 'scroll',
     // A scrolling row declares its own default, so an enclosing BackGestureView's value does not reach it.
     backGesture:
-      resolveBackGesture(inspectName, backGesture, isBackSwipeAllowed) ??
+      resolveBackGesture(inspectName, backGesture) ??
       (layout === 'scroll' ? 'atLeadingEdge' : undefined),
     isRTL: a.isRTL,
   });

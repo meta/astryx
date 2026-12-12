@@ -4,8 +4,7 @@
 // action sheet), the library's platform composition (the haptic moment table, the symbol names, the native controls and
 // their props, the platform's gesture views and media objects as the components read them), gesture owners,
 // scroll-to-reveal, the calling surface and the inspector's internals. The platform package
-// (@astryxdesign/react-native) is what they call; an app does not need them. The root barrel re-exports
-// them, deprecated, for one build (scripts/generate-index.mjs).
+// (@astryxdesign/react-native) is what they call; an app does not need them.
 export {
   createGestureOwnerRegistry,
   dragDirection,
@@ -59,7 +58,6 @@ export {
   platformSymbolName,
   prefetchIconSet,
   probePlatform,
-  toAuthSessionResult,
   translucentFill,
   useNativeWebView,
   usePlatformEnabled,
@@ -70,15 +68,13 @@ export type {
   AndroidHapticConstant,
   FilePickerEvents,
   FilePickerRequest,
-  GlassContainerProps,
   GlassShape,
   GlassViewProps,
   HapticEvent,
   HapticKind,
   HapticOutcome,
   HapticRequest,
-  MaterialViewProps,
-  // ScrollEdgeEffect is the platform's (exported at the root with NativeScrollEdgeView).
+  MaterialViewProps, // ScrollEdgeEffect is the platform's (exported at the root with NativeScrollEdgeView).
   ScrollEdgeProps,
   SurfacePaint,
   SymbolEffect,
@@ -222,7 +218,6 @@ export {
   pinchAnchor,
   pinchZoom,
   useNativeZoomPager,
-  useZoomPagerDismissRight,
   useZoomPagerDoubleTapCenters,
   useZoomPagerGlide,
   useZoomPagerTwoFingerPan,
@@ -338,16 +333,8 @@ export type {
 // AstryxAppRoot renders NativeHostsProvider by default; a tree on AstryxProvider alone adds it. The Astryx vocabulary —
 // moments, icon names, the date-picker sheet — stays on this side (hosts/controls.tsx); the platform's API is neutral.
 // The first build's names (AstryxNativeProvider, AstryxNativeRoot, createAstryxNativeRoot) stay for one build.
-export {
-  AstryxNativeProvider,
-  AstryxNativeRoot,
-  createAstryxNativeRoot,
-  NativeHostsProvider,
-} from './hosts/NativeHostsProvider';
-export type {
-  AstryxNativeProviderProps,
-  NativeHostsProviderProps,
-} from './hosts/NativeHostsProvider';
+export {NativeHostsProvider} from './hosts/NativeHostsProvider';
+export type {NativeHostsProviderProps} from './hosts/NativeHostsProvider';
 export {
   astryxSystemMenuHost,
   createAstryxSystemMenuHost,

@@ -9,7 +9,7 @@
  * @position below tables, lists and card grids; dots under carousels
  * RN/system control: React Native `Pressable` controls drawn here (library Button cannot speak a name other than its
  *   words), B07's NumberInput for the page box (number pad, commits on blur or Enter, clamped to 1…N, adjustable),
- *   B13's Selector for page sizes (both swapped in at the wave-4 merge for the earlier stand-ins). No system pager is
+ *   B13's Selector for page sizes. No system pager is
  *   in React Native core (UIPageControl is dots only and not exposed).
  * Composition: controlled only; every change reports the next page through onChange. Page-size changes report the
  *   size and reset to page 1.

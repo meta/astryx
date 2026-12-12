@@ -50,13 +50,7 @@ export type {
   PageSnapshotsReason,
 } from './pageSnapshots';
 export type {AstryxWebViewInfoApi} from './features';
-export {
-  isNativeWebViewAvailable,
-  isWebViewAvailable,
-  NativeWebView,
-} from './NativeWebView';
-/** @deprecated Use `NativeWebView` (the view's name since the `Native*` rename). Removed in 0.8.0. */
-export {NativeWebView as WebView} from './NativeWebView';
+export {isNativeWebViewAvailable, NativeWebView} from './NativeWebView';
 export type {WebCapabilityModule} from '../index';
 export type {
   AstryxAuthSessionApi,
@@ -85,11 +79,7 @@ import {AstryxWebSessions} from './sessions';
 import {AstryxWebData} from './webData';
 import {AstryxWebBundles} from './webBundles';
 import {AstryxPageSnapshots} from './pageSnapshots';
-import {
-  isNativeWebViewAvailable,
-  isWebViewAvailable,
-  NativeWebView,
-} from './NativeWebView';
+import {isNativeWebViewAvailable, NativeWebView} from './NativeWebView';
 import type {WebCapabilityModule} from '../index';
 
 export default {
@@ -100,7 +90,5 @@ export default {
   AstryxWebBundles,
   AstryxPageSnapshots,
   NativeWebView,
-  WebView: NativeWebView,
   isNativeWebViewAvailable,
-  isWebViewAvailable,
 } satisfies WebCapabilityModule;

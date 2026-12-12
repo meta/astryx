@@ -30,9 +30,9 @@ import {
   NATIVE_BUTTON_NAME,
   NATIVE_TEXT_FIELD_NAME,
   resetPlatformForTesting,
-  setNativeForTesting,
   setViewRegisteredForTesting,
 } from './testing/index';
+import {setNativeForTesting} from './nativeHandles';
 
 const SWIPE_ROW = 'AstryxSwipeRow';
 const DRAG_SNAP = 'AstryxDragSnap';

@@ -1,13 +1,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxWebSessions on Android: the web view's session registry (web view revision 4; the iOS twin is
-// ios/web/AstryxWebSessions.mm). `create` validates an embedded page's session — each cookie under the platform's one
-// cookie rule (network/AstryxCookieRules.checkSessionCookie: a plain name, value and path for one host, the `__Host-`
-// prefix rule), cookies need an ephemeral store, a pin is an https origin — and keeps it in memory under a
-// random id (16 bytes from SecureRandom, base64url) with the namespace of the runtime that created it; AstryxWebView's
-// `sessionId` prop names it, and the view applies it only when its own runtime is that namespace. Nothing is written to
-// disk or logged; a session ends with `remove` or when the process ends. Version 2 (web view revision 7): the request's
-// `allowsPageStorage` rides in the record (AstryxWebView applies it as the flat prop).
+// Lab code: not a support claim. AstryxWebSessions on Android: the web view's session registry (web view revision 4;
+// the iOS twin is ios/web/AstryxWebSessions.mm). `create` validates an embedded page's session — each cookie under the
+// platform's one cookie rule (network/AstryxCookieRules.checkSessionCookie: a plain name, value and path for one host,
+// the `__Host-` prefix rule), cookies need an ephemeral store, a pin is an https origin — and keeps it in memory under
+// a random id (16 bytes from SecureRandom, base64url) with the namespace of the runtime that created it;
+// AstryxWebView's `sessionId` prop names it, and the view applies it only when its own runtime is that namespace.
+// Nothing is written to disk or logged; a session ends with `remove` or when the process ends. Version 2 (web view
+// revision 7): the request's `allowsPageStorage` rides in the record (AstryxWebView applies it as the flat prop).
 package org.astryx.platform.web
 
 import org.astryx.platform.AstryxReactModuleHost

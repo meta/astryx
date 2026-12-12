@@ -47,7 +47,7 @@ import {pressHandler} from '../../internal/pressProps';
 import {Pressable} from '../../platform/Pressable';
 import {atDefaultTextSize, textRamp} from '../../theme/typography';
 import {useAstryx} from '../../theme/useAstryx';
-import type {SearchBarCoreProps} from '../../SearchBar/SearchBar.contract';
+import type {SearchBarCoreProps} from '../../SearchBar/internal/props';
 import {
   M3_SEARCH_BAR_HEIGHT,
   M3_SEARCH_GLYPH,
@@ -97,7 +97,7 @@ export function searchBarShapes(
   };
 }
 
-/** AppHeader's search row on the chrome glass (the deprecated SearchBar is this component under its old name). */
+/** AppHeader's search row on the chrome glass. */
 export function SearchBarView({
   placeholder,
   accessibilityLabel,

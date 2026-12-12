@@ -5,7 +5,7 @@
  * neutral system bar data under the Astryx router's stack and tab option names and its BarItem / NavigationMenu shapes
  * (mirrored: no navigation types).
  */
-import type {BarButtonItem} from '../BarButton/BarButton.contract';
+import type {BarButtonItem} from '../BarButton/internal/props';
 import {
   chromeToSystemBars,
   defineChrome,

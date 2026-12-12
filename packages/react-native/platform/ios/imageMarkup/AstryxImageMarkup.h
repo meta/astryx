@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The image markup TurboModule behind `AstryxImageMarkup` / `markupImage()`
+// Lab code: not a support claim. The image markup TurboModule behind `AstryxImageMarkup` / `markupImage()`
 // (src/imageMarkup/imageMarkup.ts). See AstryxImageMarkup.mm.
 #import <Foundation/Foundation.h>
 

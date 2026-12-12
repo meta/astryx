@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. React Native's side of the PDF view: the view manager of the native component `AstryxPdfView`
+// Lab code: not a support claim. React Native's side of the PDF view: the view manager of the native component
+// `AstryxPdfView`
 // (props, commands, direct events) over the engine-neutral AstryxPdfView (AstryxPdfView.kt), the runtime's file rule
 // for a Preview project, and the seam events turned into the component's direct events.
 package org.astryx.platform.pdf

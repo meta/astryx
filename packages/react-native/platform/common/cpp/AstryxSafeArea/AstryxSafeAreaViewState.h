@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The safe-area view's shadow-node state: the insets its edges apply (AstryxSafeAreaViewShadowNode.h).
-// iOS updates it from Objective-C++ with the C++ type; Android sends `{insets: {top, right, bottom, left}}` through the
-// StateWrapper, which arrives here as folly::dynamic (RN_SERIALIZABLE_STATE).
+// Lab code: not a support claim. The safe-area view's shadow-node state: the insets its edges apply
+// (AstryxSafeAreaViewShadowNode.h). iOS updates it from Objective-C++ with the C++ type; Android sends `{insets: {top,
+// right, bottom, left}}` through the StateWrapper, which arrives here as folly::dynamic (RN_SERIALIZABLE_STATE).
 #pragma once
 
 #include <react/renderer/graphics/RectangleEdges.h>

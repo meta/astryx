@@ -1,9 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. A `VectorScene` drawn into a bitmap, for native surfaces that take a bitmap rather than a view: the
-// navigation hosts' bar icons (a built-in icon's glyph as the Material bar's mask; vector icons replace the PNG masks,
-// DECISIONS). One drawer: the scene goes through the same AstryxVectorScene reader and AstryxVectorView drawing as the
-// `NativeVectorView` the library's `Icon` shows, offscreen, so a glyph in a bar and the same glyph in content match.
+// Lab code: not a support claim. A `VectorScene` drawn into a bitmap, for native surfaces that take a bitmap rather
+// than a view: the navigation hosts' bar icons (a built-in icon's glyph as the Material bar's mask; vector icons
+// replace the PNG masks, DECISIONS). One drawer: the scene goes through the same AstryxVectorScene reader and
+// AstryxVectorView drawing as the `NativeVectorView` the library's `Icon` shows, offscreen, so a glyph in a bar and the
+// same glyph in content match.
 package org.astryx.platform.vector
 
 import android.content.Context

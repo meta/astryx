@@ -13,7 +13,7 @@
  * Distances dp; velocities dp/ms; durations ms.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-07. Stability:
- * exploration.
+ * lab.
  * Version history: 1 — initial.
  */
 import type * as React from 'react';

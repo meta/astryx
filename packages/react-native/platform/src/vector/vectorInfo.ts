@@ -26,8 +26,11 @@ export function setVectorInfoModuleForTesting(
   override = next;
 }
 
-/** The shape of `AstryxVectorInfo` (the capability shape alone: a constants-only module; `/testing` ships `mockVectorInfo()` for it). */
-export type AstryxVectorInfoApi = AstryxCapability;
+/** The shape of `AstryxVectorInfo` (a constants-only module; `/testing` ships `mockVectorInfo()` for it). */
+export interface AstryxVectorInfoApi extends AstryxCapability {
+  /** The highest `VectorScene` wire version this binary's `NativeVectorView` reads; null without the module. */
+  version(): number | null;
+}
 
 /** The highest `VectorScene` wire version this JavaScript writes (src/Vector/internal/encode.ts). */
 export const VECTOR_SCENE_VERSION = 2;

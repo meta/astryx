@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// The published Astryx themes the React Native exploration library builds, in the order the doc site lists them.
+// The published Astryx themes the React Native library builds, in the order the doc site lists them.
 // One list, read by:
 //   - generate-rn-theme.mjs   tokens (src/theme/generated/<name>Theme.ts) and the theme list (themes.ts);
 //   - icon-sources.mjs + generate-icon-paths.mjs   every theme's icon glyphs as path data (src/icons/generated/iconPaths.ts);

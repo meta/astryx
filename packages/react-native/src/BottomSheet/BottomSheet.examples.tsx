@@ -316,7 +316,7 @@ export const examples = defineExamples<BottomSheetProps>({
     },
     {
       kind: 'missing',
-      text: 'Keyboard (drawn sheet): a tall sheet with a footer keeps its place (at a lower stop it goes to its top stop while the keyboard shows, as UIKit’s sheet does, and returns on hide) and its footer rides the keyboard (a KeyboardAccessoryView: the body shrinks above it; with the platform’s keyboard dock the footer follows an interactive dismissal); any other sheet rises as a whole by the part of the window the keyboard covers (none when the window itself shrank). On iOS both move on the keyboard’s own duration and curve; Android moves at the end of the keyboard’s change (it sends no curve), and there too a tall sheet with a footer no longer lifts: its footer pads by the overlap the sheet computes from its settled stop (not a window measurement, which a moving panel would make stale). It does not scroll a focused field into view; core does that only for a fully expanded tall sheet. Unverified on a device, Android’s window resizing included.',
+      text: 'Keyboard (drawn sheet): a tall sheet with a footer keeps its place (at a lower stop it goes to its top stop while the keyboard shows, as UIKit’s sheet does, and returns on hide) and its footer rides the keyboard (a KeyboardAccessoryView: the body shrinks above it; with the platform’s keyboard dock the footer follows an interactive dismissal); any other sheet rises as a whole by the part of the window the keyboard covers (none when the window itself shrank). On iOS both move on the keyboard’s own duration and curve; Android moves at the end of the keyboard’s change (it sends no curve), and there too a tall sheet with a footer does not lift: its footer pads by the overlap the sheet computes from its settled stop (not a window measurement, which a moving panel would make stale). It does not scroll a focused field into view; core does that only for a fully expanded tall sheet. Unverified on a device, Android’s window resizing included.',
     },
     {
       kind: 'platform',
@@ -332,7 +332,7 @@ export const examples = defineExamples<BottomSheetProps>({
     },
     {
       kind: 'platform',
-      text: 'BottomSheetSwitcher and sheetId are removed, following core’s deprecation (core CHANGELOG 0.7.5; api-report @deprecated): give each step its own BottomSheet.',
+      text: 'BottomSheetSwitcher and sheetId are not offered (core deprecates both): give each step its own BottomSheet.',
     },
     {
       kind: 'missing',
@@ -1032,7 +1032,7 @@ export const examples = defineExamples<BottomSheetProps>({
     {
       id: 'no-close-button',
       label: 'No close button, own Cancel, open',
-      props: {isOpen: true, hasCloseButton: false},
+      props: {isOpen: true, closeButton: 'hidden'},
       render: (props, state) => {
         const [isOpen, setOpen] = state.useValue('isOpen', false);
         return (

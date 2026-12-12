@@ -1,15 +1,15 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The PDF views' render threads, shared. One bounded pool per process (daemon threads, created when
-// the first view renders, gone again after `keepAliveMs` idle) instead of a thread per view: a view's single-thread
-// executor outlived the view, because nothing shut it down, so every PDF view ever mounted left an idle thread for the
-// life of the process. A PdfRenderer is not thread-safe and opens one page at a time, so each view runs its work on
-// its own `Lane`, a serial queue over the pool: one task of a lane at a time, in order; lanes take turns on the pool's
-// threads (a lane re-enters the pool's queue after each task, so a long document never starves another view). A lane
-// is only a queue: the pool keeps no list of lanes, so a dropped view leaves nothing behind but the task in flight.
-// `drain` discards a lane's queued work (a drop, a new document) and runs one task after whatever is in flight — the
-// close of the view's renderer — which a later drain keeps. Nothing here refuses work: the queue is unbounded and the
-// pool is bounded in threads.
+// Lab code: not a support claim. The PDF views' render threads, shared. One bounded pool per process (daemon threads,
+// created when the first view renders, gone again after `keepAliveMs` idle) instead of a thread per view: a view's
+// single-thread executor outlived the view, because nothing shut it down, so every PDF view ever mounted left an idle
+// thread for the life of the process. A PdfRenderer is not thread-safe and opens one page at a time, so each view runs
+// its work on its own `Lane`, a serial queue over the pool: one task of a lane at a time, in order; lanes take turns on
+// the pool's threads (a lane re-enters the pool's queue after each task, so a long document never starves another
+// view). A lane is only a queue: the pool keeps no list of lanes, so a dropped view leaves nothing behind but the task
+// in flight. `drain` discards a lane's queued work (a drop, a new document) and runs one task after whatever is in
+// flight — the close of the view's renderer — which a later drain keeps. Nothing here refuses work: the queue is
+// unbounded and the pool is bounded in threads.
 package org.astryx.platform.pdf
 
 import java.util.ArrayDeque

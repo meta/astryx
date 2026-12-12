@@ -9,7 +9,7 @@
 // (the picture scaled) and `ic_launcher_round.png` (its inscribed circle), at mdpi 48, hdpi 72, xhdpi 96, xxhdpi 144,
 // xxxhdpi 192 — what `android:icon` / `android:roundIcon` name; Android 8+ wraps them in the launcher's shape. Not yet:
 // adaptive icons (a foreground + background pair, `mipmap-anydpi-v26`) and iOS 18 dark/tinted appearances — an app that
-// needs them keeps its own `shell/ios/<set>.appiconset` / `shell/android/res/mipmap-*` instead, as before, and the two
+// needs them keeps its own `shell/ios/<set>.appiconset` / `shell/android/res/mipmap-*` instead, as usual, and the two
 // are exclusive: `icon` with a hand-kept set fails naming both. Pure: `deriveIcons(buffer)` returns the files; the
 // same PNG gives the same bytes anywhere (png.js), which is what `shell --check` compares.
 'use strict';

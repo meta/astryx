@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. A Fabric view that, while shielding, keeps taps from the native controls inside it and leaves
-// drags to scroll. See AstryxTouchShieldView.mm.
+// Lab code: not a support claim. A Fabric view that, while shielding, keeps taps from the native controls inside it and
+// leaves drags to scroll. See AstryxTouchShieldView.mm.
 #import <React/RCTViewComponentView.h>
 #import <UIKit/UIKit.h>
 

@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The Fabric view manager for AstryxCameraView (CameraX, ZXing code detection). Props and commands reach the view through
-// the codegen delegate (AstryxCameraViewManagerDelegate from src/specs/AstryxCameraViewNativeComponent.ts).
+// Lab code: not a support claim. The Fabric view manager for AstryxCameraView (CameraX, ZXing code detection). Props
+// and commands reach the view through the codegen delegate (AstryxCameraViewManagerDelegate from
+// src/specs/AstryxCameraViewNativeComponent.ts).
 package org.astryx.platform.camera
 
 import com.facebook.react.bridge.ReadableArray

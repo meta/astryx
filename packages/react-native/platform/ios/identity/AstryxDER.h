@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. A minimal DER encoder for building a PKCS #10 certificate signing request (AstryxClientIdentity).
+// Lab code: not a support claim. A minimal DER encoder for building a PKCS #10 certificate signing request
+// (AstryxClientIdentity).
 #import <Foundation/Foundation.h>
 
 NS_ASSUME_NONNULL_BEGIN

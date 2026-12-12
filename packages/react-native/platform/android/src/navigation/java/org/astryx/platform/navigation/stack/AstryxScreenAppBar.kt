@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. A stack screen's Material 3 top app bar: an AppBarLayout over the screen's content (content extends
-// under it; the screen's safe area includes it), whose parts come from the screen's props (the same data iOS's
-// navigation bar reads):
+// Lab code: not a support claim. A stack screen's Material 3 top app bar: an AppBarLayout over the screen's content
+// (content extends under it; the screen's safe area includes it), whose parts come from the screen's props (the same
+// data iOS's navigation bar reads):
 // - Title: the small bar's title (and `headerSubtitle`) with `headerTitleStyle`, tappable when `headerTitleMenu` is set
 //   (a popup of the menu; `onMenuSelect` with barItemId ''); `headerLargeTitleEnabled` → a Material 3 medium
 //   CollapsingToolbarLayout, `exitUntilCollapsed`, whose collapse follows the screen's scroll target on the UI thread
@@ -413,7 +413,7 @@ internal class AstryxScreenAppBar(private val baseContext: Context, private val 
    * toolbar, title, items, slots and collapsing layout stay attached and laid out, so the bar never leaves the screen; only
    * colours change. Each default is the one a bar built in the new mode starts with (its styles resolved in the new
    * Material context: container and scrolled colours, the collapsing layout's scrims and title colours, text, tint,
-   * ripples, badges, popups), then the app's own colours over them as before. Nothing is measured or laid out again (no
+   * ripples, badges, popups), then the app's own colours over them as usual. Nothing is measured or laid out again (no
    * size depends on the mode). A bar built again instead (the old way) was missing until the next layout pass: 2–7
    * frames on every switch.
    */

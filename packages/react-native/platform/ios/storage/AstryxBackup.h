@@ -1,12 +1,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The app's iOS backup policy (Info.plist `AstryxBackup`, written by the shell generator from the
-// manifest's `ios.backup`; docs/architecture/web-storage-policy.md §2.4): `system` (absent; the default — the app's
-// container is backed up as iOS does) or `none` — nothing the app persists outside Caches reaches an iCloud backup or a
-// device transfer: at start the platform marks `Documents` and `Library` with NSURLIsExcludedFromBackupKey (a
-// directory's key covers everything beneath it, files created later included; Caches is never backed up, tmp neither),
-// and every container the platform creates (AstryxStorage's, AstryxWebData's marks) is marked at creation, so a first run
-// is covered before the start pass. Keychain items stay this-device-only (AstryxSecureStorage's default) either way.
+// Lab code: not a support claim. The app's iOS backup policy (Info.plist `AstryxBackup`, written by the shell generator
+// from the manifest's `ios.backup`; docs/architecture/web-storage-policy.md §2.4): `system` (absent; the default — the
+// app's container is backed up as iOS does) or `none` — nothing the app persists outside Caches reaches an iCloud
+// backup or a device transfer: at start the platform marks `Documents` and `Library` with NSURLIsExcludedFromBackupKey
+// (a directory's key covers everything beneath it, files created later included; Caches is never backed up, tmp
+// neither), and every container the platform creates (AstryxStorage's, AstryxWebData's marks) is marked at creation, so
+// a first run is covered before the start pass. Keychain items stay this-device-only (AstryxSecureStorage's default)
+// either way.
 #import <Foundation/Foundation.h>
 
 NS_ASSUME_NONNULL_BEGIN

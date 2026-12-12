@@ -180,7 +180,6 @@ export interface AstryxImageMarkupApi extends AstryxCapability<ImageMarkupFeatur
 
 export const AstryxImageMarkup: AstryxImageMarkupApi = {
   isAvailable: () => module() !== null && Platform.OS === 'ios',
-  version: () => moduleVersion(module()),
   supports: feature => feature === 'markup' && supported(module()),
   markupImage,
 };

@@ -11,14 +11,14 @@ capability_declarations = Dir.glob(File.join(__dir__, 'platform', 'declarations'
 
 # Source-only pod linked by React Native autolinking from the app's node_modules (CocoaPods). Package.swift beside it is
 # the same native platform for React Native's Swift Package Manager integration (one target per subspec, additive to
-# this pod for 0.1.x; scripts/check-platform-capabilities.mjs C18 holds the two to the same source sets).
+# this pod for 0.1.x; the platform capability check holds the two to the same source sets).
 Pod::Spec.new do |s|
   s.name         = 'AstryxPlatform'
   s.version      = package['version']
   s.summary      = 'The native platform layer of @astryxdesign/react-native: core (gesture owner and root, system menu, UIKit presentation host, action sheet, haptics, clipboard, file picker, symbols, material, storage, secure storage, files, network, client identities) AstryxPlatformRegistry, the seam the opt-in capabilities meet through, and the capability subspecs (Camera, Controls, Media, Navigation, Pdf, Photos, Preview, Web).'
   s.license      = package['license']
   s.authors      = 'Meta Platforms, Inc. and affiliates'
-  s.homepage     = 'packages/react-native/platform/README.md' # neutral until a public home exists (check-platform-capabilities P11)
+  s.homepage     = 'packages/react-native/platform/README.md' # neutral until a public home exists (the platform capability check holds it)
   s.platforms    = { :ios => min_ios_version_supported }
   s.source       = { :path => '.' }
   # Swift: the file picker's presenter (ios/filePicker/AstryxFilePickerPresenter.swift: PHPicker, UTType) in Core and
@@ -186,9 +186,10 @@ Pod::Spec.new do |s|
     # The pod's own privacy manifest (required-reason APIs: file timestamps in the file picker's size read and the cache
     # files' used-at marks, disk space in storage's getInfo; ios/PrivacyInfo.xcprivacy names each use), as React Native's
     # pods ship theirs: a resource bundle named <pod>_privacy; platform/scripts/check-privacy-manifest.mjs (P8) holds it to the
-    # code. AstryxPlatform_publicSuffix: the Public Suffix List (ICANN and private sections)
-    # (scripts/generate-public-suffix.mjs), read by ios/network/AstryxPublicSuffix.mm.
-    core.resource_bundles = {'AstryxPlatform_privacy' => ['platform/ios/PrivacyInfo.xcprivacy'], 'AstryxPlatform_publicSuffix' => ['platform/resources/public-suffix.txt']}
+    # code. AstryxPlatform_publicSuffix, when the package carries the file: the Public Suffix List (ICANN and private
+    # sections), read by ios/network/AstryxPublicSuffix.mm (without it every name is its own public suffix).
+    public_suffix = 'platform/resources/public-suffix.txt'
+    core.resource_bundles = {'AstryxPlatform_privacy' => ['platform/ios/PrivacyInfo.xcprivacy']}.merge(File.exist?(File.join(__dir__, public_suffix)) ? {'AstryxPlatform_publicSuffix' => [public_suffix]} : {})
     # The file picker: PHPickerViewController and UTType. Storage and files: the Keychain (Security). Permissions:
     # AVFoundation's authorization status (no capture). Network: Network.framework. Accessibility settings: the
     # Accessibility framework's Show Borders and Reduce Bright Effects (their iOS 26.1 / 26.4 symbols are weak-linked by

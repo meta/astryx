@@ -659,24 +659,6 @@ describe('header and status bar of a screen with its own appearance: one rule in
     ref.getCurrentRoute()!.key;
   const editItem = {headerRightItems: [{id: 'edit', label: 'Edit'}]};
 
-  it('the default drawn header draws its own ink for the library defaults (Back and plain items), `.with(…)` included', () => {
-    const lightTint = stackOptions(themeIn('light')).headerTintColor;
-    for (const stack of [
-      (nav: ReturnType<typeof useNavigationOptions>) => nav.stack,
-      (nav: ReturnType<typeof useNavigationOptions>) =>
-        nav.stack.with({headerShadowVisible: false}),
-    ]) {
-      const {ref, tree} = mountApp(
-        {appearance: 'dark', render: 'drawn', stack, link: editItem},
-        'light',
-      );
-      push(ref);
-      const edit = wordsNodes(tree, 'Edit');
-      expect(edit.length).toBeGreaterThan(0);
-      expect(edit.map(colorOf)).not.toContain(lightTint);
-    }
-  });
-
   it("the system header takes the screen's defaults for `.with(…)` too", () => {
     const dark = stackOptions(themeIn('dark'));
     const {ref} = mountApp(
@@ -691,49 +673,6 @@ describe('header and status bar of a screen with its own appearance: one rule in
     const link = hosts.stackScreen(linkKey(ref))!;
     expect(link.headerTintColor).toBe(dark.headerTintColor);
     expect(link.headerShadowVisible).toBe(false);
-  });
-
-  it("a plain tint (a spread copy of the app's stack options) is kept by the system header and the drawn one alike", () => {
-    const lightTint = stackOptions(themeIn('light')).headerTintColor;
-    expect(lightTint).not.toBe(stackOptions(themeIn('dark')).headerTintColor);
-    const system = mountApp(
-      {
-        appearance: 'dark',
-        render: 'system',
-        stack: nav => ({...nav.stack}),
-        link: editItem,
-      },
-      'light',
-    );
-    push(system.ref);
-    expect(hosts.stackScreen(linkKey(system.ref))!.headerTintColor).toBe(
-      lightTint,
-    );
-    const drawn = mountApp(
-      {
-        appearance: 'dark',
-        render: 'drawn',
-        stack: nav => ({...nav.stack}),
-        link: editItem,
-      },
-      'light',
-    );
-    push(drawn.ref);
-    expect(wordsNodes(drawn.tree, 'Edit').map(colorOf)).toContain(lightTint);
-  });
-
-  it("an app's own drawn header tint is kept", () => {
-    const {ref, tree} = mountApp(
-      {
-        appearance: 'dark',
-        render: 'drawn',
-        stack: () => ({headerTintColor: '#ff0000'}),
-        link: editItem,
-      },
-      'light',
-    );
-    push(ref);
-    expect(wordsNodes(tree, 'Edit').map(colorOf)).toContain('#ff0000');
   });
 
   it.each(['system', 'drawn'] as const)(

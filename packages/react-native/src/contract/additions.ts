@@ -4,9 +4,8 @@
  * @file src/contract/additions.ts
  * @input None (type definitions)
  * @output `RNAdditions`, the object every `<Name>.additions.ts` exports, and the upstream contract model it uses
- * @position Read by scripts/contracts/generate.ts (rn-library.md section 5). The upstream types are restated
- *   here because library sources may not import upstream/; scripts/contracts/types-drift.test.ts fails when
- *   they stop matching the vendored upstream/native/src/contract/{types,fromComponentDoc}.ts.
+ * @position The additions each `<Name>.contract.ts` states beside core's documentation of the component. The
+ *   contract types of @astryxdesign/native are restated here: library sources import nothing of core's sources.
  */
 import type {BaseTarget} from './base';
 
@@ -154,7 +153,7 @@ export interface RNAdditions extends Omit<NativeAdditions, 'doc'> {
    * LIBRARY DEFAULTS: a core enum prop whose library default differs from core's documented one (menus'
    * `presentation: 'auto'`). The value must be one of the prop's values (core's or libraryValues) and the prop must be in
    * `divergesFromUpstream` with its reason. Replaces the contract's `default`; `null` drops it, for a prop whose unset
-   * value means "another prop decides" (the date family's deprecated `nativePicker`: unset, `presentation` decides).
+   * value means "another prop decides" (the date family's legacy `nativePicker`: unset, `presentation` decides).
    */
   readonly libraryDefaults?: Readonly<Record<string, string | null>>;
   /**

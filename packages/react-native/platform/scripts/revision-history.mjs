@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// A spec's `Version history` read per platform (rule C10, scripts/check-platform-capabilities.mjs). A spec's REVISION is
+// A spec's `Version history` read per platform (rule C10 of the platform capability check). A spec's REVISION is
 // the latest entry overall; an entry may name the platforms it concerns right after its dash —
 // `5 — (iOS) a stack's first screen …` (or before it: `5 (iOS) — …`) — and an entry with no such mark concerns every
 // platform. A platform's binary may report a revision below the latest only when every entry above what it reports is

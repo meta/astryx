@@ -29,7 +29,7 @@
  * - `estimatedWidth`/`estimatedHeight`: the content's layout size until UIKit reports the presented view's.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS. Since: 2026-11-06. Stability:
- * exploration.
+ * lab.
  * Version history: 1 — initial.
  */
 import {codegenNativeComponent} from 'react-native';

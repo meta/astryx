@@ -125,7 +125,6 @@ export const AstryxAuthSession: AstryxAuthSessionApi = {
         : true;
     return supported;
   },
-  version: () => moduleVersion(module()),
   signIn: async request => {
     const current = module();
     if (current === null || typeof current.start !== 'function')
@@ -168,12 +167,6 @@ export const AstryxAuthSession: AstryxAuthSessionApi = {
       );
     }
   },
-  // Deprecated until 0.8.0: the positional form over the same call.
-  redirectUri: (callbackScheme, options) =>
-    AstryxAuthSession.getRedirectUri({
-      callbackScheme,
-      ...(options?.path ? {path: options.path} : null),
-    }),
   createPkce: async () => {
     const current = module();
     if (current === null) return fail('no-module');

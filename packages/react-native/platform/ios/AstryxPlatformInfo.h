@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The platform info TurboModule: component revisions, per-platform features, compat self-checks and
-// the calling runtime's namespace (src/specs/NativeAstryxPlatformInfo.ts). See AstryxPlatformInfo.mm.
+// Lab code: not a support claim. The platform info TurboModule: component revisions, per-platform features, compat
+// self-checks and the calling runtime's namespace (src/specs/NativeAstryxPlatformInfo.ts). See AstryxPlatformInfo.mm.
 #import <Foundation/Foundation.h>
 
 #import "AstryxPlatformInfoModule.h"

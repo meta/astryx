@@ -10,11 +10,13 @@
  *   `formatNumber` with the locale the nearest InternationalizationProvider resolves (`useStrings().locale`, en-US
  *   without a provider). Formatters are created once per locale and options. Counts are never formatted with platform
  *   string resources and `%d` (Android's Formatter groups only with the `,` flag, so `%d` draws "1000").
- *   Plural categories come from `Intl.PluralRules`: the engine's, or on an engine without it (Hermes in React Native
- *   0.88, iOS and Android) the library's own class `./pluralRules.ts` installs, with the CLDR data of the package's
- *   generated plural-data modules (`src/shell/plural-data/*`, written by `scripts/generate-plural-data.mjs`).
+ *   Plural categories come from the engine's `Intl.PluralRules`, else from `@formatjs/intl-pluralrules` when the app
+ *   installs it (an optional peer: Hermes in React Native 0.88 has no `Intl.PluralRules` on iOS or Android), else from
+ *   a one/other fallback that warns in development for a language it is wrong for (`internal/pluralSelection.ts`).
  */
-import {installPluralRulesPolyfill} from './pluralRules';
+// Evaluated for its effect: it resolves @formatjs/intl-pluralrules before the app's locale data registers.
+import './pluralRules';
+import {selectPlural} from './internal/pluralSelection';
 
 /** A BCP 47 tag, or anything carrying one (a `Strings` catalog). */
 export type NumberLocale = string | {readonly locale: string};
@@ -75,33 +77,15 @@ export function formatNumber(
   }
 }
 
-const pluralRules = new Map<string, Intl.PluralRules>();
-
 /**
- * The cardinal plural category of `count` in `locale` from `Intl.PluralRules` (the engine's or the polyfill's): 'one' for
- * 1 in en, 'few' for 3 in ru, 'other' for every count in ja. A locale without data resolves to the rules' default
- * locale (en). Only if the engine refuses the tag outright, or no rules could be installed, English's one/other split.
+ * The cardinal plural category of `count` in `locale`: 'one' for 1 in en, 'few' for 3 in ru, 'other' for every count
+ * in ja. The rules are the engine's `Intl.PluralRules` when it supports the locale, else `@formatjs/intl-pluralrules`'s
+ * when the app installs it and loads the locale's data, else 'one' for exactly 1 and 'other' otherwise (right for
+ * English and languages with the same split; a development build warns once for any other language).
  */
 export function pluralCategory(
   locale: NumberLocale,
   count: number,
 ): PluralCategory {
-  // Checked at call time: Jest's Hermes-shaped suites remove PluralRules between tests, as a device engine lacks it.
-  installPluralRulesPolyfill();
-  const Rules = (globalThis as {Intl?: {PluralRules?: unknown}}).Intl
-    ?.PluralRules as typeof Intl.PluralRules | undefined;
-  if (typeof Rules === 'function') {
-    const tag = tagOf(locale);
-    try {
-      let rules = pluralRules.get(tag);
-      if (rules === undefined || !(rules instanceof Rules)) {
-        rules = new Rules(tag);
-        pluralRules.set(tag, rules);
-      }
-      return rules.select(count) as PluralCategory;
-    } catch {
-      // An invalid tag: below.
-    }
-  }
-  return count === 1 ? 'one' : 'other';
+  return selectPlural(tagOf(locale), count).category;
 }

@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The clipboard TurboModule for the library's Clipboard seam. See AstryxClipboard.mm.
+// Lab code: not a support claim. The clipboard TurboModule for the library's Clipboard seam. See AstryxClipboard.mm.
 #import <Foundation/Foundation.h>
 
 #import "AstryxClipboardModule.h"

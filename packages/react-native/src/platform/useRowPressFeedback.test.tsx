@@ -420,7 +420,7 @@ describe('row press model on iOS (Item)', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
-  it('the shared controller’s cancel ends the press without a fade (the row no longer measures travel itself)', () => {
+  it('the shared controller’s cancel ends the press without a fade (the row does not measure travel itself)', () => {
     let feedback: RowPressFeedback | undefined;
     function Probe() {
       feedback = useRowPressFeedback();
@@ -702,10 +702,10 @@ describe('Buttons keep their own feedback', () => {
   });
 });
 
-describe('a drag past the touch slop never activates (M1: slow sideways drags across a Browse row pushed its page; now the press controller)', () => {
+describe('a drag past the touch slop never activates (M1: a slow sideways drag across a Browse row must not push its page; the press controller)', () => {
   // A full-width row in a vertical list: a slow sideways drag never leaves the row's press rect and no scroll view
-  // claims it (the model scroll view, like React Native's, takes only vertical travel), so Pressability keeps the touch
-  // and used to send onPress at the lift.
+  // claims it (the model scroll view, like React Native's, takes only vertical travel), so Pressability alone would keep the touch
+  // and send onPress at the lift.
   function sideways(
     os: 'ios' | 'android',
     element: (onClick: () => void) => React.ReactElement,

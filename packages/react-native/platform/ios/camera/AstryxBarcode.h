@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The image code decoder TurboModule (Vision). See AstryxBarcode.mm.
+// Lab code: not a support claim. The image code decoder TurboModule (Vision). See AstryxBarcode.mm.
 #import <Foundation/Foundation.h>
 
 #import "AstryxBarcodeModule.h"

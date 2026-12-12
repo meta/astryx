@@ -88,7 +88,7 @@
         },
         "revisionEpoch": {
           "const": 1,
-          "description": "How the revisions count. Absent (epoch 0, the packages up to 0.0.1-rc.47): each contract's revision counted its behaviour changes. 1: every contract is at revision 1 and takes no bumps; a contract change changes its spec (its specHash/typesHash), an emulator picks the behaviour by those hashes, and the package's emulator floor (platform/cli/stage/releases.json) carries compatibility. A binary built from an epoch-1 package reports AstryxPlatformInfo version 1 with its components in its constants."
+          "description": "How the revisions count. Absent (epoch 0): each contract's revision counts its behaviour changes. 1: every contract is at revision 1 and takes no bumps; a contract change changes its spec (its specHash/typesHash), an emulator picks the behaviour by those hashes, and the package's emulator floor (platform/cli/stage/releases.json) carries compatibility. A binary built from an epoch-1 package reports AstryxPlatformInfo version 1 with its components in its constants."
         },
         "package": {
           "type": "object",

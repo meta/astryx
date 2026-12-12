@@ -8,7 +8,8 @@
  * dialogs themselves are emulator evidence.
  */
 import {Platform} from 'react-native';
-import {resetPlatformForTesting, setNativeForTesting} from '../testing/index';
+import {resetPlatformForTesting} from '../testing/index';
+import {setNativeForTesting} from '../nativeHandles';
 import {AstryxDatePicker} from './datePicker';
 
 const os = Platform.OS;

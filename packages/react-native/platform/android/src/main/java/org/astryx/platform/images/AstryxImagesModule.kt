@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The React Native module `AstryxImages` (spec src/specs/NativeAstryxImages.ts; the iOS twin is
-// ios/images/AstryxImages.mm): it turns React Native's values into the seam's records and forwards to AstryxImagesWork,
-// where the work sits with no React Native type.
+// Lab code: not a support claim. The React Native module `AstryxImages` (spec src/specs/NativeAstryxImages.ts; the iOS
+// twin is ios/images/AstryxImages.mm): it turns React Native's values into the seam's records and forwards to
+// AstryxImagesWork, where the work sits with no React Native type.
 package org.astryx.platform.images
 
 import com.facebook.react.bridge.Arguments

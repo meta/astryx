@@ -127,7 +127,6 @@ export function stackOptions(
   return {
     headerTransparent: isIOS(),
     headerShadowVisible: false,
-    headerLargeTitleEnabled: true,
     headerTintColor: hex(c.accent),
     headerTitleStyle: {...labelFace(a), color: hex(c.textPrimary)},
     headerLargeTitleStyle: {
@@ -244,17 +243,14 @@ export type TitleMenu = {
 
 /**
  * A screen whose title opens a menu (the library's DropdownMenu in its title look, as UIKit's `titleMenu`): `title`
- * (the back button still reads it), a `headerTitle` view, large titles off. Spread after the stack's options.
+ * (the back button still reads it) and a `headerTitle` view. Spread after the stack's options.
  */
 export function titleMenuOptions({
   title,
   items = [],
   ...menu
-}: TitleMenu): Pick<
-  StackOptions,
-  'title' | 'headerTitle' | 'headerLargeTitleEnabled'
-> {
-  return {
+}: TitleMenu): TitleMenuScreenOptions {
+  const options: TitleMenuScreenOptions = {
     title,
     headerTitle: () =>
       React.createElement(DropdownMenu, {
@@ -264,9 +260,15 @@ export function titleMenuOptions({
         button: {label: title},
         triggerLook: 'title',
       } as DropdownMenuProps),
-    headerLargeTitleEnabled: false,
   };
+  return options;
 }
+
+/** What `titleMenuOptions` gives a screen: its title and the title view. */
+export interface TitleMenuScreenOptions extends Pick<
+  StackOptions,
+  'title' | 'headerTitle'
+> {}
 
 /**
  * The colours the drawn chrome reads (page fill, surfaces, text, accent) and the appearance the system chrome takes —

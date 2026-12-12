@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The appearance override TurboModule: the app's own light / dark choice, kept on the device so the
-// generated shell applies it before the first frame of every launch (src/specs/NativeAstryxAppearance.ts). See
-// AstryxAppearance.mm.
+// Lab code: not a support claim. The appearance override TurboModule: the app's own light / dark choice, kept on the
+// device so the generated shell applies it before the first frame of every launch
+// (src/specs/NativeAstryxAppearance.ts). See AstryxAppearance.mm.
 #import <UIKit/UIKit.h>
 
 #import "AstryxAppearanceModule.h"

@@ -14,7 +14,7 @@
  * JavaScript face falls back to React Native's Modal there and on a binary without it.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS. Since: 2026-11-10.
- * Stability: exploration.
+ * Stability: lab.
  * Version history: 1 — initial.
  */
 import {codegenNativeComponent} from 'react-native';

@@ -1,9 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The per-window FLAG_SECURE hold counter: a web view's `preventsCapture` (AstryxWebViewManager) and
-// a JavaScript hold (AstryxScreenCaptureModule) take holds on the window they protect; the flag is set with the first
-// hold on a window and cleared with the last — unless the app had set it itself before the first hold, which the last
-// release leaves alone. Main thread. Moved here from the web source set so core's module shares it.
+// Lab code: not a support claim. The per-window FLAG_SECURE hold counter: a web view's `preventsCapture`
+// (AstryxWebViewManager) and a JavaScript hold (AstryxScreenCaptureModule) take holds on the window they protect; the
+// flag is set with the first hold on a window and cleared with the last — unless the app had set it itself before the
+// first hold, which the last release leaves alone. Main thread. Moved here from the web source set so core's module
+// shares it.
 package org.astryx.platform
 
 /** Counts FLAG_SECURE holds per window: the flag is set with the first and cleared with the last. Main thread. */

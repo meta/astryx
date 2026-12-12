@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The native zoomable pager (stage 3; the library's platform/gestures zoomPager seam):
+// Lab code: not a support claim. The native zoomable pager (stage 3; the library's platform/gestures zoomPager seam):
 // a media pager's paging, pinch, double tap, pan and dismiss drag on the UI thread, driving Animated's native driver.
 // See AstryxZoomPager.mm.
 #import <React/RCTViewComponentView.h>

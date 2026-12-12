@@ -35,7 +35,7 @@
  * pop the router asked for (JavaScript already knows), a prevented back (`onBackPrevented`) or a tab re-select.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-10. Stability:
- * exploration.
+ * lab.
  * Version history: 1 — initial.
  */
 import {codegenNativeComponent} from 'react-native';

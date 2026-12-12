@@ -3,7 +3,7 @@
 /**
  * The recycling engine's per-row sizing and row types, on a sectioned photo grid (month header rows and photo rows of
  * 3, 5 or 7 cells): a height function places every row at its exact offset with no measuring; a row whose height is not
- * usable is measured instead, with one development warning; one fixed number behaves as before; slots of one type are
+ * usable is measured instead, with one development warning; one fixed number places every row at that height; slots of one type are
  * never handed to rows of another, through a fling to the end and back; an Animated style renders the scroller as an
  * Animated.ScrollView.
  */

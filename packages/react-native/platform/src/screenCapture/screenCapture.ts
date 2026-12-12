@@ -93,7 +93,6 @@ function call(spec: Spec, method: 'hold' | 'release'): void {
 
 export const AstryxScreenCapture: AstryxScreenCaptureApi = {
   isAvailable: () => module() !== null,
-  version: () => moduleVersion(module()),
   supports: feature => feature === 'preventCapture' && supported(module()),
   preventCapture() {
     const spec = module();

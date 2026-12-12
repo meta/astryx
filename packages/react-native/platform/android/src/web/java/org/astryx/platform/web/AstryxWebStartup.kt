@@ -1,10 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. A process-start hook (a content provider the system creates before the app's first activity, as
-// AndroidX Startup does): ephemeral web profiles an earlier process could not delete (AstryxEmbedSession.kt) are swept
-// once the main thread is idle — before any page could show, and whether or not this run ever opens a web view. It
-// starts WebView only when the pending mark says such a profile may exist. From web view revision 7 the same hook runs
-// AstryxWebData's start sweep (a shared store a process left with a view open under the policy). It serves no data.
+// Lab code: not a support claim. A process-start hook (a content provider the system creates before the app's first
+// activity, as AndroidX Startup does): ephemeral web profiles an earlier process could not delete
+// (AstryxEmbedSession.kt) are swept once the main thread is idle — before any page could show, and whether or not this
+// run ever opens a web view. It starts WebView only when the pending mark says such a profile may exist. From web view
+// revision 7 the same hook runs AstryxWebData's start sweep (a shared store a process left with a view open under the
+// policy). It serves no data.
 package org.astryx.platform.web
 
 import android.content.ContentProvider

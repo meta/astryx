@@ -41,7 +41,7 @@
  * Glass then eases its material to the content under it), while each tab's own controllers keep the host's style.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-10. Stability:
- * exploration.
+ * lab.
  * Version history: 1 — initial.
  */
 import {codegenNativeComponent} from 'react-native';

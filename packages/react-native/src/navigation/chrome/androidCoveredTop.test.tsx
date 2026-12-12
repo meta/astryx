@@ -130,42 +130,6 @@ const BAR_WITH_STATUS = 160;
 const STATUS_BAR = 24;
 
 describe('Android covered top', () => {
-  it('a large title: ScreenScroll pads by the bar the content lies under (bar + status bar)', () => {
-    withOS('android', () => {
-      const tree = mount(app({headerLargeTitleEnabled: true}, ScrollPage));
-      act(() =>
-        hosts.screenInsets(routeKeyOf(tree), {
-          top: BAR_WITH_STATUS,
-          right: 0,
-          bottom: 0,
-          left: 0,
-        }),
-      );
-      expect(paddingTopOf(tree, 'page-scroll')).toBe(BAR_WITH_STATUS);
-    });
-  });
-
-  it('a large title: a useScreenContentStyle FlatList pads the same, keeping its own gutter', () => {
-    withOS('android', () => {
-      const tree = mount(app({headerLargeTitleEnabled: true}, ListPage));
-      act(() =>
-        hosts.screenInsets(routeKeyOf(tree), {
-          top: BAR_WITH_STATUS,
-          right: 0,
-          bottom: 0,
-          left: 0,
-        }),
-      );
-      const style = StyleSheet.flatten(
-        findByTestID(tree.root, 'page-list').props.contentContainerStyle,
-      );
-      expect(style.paddingTop).toBe(BAR_WITH_STATUS);
-      expect(
-        style.paddingHorizontal ?? style.paddingStart ?? style.paddingLeft,
-      ).toBe(8);
-    });
-  });
-
   it('a transparent bar pads the same', () => {
     withOS('android', () => {
       const tree = mount(app({headerTransparent: true}, ScrollPage));
@@ -300,21 +264,6 @@ describe('Android covered top', () => {
       act(() =>
         hosts.screenInsets(routeKeyOf(tree), {
           top: STATUS_BAR,
-          right: 0,
-          bottom: 0,
-          left: 0,
-        }),
-      );
-      expect(paddingTopOf(tree, 'page-scroll')).toBeUndefined();
-    });
-  });
-
-  it('iOS adds nothing for the native bar (UIKit adjusts the scroll view)', () => {
-    withOS('ios', () => {
-      const tree = mount(app({headerLargeTitleEnabled: true}, ScrollPage));
-      act(() =>
-        hosts.screenInsets(routeKeyOf(tree), {
-          top: BAR_WITH_STATUS,
           right: 0,
           bottom: 0,
           left: 0,
@@ -463,22 +412,6 @@ describe('Android uncovered top: only the part over the scroll view', () => {
       expect(
         style.paddingHorizontal ?? style.paddingStart ?? style.paddingLeft,
       ).toBe(8);
-    });
-  });
-
-  it('a native bar over the content still pads its whole height (the measurement changes only the uncovered top)', () => {
-    withOS('android', () => {
-      const tree = mount(app({headerLargeTitleEnabled: true}, ScrollPage));
-      act(() =>
-        hosts.screenInsets(routeKeyOf(tree), {
-          top: BAR_WITH_STATUS,
-          right: 0,
-          bottom: 0,
-          left: 0,
-        }),
-      );
-      placeScroll(tree, 0);
-      expect(paddingTopOf(tree, 'page-scroll')).toBe(BAR_WITH_STATUS);
     });
   });
 

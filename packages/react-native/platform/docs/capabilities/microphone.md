@@ -1,6 +1,6 @@
 # The `microphone` capability
 
-Exploration-only, private, source-only. It is not a release, is never published, and is not Astryx native support.
+Lab code: not Astryx native support or device qualification.
 
 AstryxAudioRecorder: the microphone recorded to an AAC file (`.m4a`) with a live level meter, pause and resume, and the
 microphone permission's host entries. Part of `@astryxdesign/react-native` (native capabilities opted in per app).

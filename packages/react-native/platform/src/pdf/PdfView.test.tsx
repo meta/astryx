@@ -119,12 +119,9 @@ test('with the native view: props cross with their defaults; events arrive typed
     }),
   );
   expect(onLoad).toHaveBeenCalledWith({pageCount: 12});
-  // 0-based `pageIndex`; `page` is its deprecated twin.
-  expect(onPageChange).toHaveBeenCalledWith({
-    pageIndex: 3,
-    pageCount: 12,
-    page: 3,
-  });
+  // 0-based `pageIndex`.
+  const pageChange: Record<string, number> = {pageIndex: 3, pageCount: 12};
+  expect(onPageChange).toHaveBeenCalledWith(pageChange);
   expect(onScaleChange).toHaveBeenCalledWith({scale: 2.5});
   expect(onError).toHaveBeenNthCalledWith(1, {
     ok: false,
@@ -179,30 +176,6 @@ test('colorScheme: system (the default) resolves to the appearance provider’s 
       ),
     ).props.colorScheme,
   ).toBe('light');
-});
-
-test('the ref sends goToPage and resetZoom as native commands', () => {
-  manager.hasViewManagerConfig = name => name === PDF_VIEW_COMPONENT_NAME;
-  resetPlatformRegistryForTesting();
-  const goToPage = jest
-    .spyOn(Commands, 'goToPage')
-    .mockImplementation(() => undefined);
-  const resetZoom = jest
-    .spyOn(Commands, 'resetZoom')
-    .mockImplementation(() => undefined);
-  const ref = React.createRef<PdfViewHandle>();
-  mount(<PdfView ref={ref} source={SOURCE} />);
-  act(() => ref.current!.goToPage({pageIndex: 4.9}));
-  act(() => ref.current!.resetZoom({isAnimated: false}));
-  expect(goToPage).toHaveBeenCalledWith(expect.anything(), 4, true);
-  expect(resetZoom).toHaveBeenCalledWith(expect.anything(), false);
-  // The positional forms (deprecated until 0.8.0) reach the same commands.
-  act(() => ref.current!.goToPage(2, false));
-  act(() => ref.current!.resetZoom(true));
-  expect(goToPage).toHaveBeenLastCalledWith(expect.anything(), 2, false);
-  expect(resetZoom).toHaveBeenLastCalledWith(expect.anything(), true);
-  goToPage.mockRestore();
-  resetZoom.mockRestore();
 });
 
 describe('find (revision 2)', () => {

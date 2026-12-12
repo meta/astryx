@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Astryx camera view (AVFoundation preview and photo capture in a Fabric view). See the .mm.
+// Lab code: not a support claim. Astryx camera view (AVFoundation preview and photo capture in a Fabric view). See the
+// .mm.
 #import <AstryxPlatform/AstryxCameraViewHost.h>
 #import <React/RCTViewComponentView.h>
 #import <UIKit/UIKit.h>

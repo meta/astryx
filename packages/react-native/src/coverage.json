@@ -510,11 +510,11 @@
         "Snap points are viewport fractions only: core’s '<n>%' and '<n>px' strings have no portable form in the contract (a number array), so a fixed-height peek is approximated by a fraction of the window.",
         "The drag between stops, the fling (one stop per fling, iOS-style; core projects the throw and may skip a stop), the body-to-sheet hand-off at the content’s top and the native-driver motion are unverified on a device; the sheet translates to a lower stop instead of resizing its scroll area (core resizes it), so content below the visible part is not scrollable until the sheet is back at its top stop, as on iOS.",
         "Body drags: the content’s native scroll view is off whenever the sheet owns body drags (below the top stop, and at the top stop while the content is at its top), because a JavaScript claim cannot take a touch back from a native scroll view. In those states an upward drag past full height scrolls the content from JavaScript, and the coast after a release is a timed scroll to UIKit’s projected stop, not the platform’s own deceleration. Once the content has scrolled away from its top it scrolls natively, and a drag that scrolls it back to its top does not continue into the sheet in the same touch (lift and pull again); a native sheet hands over mid-drag. In a modal sheet whose drag runs in JavaScript the panel holds a body touch no control claimed on start (React Native’s Modal host claims every such touch otherwise, and then nothing inside is asked about the moves); so inside a modal sheet a view that claims a touch only on its first moves (a JavaScript swipe row) does not get it, as in any React Native Modal.",
-        "Keyboard (drawn sheet): a tall sheet with a footer keeps its place (at a lower stop it goes to its top stop while the keyboard shows, as UIKit’s sheet does, and returns on hide) and its footer rides the keyboard (a KeyboardAccessoryView: the body shrinks above it; with the platform’s keyboard dock the footer follows an interactive dismissal); any other sheet rises as a whole by the part of the window the keyboard covers (none when the window itself shrank). On iOS both move on the keyboard’s own duration and curve; Android moves at the end of the keyboard’s change (it sends no curve), and there too a tall sheet with a footer no longer lifts: its footer pads by the overlap the sheet computes from its settled stop (not a window measurement, which a moving panel would make stale). It does not scroll a focused field into view; core does that only for a fully expanded tall sheet. Unverified on a device, Android’s window resizing included.",
+        "Keyboard (drawn sheet): a tall sheet with a footer keeps its place (at a lower stop it goes to its top stop while the keyboard shows, as UIKit’s sheet does, and returns on hide) and its footer rides the keyboard (a KeyboardAccessoryView: the body shrinks above it; with the platform’s keyboard dock the footer follows an interactive dismissal); any other sheet rises as a whole by the part of the window the keyboard covers (none when the window itself shrank). On iOS both move on the keyboard’s own duration and curve; Android moves at the end of the keyboard’s change (it sends no curve), and there too a tall sheet with a footer does not lift: its footer pads by the overlap the sheet computes from its settled stop (not a window measurement, which a moving panel would make stale). It does not scroll a focused field into view; core does that only for a fully expanded tall sheet. Unverified on a device, Android’s window resizing included.",
         "Ahead of core: hasCloseButton (an info sheet without a header draws Close beside the grabber; false when the content ends in its own Cancel), header (pinned above the scrolling body; a sheet with one draws no Close), footer (pinned below it: core’s Tokenizer and PowerSearch sheets pin their actions there in their own markup), detentIndex/onDetentChange (the stop as an index, tallest first; stops closer than the merge distance count as one, so an index can name fewer stops than snapPoints lists) and onDismissAttempt. A no-scrim sheet still presents in the route-level layer, above screens the app pushes (no in-screen presentation), and a non-dismissible sheet that is not a form or an alert dialog does not exist (the Maps ledger).",
         "Stacking: a covered drawn sheet recedes (core’s 0.96 / 0.92 scale and lift) on the settle spring and also dims, as UIKit dims a covered page sheet (core dims the page once and leaves covered sheets undimmed). Under Reduce Motion it only dims. A covered native sheet is the system’s: see the native sheet gap.",
         "Replacing (core’s replace handoff): when exactly one sheet closes and one opens in the same update and the closing sheet was on top, the new sheet replaces it: it rises above the retained sheet, which moves down to its top edge if taller and then fades; the scrim holds and focus moves in, and closing the flow returns focus to its opener. Core also requires the move to come from a control inside the closing sheet; here any such update pairs (no DOM containment to test). Native: UIKit presents the new sheet over the retained one (which fades out beneath it) and Back dismisses it; the drawn sheet runs core’s motion on the present spring and the theme’s medium fade.",
-        "BottomSheetSwitcher and sheetId are removed, following core’s deprecation (core CHANGELOG 0.7.5; api-report @deprecated): give each step its own BottomSheet.",
+        "BottomSheetSwitcher and sheetId are not offered (core deprecates both): give each step its own BottomSheet.",
         "Focus into a scrim sheet is left to the system Modal (TalkBack moved it in the emulator inspection; VoiceOver not measured); a no-scrim sheet moves it to its name (iOS) or Close. On iOS the name is a heading element laid over the handle strip (a frame the panel’s width; the handle is not otherwise an element), so VoiceOver’s cursor sits on the grab bar when it reads the title. Focus returns to the library press control (Button, IconButton, ToggleButton, Item) activated last before the sheet opened, after the exit motion: the sheet holds no ref to its opener, so an opener that is not a library press control gets no focus return. Whether VoiceOver/TalkBack land there is not measured."
       ],
       "gapKinds": [
@@ -564,7 +564,7 @@
         "only-step"
       ],
       "gaps": [
-        "menu and menuSize are not offered in this exploration: a step cannot open a sibling menu."
+        "menu and menuSize are not offered: a step cannot open a sibling menu."
       ],
       "gapKinds": [
         "missing"
@@ -737,7 +737,7 @@
         "actions"
       ],
       "gaps": [
-        "Menus on BreadcrumbItem are not offered in this exploration; the BreadcrumbMenu* names exist for import parity only.",
+        "Menus on BreadcrumbItem are not offered; the BreadcrumbMenu* names exist for import parity only.",
         "No nav landmark or list semantics: the trail’s name is a leading screen-reader-only element, and the current step says “current page” in its name (React Native has no aria-current).",
         "A trail wider than its row folds middle steps into a “<n> more” menu (measured from onLayout); core keeps one line and has no fold. A folded step’s row shows its words, icon and link only.",
         "Everything shows until the first layout; the fold was not checked on a device or under right-to-left."
@@ -4034,7 +4034,7 @@
       "gaps": [
         "color='tertiary' draws color.iconSecondary: the resolved themes define no tertiary icon token",
         "Under the core default theme the built-in names draw Neutral's Lucide masks, an approximation of core's own minimal heroicons-style SVG fallbacks, which have no raster here",
-        "Under a theme with no icon set at all (a custom theme the library has no masks for) a built-in name draws an empty frame of the icon size, not the development error core’s spec asks for: platform symbols (SF Symbols, Material Symbols) are not built in this exploration"
+        "Under a theme with no icon set at all (a custom theme the library has no masks for) a built-in name draws an empty frame of the icon size, not the development error core’s spec asks for: platform symbols (SF Symbols, Material Symbols) are not built in"
       ],
       "gapKinds": [
         "missing",
@@ -7028,7 +7028,7 @@
         "twenty"
       ],
       "gaps": [
-        "The switch is drawn from tokens by default (core’s track and thumb boxes, radius.full corners: a pill, or square under Y2K); the thumb slides at the theme’s fast duration (none under Reduce Motion) and a tap plays the `toggle` haptic. The thumb can be dragged across the track as UISwitch’s and the Material switch’s can (it follows the finger; a release past the midpoint or a flick commits, with one onChange and the haptic; short of it the thumb slides back and nothing is reported; disabled and loading ignore it); core has no drag. A tap on the row and a screen reader’s activate toggle as before.",
+        "The switch is drawn from tokens by default (core’s track and thumb boxes, radius.full corners: a pill, or square under Y2K); the thumb slides at the theme’s fast duration (none under Reduce Motion) and a tap plays the `toggle` haptic. The thumb can be dragged across the track as UISwitch’s and the Material switch’s can (it follows the finger; a release past the midpoint or a flick commits, with one onChange and the haptic; short of it the thumb slides back and nothing is reported; disabled and loading ignore it); core has no drag. A tap on the row and a screen reader’s activate toggle it.",
         "The system switch (UISwitch / Material switch) draws only under a native opt-in: a theme that prefers platform controls (`native.presentation`, iOS Default) or the provider’s `nativePresentation` (`'all'`, `{Switch: 'adaptive-native'}`), and only where radius.full is a pill (Y2K keeps the drawn square). It keeps its platform size and shape: `size` (core 32 × 20 / 40 × 24 px tracks) sets only the row rhythm.",
         "isLoading draws a spinner beside the switch, not inside the thumb (the system switch cannot hold one; the drawn switch matches it).",
         "disabledMessage shows on a long press of the row and is the accessibility hint; core shows it on hover/keyboard focus.",
@@ -7159,7 +7159,7 @@
       ],
       "gaps": [
         "role is web-only: the strip is always a tab list of tabs with their selected state (React Native has no nav landmark or aria-current, and no aria-controls for panelId).",
-        "React Native 0.88 gives the tab and tablist roles no iOS trait, and the tab-bar trait on the row (tried earlier) made UIKit treat its tabs unevenly (the selected one a tab button, the others plain buttons), so on iOS every tab is a button with the selected state and VoiceOver does not say “tab”. React Native gives a plain view no collection position, so the place (“2 of 3”) is words in the value on both platforms; tabs passed inside a fragment count as one item and get no place. Not heard on a device.",
+        "React Native 0.88 gives the tab and tablist roles no iOS trait, and the tab-bar trait on the row makes UIKit treat its tabs unevenly (the selected one a tab button, the others plain buttons), so on iOS every tab is a button with the selected state and VoiceOver does not say “tab”. React Native gives a plain view no collection position, so the place (“2 of 3”) is words in the value on both platforms; tabs passed inside a fragment count as one item and get no place. Not heard on a device.",
         "A scrolling strip draws no edge fades or arrow buttons (core shows fades, and arrows for pointers that hover); it shows no scroll indicator.",
         "overflow=\"auto\" keeps a fill strip to its width (tabs share it equally, labels truncate) instead of scrolling it.",
         "The underline and scroll-into-view use the row’s onLayout geometry; right-to-left placement follows the measured row width and was not checked on a device.",
@@ -8887,12 +8887,12 @@
         "Core has no screen header; the contract is this library’s own, in core TopNav’s words. Its floating variant (`variant=\"floating\"`) is the header with nothing behind it.",
         "The header does not own navigation: Back and every item are the app’s (in a stack navigator’s `header`, AppHeader.ForNavigation adds Back).",
         "iOS: drawn with the chrome glass; it is not UINavigationBar. The scroll edge is the platform’s only where the engine has its scroll-edge view; drawn, a page-colour band fades in (no blur).",
-        "With the content props the search field keeps its capsule and the buttons that take its place materialize in the bar (timed); the deprecated search description’s capsule reshapes into a circle only where the engine has its glass view (elsewhere it fades). Either rises with the large title by moving.",
+        "The search field keeps its capsule and the buttons that take its place materialize in the bar (timed); it rises with the large title by moving.",
         "Android: Material 3’s top app bar, drawn: the container colour changes on scroll and the large variant collapses; no medium variant.",
         "Large text sizes: the large title and search rows grow to their content and the large title wraps to two lines; a title menu’s large trigger stays one line (it truncates); the bar row keeps its height, and on iOS its title keeps its size (UINavigationBar’s; it and the controls show the large content viewer).",
         "iOS narrow bars: the title stays centred while it fits with the gap on both sides, else moves off centre only as far as needed (the items never move) and truncates only with no room left (UINavigationBar’s); items alone wider than the bar overflow it. A title menu’s trigger is counted as its words plus a fixed chevron allowance (its padding, gap and the small chevron at the default size), not measured: an error there takes half of it from the gap beside the title.",
         "iOS bar subtitle: it keeps its size too but has no large content viewer of its own (the title’s viewer shows the title only).",
-        "Default size: a large title with a subtitle grows its row to fit (it overflowed the 52 dp row before); Android’s search row holds Material’s 56 dp search bar: 72 dp with the content props (8 dp above and below), 64 dp with the deprecated search description."
+        "Default size: a large title with a subtitle grows its row to fit (it overflows a fixed 52 dp row); Android’s search row holds Material’s 56 dp search bar: 72 dp (8 dp above and below)."
       ],
       "gapKinds": [
         "platform",

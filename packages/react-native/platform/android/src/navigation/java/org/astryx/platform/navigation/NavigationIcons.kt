@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Icons for the navigation hosts' native bars: the stack's app
+// Lab code: not a support claim. Icons for the navigation hosts' native bars: the stack's app
 // bar items and the tabs host's items share this one loader. An icon is the router's `{sf?, glyph?, image?, scene?}`:
 // Android draws `image` (an app's image URI, or an app-registered icon's mask resolved in JavaScript by
 // chrome/symbols.ts) through core's icon cache, with core's Preview boundary (AstryxIconSource: a Preview project's

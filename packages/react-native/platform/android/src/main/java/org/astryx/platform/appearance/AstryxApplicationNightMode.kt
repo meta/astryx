@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The saved light/dark choice handed to the system as the app's own night mode (API 31+,
+// Lab code: not a support claim. The saved light/dark choice handed to the system as the app's own night mode (API 31+,
 // UiModeManager.setApplicationNightMode), so the system starts the app in it.
 //
 // AppCompat's default night mode (what AstryxAppearanceModule sets at process start and on every change) lives in the
@@ -19,7 +19,7 @@
 // first time the app goes to the background: handed over during a launch, the system's configuration change would reach
 // the activity while it starts; in the background it changes nothing visible, and the next launch starts in it. An
 // app that never saved a choice never calls it. Below API 31 there is no such mode: the system's launch window follows
-// the system there, and the app's activities start in the saved mode through AppCompat as before. A failure is logged
+// the system there, and the app's activities start in the saved mode through AppCompat as usual. A failure is logged
 // and changes nothing else.
 package org.astryx.platform.appearance
 

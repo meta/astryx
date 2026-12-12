@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxSecureStorage on Android: each value encrypted with AES-256-GCM under a key that lives in
-// the Android Keystore (hardware-backed where the device has it; never leaves the Keystore, so it cannot be copied
-// off the device), stored in the app's no-backup files directory
+// Lab code: not a support claim. AstryxSecureStorage on Android: each value encrypted with AES-256-GCM under a key that
+// lives in the Android Keystore (hardware-backed where the device has it; never leaves the Keystore, so it cannot be
+// copied off the device), stored in the app's no-backup files directory
 // (`<noBackupFilesDir>/AstryxSecureStorage/<namespace>/<sha256(key)>.value`, the key's name beside it in `….key`).
 //
 // Access: `whenUnlocked` uses a Keystore key created with setUnlockedDeviceRequired (API 28+), so a read while the

@@ -1,10 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. What the platform's engine-neutral work (the Astryx*Work / Astryx*Service classes) asks of the
-// engine that hosts it, with no engine type in sight: running a block on the main queue synchronously (an engine may
-// have to keep its own JavaScript thread serviced while it waits), the key window, and the controller a calling surface
-// presents from. React Native installs its own at load (AstryxReactEngineHooks.mm); another engine installs its own
-// before its first module call, or the plain UIKit fallbacks below apply.
+// Lab code: not a support claim. What the platform's engine-neutral work (the Astryx*Work / Astryx*Service classes)
+// asks of the engine that hosts it, with no engine type in sight: running a block on the main queue synchronously (an
+// engine may have to keep its own JavaScript thread serviced while it waits), the key window, and the controller a
+// calling surface presents from. React Native installs its own at load (AstryxReactEngineHooks.mm); another engine
+// installs its own before its first module call, or the plain UIKit fallbacks below apply.
 #import <UIKit/UIKit.h>
 
 NS_ASSUME_NONNULL_BEGIN

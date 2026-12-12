@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The safe-area provider (Fabric): measures its own safe area and reports it to JavaScript
+// Lab code: not a support claim. The safe-area provider (Fabric): measures its own safe area and reports it to
+// JavaScript
 // (onInsetsChange) and to the AstryxSafeAreaViews inside it (AstryxSafeAreaProviderDidChangeNotification, posted with the
 // provider as its object). See AstryxSafeAreaProviderView.mm.
 #import <React/RCTViewComponentView.h>

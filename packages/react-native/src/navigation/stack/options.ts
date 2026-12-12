@@ -197,10 +197,6 @@ export type StackOptions = {
   title?: string;
   headerShown?: boolean;
   headerTransparent?: boolean;
-  /** @deprecated Render a `<AppHeader>` in the screen's content: it becomes the screen's bar (this option is its shorthand). (`titleDisplayMode`) Removed in 0.8.0. */
-  headerLargeTitleEnabled?: boolean;
-  /** @deprecated Render a `<AppHeader>` in the screen's content: it becomes the screen's bar (this option is its shorthand). (`subtitle`) Removed in 0.8.0. */
-  headerSubtitle?: string;
   headerLargeSubtitle?: string;
   headerTitleStyle?: TitleStyle;
   headerLargeTitleStyle?: TitleStyle;
@@ -212,17 +208,6 @@ export type StackOptions = {
   headerBackButtonDisplayMode?: 'default' | 'generic' | 'minimal';
   headerBackVisible?: boolean;
   headerBackButtonMenuEnabled?: boolean;
-  /**
-   * The header's search field, drawn by the router with the library's SearchField (see SearchBarOptions).
-   * @deprecated Render a `<AppHeader>` in the screen's content: it becomes the screen's bar (this option is its shorthand). (`search`) Removed in 0.8.0.
-   */
-  headerSearchBarOptions?: SearchBarOptions;
-  /** @deprecated Render a `<AppHeader>` in the screen's content: it becomes the screen's bar (this option is its shorthand). (`titleMenu`) Removed in 0.8.0. */
-  headerTitleMenu?: NavigationMenu;
-  /** @deprecated Render a `<AppHeader>` in the screen's content: it becomes the screen's bar (this option is its shorthand). (`startContent`) Removed in 0.8.0. */
-  headerLeftItems?: readonly BarItem[];
-  /** @deprecated Render a `<AppHeader>` in the screen's content: it becomes the screen's bar (this option is its shorthand). (`endContent`) Removed in 0.8.0. */
-  headerRightItems?: readonly BarItem[];
   toolbarItems?: readonly BarItem[];
   /** Default false (no toolbar). */
   toolbarShown?: boolean;
@@ -265,7 +250,7 @@ export type StackOptions = {
    * are re-read in this appearance; the screen's own options win as given. The tab bar's colours are the tabs'
    * (their theme defaults and their options given as a function of the theme, `({theme}) => …` or `themed(…)`): they are
    * resolved in this appearance too while the screen is on top of the focused tab, for the system and the drawn bar;
-   * plain tab colours are kept as given. Unset: the screen follows the app, as before.
+   * plain tab colours are kept as given. Unset: the screen follows the app.
    * An older binary keeps the chrome app-wide. For a cold link to a screen (no screen under it
    * to keep), `AstryxAppearance.setOverride(mode, {persist: false})` remains the app-wide route.
    */
@@ -303,6 +288,19 @@ export type StackOptions = {
 
 /**
  * @internal The composed header's own options (StackHeader sets them; not part of the public options): the large title in
- * the bar row (StackScreen revision 17: iOS 17+, Android).
+ * the bar row (StackScreen revision 17: iOS 17+, Android), and the bar a screen's `<AppHeader>` declares as the platform's
+ * bar takes it (its large title, subtitle, search field, title menu and items).
  */
-export type StackHeaderInternalOptions = {headerLargeTitleInRow?: boolean};
+export type StackHeaderInternalOptions = {
+  headerLargeTitleInRow?: boolean;
+  headerLargeTitleEnabled?: boolean;
+  headerSubtitle?: string;
+  /** The header's search field, drawn by the router with the library's SearchField (see SearchBarOptions). */
+  headerSearchBarOptions?: SearchBarOptions;
+  headerTitleMenu?: NavigationMenu;
+  headerLeftItems?: readonly BarItem[];
+  headerRightItems?: readonly BarItem[];
+};
+
+/** @internal A screen's options as the router reads them: the public ones and the composed header's own. */
+export type RouterStackOptions = StackOptions & StackHeaderInternalOptions;

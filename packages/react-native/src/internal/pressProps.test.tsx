@@ -25,7 +25,6 @@ import {
 import {blankCode, unitAround} from '../../test/sourceText';
 import {findByText, press} from '../../test/tree';
 import {Button} from '../Button/Button';
-import {Chip} from '../Chip/Chip';
 import {DropdownMenuItem} from '../DropdownMenu/DropdownMenuItem';
 import {describeMenu} from '../DropdownMenu/internal/describeMenu';
 import {ClickableCard} from '../ClickableCard/ClickableCard';
@@ -53,7 +52,6 @@ const CASES: ReadonlyArray<{
     words: 'Like',
     render: p => <IconButton label="Like" icon="heart" {...p} />,
   },
-  {name: 'Chip', words: 'Filter', render: p => <Chip label="Filter" {...p} />},
   {
     name: 'ClickableCard',
     words: 'Open card',
@@ -333,10 +331,10 @@ describe('every pressable', () => {
         const name = stringOf(call.arguments[0]);
         if (name !== undefined) resolving.add(name);
       }
-      // A shared implementation (a component and its deprecated alias) names the components it draws for.
+      // A shared implementation (a component and its alias) names the components it draws for.
       for (const name of propertySignatureStrings(source, 'inspectName'))
         resolving.add(name);
-      // The implementation behind a deprecated alias that registers nothing itself names the part it draws.
+      // The implementation behind an alias that registers nothing itself names the part it draws.
       for (const name of assignedPropertyStrings(source, 'astryxPart'))
         resolving.add(name);
     }

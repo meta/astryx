@@ -6,7 +6,7 @@
  *   numberOfMonths, weekStartsOn, size, description, isOptional/isRequired, isLabelHidden, labelTooltip,
  *   status + statusVariant, isDisabled + disabledMessage, isLoading, hasClear; id/isHidden on the control;
  *   ref → InputHandle
- *   presentation (+ deprecated nativePicker), calendar, pickerStyle (iOS)
+ *   presentation (+ core's legacy nativePicker), calendar, pickerStyle (iOS)
  * @output label block and status around either the native picker (presentation `native`, or `adaptive-native` —
  *   the default only where a theme or the provider opts in to native — with the platform package's engine: iOS UIDatePicker's compact pill, Android's Material date
  *   picker opened from the Astryx field) or the Astryx field: a bordered box with a leading calendar toggle and an RN

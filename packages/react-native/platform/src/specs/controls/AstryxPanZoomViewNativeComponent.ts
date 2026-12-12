@@ -30,7 +30,7 @@
  * the point in the view (dp). It does not cancel React Native's touch: the library forwards it only when no child took
  * the touch (a pressed pin keeps its press and sends no tap).
  *
- * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-13. Stability: exploration.
+ * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-13. Stability: lab.
  * Version history: 1 — initial.
  */
 import type * as React from 'react';

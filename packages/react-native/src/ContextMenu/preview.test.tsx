@@ -32,7 +32,6 @@ function FakeSystemMenu(props: SystemMenuProps): React.JSX.Element {
 }
 const FAKE: SystemMenuHost = {
   isAvailable: () => true,
-  version: () => null,
   component: FakeSystemMenu,
 };
 const ITEMS = [

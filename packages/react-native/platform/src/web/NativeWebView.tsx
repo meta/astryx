@@ -149,11 +149,11 @@ export function sourceRefusal(
         "source.bundle.path starts with '/' and has no '..', '.', hidden or empty segment.",
     };
   // The bundle origin is the pin and takes no cookies: a session that names either is a mistake, refused rather than ignored.
-  if (
+  let namesPinOrCookies =
     session !== undefined &&
     !('sessionId' in session) &&
-    (session.pin !== undefined || (session.cookies?.length ?? 0) > 0)
-  ) {
+    session.pin !== undefined;
+  if (namesPinOrCookies) {
     return {
       reason: 'invalid-config',
       message:
@@ -184,14 +184,7 @@ export function sessionHostProps(
     return typeof session.sessionId === 'string' && session.sessionId !== ''
       ? {sessionId: session.sessionId}
       : {};
-  const cookies = (session.cookies ?? []).map(cookie => ({
-    name: cookie.name,
-    value: cookie.value,
-    domain: cookie.domain,
-    ...(cookie.path ? {path: cookie.path} : null),
-  }));
   return {
-    ...(cookies.length > 0 ? {sessionCookies: cookies} : null),
     ...(session.isEphemeral ? {ephemeral: true} : null),
     ...(session.allowsPageStorage === false
       ? {allowsPageStorage: false}
@@ -260,7 +253,6 @@ export function createNativeWebView(
     onMessage,
     onOpenExternal,
     ref,
-    handleRef,
     style,
     testID,
   }: NativeWebViewProps): React.JSX.Element | null {
@@ -331,9 +323,10 @@ export function createNativeWebView(
         }),
       [deliverProcessEnded],
     );
-    // The handle comes through `ref` (React 19: a prop) or, until 0.8.0, `handleRef`.
+    // The handle comes through `ref` (React 19: a prop).
+    let handle = ref;
     React.useImperativeHandle<NativeWebViewHandle, NativeWebViewHandle>(
-      ref ?? handleRef,
+      handle,
       () => ({
         postMessage: (data: string) => {
           if (host.current && commands)
@@ -475,9 +468,6 @@ export function isNativeWebViewAvailable(): boolean {
     AstryxPlatform.isRegistered(NATIVE_WEB_VIEW_NAME)
   );
 }
-
-/** @deprecated Use `isNativeWebViewAvailable()` (the probe follows the view's name). Removed in 0.8.0. */
-export const isWebViewAvailable = isNativeWebViewAvailable;
 
 /** The absent-view failure's documented detail: nothing was asked for (the hook's own message and reason win). */
 const NO_URL: {readonly url: string; readonly message: string} = {

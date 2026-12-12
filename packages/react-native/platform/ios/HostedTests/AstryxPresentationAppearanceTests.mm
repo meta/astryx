@@ -175,7 +175,7 @@
   XCTAssertNotNil(_root.view.window, @"a page sheet keeps its presenter in the window");
 
   [self switchWindowTo:UIUserInterfaceStyleDark];
-  XCTAssertGreaterThan([self postsFrom:_root.view], (NSUInteger)0, @"React Native's root view reports as before");
+  XCTAssertGreaterThan([self postsFrom:_root.view], (NSUInteger)0, @"React Native's root view reports as usual");
   for (NSNotification *note in _posts) XCTAssertEqual([self styleIn:note], UIUserInterfaceStyleDark, @"every report agrees");
 }
 

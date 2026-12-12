@@ -27,7 +27,7 @@ class ScreenAppearanceTest {
   fun theScreensOwnAppearanceWinsOverTheHostsScheme() {
     assertEquals("dark", ScreenAppearance.schemeFor("dark", "light"))
     assertEquals("light", ScreenAppearance.schemeFor("light", "unspecified"))
-    // Without one the screen follows the host, as before.
+    // Without one the screen follows the host, as usual.
     assertEquals("light", ScreenAppearance.schemeFor("unspecified", "light"))
     assertEquals("unspecified", ScreenAppearance.schemeFor("unspecified", "unspecified"))
   }
@@ -50,7 +50,7 @@ class ScreenAppearanceTest {
     assertEquals(ScreenAppearance.Moment.WITH_TRANSITION, ScreenAppearance.moment("unspecified", listOf("dark"), gesture = false))
     // Predictive back: only when it commits (a cancel changes nothing).
     assertEquals(ScreenAppearance.Moment.ON_COMMIT, ScreenAppearance.moment("unspecified", listOf("dark"), gesture = true))
-    // No appearance anywhere: as before (the settle).
+    // No appearance anywhere: as usual (the settle).
     assertEquals(ScreenAppearance.Moment.SETTLE, ScreenAppearance.moment("unspecified", listOf("unspecified"), gesture = false))
     assertEquals(ScreenAppearance.Moment.SETTLE, ScreenAppearance.moment("unspecified", emptyList(), gesture = true))
   }
@@ -120,7 +120,7 @@ class ScreenAppearanceTest {
     // The leaving page's first scaled frame: the system bars follow (the revealed page shows around it).
     assertTrue(timeline.frame(frame(incoming = 1f, leaving = 1f, moving = true)))
     assertTrue(timeline.systemBarsDue)
-    // The tab bar when the pages cross, as before: the shrinking page fades out at its end.
+    // The tab bar when the pages cross, as usual: the shrinking page fades out at its end.
     assertFalse(timeline.tabBarDue)
     assertTrue(timeline.frame(frame(incoming = 1f, leaving = 0.4f, moving = true)))
     assertTrue(timeline.done)

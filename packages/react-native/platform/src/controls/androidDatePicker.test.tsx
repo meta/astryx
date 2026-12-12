@@ -10,7 +10,8 @@ import React from 'react';
 import {Platform, Pressable, Text} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import type {NativeDatePickerProps} from '../index';
-import {resetPlatformForTesting, setNativeForTesting} from '../testing/index';
+import {resetPlatformForTesting} from '../testing/index';
+import {setNativeForTesting} from '../nativeHandles';
 import {AndroidDatePicker} from './AndroidDatePicker';
 
 const os = Platform.OS;

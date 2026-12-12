@@ -68,7 +68,7 @@
  *   not read, and the screen sends no `verticalBarEdge` (read as `none`) — it claims revision 9 only once it does.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-10. Stability:
- * exploration.
+ * lab.
  * Version history: 1 — initial.
  */
 import {codegenNativeComponent} from 'react-native';

@@ -12,7 +12,7 @@
  *
  * A provider fills only the services it names; the rest come from the nearest provider above, then the defaults. The
  * library itself uses `logger` (development warnings), `links` (an `href` with no LinkProvider above) and
- * `performance`; `flags`, `analytics` and `share` are for apps and for engines. Exploration code, not a stable API.
+ * `performance`; `flags`, `analytics` and `share` are for apps and for engines. Lab code, not a stable API.
  */
 import React from 'react';
 import {Linking, Share} from 'react-native';

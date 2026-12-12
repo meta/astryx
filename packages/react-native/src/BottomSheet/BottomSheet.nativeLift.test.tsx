@@ -230,7 +230,7 @@ describe('BottomSheet (Android, native keyboard dock): the keyboard lift follows
     report(tree, IME, true);
     const lift = laidOutLift(tree);
     expect(lift).toBeGreaterThan(0);
-    // The hide's event and start report change nothing laid out (the old code dropped or held the panel at once).
+    // The hide's event and start report change nothing laid out (neither drops nor holds the panel at once).
     keyboardEvent(0);
     report(tree, 0, false);
     expect(laidOutLift(tree)).toBe(lift);
@@ -625,8 +625,8 @@ describe('BottomSheet (Android, native keyboard dock): a riding footer follows t
     expect(
       docks(tree).find(node => node.props.testID === 't-footer-dock')!.props,
     ).toMatchObject({bottomInset: BAR, restingInset: BAR});
-    // The nested tall sheet does not lift natively (its footer rides), so an accessory in its body is no longer told the
-    // outer body pads for it: it rests above the bar too, as it did before the outer lift went native.
+    // The nested tall sheet does not lift natively (its footer rides), so an accessory in its body is not told the
+    // outer body pads for it: it rests above the bar too, as it does under a laid-out outer lift.
     expect(
       docks(tree).find(node => node.props.testID === 'inner-composer')!.props,
     ).toMatchObject({restingInset: BAR});

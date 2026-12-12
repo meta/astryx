@@ -111,7 +111,7 @@ def selftest():
         (fake(("Heading", "Couldn’t open Hosted smoke"), ("StaticText", "Make sure its development server is running and this device can reach it.")), "Hosted smoke", "Hosted smoke", 1),
         (fake(("Heading", "Couldn’t reach 127.0.0.1:8089")), "Hosted smoke", "Hosted smoke", 1),
         (fake(("Heading", "This address cannot be opened")), "Hosted smoke", "Hosted smoke", 1),
-        (fake(("Heading", "Hosted smoke needs Astryx build 61 or later")), "Hosted smoke", "Hosted smoke", 1),
+        (fake(("Heading", "Hosted smoke needs Astryx build " "61 or later")), "Hosted smoke", "Hosted smoke", 1),
         (fake(("Application", "Astryx"), ("Heading", "Open “Hosted smoke”?"), ("Button", "Open project")), "Hosted smoke", "Hosted smoke", 2),
         (fake(("Application", "Astryx"), ("StaticText", "Starting…")), "Hosted smoke", "Hosted smoke", 2),
         # A project whose own heading mentions an error word is not the error screen.

@@ -198,7 +198,7 @@ static os_log_t AstryxStackLog(void)
  * `transitionCoordinator` also answers a parent's or presenting controller's transition: a stack attached under a
  * full-screen modal route while it is presented reads the presentation's coordinator, whose ends are the presenting and
  * presented controllers (never controllers of this stack). A transition is this controller's own when one of its ends is
- * one of its children or in its stack; a coordinator with neither end known counts as own (wait, as before).
+ * one of its children or in its stack; a coordinator with neither end known counts as own (wait, as usual).
  */
 - (nullable id<UIViewControllerTransitionCoordinator>)astryx_ownTransitionCoordinator
 {
@@ -561,7 +561,7 @@ void AstryxStackHostDrainWarmControllers(void)
   _hostStyle = style;
   _hostStyleApplied = YES;
   // While a screen's appearance is on the stack the navigation controller carries it (switchChromeToStyleOf) and the
-  // pins take the new host style; otherwise the controller takes `colorScheme` as before.
+  // pins take the new host style; otherwise the controller takes `colorScheme` as usual.
   if (_chromeStyle == UIUserInterfaceStyleUnspecified) {
     if (_navigation.overrideUserInterfaceStyle != style) _navigation.overrideUserInterfaceStyle = style;
   } else {
@@ -578,7 +578,7 @@ void AstryxStackHostDrainWarmControllers(void)
 
 /**
  * The shared navigation bar and a following tabs host take `controller`'s own style (a screen's `appearance`; Unspecified
- * = none, the bar then inherits this host's `colorScheme` as before). Measured (AstryxScreenAppearance.h): the screen
+ * = none, the bar then inherits this host's `colorScheme` as usual). Measured (AstryxScreenAppearance.h): the screen
  * controller's style alone leaves iOS 26's glass bar buttons and tab bar in the other style for ~30 frames.
  */
 - (void)switchChromeToStyleOf:(UIViewController *)controller
@@ -622,7 +622,7 @@ void AstryxStackHostDrainWarmControllers(void)
   if (_chromeStyle != UIUserInterfaceStyleUnspecified && previousTraitCollection.userInterfaceStyle != self.traitCollection.userInterfaceStyle) [self applyPins];
 }
 
-/** Every screen resolves its titles in its own style while any screen of the stack has an appearance (none: as before). */
+/** Every screen resolves its titles in its own style while any screen of the stack has an appearance (none: as usual). */
 - (void)updateTitleColorResolution
 {
   BOOL any = NO;

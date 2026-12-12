@@ -5,7 +5,7 @@
 // The doc site's Component Inspector wraps the inspected app in one. Its JavaScript capture responder already turns a
 // tap into a selection, but UIKit controls act on touches React never routes: a text field focuses from its own tap
 // recognizer, a switch tracks the touch as a UIControl, a button whose menu is its primary action opens it from a
-// touch-down recognizer (build 20: the search field focused under a selection).
+// touch-down recognizer (without the shield, the search field focuses under a selection).
 //
 // One tap recognizer on this view, enabled only while shielding:
 // - every recognizer on a view inside this one waits for it to fail (`shouldBeRequiredToFailByGestureRecognizer:`),

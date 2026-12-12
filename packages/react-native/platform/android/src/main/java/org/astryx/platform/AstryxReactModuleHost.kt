@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. React Native's AstryxModuleHost: what a module's engine-neutral work asks of its engine, answered
-// from the module's ReactApplicationContext (one per React Native runtime). The namespace is read on every call, as the
-// modules read StorageNamespace.of before their work moved: the project host registers its runtime before any module
-// exists, and an app's runtime only becomes `app` once its ReactHost holds the context.
+// Lab code: not a support claim. React Native's AstryxModuleHost: what a module's engine-neutral work asks of its
+// engine, answered from the module's ReactApplicationContext (one per React Native runtime). The namespace is read on
+// every call, as the modules read StorageNamespace.of before their work moved: the project host registers its runtime
+// before any module exists, and an app's runtime only becomes `app` once its ReactHost holds the context.
 package org.astryx.platform
 
 import android.app.Activity

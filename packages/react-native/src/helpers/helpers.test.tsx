@@ -156,9 +156,5 @@ describe('root helpers', () => {
     expect(internal.setAccessibilityFocus).toBe(setAccessibilityFocus);
     expect(internal.createVelocityTracker).toBe(createVelocityTracker);
     expect(internal.SurroundingText).toBe(SurroundingText);
-    // `./internal`'s `useAnnounce` is the declarative hook under its old name (deprecated), not the root's.
-    expect(internal.useAnnounce).toBe(useAnnounceOnChange);
-    expect(internal.useAnnounceOnChange).toBe(useAnnounceOnChange);
-    expect(internal.useAnnounce).not.toBe(useAnnounce);
   });
 });

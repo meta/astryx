@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxVectorInfo's work behind its native seam (the generated AstryxVectorInfoModule interface), with
-// no engine type: the contract revision (1, revision epoch 1). A binary of this package reads every VectorScene wire
-// version this package's JavaScript writes (SCENE_VERSION, the highest).
+// Lab code: not a support claim. AstryxVectorInfo's work behind its native seam (the generated AstryxVectorInfoModule
+// interface), with no engine type: the contract revision (1, revision epoch 1). A binary of this package reads every
+// VectorScene wire version this package's JavaScript writes (SCENE_VERSION, the highest).
 package org.astryx.platform.vector
 
 import org.astryx.platform.seam.AstryxVectorInfoSeamConstants

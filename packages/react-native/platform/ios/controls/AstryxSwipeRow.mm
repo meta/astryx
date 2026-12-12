@@ -395,7 +395,7 @@ static const NSInteger kClosed = 0, kLeading = 1, kTrailing = 2, kLeadingOut = 3
   // and stays the list's), and iOS 26+'s full-width back swipe (the navigation controller's
   // interactiveContentPopGestureRecognizer, a plain pan on the navigation view), which otherwise took a drag toward a
   // side with entries and popped the page — the drawn row defers it through the gesture-owner protocol. A drag the row
-  // does not take (toward a side without entries, or vertical) fails the row's pan and the back swipe pops as before.
+  // does not take (toward a side without entries, or vertical) fails the row's pan and the back swipe pops as usual.
   // The screen-edge back swipe is the other way round (below).
   if (recognizer != _pan) return NO;
   if ([self isContentPop:other]) return YES;

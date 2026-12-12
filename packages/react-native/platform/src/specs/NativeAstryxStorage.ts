@@ -6,7 +6,7 @@
  * `AstryxStorage` in src/storage/storage.ts.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-07.
- * Stability: exploration.
+ * Stability: lab.
  *
  * Namespaces: every call works in the calling runtime's namespace, decided natively, never by JavaScript — the app's
  * own runtime is `app`; a project run by Astryx Preview's host (iOS) is `preview-<hash of its bundle URL's origin and

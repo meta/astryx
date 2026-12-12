@@ -14,9 +14,9 @@ import type {DragSnapMetrics} from '../index';
 import {DragSnapView, KEEP_ALIVE_TEST_ID} from './NativeDragSnap';
 import {
   resetPlatformForTesting,
-  setNativeForTesting,
   setViewRegisteredForTesting,
 } from '../testing/index';
+import {setNativeForTesting} from '../nativeHandles';
 
 const DRAG_SNAP = 'AstryxDragSnap';
 const spring = {stiffness: 300, damping: 30, mass: 1};

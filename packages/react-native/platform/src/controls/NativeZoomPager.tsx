@@ -69,18 +69,18 @@ export function createNativeZoomPager(
     onTap,
     onSwipeUp,
     ref,
-    handleRef,
     style,
     testID,
     children,
     ...rest
   }: NativeZoomPagerProps): React.JSX.Element {
     const host = React.useRef<HostInstance>(null);
-    // The handle comes through `ref` (React 19: a prop) or, until 0.8.0, `handleRef`.
+    // The handle comes through `ref` (React 19: a prop).
+    let handle = ref;
     React.useImperativeHandle<NativeZoomPagerHandle, NativeZoomPagerHandle>(
-      ref ?? handleRef,
+      handle,
       () => ({
-        // One options object per command; the positional forms are the deprecated aliases.
+        // One options object per command.
         setIndex: (
           toOrOptions:
             number | {readonly index: number; readonly isAnimated?: boolean},

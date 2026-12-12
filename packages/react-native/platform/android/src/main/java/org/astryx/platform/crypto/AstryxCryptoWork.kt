@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxCrypto's work behind its native seam (the generated AstryxCryptoModule interface), with no
-// engine type: bytes from java.security.SecureRandom (the platform's cryptographically secure generator),
-// synchronously. Stateless and app-data-free, so every runtime gets the same answer. Never logs the bytes; no fallback:
-// out of range answers '' and the caller throws.
+// Lab code: not a support claim. AstryxCrypto's work behind its native seam (the generated AstryxCryptoModule
+// interface), with no engine type: bytes from java.security.SecureRandom (the platform's cryptographically secure
+// generator), synchronously. Stateless and app-data-free, so every runtime gets the same answer. Never logs the bytes;
+// no fallback: out of range answers '' and the caller throws.
 package org.astryx.platform.crypto
 
 import android.util.Base64

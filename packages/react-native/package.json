@@ -1,6 +1,6 @@
 {
   "name": "@astryxdesign/react-native",
-  "version": "0.0.1-rc.61",
+  "version": "0.7.24",
   "private": true,
   "description": "Astryx for React Native: components, the native platform layer with opt-in capabilities, and its configuration plugin.",
   "bin": {
@@ -76,16 +76,6 @@
       "react-native": "./src/navigation/index.ts",
       "default": "./src/navigation/index.ts"
     },
-    "./navigation-legacy": {
-      "types": "./src/navigation-legacy/index.ts",
-      "react-native": "./src/navigation-legacy/index.ts",
-      "default": "./src/navigation-legacy/index.ts"
-    },
-    "./navigation-legacy/core": {
-      "types": "./src/navigation-legacy/core/index.ts",
-      "react-native": "./src/navigation-legacy/core/index.ts",
-      "default": "./src/navigation-legacy/core/index.ts"
-    },
     "./testing": {
       "types": "./platform/src/testing/index.ts",
       "react-native": "./platform/src/testing/index.ts",
@@ -136,20 +126,10 @@
       "react-native": "./src/shell/index.ts",
       "default": "./src/shell/index.ts"
     },
-    "./shell/plural-data/*": {
-      "types": "./src/shell/plural-data/*.ts",
-      "react-native": "./src/shell/plural-data/*.ts",
-      "default": "./src/shell/plural-data/*.ts"
-    },
     "./simulation": {
       "types": "./platform/src/simulation/index.ts",
       "react-native": "./platform/src/simulation/index.ts",
       "default": "./platform/src/simulation/index.ts"
-    },
-    "./platform": {
-      "types": "./src/platform/index.ts",
-      "react-native": "./src/platform/index.ts",
-      "default": "./src/platform/index.ts"
     },
     "./internal": {
       "types": "./src/internal/index.ts",
@@ -247,16 +227,16 @@
     "platform/docs/"
   ],
   "peerDependencies": {
+    "@formatjs/intl-pluralrules": ">=6.3.1 <7.0.0",
     "@react-native/virtualized-lists": ">=0.88.0 <0.89.0",
     "react": ">=19.0.0",
-    "react-native": ">=0.88.0 <0.89.0",
-    "react-native-safe-area-context": ">=5.0.0 <6.0.0"
+    "react-native": ">=0.88.0 <0.89.0"
   },
   "peerDependenciesMeta": {
-    "@react-native/virtualized-lists": {
+    "@formatjs/intl-pluralrules": {
       "optional": true
     },
-    "react-native-safe-area-context": {
+    "@react-native/virtualized-lists": {
       "optional": true
     }
   },
@@ -288,43 +268,26 @@
     "typescript": "^6.0.3"
   },
   "scripts": {
-    "generate": "node scripts/generate-index.mjs && node scripts/generate-plural-data.mjs && node scripts/generate-contracts.mjs && node scripts/generate-component-capabilities.mjs && node scripts/theme/generate-icon-paths.mjs && node scripts/generate-public-exports.mjs && node scripts/generate-create-templates.mjs",
-    "check:generated": "node scripts/generate-index.mjs --check && node scripts/generate-plural-data.mjs --check && node scripts/generate-contracts.mjs --check && node --test scripts/contracts-normalize.test.mjs && node --test scripts/same-code.test.mjs && node --test scripts/native-seam.test.mjs && node --test scripts/generate-component-capabilities.test.mjs && node scripts/generate-component-capabilities.mjs --check && node scripts/theme/generate-icon-paths.mjs --check && node scripts/generate-public-exports.mjs --check && node --test scripts/generate-create-templates.test.mjs && node scripts/generate-create-templates.mjs --check && node scripts/doc-app.mjs @app/scripts/generate-docs-data.mjs --check",
-    "docs-data": "node scripts/doc-app.mjs @app/scripts/generate-docs-data.mjs",
-    "contracts": "tsx scripts/contracts/generate.ts",
-    "contracts:check": "tsx scripts/contracts/generate.ts --check",
-    "theme": "node scripts/theme/generate-rn-theme.mjs",
-    "theme:check": "node scripts/theme/generate-rn-theme.mjs --check",
-    "icons": "node scripts/theme/generate-icon-paths.mjs",
+    "generate": "node scripts/generate-index.mjs && node scripts/generate-contracts.mjs && node scripts/generate-component-capabilities.mjs && node scripts/generate-public-exports.mjs",
+    "check:generated": "node scripts/generate-index.mjs --check && node scripts/generate-contracts.mjs --check && node --test scripts/contracts-normalize.test.mjs && node --test scripts/same-code.test.mjs && node --test scripts/native-seam.test.mjs && node --test scripts/generate-component-capabilities.test.mjs && node scripts/generate-component-capabilities.mjs --check && node scripts/generate-public-exports.mjs --check",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.ios.json --noEmit && tsc -p tsconfig.android.json --noEmit",
     "lint": "eslint --no-eslintrc -c .eslintrc.cjs --ext .js,.mjs,.cjs,.ts,.tsx src test scripts babel jest.config.cjs",
     "format": "node scripts/format.mjs",
     "format:check": "node scripts/format.mjs --check",
     "test": "jest -c jest.projects.cjs",
     "test:sharded": "node scripts/test-sharded.mjs",
-    "check:source": "node --test scripts/format.test.mjs scripts/check-source-rules.test.mjs scripts/check-slice-in-loop.test.mjs scripts/check-deprecated-use.test.mjs scripts/check-rn-exports.test.mjs scripts/check-json-duplicate-keys.test.mjs scripts/check-js-motion.test.mjs scripts/check-app-imports.test.mjs scripts/check-rn-only-props.test.mjs && node scripts/check-source-rules.mjs && node scripts/check-js-motion.mjs && node scripts/check-app-imports.mjs && node scripts/check-shipped-names.mjs && node scripts/check-rn-exports.mjs && node scripts/check-json-duplicate-keys.mjs && node scripts/check-rn-only-props.mjs && node scripts/check-deprecated-use.mjs && node scripts/format.mjs --check",
-    "check:rn-only-props": "node --test scripts/check-rn-only-props.test.mjs && node scripts/check-rn-only-props.mjs",
-    "check:deprecated-use": "node --test scripts/check-deprecated-use.test.mjs && node scripts/check-deprecated-use.mjs",
+    "check:source": "node --test scripts/format.test.mjs scripts/check-source-rules.test.mjs scripts/check-slice-in-loop.test.mjs scripts/check-rn-exports.test.mjs scripts/check-json-duplicate-keys.test.mjs scripts/check-js-motion.test.mjs scripts/check-app-imports.test.mjs && node scripts/check-source-rules.mjs && node scripts/check-js-motion.mjs && node scripts/check-app-imports.mjs && node scripts/check-shipped-names.mjs && node scripts/check-rn-exports.mjs && node scripts/check-json-duplicate-keys.mjs && node scripts/format.mjs --check",
     "check:json-keys": "node --test scripts/check-json-duplicate-keys.test.mjs && node scripts/check-json-duplicate-keys.mjs",
     "template:gems": "node scripts/refresh-template-gemfile-lock.mjs",
     "template:gems:check": "node scripts/refresh-template-gemfile-lock.mjs --check",
     "check:app-imports": "node --test scripts/check-app-imports.test.mjs && node scripts/check-app-imports.mjs",
     "check:rn-exports": "node --test scripts/check-rn-exports.test.mjs && node scripts/check-rn-exports.mjs",
     "check:shipped-names": "node --test scripts/check-shipped-names.test.mjs && node scripts/check-shipped-names.mjs",
-    "check:public-safe": "node --test ../../scripts/check-public-safe.test.mjs && node ../../scripts/check-public-safe.mjs --tree",
-    "hooks:install": "sh ../../scripts/install-hooks.sh",
-    "check:metro-resolution": "node --test scripts/check-metro-resolution.test.mjs && node scripts/check-metro-resolution.mjs",
-    "check:release-graph": "node --test scripts/check-release-graph.test.mjs && node scripts/doc-app.mjs --test @app/scripts/bundle-composition.test.mjs @app/scripts/bundle-reach.test.mjs && node scripts/check-release-graph.mjs",
     "check:gesture-a11y": "node --test scripts/check-gesture-a11y.test.mjs && node scripts/check-gesture-a11y.mjs",
     "check:js-motion": "node scripts/check-js-motion.mjs",
-    "check:accepted-gaps": "node ../../scripts/check-accepted-gaps.mjs",
-    "check:podlock": "node ../../scripts/check-podlock.mjs",
-    "accepted-gaps": "node ../../scripts/check-accepted-gaps.mjs --write",
-    "check:batch": "node scripts/check-batch.mjs",
-    "coverage": "node scripts/doc-app.mjs @app/scripts/export-coverage.cjs",
     "parity": "PARITY_WRITE=1 npm test -- --runInBand --selectProjects library --testPathPattern scripts/parity/parity.test",
     "parity:check": "npm test -- --runInBand --selectProjects library --testPathPattern scripts/parity/",
-    "verify": "npm run generate && npm run contracts && npm run check:generated && npm run contracts:check && npm run theme:check && npm run typecheck && npm run check:metro-resolution && npm run check:release-graph && npm run lint && npm run check:source && npm run check:gesture-a11y && npm run check:accepted-gaps && npm run parity:check && npm run test:sharded && npm run platform:verify",
+    "verify": "npm run generate && npm run check:generated && npm run typecheck && npm run lint && npm run check:source && npm run check:gesture-a11y && npm run parity:check && npm run test:sharded && npm run platform:verify",
     "bench:inspect": "INSPECT_BENCH=1 npm test -- --runInBand --selectProjects library --testPathPattern platform/inspect/inspect.bench",
     "bench:styles": "STYLES_BENCH=1 NODE_OPTIONS=--expose-gc npm test -- --runInBand --selectProjects library --testPathPattern styles/createStyles.bench",
     "bench:examples": "EXAMPLES_BENCH=1 NODE_OPTIONS=--expose-gc npm test -- --runInBand --selectProjects library --testPathPattern examples/registry.bench",
@@ -333,25 +296,18 @@
     "platform:typecheck": "tsc -p platform/tsconfig.json --noEmit",
     "platform:lint": "eslint --no-eslintrc -c .eslintrc.cjs --ext .js,.cjs,.ts,.tsx platform/src platform/jest.config.cjs",
     "platform:check:spec-rules": "node platform/scripts/check-spec-rules.mjs",
-    "platform:check:deprecations": "node platform/scripts/check-deprecations.mjs",
     "platform:check:host-state": "node platform/scripts/check-host-state.mjs --quiet",
     "platform:check:privacy": "node platform/scripts/check-privacy-manifest.mjs",
-    "platform:test:scripts": "node --test platform/scripts/check-host-state.test.mjs platform/scripts/generate-readme-api.test.mjs platform/scripts/check-privacy-manifest.test.mjs platform/scripts/revision-history.test.mjs platform/scripts/hermes/static-hermes/static-hermes.test.mjs scripts/owned-dir.test.mjs",
+    "platform:test:scripts": "node --test platform/scripts/check-host-state.test.mjs platform/scripts/generate-readme-api.test.mjs platform/scripts/check-privacy-manifest.test.mjs platform/scripts/revision-history.test.mjs platform/scripts/hermes/static-hermes/static-hermes.test.mjs",
     "platform:check:gesture-a11y": "node scripts/check-gesture-a11y.mjs --scope=platform,ios,android --quiet",
     "platform:check:readme-api": "node platform/scripts/generate-readme-api.mjs --check",
     "platform:generate:readme-api": "node platform/scripts/generate-readme-api.mjs",
-    "platform:check:capabilities": "node ../../scripts/check-platform-capabilities.mjs --quiet",
-    "platform:check:shell": "node platform/shell/templates/record.mjs && node platform/shell/schema.mjs && node scripts/doc-app.mjs platform/shell/cli.js --app @app --ensure",
-    "platform:check:accepted-gaps": "node ../../scripts/check-accepted-gaps.mjs --quiet",
-    "platform:check:peers": "node --test ../../scripts/release/peer-ranges.test.mjs",
-    "platform:test:release-smoke": "node --test ../../scripts/release/hosted-bundle-entry-check.test.mjs ../../scripts/release/package-manager-flow.test.mjs ../../scripts/release/showcase-templates.test.mjs",
+    "platform:check:shell": "node platform/shell/templates/record.mjs && node platform/shell/schema.mjs",
     "platform:check:consumer-types": "node platform/scripts/check-consumer-types.mjs",
     "platform:test:plugin": "node --test platform/plugin/plugin.test.cjs platform/plugin/internal.test.cjs platform/plugin/swiftpm.test.cjs platform/shell/shell.test.cjs platform/shell/icon.test.cjs platform/cli/cli.test.cjs platform/cli/packageManager.test.cjs platform/cli/extensions.test.cjs platform/cli/semver.test.cjs platform/cli/literalData.test.cjs platform/cli/capabilityUse.test.cjs platform/cli/verbs/*.test.cjs astryx.integration.test.mjs platform/shell/hermetic.test.cjs babel/babel.test.mjs platform/shell/fonts.test.cjs",
-    "platform:test:size-report": "node --test ../../scripts/report-capability-size.test.mjs",
     "platform:test:native-ios": "sh platform/scripts/media-test-native-ios.sh && sh platform/scripts/engine-neutral-compile-ios.sh",
     "platform:test:native-cpp": "sh platform/scripts/safe-area-test-native-cpp.sh",
-    "platform:test:android": "sh platform/scripts/android-jvm-tests.sh",
-    "platform:verify": "npm run platform:typecheck && npm run platform:lint && npm run platform:check:spec-rules && npm run platform:check:deprecations && npm run platform:check:host-state && npm run platform:check:privacy && npm run platform:check:gesture-a11y && npm run platform:check:readme-api && npm run platform:check:capabilities && npm run platform:check:accepted-gaps && npm run platform:check:shell && npm run platform:check:consumer-types && npm run platform:test && npm run platform:test:plugin && npm run platform:test:scripts && npm run platform:test:size-report && npm run platform:test:native-ios && npm run platform:test:native-cpp && npm run platform:check:peers && npm run platform:test:release-smoke",
+    "platform:verify": "npm run platform:typecheck && npm run platform:lint && npm run platform:check:spec-rules && npm run platform:check:host-state && npm run platform:check:privacy && npm run platform:check:gesture-a11y && npm run platform:check:readme-api && npm run platform:check:shell && npm run platform:check:consumer-types && npm run platform:test && npm run platform:test:plugin && npm run platform:test:scripts && npm run platform:test:native-ios && npm run platform:test:native-cpp",
     "build:lib": "node scripts/build-lib.mjs"
   },
   "swiftpmConfig": {

@@ -121,62 +121,6 @@ describe('WebView', () => {
     expect(web!.commands).toEqual(['postMessage to page', 'reload']);
   });
 
-  it('hands the platform’s one-object events on as they are (NativeWebView, round 2 R1#4: on<Event>(event) everywhere)', () => {
-    const onLoadStart = jest.fn();
-    const onProgress = jest.fn();
-    const onOpenExternal = jest.fn();
-    const onNavigationBlocked = jest.fn();
-    const onError = jest.fn();
-    mount(
-      <WebView
-        label="Docs"
-        url="https://example.com"
-        onLoadStart={onLoadStart}
-        onProgress={onProgress}
-        onOpenExternal={onOpenExternal}
-        onNavigationBlocked={onNavigationBlocked}
-        onError={onError}
-      />,
-    );
-    expect(last().source).toEqual({uri: 'https://example.com'});
-    expect(last().ref).toBeDefined();
-    expect(last().handleRef).toBeUndefined();
-    act(() => last().onLoadStart?.({url: 'https://example.com/'}));
-    act(() => last().onProgress?.({progress: 0.5}));
-    act(() => last().onOpenExternal?.({url: 'https://elsewhere.example/'}));
-    act(() =>
-      last().onNavigationBlocked?.({
-        url: 'https://blocked.example/',
-        reason: 'external',
-      }),
-    );
-    act(() =>
-      last().onError?.({
-        ok: false,
-        reason: 'timeout',
-        message: 'Timed out',
-        url: 'https://example.com/',
-      }),
-    );
-    expect(onLoadStart).toHaveBeenCalledWith({url: 'https://example.com/'});
-    expect(onProgress).toHaveBeenCalledWith({progress: 0.5});
-    expect(onOpenExternal).toHaveBeenCalledWith({
-      url: 'https://elsewhere.example/',
-    });
-    expect(onNavigationBlocked).toHaveBeenCalledWith({
-      url: 'https://blocked.example/',
-      reason: 'external',
-    });
-    expect(onNavigationBlocked.mock.calls[0]).toHaveLength(1);
-    expect(onError).toHaveBeenCalledWith(
-      expect.objectContaining({
-        reason: 'timeout',
-        message: 'Timed out',
-        url: 'https://example.com/',
-      }),
-    );
-  });
-
   it('content process end (revision 13): the opt-out crosses only when false, and the event is handed on as it is (never onError)', () => {
     const onContentProcessEnded = jest.fn();
     const onError = jest.fn();

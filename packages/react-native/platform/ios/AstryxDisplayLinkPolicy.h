@@ -43,7 +43,7 @@ FOUNDATION_EXPORT AstryxDisplayLinkRates AstryxDisplayLinkRatesForPhase(AstryxDi
 /**
  * Applies the policy to `link` for `phase` (main thread) and keeps the link, weakly, for re-application when Low Power
  * Mode changes; a later call with another phase replaces the phase. A paused link keeps its policy; the owner
- * invalidates the link as before, and invalidate + release ends it (the entry drops out on its own). A no-op below
+ * invalidates the link as usual, and invalidate + release ends it (the entry drops out on its own). A no-op below
  * iOS 15 and for a nil link.
  */
 FOUNDATION_EXPORT void AstryxDisplayLinkApplyPolicy(CADisplayLink *_Nullable link, AstryxDisplayLinkPhase phase);

@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. See AstryxAudioLevels.h.
+// Lab code: not a support claim. See AstryxAudioLevels.h.
 #import "AstryxAudioLevels.h"
 
 #import <AVFoundation/AVFoundation.h>

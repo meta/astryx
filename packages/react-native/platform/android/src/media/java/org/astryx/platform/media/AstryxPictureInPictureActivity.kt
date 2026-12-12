@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The picture-in-picture window for AstryxVideoView on Android (stage 2).
+// Lab code: not a support claim. The picture-in-picture window for AstryxVideoView on Android (stage 2).
 //
 // Android's picture in picture is an activity's: the whole activity window shrinks into the floating window. The app's
 // own activity holds its whole interface, so the video view starts this small activity instead: its own task

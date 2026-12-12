@@ -5,7 +5,7 @@
  * - the default linking builds the first state from the launch URL the platform hands over synchronously (a URL, or
  *   null for none), so the first commit shows the linked (or default) screen, never `fallback`, and never Home before a
  *   deep link; where the platform cannot say (no module: iOS, an older binary; a Preview project) the read stays
- *   asynchronous, as before; an app's own getInitialURL and persistence keep their paths;
+ *   asynchronous; an app's own getInitialURL and persistence keep their paths;
  * - the first focused screen's first content layout reports firstContent once per runtime.
  */
 import React from 'react';
@@ -209,7 +209,7 @@ describe('the launch URL handed over synchronously (default linking)', () => {
     expect(launch.module!.initialURL).not.toHaveBeenCalled();
   });
 
-  it('with persistence: the asynchronous path (saved state is read first), as before', async () => {
+  it('with persistence: the asynchronous path (saved state is read first)', async () => {
     launch.module!.initialURL!.mockReturnValue('astryx://detail/3');
     (Linking.getInitialURL as jest.Mock).mockResolvedValueOnce(
       'astryx://detail/3',

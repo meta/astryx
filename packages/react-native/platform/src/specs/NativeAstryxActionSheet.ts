@@ -7,7 +7,7 @@
  *
  * Version history: 1 — initial.
  * Owner: @astryxdesign/react-native. Platforms: iOS. Since: 2026-11-06. Stability:
- * exploration.
+ * lab.
  */
 import {TurboModuleRegistry} from 'react-native';
 import type {TurboModule} from 'react-native';

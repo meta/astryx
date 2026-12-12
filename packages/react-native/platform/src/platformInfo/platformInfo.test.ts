@@ -2,7 +2,7 @@
 
 /**
  * AstryxPlatformInfo over a mocked module, and both native feature tables list the same features. The component
- * revisions are checked against the specs by scripts/check-platform-capabilities.mjs (C10).
+ * revisions are checked against the specs by the platform capability check (C10).
  */
 import fs from 'fs';
 import path from 'path';
@@ -179,59 +179,6 @@ test('componentRevision reads the constants synchronously (version 3), else the 
   );
   setPlatformInfoModuleForTesting(null);
   expect(AstryxPlatformInfo.componentRevision('AstryxZoomPager')).toBeNull();
-});
-
-test('app and capabilities never throw: null without the module, when the constants throw or carry no app; the list as the binary says it', () => {
-  setPlatformInfoModuleForTesting({
-    getConstants: () => {
-      throw new Error('no constants');
-    },
-  } as unknown as Spec);
-  expect(AstryxPlatformInfo.app).toBeNull();
-  expect(AstryxPlatformInfo.capabilities).toBeNull();
-  expect(AstryxPlatformInfo.version()).toBeNull();
-  setPlatformInfoModuleForTesting({
-    getConstants: () => ({version: 2}),
-  } as unknown as Spec);
-  expect(AstryxPlatformInfo.app).toBeNull();
-  // Version 1: no list, so null (every capability linked by 0.1 compatibility); version 2: the list, '' being core only.
-  setPlatformInfoModuleForTesting({
-    getConstants: () => ({
-      version: 1,
-      app: {version: '1', build: '1', identifier: 'org.example'},
-    }),
-  } as unknown as Spec);
-  expect(AstryxPlatformInfo.capabilities).toBeNull();
-  expect(AstryxPlatform.linkState('camera')).toBe('linked');
-  // A later revision without the list (version 3 adds `components`; a bad merge could drop `capabilities`): null, and every capability `no-module`.
-  setPlatformInfoModuleForTesting({
-    getConstants: () => ({
-      version: 3,
-      app: {version: '1', build: '1', identifier: 'org.example'},
-      components: [],
-    }),
-  } as unknown as Spec);
-  expect(AstryxPlatformInfo.capabilities).toBeNull();
-  expect(AstryxPlatform.linkState('camera')).toBe('no-module');
-  expect(AstryxPlatform.linkState('core')).toBe('linked');
-  setPlatformInfoModuleForTesting({
-    getConstants: () => ({
-      version: 2,
-      app: {version: '1', build: '1', identifier: 'org.example'},
-      capabilities: 'camera,pdf',
-    }),
-  } as unknown as Spec);
-  expect(AstryxPlatformInfo.capabilities).toEqual(['camera', 'pdf']);
-  setPlatformInfoModuleForTesting({
-    getConstants: () => ({
-      version: 2,
-      app: {version: '1', build: '1', identifier: 'org.example'},
-      capabilities: '',
-    }),
-  } as unknown as Spec);
-  expect(AstryxPlatformInfo.capabilities).toEqual([]);
-  setPlatformInfoModuleForTesting(null);
-  expect(AstryxPlatformInfo.capabilities).toBeNull();
 });
 
 test('get() keeps the namespace the binary names: an empty one stays empty (never dressed as app)', async () => {

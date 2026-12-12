@@ -12,7 +12,8 @@ import {Item} from '../Item/Item';
 import {PlaceholderArt} from '../internal/placeholderArt/PlaceholderArt';
 import {createChromeScroll} from '../platform/chromeScroll';
 import {useStackAtLargeText} from '../platform/useSystemSettings';
-import {TabBar} from '../TabBar/TabBar';
+import {TabBar, TabBarItem} from '../TabBar/TabBar';
+import {IconButton} from '../IconButton/IconButton';
 import type {ThemeDefinition} from './generated/Tokens';
 import {neutralTheme} from './generated/neutralTheme';
 import {
@@ -126,12 +127,12 @@ function CustomThemeScreen(): React.JSX.Element {
       <AppHeader
         id="custom-theme-header"
         title="Places"
-        variant="inline"
+        titleDisplayMode="inline"
         placement="inline"
-        scrollSource={scroll}
-        trailing={[
-          {id: 'add', label: 'Add a place', icon: 'plus', onClick: noop},
-        ]}
+        collapseWith={scroll}
+        endContent={
+          <IconButton id="add" label="Add a place" icon="plus" onClick={noop} />
+        }
       />
       <View style={customStyles.map}>
         <View
@@ -189,10 +190,17 @@ function CustomThemeScreen(): React.JSX.Element {
         label="Tabs"
         placement="inline"
         scrollSource={scroll}
-        items={TABS.map(item => ({...item}))}
-        selectedKey={tab}
-        onSelect={setTab}
-      />
+        value={tab}
+        onChange={setTab}>
+        {TABS.map(item => (
+          <TabBarItem
+            key={item.key}
+            value={item.key}
+            label={item.label}
+            icon={item.icon}
+          />
+        ))}
+      </TabBar>
     </View>
   );
 }

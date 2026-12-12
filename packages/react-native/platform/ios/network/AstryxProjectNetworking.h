@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Per-namespace HTTP state: cookie jar, URL cache, sessions, and the request handler a Preview
-// project's runtime uses for fetch, XMLHttpRequest and images. See AstryxProjectNetworking.mm.
+// Lab code: not a support claim. Per-namespace HTTP state: cookie jar, URL cache, sessions, and the request handler a
+// Preview project's runtime uses for fetch, XMLHttpRequest and images. See AstryxProjectNetworking.mm.
 #import <Foundation/Foundation.h>
 
 NS_ASSUME_NONNULL_BEGIN
@@ -59,7 +59,7 @@ FOUNDATION_EXPORT AstryxHTTPCachePolicy AstryxHTTPCachePolicyFromInfoPlist(void)
 /**
  * The app runtime's HTTP cache (AstryxAppHTTPCache) under either policy: a response is stored only when its task
  * started in the current cache generation, and AstryxClearAppHTTPCache starts a new one — so a request in flight across a
- * clear completes for the app as before but leaves nothing in the cache, and a request started after the clear is cached
+ * clear completes for the app as usual but leaves nothing in the cache, and a request started after the clear is cached
  * as usual. A task's generation is recorded where the session consults the cache at its start
  * (getCachedResponseForDataTask:). A task with no record — the session skips that lookup for a request that ignores the
  * local cache (NSURLRequestReloadIgnoringLocalCacheData and …LocalAndRemote…; measured) — is stored unless a clear

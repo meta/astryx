@@ -44,49 +44,6 @@ function controller() {
   };
 }
 
-test('renderPage sends one request object and reads the picture; {uri} and the bare string are the same source', async () => {
-  const renderPage = jest.fn(async () => OK);
-  setPdfModuleForTesting({
-    getConstants: () => ({version: 1}),
-    renderPage,
-    cancel: jest.fn(),
-  } as unknown as Spec);
-  expect(AstryxPdfModule.isAvailable()).toBe(true);
-  expect(AstryxPdfModule.version()).toBe(1);
-  expect(AstryxPdfModule.canRenderPage()).toBe(true);
-  await expect(
-    AstryxPdfModule.renderPage({uri: 'file:///d/a.pdf'}, {maxPixels: 640}),
-  ).resolves.toEqual({
-    ok: true,
-    file: OK.uri,
-    name: OK.name,
-    width: 495,
-    height: 640,
-    pageCount: 3,
-  });
-  expect(renderPage).toHaveBeenLastCalledWith({
-    requestId: expect.stringMatching(/^pdf-/),
-    uri: 'file:///d/a.pdf',
-    pageIndex: 0,
-    maxPixels: 640,
-  });
-  await AstryxPdfModule.renderPage('content://docs/7', {
-    pageIndex: 2,
-    maxPixels: 640.9,
-  });
-  // maxPixels is floored (a pixel count); every render has its own id.
-  expect(renderPage).toHaveBeenLastCalledWith({
-    requestId: expect.stringMatching(/^pdf-/),
-    uri: 'content://docs/7',
-    pageIndex: 2,
-    maxPixels: 640,
-  });
-  const ids = (
-    renderPage.mock.calls as unknown as Array<[{requestId: string}]>
-  ).map(([request]) => request.requestId);
-  expect(new Set(ids).size).toBe(2);
-});
-
 test('bad options are invalid-option before anything crosses', async () => {
   const renderPage = jest.fn(async () => OK);
   setPdfModuleForTesting({
@@ -218,28 +175,6 @@ test('cancellation: an aborted signal never crosses; aborting in flight sends ca
   });
   await expect(rendering).resolves.toEqual({ok: false, reason: 'cancelled'});
   expect(during.listeners.size).toBe(0);
-});
-
-test('without the module no-module; a binary before version 1 cannot render (unsupported); canRenderPage says so', async () => {
-  setPdfModuleForTesting(null);
-  expect(AstryxPdfModule.isAvailable()).toBe(false);
-  expect(AstryxPdfModule.version()).toBeNull();
-  expect(AstryxPdfModule.canRenderPage()).toBe(false);
-  await expect(
-    AstryxPdfModule.renderPage('file:///d/a.pdf', {maxPixels: 64}),
-  ).resolves.toMatchObject({ok: false, reason: 'no-module'});
-  setPdfModuleForTesting({
-    getConstants: () => ({version: 1}),
-  } as unknown as Spec);
-  expect(AstryxPdfModule.canRenderPage()).toBe(false);
-  await expect(
-    AstryxPdfModule.renderPage('file:///d/a.pdf', {maxPixels: 64}),
-  ).resolves.toMatchObject({ok: false, reason: 'unsupported'});
-  setPdfModuleForTesting({
-    getConstants: () => ({}),
-    renderPage: jest.fn(),
-  } as unknown as Spec);
-  expect(AstryxPdfModule.canRenderPage()).toBe(false);
 });
 
 test('a core-only binary (pdf not opted in) answers not-linked', async () => {

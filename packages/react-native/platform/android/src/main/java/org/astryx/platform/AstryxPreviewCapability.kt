@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The Preview boundary's vocabulary, with no engine type: the capability tokens, what the boundary
-// decides, why a call was denied, what a consent request adds to the sheet, and the message a refused call carries.
-// The gate that applies them to a React Native runtime is AstryxCapabilityGate.kt; a module's engine-neutral work asks
-// its AstryxModuleHost (`checkCapability`).
+// Lab code: not a support claim. The Preview boundary's vocabulary, with no engine type: the capability tokens, what
+// the boundary decides, why a call was denied, what a consent request adds to the sheet, and the message a refused call
+// carries. The gate that applies them to a React Native runtime is AstryxCapabilityGate.kt; a module's engine-neutral
+// work asks its AstryxModuleHost (`checkCapability`).
 package org.astryx.platform
 
 /** The Preview boundary's capabilities (the same tokens as the JavaScript `PreviewCapability`, iOS and the engine). */

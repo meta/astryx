@@ -7,10 +7,10 @@ Accepted gaps between the components this library draws itself and the operating
 ## Summary
 
 - OS majors the ledger is read against: iOS 26.2, Android 16.
-- 109 entries over 67 components: 77 reviewed, 32 unreviewed (nothing documented yet; the backlog).
-- 43 component-platform pairs have no OS counterpart (reasons below).
-- At the next iOS major re-check: 1 none, 23 visual, 19 behavioural, 10 api.
-- At the next Android major re-check: 2 none, 53 visual, 1 behavioural, 0 api.
+- 89 entries over 55 components: 61 reviewed, 28 unreviewed (nothing documented yet; the backlog).
+- 37 component-platform pairs have no OS counterpart (reasons below).
+- At the next iOS major re-check: 0 none, 19 visual, 18 behavioural, 5 api.
+- At the next Android major re-check: 1 none, 45 visual, 1 behavioural, 0 api.
 
 ## Drawn modes
 
@@ -24,13 +24,9 @@ The components that must have a row are derived from the library, not from this 
 
 | Component                             | Derived from                                                              | iOS row          | Android row      |
 | ------------------------------------- | ------------------------------------------------------------------------- | ---------------- | ---------------- |
-| ActionSheet                           | spec: Material 3, UIAlertController, action sheet                         | entry            | entry            |
 | AlertDialog                           | spec: Alert.alert, UIAlertController, action sheet                        | entry            | entry            |
 | AppHeader                             | spec: Material 3, UINavigationBar, top app bar                            | entry            | entry            |
 | Badge                                 | ledger                                                                    | no counterpart   | no counterpart   |
-| BarButton                             | ledger                                                                    | entry            | entry            |
-| BarButtonGroup                        | ledger                                                                    | entry            | no counterpart   |
-| BarTitleCapsule                       | spec: Material 3, UINavigationBar, top app bar                            | entry            | entry            |
 | BottomAccessory                       | spec: Material 3, UITabAccessory, UITabBarController                      | entry            | no counterpart   |
 | BottomSheet                           | spec: UISheetPresentationController                                       | entry            | entry            |
 | Button                                | seam; spec: Material 3, UIButton                                          | entry            | entry            |
@@ -41,7 +37,6 @@ The components that must have a row are derived from the library, not from this 
 | ChatLayout (in Chat)                  | ledger                                                                    | entry            | no counterpart   |
 | CheckboxIndicator (in Indicator)      | spec: CheckBox                                                            | no counterpart   | no counterpart   |
 | CheckboxInput                         | spec: CheckBox                                                            | no counterpart   | entry            |
-| Chip                                  | ledger                                                                    | no counterpart   | entry            |
 | ClickableCard                         | spec: card control                                                        | no counterpart   | entry            |
 | Collapsible                           | spec: DisclosureGroup                                                     | entry            | no counterpart   |
 | ContextMenu                           | spec: UIContextMenuInteraction                                            | entry            | entry            |
@@ -50,16 +45,12 @@ The components that must have a row are derived from the library, not from this 
 | DateTimeInput                         | seam; spec: UIDatePicker, date picker, time picker                        | entry            | entry            |
 | Dialog                                | ledger                                                                    | entry            | entry            |
 | Divider                               | ledger                                                                    | no counterpart   | entry            |
-| DockedBar                             | ledger                                                                    | entry            | no counterpart   |
 | Drawer                                | spec: DrawerLayout, side-sheet                                            | no counterpart   | entry            |
 | DropdownMenu                          | spec: PopupMenu, UIMenu                                                   | entry            | entry            |
 | DropdownMenuDivider (in DropdownMenu) | spec: Material 3, UIMenu                                                  | via DropdownMenu | via DropdownMenu |
 | DropdownMenuGroup (in DropdownMenu)   | spec: Material's, UIMenu                                                  | via DropdownMenu | via DropdownMenu |
 | EmptyState                            | spec: ContentUnavailableView                                              | entry            | no counterpart   |
 | FileInput                             | spec: Material's, UIMenu, action sheet                                    | no counterpart   | no counterpart   |
-| FloatingHeader                        | ledger                                                                    | entry            | entry            |
-| FloatingTabBar                        | spec: Material 3, NavigationBar, UITabBar                                 | entry            | entry            |
-| IconBadge                             | ledger                                                                    | entry            | entry            |
 | IconButton                            | ledger                                                                    | entry            | entry            |
 | Item                                  | ledger                                                                    | entry            | entry            |
 | LayoutPanel (in Layout)               | spec: UISplitViewController                                               | no counterpart   | no counterpart   |
@@ -68,14 +59,10 @@ The components that must have a row are derived from the library, not from this 
 | MoreMenu                              | spec: UIMenu                                                              | entry            | entry            |
 | NavHeadingMenu (in NavMenu)           | spec: PopupMenu, UIMenu                                                   | entry            | entry            |
 | NumberInput                           | ledger                                                                    | no counterpart   | no counterpart   |
-| PageDots (in Pager)                   | spec: UIPageControl, page control                                         | entry            | no counterpart   |
-| Pager                                 | spec: page control                                                        | no counterpart   | no counterpart   |
 | Pagination                            | spec: UIPageControl                                                       | entry            | no counterpart   |
 | Popover                               | spec: UIPopoverPresentationController                                     | entry            | no counterpart   |
 | ProgressBar                           | spec: ProgressBarAndroid, ProgressViewIOS                                 | entry            | entry            |
 | RadioList                             | spec: RadioGroup                                                          | no counterpart   | entry            |
-| SearchBar                             | ledger                                                                    | entry            | entry            |
-| SearchField                           | spec: Material 3, Material's, UISearchBar                                 | entry            | entry            |
 | SearchInput                           | spec: Material 3, UISearchBar, UISearchTextField                          | entry            | entry            |
 | Section                               | spec: UITableView                                                         | no counterpart   | no counterpart   |
 | SegmentedControl                      | seam; spec: Material's, UISegmentedControl, segmented button              | entry            | entry            |
@@ -105,26 +92,6 @@ The components that must have a row are derived from the library, not from this 
 | TreeList                              | ledger                                                                    | entry            | no counterpart   |
 
 ## Entries
-
-### ActionSheet
-
-| Platform | Counterpart                                     | Drawn    | Status   | Re-check per OS major | Reviewed at |
-| -------- | ----------------------------------------------- | -------- | -------- | --------------------- | ----------- |
-| iOS      | UIAlertController (action sheet style)          | fallback | reviewed | visual                | iOS 26.2    |
-| Android  | Material 3 modal bottom sheet (list of actions) | always   | reviewed | visual                | Android 16  |
-
-iOS gaps:
-
-- **appearance** — Without the platform's action-sheet host the choices are a drawn hugging bottom sheet of library buttons, not the system's grouped translucent sheet with its separate Cancel card.
-- **behaviour** — The drawn sheet can be closed from code; the system sheet cannot once shown (the host keeps that difference, so callers see both).
-
-iOS sources: `packages/react-native/src/ActionSheet/ActionSheet.tsx`, `packages/react-native/src/coverage.json`
-
-Android gaps:
-
-- **appearance** — One choice is presented as the library's alert dialog; two or more as a drawn modal bottom sheet of buttons. Android has no action-sheet component, so the sheet's rows are Astryx buttons, not Material list items, and carry no icons.
-
-Android sources: `packages/react-native/src/ActionSheet/ActionSheet.tsx`, `packages/react-native/src/coverage.json`
 
 ### AlertDialog
 
@@ -168,60 +135,6 @@ Android gaps:
 - **appearance** — Drawn as the top app bar pattern (64 dp; large: an 88 dp expanded row collapsing with the scroll; the container turns muted once content passes under) from tokens, not the Material component.
 
 Android sources: `packages/react-native/src/AppHeader/AppHeader.tsx`
-
-### BarButton
-
-| Platform | Counterpart                                 | Drawn  | Status   | Re-check per OS major | Reviewed at |
-| -------- | ------------------------------------------- | ------ | -------- | --------------------- | ----------- |
-| iOS      | UIBarButtonItem                             | always | reviewed | api                   | iOS 26.2    |
-| Android  | Material 3 top app bar action (icon button) | always | reviewed | visual                | Android 16  |
-
-iOS gaps:
-
-- **appearance** — A bar button item exists only inside a bar the system draws; the drawn button imitates the iOS 26 item (a 44 pt or 36 pt glass circle with a 20 pt glyph, a capsule for words) on the library's glass surface. The glass is the platform's glass view where present, else a solid stand-in.
-- **behaviour** — The menu form opens the system menu only where the platform's menu host exists; otherwise the library's drawn popover.
-
-iOS sources: `packages/react-native/src/BarButton/BarButton.tsx`
-
-Android gaps:
-
-- **appearance** — Drawn as the top app bar's icon button (48 dp target, 40 dp state layer, 24 dp glyph) from tokens; no Material theme attributes or motion scheme.
-
-Android sources: `packages/react-native/src/BarButton/BarButton.tsx`
-
-### BarButtonGroup
-
-| Platform | Counterpart                                | Drawn  | Status   | Re-check per OS major | Reviewed at |
-| -------- | ------------------------------------------ | ------ | -------- | --------------------- | ----------- |
-| iOS      | UIBarButtonItemGroup (iOS 26 shared glass) | always | reviewed | api                   | iOS 26.2    |
-
-iOS gaps:
-
-- **appearance** — Neighbouring items share one drawn 44 pt glass capsule; the capsules blend in one glass group only where the platform's glass container view exists (iOS 26 UIGlassContainerEffect), else they stand apart.
-
-iOS sources: `packages/react-native/src/BarButtonGroup/BarButtonGroup.tsx`
-
-Android: no counterpart — Material 3 top app bar actions are individual icon buttons; there is no grouped bar item with a shared background.
-
-### BarTitleCapsule
-
-| Platform | Counterpart                                          | Drawn  | Status   | Re-check per OS major | Reviewed at |
-| -------- | ---------------------------------------------------- | ------ | -------- | --------------------- | ----------- |
-| iOS      | UINavigationBar title view (Messages' contact title) | always | reviewed | visual                | iOS 26.2    |
-| Android  | Material 3 top app bar title                         | always | reviewed | visual                | Android 16  |
-
-iOS gaps:
-
-- **appearance** — Messages' contact title is the app's own title view on the system bar; the drawn capsule imitates it (a 36 pt chrome-glass capsule, a 20 pt picture, the bar title's type at its fixed size) on the library's glass surface. The glass is the platform's glass view where present, else the library's material; under Reduce Transparency and Increase Contrast a solid surface with an edge.
-- **behaviour** — No morph from the conversation list's row as the thread opens (Messages grows the title out of the avatar); the capsule appears with the bar.
-
-iOS sources: `packages/react-native/src/BarTitleCapsule/BarTitleCapsule.tsx`
-
-Android gaps:
-
-- **appearance** — Material's top app bar title is words only; the drawn row adds the leading picture on a transparent capsule (no glass, no fill) with a 48 dp target, and its words grow with the text size as Material's title does.
-
-Android sources: `packages/react-native/src/BarTitleCapsule/BarTitleCapsule.tsx`
 
 ### BottomAccessory
 
@@ -364,18 +277,6 @@ Android: unreviewed — no gap against Material 3 Checkbox is documented yet.
 Android sources: `packages/react-native/src/CheckboxInput/CheckboxInput.tsx`
 
 iOS: no counterpart — iOS has no checkbox control (SwiftUI's checkbox toggle style is macOS-only); a toggle row or a checkmark list is the iOS pattern.
-
-### Chip
-
-| Platform | Counterpart                                     | Drawn  | Status     | Re-check per OS major | Reviewed at |
-| -------- | ----------------------------------------------- | ------ | ---------- | --------------------- | ----------- |
-| Android  | Material 3 Chips (filter / assist / suggestion) | always | unreviewed | visual                | —           |
-
-Android: unreviewed — no gap against Material 3 Chips (filter / assist / suggestion) is documented yet.
-
-Android sources: `packages/react-native/src/Chip/Chip.tsx`, `docs/research/component-gaps-2026-11-05.md`
-
-iOS: no counterpart — iOS has no chip control; filter and assist chips are a Material pattern.
 
 ### ClickableCard
 
@@ -520,20 +421,6 @@ Android sources: `packages/react-native/src/Divider/Divider.tsx`
 
 iOS: no counterpart — UIKit has no divider view (table separators belong to the table); SwiftUI's Divider is a plain hairline with nothing to accept.
 
-### DockedBar
-
-| Platform | Counterpart             | Drawn    | Status   | Re-check per OS major | Reviewed at |
-| -------- | ----------------------- | -------- | -------- | --------------------- | ----------- |
-| iOS      | UITabAccessory (iOS 26) | fallback | reviewed | api                   | iOS 26.2    |
-
-iOS gaps:
-
-- **appearance** — Where the navigation tier's native tabs are absent the floating bar is drawn (inset, container radius, medium shadow, surface material) instead of the system tab accessory's glass.
-
-iOS sources: `packages/react-native/src/DockedBar/DockedBar.tsx`
-
-Android: no counterpart — Android has no persistent bar docked above the navigation bar; Material 3's pattern is drawn.
-
 ### Drawer
 
 | Platform | Counterpart                                     | Drawn  | Status   | Re-check per OS major | Reviewed at |
@@ -579,63 +466,6 @@ iOS: unreviewed — no gap against UIContentUnavailableConfiguration (SwiftUI Co
 iOS sources: `packages/react-native/src/EmptyState/EmptyState.tsx`
 
 Android: no counterpart — Material 3 has no empty-state component.
-
-### FloatingHeader
-
-| Platform | Counterpart                               | Drawn  | Status     | Re-check per OS major | Reviewed at |
-| -------- | ----------------------------------------- | ------ | ---------- | --------------------- | ----------- |
-| iOS      | UINavigationBar (large title)             | always | reviewed   | behavioural           | iOS 26.2    |
-| Android  | Material 3 large top app bar (collapsing) | always | unreviewed | visual                | —           |
-
-iOS gaps:
-
-- **motion** — The system's large title collapses into a bar with a background and keeps its buttons in place; this header has no bar and morphs its controls as the content scrolls (every motion an interpolation of the scroll offset).
-- **appearance** — With the platform's glass view (iOS 26) each part's glass reshapes natively between its rest and collapsed frames; without it the drawn glass moves by transforms and fades, and the collapsed title pill fades in at its collapsed width.
-
-iOS sources: `packages/react-native/src/FloatingHeader/FloatingHeader.tsx`
-
-Android: unreviewed — no gap against Material 3 large top app bar (collapsing) is documented yet.
-
-Android sources: `packages/react-native/src/FloatingHeader/FloatingHeader.tsx`
-
-### FloatingTabBar
-
-| Platform | Counterpart                        | Drawn  | Status   | Re-check per OS major | Reviewed at |
-| -------- | ---------------------------------- | ------ | -------- | --------------------- | ----------- |
-| iOS      | UITabBar (iOS 26 floating tab bar) | always | reviewed | api                   | iOS 26.2    |
-| Android  | Material 3 Navigation bar          | always | reviewed | visual                | Android 16  |
-
-iOS gaps:
-
-- **appearance** — A 62 pt glass pill of tabs with a separate accessory circle beside it, which the system bar cannot hold; the glass is the platform's glass view and container where present, else a solid stand-in.
-- **behaviour** — The bar never minimizes on scroll (the system bar does); a badge may be a dot or a count where the system badges with text only.
-
-iOS sources: `packages/react-native/src/FloatingTabBar/FloatingTabBar.tsx`
-
-Android gaps:
-
-- **appearance** — Drawn as the navigation bar pattern (equal tabs, the selected glyph in a neutral active indicator) with the accessory as a floating action button above its end; no Material theme attributes.
-
-Android sources: `packages/react-native/src/FloatingTabBar/FloatingTabBar.tsx`
-
-### IconBadge
-
-| Platform | Counterpart                  | Drawn  | Status   | Re-check per OS major | Reviewed at |
-| -------- | ---------------------------- | ------ | -------- | --------------------- | ----------- |
-| iOS      | UITabBarItem badge           | always | reviewed | none                  | iOS 26.2    |
-| Android  | Material 3 Badge (BadgedBox) | always | reviewed | none                  | Android 16  |
-
-iOS gaps:
-
-- **appearance** — The system badge is bound to its own bar item; this badge is drawn on any anchor (icon, avatar, tab glyph) with a ring, a dot form and a capped count.
-
-iOS sources: `packages/react-native/src/IconBadge/IconBadge.tsx`
-
-Android gaps:
-
-- **appearance** — Material's badge is bound to its own bars; this badge is drawn on any anchor with a ring, a dot form and a capped count.
-
-Android sources: `packages/react-native/src/IconBadge/IconBadge.tsx`
 
 ### IconButton
 
@@ -742,21 +572,6 @@ Android gaps:
 
 Android sources: `packages/react-native/src/NavMenu/NavHeadingMenu.tsx`
 
-### PageDots (in Pager)
-
-| Platform | Counterpart   | Drawn  | Status   | Re-check per OS major | Reviewed at |
-| -------- | ------------- | ------ | -------- | --------------------- | ----------- |
-| iOS      | UIPageControl | always | reviewed | visual                | iOS 26.2    |
-
-iOS gaps:
-
-- **motion** — The long dot grows over the theme's fast duration on the JavaScript driver (at once under Reduce Motion); the system control swaps its current indicator with its own animation.
-- **behaviour** — A press on the row is the press surface (one adjustable element); the system control's taps on either half step the page and it can scrub continuously.
-
-iOS sources: `packages/react-native/src/Pager/PageDots.tsx`
-
-Android: no counterpart — Android has no page control; Material 3 pagers and carousels carry no indicator component.
-
 ### Pagination
 
 | Platform | Counterpart                      | Drawn  | Status     | Re-check per OS major | Reviewed at |
@@ -810,41 +625,6 @@ Android: unreviewed — no gap against Material 3 Radio button is documented yet
 Android sources: `packages/react-native/src/RadioList/RadioList.tsx`
 
 iOS: no counterpart — iOS has no radio button; single choice is a checkmark list or an inline picker.
-
-### SearchBar
-
-| Platform | Counterpart                                                | Drawn  | Status   | Re-check per OS major | Reviewed at |
-| -------- | ---------------------------------------------------------- | ------ | -------- | --------------------- | ----------- |
-| iOS      | UISearchBar / UISearchTextField (iOS 26 search in the bar) | always | reviewed | api                   | iOS 26.2    |
-| Android  | Material 3 Search bar                                      | always | reviewed | visual                | Android 16  |
-
-iOS gaps:
-
-- **appearance** — A 44 pt glass capsule that collapses into a circle, drawn on the library's glass; the system search field exists only in a bar the system draws (or as a plain field with no glass and no collapse). The text itself is React Native's text input.
-- **motion** — The collapse reshapes the platform's glass view where present; otherwise the capsule fades out as the circle fades in.
-
-iOS sources: `packages/react-native/src/SearchBar/SearchBar.tsx`
-
-Android gaps:
-
-- **appearance** — Drawn as the search bar pattern (56 dp muted capsule; collapsed, a 48 dp icon button); no Material search view with its docked results.
-
-Android sources: `packages/react-native/src/SearchBar/SearchBar.tsx`
-
-### SearchField
-
-| Platform | Counterpart                        | Drawn  | Status     | Re-check per OS major | Reviewed at |
-| -------- | ---------------------------------- | ------ | ---------- | --------------------- | ----------- |
-| iOS      | UISearchTextField                  | always | unreviewed | visual                | —           |
-| Android  | Material 3 Search bar (field form) | always | unreviewed | visual                | —           |
-
-iOS: unreviewed — no gap against UISearchTextField is documented yet.
-
-iOS sources: `packages/react-native/src/SearchField/SearchField.tsx`
-
-Android: unreviewed — no gap against Material 3 Search bar (field form) is documented yet.
-
-Android sources: `packages/react-native/src/SearchField/SearchField.tsx`
 
 ### SearchInput
 
@@ -988,7 +768,7 @@ iOS gaps:
 
 - **appearance** — Drawn by default: core's track and thumb boxes from tokens (a pill, or square under a theme whose full radius is none). The system switch draws only under a native opt-in (a theme that prefers platform controls, or the provider's nativePresentation) and only where the full radius is a pill.
 - **motion** — The drawn thumb slides at the theme's fast duration (at once under Reduce Motion); the system switch slides on its own curve and widens the thumb while pressed.
-- **behaviour** — The drawn thumb drags as UISwitch's does (it follows the finger; a release past the midpoint or a flick commits, with one change event; a tap and the screen reader's activate toggle as before). The release thresholds are the Material switch's (the midpoint, or 125 dp/s), since UISwitch's are not public, and a drag that starts in the screen-edge back-swipe band yields to the system's back swipe.
+- **behaviour** — The drawn thumb drags as UISwitch's does (it follows the finger; a release past the midpoint or a flick commits, with one change event; a tap and the screen reader's activate toggle as usual). The release thresholds are the Material switch's (the midpoint, or 125 dp/s), since UISwitch's are not public, and a drag that starts in the screen-edge back-swipe band yields to the system's back swipe.
 - **sizing** — The drawn track and thumb follow the design system's size steps; the system switch keeps its platform metrics whatever `size` asks.
 - **haptics** — A tap or a drag's commit plays the library's toggle moment through the platform's haptics module where present; the system switch plays its own feedback always.
 
@@ -998,7 +778,7 @@ Android gaps:
 
 - **appearance** — Drawn by default: core's track and thumb boxes from tokens, not Material 3's larger switch with the icon in its handle. Under a native opt-in the system switch React Native provides is the AppCompat switch, not Material 3's.
 - **motion** — The drawn thumb slides at the theme's fast duration (at once under Reduce Motion); Material's handle grows on press and its track recolours with the state layer.
-- **behaviour** — The drawn thumb drags as Material's does (it follows the finger; a release past the midpoint or a 125 dp/s flick commits, with one change event; a tap and the screen reader's activate toggle as before). A drag that starts in the system back-gesture zone at a screen edge yields to the back gesture.
+- **behaviour** — The drawn thumb drags as Material's does (it follows the finger; a release past the midpoint or a 125 dp/s flick commits, with one change event; a tap and the screen reader's activate toggle as usual). A drag that starts in the system back-gesture zone at a screen edge yields to the back gesture.
 
 Android sources: `packages/react-native/src/Switch/Switch.shared.tsx`, `packages/react-native/src/Switch/Switch.styles.ts`, `packages/react-native/src/Switch/internal/drag.ts`, `packages/react-native/src/coverage.json`, `docs/research/input-controls-audit-2026-11-06.md`
 
@@ -1263,7 +1043,6 @@ Android: no counterpart — Material 3 has no tree or outline component.
 | -------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Badge                            | Android  | An inline label; Material 3's Badge is the count dot on navigation items (see IconBadge) and its chips are inputs, filters and actions (see Chip and Token).                                                                                               |
 | Badge                            | iOS      | An inline label chip; the system badge is the count dot on tab and bar items (see IconBadge).                                                                                                                                                              |
-| BarButtonGroup                   | Android  | Material 3 top app bar actions are individual icon buttons; there is no grouped bar item with a shared background.                                                                                                                                         |
 | BottomAccessory                  | Android  | Material 3 has no tab-bar accessory; the component draws a card above the navigation bar.                                                                                                                                                                  |
 | ButtonGroup                      | iOS      | UISegmentedControl is a selector, not a group of actions; UIKit has no connected action group.                                                                                                                                                             |
 | Card                             | iOS      | iOS has no card control; grouped content sits on the system's grouped backgrounds, which are a list style, not a component.                                                                                                                                |
@@ -1272,11 +1051,9 @@ Android: no counterpart — Material 3 has no tree or outline component.
 | CheckboxIndicator (in Indicator) | Android  | The picture only (box, check, indeterminate bar); the Material 3 Checkbox control is compared under CheckboxInput.                                                                                                                                         |
 | CheckboxIndicator (in Indicator) | iOS      | iOS has no checkbox control; the indicator is the picture inside an owning control.                                                                                                                                                                        |
 | CheckboxInput                    | iOS      | iOS has no checkbox control (SwiftUI's checkbox toggle style is macOS-only); a toggle row or a checkmark list is the iOS pattern.                                                                                                                          |
-| Chip                             | iOS      | iOS has no chip control; filter and assist chips are a Material pattern.                                                                                                                                                                                   |
 | ClickableCard                    | iOS      | iOS has no card control; grouped content sits on the system's grouped backgrounds.                                                                                                                                                                         |
 | Collapsible                      | Android  | Material 3 has no disclosure component; an expandable list is a pattern built from list items.                                                                                                                                                             |
 | Divider                          | iOS      | UIKit has no divider view (table separators belong to the table); SwiftUI's Divider is a plain hairline with nothing to accept.                                                                                                                            |
-| DockedBar                        | Android  | Android has no persistent bar docked above the navigation bar; Material 3's pattern is drawn.                                                                                                                                                              |
 | Drawer                           | iOS      | iOS has no side sheet or navigation drawer; a hamburger drawer is a Material pattern (the interaction audit keeps it for Android and web parity).                                                                                                          |
 | EmptyState                       | Android  | Material 3 has no empty-state component.                                                                                                                                                                                                                   |
 | FileInput                        | Android  | The OS has pickers (the Photo Picker, the open-document intent), used as they are; Material 3 has no file field.                                                                                                                                           |
@@ -1286,9 +1063,6 @@ Android: no counterpart — Material 3 has no tree or outline component.
 | MobileNav                        | iOS      | iOS navigation is tab bars and sidebars; there is no system navigation drawer.                                                                                                                                                                             |
 | NumberInput                      | Android  | The numeric keyboard is the native part; Material 3 has no number field or stepper.                                                                                                                                                                        |
 | NumberInput                      | iOS      | The number keyboard is the native part; UIStepper is a separate plus/minus control, and the design system hides its steppers on touch screens.                                                                                                             |
-| PageDots (in Pager)              | Android  | Android has no page control; Material 3 pagers and carousels carry no indicator component.                                                                                                                                                                 |
-| Pager                            | Android  | The pager is the platform's horizontal scroll view with snapping; Compose's HorizontalPager is a container the component does not imitate.                                                                                                                 |
-| Pager                            | iOS      | The pager is the system scroll view with paging (React Native's ScrollView is UIScrollView); UIPageViewController is a container the component does not imitate.                                                                                           |
 | Pagination                       | Android  | Material 3 has no pagination component.                                                                                                                                                                                                                    |
 | Popover                          | Android  | Material 3 has no popover; its anchored surfaces are menus and tooltips, and the compact presentation is a sheet.                                                                                                                                          |
 | RadioList                        | iOS      | iOS has no radio button; single choice is a checkmark list or an inline picker.                                                                                                                                                                            |

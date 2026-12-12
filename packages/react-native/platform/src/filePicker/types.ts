@@ -61,14 +61,9 @@ export interface FilePickerRequest {
   readonly media?: FilePickerMedia;
   /**
    * The HTML `accept` attribute's rules — `.pdf`, `image/*`, `application/pdf` — as a comma-separated string or a list:
-   * `files` filters by them; `photos` offers the media they allow. Default: any file. When given, it wins over the
-   * deprecated `mimeTypes`/`extensions` (the new name wins, as for every renamed pair on this package).
+   * `files` filters by them; `photos` offers the media they allow. Default: any file.
    */
   readonly accept?: string | readonly string[];
-  /** @deprecated Use `accept` (`['image/*']`). Removed in 0.8.0. */
-  readonly mimeTypes?: readonly string[];
-  /** @deprecated Use `accept` (`['.heic']`). Removed in 0.8.0. */
-  readonly extensions?: readonly string[];
   /** The calling surface's root tag (useSurfaceRootTag): the picker presents over that surface. */
   readonly rootTag?: number;
 }

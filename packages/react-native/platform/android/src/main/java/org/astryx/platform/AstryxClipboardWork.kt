@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxClipboard's work behind its native seam (the generated AstryxClipboardModule interface), with
-// no engine type: plain-text copy and paste over ClipboardManager, behind the runtime's Preview capability check (its
-// AstryxModuleHost): writing needs `clipboard-write`, reading and pattern detection `clipboard-read`. `detectPatterns`
-// reads only the clip's description (Android 12+ URL confidence), never the clip.
+// Lab code: not a support claim. AstryxClipboard's work behind its native seam (the generated AstryxClipboardModule
+// interface), with no engine type: plain-text copy and paste over ClipboardManager, behind the runtime's Preview
+// capability check (its AstryxModuleHost): writing needs `clipboard-write`, reading and pattern detection
+// `clipboard-read`. `detectPatterns` reads only the clip's description (Android 12+ URL confidence), never the clip.
 package org.astryx.platform
 
 import android.content.ClipData

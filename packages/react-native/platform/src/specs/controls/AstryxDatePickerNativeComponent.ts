@@ -12,7 +12,7 @@
  *   showed or went away), `onPickerSize` (the content's fitting size, so the JS side can size the view).
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS. Since: 2026-11-06. Stability:
- * exploration.
+ * lab.
  * Version history: 1 — initial.
  */
 import {codegenNativeComponent} from 'react-native';

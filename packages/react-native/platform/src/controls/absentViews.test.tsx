@@ -14,7 +14,8 @@ import type {
   SwipeRowMetrics,
   ZoomPagerMetrics,
 } from '../index';
-import {resetPlatformForTesting, setNativeForTesting} from '../testing/index';
+import {resetPlatformForTesting} from '../testing/index';
+import {setNativeForTesting} from '../nativeHandles';
 import {DragSnapView} from './NativeDragSnap';
 import {ZoomPagerView} from './NativeZoomPager';
 import {SwipeRowView} from './NativeSwipeRow';

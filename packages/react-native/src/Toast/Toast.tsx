@@ -93,7 +93,6 @@ export function Toast({
   id,
   isHidden,
   backGesture,
-  isBackSwipeAllowed,
 }: ToastProps): React.JSX.Element | null {
   const inspectBase = {
     ...(id !== undefined ? {id} : null),
@@ -225,7 +224,7 @@ export function Toast({
     owns: toastOwns({shown, edgeSign}),
     canHandle: direction => toastCanHandle(edgeSign, direction),
     enabled: shown,
-    backGesture: resolveBackGesture('Toast', backGesture, isBackSwipeAllowed),
+    backGesture: resolveBackGesture('Toast', backGesture),
     isRTL: a.isRTL,
   });
   const OwnerFrame = gestureOwner.AnimatedFrame;

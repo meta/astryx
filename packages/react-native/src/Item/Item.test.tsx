@@ -128,7 +128,6 @@ describe('Item', () => {
       'isFullSwipeAllowed',
       'description',
       'backGesture',
-      'isBackSwipeAllowed',
       'labelEndContent',
     ]);
     const {root, a} = render(<Item id="i" label="Row" description="More" />);
@@ -1109,7 +1108,7 @@ describe('Item labelEndContent (library addition: content right after the label)
     ).toEqual(['Record audio, Beta']);
   });
 
-  it('without it the row is drawn as before (no wrapping row)', () => {
+  it('without it the row is drawn plain (no wrapping row)', () => {
     const tree = renderWithTheme(
       <Item label="Record audio" description="Speak" />,
     );

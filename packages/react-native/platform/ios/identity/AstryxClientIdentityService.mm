@@ -66,7 +66,8 @@ static NSString *AstryxHex(NSData *data)
 
 /**
  * Whether `*.base` would span more than one site: `base` is a public suffix (`co.uk`, `com`, a wildcard suffix such as
- * `test.kawasaki.jp`) by the bundled Public Suffix List's ICANN section (AstryxPublicSuffix), or has an empty label.
+ * `test.kawasaki.jp`) by the package's Public Suffix List (AstryxPublicSuffix; without one every name is a public
+ * suffix), or has an empty label.
  */
 static BOOL AstryxWildcardBaseTooBroad(NSString *base)
 {

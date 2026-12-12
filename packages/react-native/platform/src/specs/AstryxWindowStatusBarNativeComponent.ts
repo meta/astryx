@@ -14,7 +14,7 @@
  *                  enum (rule 15): a value a binary does not know reads as 'auto'.
  *   barVisibility  'hidden' | 'shown' | 'auto' (the look below).
  *
- * Owner: @astryxdesign/react-native. Platforms: Android. Since: 2026-11-13. Stability: exploration.
+ * Owner: @astryxdesign/react-native. Platforms: Android. Since: 2026-11-13. Stability: lab.
  * Version history: 1 — initial.
  */
 import {codegenNativeComponent} from 'react-native';

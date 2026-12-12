@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxPhotoThumbnailView on Android: one photo library asset's picture (spec
+// Lab code: not a support claim. AstryxPhotoThumbnailView on Android: one photo library asset's picture (spec
 // src/specs/photos/AstryxPhotoThumbnailViewNativeComponent.ts; the iOS twin is ios/photos/AstryxPhotoThumbnailView.mm).
 //
 // `assetId` is a MediaStore content URI AstryxPhotoLibrary listed. Once the view has a size, it asks for that asset's

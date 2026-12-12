@@ -24,7 +24,7 @@
  *   and out of parser-inserted links by the observer (after the fact). A link the parser inserts, or one in a frame
  *   without script, is beyond this script: on iOS WebKit's preconnect feature is switched off natively.
  *
- * Exploration-only.
+ * Lab code: not a support claim.
  */
 export const WEB_HARDENING = `(function (top) {
   'use strict';

@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The app-lifecycle calls the plugin writes into Expo's iOS AppDelegate at prebuild: the library's
-// neutral entry, AstryxAppLifecycle (its platform/ios/app/AstryxAppLifecycle.h, a public header of the AstryxPlatform
-// pod), the same three calls any app shell the platform did not write makes:
+// Lab code: not a support claim. The app-lifecycle calls the plugin writes into Expo's iOS AppDelegate at prebuild: the
+// library's neutral entry, AstryxAppLifecycle (its platform/ios/app/AstryxAppLifecycle.h, a public header of the
+// AstryxPlatform pod), the same three calls any app shell the platform did not write makes:
 //
 // 1. `AstryxAppLifecycle.applicationWillLaunch()`, first thing in `application(_:didFinishLaunchingWithOptions:)`: the
 //    launch steps (font warm-up, the saved appearance on every window before its first frame, the status bar settle, the

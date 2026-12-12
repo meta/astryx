@@ -3,7 +3,7 @@
 /**
  * `AstryxBarcode`: codes in a still image (a photo the person picked, a file) over the AstryxBarcode TurboModule (iOS
  * Vision, Android ZXing; src/specs/camera/NativeAstryxBarcode.ts). Generic: it reports what the image holds and knows nothing
- * of what a code means. Exploration-only.
+ * of what a code means. Lab code: not a support claim.
  *
  * `AstryxBarcode.isAvailable()` is false in Jest, on the web, and with a binary older than the module (every method is
  * optional). `decodeImage({uri, types?})` (default: every type) resolves an `AstryxResult` (src/result.ts), never
@@ -18,7 +18,6 @@ import type {
   AstryxCommonReason,
   BarcodeReason,
   CodeType,
-  DecodeImageRequest,
   DecodeImageResult,
   ImageCode,
 } from '../index';
@@ -117,10 +116,6 @@ export const AstryxBarcode: AstryxBarcodeApi = {
   isAvailable(): boolean {
     return decoderAvailable(module());
   },
-  /** The decoder's behaviour revision (spec evolution rules), or null without one. */
-  version(): number | null {
-    return moduleVersion(module());
-  },
   async decodeImage(request) {
     const decoder = module();
     if (!decoder || typeof decoder.decodeImage !== 'function')
@@ -146,20 +141,3 @@ export const AstryxBarcode: AstryxBarcodeApi = {
     }
   },
 };
-
-/** @deprecated Use `AstryxBarcode.isAvailable()`. Removed in 0.8.0. */
-export function isImageDecodingAvailable(): boolean {
-  return AstryxBarcode.isAvailable();
-}
-
-/** @deprecated Use `AstryxBarcode.version()`. Removed in 0.8.0. */
-export function imageDecoderVersion(): number | null {
-  return AstryxBarcode.version();
-}
-
-/** @deprecated Use `AstryxBarcode.decodeImage(request)`; the result is an `AstryxResult`. Removed in 0.8.0. */
-export function decodeImageCodes(
-  request: DecodeImageRequest,
-): Promise<DecodeImageResult> {
-  return AstryxBarcode.decodeImage(request);
-}

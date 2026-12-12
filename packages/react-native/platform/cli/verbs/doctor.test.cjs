@@ -120,7 +120,7 @@ test('--json: the report as data, the same items', async () => {
   assert.equal(report.app, root);
   assert.equal(report.ok, true);
   const ids = report.checks.map(check => check.id);
-  const optional = ['apply', 'meta-data-names']; // present only when the apply verb ships / the meta-data rename has
+  const optional = ['apply']; // present only when the apply verb ships
   assert.deepEqual(ids.filter(id => !optional.includes(id)), ['node', 'package-manager', 'peers', 'rn-cli', 'metro-config', 'babel-preset', 'import-rewrite', 'manifest', 'capability-use', 'shells', 'seed-lock', 'ios-tools', 'jdk', 'android-sdk', 'android-webview', 'metro-port']);
   for (const check of report.checks) {
     assert.ok(['ok', 'fail', 'warn', 'skip', 'info'].includes(check.status), check.id);
@@ -496,38 +496,6 @@ test('declarations applied to an app\'s own native projects: through the apply v
   assert.ok(report.checks.some(check => check.id === 'apply'));
   const without = await doctor.diagnose(machine(own), {apply: null});
   assert.ok(!without.checks.some(check => check.id === 'apply'));
-});
-
-test('old Android meta-data names: nothing until the package has renamed them; then a warning naming where they are', async () => {
-  // The rename has not shipped while the generator's declared names still carry the old prefix.
-  assert.equal(doctor.currentMetaDataPrefix(['org.astryx.exploration.platform.cleartextPolicy']), null);
-  assert.equal(doctor.currentMetaDataPrefix(['org.astryx.platform.cleartextPolicy']), 'org.astryx.platform');
-  const root = app();
-  assert.equal(doctor.checkMetaDataNames(root, {prefix: null}), null);
-
-  let item = doctor.checkMetaDataNames(root, {prefix: 'org.astryx.platform'});
-  assert.equal(item.status, 'ok');
-  // The app's own astryx block carries an old name.
-  const stale = app({manifest: {...MANIFEST, shell: {...MANIFEST.shell, android: {...MANIFEST.shell.android, metaData: {'org.astryx.exploration.platform.fontScale': 'system'}}}}});
-  item = doctor.checkMetaDataNames(stale, {prefix: 'org.astryx.platform'});
-  assert.equal(item.status, 'warn');
-  assert.equal(item.detail, 'package.json astryx block: org.astryx.exploration.platform.*');
-  assert.match(item.fix, /rename to org\.astryx\.platform\.\* before 0\.8\.0/);
-  // A hand-kept manifest in an app without astryx.shell.
-  const own = app({manifest: {capabilities: ['camera'], permissions: {camera: 'Take a photo.'}}});
-  fs.mkdirSync(path.join(own, 'android/app/src/main'), {recursive: true});
-  fs.writeFileSync(path.join(own, 'android/app/src/main/AndroidManifest.xml'), '<manifest><application><meta-data android:name="org.astryx.exploration.auth.claimsOpenURL" android:value="true"/></application></manifest>');
-  item = doctor.checkMetaDataNames(own, {prefix: 'org.astryx.platform'});
-  assert.equal(item.status, 'warn');
-  assert.equal(item.detail, 'android/app/src/main/AndroidManifest.xml: org.astryx.exploration.auth.*');
-  // A generated manifest (astryx.shell present) is the generator's business, not the app's.
-  fs.mkdirSync(path.join(stale, 'android/app/src/main'), {recursive: true});
-  fs.writeFileSync(path.join(stale, 'android/app/src/main/AndroidManifest.xml'), '<manifest>org.astryx.exploration.platform.launchModule</manifest>');
-  item = doctor.checkMetaDataNames(stale, {prefix: 'org.astryx.platform'});
-  assert.equal(item.detail, 'package.json astryx block: org.astryx.exploration.platform.*');
-  // Through diagnose, with the prefix injected.
-  const report = byId(await doctor.diagnose(machine(stale), {metaDataPrefix: 'org.astryx.platform'}));
-  assert.equal(report['meta-data-names'].status, 'warn');
 });
 
 test('--scope preview: the native build items are informational (never a failure); what Preview needs still checks', async () => {

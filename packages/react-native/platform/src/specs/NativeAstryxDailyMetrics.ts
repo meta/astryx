@@ -10,7 +10,7 @@
  * wrapper is `AstryxDailyMetrics` in src/dailyMetrics/dailyMetrics.ts.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS (Android delivers no on-device daily metrics: the wrapper answers the
- * module reason `os` there). Since: 2026-11-12. Stability: exploration.
+ * module reason `os` there). Since: 2026-11-12. Stability: lab.
  *
  * Version history: 1 — initial.
  */

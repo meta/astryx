@@ -144,7 +144,7 @@ describe('BottomSheet', () => {
       capped: 'capped',
       tall: 'tall',
     });
-    // sheetId: removed with BottomSheetSwitcher, following core's deprecation.
+    // sheetId: not offered, as BottomSheetSwitcher is not (core deprecates both).
     expect(BOTTOM_SHEET_CONTRACT.webOnly).toEqual(['finalFocusRef', 'sheetId']);
     expect(BOTTOM_SHEET_CONTRACT.core).not.toHaveProperty('sheetId');
     expect(BOTTOM_SHEET_CONTRACT.core.snapPoints).toEqual({
@@ -291,7 +291,6 @@ describe('BottomSheet', () => {
     for (const props of [
       {header: <Text>Cancel · Save</Text>},
       {closeButton: 'hidden' as const},
-      {hasCloseButton: false},
     ]) {
       const {tree} = mount(props);
       expect(
@@ -337,11 +336,6 @@ describe('BottomSheet', () => {
       expect(onOpenChange).toHaveBeenCalledWith(false);
       fakeAccessibilityInfo.set('screenReader', false);
     }
-    // closeButton wins whenever it is given: "auto" with the deprecated hasCloseButton={false} still draws the Close.
-    const auto = mount({closeButton: 'auto', hasCloseButton: false});
-    expect(
-      flattenedStyle(findByTestID(auto.tree.root, 's-close-row')),
-    ).toMatchObject(DRAWN_CLOSE);
     // The default keeps the library's screen-reader Close beside a header.
     const {tree} = mount({header: <Text>Edit · Close</Text>});
     fakeAccessibilityInfo.set('screenReader', true);
@@ -1272,8 +1266,8 @@ describe('BottomSheet pattern examples: a stacked nested menu and the multi-step
   });
 });
 
-describe('BottomSheetSwitcher removal (following core’s deprecation)', () => {
-  it('is no longer exported, and BottomSheet takes no sheetId', () => {
+describe('BottomSheetSwitcher (core deprecates it): not offered', () => {
+  it('is not exported, and BottomSheet takes no sheetId', () => {
     const library = require('../index') as Record<string, unknown>;
     expect(library).not.toHaveProperty('BottomSheetSwitcher');
     expect(library).not.toHaveProperty('BOTTOM_SHEET_SWITCHER_CONTRACT');

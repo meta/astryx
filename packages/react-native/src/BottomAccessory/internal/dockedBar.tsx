@@ -1,9 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * DockedBar — deprecated (removed in 0.8.0): it leaves the library; above an app-drawn TabBar, use its
- * `bottomAccessory` (a BottomAccessory); the router keeps its own docked band (`useDockedBar`). A persistent bar docked above the tab bar
- * on every tab, such as a mini player.
+ * DockedBar's drawing: a persistent bar docked above the tab bar on every tab, such as a mini player (the router's own
+ * docked band, `useDockedBar`; above an app-drawn TabBar an app uses its `bottomAccessory`, a BottomAccessory).
  * @input children, label, placement (floating, regular, inline), onHeightChange; id/isHidden
  * @output a toolbar region named by `label`: floating, the library draws the bar (iOS: inset, container radius, medium
  *   shadow, surface material; Android: Material 3's full-width band on the surface fill with a top hairline); regular or
@@ -26,7 +25,7 @@ import {
   useSurfaceMaterial,
 } from '../../platform/capabilities/MaterialSurface';
 import {useAstryx} from '../../theme/useAstryx';
-import type {DockedBarCoreProps} from '../../DockedBar/DockedBar.contract';
+import type {DockedBarCoreProps} from '../../DockedBar/internal/props';
 import {useDockedBarStyles} from '../../DockedBar/DockedBar.styles';
 import {
   COMPACT_LABEL,
@@ -35,7 +34,7 @@ import {
 
 export type DockedBarProps = DockedBarCoreProps & RNBaseProps;
 
-/** The router's docked band (`useDockedBar`, `DockedBarBand`; the deprecated DockedBar is this component under its old name). */
+/** The router's docked band (`useDockedBar`, `DockedBarBand`). */
 export function DockedBarView({
   children,
   label,

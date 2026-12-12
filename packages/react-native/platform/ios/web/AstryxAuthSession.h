@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The web sign-in TurboModule (ASWebAuthenticationSession). See AstryxAuthSession.mm.
+// Lab code: not a support claim. The web sign-in TurboModule (ASWebAuthenticationSession). See AstryxAuthSession.mm.
 #import <Foundation/Foundation.h>
 
 NS_ASSUME_NONNULL_BEGIN

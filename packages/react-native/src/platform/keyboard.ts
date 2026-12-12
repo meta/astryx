@@ -386,7 +386,7 @@ export function useKeyboardOverlapMode(): KeyboardOverlapMode {
  * and the overlap is whatever is left: the native dock reports it from its own window geometry (KeyboardAccessoryView),
  * and the settled report corrects the start-of-change value where UIKit moved the sheet meanwhile. Without the dock (an
  * app binary without the platform's keyboard dock) a measurement would be the sheet-relative one React Native gives
- * inside an iOS sheet, so the iPad card keeps `none` then, as before.
+ * inside an iOS sheet, so the iPad card keeps `none` then.
  */
 export function nativeSheetKeyboardOverlapMode(
   isLifted: boolean,
@@ -514,8 +514,8 @@ export function useKeyboardOverlap(
     };
   // A surface anchored to the window's bottom (an iPhone sheet UIKit does not lift): the overlap is the keyboard's height,
   // derived in the frame's own render — so the padding changes in the same commit the keyboard event caused, the one
-  // `useKeyboardCurve` configured the keyboard's curve for. Set in an effect afterwards it reached a later commit, which
-  // no longer had the curve: the composer stayed under the rising keyboard and jumped to its place at the end.
+  // `useKeyboardCurve` configured the keyboard's curve for. Set in an effect afterwards it would reach a later commit, which
+  // has no curve: the composer would stay under the rising keyboard and jump to its place at the end.
   if (isBottomAnchored)
     return {
       overlap: frame.top === null ? 0 : Math.round(frame.height),

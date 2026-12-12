@@ -1,8 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The bundled-origin scheme handler (web view revision 8; docs/architecture/web-bundled-origin.md): one
-// WKURLSchemeHandler per web view, bound to one registered bundle, serving its folder at `astryx-bundle://<name>/…` and
-// handing `/_app/…` requests to the app over AstryxWebBundles' byte route. See AstryxWebBundleSchemeHandler.mm.
+// Lab code: not a support claim. The bundled-origin scheme handler (web view revision 8;
+// docs/architecture/web-bundled-origin.md): one WKURLSchemeHandler per web view, bound to one registered bundle,
+// serving its folder at `astryx-bundle://<name>/…` and handing `/_app/…` requests to the app over AstryxWebBundles'
+// byte route. See AstryxWebBundleSchemeHandler.mm.
 #import <Foundation/Foundation.h>
 #import <WebKit/WebKit.h>
 

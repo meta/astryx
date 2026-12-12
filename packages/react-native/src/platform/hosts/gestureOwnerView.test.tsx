@@ -22,9 +22,9 @@ import {NativeGestureOwnerProvider} from './NativeGestureOwnerProvider';
 import {
   GESTURE_OWNER_VIEW_NAME as NATIVE_COMPONENT_NAME,
   GESTURE_ROOT_VIEW_NAME as ROOT_COMPONENT_NAME,
-  GestureOwnerView,
   resetPlatformRegistryForTesting,
 } from '../../../platform/src/testing/index';
+import {GestureOwnerView} from '../../../platform/src/GestureOwnerView';
 
 const mounted: renderer.ReactTestRenderer[] = [];
 function mount(node: React.ReactElement) {
@@ -136,71 +136,6 @@ describe('NativeGestureOwnerProvider', () => {
       </NativeGestureOwnerProvider>,
     );
     expect(seen).toBe(GestureOwnerView);
-  });
-
-  it('a library Slider inside it renders the native frame owning both directions; the retired strategy is never sent (the deprecated provider prop is ignored)', () => {
-    registerNative();
-    const tree = mount(
-      <NativeGestureOwnerProvider>
-        <Slider
-          id="s"
-          label="Volume"
-          value={40}
-          min={0}
-          max={100}
-          onChange={() => undefined}
-        />
-      </NativeGestureOwnerProvider>,
-    );
-    const [native] = hosts(tree, NATIVE_COMPONENT_NAME);
-    expect(native?.props).toMatchObject({
-      ownsLeft: true,
-      ownsRight: true,
-      ownsUp: false,
-      ownsDown: false,
-      accessibilityRole: 'adjustable',
-    });
-    expect(native?.props.strategy).toBeUndefined();
-    const switched = mount(
-      <NativeGestureOwnerProvider strategy="requireToFail">
-        <Slider
-          id="s"
-          label="Volume"
-          value={40}
-          min={0}
-          max={100}
-          onChange={() => undefined}
-        />
-      </NativeGestureOwnerProvider>,
-    );
-    expect(
-      hosts(switched, NATIVE_COMPONENT_NAME)[0]?.props.strategy,
-    ).toBeUndefined();
-  });
-
-  it('the deprecated unstable_gestureOwnerStrategy on the view is ignored too', () => {
-    registerNative();
-    const ProbeOwner = (props: GestureOwnerViewProps) => (
-      <GestureOwnerView
-        {...props}
-        unstable_gestureOwnerStrategy="requireToFail"
-      />
-    );
-    const tree = mount(
-      <GestureOwnerViewProvider component={ProbeOwner}>
-        <Slider
-          id="s"
-          label="Volume"
-          value={40}
-          min={0}
-          max={100}
-          onChange={() => undefined}
-        />
-      </GestureOwnerViewProvider>,
-    );
-    expect(
-      hosts(tree, NATIVE_COMPONENT_NAME)[0]?.props.strategy,
-    ).toBeUndefined();
   });
 
   it('sends a declared backGesture to the native frame, and nothing when undeclared', () => {

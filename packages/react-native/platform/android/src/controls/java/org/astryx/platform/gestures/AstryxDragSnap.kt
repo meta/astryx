@@ -8,7 +8,7 @@
 //   + right) and hands it every frame as an event (`topDragFrame` {x, y, progress}) straight to Android's
 //   NativeAnimatedNodesManager (DragFrameRoute: the call the Fabric event dispatcher makes for its listeners), so
 //   `Animated.attachNativeEvent` maps it and no frame crosses to JavaScript (a dispatched frame woke
-//   the JavaScript thread every frame; C++ Animated on: dispatched as before). Milestones: drag state, snap {index, chosen}, dismiss, dismiss attempt,
+//   the JavaScript thread every frame; C++ Animated on: dispatched as usual). Milestones: drag state, snap {index, chosen}, dismiss, dismiss attempt,
 //   and (r2) threshold {target, axis} when the release target changes during a drag (DragThreshold).
 // - Claim: onInterceptTouchEvent decides the axis past `claim` (for `either`, sideways or vertical by `verticalIntent`);
 //   the travel up to the claim is the drag's first step (DragTravel), so the surface catches up and stays under the finger.
@@ -22,7 +22,7 @@
 //   onNestedPreFling releases it with the fling's velocity.
 //   With the IME up or coming (the window's insets show it, or a text field inside was focused within IME_EXPECT_MS), a
 //   downward pull from the scroll view (taken here or handed back at the content's top) hides the IME, focus kept, and
-//   the view does not move for that gesture (ChatLayout's transcript rule); the grabber and pulls with no IME are as before.
+//   the view does not move for that gesture (ChatLayout's transcript rule); the grabber and pulls with no IME are as usual.
 // - IME hold (a view inside a keyboard dock that follows the IME: a drawn BottomSheet lifted natively): while the IME is
 //   up or coming, the view goes no further DOWN than its base detent plus the room between the dock's content and the
 //   IME's drawn top (AstryxKeyboardDockView.imeClearancePx, re-read on every IME frame the dock follows), so a grabber

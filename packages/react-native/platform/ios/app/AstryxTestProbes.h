@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// TEST PROBES, NOT API. Launch-argument hooks the app's test harnesses used to carry in a hand-written SceneDelegate; a
+// TEST PROBES, NOT API. Launch-argument hooks of the app's test harnesses, kept out of a hand-written SceneDelegate; a
 // generated shell has no such file, so they live here, installed by AstryxSceneDelegate when the scene connects. Each is
 // inert without its argument (one dictionary lookup), compiled into every build, documented only here and in the
 // harnesses' READMEs (the doc app's src/dev/…), and may change with the tests. They read no NSUserDefaults (the

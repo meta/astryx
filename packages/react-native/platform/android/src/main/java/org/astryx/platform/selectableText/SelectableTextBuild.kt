@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The selectable text's build: its content (JSON, wire version 1) to one SpannableStringBuilder and the
-// blocks as laid out. No view state: everything it reads is captured on the main thread first (BuildInputs), so a large
-// document builds on a worker thread (AstryxSelectableText.rebuild) and only setText and the layout stay on the main
-// thread.
+// Lab code: not a support claim. The selectable text's build: its content (JSON, wire version 1) to one
+// SpannableStringBuilder and the blocks as laid out. No view state: everything it reads is captured on the main thread
+// first (BuildInputs), so a large document builds on a worker thread (AstryxSelectableText.rebuild) and only setText
+// and the layout stay on the main thread.
 package org.astryx.platform.selectableText
 
 import android.content.res.AssetManager

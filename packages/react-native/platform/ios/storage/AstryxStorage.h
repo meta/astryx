@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The key-value storage TurboModule. See AstryxStorage.mm.
+// Lab code: not a support claim. The key-value storage TurboModule. See AstryxStorage.mm.
 #import <Foundation/Foundation.h>
 
 #import "AstryxStorageModule.h"

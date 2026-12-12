@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxFiles' `readBundledAsset` (version 4) on Android: a file the running bundle ships, read and
-// streamed (no size limit: content is never capped) as UTF-8 text or base64.
+// Lab code: not a support claim. AstryxFiles' `readBundledAsset` (version 4) on Android: a file the running bundle
+// ships, read and streamed (no size limit: content is never capped) as UTF-8 text or base64.
 //
 // What React Native's Image.resolveAssetSource gives a `require()`d asset on Android (AssetSourceResolver):
 // - a Release build loaded from the APK: a bare resource identifier (`src_preview_bundled_boundaryprobe`): the file is

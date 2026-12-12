@@ -2,7 +2,7 @@
 
 /**
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-09.
- * Stability: exploration.
+ * Stability: lab.
  * Version history: 1 — initial.
  */
 import type * as React from 'react';

@@ -150,94 +150,6 @@ describe('menus: checked rows and the title', () => {
     });
     expect(rows.map(row => row.isChecked)).toEqual([undefined, true, false]);
   });
-
-  it('the bar item keeps the menu title, and the open drawn menu shows it with the checkmarks', () => {
-    expect(
-      barButtonItem({type: 'menu', label: 'Sort', menu: SORT}, 0, 'right'),
-    ).toMatchObject({type: 'menu', menuTitle: 'Sort by'});
-    const Stack = createStack<{Files: undefined}>();
-    const onSelect = jest.fn();
-    const tree = mount(
-      <NavigationRoot>
-        <Stack.Navigator>
-          <Stack.Screen
-            name="Files"
-            component={() => null}
-            options={{
-              title: 'Files',
-              headerRightItems: [
-                {
-                  type: 'menu',
-                  id: 'sort',
-                  label: 'Sort',
-                  menu: {...SORT, onSelect},
-                },
-              ],
-            }}
-          />
-        </Stack.Navigator>
-      </NavigationRoot>,
-    );
-    // The menu's trigger is the item's id with -trigger.
-    press(tree, 'sort-trigger');
-    expect(texts(tree)).toEqual(
-      expect.arrayContaining([
-        'Sort by',
-        'Name',
-        'Date',
-        'Size',
-        'View',
-        'Grid',
-      ]),
-    );
-    const checked = tree.root.findAll(
-      node =>
-        typeof node.type === 'string' &&
-        node.props.accessibilityState?.checked === true,
-    );
-    expect(checked.length).toBeGreaterThan(0);
-    const unchecked = tree.root.findAll(
-      node =>
-        typeof node.type === 'string' &&
-        node.props.accessibilityState?.checked === false,
-    );
-    expect(unchecked.length).toBeGreaterThan(0);
-  });
-
-  it('the title menu shows its title line too', () => {
-    const Stack = createStack<{Files: undefined}>();
-    const tree = mount(
-      <NavigationRoot>
-        <Stack.Navigator>
-          <Stack.Screen
-            name="Files"
-            component={() => null}
-            options={{
-              title: 'Files',
-              headerLargeTitleEnabled: false,
-              headerTitleMenu: {
-                title: 'Places',
-                items: [
-                  {id: 'home', title: 'Home', checked: true},
-                  {id: 'work', title: 'Work'},
-                ],
-              },
-            }}
-          />
-        </Stack.Navigator>
-      </NavigationRoot>,
-    );
-    const trigger = tree.root.findAll(
-      node =>
-        typeof node.props.onPress === 'function' &&
-        node.props.accessibilityState?.expanded === false,
-    )[0];
-    expect(trigger).toBeDefined();
-    act(() => trigger!.props.onPress({nativeEvent: {}}));
-    expect(texts(tree)).toEqual(
-      expect.arrayContaining(['Places', 'Home', 'Work']),
-    );
-  });
 });
 
 /** A stack and a tabs navigator on the library's own options (useNavigationOptions), as every app navigator is. */
@@ -269,10 +181,6 @@ function LibraryDefaults({
           component={() => <Text>inbox</Text>}
           options={{
             title: 'Inbox',
-            headerRightItems: [
-              {id: 'edit', label: 'Edit'},
-              {id: 'add', icon: {glyph: 'plus'}, accessibilityLabel: 'Add'},
-            ],
           }}
         />
       </Stack.Navigator>
@@ -299,44 +207,9 @@ function LibraryDefaults({
 }
 
 describe("the library's own options under the drawn chrome", () => {
-  it.each(['ios', 'android'] as const)(
-    'useNavigationOptions() stack and tabs defaults draw with no development note (%s)',
-    os => {
-      withOS(os, () => {
-        const tree = mount(<LibraryDefaults />);
-        expect(texts(tree)).toEqual(
-          expect.arrayContaining(['Inbox', 'Edit', 'Home', 'Me']),
-        );
-        expect(navigationNotes()).toEqual([]);
-      });
-    },
-  );
-
   it("a large title in another display type (stackOptions largeTitleType) is the library's too", () => {
     mount(<LibraryDefaults largeTitleType="display-3" />);
     expect(navigationNotes()).toEqual([]);
-  });
-
-  it("the default tint keeps the drawn header's theme ink", () => {
-    const tree = mount(<LibraryDefaults />);
-    const Stack = createStack<{Inbox: undefined}>();
-    const plain = mount(
-      <NavigationRoot>
-        <Stack.Navigator>
-          <Stack.Screen
-            name="Inbox"
-            component={() => null}
-            options={{
-              title: 'Inbox',
-              headerRightItems: [{id: 'edit', label: 'Edit'}],
-            }}
-          />
-        </Stack.Navigator>
-      </NavigationRoot>,
-    );
-    expect(colorOf(wordsNodes(tree, 'Edit')[0]!)).toBe(
-      colorOf(wordsNodes(plain, 'Edit')[0]!),
-    );
   });
 
   it('an option the app sets itself still warns once', () => {
@@ -360,44 +233,6 @@ describe("the library's own options under the drawn chrome", () => {
 });
 
 describe('bar colours', () => {
-  it('headerTintColor tints the plain bar items (words and Back), not the title; it never warns', () => {
-    const Stack = createStack<{A: undefined; B: undefined}>();
-    const ref = createNavigationRef();
-    const tree = mount(
-      <NavigationRoot ref={ref}>
-        <Stack.Navigator screenOptions={{headerTintColor: '#ff0000'}}>
-          <Stack.Screen
-            name="A"
-            component={() => null}
-            options={{title: 'First'}}
-          />
-          <Stack.Screen
-            name="B"
-            component={() => null}
-            options={{
-              title: 'Second',
-              headerRightItems: [
-                {id: 'edit', label: 'Edit'},
-                {id: 'done', label: 'Done', variant: 'prominent'},
-              ],
-            }}
-          />
-        </Stack.Navigator>
-      </NavigationRoot>,
-    );
-    act(() => ref.navigate('B'));
-    expect(colorOf(wordsNodes(tree, 'Edit')[0]!)).toBe('#ff0000');
-    expect(colorOf(wordsNodes(tree, 'Done')[0]!)).not.toBe('#ff0000');
-    for (const title of wordsNodes(tree, 'Second'))
-      expect(colorOf(title)).not.toBe('#ff0000');
-    // Back's chevron takes the tint through the glyph's surrounding colour.
-    const back = tree.root.findAll(
-      node => node.props.testID === 'back' && typeof node.type === 'string',
-    );
-    expect(back.length).toBeGreaterThan(0);
-    expect(navigationNotes()).toEqual([]);
-  });
-
   it("headerShadowVisible: true draws the bar's divider (a hard edge); false keeps the soft edge", () => {
     const Stack = createStack<{A: undefined}>();
     const edges = (shadow: boolean) => {

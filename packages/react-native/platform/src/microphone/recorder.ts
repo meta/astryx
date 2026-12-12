@@ -488,7 +488,6 @@ function handleFor(
 
 export const AstryxAudioRecorder: AstryxAudioRecorderApi = {
   isAvailable: () => canRecord(module()),
-  version: () => moduleVersion(module()),
   getPermission: () => permission(false),
   requestPermission: () => permission(true),
   async start(

@@ -46,35 +46,6 @@ function signal() {
   return value;
 }
 
-test('isAvailable is the native word (isSupported === true), never JavaScript’s: absent, false, missing or throwing constants are false', () => {
-  setPageSnapshotsModuleForTesting(null);
-  expect(AstryxPageSnapshots.isAvailable()).toBe(false);
-  expect(AstryxPageSnapshots.version()).toBeNull();
-  setPageSnapshotsModuleForTesting({
-    getConstants: () => ({version: 1}),
-  } as unknown as Spec);
-  expect(AstryxPageSnapshots.isAvailable()).toBe(false);
-  expect(AstryxPageSnapshots.version()).toBe(1);
-  setPageSnapshotsModuleForTesting({
-    getConstants: () => ({version: 1, isSupported: false}),
-  } as unknown as Spec);
-  expect(AstryxPageSnapshots.isAvailable()).toBe(false);
-  setPageSnapshotsModuleForTesting({
-    getConstants: () => ({version: 1, isSupported: 'yes'}),
-  } as unknown as Spec);
-  expect(AstryxPageSnapshots.isAvailable()).toBe(false);
-  setPageSnapshotsModuleForTesting({
-    getConstants: () => {
-      throw new Error('torn down');
-    },
-  } as unknown as Spec);
-  expect(AstryxPageSnapshots.isAvailable()).toBe(false);
-  setPageSnapshotsModuleForTesting({
-    getConstants: () => ({version: 1, isSupported: true}),
-  } as unknown as Spec);
-  expect(AstryxPageSnapshots.isAvailable()).toBe(true);
-});
-
 test('capture sends one request object with the defaults filled in and reads the picture', async () => {
   const capture = jest.fn(async () => OK);
   setPageSnapshotsModuleForTesting({

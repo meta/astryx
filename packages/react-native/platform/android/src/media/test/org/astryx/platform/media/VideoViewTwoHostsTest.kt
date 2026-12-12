@@ -21,7 +21,7 @@ class VideoViewTwoHostsTest {
     val appKey = VideoViewKey(AstryxRuntime.hostOf(hosts.viewContext(hosts.app)), "main")
     val projectKey = VideoViewKey(AstryxRuntime.hostOf(hosts.viewContext(hosts.project)), "main")
     assertNotEquals(appKey, projectKey)
-    // Two views of one host naming one id share a row (the later registration replaces the earlier, as before).
+    // Two views of one host naming one id share a row (the later registration replaces the earlier, as usual).
     assertEquals(appKey, VideoViewKey(AstryxRuntime.hostOf(hosts.viewContext(hosts.app)), "main"))
     assertEquals(appKey.hashCode(), VideoViewKey(hosts.app, "main").hashCode())
     // Another id of the same host is another row.

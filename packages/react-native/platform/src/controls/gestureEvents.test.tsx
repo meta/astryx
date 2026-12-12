@@ -15,9 +15,9 @@ import {DragSnapView} from './NativeDragSnap';
 import {SwipeRowView} from './NativeSwipeRow';
 import {
   resetPlatformForTesting,
-  setNativeForTesting,
   setViewRegisteredForTesting,
 } from '../testing/index';
+import {setNativeForTesting} from '../nativeHandles';
 
 const DRAG_SNAP = 'AstryxDragSnap';
 const SWIPE_ROW = 'AstryxSwipeRow';

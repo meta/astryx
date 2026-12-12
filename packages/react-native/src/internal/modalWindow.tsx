@@ -11,7 +11,7 @@
  *   queue (it presents from the topmost presented controller, so a dialog opened while a sheet is up comes on top; an
  *   RN `Modal` presents from the controller that holds it in the page, which UIKit refuses while that controller
  *   presents something else). Otherwise (Android, no host, an older binary, Jest without a host): an RN `Modal`,
- *   `transparent`, drawn under the status and navigation bars, as before.
+ *   `transparent`, drawn under the status and navigation bars.
  * Touches: React Native's `Modal` makes its host view take every touch nothing inside claims on start (its
  *   `onStartShouldSetResponder` is always true, Libraries/Modal/Modal.js), so move negotiation then starts at that host
  *   and never asks the views inside: a view that claims a touch on its first moves (a map's pan and pinch, a draggable

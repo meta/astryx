@@ -1,11 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The navigation hosts' `colorScheme` (`unspecified` | `light` | `dark`, the router's choice from the
-// theme): the Material context their bars are built from. `unspecified` follows the system (DayNight resolves from the
-// activity's configuration); `light`/`dark` override the night bits of that context only, so the bar's surfaces,
-// text and icons take the scheme while the app around it keeps its own. Material views read their colours when they are
-// created, so a scheme change or a live switch recolours the existing bars from a new context (the tab bar and the stack's
-// app bars both recolour in place; neither is built again).
+// Lab code: not a support claim. The navigation hosts' `colorScheme` (`unspecified` | `light` | `dark`, the router's
+// choice from the theme): the Material context their bars are built from. `unspecified` follows the system (DayNight
+// resolves from the activity's configuration); `light`/`dark` override the night bits of that context only, so the
+// bar's surfaces, text and icons take the scheme while the app around it keeps its own. Material views read their
+// colours when they are created, so a scheme change or a live switch recolours the existing bars from a new context
+// (the tab bar and the stack's app bars both recolour in place; neither is built again).
 package org.astryx.platform.navigation
 
 import android.content.Context

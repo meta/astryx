@@ -412,7 +412,7 @@ class AstryxAppCachesTest {
     val cleared = AstryxAppCaches.clearHttpCacheGated(listOf(cache), directory, System.currentTimeMillis() + 5_000)
 
     call.join(10_000)
-    assertEquals("the request completes for the app as before", heldBody, body)
+    assertEquals("the request completes for the app as usual", heldBody, body)
     assertEquals("a response from before the clear is never written (marked no-store)", "no-store", cacheControl)
     assertTrue("the clear (with its second sweep) reports nothing left", cleared)
     assertTrue("no entry file: ${directory.listFiles()?.map { it.name }}", AstryxAppCaches.entryFiles(directory).isEmpty())
@@ -439,7 +439,7 @@ class AstryxAppCachesTest {
     val cleared = AstryxAppCaches.clearHttpCacheGated(listOf(cache), directory, System.currentTimeMillis() + 5_000)
 
     call.join(10_000)
-    assertEquals("the request completes for the app as before", heldBody, body)
+    assertEquals("the request completes for the app as usual", heldBody, body)
     assertTrue("the clear waited for it and swept again: nothing left", cleared)
     assertTrue("no entry file: ${directory.listFiles()?.map { it.name }}", AstryxAppCaches.entryFiles(directory).isEmpty())
     assertTrue(AstryxAppCaches.journalKeys(directory).isEmpty())

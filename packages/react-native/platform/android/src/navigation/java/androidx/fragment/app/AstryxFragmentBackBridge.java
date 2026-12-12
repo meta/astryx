@@ -10,7 +10,7 @@ import java.util.Collections;
 import java.util.Set;
 
 /**
- * Exploration-only. Lets the Astryx stack host drive a child FragmentManager's predictive
+ * Lab code: not a support claim. Lets the Astryx stack host drive a child FragmentManager's predictive
  * back from its own {@link androidx.activity.OnBackPressedCallback}.
  *
  * <p>Why: FragmentManager registers its own back callback with the activity's dispatcher, tied to its parent fragment's

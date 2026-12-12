@@ -218,8 +218,6 @@ export const AstryxUpdates: AstryxUpdatesApi = {
   // JavaScript over the storage module ("Not now" across launches): available where storage is linked, in the app's
   // runtime. Without storage every method still answers, and a dismissal holds for this launch only.
   isAvailable: () => !isProjectRuntime() && AstryxStorage.isAvailable(),
-  // The module this object calls for its persistence: storage's revision, null without it.
-  version: () => AstryxStorage.version(),
   registerProvider(next) {
     if (isProjectRuntime()) return () => undefined;
     if (

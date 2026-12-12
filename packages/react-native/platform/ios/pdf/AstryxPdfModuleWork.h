@@ -1,8 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxPdfModuleWork: AstryxPdfModule's work behind the engine-neutral AstryxPdfModuleModule (a page
-// of a PDF drawn into the runtime's AstryxFiles cache, cancellable). React Native's Turbo Native Module (AstryxPdfModule.mm)
-// holds one and forwards to it; another engine calls it directly. See AstryxPdfModule.mm.
+// Lab code: not a support claim. AstryxPdfModuleWork: AstryxPdfModule's work behind the engine-neutral
+// AstryxPdfModuleModule (a page of a PDF drawn into the runtime's AstryxFiles cache, cancellable). React Native's Turbo
+// Native Module (AstryxPdfModule.mm) holds one and forwards to it; another engine calls it directly. See
+// AstryxPdfModule.mm.
 #import <AstryxPlatform/AstryxPdfModuleModule.h>
 #import <Foundation/Foundation.h>
 

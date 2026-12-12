@@ -336,7 +336,7 @@ describe('the keyboard takes back first (Android)', () => {
     expect(kb.dismiss).not.toHaveBeenCalled();
   });
 
-  it('after the window the press reaches the consumer, then the roots, as before', () => {
+  it('after the window the press reaches the consumer, then the roots', () => {
     const kb = keyboard();
     const consumer = jest.fn(() => false);
     const root = jest.fn(() => true);

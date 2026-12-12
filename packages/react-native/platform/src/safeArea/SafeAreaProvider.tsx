@@ -64,7 +64,6 @@ function windowFrame(): Rect {
 function firstMetrics(
   props: {
     readonly initialMetrics: Metrics | null | undefined;
-    readonly initialSafeAreaInsets: EdgeInsets | null | undefined;
   },
   parentInsets: EdgeInsets | null,
   parentFrame: Rect | null,
@@ -73,11 +72,6 @@ function firstMetrics(
     return {
       insets: props.initialMetrics?.insets ?? null,
       frame: props.initialMetrics?.frame ?? parentFrame ?? windowFrame(),
-    };
-  if (props.initialSafeAreaInsets != null)
-    return {
-      insets: props.initialSafeAreaInsets,
-      frame: parentFrame ?? windowFrame(),
     };
   if (parentInsets !== null)
     return {insets: parentInsets, frame: parentFrame ?? windowFrame()};
@@ -91,19 +85,14 @@ function firstMetrics(
 export function SafeAreaProvider(
   props: SafeAreaProviderProps,
 ): React.JSX.Element {
-  const {
-    children,
-    initialMetrics,
-    initialSafeAreaInsets,
-    onMetricsChange,
-    style,
-    ...rest
-  } = props;
+  const {children, initialMetrics, onMetricsChange, style, ...rest} = props;
   const parentInsets = React.useContext(SafeAreaInsetsContext);
   const parentFrame = React.useContext(SafeAreaFrameContext);
   const [first] = React.useState(() =>
     firstMetrics(
-      {initialMetrics, initialSafeAreaInsets},
+      {
+        initialMetrics,
+      },
       parentInsets,
       parentFrame,
     ),

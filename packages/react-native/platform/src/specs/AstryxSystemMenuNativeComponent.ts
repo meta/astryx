@@ -10,7 +10,7 @@
  * OS cannot honour.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS. Since: 2026-11-06. Stability:
- * exploration.
+ * lab.
  * Version history: 1 — initial.
  */
 import type * as React from 'react';

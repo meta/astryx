@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxMediaControls: the volume, mute and loop a player carries (AstryxAudio version 3) as
-// they are read from JavaScript and applied to an AVPlayer. Foundation and AVFoundation only — no UIKit,
+// Lab code: not a support claim. AstryxMediaControls: the volume, mute and loop a player carries (AstryxAudio version
+// 3) as they are read from JavaScript and applied to an AVPlayer. Foundation and AVFoundation only — no UIKit,
 // MediaPlayer or React Native — so the rules run as a plain program on the Mac (ios/media/tests/
 // AstryxMediaControlsTests.mm, scripts/media-test-native-ios.sh), the way AstryxAudioRegistry's do.
 #import <AVFoundation/AVFoundation.h>

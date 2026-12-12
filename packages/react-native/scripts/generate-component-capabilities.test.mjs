@@ -18,7 +18,8 @@ test('the committed map is what the generator writes', () => {
 });
 
 test('the dragging components, swipe rows and native-presentation controls need controls', () => {
-  for (const name of ['BottomSheet', 'Toast', 'Item', 'Slider', 'SegmentedControl', 'Switch', 'Button', 'TextInput', 'DateInput', 'TimeInput', 'DateTimeInput', 'PasteButton']) {
+  const names = ['BottomSheet', 'Toast', 'Item', 'Slider', 'SegmentedControl', 'Switch', 'Button', 'TextInput', 'DateInput', 'TimeInput', 'DateTimeInput'];
+  for (const name of names) {
     assert.deepEqual(map.names[name]?.capabilities, ['controls'], name);
     assert.equal(map.names[name].entry, '.');
   }

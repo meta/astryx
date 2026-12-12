@@ -10,8 +10,9 @@
 //   lower-cased; the path follows up to `?` or `#` (`/` when empty), as written. Without `//` the host is empty and the
 //   path is the rest up to `?` or `#`.
 // - `match`: every field given must fit — `schemes` (one of them; an empty list fits nothing), `hosts` (exact,
-//   case-insensitive, or `*.<domain>` for its subdomains only; a `*.` base that is a public suffix by the bundled list's
-//   ICANN section (AstryxPublicSuffix), a single label or has an empty label fits nothing; an empty list fits nothing),
+//   case-insensitive, or `*.<domain>` for its subdomains only; a `*.` base that is a public suffix by the package's
+//   Public Suffix List (AstryxPublicSuffix; without one every base is), a single label or has an empty label fits
+//   nothing; an empty list fits nothing),
 //   `pathPrefix` (whole segments; not starting with `/`: nothing).
 // Nothing is capped; malformed entries are left out; nothing throws.
 #import "AstryxWebLinkMenu.h"

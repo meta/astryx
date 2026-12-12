@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The secure random TurboModule (src/specs/NativeAstryxCrypto.ts). See AstryxCrypto.mm.
+// Lab code: not a support claim. The secure random TurboModule (src/specs/NativeAstryxCrypto.ts). See AstryxCrypto.mm.
 #import <Foundation/Foundation.h>
 
 #import "AstryxCryptoModule.h"

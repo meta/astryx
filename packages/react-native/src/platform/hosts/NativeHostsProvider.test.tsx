@@ -1,11 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * NativeHostsProvider (and its W0 name AstryxNativeProvider): one root provider supplies every seam the platform package
- * fills — the gesture owner frame, the platform preferences, the presentation host and the system menu host — with
- * per-seam overrides (`null` empties a host, `isPlatformEnabled={false}` sends every component to its JavaScript
- * fallback; the deprecated `capabilities={null}` means the same). Under Jest no native piece is registered, so the
- * hosts report unavailable and the library would draw; these tests check what reaches the library's contexts.
+ * NativeHostsProvider: one root provider supplies every seam the platform package fills — the gesture owner frame, the
+ * platform preferences, the presentation host and the system menu host — with per-seam overrides (`null` empties a
+ * host, `isPlatformEnabled={false}` sends every component to its JavaScript fallback). Under Jest no native piece is
+ * registered, so the hosts report unavailable and the library would draw; these tests check what reaches the library's
+ * contexts.
  */
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
@@ -23,18 +23,13 @@ import {
 import {useOwnerViewComponent} from '../gestureOwnerView';
 import {usePresentationHost} from '../presentationHost';
 import {useSystemMenuHost} from '../systemMenu';
-import {
-  AstryxNativeProvider,
-  AstryxNativeRoot,
-  createAstryxNativeRoot,
-  NativeHostsProvider,
-} from './NativeHostsProvider';
+import {NativeHostsProvider} from './NativeHostsProvider';
 import {astryxSystemMenuHost} from './systemMenuHost';
 import {
-  GestureOwnerView,
   resetPlatformRegistryForTesting,
   SYSTEM_MENU_COMPONENT_NAME,
 } from '../../../platform/src/testing/index';
+import {GestureOwnerView} from '../../../platform/src/GestureOwnerView';
 
 afterEach(() => {
   jest.restoreAllMocks();
@@ -46,7 +41,6 @@ interface Seen {
   owner: unknown;
   isPlatformEnabled: boolean;
   isHapticsEnabled: boolean;
-  haptics: boolean;
   onHaptic: unknown;
   iconSource: unknown;
   surfaceMaterial: unknown;
@@ -61,7 +55,6 @@ function Probe({onSeen}: {onSeen: (seen: Seen) => void}): null {
     owner: useOwnerViewComponent(),
     isPlatformEnabled: state.isPlatformEnabled,
     isHapticsEnabled: state.isHapticsEnabled,
-    haptics: state.haptics,
     onHaptic: state.onHaptic,
     iconSource: state.iconSource,
     surfaceMaterial: state.surfaceMaterial,
@@ -104,7 +97,7 @@ describe('NativeHostsProvider', () => {
     expect(seen.actionSheet).toBeNull();
     jest.spyOn(nativeActionSheet, 'isAvailable').mockReturnValue(true);
     expect(
-      render(probe => <AstryxNativeProvider>{probe}</AstryxNativeProvider>)
+      render(probe => <NativeHostsProvider>{probe}</NativeHostsProvider>)
         .actionSheet,
     ).toBe(nativeActionSheet);
   });
@@ -116,8 +109,7 @@ describe('NativeHostsProvider', () => {
     resetPlatformRegistryForTesting();
     // The default host is the platform's view with the Astryx icon table laid over it (a wrapper component).
     expect(
-      render(probe => <AstryxNativeProvider>{probe}</AstryxNativeProvider>)
-        .menu,
+      render(probe => <NativeHostsProvider>{probe}</NativeHostsProvider>).menu,
     ).toBe(astryxSystemMenuHost.component);
   });
 
@@ -139,7 +131,6 @@ describe('NativeHostsProvider', () => {
     expect(seen).toMatchObject({
       isPlatformEnabled: false,
       isHapticsEnabled: false,
-      haptics: false,
       onHaptic,
       iconSource: 'platform',
       surfaceMaterial: 'material',
@@ -148,80 +139,6 @@ describe('NativeHostsProvider', () => {
       actionSheet: null,
     });
   });
-
-  it('the round-1 names still work for one build: haptics, systemMenu, actionSheet (the new name wins when both are given)', () => {
-    const aliased = render(probe => (
-      <NativeHostsProvider haptics={false} systemMenu={null} actionSheet={null}>
-        {probe}
-      </NativeHostsProvider>
-    ));
-    expect(aliased).toMatchObject({
-      isHapticsEnabled: false,
-      haptics: false,
-      menu: null,
-      actionSheet: null,
-    });
-    jest.spyOn(nativeActionSheet, 'isAvailable').mockReturnValue(true);
-    const both = render(probe => (
-      <NativeHostsProvider
-        isHapticsEnabled
-        haptics={false}
-        actionSheetHost={nativeActionSheet}
-        actionSheet={null}>
-        {probe}
-      </NativeHostsProvider>
-    ));
-    expect(both).toMatchObject({
-      isHapticsEnabled: true,
-      actionSheet: nativeActionSheet,
-    });
-  });
-
-  it('the deprecated capabilities prop: null turns the platform off, an object is ignored with one development warning (the W0 name still renders)', () => {
-    const warn = jest
-      .spyOn(console, 'warn')
-      .mockImplementation(() => undefined);
-    expect(
-      render(probe => (
-        <AstryxNativeProvider capabilities={null}>{probe}</AstryxNativeProvider>
-      )).isPlatformEnabled,
-    ).toBe(false);
-    expect(warn).not.toHaveBeenCalled();
-    expect(
-      render(probe => (
-        <AstryxNativeProvider capabilities={{name: 'Test engines'}}>
-          {probe}
-        </AstryxNativeProvider>
-      )).isPlatformEnabled,
-    ).toBe(true);
-    expect(warn).toHaveBeenCalledTimes(1);
-  });
 });
 
-describe('AstryxNativeRoot (the library AstryxAppRoot native slot)', () => {
-  it('supplies the native seams through AstryxAppRoot, with defaults or fixed options', () => {
-    const seen: Seen[] = [];
-    const Material = createAstryxNativeRoot({
-      capabilities: null,
-      surfaceMaterial: 'material',
-    });
-    let tree!: renderer.ReactTestRenderer;
-    act(() => {
-      tree = renderer.create(
-        <>
-          <AstryxAppRoot native={AstryxNativeRoot}>
-            <Probe onSeen={s => seen.push(s)} />
-          </AstryxAppRoot>
-          <AstryxAppRoot native={Material}>
-            <Probe onSeen={s => seen.push(s)} />
-          </AstryxAppRoot>
-        </>,
-      );
-    });
-    expect(seen[0]!.owner).toBe(GestureOwnerView);
-    expect(seen[0]!.isPlatformEnabled).toBe(true);
-    expect(seen[1]!.isPlatformEnabled).toBe(false);
-    expect(seen[1]!.surfaceMaterial).toBe('material');
-    act(() => tree.unmount());
-  });
-});
+describe('AstryxNativeRoot (the library AstryxAppRoot native slot)', () => {});

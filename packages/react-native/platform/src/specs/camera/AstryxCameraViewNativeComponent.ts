@@ -2,9 +2,10 @@
 
 /**
  * Codegen spec for the Astryx camera view (ios/camera/AstryxCameraView.mm: AVFoundation; android/…/camera/: CameraX).
- * Exploration-only. The view shows a live camera preview, takes photos and records videos to temporary files and detects QR codes and
- * barcodes (the one camera layer every Astryx camera feature uses, the QR scanner included). The JS face is
- * src/camera/CameraView.tsx, which draws a simulated viewfinder wherever this view is absent or reports no camera.
+ * Lab code: not a support claim. The view shows a live camera preview, takes photos and records videos to temporary
+ * files and detects QR codes and barcodes (the one camera layer every Astryx camera feature uses, the QR scanner
+ * included). The JS face is src/camera/CameraView.tsx, which draws a simulated viewfinder wherever this view is absent
+ * or reports no camera.
  *
  * Props:
  * - `facing`: `back` | `front` (default `back`). A change switches the input device.
@@ -52,7 +53,7 @@
  * with the mute choice given here instead of the `isMuted` prop (a command can run before its commit's prop mount).
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-06. Stability:
- * exploration.
+ * lab.
  * Version history: 1 — initial. Named features since (platform/contracts/features.json): `gestures` (pinch to zoom,
  * tap to focus), `video` (video mode and recording).
  */

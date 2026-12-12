@@ -1165,7 +1165,7 @@ public class AstryxStackHostView(context: Context, internal val engine: AstryxNa
   /**
    * The screen whose chrome the window shows while a transition between screens with an appearance runs: the status and
    * navigation bars and a following tabs host take it at the moment ScreenAppearance.moment says, not when the stack
-   * settles. Null: the settled top's (as before).
+   * settles. Null: the settled top's (as usual).
    */
   private var chromeScreen: AstryxStackScreenView? = null
   /** A predictive back gesture's revealed screen, whose chrome is taken when the gesture commits (a cancel drops it). */

@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The native TextInput box for the library's presentation seam on Android: a Material 3 outlined
-// TextInputLayout holding a TextInputEditText (Material Components 1.14). The library keeps Astryx's label above it and
-// the description and status message below, so the layout's own floating hint is off.
+// Lab code: not a support claim. The native TextInput box for the library's presentation seam on Android: a Material 3
+// outlined TextInputLayout holding a TextInputEditText (Material Components 1.14). The library keeps Astryx's label
+// above it and the description and status message below, so the layout's own floating hint is off.
 //
 // - Text: the EditText's hint is the placeholder; controlled `text` applied only when `mostRecentEventCount` has caught
 //   up with the changes this field sent (React Native's TextInput scheme). Each edit sends onTextChange.

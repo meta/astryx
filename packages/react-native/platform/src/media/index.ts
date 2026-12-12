@@ -8,13 +8,7 @@
  * `AstryxPlatform.capability('media')`.
  */
 export {AstryxAudio} from './audio';
-export {
-  isNativeVideoViewAvailable,
-  isVideoViewAvailable,
-  NativeVideoView,
-} from './video';
-/** @deprecated Use `NativeVideoView` (the view's name since the `Native*` rename). Removed in 0.8.0. */
-export {NativeVideoView as VideoView} from './video';
+export {isNativeVideoViewAvailable, NativeVideoView} from './video';
 export type {MediaCapabilityModule} from '../index';
 export type {
   AstryxAudioApi,
@@ -29,15 +23,12 @@ export type {
   AudioLevelsProgress,
   AudioLevelsReason,
   AudioLevelsResult,
-  AudioPlayerHandle,
-  AudioPlayerOptions,
   MediaNowPlaying,
   MediaPlayer,
   MediaPlayerOptions,
   MediaQueue,
   MediaRepeatMode,
   MediaSource,
-  AudioSource,
   MediaErrorReason,
   MediaPauseReason,
   MediaState,
@@ -50,17 +41,11 @@ export type {
 
 // The whole entry, checked against core's `MediaCapabilityModule` (what `AstryxPlatform.capability('media')` answers).
 import {AstryxAudio} from './audio';
-import {
-  isNativeVideoViewAvailable,
-  isVideoViewAvailable,
-  NativeVideoView,
-} from './video';
+import {isNativeVideoViewAvailable, NativeVideoView} from './video';
 import type {MediaCapabilityModule} from '../index';
 
 export default {
   AstryxAudio,
   NativeVideoView,
-  VideoView: NativeVideoView,
   isNativeVideoViewAvailable,
-  isVideoViewAvailable,
 } satisfies MediaCapabilityModule;

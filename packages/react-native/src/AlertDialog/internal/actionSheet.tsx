@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Action sheet — Alert Dialog's actions list (also the deprecated ActionSheet): the choices that follow an intentional
+ * Action sheet — Alert Dialog's actions list: the choices that follow an intentional
  *   action, with Cancel, presented from the bottom of a phone screen.
  * @input isOpen, onOpenChange, actions ({label, onClick, variant}), title, description, cancelLabel; id/isHidden; the
  *   inspector name and the one-choice dialog (Alert Dialog's own, passed in so this module does not import it)
@@ -41,8 +41,8 @@ import {pressHandler} from '../../internal/pressProps';
 
 export type ActionSheetSurfaceProps = AlertDialogActionsCoreProps &
   RNBaseProps & {
-    /** The component name its warnings use: AlertDialog, or the deprecated ActionSheet. */
-    inspectName: 'AlertDialog' | 'ActionSheet';
+    /** The component name its warnings use. */
+    inspectName: 'AlertDialog';
     /** The one-choice dialog on Android: Alert Dialog's own dialog form. */
     Dialog: React.ComponentType<AlertDialogClassicProps>;
   };
@@ -158,7 +158,7 @@ export function ActionSheetSurface({
       onOpenChange={next => (next ? undefined : choose(undefined))}
       label={title ?? cancel}
       height="hug"
-      hasCloseButton={false}>
+      closeButton="hidden">
       <View style={s.column}>
         {title !== undefined || description !== undefined ? (
           <View style={s.heading}>

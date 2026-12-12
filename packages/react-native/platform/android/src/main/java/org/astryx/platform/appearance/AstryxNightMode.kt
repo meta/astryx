@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. A live light/dark switch while the activity stays (it handles `uiMode` itself, configChanges), told to
-// the native views whose colours were resolved once, when they were created.
+// Lab code: not a support claim. A live light/dark switch while the activity stays (it handles `uiMode` itself,
+// configChanges), told to the native views whose colours were resolved once, when they were created.
 //
 // Both hosts' activities handle `uiMode`, so neither a system dark-mode toggle nor AstryxAppearance.setOverride (AppCompat's
 // default night mode, applied in place) recreates anything: React Native tells JavaScript, the bars' glyphs follow

@@ -1,10 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxIcons: `prefetch({uris, scale})` loads a theme's remote (http/https) icon masks into
-// AstryxIconCache so every AstryxIconView of the set draws in its first frame (the library calls it when its icon set
-// changes). The work sits behind the module's generated native seam (AstryxIconsWork); the React Native module converts. Misses only; resolves with the counts once the last one has landed or failed (status ok / partial / unavailable).
-// A Preview project's runtime gets `not-allowed` and nothing is fetched: the cache's client is the app's, and a
-// project's requests go only through its own networking (namespace, no Origin, public-suffix rules), which this
+// Lab code: not a support claim. AstryxIcons: `prefetch({uris, scale})` loads a theme's remote (http/https) icon masks
+// into AstryxIconCache so every AstryxIconView of the set draws in its first frame (the library calls it when its icon
+// set changes). The work sits behind the module's generated native seam (AstryxIconsWork); the React Native module
+// converts. Misses only; resolves with the counts once the last one has landed or failed (status ok / partial /
+// unavailable). A Preview project's runtime gets `not-allowed` and nothing is fetched: the cache's client is the app's,
+// and a project's requests go only through its own networking (namespace, no Origin, public-suffix rules), which this
 // module does not route through yet (README § Preview boundary).
 package org.astryx.platform.icons
 

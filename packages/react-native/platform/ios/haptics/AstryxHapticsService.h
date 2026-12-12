@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxHapticsService: AstryxHaptics's work behind its engine-neutral seam protocol, with no React
-// Native dependency. React Native's Turbo Native Module (AstryxHaptics.mm) holds one and forwards to it; another engine
-// links AstryxHapticsService.mm and calls it directly.
+// Lab code: not a support claim. AstryxHapticsService: AstryxHaptics's work behind its engine-neutral seam protocol,
+// with no React Native dependency. React Native's Turbo Native Module (AstryxHaptics.mm) holds one and forwards to it;
+// another engine links AstryxHapticsService.mm and calls it directly.
 #import <Foundation/Foundation.h>
 #import "AstryxHapticsModule.h"
 

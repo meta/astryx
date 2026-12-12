@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Registers core's Android TurboModules and view managers, and those of each capability the app opted in
+// Lab code: not a support claim. Registers core's Android TurboModules and view managers, and those of each capability
+// the app opted in
 // (AstryxCapabilityRegistrations, generated from the Gradle property astryxCapabilities). Before the fold:
 // the platform package's Android TurboModules (haptics, clipboard, file picker, date
 // pickers, storage, secure storage, files, web sign-in, audio, image code decoding, permissions) and its

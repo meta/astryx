@@ -30,33 +30,6 @@ const named = (name: string) => ({
   sameSite: null,
 });
 
-test('without the module: no-module; a binary older than version 2: not available, unsupported', async () => {
-  setNetworkModuleForTesting(null);
-  expect(AstryxCookies.isAvailable()).toBe(false);
-  expect(AstryxCookies.version()).toBeNull();
-  await expect(AstryxCookies.get('https://example.com/')).resolves.toEqual({
-    ok: false,
-    reason: 'no-module',
-  });
-  await expect(AstryxCookies.clear()).resolves.toEqual({
-    ok: false,
-    reason: 'no-module',
-  });
-  // `isAvailable()` = linked and every method runs: a Network 1 binary has no cookie methods, so it is false there.
-  setNetworkModuleForTesting({
-    getConstants: () => ({version: 1}),
-  } as unknown as Spec);
-  expect(AstryxCookies.isAvailable()).toBe(false);
-  expect(AstryxCookies.version()).toBe(1);
-  await expect(
-    AstryxCookies.get('https://example.com/'),
-  ).resolves.toMatchObject({ok: false, reason: 'unsupported'});
-  await expect(AstryxCookies.clear()).resolves.toMatchObject({
-    ok: false,
-    reason: 'unsupported',
-  });
-});
-
 test('get lists the names the jar would send (values and flags stay native in version 2); the namespace crosses', async () => {
   const getCookies = jest.fn(async () => ({
     status: 'ok',
@@ -174,41 +147,6 @@ test('clear reports how many went (-1 where the platform does not count) and the
     removed: -1,
     namespace: '',
   });
-});
-
-test('/testing: the current fake holds the scripted names; the deprecated AstryxNetwork wrappers read the same jar', async () => {
-  const platform = mockPlatform({network: 'current'});
-  setMockCookieNames(['sid']);
-  await expect(AstryxCookies.get('https://example.com/')).resolves.toEqual({
-    ok: true,
-    cookies: [
-      {
-        name: 'sid',
-        value: null,
-        domain: null,
-        path: '/',
-        isSecure: false,
-        isHttpOnly: true,
-        sameSite: 'lax',
-        expiresAt: null,
-      },
-    ],
-    namespace: 'app',
-  });
-  await expect(
-    AstryxNetwork.cookieNames('https://example.com/'),
-  ).resolves.toEqual({ok: true, names: ['sid'], namespace: 'app'});
-  await expect(AstryxNetwork.clearCookies()).resolves.toEqual({
-    ok: true,
-    removed: 1,
-    namespace: 'app',
-  });
-  await expect(AstryxCookies.get('https://example.com/')).resolves.toEqual({
-    ok: true,
-    cookies: [],
-    namespace: 'app',
-  });
-  platform.restore();
 });
 
 // Network version 4: values, flags, set and remove.

@@ -1,11 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxImages' work behind its native seam (the generated AstryxImagesModule interface), with no
-// engine type, over the app's Fresco pipeline that AstryxImageView reads. `prefetch` loads each http(s) picture at low
-// priority into the encoded memory cache and the disk cache (`memoryDisk`; a view's decode then starts from memory) or
-// the disk cache only (`disk`); a local picture (file, content, asset, resource, data:) has nothing to fetch and counts
-// as loaded. `clearCache` empties Fresco's memory and/or disk caches, which React Native's own Image shares. A runtime
-// that is not the app's own (its AstryxModuleHost) gets `not-allowed` and nothing is touched.
+// Lab code: not a support claim. AstryxImages' work behind its native seam (the generated AstryxImagesModule
+// interface), with no engine type, over the app's Fresco pipeline that AstryxImageView reads. `prefetch` loads each
+// http(s) picture at low priority into the encoded memory cache and the disk cache (`memoryDisk`; a view's decode then
+// starts from memory) or the disk cache only (`disk`); a local picture (file, content, asset, resource, data:) has
+// nothing to fetch and counts as loaded. `clearCache` empties Fresco's memory and/or disk caches, which React Native's
+// own Image shares. A runtime that is not the app's own (its AstryxModuleHost) gets `not-allowed` and nothing is
+// touched.
 package org.astryx.platform.images
 
 import android.net.Uri

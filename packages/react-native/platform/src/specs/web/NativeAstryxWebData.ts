@@ -30,7 +30,7 @@
  * its data, `clearProjectData`).
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-10. Stability:
- * exploration.
+ * lab.
  *
  * What it carries: `clear`, `setPolicy`; `clear` and the policy reach the runtime's page store (and the default
  * store's storage and cache) and never the runtime's network cookie jar (web view revision 9, feature `pageProfile`);

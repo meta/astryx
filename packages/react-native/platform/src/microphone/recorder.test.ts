@@ -44,27 +44,6 @@ async function started(
 }
 
 describe('availability', () => {
-  test('without the module every call is no-module (not-linked when the app left the capability out)', async () => {
-    expect(AstryxAudioRecorder.isAvailable()).toBe(false);
-    expect(AstryxAudioRecorder.version()).toBeNull();
-    await expect(AstryxAudioRecorder.getPermission()).resolves.toMatchObject({
-      ok: false,
-      reason: 'no-module',
-    });
-    await expect(AstryxAudioRecorder.start()).resolves.toMatchObject({
-      ok: false,
-      reason: 'no-module',
-    });
-    mockPlatform({linked: ['camera']});
-    await expect(
-      AstryxAudioRecorder.requestPermission(),
-    ).resolves.toMatchObject({ok: false, reason: 'not-linked'});
-    await expect(AstryxAudioRecorder.start()).resolves.toMatchObject({
-      ok: false,
-      reason: 'not-linked',
-    });
-  });
-
   test('a module before revision 1 is unsupported', async () => {
     mockPlatform({audioRecorder: {getConstants: () => ({version: 0})}});
     expect(AstryxAudioRecorder.isAvailable()).toBe(false);
@@ -76,12 +55,6 @@ describe('availability', () => {
       ok: false,
       reason: 'unsupported',
     });
-  });
-
-  test('the current fake reports revision 1', () => {
-    mockAudioRecorder();
-    expect(AstryxAudioRecorder.isAvailable()).toBe(true);
-    expect(AstryxAudioRecorder.version()).toBe(1);
   });
 });
 

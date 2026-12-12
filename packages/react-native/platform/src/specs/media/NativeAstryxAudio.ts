@@ -11,7 +11,7 @@
  *
  * Version history: 1 — initial. Later behaviour: named features (platform/contracts/features.json).
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-07. Stability:
- * exploration.
+ * lab.
  */
 import {TurboModuleRegistry} from 'react-native';
 import type {CodegenTypes, TurboModule} from 'react-native';

@@ -36,9 +36,6 @@ export function isTouchShieldAvailable(): boolean {
   return AstryxPlatform.isRegistered(TOUCH_SHIELD_NAME);
 }
 
-/** @deprecated Use `isTouchShieldAvailable()`. Removed in 0.8.0. */
-export const isNativeTouchShieldAvailable = isTouchShieldAvailable;
-
 export interface TouchShieldViewProps extends AccessibilityProps {
   readonly isShielding: boolean;
   readonly style?: StyleProp<ViewStyle>;

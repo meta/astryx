@@ -28,7 +28,7 @@
 // silently: a subspec with no source files, a declaration without the block, or an unparsable manifest is a failure.
 // The shell template's PrivacyInfo.xcprivacy (React Native's own lines, the base of a generated app's) is held to the
 // reason-code table too. `--list` prints every call site. Run by `npm run platform:check:privacy` (platform:verify);
-// scripts/check-platform-capabilities.mjs reuses the scanner for its footprint table. Self-test:
+// the platform capability check reuses the scanner for its footprint table. Self-test:
 // scripts/check-privacy-manifest.test.mjs (`npm run platform:test:scripts`).
 //
 // What is not covered (by construction): the scanner reads the platform's own sources, not React Native's or a
@@ -73,7 +73,7 @@ export const REASON_CODES = {
 
 /**
  * The Package.swift lines the check asserts: the generated block's list of capabilities with a manifest (written by
- * scripts/check-platform-capabilities.mjs --write from this prefix, so the two cannot drift apart) and the two static
+ * the platform capability check's --write from this prefix, so the two cannot drift apart) and the two static
  * resource lines of the hand-written part.
  */
 export const SWIFT_PRIVACY_LIST = 'let capabilityPrivacyManifests: [String] = ';
@@ -284,8 +284,8 @@ export function checkPrivacyManifests({platform = PLATFORM} = {}) {
   if (packageSwift !== null) {
     const listLine = packageSwift.split('\n').find(line => line.startsWith(SWIFT_PRIVACY_LIST));
     const listed = listLine ? [...listLine.slice(SWIFT_PRIVACY_LIST.length).matchAll(/"([^"]+)"/g)].map(match => match[1]).sort() : null;
-    if (listed === null) problems.push(`${rel(packageSwiftPath)}: the generated block has no \`${SWIFT_PRIVACY_LIST.trim()}\` line (node scripts/check-platform-capabilities.mjs --write)`);
-    else if (!same(listed, shippedBySwiftPM)) problems.push(`${rel(packageSwiftPath)}: capabilityPrivacyManifests is [${listed.join(', ')}] but the capabilities with a manifest are [${shippedBySwiftPM.join(', ')}] (node scripts/check-platform-capabilities.mjs --write)`);
+    if (listed === null) problems.push(`${rel(packageSwiftPath)}: the generated block has no \`${SWIFT_PRIVACY_LIST.trim()}\` line (the platform capability check's --write regenerates it)`);
+    else if (!same(listed, shippedBySwiftPM)) problems.push(`${rel(packageSwiftPath)}: capabilityPrivacyManifests is [${listed.join(', ')}] but the capabilities with a manifest are [${shippedBySwiftPM.join(', ')}] (the platform capability check's --write regenerates the block)`);
     if (!SWIFT_CORE_RESOURCE.every(literal => packageSwift.includes(literal))) problems.push(`${rel(packageSwiftPath)}: core's target does not ship ios/PrivacyInfo.xcprivacy as a resource (${SWIFT_CORE_RESOURCE.join(' … ')})`);
     if (!packageSwift.includes(SWIFT_CAPABILITY_RESOURCE)) problems.push(`${rel(packageSwiftPath)}: a capability target does not ship its PrivacyInfo.xcprivacy as a resource (${SWIFT_CAPABILITY_RESOURCE})`);
   }

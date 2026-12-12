@@ -5,7 +5,7 @@
  * (`AstryxVectorInfo`, its `version` constant). When the report module is there but its version is missing or unreadable
  * (a host that serves the module without filling its report), scene version 1,
  * which every vector view reads, and development warns once naming the inconsistency, never a silent blank chart.
- * Without a report module (an older binary) nothing is drawn, as before. Read once per Vector mount.
+ * Without a report module (an older binary) nothing is drawn. Read once per Vector mount.
  */
 import {AstryxVectorInfo} from '../../../platform/src/vector';
 

@@ -6,7 +6,7 @@
  * namespace (the app's, or one Preview project's). The wrapper is `AstryxClientIdentity` in src/identity/identity.ts.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-07.
- * Stability: exploration.
+ * Stability: lab.
  *
  * A caller creates a P-256 key that never leaves the device's secure hardware (iOS: the Secure Enclave; Android:
  * StrongBox where present, else the TEE), builds a certificate signing request with subject fields and subject

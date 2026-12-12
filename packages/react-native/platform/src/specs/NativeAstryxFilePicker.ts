@@ -14,7 +14,7 @@
  * in the order the person picked them (iOS 15+). Android returns the Photo Picker's grants as they are and reads the
  * details from them.
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-06. Stability:
- * exploration.
+ * lab.
  */
 import {TurboModuleRegistry} from 'react-native';
 import type {TurboModule} from 'react-native';

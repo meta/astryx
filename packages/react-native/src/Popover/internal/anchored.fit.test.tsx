@@ -2,7 +2,7 @@
 
 // FloatingSurface's vertical fit in a layer when the surface fits on neither side of its anchor: a picker's list
 // (`capsContent`) is capped to the roomier side and scrolls inside; any other surface (Popover, HoverCard, a menu) keeps
-// its whole height, clamped inside the bounds as before the keyboard fit, because a cap would clip content that cannot
+// its whole height, clamped inside the bounds as without the keyboard fit, because a cap would clip content that cannot
 // scroll. Render-model facts (layout events are driven by hand).
 import React from 'react';
 import {StyleSheet, Text} from 'react-native';

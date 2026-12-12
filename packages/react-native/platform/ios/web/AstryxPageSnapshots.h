@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The inert page snapshot (src/specs/web/NativeAstryxPageSnapshots.ts;
+// Lab code: not a support claim. The inert page snapshot (src/specs/web/NativeAstryxPageSnapshots.ts;
 // docs/architecture/inert-page-snapshot.md): the `AstryxPageSnapshots` TurboModule and the pure pieces its tests reach
 // without a page — the origin, the CSP header, the content rule list, the navigation and challenge rules, the web view
 // configuration, the one-document scheme handler, the picture's size, its blankness and its cache name, and the FIFO queue.

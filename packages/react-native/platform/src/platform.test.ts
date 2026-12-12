@@ -56,20 +56,3 @@ describe('AstryxPlatform.isRegistered', () => {
     }
   });
 });
-
-describe('AstryxPlatform.version and has (deprecated plumbing, until 0.8.0; moduleVersion/hasModuleVersion on /host)', () => {
-  it('reads getConstants().version defensively', () => {
-    expect(AstryxPlatform.version(null)).toBeNull();
-    expect(AstryxPlatform.version({})).toBeNull();
-    expect(AstryxPlatform.version({getConstants: () => ({version: 3})})).toBe(
-      3,
-    );
-    expect(AstryxPlatform.has({getConstants: () => ({version: 3})}, 2)).toBe(
-      true,
-    );
-    expect(AstryxPlatform.has({getConstants: () => ({version: 1})}, 2)).toBe(
-      false,
-    );
-    expect(AstryxPlatform.has(null, 1)).toBe(false);
-  });
-});

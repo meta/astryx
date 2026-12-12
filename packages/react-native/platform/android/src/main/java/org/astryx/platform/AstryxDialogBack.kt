@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Back inside a React Native Modal's window.
+// Lab code: not a support claim. Back inside a React Native Modal's window.
 //
 // React Native's Modal is a ComponentDialog with two back paths: an OnBackPressedCallback on the dialog's dispatcher and
 // an OnKeyListener that answers the back key's ACTION_UP with `onRequestClose` (ReactModalHostView, RN 0.88). On API 33+

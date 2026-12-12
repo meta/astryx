@@ -16,7 +16,7 @@ module.exports = {
     '^.+\\.(bmp|gif|jpg|jpeg|m4a|mp3|mp4|png|psd|svg|wav|webp)$':
       require.resolve('@react-native/jest-preset/jest/assetFileTransformer.js'),
   },
-  // The preset's pattern, plus @formatjs (the Intl.PluralRules polyfill ships ESM: src/i18n/pluralRules.ts).
+  // The preset's pattern, plus @formatjs (the optional plural-rules peer ships ESM: src/i18n/internal/pluralSelection.ts).
   transformIgnorePatterns: ['node_modules/(?!(?:\\.pnpm/)?((jest-)?react-native|@react-native(-community)?|@formatjs)[/+@])'],
   setupFilesAfterEnv: ['<rootDir>/test/setup.ts'],
   testMatch: ['<rootDir>/src/**/*.test.[jt]s?(x)', '<rootDir>/scripts/**/*.test.[jt]s?(x)'],

@@ -280,7 +280,7 @@ describe('Badge', () => {
       expectSingleFocusable(tree.root);
     });
 
-    it('filled stays as before when appearance is filled', () => {
+    it('filled stays filled when appearance is filled', () => {
       const {root, a} = renderBadge(
         <Badge id="b" label="x" variant="info" appearance="filled" />,
         'x',

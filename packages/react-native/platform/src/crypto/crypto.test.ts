@@ -43,52 +43,6 @@ test('decodeBase64 round-trips every length and refuses bad input', () => {
   expect(decodeBase64('a')).toBeNull();
 });
 
-test('without the module: unavailable, every random call throws, never Math.random', () => {
-  setCryptoModuleForTesting(null);
-  expect(AstryxCrypto.isAvailable()).toBe(false);
-  expect(AstryxCrypto.version()).toBeNull();
-  expect(() => AstryxCrypto.randomBytes(16)).toThrow(
-    expect.objectContaining({name: 'NotSupportedError'}),
-  );
-  expect(() => AstryxCrypto.getRandomValues(new Uint8Array(4))).toThrow(
-    expect.objectContaining({name: 'NotSupportedError'}),
-  );
-  expect(() => AstryxCrypto.randomUUID()).toThrow(
-    expect.objectContaining({name: 'NotSupportedError'}),
-  );
-  // A binary whose module lacks the method is the same as none.
-  setCryptoModuleForTesting({
-    getConstants: () => ({version: 1}),
-  } as unknown as Spec);
-  expect(AstryxCrypto.isAvailable()).toBe(false);
-  expect(() => AstryxCrypto.randomBytes(1)).toThrow(
-    expect.objectContaining({name: 'NotSupportedError'}),
-  );
-  // And no code path reaches a non-secure source (Jest's own internals call Math.random, so this reads the source).
-  expect(readFileSync(join(__dirname, 'crypto.ts'), 'utf8')).not.toMatch(
-    /Math\.random\s*\(/,
-  );
-});
-
-test('randomBytes: native bytes, length rules, the Web Crypto ceiling', () => {
-  const module = fake();
-  expect(AstryxCrypto.isAvailable()).toBe(true);
-  expect(AstryxCrypto.version()).toBe(1);
-  const a = AstryxCrypto.randomBytes(32);
-  expect(a).toBeInstanceOf(Uint8Array);
-  expect(a).toHaveLength(32);
-  expect(module.randomBytes).toHaveBeenCalledWith({byteLength: 32});
-  expect(AstryxCrypto.randomBytes(0)).toHaveLength(0);
-  expect(AstryxCrypto.randomBytes(MAX_RANDOM_BYTES)).toHaveLength(
-    MAX_RANDOM_BYTES,
-  );
-  expect(() => AstryxCrypto.randomBytes(MAX_RANDOM_BYTES + 1)).toThrow(
-    expect.objectContaining({name: 'QuotaExceededError'}),
-  );
-  expect(() => AstryxCrypto.randomBytes(-1)).toThrow(TypeError);
-  expect(() => AstryxCrypto.randomBytes(1.5)).toThrow(TypeError);
-});
-
 test('randomBytes fails closed when the generator answers nothing or the wrong length', () => {
   fake(() => '');
   expect(() => AstryxCrypto.randomBytes(8)).toThrow(

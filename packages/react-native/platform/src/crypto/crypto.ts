@@ -116,9 +116,6 @@ export const AstryxCrypto: AstryxCryptoApi = {
   isAvailable(): boolean {
     return typeof native()?.randomBytes === 'function';
   },
-  version(): number | null {
-    return moduleVersion(native());
-  },
   /**
    * `byteLength` secure random bytes (0 to 65,536). Throws `TypeError` for a bad length, `QuotaExceededError` above the
    * ceiling, `NotSupportedError` without the module and `OperationError` if the generator fails; never falls back.

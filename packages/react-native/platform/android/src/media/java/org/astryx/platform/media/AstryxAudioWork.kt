@@ -1,11 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxAudio's work behind its native seam (the generated AstryxAudioModule interface), with no engine
-// type: players on Media3's ExoPlayer (open, play, pause, seek, rate, volume, mute, loop, close; background playback and
-// the now-playing session through AstryxAudioService), state events through the engine's event sink, and audio level
-// reads. Players are listed in a process-wide table by id and owning work object (one per runtime: its
-// AstryxModuleHost's `runtime`), so a video view of one runtime never shows another's player. The engine calls
-// `onHostPause` when its runtime leaves the foreground and `invalidate` when it goes away.
+// Lab code: not a support claim. AstryxAudio's work behind its native seam (the generated AstryxAudioModule interface),
+// with no engine type: players on Media3's ExoPlayer (open, play, pause, seek, rate, volume, mute, loop, close;
+// background playback and the now-playing session through AstryxAudioService), state events through the engine's event
+// sink, and audio level reads. Players are listed in a process-wide table by id and owning work object (one per
+// runtime: its AstryxModuleHost's `runtime`), so a video view of one runtime never shows another's player. The engine
+// calls `onHostPause` when its runtime leaves the foreground and `invalidate` when it goes away.
 //
 // Audio mode (feature `audio-mode`; AudioMode.kt): `setAudioMode` keeps the policy process-wide (last call wins; only
 // the app's own runtime sets it) and applies it at once to this runtime's players and to every player opened after:
@@ -864,7 +864,7 @@ internal class AstryxAudioWork(private val host: AstryxModuleHost) : AudioSeam {
     private const val TAG = "AstryxAudio"
     private const val TICK_MS = 250L
 
-    /** Feature `audio-mode`: the process's audio policy (the app runtime's last `setAudioMode`; null = media focus as before). */
+    /** Feature `audio-mode`: the process's audio policy (the app runtime's last `setAudioMode`; null = media focus as usual). */
     @Volatile private var mode: AstryxAudioSeamModeRequest? = null
 
     // The players by id and owning module for AstryxVideoView (main thread; PlayerTable), and the views waiting for one.

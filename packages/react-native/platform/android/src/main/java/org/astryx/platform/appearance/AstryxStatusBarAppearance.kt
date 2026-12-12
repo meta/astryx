@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The status bar glyphs follow the APP's appearance (AstryxAppearance's choice through AppCompat's
-// night mode, else the system's): dark icons on a light page, light icons on a dark page. Nothing set them before
+// Lab code: not a support claim. The status bar glyphs follow the APP's appearance (AstryxAppearance's choice through
+// AppCompat's night mode, else the system's): dark icons on a light page, light icons on a dark page. Nothing set them
+// before
 // (iOS had the matching bug): the generated AppTheme
 // (Theme.AppCompat.DayNight.NoActionBar) sets no windowLightStatusBar and React Native's edge-to-edge sets only the
 // navigation bar's, so the glyphs kept the window's default whatever the mode, and the activity handles `uiMode` itself
@@ -54,7 +55,7 @@ internal object AstryxStatusBarAppearance {
 
   /**
    * While a navigation host's top screen has its own `appearance`: the navigation bar's
-   * glyph style it asks (true = dark glyphs for a light screen), null when none does — the app's mode, as before.
+   * glyph style it asks (true = dark glyphs for a light screen), null when none does — the app's mode, as usual.
    */
   @Volatile var hostNavigationLight: Boolean? = null
 

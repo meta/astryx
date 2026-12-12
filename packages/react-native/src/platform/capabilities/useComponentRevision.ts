@@ -17,6 +17,7 @@ import React from 'react';
 import {AstryxPlatformInfo} from '../../../platform/src/platformInfo/platformInfo';
 import {usePlatformEnabled} from './context';
 import {meetsRevision} from '../../../platform/src/revisionEpoch';
+import {capabilityRevision} from '../../../platform/src/capabilityRevision';
 
 export interface UseComponentRevisionOptions {
   /** False: answer null and ask nothing (the caller already knows the view is absent here). Default true. */
@@ -38,7 +39,7 @@ const REVISIONS_IN_CONSTANTS = 3;
 /** Whether a null answer is final: no module, or a binary whose constants already list the components. */
 function isFinal(): boolean {
   try {
-    const version = AstryxPlatformInfo.version();
+    const version = capabilityRevision(AstryxPlatformInfo);
     return version === null || meetsRevision(version, REVISIONS_IN_CONSTANTS);
   } catch {
     return true;

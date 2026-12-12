@@ -3,7 +3,7 @@
 /**
  * Markdown windowing (internal/groups.ts, internal/windowed.tsx): inside a screen whose scroll view feeds the chrome
  * scroll source, a long document composes only the groups near the viewport and holds the others' space; without a
- * source, with `isWindowed={false}`, or with a screen reader running, every block composes as before. The groups are
+ * source, with `isWindowed={false}`, or with a screen reader running, every block composes. The groups are
  * slices of the parsed block tree (no list, fence, quote or table is ever split); a group holding a selection stays
  * mounted; a height change above the viewport moves the scroll offset by the difference.
  */

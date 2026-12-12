@@ -389,7 +389,7 @@ describe('List children slot check (development)', () => {
   });
 });
 
-it('Item keeps no astryxPart (ContextMenu clones a bare Item trigger as before)', () => {
+it('Item keeps no astryxPart (ContextMenu clones a bare Item trigger)', () => {
   expect((Item as unknown as {astryxPart?: string}).astryxPart).toBeUndefined();
   expect((Item as unknown as {astryxComponent?: string}).astryxComponent).toBe(
     'Item',

@@ -64,8 +64,6 @@ export interface VideoPlayerControls extends MediaPlayerControls {
 const NO_PIP: PictureInPictureState = {
   isActive: false,
   isPossible: false,
-  active: false,
-  possible: false,
 };
 
 /** The platform's video view in this subtree, or null (platform off, no media package, or its view is not registered here). */
@@ -87,14 +85,18 @@ export function useVideoPlayer(
     () => (NativeView ? nativeAudio() : null),
     [NativeView],
   );
-  // A video stays in the foreground and off the Now Playing card unless the caller says otherwise — under either name
-  // (the first build's `background`/`nowPlaying` are read for one build, before the defaults apply).
-  const {background, nowPlaying, allowsBackground, showsNowPlaying, ...rest} =
-    options as MediaPlayerOptions;
+  // A video stays in the foreground and off the Now Playing card unless the caller says otherwise.
+  const {
+    allowsBackground: givenBackground,
+    showsNowPlaying: givenNowPlaying,
+    ...rest
+  } = options as MediaPlayerOptions;
+  let allowsBackground = givenBackground;
+  let showsNowPlaying = givenNowPlaying;
   const {playerId, ...controls} = useMediaPlayer(audio, source, {
     ...rest,
-    allowsBackground: allowsBackground ?? background ?? false,
-    showsNowPlaying: showsNowPlaying ?? nowPlaying ?? false,
+    allowsBackground: allowsBackground ?? false,
+    showsNowPlaying: showsNowPlaying ?? false,
     hasVideo: true,
   });
   const [isFullscreen, setFullscreen] = React.useState(false);
@@ -117,9 +119,9 @@ export function useVideoPlayer(
       },
       reportPictureInPicture: next =>
         setPictureInPicture(current =>
-          current.active === next.active &&
-          current.possible === next.possible &&
-          current.supported === next.supported
+          current.isActive === next.isActive &&
+          current.isPossible === next.isPossible &&
+          current.isSupported === next.isSupported
             ? current
             : next,
         ),

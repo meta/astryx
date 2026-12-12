@@ -8,6 +8,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.astryx.platform.network.AstryxPublicSuffix
 import org.junit.Test
 
 class AstryxIdentityStoreTest {
@@ -41,13 +43,14 @@ class AstryxIdentityStoreTest {
 
   @Test
   fun wildcardsOverPublicSuffixesAreRefused() {
+    assumeTrue("the package carries the Public Suffix List", AstryxPublicSuffix.hasTable())
     assertTrue(AstryxIdentityStore.wildcardBaseTooBroad("com"))
     assertTrue(AstryxIdentityStore.wildcardBaseTooBroad("co.uk"))
     assertTrue(AstryxIdentityStore.wildcardBaseTooBroad("com.au"))
     assertTrue(AstryxIdentityStore.wildcardBaseTooBroad("example..com"))
     assertFalse(AstryxIdentityStore.wildcardBaseTooBroad("example.com"))
     assertFalse(AstryxIdentityStore.wildcardBaseTooBroad("example.co.uk"))
-    // The bundled Public Suffix List, not a two/three-label guess: a wildcard suffix, its exception, a long suffix.
+    // The package's Public Suffix List, not a two/three-label guess: a wildcard suffix, its exception, a long suffix.
     assertTrue(AstryxIdentityStore.wildcardBaseTooBroad("test.kawasaki.jp"))
     assertFalse(AstryxIdentityStore.wildcardBaseTooBroad("city.kawasaki.jp"))
     assertTrue(AstryxIdentityStore.wildcardBaseTooBroad("kawasaki.miyagi.jp"))
@@ -56,6 +59,7 @@ class AstryxIdentityStoreTest {
 
   @Test
   fun validateHostsLowercasesAndNamesTheRefusedEntry() {
+    assumeTrue("the package carries the Public Suffix List", AstryxPublicSuffix.hasTable())
     assertEquals(listOf("api.example.com", "*.example.com", "localhost") to null, AstryxIdentityStore.validateHosts(listOf("API.Example.com", "*.example.com", "localhost")))
     val (hosts, refused) = AstryxIdentityStore.validateHosts(listOf("api.example.com", "*.co.uk"))
     assertNull(hosts)

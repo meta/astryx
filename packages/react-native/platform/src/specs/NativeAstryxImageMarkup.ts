@@ -11,7 +11,7 @@
  * its system pickers. × with strokes on the canvas asks first (the system's confirmation); × with none closes at once.
  * A Preview project's runtime marks up only files it may read, and writes into its own cache.
  *
- * Owner: @astryxdesign/react-native. Platforms: iOS. Since: 2026-11-13. Stability: exploration.
+ * Owner: @astryxdesign/react-native. Platforms: iOS. Since: 2026-11-13. Stability: lab.
  *
  * Version history: 1 — initial.
  */

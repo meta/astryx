@@ -2,8 +2,8 @@
 
 /**
  * List — a vertical collection of ListItem rows with density, dividers, edge alignment and a header (core List).
- * @input children (ListItem rows), header, density, hasDividers, edge (edgeCompensation="inline" is the deprecated
- *   spelling of edge="outset"); id/isHidden
+ * @input children (ListItem rows), header, density, hasDividers, edge (core's legacy edgeCompensation="inline" sets
+ *   edge="outset"); id/isHidden
  * @output the header, then the rows; role list on the root; every row is one screen-reader stop (B06's Item reads a row
  *   as one element, a control in a slot its own stop; an app's own row is framed as one TalkBack stop on Android), so the root keeps its list role with no container stop that reads every row (Android computes a
  *   role's missing label from its non-focusable descendants)

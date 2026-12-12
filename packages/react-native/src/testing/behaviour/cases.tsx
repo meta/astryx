@@ -321,29 +321,6 @@ const back: BehaviourCase[] = [
       d.expect((await d.bars()).backButton).toBe(true);
     },
   },
-  ...(['ltr', 'rtl'] as const).map((direction): BehaviourCase => ({
-    id:
-      direction === 'ltr'
-        ? 'back.pager-page1-swipe-pops-legacy'
-        : 'back.pager-page1-swipe-pops-rtl',
-    title: `A back swipe on a pager's first page pops the screen (legacy isBackSwipeAllowed, ${direction === 'ltr' ? 'left to right' : 'right to left'})`,
-    contract: {name: 'AstryxGestureOwnerView', revision: 1},
-    // The full-width content back swipe exists from iOS 26 (below it only the edge pan pops; fullScreenGestureEnabled).
-    minimumOS: {ios: 26},
-    guards:
-      direction === 'ltr'
-        ? 'F1 G3 (legacy boolean pager: page 1 hands the back swipe to the stack; e933e6613)'
-        : 'F1 b51e5100a (Fabric mirrors right-to-left scroll views; page 1 is the leading edge)',
-    ...(direction === 'rtl' ? {layoutDirection: 'rtl' as const} : null),
-    async run(d) {
-      await mountApp(d);
-      await open(d, 'open-pager', 'PagerPage');
-      d.expect(d.probe('pager')).toBe(1);
-      await d.swipe('pager', 'back');
-      await focused(d, 'Feed');
-      d.expect(names(d, 'Home')).toEqual(['Feed']);
-    },
-  })),
 ];
 
 // ---- Presentation ------------------------------------------------------------------------------------------------------
@@ -802,15 +779,15 @@ const largeTitle: BehaviourCase[] = [
 /**
  * The router's header search row sits flush at the native bar's live bottom (AstryxStackScreen revision 7, iOS:
  * `onBarEdge`, L6's bar-edge seam): through the large title's collapse, UIKit's snap and the expand on the way back,
- * under every text size. Build 52 (iOS 26.2 cloud sweep): the bar holds expanded for ~55 pt of travel, then snaps
- * 168 → 116, and the offset-based row left gaps and sat raised after a return to the top.
+ * under every text size. In an iOS 26.2 cloud sweep the bar holds expanded for ~55 pt of travel, then snaps
+ * 168 → 116, which leaves an offset-based row with gaps and raised after a return to the top.
  */
 const BAR_EDGE: BehaviourCase['contract'] = {
   name: 'AstryxStackScreen',
   revision: 1,
 };
 const ANCHOR_GUARD =
-  'build 54 guard; build 52 cloud sweep (iOS 26.2): the header search row drifted from the bar’s bottom through the collapse and UIKit’s snap, and stayed raised after scrolling back to the top (L6 bar-edge seam 410629f87; AstryxStackScreen r7 onBarEdge)';
+  'cloud sweep (iOS 26.2): the header search row must not drift from the bar’s bottom through the collapse and UIKit’s snap, nor stay raised after scrolling back to the top (AstryxStackScreen r7 onBarEdge)';
 /** One settled step of the sweep: a person's pan of this many points (beyond the pan's touch slop of ~10–16 pt). */
 const SWEEP_STEP = 30;
 /** Steps after the title collapsed, to cover the compact bar too. */
@@ -845,7 +822,7 @@ function flush(where: string, bar: Rect, row: Rect): void {
  */
 /** The longest pan the sweep doubles to after snap-backs (a step bound). */
 const SWEEP_STEP_MAX = 240;
-/** How many drawn frames the row may trail the bar by during motion (build 55's accepted event-driven follow; 0 once same-frame). */
+/** How many drawn frames the row may trail the bar by during motion (the accepted event-driven follow; 0 once same-frame). */
 const TRAIL_FRAMES = 1;
 /** Frames the recorder may miss the search row on while the bar shows (a frame captured mid-mount); more fails snap-frames. */
 const ROW_MISSING_FRAMES_MAX = 3;

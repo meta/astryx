@@ -176,7 +176,7 @@ describe.each(KINDS)('press controller on %s', (_name, make) => {
     expect(target.spy).not.toHaveBeenCalled();
   });
 
-  it('slide off the element and back (6 pt past its edge, inside the old 30 pt retention) does not activate', () => {
+  it('slide off the element and back (6 pt past its edge, inside a 30 pt retention) does not activate', () => {
     const target = make();
     // The element is 200 × 44 at (0, 0); the finger goes down 2 pt above its bottom edge.
     const touch = finger(target.host, 40, 42, 0, {

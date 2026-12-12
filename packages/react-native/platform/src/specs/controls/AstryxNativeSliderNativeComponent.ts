@@ -26,7 +26,7 @@
  * - `onIntrinsicSize`: the control's fitting height (and width), reported whenever it changes.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS. Since: 2026-11-12.
- * Stability: exploration.
+ * Stability: lab.
  * Version history: 1 — initial.
  */
 import type React from 'react';

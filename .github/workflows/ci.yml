@@ -912,7 +912,8 @@ jobs:
         run: |
           # A docs-only change arrives as spec-only: it builds and tests nothing.
           # A Lab-only change runs only fast work, so nothing is deferred (FR26),
-          # and a React Native-only change runs only the React Native lane.
+          # and a React Native-only change runs the React Native lane instead of
+          # the web test legs, beside Storybook, the guards and the scoped UI legs.
           # Nor is a pull request whose release-critical label counts (DEC-30),
           # or a head whose review gate already passes (DEC-32).
           if [ "$SPEC_ONLY" = true ] || [ "$LAB_ONLY" = true ] || [ "$RN_ONLY" = true ] || [ "$RELEASE_CRITICAL" = true ] || [ "$REVIEW_PASSES" = true ]; then
@@ -1076,7 +1077,8 @@ jobs:
 
       # Everything `next start` reads that the build generated and the
       # repository ignores: the server and static output, the generated data
-      # and theme, the ShadCN registry and the playground's vendored assets.
+      # and theme, the ShadCN registry, the playground's vendored assets and
+      # the docs images fixture's files.
       # Not the compile
       # cache, the build traces, source maps or file traces (*.nft.json, for
       # a standalone deployment), which serving never reads.
@@ -1101,6 +1103,7 @@ jobs:
             apps/docsite/public/monaco/
             apps/docsite/public/vendor/
             apps/docsite/public/shadcn/
+            apps/docsite/public/docs-images/docs-images-fixture/
           include-hidden-files: true
           if-no-files-found: error
           overwrite: true
@@ -2442,13 +2445,13 @@ jobs:
         id: ios
         uses: ./.test-scope/.github/actions/test-scope
         with:
-          paths: '^packages/react-native/(platform/(ios|common|include|shell|scripts/podfile)/|AstryxPlatform\.podspec$|Package\.swift$)|^\.github/scripts/react-native\.sh$|^\.github/actions/test-scope/'
+          paths: '^packages/react-native/(platform/(ios|common|include|shell|scripts/podfile)/|AstryxPlatform\.podspec$|Package\.swift$)|^packages/react-native/(package\.json|react-native\.config\.js)$|^\.github/scripts/react-native\.sh$|^\.github/actions/test-scope/'
 
       - name: Decide whether the React Native Android compile applies
         id: android
         uses: ./.test-scope/.github/actions/test-scope
         with:
-          paths: '^packages/react-native/platform/(android|common|include|shell)/|^\.github/scripts/react-native\.sh$|^\.github/actions/test-scope/'
+          paths: '^packages/react-native/platform/(android|common|include|shell)/|^packages/react-native/(package\.json|react-native\.config\.js)$|^\.github/scripts/react-native\.sh$|^\.github/actions/test-scope/'
 
   # Typecheck, Jest for the library and the platform layer, and the
   # generated-file, contracts and source checks. Like test-native-swift, each

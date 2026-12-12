@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The permissions TurboModule: a permission's state, and the system prompt on request. See
-// AstryxPermissions.mm.
+// Lab code: not a support claim. The permissions TurboModule: a permission's state, and the system prompt on request.
+// See AstryxPermissions.mm.
 #import <Foundation/Foundation.h>
 
 #import "AstryxPermissionsModule.h"

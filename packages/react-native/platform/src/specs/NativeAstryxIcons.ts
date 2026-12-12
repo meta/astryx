@@ -20,7 +20,7 @@
  * through the project's own (namespace session, no Origin, public-suffix rules) yet; README § Preview boundary.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-09.
- * Stability: exploration.
+ * Stability: lab.
  * Version history: 1 — initial.
  */
 import {TurboModuleRegistry} from 'react-native';

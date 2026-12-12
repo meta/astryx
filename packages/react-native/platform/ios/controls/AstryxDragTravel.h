@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The drag-and-snap view's finger travel turned into view steps (ios/controls/AstryxDragSnap.mm; the
-// Android twin is DragTravel in AstryxDragSnap.kt). Header-only, no UIKit: ios/Tests/AstryxDragTravelTests.mm checks it.
+// Lab code: not a support claim. The drag-and-snap view's finger travel turned into view steps
+// (ios/controls/AstryxDragSnap.mm; the Android twin is DragTravel in AstryxDragSnap.kt). Header-only, no UIKit:
+// ios/Tests/AstryxDragTravelTests.mm checks it.
 //
 // The travel is the finger's movement along the drag axis since touch-down. A drag is taken only after some travel
 // (UIKit's pan threshold on iOS, the `claim` on Android); the first step, when it is taken, carries all the travel so

@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxPdfModule's pure parts: the renders in flight and the render itself. See AstryxPdfPageRenderer.h.
+// Lab code: not a support claim. AstryxPdfModule's pure parts: the renders in flight and the render itself. See
+// AstryxPdfPageRenderer.h.
 #import "AstryxPdfPageRenderer.h"
 
 #import <AstryxPlatform/AstryxFilesCache.h>

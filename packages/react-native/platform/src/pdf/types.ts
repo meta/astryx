@@ -21,9 +21,6 @@ export type PdfDocumentReason = 'missing-file' | 'unreadable' | 'locked';
  * Preview project may not read — arrives as itself.
  */
 export type PdfViewReason = PdfDocumentReason | AstryxViewReason;
-/** @deprecated Use `PdfViewReason`. Removed in 0.8.0. */
-export type PdfViewErrorReason = PdfViewReason | 'error';
-
 /**
  * A local document: `file://` (Android also `content://`), as `{uri}` (React Native core's shape) or the bare string.
  * Both forms stay: the string is the shorthand, `{uri}` matches `Image` and `NativeWebView`.
@@ -34,8 +31,6 @@ export type PdfSource = string | {readonly uri: string};
 export interface PdfPageChangeEvent {
   readonly pageIndex: number;
   readonly pageCount: number;
-  /** @deprecated The same 0-based page as `pageIndex` (the old name read as 1-based). Removed in 0.8.0. */
-  readonly page: number;
 }
 
 export interface PdfViewProps extends AbsentViewProps<PdfDocumentReason> {
@@ -43,8 +38,6 @@ export interface PdfViewProps extends AbsentViewProps<PdfDocumentReason> {
   source: PdfSource;
   /** The page shown first, 0-based. Default 0. */
   initialPageIndex?: number;
-  /** @deprecated Use `initialPageIndex` (the same 0-based page). Removed in 0.8.0. */
-  initialPage?: number;
   /** `width` (default): a page fills the width; `page`: a whole page fits. */
   fit?: 'width' | 'page';
   /** `continuous` (default) or `single`. */
@@ -59,7 +52,7 @@ export interface PdfViewProps extends AbsentViewProps<PdfDocumentReason> {
    */
   colorScheme?: ColorScheme;
   onLoad?: (event: {pageCount: number}) => void;
-  /** The page shown changed: `{pageIndex, pageCount}` (0-based; `page` is the deprecated twin of `pageIndex`). */
+  /** The page shown changed: `{pageIndex, pageCount}` (0-based). */
   onPageChange?: (event: PdfPageChangeEvent) => void;
   onScaleChange?: (event: {scale: number}) => void;
   /**
@@ -125,12 +118,8 @@ export interface PdfViewHandle {
     readonly pageIndex: number;
     readonly isAnimated?: boolean;
   }): void;
-  /** @deprecated Pass one options object: `goToPage({pageIndex, isAnimated})`. Removed in 0.8.0. */
-  goToPage(pageIndex: number, isAnimated?: boolean): void;
   /** Zooms back to the fitted scale (a jump when `isAnimated` is false; default true). */
   resetZoom(options?: {readonly isAnimated?: boolean}): void;
-  /** @deprecated Pass one options object: `resetZoom({isAnimated})`. Removed in 0.8.0. */
-  resetZoom(isAnimated: boolean): void;
   /**
    * Finds every match of `query` in the document's text (iOS: PDFKit; Android: the page text of API 35+), highlights
    * them all and moves to the first one on or after the page shown — the current match is selected. Resolves the state

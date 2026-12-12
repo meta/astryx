@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. A namespace's AstryxFiles cache clear generation, for native writers outside the files module (a
-// picture an object renders into the cache: AstryxPageSnapshots, AstryxPdf's page images; the iOS twin is
+// Lab code: not a support claim. A namespace's AstryxFiles cache clear generation, for native writers outside the files
+// module (a picture an object renders into the cache: AstryxPageSnapshots, AstryxPdf's page images; the iOS twin is
 // ios/files/AstryxFilesCache.h). Every path that empties the namespace's cache folder, or part of it, bumps the counter
 // BEFORE it removes anything: AstryxFilesWork.clearCache (with or without a prefix) and AstryxProjectData.clear. A
 // writer reads the generation when its job starts, writes to a hidden temporary file in the folder (`temporaryFile`:

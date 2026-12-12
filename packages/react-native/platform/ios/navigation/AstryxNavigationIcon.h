@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Icon data → UIImage for the navigation hosts' bar items: `{sf, glyph,
+// Lab code: not a support claim. Icon data → UIImage for the navigation hosts' bar items: `{sf, glyph,
 // image, scene}` — an SF Symbol, an Astryx glyph name, an image URI, the glyph's drawing as a `VectorScene` JSON (stack
 // screen revision 8, tab screen revision 3). See AstryxNavigationIcon.mm.
 #import <UIKit/UIKit.h>

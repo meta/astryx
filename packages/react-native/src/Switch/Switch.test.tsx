@@ -1109,7 +1109,7 @@ describe('Switch: dragging the drawn thumb (UISwitch and the Material switch all
     expect(thumbTransform(thumbOf(track()))).toEqual(OFF);
     press(findByText(tree.root, 'Wi-Fi'));
     expect(onChange).toHaveBeenCalledTimes(3);
-    // A touch that starts on the label is the row Pressable's, as before.
+    // A touch that starts on the label is the row Pressable's.
     expect(
       finger(findByText(tree.root, 'Wi-Fi'), 10, 20).responder()?.props.testID,
     ).toBe('s');
@@ -1135,7 +1135,7 @@ describe('Switch: dragging the drawn thumb (UISwitch and the Material switch all
     expect(recording.moments()).toEqual([]);
   });
 
-  it('disabled, disabled with a reason, or loading: the track takes no touch (the row press handles it as before: no change) and the thumb stays', () => {
+  it('disabled, disabled with a reason, or loading: the track takes no touch (the row press handles it: no change) and the thumb stays', () => {
     for (const props of [
       {isDisabled: true},
       {isDisabled: true, disabledMessage: 'Set by IT'},

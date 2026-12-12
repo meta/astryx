@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Who may use a system (KeyChain) identity (AstryxClientIdentity.useSystemIdentity, version 3).
+// Lab code: not a support claim. Who may use a system (KeyChain) identity (AstryxClientIdentity.useSystemIdentity,
+// version 3).
 //
 // KeyChain grants belong to the app's UID, not to a runtime: once the person picked a certificate for the app, any code
 // in the app can read it. So the platform decides which runtimes may adopt one, and never from a JavaScript argument:

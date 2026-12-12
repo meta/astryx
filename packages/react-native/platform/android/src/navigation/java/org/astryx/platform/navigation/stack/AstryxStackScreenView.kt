@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. One Android stack screen (the navigation host contract): the React view of an
+// Lab code: not a support claim. One Android stack screen (the navigation host contract): the React view of an
 // `AstryxStackScreen`, its native container (the view its fragment shows: the React subtree plus the screen's Material 3
 // app bar on top) and its fragment.
 //
@@ -583,7 +583,7 @@ internal class AstryxScreenContainer(context: Context, internal val screen: Astr
   /**
    * A screen with its own appearance brings the window background of that appearance behind its content
    * (Material's colorBackground in its scheme), so the page under its React content, and every frame of a transition, is
-   * in its mode rather than the window's. Without one the container stays transparent (the window's, as before).
+   * in its mode rather than the window's. Without one the container stays transparent (the window's, as usual).
    */
   private fun applyAppearanceBackground() {
     if (screen.options.appearance == ScreenAppearance.UNSPECIFIED) {

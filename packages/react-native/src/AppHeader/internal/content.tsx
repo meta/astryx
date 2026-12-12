@@ -4,7 +4,7 @@
  * @file src/AppHeader/internal/content.tsx
  * @input AppHeader's content props: `startContent` / `endContent` / `controls` (elements: IconButton, Button, ButtonGroup,
  *   DropdownMenu whose `renderTrigger` draws an IconButton or a Button, or whose `button` has an icon; a dot or count
- *   badge (Badge in its anchored mode, or the deprecated IconBadge) around an IconButton or such a DropdownMenu; anything else), `search` (a `<TextInput type="search">`
+ *   badge (Badge in its anchored mode) around an IconButton or such a DropdownMenu; anything else), `search` (a `<TextInput type="search">`
  *   element), `titleMenu` (`{options, value, onChange}`) and `collapseWith`
  * @output The bar's item data (BarButtonItem: the one shape the drawn bar, the floating header and the platform's own bar
  *   all draw), the content the bar hosts as views (anything that is not one of those buttons), the search field's
@@ -17,7 +17,7 @@ import type {Animated} from 'react-native';
 import type {
   BarButtonItem,
   BarButtonItemBase,
-} from '../../BarButton/BarButton.contract';
+} from '../../BarButton/internal/props';
 import {Button} from '../../Button/Button';
 import type {ButtonProps} from '../../Button/Button';
 import {Badge} from '../../Badge/Badge';
@@ -34,8 +34,9 @@ import type {IconButtonProps} from '../../IconButton/IconButton';
 import type {IconName} from '../../icons/registry';
 import type {ChromeScroll} from '../../platform/chromeScroll';
 import {TextInput} from '../../TextInput/TextInput';
-import type {HeaderSearch, HeaderTitleMenu} from '../AppHeader.contract';
-import type {AppHeaderProps} from '../AppHeader';
+import type {HeaderTitleMenu} from '../AppHeader.contract';
+import type {HeaderSearchData as HeaderSearch} from './search';
+import type {AppHeaderInternalProps} from './dataProps';
 import type {ResolvedHeaderProps} from './screenBar';
 import {renderBarButton} from './barButtonGroup';
 import type {BarContent} from '../../internal/barContent';
@@ -119,7 +120,7 @@ interface WrapperBadge {
 
 /**
  * A badge around one bar button (Badge in its anchored mode with the button as its children,
- * `<Badge isDot><IconButton … /></Badge>`, or the deprecated IconBadge), or null. A wrapper that is a button itself (`onClick`), draws a glyph badge, or holds
+ * `<Badge isDot><IconButton … /></Badge>`), or null. A wrapper that is a button itself (`onClick`), draws a glyph badge, or holds
  * anything but one element is not read (the bar hosts it as a view). The wrapper's `variant` and `placement` are its
  * own look: in the bar the badge takes the bar's look (the accent tone on the glyph's top-end corner), as item data's
  * badge does.
@@ -355,7 +356,7 @@ export function readHeaderContent(
   return {items, views};
 }
 
-/** The deprecated item-array form, or content read into items. */
+/** The item-array form, or content read into items. */
 export function contentOrItems(
   node: React.ReactNode | readonly BarButtonItem[] | undefined,
   side: string,
@@ -366,7 +367,7 @@ export function contentOrItems(
   return readHeaderContent(node as React.ReactNode, side);
 }
 
-/** Bar item data (the deprecated arrays): a plain object with an id, never a React element. */
+/** Bar item data (the item arrays): a plain object with an id, never a React element. */
 export function isItemData(value: unknown): value is BarButtonItem {
   return (
     typeof value === 'object' &&
@@ -431,7 +432,7 @@ export function isSearchElement(value: unknown): value is React.ReactElement {
   );
 }
 
-/** The search slot, element or the deprecated description. */
+/** The search slot, element or description. */
 export function searchOf(
   search: React.ReactElement | HeaderSearch | undefined,
 ): HeaderSearch | undefined {
@@ -441,7 +442,7 @@ export function searchOf(
     : (search as HeaderSearch);
 }
 
-/** The title menu's rows: the deprecated rows as given, or `{options, value, onChange}` as single-choice rows. */
+/** The title menu's rows: rows as given, or `{options, value, onChange}` as single-choice rows. */
 export function titleMenuOf(
   menu: readonly DropdownMenuOption[] | HeaderTitleMenu | undefined,
 ): {rows: DropdownMenuOption[]; title?: string} | undefined {
@@ -499,9 +500,11 @@ export const BAR_CONTENT: BarContent = {
 /**
  * Reads an AppHeader's props into the variants' shape (pure): the variant from `variant` and `titleDisplayMode`, the
  * content props into bar items and hosted views, `search` and `titleMenu` into their descriptions, `collapseWith` into
- * the scroll to follow. The deprecated props read as before; a new prop wins over its deprecated one.
+ * the scroll to follow. The data props read as given; a content prop wins over its data counterpart.
  */
-export function resolveHeaderProps(props: AppHeaderProps): ResolvedHeaderProps {
+export function resolveHeaderProps(
+  props: AppHeaderInternalProps,
+): ResolvedHeaderProps {
   const {
     variant,
     titleDisplayMode,
@@ -521,14 +524,11 @@ export function resolveHeaderProps(props: AppHeaderProps): ResolvedHeaderProps {
     ...rest
   } = props;
   delete (rest as {render?: unknown}).render;
-  // `titleDisplayMode` defaults to inline; a header written with the deprecated props keeps their large default.
-  const kind =
+  // `titleDisplayMode` defaults to inline; a header written with the data props keeps their large default.
+  let kind: 'floating' | 'large' | 'inline' =
     variant === 'floating'
       ? 'floating'
-      : variant === 'large' || variant === 'inline'
-        ? variant
-        : (titleDisplayMode ??
-          (usesDeprecatedProps(props) ? 'large' : 'inline'));
+      : (titleDisplayMode ?? (usesDeprecatedProps(props) ? 'large' : 'inline'));
   const floating = kind === 'floating';
   const start =
     !floating && startContent !== undefined
@@ -536,7 +536,7 @@ export function resolveHeaderProps(props: AppHeaderProps): ResolvedHeaderProps {
       : undefined;
   const end =
     endContent !== undefined ? readHeaderContent(endContent, 'end') : undefined;
-  // `searchEndContent` wins over its deprecated spelling `controls`.
+  // `searchEndContent` wins over `controls`.
   const ownControls =
     searchEndContent !== undefined && searchEndContent !== null
       ? readHeaderContent(searchEndContent, 'controls')
@@ -547,7 +547,7 @@ export function resolveHeaderProps(props: AppHeaderProps): ResolvedHeaderProps {
   const menu = titleMenuOf(titleMenu);
   const own = searchOf(search);
   // Floating: a field element (`<SearchInput>`) is drawn in the controls row as given, editable there; the header's
-  // search then names its collapsed circle (whose press the variant wires to the field). The deprecated description
+  // search then names its collapsed circle (whose press the variant wires to the field). A description
   // keeps its starter: a field description (no `onPress`) starts the search through its own focus callback.
   const isFieldElement =
     floating &&
@@ -572,7 +572,7 @@ export function resolveHeaderProps(props: AppHeaderProps): ResolvedHeaderProps {
   return {
     ...rest,
     variant: kind,
-    // The content props draw the new motion; a header written with the deprecated props keeps its collapse as before.
+    // The content props draw the new motion; a header written with the data props keeps its scroll-linked collapse.
     ...(usesDeprecatedProps(props) ? null : {motion: 'v2' as const}),
     ...(leadingItems !== undefined ? {leading: leadingItems} : null),
     ...(trailingItems !== undefined ? {trailing: trailingItems} : null),
@@ -594,11 +594,11 @@ export function resolveHeaderProps(props: AppHeaderProps): ResolvedHeaderProps {
 }
 
 /**
- * Whether a header is written with the deprecated props (item data, a search description, the large / inline variants,
- * a scroll source or offset, the title menu's separate title) or names where it draws (`placement`): it then draws as
- * it always did (in place, a large title by default).
+ * Whether a header is written with the data props (item data, a search description, the large / inline variants,
+ * a scroll source or offset, the title menu's separate title) or names where it draws (`placement`): it then draws in
+ * place, with a large title by default.
  */
-export function usesDeprecatedProps(props: AppHeaderProps): boolean {
+export function usesDeprecatedProps(props: AppHeaderInternalProps): boolean {
   if (
     props.placement !== undefined ||
     props.scrollSource !== undefined ||
@@ -612,7 +612,6 @@ export function usesDeprecatedProps(props: AppHeaderProps): boolean {
     props.titleMenuTitle !== undefined
   )
     return true;
-  if (props.variant === 'large' || props.variant === 'inline') return true;
   if (props.search !== undefined && !React.isValidElement(props.search))
     return true;
   return (
@@ -624,8 +623,8 @@ export function usesDeprecatedProps(props: AppHeaderProps): boolean {
 
 /**
  * Whether a header inside a stack screen becomes the screen's bar: one written with the content props. One that names
- * where it draws (`placement`, `collapseWith`) or uses the deprecated props draws in place.
+ * where it draws (`placement`, `collapseWith`) or uses the data props draws in place.
  */
-export function becomesScreenBar(props: AppHeaderProps): boolean {
+export function becomesScreenBar(props: AppHeaderInternalProps): boolean {
   return props.collapseWith === undefined && !usesDeprecatedProps(props);
 }

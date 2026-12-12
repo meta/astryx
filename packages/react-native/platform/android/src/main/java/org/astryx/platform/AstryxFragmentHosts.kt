@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Where a runtime's root stack hosts keep their fragments.
+// Lab code: not a support claim. Where a runtime's root stack hosts keep their fragments.
 //
 // A stack host (navigation/stack/AstryxStackHostView.kt) adds its headless host fragment to the nearest FragmentManager
 // above it: an enclosing stack screen's child manager, else — for a root stack — the activity's. A runtime that owns a

@@ -10,7 +10,7 @@
  * (maxFontSizeMultiplier on the library Text, which keeps the line height to the capped size on Android too): each day
  * reads whole inside its own
  * column, never cut, never shrunk away, and the marker never stretches into a bar. Below the accessibility sizes the
- * marker keeps its token circle (the element size grown with the text, at least that wide), as before.
+ * marker keeps its token circle (the element size grown with the text, at least that wide), as usual.
  */
 import React, {useState} from 'react';
 import {View, useWindowDimensions} from 'react-native';

@@ -10,7 +10,7 @@ import type {
   AstryxCapabilityModules,
   AstryxCapabilityName,
 } from '../platform/src/index';
-import {setCapabilityForTesting} from '../platform/src/testing/index';
+import {setCapabilityForTesting} from '../platform/src/platform';
 
 let installed: Partial<Record<AstryxCapabilityName, unknown>> = {};
 

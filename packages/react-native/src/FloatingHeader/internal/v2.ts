@@ -8,7 +8,7 @@
  *   their slots at every offset; the search field keeps its capsule, rising with its row and fading over the first 30 %
  *   of the collapse; the Search button materializes at 30 % and travels from the controls row to its collapsed slot;
  *   at 98 % the trailing glyphs merge into one capsule (timed). Without it (FloatingHeader used directly, or a header
- *   with the deprecated props) the collapse is as before.
+ *   with the data props) the top row moves into the collapsed row.
  * @position AppHeader's floating variant → FloatingHeader (internal)
  */
 import React from 'react';

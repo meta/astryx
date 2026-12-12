@@ -15,8 +15,6 @@ import type {ReactTestInstance} from 'react-test-renderer';
 import {renderWithTheme, themedElement} from '../../test/render';
 import {findByTestID, findByText, press} from '../../test/tree';
 import {Outline} from '../Outline/Outline';
-import {PageDots} from '../Pager/PageDots';
-import {SearchField} from '../SearchField/SearchField';
 import {Tab} from '../TabList/Tab';
 import {TabList} from '../TabList/TabList';
 
@@ -59,21 +57,6 @@ describe('native-driver animations', () => {
     );
   });
 
-  it('PageDots: the dots grow and slide on the native driver', () => {
-    const tree = renderWithTheme(
-      <PageDots id="dots" page={1} totalPages={3} />,
-    );
-    act(() =>
-      tree.update(
-        themedElement(<PageDots id="dots" page={2} totalPages={3} />),
-      ),
-    );
-    expect(configs().length).toBeGreaterThan(0);
-    expect(configs().every(config => config.useNativeDriver === true)).toBe(
-      true,
-    );
-  });
-
   it('Outline: the indicator moves on the native driver', () => {
     const items = [
       {id: 'a', label: 'Install', level: 2},
@@ -92,32 +75,6 @@ describe('native-driver animations', () => {
     expect(configs().every(config => config.useNativeDriver === true)).toBe(
       true,
     );
-  });
-
-  it('SearchField (iOS): Cancel slides and the capsule narrows on the native driver', () => {
-    const original = Platform.OS;
-    Object.defineProperty(Platform, 'OS', {value: 'ios', configurable: true});
-    try {
-      const tree = renderWithTheme(
-        <SearchField
-          id="search"
-          label="Search places"
-          value=""
-          onChange={() => undefined}
-        />,
-      );
-      const input = findByTestID(tree.root, 'search');
-      act(() => (input.props.onFocus as () => void)());
-      expect(configs().length).toBeGreaterThan(0);
-      expect(configs().every(config => config.useNativeDriver === true)).toBe(
-        true,
-      );
-    } finally {
-      Object.defineProperty(Platform, 'OS', {
-        value: original,
-        configurable: true,
-      });
-    }
   });
 
   it('no library source animates on the JavaScript thread (`useNativeDriver: false`)', () => {

@@ -38,7 +38,7 @@ export type BottomSheetDismissAttemptEvent = {
  * What Android back and the escape gesture (VoiceOver's two-finger scrub) do, by purpose: an `info` sheet closes; a
  * `form` sheet with `onDismissAttempt` reports an attempt (the app asks, e.g. Discard / Keep editing), exactly as a
  * swipe or scrim tap on it does, and closes without one; a `required` sheet reports the attempt when given and is
- * otherwise held (undefined: back does nothing). QA-A-3: back used to close a dirty form sheet without asking. The
+ * otherwise held (undefined: back does nothing), so back never closes a dirty form sheet without asking. The
  * attempt carries `reason` (the escape gesture or back).
  */
 export function escapeAction(

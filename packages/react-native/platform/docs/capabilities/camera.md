@@ -1,6 +1,6 @@
 # The `camera` capability
 
-Exploration-only, private, source-only. It is not a release, is never published, and is not Astryx native support.
+Lab code: not Astryx native support or device qualification.
 
 CameraView (live preview, photos, video with sound, native pinch to zoom and tap to focus, QR and barcode detection) and AstryxBarcode (codes in a still image).
 

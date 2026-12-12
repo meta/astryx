@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The media session service for AstryxAudioModule's `nowPlaying` player: Media3's
+// Lab code: not a support claim. The media session service for AstryxAudioModule's `nowPlaying` player: Media3's
 // MediaSessionService posts the media notification (title, artist, artwork, play/pause, ±skip, a seek bar), takes
 // lock-screen, Bluetooth and headphone commands through the session, and runs as a foreground service of type
 // mediaPlayback while the player plays, so playback continues with the screen off or the app in the background.

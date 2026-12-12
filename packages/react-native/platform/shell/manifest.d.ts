@@ -197,17 +197,6 @@ export interface AstryxShellManifest {
 }
 
 /**
- * @deprecated `astryx.stage` is no longer read: the package no longer ships the `stage` verb. A block left in
- * package.json is ignored with a warning for one minor; delete it.
- */
-export interface AstryxStageManifest {
-  /** @deprecated No longer read. */
-  source?: 'package';
-  /** @deprecated No longer read. */
-  provider?: string;
-}
-
-/**
  * `astryx.preview`, beside `shell`: what a project that runs inside the host app's Preview declares (all optional;
  * `platform/shell/manifest.js` `normalizePreview` checks it, nothing generates from it). `module`, `name`, `port` and
  * `entry` are the CLI `preview` verb's (left out: the app's name, its display name, the start script's port or 8081,

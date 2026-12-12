@@ -1,8 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The embedded-session rules of AstryxWebView on Android (the counterparts of AstryxWebView.mm's):
-// which paths a pin admits, how session cookies are written (checked by the platform's one cookie rule,
-// network/AstryxCookieRules.checkSessionCookie), and the throwaway profiles of ephemeral views. Pure logic is JVM-tested
+// Lab code: not a support claim. The embedded-session rules of AstryxWebView on Android (the counterparts of
+// AstryxWebView.mm's): which paths a pin admits, how session cookies are written (checked by the platform's one cookie
+// rule, network/AstryxCookieRules.checkSessionCookie), and the throwaway profiles of ephemeral views. Pure logic is
+// JVM-tested
 // (AstryxEmbedSessionTest; the cookie vectors are AstryxCookieRulesTest's).
 package org.astryx.platform.web
 

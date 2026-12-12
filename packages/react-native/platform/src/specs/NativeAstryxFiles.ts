@@ -7,7 +7,7 @@
  * package's FileProvider). The wrapper is `AstryxFiles` in src/storage/files.ts.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-07.
- * Stability: exploration.
+ * Stability: lab.
  *
  * Cache files are namespaced as AstryxStorage is (`<caches>/AstryxFiles/<namespace>/<name>`), decided natively. The
  * system may clear the cache when space runs low; keep data that must last in AstryxStorage.

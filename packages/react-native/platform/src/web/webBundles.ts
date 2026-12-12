@@ -180,7 +180,6 @@ function warnPrewarm(message: string): void {
 
 export const AstryxWebBundles: AstryxWebBundlesApi = {
   isAvailable: () => module() !== null,
-  version: () => moduleVersion(module()),
   async register(options) {
     if (!isWebBundleName(options?.name))
       return invalid(

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The vector view's report (src/specs/NativeAstryxVectorInfo.ts): the VectorScene wire version
-// AstryxVectorView reads in this binary.
+// Lab code: not a support claim. The vector view's report (src/specs/NativeAstryxVectorInfo.ts): the VectorScene wire
+// version AstryxVectorView reads in this binary.
 #import <Foundation/Foundation.h>
 
 #import "AstryxVectorInfoModule.h"

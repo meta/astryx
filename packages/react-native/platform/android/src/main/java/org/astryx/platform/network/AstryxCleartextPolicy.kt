@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Plain-http policy on Android, the counterpart of iOS App Transport Security with
+// Lab code: not a support claim. Plain-http policy on Android, the counterpart of iOS App Transport Security with
 // NSAllowsLocalNetworking (the doc site's Info.plist): `http` only to this device and the local network, `https`
 // anywhere. Android's network security config cannot name address ranges (a Metro on the Mac's LAN address is
 // `http://192.168.x.y:8081`), so the app's config permits cleartext (its network_security_config.xml)

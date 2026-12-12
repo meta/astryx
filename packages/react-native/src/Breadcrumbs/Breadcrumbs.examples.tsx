@@ -23,7 +23,7 @@ export const examples = defineExamples<BreadcrumbsProps>({
   gaps: [
     {
       kind: 'missing',
-      text: 'Menus on BreadcrumbItem are not offered in this exploration; the BreadcrumbMenu* names exist for import parity only.',
+      text: 'Menus on BreadcrumbItem are not offered; the BreadcrumbMenu* names exist for import parity only.',
     },
     {
       kind: 'platform',

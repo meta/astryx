@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxAudioRecorderWork: AstryxAudioRecorder's work behind the engine-neutral
+// Lab code: not a support claim. AstryxAudioRecorderWork: AstryxAudioRecorder's work behind the engine-neutral
 // AstryxAudioRecorderModule (the microphone recorded to a file, levels, interruptions). React Native's Turbo Native
 // Module (AstryxAudioRecorder.mm) holds one and forwards to it; another engine calls it directly. See
 // AstryxAudioRecorder.mm.

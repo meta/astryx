@@ -1,10 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The audio recorder's capture engines (the microphone capability; AstryxAudioRecorderModule.kt drives
-// them): MediaRecorder for AAC in .m4a, and WavRecorder for 16-bit linear PCM in a WAVE file — MediaRecorder has no PCM
-// output, so `wav` reads the microphone with AudioRecord on its own thread and writes the samples after a RIFF header
-// whose sizes are filled in when it stops. Both answer the same calls (pause, resume, the peak since the last read, the
-// routed input, the system-silencing callback), so the module drives either the same way.
+// Lab code: not a support claim. The audio recorder's capture engines (the microphone capability;
+// AstryxAudioRecorderModule.kt drives them): MediaRecorder for AAC in .m4a, and WavRecorder for 16-bit linear PCM in a
+// WAVE file — MediaRecorder has no PCM output, so `wav` reads the microphone with AudioRecord on its own thread and
+// writes the samples after a RIFF header whose sizes are filled in when it stops. Both answer the same calls (pause,
+// resume, the peak since the last read, the routed input, the system-silencing callback), so the module drives either
+// the same way.
 package org.astryx.platform.microphone
 
 import android.annotation.SuppressLint

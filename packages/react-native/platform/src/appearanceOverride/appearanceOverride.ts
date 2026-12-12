@@ -27,7 +27,7 @@
  * - A Preview project's runtime: `setOverride` answers `not-allowed` and `getOverride()` reads 'system' (the host app's
  *   appearance is not a project's to change).
  * - Without the module (an older binary, web, tests): `getOverride()` reads 'system' and `setOverride` answers
- *   `no-module`; apply the choice in JavaScript as before.
+ *   `no-module`; apply the choice in JavaScript as usual.
  *
  * The launch screen (iOS) or splash (Android) cannot follow the choice: the system draws it before any app code runs.
  *
@@ -132,7 +132,6 @@ function current(spec: Spec | null): AppearanceOverride {
 
 export const AstryxAppearance: AstryxAppearanceApi = {
   isAvailable: () => module() !== null,
-  version: () => moduleVersion(module()),
   getOverride: () => current(module()),
   getRunOverride() {
     const spec = module();

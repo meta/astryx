@@ -1,17 +1,17 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. What the host must declare before AstryxAudioService may run in the foreground, so that a missing
-// declaration is an honest answer (`isBackgroundAvailable()` false, `supports('background')` in JavaScript) instead of a
-// service the system refuses. The package's manifest fragment declares the service component (merged
-// when the `media` capability is opted in); the permissions are the app's to declare (the config plugin writes them from
-// declarations/media.json; a hand-built app adds the two `uses-permission` lines): android.permission.FOREGROUND_SERVICE
-// from API 28, and android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK from API 34. Without them the framework refuses
-// `startForeground` with a SecurityException ("Permission Denial: startForeground … requires …"): Media3 1.11.1 swallows
-// it on API 29+ (Util.setForegroundServiceNotification logs "The service must be declared with a foregroundServiceType
-// that includes mediaPlayback" — the wrong diagnosis; measured on an API 36 emulator) and the service runs without
-// foreground status, so the system stops it soon after the app leaves the foreground while the module had promised
-// background playback; on API 28 nothing catches it and the app dies. The twin of AstryxNetwork's ACCESS_NETWORK_STATE
-// rule. Pure logic; JVM-tested (src/media/test).
+// Lab code: not a support claim. What the host must declare before AstryxAudioService may run in the foreground, so
+// that a missing declaration is an honest answer (`isBackgroundAvailable()` false, `supports('background')` in
+// JavaScript) instead of a service the system refuses. The package's manifest fragment declares the service component
+// (merged when the `media` capability is opted in); the permissions are the app's to declare (the config plugin writes
+// them from declarations/media.json; a hand-built app adds the two `uses-permission` lines):
+// android.permission.FOREGROUND_SERVICE from API 28, and android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK from API
+// 34. Without them the framework refuses `startForeground` with a SecurityException ("Permission Denial:
+// startForeground … requires …"): Media3 1.11.1 swallows it on API 29+ (Util.setForegroundServiceNotification logs "The
+// service must be declared with a foregroundServiceType that includes mediaPlayback" — the wrong diagnosis; measured on
+// an API 36 emulator) and the service runs without foreground status, so the system stops it soon after the app leaves
+// the foreground while the module had promised background playback; on API 28 nothing catches it and the app dies. The
+// twin of AstryxNetwork's ACCESS_NETWORK_STATE rule. Pure logic; JVM-tested (src/media/test).
 package org.astryx.platform.media
 
 import android.content.ComponentName

@@ -3,8 +3,8 @@
 // A nested stack inside a full-screen modal route shows its root while the route is still being presented (App visual
 // QA, iOS 26.2: every Showcase app opened from the Apps grid drew only its page colour for ~400 ms). The stack's
 // navigation controller joins the route's controller during the presentation, and UIKit hands that child the
-// presentation's transition coordinator; the host used to read it as its own push or pop and put the root in only after
-// the slide-up. Now only the navigation controller's OWN transition defers a change, and an ancestor's defers only an
+// presentation's transition coordinator; a host that read it as its own push or pop would put the root in only after
+// the slide-up. Only the navigation controller's OWN transition defers a change, and an ancestor's defers only an
 // animated one:
 // - the root is in the stack, and its view in the window, the moment the host reaches the window mid-presentation, and
 //   before the presentation's completion runs;

@@ -2,8 +2,7 @@
 
 /**
  * The root entry names every type a public signature uses: a consumer annotating a download
- * callback or abort signal, a `useSystemIdentity` result or the deprecated `AstryxStorage.clearProjectData`'s result
- * imports the name from `.`. The type half is checked by the package's `tsc` (this file is under src/); the runtime
+ * callback or abort signal or a `useSystemIdentity` result imports the name from `.`. The type half is checked by the package's `tsc` (this file is under src/); the runtime
  * half pins `useSystemIdentity` to the one result shape (`AstryxResult`: `cancelled` is the common reason, the
  * ok branch carries `alias` and `subject`).
  */
@@ -108,11 +107,4 @@ test('useSystemIdentity resolves UseSystemIdentityResult: ok with alias and subj
     reason: 'no-system-identities',
     message: 'no store',
   });
-});
-
-test('the deprecated AstryxStorage.clearProjectData resolves ClearProjectDataResult (invalid-url for a non-URL)', async () => {
-  mockPlatform({storage: 'current'});
-  const result: ClearProjectDataResult =
-    await AstryxStorage.clearProjectData('');
-  expect(result).toMatchObject({ok: false, reason: 'invalid-url'});
 });

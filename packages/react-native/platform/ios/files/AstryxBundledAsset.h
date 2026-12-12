@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxFiles' `readBundledAsset` (version 4): a file the running bundle ships, read natively and
-// streamed (no size limit), as UTF-8 text or base64. See AstryxBundledAsset.mm for the routes and the Preview boundary.
+// Lab code: not a support claim. AstryxFiles' `readBundledAsset` (version 4): a file the running bundle ships, read
+// natively and streamed (no size limit), as UTF-8 text or base64. See AstryxBundledAsset.mm for the routes and the
+// Preview boundary.
 #import <Foundation/Foundation.h>
 
 NS_ASSUME_NONNULL_BEGIN

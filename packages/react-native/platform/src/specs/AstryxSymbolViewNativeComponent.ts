@@ -7,7 +7,7 @@
  * `effectRepeat` is set. iOS only; Android keeps the theme masks (see the README).
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS. Since: 2026-11-05. Stability:
- * exploration.
+ * lab.
  * Version history: 1 — initial.
  */
 import {codegenNativeComponent} from 'react-native';

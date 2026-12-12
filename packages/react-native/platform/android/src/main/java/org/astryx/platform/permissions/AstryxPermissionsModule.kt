@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxPermissions on Android: a runtime permission's state and its system prompt, so no view asks
-// by being mounted (the API review's D13; the spec is src/specs/NativeAstryxPermissions.ts; iOS twin
+// Lab code: not a support claim. AstryxPermissions on Android: a runtime permission's state and its system prompt, so
+// no view asks by being mounted (the API review's D13; the spec is src/specs/NativeAstryxPermissions.ts; iOS twin
 // ios/permissions/AstryxPermissions.mm).
 //
 // `camera` (android.permission.CAMERA, which the app declares: the config plugin writes it when `camera` is opted in;

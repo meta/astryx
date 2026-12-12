@@ -8,8 +8,7 @@
  *   velocity, the forwarded input handle; the iOS Large Content Viewer of a fixed-size control and a two-state press
  *   control's toggle semantics)
  * @position Root-barrel exports of src/helpers (a non-catalog folder: only what this file names reaches the root). The
- *   implementations stay where the library uses them (src/internal, src/contract); `./internal` keeps exporting them
- *   until 0.8.0, deprecated in favour of the root.
+ *   implementations stay where the library uses them (src/internal, src/contract).
  */
 export {
   composeLabel,
@@ -71,19 +70,3 @@ export type {
   OverlayBackdropProps,
   OverlayPaint,
 } from '../platform/capabilities/MaterialSurface';
-// PasteButton: deprecated, removed in 0.8.0. The designed component leaves the package's public set; the native paste
-// control stays in the platform layer.
-export {
-  /** @deprecated PasteButton leaves the package: keep a copy in your app (the native paste control stays in the platform layer). Removed in 0.8.0. */
-  PasteButton,
-} from '../internal/pasteButton/PasteButton';
-export type {
-  /** @deprecated PasteButton leaves the package: keep a copy in your app. Removed in 0.8.0. */
-  PasteButtonProps,
-} from '../internal/pasteButton/PasteButton';
-export type {
-  /** @deprecated PasteButton leaves the package: keep a copy in your app. Removed in 0.8.0. */
-  PasteType,
-  /** @deprecated PasteButton leaves the package: keep a copy in your app. Removed in 0.8.0. */
-  PasteValue,
-} from '../internal/pasteButton/props';

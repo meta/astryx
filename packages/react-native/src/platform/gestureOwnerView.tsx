@@ -19,7 +19,7 @@
  * frames around it (0 for the outermost). A provider prefers the innermost owner: the deepest frame under the touch
  * that owns the drag's direction takes it, and an enclosing frame — a `releasesScroll` scroller's included — treats
  * that direction as not its own for that touch (G2; the library's JS scrollers do the same through the protocol,
- * `useScrollGestureOwner`). A provider that ignores `depth` keeps its old behaviour.
+ * `useScrollGestureOwner`). A provider that ignores `depth` keeps its depth-less behaviour.
  *
  * Directions are physical, as in the gesture-ownership protocol (`right` is the finger moving toward larger x).
  * Responder- and render-model facts only; what a native provider does on a device is the provider's evidence.

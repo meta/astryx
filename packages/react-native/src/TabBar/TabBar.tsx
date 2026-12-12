@@ -6,7 +6,6 @@
  *   aria-disabled), value, onChange, onReselect, moreValue, label (default "Tabs"), layout ("pill", "system"), accessory
  *   (an IconButton, drawn as the glass circle), accessoryEdge, bottomAccessory (a BottomAccessory), minimize ("never",
  *   "onScrollDown"), scrollSource, placement ("screen", "inline"), isVisible, onHeightChange, onLongPress; id/isHidden.
- *   Deprecated, still drawn: items, selectedKey, onSelect (the earlier form), the accessory object, minimize "onScrollUp"
  * @output iOS: a 62 pt glass pill of tabs (glyph over a 10 pt label; the selected tab on a pressed-overlay capsule),
  *   centred, with the accessory as a 62 pt glass circle at one edge (past five tabs: the first four and More), both in one glass group; with the platform's glass view
  *   the tabs sit inside the glass (interactive glass responds to their presses). `layout="system"`: the pill spans the
@@ -97,11 +96,9 @@ import {
 } from './TabBar.styles';
 import {floatingTabBarFoot} from './internal/foot';
 import {pressHandler} from '../internal/pressProps';
+import type {TabBarInternalProps} from './internal/dataProps';
 
 export type TabBarProps = TabBarCoreProps & RNBaseProps;
-
-/** @deprecated The earlier `items` entry: renamed `TabBarItemData`; declare tabs as `<TabBarItem>` children. Removed in 0.8.0. */
-export type TabBarItem = TabBarItemData;
 
 /** A tab as the bar draws it: an `items` entry, or a `<TabBarItem>` read into one (an icon element, a string badge). */
 type TabSpec = Omit<TabBarItemData, 'icon' | 'badge'> & {
@@ -276,7 +273,7 @@ function TabBarView({
         : hidden) as Animated.Value,
     [hidden, scrolledAway],
   );
-  // Built once per height and motion setting (a new interpolation each render re-attaches the animated node; build 38).
+  // Built once per height and motion setting (a new interpolation each render re-attaches the animated node).
   const moved = React.useMemo(
     () =>
       motion.reduced
@@ -836,8 +833,8 @@ function TabBarView({
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// The public TabBar: `<TabBarItem>` children with `value` / `onChange` / `onReselect` / `moreValue` (lab TabBar's shape);
-// the earlier `items` / `selectedKey` / `onSelect` form still draws, deprecated. Both forms draw the same bar (TabBarView).
+// The public TabBar: `<TabBarItem>` children with `value` / `onChange` / `onReselect` / `moreValue` (lab TabBar's shape),
+// drawn by TabBarView; the `items` data form draws the same bar.
 // ---------------------------------------------------------------------------------------------------------------
 
 /** More than this many tabs and the bar shows the first four and a More tab (UIKit's `moreNavigationController`). */
@@ -950,14 +947,22 @@ export function TabBar({
   onChange,
   onReselect,
   moreValue = 'more',
-  items,
-  selectedKey,
-  onSelect,
   label,
   accessory,
-  ...base
+  ...rest
 }: TabBarProps): React.JSX.Element {
-  useInspectable('TabBar', base);
+  useInspectable('TabBar', rest);
+  // The tabs as data (the router's drawn tab bar: TabBarInternalProps), kept off the bar's own props.
+  const {items, selectedKey, onSelect, ...base} = rest as Omit<
+    TabBarInternalProps,
+    | 'children'
+    | 'value'
+    | 'onChange'
+    | 'onReselect'
+    | 'moreValue'
+    | 'label'
+    | 'accessory'
+  >;
   const strings = useStrings();
   const fromChildren = items === undefined;
   const selection = React.useMemo(
@@ -994,6 +999,11 @@ export function TabBar({
     />
   );
 }
+
+/** TabBar as the library's own callers render it with data (the router's drawn tab bar: TabBarInternalProps). */
+const TabBarWithData = TabBar as unknown as (
+  props: TabBarInternalProps,
+) => React.JSX.Element;
 
 TabBar.astryxPart = 'TabBar';
 
@@ -1249,7 +1259,7 @@ export function TabBarForNavigation({
   if (__DEV__ && accessory !== undefined && onAccessory === undefined)
     warnAccessoryWithoutPress();
   return (
-    <TabBar
+    <TabBarWithData
       onLongPress={onLongPress}
       items={items}
       selectedKey={focused?.key ?? ''}

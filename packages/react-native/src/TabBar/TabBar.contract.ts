@@ -6,8 +6,7 @@
 // draws with any router (or none), on the chrome glass (the floating pill is its own look): `layout` pill (a centred
 // pill with the accessory circle beside it) or system (spanning the width); badges; `minimize` with the screen's scroll
 // (iOS 26's tabBarMinimizeBehavior, drawn: the pill shrinks to the selected tab and the bottom accessory moves inline;
-// Android hides the bar on scroll); a `bottomAccessory` (iOS 26's UITabAccessory). Core TabList's vocabulary names the parts (a tab list, tabs, the selected one). The `items` /
-// `selectedKey` / `onSelect` form is the earlier API, deprecated for one minor.
+// Android hides the bar on scroll); a `bottomAccessory` (iOS 26's UITabAccessory). Core TabList's vocabulary names the parts (a tab list, tabs, the selected one).
 // web-only, not offered here: TabBarItem panelId (no panel element to point at on a phone screen), aria-label and
 //   aria-labelledby (label names the tab list), TabBarMoreList (the More list is the app's screen)
 // diverges from upstream: onLongPress, layout, minimize, accessory (an IconButton),
@@ -24,8 +23,7 @@ import type {ChromeScroll} from '../platform/chromeScroll';
 import type {ColorValue} from 'react-native';
 
 /**
- * One tab of the bar in the earlier `items` form (TabBar's `items`; the router's drawn bar builds these). The package
- * root also exports it as the type `TabBarItem` (deprecated: `<TabBarItem>` children replace the `items` array).
+ * One tab of the bar as data (the router's drawn bar builds these).
  */
 export interface TabBarItemData {
   /** The tab's stable key: `selectedKey` names it and `onSelect` returns it (a route's key or name). */
@@ -105,7 +103,9 @@ export interface TabBarAccessoryAction {
   onAction: () => void;
 }
 
-/** The circle beside the pill (a Create "+"), as an object: one action, not a tab. TabBar's `accessory` now takes an `<IconButton>`; this form is deprecated (removed in 0.8.0). */
+/**
+ * The circle beside the pill (a Create "+"), as an object: one action, not a tab.
+ */
 export type TabBarAccessory = TabBarAccessoryFields & OneOfPress;
 
 /** The accessory's fields besides its press (`onClick` or `onPress`, the same press). */
@@ -125,13 +125,11 @@ export interface TabBarAccessoryFields {
 
 /**
  * When the bar minimizes with the screen's scroll: `never` (default) or `onScrollDown` (as the content scrolls down).
- * `onScrollUp` (as it scrolls up) still works and is deprecated (removed in 0.8.0).
  */
 export type TabBarMinimize = 'never' | 'onScrollDown' | 'onScrollUp';
 
 /**
- * TabBar core contract: shared by iOS and Android. Name the tabs with `<TabBarItem>` children and `value` / `onChange`;
- * the earlier `items` / `selectedKey` / `onSelect` form still draws the same bar (deprecated).
+ * TabBar core contract: shared by iOS and Android. Name the tabs with `<TabBarItem>` children and `value` / `onChange`.
  */
 export interface TabBarCoreProps extends AstryxSharedBaseProps {
   /** The tabs: `<TabBarItem>` elements, in order, as direct children. With more than five, the bar shows the first four and a More tab that holds the rest. */
@@ -154,8 +152,7 @@ export interface TabBarCoreProps extends AstryxSharedBaseProps {
   layout?: 'pill' | 'system';
   /**
    * The action beside the pill: an `<IconButton>` (its `icon`, `label` and `onClick`), drawn as the bar's glass circle
-   * in the same glass group (iOS) or as a floating action button (Android). The object form (`{label, icon, onClick}`,
-   * TabBarAccessory) still works and is deprecated (removed in 0.8.0).
+   * in the same glass group (iOS) or as a floating action button (Android).
    */
   accessory?: React.ReactElement | TabBarAccessory;
   /** Which edge the accessory sits at: `end` (default) or `start` (a left-handed setting). The pill stays centred. */
@@ -182,12 +179,6 @@ export interface TabBarCoreProps extends AstryxSharedBaseProps {
   dot?: TabBarDotStyle;
   /** The tab list's (the pill's) test id (default `<bar id>-tabs`; an app's own: `floating-tab-pill`). */
   tabsId?: string;
-  /** @deprecated Pass the tabs as `<TabBarItem>` children. Removed in 0.8.0. */
-  items?: TabBarItemData[];
-  /** @deprecated Renamed `value`. Removed in 0.8.0. */
-  selectedKey?: string;
-  /** @deprecated Use `onChange` (a different tab) and `onReselect` (the selected tab again). Removed in 0.8.0. */
-  onSelect?: (key: string) => void;
 }
 
 export const TAB_BAR_CONTRACT: ContractData = {
@@ -199,9 +190,6 @@ export const TAB_BAR_CONTRACT: ContractData = {
     onChange: {kind: 'fn', required: false},
     onReselect: {kind: 'fn', required: false},
     moreValue: {kind: 'string', required: false, default: 'more'},
-    items: {kind: 'array', required: false},
-    selectedKey: {kind: 'string', required: false},
-    onSelect: {kind: 'fn', required: false},
     label: {kind: 'string', required: false},
     layout: {
       kind: 'enum',

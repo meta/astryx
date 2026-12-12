@@ -3,8 +3,8 @@
 /**
  * The react-native surface gate (scripts/check-rn-exports.mjs): the pinned react-native's runtime exports read from
  * its index.js (getters, defineProperty additions, DEV-only removal traps), the value imports of a file, and the
- * findings over a tree — on a fake surface, and the proof against a real case (`InteractionManager`, removed in
- * 0.88 behind a DEV-only throwing getter the Jest mock hid) with the real installed react-native.
+ * findings over a tree — on a fake surface, and the proof against a real case (`InteractionManager`, which React
+ * Native 0.88 hides behind a DEV-only throwing getter the Jest mock does not have) with the real installed react-native.
  */
 import assert from 'node:assert/strict';
 import {execFileSync, spawnSync} from 'node:child_process';

@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The view manager of AstryxPhotoThumbnailView: its props and direct events.
+// Lab code: not a support claim. The view manager of AstryxPhotoThumbnailView: its props and direct events.
 package org.astryx.platform.photos
 
 import com.facebook.react.module.annotations.ReactModule

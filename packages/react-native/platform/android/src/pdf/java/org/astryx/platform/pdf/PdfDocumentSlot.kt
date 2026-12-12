@@ -1,14 +1,14 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. A PDF view's open document (its PdfRenderer and file descriptor) as it passes between the main
-// thread and the view's render lane. The main thread takes it away on a reload or release (`take`, which also starts a
-// new generation) and the lane hands a newly opened one over (`handOver`), both under one lock with a generation
-// check, so a release that lands while the lane is opening leaves the view empty and the lane closes what it opened.
-// A render asks `current(token)` and gets the document only while its generation is the live one. `release` is a take
-// that also marks the view as needing a reload on its next attach (`needsReload`); a load clears the mark — a re-attach
-// reloads only after a release, because Fabric applies the first props (the first load) before it attaches the view,
-// and "no document yet" alone would open every document twice per mount. Generic so the JVM tests run it without
-// android.graphics.pdf (PdfRenderer and ParcelFileDescriptor are stubs there).
+// Lab code: not a support claim. A PDF view's open document (its PdfRenderer and file descriptor) as it passes between
+// the main thread and the view's render lane. The main thread takes it away on a reload or release (`take`, which also
+// starts a new generation) and the lane hands a newly opened one over (`handOver`), both under one lock with a
+// generation check, so a release that lands while the lane is opening leaves the view empty and the lane closes what it
+// opened. A render asks `current(token)` and gets the document only while its generation is the live one. `release` is
+// a take that also marks the view as needing a reload on its next attach (`needsReload`); a load clears the mark — a
+// re-attach reloads only after a release, because Fabric applies the first props (the first load) before it attaches
+// the view, and "no document yet" alone would open every document twice per mount. Generic so the JVM tests run it
+// without android.graphics.pdf (PdfRenderer and ParcelFileDescriptor are stubs there).
 package org.astryx.platform.pdf
 
 internal class PdfDocumentSlot<D : Any, F : Any> {

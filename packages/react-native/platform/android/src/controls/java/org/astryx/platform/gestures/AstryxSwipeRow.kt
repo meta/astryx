@@ -6,7 +6,7 @@
 // - A ReactViewGroup whose children are the component's panels and row; it owns the row's offset (dp, + right) and
 //   hands it every frame as an event (`topSwipeFrame`) straight to Android's NativeAnimatedNodesManager (DragFrameRoute:
 //   the call the Fabric event dispatcher makes for its listeners), so `Animated.attachNativeEvent` maps it on the UI
-//   thread and no frame crosses to JavaScript (C++ Animated on: dispatched as before). Milestones go to JavaScript
+//   thread and no frame crosses to JavaScript (C++ Animated on: dispatched as usual). Milestones go to JavaScript
 //   through the dispatcher: begin {side}, threshold {armed}, settle {index}, commit {side}.
 // - Gesture: onInterceptTouchEvent decides the axis past the axis lock; a horizontal move toward a side with a panel
 //   (either way while the row is open or moving) is taken: the parent may no longer intercept and React Native's touch

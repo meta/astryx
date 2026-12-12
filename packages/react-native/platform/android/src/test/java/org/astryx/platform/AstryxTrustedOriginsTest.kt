@@ -1,13 +1,16 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The trusted-origin matcher's vectors, word for word as iOS's (AstryxPreviewNormalizedOrigin /
-// AstryxPreviewOriginInList XCTest), over the bundled public suffix list.
+// AstryxPreviewOriginInList XCTest), over the package's public suffix table (the wildcard cases need it; without it
+// no wildcard matches: AstryxPublicSuffixAbsentTest).
 package org.astryx.platform
 
+import org.astryx.platform.network.AstryxPublicSuffix
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class AstryxTrustedOriginsTest {
@@ -33,6 +36,7 @@ class AstryxTrustedOriginsTest {
 
   @Test
   fun wildcards() {
+    assumeTrue("the package carries the Public Suffix List", AstryxPublicSuffix.hasTable())
     assertTrue(AstryxTrustedOrigins.originInList("https://a.preview.example.org", listOf("*.example.org")))
     assertTrue(AstryxTrustedOrigins.originInList("https://A.Example.org:443", listOf("*.EXAMPLE.org")))
     assertFalse(AstryxTrustedOrigins.originInList("https://example.org", listOf("*.example.org")))

@@ -73,15 +73,6 @@ export interface PlatformInfo {
 
 export type PlatformInfoResult = AstryxResult<{info: PlatformInfo}>;
 
-/**
- * The per-platform differences both native sides report, as `<module>.<feature>` (the same list on iOS and Android;
- * `features[].isSupported` says which holds here). A newer binary may report more; `supports()` answers null for a
- * name this one does not.
- * @deprecated Use `PlatformFeature` (the same names, generated with the named contract features from the native feature
- * tables). Removed in 0.8.0.
- */
-export type PlatformFeatureName = PlatformFeature;
-
 /** Every platform feature name, sorted (`PLATFORM_FEATURES` of contractFeatures.generated.ts). */
 export const PLATFORM_FEATURE_NAMES: readonly PlatformFeature[] =
   PLATFORM_FEATURES;
@@ -207,7 +198,7 @@ export interface AstryxPlatformInfoApi extends Omit<
    * after its revision-1 baseline, as `<Contract>.<feature>` (`'AstryxStackHost.pop-start'`; the names this package
    * declares are the `ContractFeature` type). How to ask whether this binary has a behaviour, where `version()` answers
    * 1 for every module of this package. A newer binary may list names this package does not know. null without the
-   * module and on a binary built before named features (rc.47 and earlier).
+   * module and on an epoch-0 binary (one without named features).
    */
   readonly contractFeatures: readonly string[] | null;
   /** This JavaScript package's version (its package.json `version`), with or without the native module. */
@@ -224,7 +215,7 @@ export interface AstryxPlatformInfoApi extends Omit<
    * does not have).
    */
   componentRevision(name: string): number | null;
-  /** Whether `name` has the behaviour the earlier packages counted from revision `min` (revisionEpoch.ts); false while unknown. */
+  /** Whether `name` has the behaviour an epoch-0 binary counts from revision `min` (revisionEpoch.ts); false while unknown. */
   hasComponentRevision(name: string, min: number): boolean;
   /**
    * When this process started (synchronous, from the revision-5 constants); null without the module, on an older binary,
@@ -239,7 +230,6 @@ export interface AstryxPlatformInfoApi extends Omit<
 
 export const AstryxPlatformInfo: AstryxPlatformInfoApi = {
   isAvailable: () => module() !== null,
-  version: () => moduleVersion(module()),
   packageVersion: PLATFORM_PACKAGE_VERSION,
   get app(): PlatformAppInfo | null {
     const current = module();

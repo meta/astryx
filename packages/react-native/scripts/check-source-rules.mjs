@@ -18,16 +18,10 @@
 //   `aria-valuetext` value, `accessibilityValue.text`, an action `label`, a `composeLabel(...)` part or a
 //   `useAnnounceOnChange(...)` / `useAnnounce(...)` message or an `announce(...)` call's. Read from the AST, so comparisons (`kind === 'first'`) and keys are not words.
 // Everywhere in src: imports only from `react`, `react-native`, relative paths (and their
-// subpaths; `@formatjs/intl-pluralrules` and its `locale-data/*.js` in tests only, the parity oracle of the library's
-// Intl.PluralRules and its generated data; `@react-native/virtualized-lists` in src/Chat/internal/ownScroller.tsx and its test, React
+// subpaths; `@formatjs/intl-pluralrules`, the optional peer for plural rules: its class, polyfill and `locale-data/*.js`
+// in tests, and its class and polyfill in src/i18n/internal/pluralSelection.ts's guarded require; `@react-native/virtualized-lists` in src/Chat/internal/ownScroller.tsx and its test, React
 // Native's own list package for the nesting reset) or relative paths that stay inside src/ (test files may also import `react-test-renderer`, Node built-ins
 // and the package's test/ helpers).
-// Legacy navigation (the React Navigation 8 binding is the library's deprecated
-// `./navigation-legacy` subpath, src/navigation-legacy, until the consumer apps migrate; `./navigation` is the
-// Astryx router, src/navigation, with its own guard): its files may
-// also import its router and native-stack peers (NAVIGATION_PACKAGES), are not held to the text rules above (an
-// integration tier: it reads the app's insets and the platform's colour scheme for React Navigation), and nothing else
-// in src imports src/navigation-legacy (src/navigation, the Astryx router, included) — the components stay router-agnostic.
 // Preview runtime (`./preview`, src/preview): self-contained, so it can move to the Astryx host or a CLI without touching
 // the rest of the package. Nothing outside src/preview imports it, and its files import only react, react-native, the
 // platform's runtime-shim installers (platform/src/crypto/crypto, platform/src/network/fetch) and, as a type, the theme's
@@ -59,8 +53,11 @@ export const PREVIEW_TYPE_IMPORTS = ['src/theme/fonts'];
 /** The packages only src/navigation-legacy may import besides the library's own (React Navigation, screens, safe-area, liquid-glass). */
 export const NAVIGATION_PACKAGES = /^(@react-navigation\/(native|native-stack|bottom-tabs|elements|core)|react-native-screens|react-native-safe-area-context|@callstack\/liquid-glass)(\/|$)/;
 /** A hand-written theme's token tables (`src/themes/<name>/<name>Theme.ts`, iOS Default): theme definitions are where values live. */
-/** `@formatjs/intl-pluralrules` and its CLDR data modules: test files only (the parity oracle); the library ships its own. */
-export const PLURAL_RULES_PACKAGE = /^@formatjs\/intl-pluralrules(?:\/locale-data\/[A-Za-z-]+\.js)?$/;
+/** `@formatjs/intl-pluralrules`, its polyfill modules and its CLDR data modules (the optional peer for plural rules). */
+export const PLURAL_RULES_PACKAGE = /^@formatjs\/intl-pluralrules(?:\/(?:polyfill|polyfill-force)\.js|\/locale-data\/[A-Za-z-]+\.js)?$/;
+/** The one module that resolves the optional peer (a guarded `require`), and what it may name: the class and its polyfill. */
+export const PLURAL_RULES_MODULE = 'i18n/internal/pluralSelection.ts';
+export const PLURAL_RULES_MODULE_IMPORTS = ['@formatjs/intl-pluralrules', '@formatjs/intl-pluralrules/polyfill.js'];
 /**
  * React Native's own list package (a dependency React Native pins to its version; the library's peer at that version):
  * its `VirtualizedListContextResetter` makes a list its own scroller inside another list (what React Native's Modal
@@ -197,7 +194,7 @@ function importProblem(specifier, file, root, test) {
     // tests: the library's code reaches it through the platform's loader, `AstryxPlatform.capability(name)`, which
     // answers `not-linked` for a capability whose native code the app did not opt in.
     const capability = /^platform\/src\/(camera|media|web|pdf|photos|controls|preview)(\/|$)/.exec(relative);
-    // A capability folder's shared part (types, names, constants: check-platform-capabilities C2's SHARED) is core's.
+    // A capability folder's shared part (types, names, constants: the platform capability check's SHARED list) is core's.
     if (capability && /^platform\/src\/[a-z]+\/(types|names|constants|codes)(\.tsx?)?$/.test(relative)) return null;
     if (capability) return test ? null : `imports the ${capability[1]} capability directly (${relative}; load it with AstryxPlatform.capability(name))`;
     if (relative.startsWith('platform/src/') || relative === 'platform/src') return null;
@@ -205,9 +202,10 @@ function importProblem(specifier, file, root, test) {
   }
   if (/^(react|react-native)(\/|$)/.test(specifier)) return null;
   if (inNavigation && NAVIGATION_PACKAGES.test(specifier)) return null;
-  // The parity oracle's reference: formatjs's class and data, in tests only. The library's own code needs no package
-  // for plural rules (src/i18n/internal/pluralRulesLite.ts, with the data in src/shell/plural-data).
+  // The optional peer for plural rules: tests load its class, polyfill and data; the library's code reaches it only
+  // through the guarded require in PLURAL_RULES_MODULE (an app without the package bundles and runs).
   if (test && PLURAL_RULES_PACKAGE.test(specifier)) return null;
+  if (PLURAL_RULES_MODULE_IMPORTS.includes(specifier) && posix(path.relative(path.join(root, 'src'), file)) === PLURAL_RULES_MODULE) return null;
   // React Native's list package, for the one module that resets a list's nesting (see VIRTUALIZED_LISTS_MODULE).
   if (specifier === VIRTUALIZED_LISTS_PACKAGE && [VIRTUALIZED_LISTS_MODULE, VIRTUALIZED_LISTS_TEST].includes(posix(path.relative(path.join(root, 'src'), file)))) return null;
   if (test && /^react-test-renderer(\/|$)/.test(specifier)) return null;
@@ -392,7 +390,7 @@ export function wordsFindings(source, relative) {
       }
     } else if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
       if (node.expression.text === 'composeLabel' && node.arguments[1]) report(spokenLiterals(node.arguments[1]));
-      // The declarative hook (and its deprecated alias), and core's imperative `announce` (root `useAnnounce()` returns it).
+      // The declarative hook (and its `useAnnounce` alias), and core's imperative `announce` (root `useAnnounce()` returns it).
       if ((node.expression.text === 'useAnnounceOnChange' || node.expression.text === 'useAnnounce' || node.expression.text === 'announce') && node.arguments[0]) report(spokenLiterals(node.arguments[0]));
     }
     ts.forEachChild(node, visit);
@@ -553,9 +551,8 @@ import {checkPlatformSpecRules} from '../platform/scripts/check-spec-rules.mjs';
 
 // ---------------------------------------------------------------------------------------------------------------
 // R7 (platform boundary v2): the seam names (src/platform/seam.ts: hosts, engines, gesture owners, inspector
-// internals) come from `@astryxdesign/react-native/host` (the deprecated `./platform` alias carries them too).
-// The root barrel still re-exports them, deprecated, for one build; code in this repository imports them from the
-// subpath. A name the native platform's core exports (platform/src/core.ts) or src/platform/public.ts exports is public
+// internals) come from `@astryxdesign/react-native/host`; code in this repository imports them from the subpath.
+// A name the native platform's core exports (platform/src/core.ts) or src/platform/public.ts exports is public
 // at the root and not a seam name.
 
 /** The names src/platform/seam.ts exports, less the platform core's and src/platform/public.ts's (public at the root). */
@@ -613,8 +610,8 @@ export function checkSeamImports(repoRoot, roots, names) {
 export const SEAM_CONSUMERS = ['apps', 'packages/react-native/platform/src', 'samples'];
 
 // ---------------------------------------------------------------------------------------------------------------
-// Shims (rc.2, no `./polyfills` entry): our own sources — the library (its Preview runtime, src/preview,
-// which installs them, included), the platform, the deprecated Preview wrapper package and the doc app — never rely
+// Shims (there is no `./polyfills` entry): our own sources — the library (its Preview runtime, src/preview,
+// which installs them, included), the platform, the Preview wrapper package and the doc app — never rely
 // on the runtime shims an app may or may not install: no `globalThis.crypto`
 // (or a bare `crypto.getRandomValues` / `crypto.randomUUID` / `crypto.subtle`) and no fetch `redirect: 'error' |
 // 'manual'`. Call AstryxCrypto, or check the response yourself. The installers themselves (platform/src/crypto/crypto.ts,

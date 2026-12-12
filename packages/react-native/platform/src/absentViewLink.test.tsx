@@ -4,7 +4,7 @@
  * The absent-view contract's `not-linked` half: with core's native code present and a capability left out of the
  * app's opt-in (`AstryxPlatformInfo`'s `capabilities` list without it), each capability view reports `not-linked` once —
  * the message naming the opt-in — instead of `no-native-view`; with the capability linked but its view class missing, or
- * with no native code at all, `no-native-view` as before. The camera keeps its simulated viewfinder and reports
+ * with no native code at all, `no-native-view` as usual. The camera keeps its simulated viewfinder and reports
  * `not-linked` once. Render-model facts with the handles scripted.
  */
 import React from 'react';
@@ -13,10 +13,10 @@ import renderer, {act} from 'react-test-renderer';
 import {absentViewFailure} from './absentView';
 import {
   resetPlatformForTesting,
-  setNativeForTesting,
   setPlatformInfoModuleForTesting,
   setViewRegisteredForTesting,
 } from './testing/index';
+import {setNativeForTesting} from './nativeHandles';
 import type {Spec as PlatformInfoSpec} from './specs/NativeAstryxPlatformInfo';
 import {NativeButton} from './controls/NativeButton';
 import {NativeTextField} from './controls/NativeTextInput';

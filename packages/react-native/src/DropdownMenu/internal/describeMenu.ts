@@ -101,11 +101,26 @@ const text = (value: unknown): string | undefined =>
 const hasContent = (value: unknown): boolean =>
   value !== undefined && value !== null && value !== false;
 
+/**
+ * The row flags as the description carries them; toNativeMenu maps either spelling to the native rows.
+ */
+let DISABLED: {readonly disabled?: true; readonly isDisabled?: true} = {
+  isDisabled: true,
+};
+let DESTRUCTIVE: {readonly destructive?: true; readonly isDestructive?: true} =
+  {isDestructive: true};
+
+/** Whether a described row is disabled, by the name this flavour writes. */
+const isDisabledRow = (element: object): boolean =>
+  ('disabled' in element && element.disabled === true) ||
+  ('isDisabled' in element && element.isDisabled === true);
+
 function common(props: AnyProps): {
   subtitle?: string;
   icon?: IconName;
   glyph?: string;
-  disabled?: boolean;
+  disabled?: true;
+  isDisabled?: true;
 } {
   const subtitle = text(props.description);
   const icon =
@@ -115,7 +130,7 @@ function common(props: AnyProps): {
     ...(subtitle !== undefined ? {subtitle} : null),
     ...(icon !== undefined ? {icon} : null),
     ...(glyph !== undefined ? {glyph} : null),
-    ...(props.isDisabled === true ? {disabled: true} : null),
+    ...(props.isDisabled === true ? DISABLED : null),
   };
 }
 
@@ -200,9 +215,7 @@ function rows(
 }
 
 function keep<T extends SystemMenuElement>(element: T, walk: Walk): T | null {
-  return walk.options.hideDisabled === true &&
-    'disabled' in element &&
-    element.disabled === true
+  return walk.options.hideDisabled === true && isDisabledRow(element)
     ? null
     : element;
 }
@@ -234,7 +247,7 @@ function row(
       id,
       title: text(props.label) ?? '',
       ...common(props),
-      ...(props.variant === 'destructive' ? {destructive: true} : null),
+      ...(props.variant === 'destructive' ? DESTRUCTIVE : null),
       ...(props.hasCloseOnSelect === false ? {keepsMenuPresented: true} : null),
     };
     const kept = keep(action, walk);
@@ -448,7 +461,7 @@ export function describeOptions(
       id,
       title: option.label,
       state: option.value === selected ? 'on' : 'off',
-      ...(option.isDisabled ? {disabled: true} : null),
+      ...(option.isDisabled ? DISABLED : null),
     };
   });
   return {

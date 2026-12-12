@@ -1,11 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxDatePicker's work behind its native seam (the generated AstryxDatePickerModule interface), with
-// no engine type: Material 3's date, date range and time pickers, shown as dialog fragments over the calling surface's
-// FragmentActivity (its AstryxModuleHost's `surfaceActivity`). Values cross as ISO wall-clock strings; a date is
-// converted with a UTC calendar both ways, so it never shifts a day. One dialog at a time; a second request resolves
-// `unavailable`. The engine calls `onHostResume` when its runtime resumes (a restored picker without listeners is
-// dismissed) and `invalidate` when it goes away (an open request settles `dismissed`).
+// Lab code: not a support claim. AstryxDatePicker's work behind its native seam (the generated AstryxDatePickerModule
+// interface), with no engine type: Material 3's date, date range and time pickers, shown as dialog fragments over the
+// calling surface's FragmentActivity (its AstryxModuleHost's `surfaceActivity`). Values cross as ISO wall-clock
+// strings; a date is converted with a UTC calendar both ways, so it never shifts a day. One dialog at a time; a second
+// request resolves `unavailable`. The engine calls `onHostResume` when its runtime resumes (a restored picker without
+// listeners is dismissed) and `invalidate` when it goes away (an open request settles `dismissed`).
 package org.astryx.platform.controls
 
 import android.text.format.DateFormat

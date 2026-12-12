@@ -289,12 +289,6 @@ export interface AstryxAccessibilitySettingsApi extends AstryxCapability {
 
 export const AstryxAccessibilitySettings: AstryxAccessibilitySettingsApi = {
   isAvailable: () => module() !== null,
-  version: () => {
-    const spec = module();
-    return spec === null
-      ? null
-      : moduleVersion({getConstants: () => readConstants(spec)});
-  },
   async getSettings() {
     const raw = await callNative(module(), 'getSettings', {});
     if (failed(raw)) return raw;

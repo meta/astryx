@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The web view's session registry: an embedded page's cookies, store and pin, named by an opaque id
+// Lab code: not a support claim. The web view's session registry: an embedded page's cookies, store and pin, named by
+// an opaque id
 // (src/specs/NativeAstryxWebSessions.ts). See AstryxWebSessions.mm.
 #import <Foundation/Foundation.h>
 

@@ -2,30 +2,32 @@
 
 // AstryxClientIdentityStore: per-namespace client identities in the app's own Keychain.
 //
-// - Key: a permanent EC P-256 private key with application tag `org.astryx.exploration.identity.<namespace>.<label>`;
-//   in the Secure Enclave (kSecAttrTokenIDSecureEnclave, private-key usage, after first unlock, this device only), or
-//   with `allowSoftware` a software key with the same accessibility (the iOS Simulator has no Secure Enclave).
+// - Key: a permanent EC P-256 private key with application tag `<prefix>.identity.<namespace>.<label>` (the prefix is
+//   AstryxStoreIdentifierPrefix, AstryxStorageNamespace.h); in the Secure Enclave (kSecAttrTokenIDSecureEnclave,
+//   private-key usage, after first unlock, this device only), or with `allowSoftware` a software key with the same
+//   accessibility (the iOS Simulator has no Secure Enclave).
 // - Leaf certificate: a Keychain certificate item labelled with the same tag, so the system pairs it with the key as a
 //   SecIdentity. Intermediates and the host binding: a generic-password record (service
-//   `org.astryx.exploration.identity.<namespace>`, account = label) holding JSON {hardware, chain, hosts}.
+//   `<prefix>.identity.<namespace>`, account = label) holding JSON {hardware, chain, hosts}.
 // - A namespace only ever builds tags and services from its own name, so it cannot reach another's items.
 // - A request asks for the namespace's identity by host: the first label whose `hosts` match (exact name, or
 //   `*.suffix` for subdomains) presents its key and chain; with no match, nothing is presented.
 // - Every change (a record written: certificate or host binding; an identity removed) replaces the project's URL
 //   sessions (AstryxProjectNetworkingIdentityChanged), so the next request does a full TLS handshake with the current
 //   identity instead of reusing a connection or TLS session made without it.
+#import "../storage/AstryxStorageNamespace.h"
 #import "../AstryxCapabilityGate.h"
 #import "AstryxClientIdentityStore.h"
 #import "AstryxProjectNetworking.h"
 
 static NSString *AstryxTag(NSString *ns, NSString *label)
 {
-  return [NSString stringWithFormat:@"org.astryx.exploration.identity.%@.%@", ns, label];
+  return AstryxStoreIdentifier([NSString stringWithFormat:@"identity.%@.%@", ns, label]);
 }
 
 static NSString *AstryxService(NSString *ns)
 {
-  return [@"org.astryx.exploration.identity." stringByAppendingString:ns];
+  return AstryxStoreIdentifier([@"identity." stringByAppendingString:ns]);
 }
 
 BOOL AstryxIdentityValidLabel(NSString *_Nullable label)

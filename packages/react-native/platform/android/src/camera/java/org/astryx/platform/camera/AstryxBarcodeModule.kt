@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Codes in a still image on Android (src/specs/NativeAstryxBarcode.ts has the contract), with ZXing —
-// the camera view's decoder (com.google.zxing:core, already a dependency; no Google Play services).
+// Lab code: not a support claim. Codes in a still image on Android (src/specs/NativeAstryxBarcode.ts has the contract),
+// with ZXing — the camera view's decoder (com.google.zxing:core, already a dependency; no Google Play services).
 //
 // The image is read through the ContentResolver (`content://` grants such as the photo picker's, and `file://`),
 // decoded at most MAX_SIDE pixels on its long side (inSampleSize) and turned upright from its EXIF orientation. ZXing

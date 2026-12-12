@@ -11,12 +11,12 @@ const semver = require('./semver');
 
 test('parse and compare: releases, prereleases below their release, numeric identifiers before alphanumeric', () => {
   assert.deepEqual(semver.parse('v1.2.3'), {major: 1, minor: 2, patch: 3, prerelease: []});
-  assert.deepEqual(semver.parse('0.1.0-rc.3+build.7').prerelease, ['rc', '3']);
+  assert.deepEqual(semver.parse('0.1.0-beta.3+build.7').prerelease, ['beta', '3']);
   assert.equal(semver.parse('1.2'), null);
   assert.equal(semver.parse('nope'), null);
   assert.ok(semver.compare('1.2.3', '1.2.4') < 0);
   assert.ok(semver.compare('1.10.0', '1.9.9') > 0);
-  assert.ok(semver.compare('1.0.0-rc.1', '1.0.0') < 0);
+  assert.ok(semver.compare('1.0.0-beta.1', '1.0.0') < 0);
   assert.ok(semver.compare('1.0.0-alpha.2', '1.0.0-alpha.10') < 0);
   assert.ok(semver.compare('1.0.0-alpha.beta', '1.0.0-alpha.1') > 0);
   assert.equal(semver.compare('1.0.0', 'v1.0.0'), 0);
@@ -33,7 +33,7 @@ test('satisfies: the ranges in this package (engines, peers) and the usual opera
     ['4.30.5', '5.0.0-beta.1 || ~4.30.1', true], ['5.0.0-beta.1', '5.0.0-beta.1 || ~4.30.1', true], ['5.0.0-beta.2', '5.0.0-beta.1 || ~4.30.1', false], ['4.31.0', '5.0.0-beta.1 || ~4.30.1', false],
     ['1.5.0', '^1.2.3', true], ['2.0.0', '^1.2.3', false], ['0.1.5', '^0.1.0', true], ['0.2.0', '^0.1.0', false], ['0.0.3', '^0.0.3', true], ['0.0.4', '^0.0.3', false],
     ['1.9.9', '1.x', true], ['2.0.0', '1.x', false], ['1.2.9', '1.2', true], ['1.3.0', '1.2', false], ['1.2.3', '1', true],
-    ['3.0.0', '*', true], ['2.0.0-rc.1', '>=1.0.0', false], ['2.0.0-rc.1', '>=2.0.0-rc.0', true], ['2.0.0', '<2.0.0', false], ['1.9.9', '<=2.0.0', true], ['2.0.1', '>2.0.0', true],
+    ['3.0.0', '*', true], ['2.0.0-beta.1', '>=1.0.0', false], ['2.0.0-beta.1', '>=2.0.0-beta.0', true], ['2.0.0', '<2.0.0', false], ['1.9.9', '<=2.0.0', true], ['2.0.1', '>2.0.0', true],
     ['17.0.12', '>=17.0.0', true], ['11.0.2', '>=17.0.0', false],
     ['1.0.0', 'banana', false], ['nope', '>=1.0.0', false],
   ];

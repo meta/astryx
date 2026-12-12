@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Selectable token — Token's selectable variants (also the deprecated Chip): a compact filter, action, suggestion or
+ * Selectable token — Token's selectable variants: a compact filter, action, suggestion or
  *   entry.
  * @input label, variant, size, icon, isSelected, onSelectedChange, value, isDisabled, onClick, onRemove, href,
  *   description, endContent; id/isHidden
@@ -40,9 +40,11 @@ import {useChipStyles} from './chip.styles';
 import {useChipGroup} from './chipContext';
 import {pressHandler} from '../../internal/pressProps';
 
-/** The chip's props, plus the component name its press-target audit uses (Token, or the deprecated Chip). */
+/** The chip's props, plus the component name its press-target audit uses. */
 export type ChipViewProps = TokenChipCoreProps &
-  RNBaseProps & {inspectName: 'Token' | 'Chip'};
+  RNBaseProps & {
+    inspectName: 'Token';
+  };
 
 const NO_TARGET: React.RefObject<HostInstance | null> = {current: null};
 

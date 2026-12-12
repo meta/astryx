@@ -6,7 +6,7 @@
  *   hourFormat, timeIncrement, placeholder, timePlaceholder, timeLabel, numberOfMonths, weekStartsOn, size,
  *   description, isOptional/isRequired, isLabelHidden, labelTooltip, status, isDisabled + disabledMessage, isLoading,
  *   hasClear; id/isHidden on the date field; ref → InputHandle (the date field)
- *   presentation (+ deprecated nativePicker), calendar, pickerStyle (iOS)
+ *   presentation (+ core's legacy nativePicker), calendar, pickerStyle (iOS)
  * @output label block and status around either the native picker (presentation `native`, or `adaptive-native` —
  *   the default only where a theme or the provider opts in to native — with the platform package's engine: one iOS UIDatePicker in date-and-time mode — the system
  *   draws its two pills — or, on Android, the Material date picker then the time picker opened from the Astryx field)

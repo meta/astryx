@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxBarcode on iOS: React Native's Turbo Native Module over AstryxBarcodeService
+// Lab code: not a support claim. AstryxBarcode on iOS: React Native's Turbo Native Module over AstryxBarcodeService
 // (AstryxBarcodeService.mm, the module's behaviour behind its engine-neutral seam protocol). It converts each call to
 // the seam's records, forwards it to the work and answers with the same payload; another engine links
 // AstryxBarcodeService without this file.

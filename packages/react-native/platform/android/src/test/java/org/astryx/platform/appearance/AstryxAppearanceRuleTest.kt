@@ -231,7 +231,7 @@ class AstryxAppearanceRuleTest {
       assertEquals("light", store.read())
       assertEquals(listOf("light"), handed)
       assertNull("a saved change forgets the run's own", AstryxAppearanceRun.override)
-      assertNull("nothing run-only: the saved rule as before", AstryxAppearanceRule.reapplyMode("light", null, AppCompatDelegate.MODE_NIGHT_NO))
+      assertNull("nothing run-only: the saved rule as usual", AstryxAppearanceRule.reapplyMode("light", null, AppCompatDelegate.MODE_NIGHT_NO))
     } finally {
       AstryxAppearanceRun.override = null
       folder.deleteRecursively()

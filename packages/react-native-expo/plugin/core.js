@@ -1,11 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Finds the library this adapter serves — @astryxdesign/react-native, installed under whatever name
-// the app chose (the open name, the registry alias, an npm alias, pnpm's store) — and loads its integration seam, the
-// internal subpath `<library>/internal/config-plugin` (the capabilities' shell needs, Swift Package Manager linking and
-// the shell generator's readers; unsupported for apps). The library may be any version the peer dependency's range
-// allows; what this package checks is the seam's revision (SURFACE): a library whose seam is another revision is refused
-// with the fix.
+// Lab code: not a support claim. Finds the library this adapter serves — @astryxdesign/react-native, installed under
+// whatever name the app chose (the open name, the registry alias, an npm alias, pnpm's store) — and loads its
+// integration seam, the internal subpath `<library>/internal/config-plugin` (the capabilities' shell needs, Swift
+// Package Manager linking and the shell generator's readers; unsupported for apps). The library may be any version the
+// peer dependency's range allows; what this package checks is the seam's revision (SURFACE): a library whose seam is
+// another revision is refused with the fix.
 //
 // Where it looks, in order: each library name this package knows (its peer dependencies other than `expo`, and its own
 // name without `-expo`), resolved with require.resolve from this package, the app and the working directory; then the

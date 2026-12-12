@@ -2,8 +2,8 @@
 
 /**
  * `@astryxdesign/react-native/internal/config-plugin`: the integration seam for a host adapter of the SAME release
- * (a framework's config plugin). UNSUPPORTED FOR APPS: it may change in any release, outside the 0.x deprecation
- * rule. Loose types on purpose: the adapter carries the typed view of the options (its plugin/index.d.ts).
+ * (a framework's config plugin). UNSUPPORTED FOR APPS: it may change in any release, outside the 0.x one-minor
+ * notice rule. Loose types on purpose: the adapter carries the typed view of the options (its plugin/index.d.ts).
  */
 type Options = Record<string, unknown> | null | undefined;
 type Context = {projectRoot?: string; podfileDir?: string};

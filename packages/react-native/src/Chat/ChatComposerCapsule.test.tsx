@@ -148,8 +148,8 @@ describe('ChatComposerCapsule', () => {
     expect(CHAT_COMPOSER_CAPSULE_CONTRACT.webOnly).toEqual([]);
   });
 
-  // Deliberate differences from the merged drawing (App visual QA on build 124), each with its own test below: a flat
-  // capsule keeps its hairline while focused (no focus outline), the leading accessory sits 12 pt before the field (was 8)
+  // Deliberate differences from the merged drawing (from visual QA), each with its own test below: a flat
+  // capsule keeps its hairline while focused (no focus outline), the leading accessory sits 12 pt before the field (not 8)
   // and a glass IconButton there draws at the row's height; a flat capsule's edge in light is `a.border()`, not the dark
   // `borderEmphasized` ring (Messages draws none). The matrix covers everything else (nothing is focused, no leading
   // accessory; a light flat case compares with that one edge colour mapped back).
@@ -492,7 +492,7 @@ describe('ChatComposerCapsule', () => {
         Math.round(GLASS_FIT_GLYPH_RATIO * ROW),
       );
       expect(glyphSide(tree.root, 'plus')).toBe(25);
-      // Outside the slot: the md frame (20 pt) as before.
+      // Outside the slot: the md frame (20 pt).
       const aloneIos = renderWithTheme(glassPlus('alone'));
       expect(glyphSide(aloneIos.root, 'alone')).toBe(20);
       // Larger text: the circle grows up to its own glass side (44 pt: already reached in a 44 pt row) and the glyph with it.

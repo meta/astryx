@@ -471,8 +471,8 @@ describe('Toast placements (LayerProvider toast config)', () => {
       );
       return region(tree);
     };
-    // Below the window: before the fix the whole off-window host counted as covered by the bottom inset, so the
-    // region's bottom was the host's height above its bottom edge — above the stage, over the example's title.
+    // Below the window: counting the whole off-window host as covered by the bottom inset would put the
+    // region's bottom the host's height above its bottom edge — above the stage, over the example's title.
     expect(stage('bottomStart', H + 600)).toMatchObject({bottom: space.s4});
     expect(stage('bottomEnd', H + 600)).toMatchObject({bottom: space.s4});
     // Above the window (scrolled past): no top inset reaches into it either.

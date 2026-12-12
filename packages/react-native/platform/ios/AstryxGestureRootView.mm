@@ -19,7 +19,7 @@
 // "a menu is presented" query for bar-button menus. If UIKit renames it, the guard does nothing (the tap-through
 // returns); it never blocks a touch. Simulator evidence only; not device qualification.
 //
-// Only a menu that is up counts, and only once (build 34: a menu's first tap did nothing). A container
+// Only a menu that is up counts, and only once (else a menu's first tap does nothing). A container
 // can outlive its menu: during the dismiss animation (its presentation layer fades while the model alpha is already
 // final) and after it, until UIKit tears it down. Counting such a container cancelled the next tap anywhere on the
 // screen. So a container counts only while it is shown, takes touches, is visible in its presentation layer and still

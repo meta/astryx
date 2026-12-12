@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Just enough DER for a PKCS #10 request with an EC key (the iOS side is ios/identity/AstryxDER.mm;
-// both build the same bytes from the same inputs).
+// Lab code: not a support claim. Just enough DER for a PKCS #10 request with an EC key (the iOS side is
+// ios/identity/AstryxDER.mm; both build the same bytes from the same inputs).
 package org.astryx.platform.identity
 
 import java.io.ByteArrayOutputStream

@@ -121,8 +121,8 @@ static UIViewController *_Nullable AstryxOwnerPresentedOn(UIViewController *pres
   XCTAssertTrue(AstryxOwnerSpinUntil(^BOOL { return presenter.presentedViewController == nil; }), @"the sheet leaves");
 }
 
-// The regression: the registry answers for the engine's view only (as Preview's does, by tag), so a surface asking about
-// itself read as the app's and its sheet was marked app-owned inside the project's window (1 crossing).
+// The case: the registry answers for the engine's view only (as Preview's does, by tag), so a surface asking about
+// itself would read as the app's and mark its sheet app-owned inside the project's window (1 crossing).
 - (void)testAProjectSheetIsTheProjectsThroughItsEngineView
 {
   if (_scene == nil) XCTSkip(@"no window scene in this host");

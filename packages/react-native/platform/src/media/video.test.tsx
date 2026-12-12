@@ -10,7 +10,8 @@ import {Text} from 'react-native';
 import type {HostComponent} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import type {NativeVideoViewHandle} from '../index';
-import {resetPlatformForTesting, setNativeForTesting} from '../testing/index';
+import {resetPlatformForTesting} from '../testing/index';
+import {setNativeForTesting} from '../nativeHandles';
 import {setViewRegisteredForTesting} from '../testing/index';
 import type {NativeProps} from '../specs/media/AstryxVideoViewNativeComponent';
 import {NATIVE_VIDEO_VIEW_NAME} from '../host';
@@ -18,7 +19,6 @@ import {openAudio, setAudioModuleForTesting} from './audio';
 import type {Spec as AudioSpec} from '../specs/media/NativeAstryxAudio';
 import {
   createNativeVideoView,
-  isVideoViewAvailable,
   NativeVideoView as PlatformVideoView,
 } from './video';
 
@@ -285,30 +285,5 @@ describe('video view', () => {
     expect(tree.toJSON()).toBeNull();
     act(() => tree.unmount());
     resetPlatformForTesting();
-  });
-
-  it('VideoView and isVideoViewAvailable: the view with its commands and the registration; nothing without them', () => {
-    const commands = {
-      startPictureInPicture: jest.fn(),
-      stopPictureInPicture: jest.fn(),
-    };
-    setNativeForTesting({VideoView: HOST, VideoViewCommands: commands});
-    setViewRegisteredForTesting(NATIVE_VIDEO_VIEW_NAME, true);
-    expect(isVideoViewAvailable()).toBe(true);
-    setViewRegisteredForTesting(NATIVE_VIDEO_VIEW_NAME, false);
-    expect(isVideoViewAvailable()).toBe(false);
-    setNativeForTesting({VideoView: HOST, VideoViewCommands: null});
-    setViewRegisteredForTesting(NATIVE_VIDEO_VIEW_NAME, true);
-    expect(isVideoViewAvailable()).toBe(false);
-    resetPlatformForTesting();
-  });
-
-  it('the media entry keeps the pre-rename name: `VideoView` is `NativeVideoView` (named and on the capability object) until 0.8.0', () => {
-    // An app that read `require('…/media').VideoView` (the name before the Native* rename) mounted nothing at all.
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const entry = require('./index') as typeof import('./index');
-    expect(entry.VideoView).toBe(entry.NativeVideoView);
-    expect(entry.default.VideoView).toBe(entry.NativeVideoView);
-    expect(entry.default.NativeVideoView).toBe(entry.NativeVideoView);
   });
 });

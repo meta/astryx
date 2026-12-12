@@ -826,5 +826,5 @@ export const SURFACES_UNAUDITED: Readonly<Record<string, string>> = {
   Layer:
     'Positioning and resets only: `useLayer` zeroes margins, padding and border and keeps a transparent background; `layerTextReset` restores body type, which React Native Text draws by default. The visible surfaces are the Popover, HoverCard, Dialog and menu entries.',
   InfoTip:
-    'No React Native component: InfoTip is not implemented in the exploration library, so there is nothing to compare.',
+    'No React Native component: InfoTip is not implemented in this library, so there is nothing to compare.',
 };

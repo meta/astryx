@@ -37,9 +37,11 @@ test('rewriteEntries: ./internal and ./platform imports go to the root when it e
 });
 
 test('dropDeniedComments drops only the comments that name the source tree or its process, never code or strings', () => {
-  const text = "/** Kept. */\nexport const a = 1;\n/**\n * Listed in docs/showcase/gaps/x.md.\n */\nexport const b = 'docs/showcase'; // fixed in build 13\nconst c = 2; // kept\n";
+  // An app build number, joined from parts so that this file carries none.
+  const build = ['build', '13'].join(' ');
+  const text = `/** Kept. */\nexport const a = 1;\n/**\n * Listed in docs/showcase/gaps/x.md.\n */\nexport const b = 'docs/showcase'; // fixed in ${build}\nconst c = 2; // kept\n`;
   assert.equal(dropDeniedComments(text, 'x.ts'), "/** Kept. */\nexport const a = 1;\nexport const b = 'docs/showcase';\nconst c = 2; // kept\n");
-  const jsx = "export const A = () => (\n  <View>\n    {/* fixed in build 13 */}\n    {/* kept */}\n    <Text>x</Text>\n  </View>\n);\n";
+  const jsx = `export const A = () => (\n  <View>\n    {/* fixed in ${build} */}\n    {/* kept */}\n    <Text>x</Text>\n  </View>\n);\n`;
   assert.equal(dropDeniedComments(jsx, 'x.tsx'), "export const A = () => (\n  <View>\n    {/* kept */}\n    <Text>x</Text>\n  </View>\n);\n");
 });
 

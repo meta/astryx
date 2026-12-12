@@ -89,7 +89,7 @@ export function elevatedGlassField(
 
 /**
  * The field's fill (pure: tested without a renderer). `muted` and `surface` are those tokens, edge-less (an edge only
- * under Increase Contrast). `auto` on the page (no `elevated`): as before, the surface colour when the muted fill is the
+ * under Increase Contrast). `auto` on the page (no `elevated`): the surface colour when the muted fill is the
  * page's and the surface is not, else muted, with the edge when that fill's lightness step against the page is under
  * `AUTO_EDGE_BELOW` (a translucent fill judged composited over the page). `auto` on an elevated surface (`elevated`: the
  * colour a sheet, dialog or popover paints) paints the translucent fill on it (`surfaceFill`), edge-less unless no alpha

@@ -33,8 +33,7 @@ const SHELL = {
 /**
  * A fresh checkout of an app whose native projects a framework generates: package.json with astryx.shell, its entry files, a font, a lockfile, and (as a
  * checkout that once ran a build might) leftover native folders whose bytes must stay as they are. `layout`: 'flat'
- * (npm and yarn: the library is this checkout's own) or 'pnpm' (the library linked from its store folder, with its
- * plural-data modules).
+ * (npm and yarn: the library is this checkout's own) or 'pnpm' (the library linked from its store folder).
  */
 function app({astryx = {capabilities: [], shell: SHELL}, layout = 'flat', lockfile = 'package-lock.json'} = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-entry-only-'));
@@ -53,9 +52,8 @@ function app({astryx = {capabilities: [], shell: SHELL}, layout = 'flat', lockfi
   if (layout !== 'flat') {
     const store = path.join(root, 'node_modules/.pnpm/@astryxdesign+react-native@0.1.0/node_modules');
     const library = path.join(store, '@astryxdesign/react-native');
-    fs.mkdirSync(path.join(library, 'src/shell/plural-data'), {recursive: true});
+    fs.mkdirSync(library, {recursive: true});
     fs.writeFileSync(path.join(library, 'package.json'), JSON.stringify({name: '@astryxdesign/react-native', version: '0.1.0'}));
-    for (const name of ['en', 'fr']) fs.writeFileSync(path.join(library, `src/shell/plural-data/${name}.ts`), 'export {};\n');
     fs.mkdirSync(path.join(root, 'node_modules/@astryxdesign'), {recursive: true});
     fs.symlinkSync(library, path.join(root, 'node_modules/@astryxdesign/react-native'), 'dir');
   }
@@ -101,8 +99,9 @@ test('writes exactly the pre-entry files under .astryx/ and nothing else in the 
   assert.match(result.out, /^shell: \.astryx\/ — 4 written, 0 unchanged, 0 removed; entry only, no native folder touched\n$/);
   assert.deepEqual(changes(before, snapshot(root)), {added: ['.astryx/', '.astryx/.generated.json', '.astryx/entry.js', '.astryx/fonts.js', '.astryx/fonts.json'], removed: [], changed: []});
   const entry = fs.readFileSync(path.join(root, '.astryx/entry.js'), 'utf8');
-  assert.match(entry, /^import '@astryxdesign\/react-native\/shell\/plural-data\/en';$/m);
-  assert.match(entry, /^import '@astryxdesign\/react-native\/shell\/plural-data\/fr';$/m);
+  // The app lists no plural-rules package: no plural imports (the engine's rules or the library's fallback serve).
+  assert.doesNotMatch(entry, /intl-pluralrules|plural-data/);
+  assert.match(entry, /^import '@astryxdesign\/react-native\/shell';$/m);
   assert.match(entry, /^import '\.\/fonts\.js';$/m);
   assert.match(entry, /^import '\.\.\/index\.app';$/m);
 });

@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The files module's XCTest seam (AstryxFilesService.mm defines it; XCTest builds only).
+// Lab code: not a support claim. The files module's XCTest seam (AstryxFilesService.mm defines it; XCTest builds only).
 #import <Foundation/Foundation.h>
 
 NS_ASSUME_NONNULL_BEGIN

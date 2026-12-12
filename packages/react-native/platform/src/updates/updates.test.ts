@@ -40,41 +40,6 @@ const OFFER = {
   basis: 'build',
 } as const;
 
-test('without a provider: no-provider; a registered one is asked with what this binary is', async () => {
-  const platform = mockPlatform({platformInfo: 'current', storage: 'current'});
-  expect(AstryxUpdates.isAvailable()).toBe(true);
-  expect(AstryxUpdates.version()).toBe(AstryxStorageVersion());
-  expect(AstryxUpdates.hasProvider()).toBe(false);
-  await expect(AstryxUpdates.check()).resolves.toEqual({
-    ok: false,
-    reason: 'no-provider',
-    message: expect.any(String),
-  });
-  const check = jest.fn(async () => OFFER);
-  const unregister = AstryxUpdates.registerProvider({id: 'scripted', check});
-  expect(AstryxUpdates.hasProvider()).toBe(true);
-  await expect(AstryxUpdates.check()).resolves.toEqual({
-    ok: true,
-    available: true,
-    version: '14',
-    installUrl: 'https://builds.example.com/install/14',
-    publishedAt: '2026-11-11T20:00:00Z',
-    basis: 'build',
-  });
-  expect(check).toHaveBeenCalledWith({
-    platform: 'ios',
-    identifier: 'org.example.test',
-    version: '0.0.0',
-    build: '1',
-    installedAt: '2026-01-01T00:00:00Z',
-  });
-  expect(AstryxUpdates.lastResult()).toMatchObject({ok: true, version: '14'});
-  expect(AstryxUpdates.lastAnsweredAt()).not.toBeNull();
-  unregister();
-  expect(AstryxUpdates.hasProvider()).toBe(false);
-  platform.restore();
-});
-
 test('runningApp reads null for what the binary cannot say (no module, empty constants)', () => {
   const platform = mockPlatform({platformInfo: 'absent'});
   expect(runningApp()).toEqual({
@@ -402,17 +367,6 @@ test('Not now: dismiss keeps the version in storage under the updates key; the o
   resetUpdatesForTesting();
   AstryxUpdates.registerProvider(provider(() => OFFER));
   await AstryxUpdates.check();
-  await expect(AstryxUpdates.offer()).resolves.toBeNull();
-  platform.restore();
-});
-
-test('without storage: not available (its persistence is missing), yet Not now holds for this launch (ok, in memory)', async () => {
-  const platform = mockPlatform({platformInfo: 'current', storage: 'absent'});
-  expect(AstryxUpdates.isAvailable()).toBe(false);
-  expect(AstryxUpdates.version()).toBeNull();
-  AstryxUpdates.registerProvider(provider(() => OFFER));
-  await AstryxUpdates.check();
-  await expect(AstryxUpdates.dismiss('14')).resolves.toEqual({ok: true});
   await expect(AstryxUpdates.offer()).resolves.toBeNull();
   platform.restore();
 });

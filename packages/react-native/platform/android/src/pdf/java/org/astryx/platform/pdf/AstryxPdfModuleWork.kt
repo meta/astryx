@@ -1,8 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxPdfModule's work behind its native seam (the generated AstryxPdfModuleModule interface), with no
-// engine type: a PDF page as a picture file. The runtime's document (its AstryxModuleHost's namespace decides what a
-// Preview project may read) is opened by PdfRenderer on the PDF views' shared render pool, on this object's own lane
+// Lab code: not a support claim. AstryxPdfModule's work behind its native seam (the generated AstryxPdfModuleModule
+// interface), with no engine type: a PDF page as a picture file. The runtime's document (its AstryxModuleHost's
+// namespace decides what a Preview project may read) is opened by PdfRenderer on the PDF views' shared render pool, on
+// this object's own lane
 // (one per runtime: PdfRenderer is not thread-safe, and renders run one at a time), rendered into a white bitmap whose
 // longest side is maxPixels, written as a PNG to the runtime's AstryxFiles cache and committed only if that cache was
 // not cleared since the render was asked (AstryxFilesGeneration). `cancel` answers a render `cancelled` at once. The

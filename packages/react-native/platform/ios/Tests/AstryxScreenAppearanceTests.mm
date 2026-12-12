@@ -113,7 +113,7 @@
 {
   XCTAssertEqual(AstryxTabBarStyleFor(UIUserInterfaceStyleLight, UIUserInterfaceStyleDark), UIUserInterfaceStyleDark);
   XCTAssertEqual(AstryxTabBarStyleFor(UIUserInterfaceStyleUnspecified, UIUserInterfaceStyleLight), UIUserInterfaceStyleLight);
-  // No screen style: exactly the host's, Unspecified included (UIKit then follows the system as before).
+  // No screen style: exactly the host's, Unspecified included (UIKit then follows the system as usual).
   XCTAssertEqual(AstryxTabBarStyleFor(UIUserInterfaceStyleUnspecified, UIUserInterfaceStyleUnspecified), UIUserInterfaceStyleUnspecified);
   XCTAssertEqual(AstryxTabBarStyleFor(UIUserInterfaceStyleDark, UIUserInterfaceStyleUnspecified), UIUserInterfaceStyleDark);
 }

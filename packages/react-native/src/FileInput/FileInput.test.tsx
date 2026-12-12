@@ -139,7 +139,6 @@ function FakeSystemMenu(props: SystemMenuProps): React.JSX.Element {
 }
 const MENU_HOST: SystemMenuHost = {
   isAvailable: () => true,
-  version: () => null,
   component: FakeSystemMenu,
 };
 

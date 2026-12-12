@@ -195,7 +195,7 @@ describe('CommandPalette (Android, native keyboard dock): the sheet follows the 
     setViewRegisteredForTesting(KEYBOARD_DOCK_NAME, true);
   });
 
-  it('the sheet sits in a touch-through dock filling the window; at rest nothing moves and the layout is the old one', () => {
+  it('the sheet sits in a touch-through dock filling the window; at rest nothing moves and the layout is the laid-out lift’s', () => {
     const tree = mount();
     expect(liftProps(tree)).toMatchObject({
       followsKeyboard: true,
@@ -251,7 +251,7 @@ describe('CommandPalette (Android, native keyboard dock): the sheet follows the 
     expect(contentBottom(tree, IME, IME, false)).toBeCloseTo(IME, 6);
   });
 
-  it('settled positions are the old laid-out lift’s: panel top at the window’s top inset, content ending on the IME', () => {
+  it('settled positions are the laid-out lift’s: panel top at the window’s top inset, content ending on the IME', () => {
     const tree = mount();
     keyboardEvent(IME);
     report(tree, IME, false);

@@ -70,7 +70,7 @@ function Library({
           onClick={noop}
         />
       }
-      controls={
+      searchEndContent={
         <>
           <IconButton id="filter" icon="funnel" label="Filter" onClick={noop} />
           <IconButton id="view" icon="grid" label="View" onClick={noop} />
@@ -107,44 +107,6 @@ function render(
 }
 
 describe('AppHeader floating: an editable SearchInput in the controls row', () => {
-  it('reads the element as an editable field (kept for the controls row); the description and the starter stay starters', () => {
-    const element = (
-      <SearchInput label="Search files" value="" onChange={noop} />
-    );
-    const field = resolveHeaderProps({
-      title: 'A',
-      variant: 'floating',
-      search: element,
-    });
-    expect(field.searchElement).toBe(element);
-    expect(field.search?.placeholder).toBe('Search files');
-    // The deprecated description of a field still starts the search through its own focus callback (a consumer app's shape).
-    const onFocus = jest.fn();
-    const described = resolveHeaderProps({
-      title: 'A',
-      variant: 'floating',
-      search: {placeholder: 'Search', value: '', onChange: noop, onFocus},
-    });
-    expect(described.searchElement).toBeUndefined();
-    described.search?.onPress?.();
-    expect(onFocus).toHaveBeenCalledTimes(1);
-    expect(
-      resolveHeaderProps({
-        title: 'A',
-        variant: 'floating',
-        search: {placeholder: 'Search', onPress: noop},
-      }).searchElement,
-    ).toBeUndefined();
-    // The standard header keeps its own search row (no element is kept for it).
-    expect(
-      resolveHeaderProps({
-        title: 'A',
-        titleDisplayMode: 'large',
-        search: element,
-      }).searchElement,
-    ).toBeUndefined();
-  });
-
   it('at rest the field is the app\u2019s own, editable in place: typing reaches onChange, no starter press is drawn', () => {
     const onQuery = jest.fn();
     const {tree} = render(<Library onQuery={onQuery} />);
@@ -276,22 +238,5 @@ describe('AppHeader floating: an editable SearchInput in the controls row', () =
     expect(ref.current).not.toBeNull();
     expect(typeof ref.current?.focus).toBe('function');
     expect(findByTestID(tree.root, 'h-search-field')).toBeDefined();
-  });
-
-  it('the starter is unchanged: search={{placeholder, onPress}} draws the placeholder and presses the app\u2019s starter', () => {
-    const onPress = jest.fn();
-    const {tree} = render(
-      <AppHeader
-        id="h"
-        variant="floating"
-        title="Library"
-        search={{placeholder: 'Search files', onPress}}
-      />,
-    );
-    expect(queryByTestID(tree.root, 'h-search-field')).toBeNull();
-    expect(queryByTestID(tree.root, 'h-search-field-slot')).toBeNull();
-    expect(findByTestID(tree.root, 'h-search-placeholder')).toBeDefined();
-    press(findByTestID(tree.root, 'h-search'));
-    expect(onPress).toHaveBeenCalledTimes(1);
   });
 });

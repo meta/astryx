@@ -166,7 +166,7 @@ class AstryxAppLifecycleTest {
     assertTrue(host.contains("AstryxShellHooks.activityCreated(activity)"))
     assertTrue(host.contains("AstryxShellHooks.configurationChanged(activity, configuration)"))
     assertTrue(host.contains("AstryxRootBack.register(activity, ::setJsCanConsumeBack)"))
-    assertFalse("the shell no longer calls the bar hook directly", activity.contains("AstryxStatusBarAppearance.follow("))
+    assertFalse("the shell does not call the bar hook directly", activity.contains("AstryxStatusBarAppearance.follow("))
     // Core attaches the callbacks itself, from its process-start initializer.
     val initializer = File(ModuleSources.moduleDir, "src/main/java/org/astryx/platform/AstryxPlatformInitializer.kt").readText()
     assertTrue(initializer.contains("AstryxAppLifecycle.attach(context)"))

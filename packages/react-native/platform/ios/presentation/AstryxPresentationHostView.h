@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. A Fabric view that presents its React children from a view controller of its own in a UIKit
-// container (today: UISheetPresentationController). See AstryxPresentationHostView.mm.
+// Lab code: not a support claim. A Fabric view that presents its React children from a view controller of its own in a
+// UIKit container (today: UISheetPresentationController). See AstryxPresentationHostView.mm.
 #import <React/RCTViewComponentView.h>
 #import <UIKit/UIKit.h>
 

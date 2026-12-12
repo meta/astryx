@@ -100,10 +100,6 @@ export const AstryxPlatform = {
   linkState(name: LinkStateName): CapabilityLinkState {
     return capabilityLinkState(name);
   },
-  /** @deprecated Plumbing: use `moduleVersion(module)` from `/host`, or an object's own `version()`. Removed in 0.8.0. */
-  version(module: VersionedModule | null | undefined): number | null {
-    return moduleVersion(module);
-  },
   /**
    * A capability's exports (`camera`, …; src/capabilities.ts). The library loads camera, media, web, PDF and controls
    * through this; whether the app opted the capability's native code in is `linkState(name)` (its objects and views
@@ -119,10 +115,6 @@ export const AstryxPlatform = {
       loaded.set(name, load(name));
     }
     return (loaded.get(name) ?? null) as AstryxCapabilityModules[N] | null;
-  },
-  /** @deprecated Plumbing: use `hasModuleVersion(module, minVersion)` from `/host`. Removed in 0.8.0. */
-  has(module: VersionedModule | null | undefined, minVersion: number): boolean {
-    return meetsRevision(moduleVersion(module), minVersion);
   },
 };
 

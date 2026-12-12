@@ -5,7 +5,7 @@
  * ChatReactionBar are web-only); not an Astryx component.
  * ReactionBadge: the chosen reactions pinned to the bubble's top corner (on the side away from the sender), a small
  * pill on the popover surface ringed in the body colour. Decorative: the bubble's own name lists the reactions.
- * The reaction picker itself is no longer a stand-in: it is an inline group of the library ContextMenu's rows (so the
+ * The reaction picker itself is not a stand-in: it is an inline group of the library ContextMenu's rows (so the
  * menu describes as data and iOS shows the system context menu with the lifted bubble); see thread/MessageRow.tsx.
  */
 import React from 'react';

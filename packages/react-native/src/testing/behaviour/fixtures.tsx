@@ -32,7 +32,6 @@ import type {
   ScreenProps,
   StackOptions,
 } from '../../navigation';
-import {Pager} from '../../Pager';
 import {AstryxAppRoot} from '../../platform/AppRoot';
 
 export type HomeList = {
@@ -40,7 +39,6 @@ export type HomeList = {
   Article: {id: string};
   Comments: undefined;
   Draft: undefined;
-  PagerPage: undefined;
   FullScreen: undefined;
   PageSheet: undefined;
   FormSheet: undefined;
@@ -165,11 +163,6 @@ function Feed({navigation}: ScreenProps): React.JSX.Element {
       />
       <Button id="open-draft" title="Draft" onPress={() => nav.push('Draft')} />
       <Button
-        id="open-pager"
-        title="Pager"
-        onPress={() => nav.push('PagerPage')}
-      />
-      <Button
         id="open-fullscreen"
         title="Full screen"
         onPress={() => nav.push('FullScreen')}
@@ -230,22 +223,6 @@ function Draft(): React.JSX.Element {
         title="Release"
         onPress={() => setIsGuarded(false)}
       />
-    </ScreenProbe>
-  );
-}
-
-/** A three-page pager on its first page with the legacy boolean back-swipe flag (F1: page 1 hands the swipe to back). */
-function PagerPage(): React.JSX.Element {
-  const [page, setPage] = React.useState(1);
-  return (
-    <ScreenProbe name="PagerPage" params={{page}}>
-      <BehaviourProbe testID="pager" value={page} style={{flex: 1}}>
-        <Pager isBackSwipeAllowed label="Contract pager" onPageChange={setPage}>
-          {[1, 2, 3].map(n => (
-            <View key={n} style={{flex: 1}} accessibilityLabel={`Page ${n}`} />
-          ))}
-        </Pager>
-      </BehaviourProbe>
     </ScreenProbe>
   );
 }
@@ -325,7 +302,6 @@ const SearchStack = createStack<SearchList>();
 
 const OPAQUE_OPTIONS: StackOptions = {
   headerStyle: {backgroundColor: OPAQUE_BAR},
-  headerLargeTitleEnabled: false,
   title: 'Opaque',
 };
 
@@ -351,11 +327,6 @@ function HomeBranch(): React.JSX.Element {
         name="Draft"
         component={Draft}
         options={{title: 'Draft'}}
-      />
-      <HomeStack.Screen
-        name="PagerPage"
-        component={PagerPage}
-        options={{title: 'Pager'}}
       />
       <HomeStack.Screen
         name="FullScreen"
@@ -491,11 +462,7 @@ export function DrawnApp(): React.JSX.Element {
     <AstryxAppRoot>
       <NavigationRoot ref={navRef}>
         <DrawnStack.Navigator>
-          <DrawnStack.Screen
-            name="Feed"
-            component={Feed}
-            options={{title: 'Feed', headerLargeTitleEnabled: true}}
-          />
+          <DrawnStack.Screen name="Feed" component={Feed} />
           <DrawnStack.Screen
             name="Article"
             component={Article}
@@ -630,10 +597,7 @@ function Pushed(): React.JSX.Element {
   );
 }
 
-const ARRIVAL_OPTIONS: StackOptions = {
-  headerLargeTitleEnabled: true,
-  headerSearchBarOptions: {placeholder: 'Search', hideWhenScrolling: true},
-};
+const ARRIVAL_OPTIONS: StackOptions = {};
 const ArrivalTabsNav = createTabs<ArrivalTabs>();
 const ArrivalStack = createStack<ArrivalList>();
 

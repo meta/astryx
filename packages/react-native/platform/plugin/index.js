@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. What an app's native shell needs for the capabilities it opts in (design note
+// Lab code: not a support claim. What an app's native shell needs for the capabilities it opts in (design note
 // opt-in-capabilities-248.md §2 and §7), as pure functions over plain data: the options an app declares in its package.json
 // `astryx` block (or, in an app a framework's prebuild generates, its config plugin entry in the app config):
 //
@@ -43,7 +43,7 @@
 //
 // `web.projectCallbackHosts` (optional, exact shape checked): the project callback table, written to Info.plist
 // `AstryxAuthProjectCallbackHosts` and the redirect activity's meta-data, merged by host with the app's own entries.
-// `android.cleartextPolicy` and `android.imagePipeline` (optional booleans; `previewImagePipeline` deprecated): the install
+// `android.cleartextPolicy` and `android.imagePipeline` (optional booleans): the install
 // hooks' `<application>` meta-data opt-outs (README "Install hooks") — `false` writes `disabled`, `true` writes `on`, unset
 // leaves the app's own entry; the Preview one only with the `preview` capability listed.
 //
@@ -77,9 +77,6 @@ const RESERVED = CAPABILITIES.filter(name => JSON.parse(fs.readFileSync(path.joi
 const CAPABILITY_LISTING = CAPABILITIES.map(name => (JSON.parse(fs.readFileSync(path.join(DECLARATIONS, `${name}.json`), 'utf8')).internal ? `${name} (host-only: the host app)` : name)).join(', ');
 const URL_NAME = 'org.astryx.platform.auth';
 const PODFILE_MARK = '# @astryxdesign/react-native capabilities';
-// The marker canary.1 wrote (the one-package rename): its lines are removed too, so a re-prebuild without --clean or a
-// bare app's Podfile does not keep a require of a package that is gone.
-const LEGACY_PODFILE_MARK = '# @astryx-exploration/react-native-platform capabilities';
 const REDIRECT_ACTIVITY = 'org.astryx.platform.web.AstryxAuthRedirectActivity';
 const STATELESS_META = 'org.astryx.platform.auth.statelessCallbackHosts';
 const PROJECT_META = 'org.astryx.platform.auth.projectCallbackHosts';
@@ -90,8 +87,6 @@ const CLEARTEXT_POLICY_META = 'org.astryx.platform.cleartextPolicy';
 const APPEARANCE_LAUNCH_LINK_META = 'org.astryx.platform.appearance.launchLinkParameter';
 const APPEARANCE_LAUNCH_LINK_KEY = 'AstryxAppearanceLaunchLinkParameter';
 const IMAGE_PIPELINE_META = 'org.astryx.platform.imagePipeline';
-/** The image pipeline's key before the set-up moved to core (deprecated option `android.previewImagePipeline`, one minor). */
-const PREVIEW_IMAGE_PIPELINE_META = 'org.astryx.platform.preview.imagePipeline';
 
 /** One capability's declarations (format version 1; keys the plugin does not read are ignored: the format is versioned). */
 function declarations(name) {
@@ -197,13 +192,10 @@ function normalize(options, context = {}) {
   // The project host keeps projects' images apart through the pipeline's per-project cache keys (core's install hook,
   // images/ProjectCacheKey): an app that hosts Preview cannot turn it off — a hard error naming the key, not a warning.
   // The plain-http rule (cleartextPolicy) off is the app's call, but it widens every OkHttp client to plain http: a warning.
-  if (capabilities.includes('preview') && (android.imagePipeline === false || android.previewImagePipeline === false)) {
-    fail(`android.${android.imagePipeline === false ? 'imagePipeline' : 'previewImagePipeline'}: false cannot be set with the preview capability listed: the project host's per-project image cache is what keeps projects' images apart; remove the key (or the preview capability)`);
+  if (capabilities.includes('preview') && android.imagePipeline === false) {
+    fail("android.imagePipeline: false cannot be set with the preview capability listed: the project host's per-project image cache is what keeps projects' images apart; remove the key (or the preview capability)");
   }
   if (android.cleartextPolicy === false) warnings.push('android.cleartextPolicy: false turns the plain-http rule off for every React Native OkHttp client in the app (plain http to any host, not only development servers): keep it on unless the app needs cleartext elsewhere');
-  if (web.claimsOpenURL !== undefined) warnings.push('web.claimsOpenURL is deprecated and read for one minor: no Info.plist key turns the sign-in\'s URL claim on any more; the app\'s scene and app delegates make the call (AstryxOpenURLClaim.h), the generated shell\'s classes do, and a framework\'s adapter package writes it into the delegates it generates (false leaves those edits out). Removed in 0.8.0.');
-  if (android.previewImagePipeline !== undefined && !capabilities.includes('preview')) warnings.push('android.previewImagePipeline is set but the preview capability is not listed: it is ignored');
-  if (android.previewImagePipeline !== undefined) warnings.push('android.previewImagePipeline is deprecated (the image pipeline set-up moved to core): set android.imagePipeline; the old key is read for one minor');
   const ios = given.ios ?? {};
   const appearance = given.appearance ?? {};
   const projectHosts = checkProjectHosts(web.projectCallbackHosts);
@@ -223,8 +215,6 @@ function normalize(options, context = {}) {
       callbackHosts: [...new Set(['oauth', ...(web.callbackHosts ?? []), ...projectHosts.map(entry => entry.host)])],
       projectCallbackHosts: projectHosts,
       statelessCallbackHosts: web.statelessCallbackHosts ?? [],
-      /** Deprecated (read for one minor): false leaves an adapter package's open-URL claim edits out of the app's delegates. */
-      claimsOpenURL: web.claimsOpenURL !== false,
       privateHardening: web.privateHardening === true,
     },
     /**
@@ -239,7 +229,6 @@ function normalize(options, context = {}) {
       /** The two meta-data opt-outs: `true` / `false` written as `on` / `disabled`; null leaves the app's own entry. */
       cleartextPolicy: typeof android.cleartextPolicy === 'boolean' ? android.cleartextPolicy : null,
       imagePipeline: typeof android.imagePipeline === 'boolean' ? android.imagePipeline : null,
-      previewImagePipeline: typeof android.previewImagePipeline === 'boolean' ? android.previewImagePipeline : null,
     },
   };
 }
@@ -462,7 +451,7 @@ function installedName(projectRoot) {
 
 /**
  * The Podfile line that loads the helper (platform/scripts/podfile/astryx_platform.rb). Without a project root (the pure
- * calls): Node resolves the open name, as before. With one: Node resolves the name this package is installed under in
+ * calls): Node resolves the open name, as usual. With one: Node resolves the name this package is installed under in
  * the app (the open name, a registry's `<scope>/astryx-react-native`, an npm alias), so a registry install needs no alias; a
  * package folder no installed name reaches is named by its path relative to the Podfile (`context.podfileDir`, else
  * <projectRoot>/ios).
@@ -478,7 +467,7 @@ function podfileRequireLine(context = {}) {
 
 function applyPodfile(text, rawOptions, context) {
   const options = normalize(rawOptions, context);
-  const lines = text.split('\n').filter(line => !line.includes(PODFILE_MARK) && !line.includes(LEGACY_PODFILE_MARK));
+  const lines = text.split('\n').filter(line => !line.includes(PODFILE_MARK));
   const requireLine = podfileRequireLine(context);
   const calls = nativeModulesCalls(lines);
   if (!calls.length) throw new Error(`${PACKAGE}: the Podfile has no use_native_modules! call to follow (a commented-out call does not count): the capabilities are linked right after it`);
@@ -594,10 +583,10 @@ function applyAndroidManifest(manifestRoot, rawOptions, context) {
   }
   // The install hooks' opt-outs: `<application>` meta-data the plugin sets exactly when the option is given (`false` →
   // `disabled`, `true` → `on`, what the initializers read) and leaves alone otherwise, so an app's own entry stays.
-  // `imagePipeline` wins over the deprecated `previewImagePipeline`, which for one minor writes both the core key (what
-  // the runtime reads now) and the old Preview key (what an older platform in the same app tree read).
-  const imagePipeline = options.android.imagePipeline ?? (options.capabilities.includes('preview') ? options.android.previewImagePipeline : null);
-  const hooks = [[CLEARTEXT_POLICY_META, options.android.cleartextPolicy], [IMAGE_PIPELINE_META, imagePipeline], [PREVIEW_IMAGE_PIPELINE_META, options.capabilities.includes('preview') ? options.android.previewImagePipeline : null]];
+  const imagePipeline =
+    options.android.imagePipeline ??
+    null;
+  const hooks = [[CLEARTEXT_POLICY_META, options.android.cleartextPolicy], [IMAGE_PIPELINE_META, imagePipeline]];
   for (const [name, enabled] of hooks) {
     if (enabled === null) continue;
     const value = enabled ? 'on' : 'disabled';

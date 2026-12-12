@@ -265,7 +265,6 @@ describe('BottomSheet library additions on the native path (iOS view, recording 
   }
   const host: PresentationHost = {
     isAvailable: () => true,
-    version: () => null,
     supports: kind => kind === 'sheet',
     component: MockHost,
   };

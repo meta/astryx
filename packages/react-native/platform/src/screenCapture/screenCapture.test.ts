@@ -50,28 +50,6 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('holds and releases through the module, ref-counted, with idempotent releases', () => {
-  onAndroid();
-  const fake = fakeModule();
-  setScreenCaptureModuleForTesting(fake.spec);
-  expect(AstryxScreenCapture.isAvailable()).toBe(true);
-  expect(AstryxScreenCapture.version()).toBe(1);
-  expect(AstryxScreenCapture.supports('preventCapture')).toBe(true);
-  const releaseA = AstryxScreenCapture.preventCapture();
-  const releaseB = AstryxScreenCapture.preventCapture();
-  expect(fake.calls).toEqual(['hold', 'hold']);
-  expect(fake.holds()).toBe(2);
-  expect(AstryxScreenCapture.holdCount()).toBe(2);
-  releaseA();
-  releaseA(); // idempotent: a release past its own hold is nothing
-  expect(fake.calls).toEqual(['hold', 'hold', 'release']);
-  expect(fake.holds()).toBe(1);
-  expect(AstryxScreenCapture.holdCount()).toBe(1);
-  releaseB();
-  expect(fake.holds()).toBe(0);
-  expect(AstryxScreenCapture.holdCount()).toBe(0);
-});
-
 test('a module that says isSupported false, or an older binary without the methods, is unsupported and holds nothing natively', () => {
   onAndroid();
   const unsupported = fakeModule(false);
@@ -97,15 +75,6 @@ test('on iOS the API is a no-op: supports false, a release that does nothing, ev
   expect(fake.calls).toEqual([]);
   release();
   expect(AstryxScreenCapture.holdCount()).toBe(0);
-});
-
-test('without the module: unavailable, unsupported, a harmless release', () => {
-  onAndroid();
-  setScreenCaptureModuleForTesting(null);
-  expect(AstryxScreenCapture.isAvailable()).toBe(false);
-  expect(AstryxScreenCapture.version()).toBeNull();
-  expect(AstryxScreenCapture.supports('preventCapture')).toBe(false);
-  expect(() => AstryxScreenCapture.preventCapture()()).not.toThrow();
 });
 
 test('a native failure is logged, never thrown, and the hold stays counted on the JavaScript side', () => {

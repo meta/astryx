@@ -872,7 +872,7 @@ describe('Calendar', () => {
           typeof node.props.children === 'string',
       )[0]!;
       expect(Number(flattenedStyle(headText).fontSize)).toBeLessThan(full);
-      // The month title is no longer between the arrows: it is the header's first line, over the arrow row.
+      // The month title is not between the arrows: it is the header's first line, over the arrow row.
       const title = tree.root.findAll(
         node =>
           typeof node.type === 'string' &&

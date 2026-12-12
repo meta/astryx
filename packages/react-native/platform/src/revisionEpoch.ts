@@ -6,11 +6,11 @@
  * Contracts take no revision bumps: a contract change changes its spec, and a behaviour gained after the revision-1
  * baseline is a named contract feature (below). Every contract of this package is
  * at revision 1 (`"revisionEpoch": 1` in contracts.json), and a binary built from it reports 1 for every module and
- * component (epoch 1). Binaries built from the earlier packages (rc.47 and before, epoch 0) report the numbers their
- * specs counted then, and a project host from such a build still runs projects made with this package. So a gate reads:
+ * component (epoch 1). An epoch-0 binary reports the numbers its specs count, and a project
+ * host of epoch 0 still runs projects made with this package. So a gate reads:
  *   - an epoch-1 binary: a module or component that is present (revision 1 or more) has every behaviour this
  *     JavaScript uses;
- *   - an epoch-0 binary: its revision must reach the number the earlier packages counted for that behaviour (the
+ *   - an epoch-0 binary: its revision must reach the number epoch 0 counts for that behaviour (the
  *     `legacy` argument: those numbers are frozen, never extended).
  * A binary is epoch 1 when AstryxPlatformInfo reports version 1 and lists its components in its constants: epoch-0
  * binaries list them there only from AstryxPlatformInfo 3 on.
@@ -81,8 +81,8 @@ export function binaryRevisionEpoch(): number {
 }
 
 /**
- * Whether a revision the binary reports (`current`; null = absent or unknown) has a behaviour the earlier packages
- * counted from revision `legacy`: on an epoch-1 binary any present revision does; on an epoch-0 binary it must reach
+ * Whether a revision the binary reports (`current`; null = absent or unknown) has a behaviour epoch 0
+ * counts from revision `legacy`: on an epoch-1 binary any present revision does; on an epoch-0 binary it must reach
  * `legacy`.
  */
 export function meetsRevision(
@@ -130,7 +130,7 @@ export function contractFeatures(): ReadonlySet<string> | null {
 
 /**
  * Whether the binary has `contract`'s named `feature`: on an epoch-1 binary, whether its `contractFeatures` list names it
- * (a binary without the list has none); on an epoch-0 binary, `legacy()` (the frozen rule of the earlier packages: a
+ * (a binary without the list has none); on an epoch-0 binary, `legacy()` (the frozen epoch-0 rule: a
  * revision threshold, a method probe), false without one. Both names are typed from platform/contracts/features.json
  * (contractFeatures.generated.ts), so a misspelt feature is a compile error.
  */

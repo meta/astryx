@@ -124,7 +124,6 @@ export type {
   ClipboardReason,
   DetectPatternsResult,
   GetStringResult,
-  SetStringResult,
 } from './clipboard/clipboard';
 export {AstryxFilePicker} from './filePicker/filePicker';
 export type {AstryxFilePickerApi} from './filePicker/filePicker';
@@ -185,7 +184,6 @@ export type {
   AudioLevelsProgress,
   AudioLevelsReason,
   AudioLevelsResult,
-  AudioPlayerHandle,
   MediaNowPlaying,
   MediaPlayer,
   MediaPlayerOptions,
@@ -221,11 +219,7 @@ export type {
   PlatformMemoryMeasure,
   PlatformMemoryResult,
 } from './platformInfo/platformInfo';
-/** @deprecated Use `PlatformFeature`. Removed in 0.8.0. */
-export type {PlatformFeatureName} from './platformInfo/platformInfo';
 export type {
-  AudioPlayerOptions,
-  AudioSource,
   MediaErrorReason,
   MediaPauseReason,
   MediaState,
@@ -327,11 +321,7 @@ export type {
   SymbolViewProps,
   SymbolWeight,
 } from './symbols/SymbolView';
-export {
-  isMaterialViewAvailable,
-  MaterialView,
-  supportsMaterialVariant,
-} from './material/MaterialView';
+export {isMaterialViewAvailable, MaterialView} from './material/MaterialView';
 export {
   GlassContainerView,
   isGlassContainerViewAvailable,
@@ -456,10 +446,8 @@ export type {
   NativeWebViewHandle,
   NativeWebViewProps,
   NativeWebViewSource,
-  WebContentError,
   WebContentErrorReason,
   WebContentHeightEvent,
-  WebContentSource,
   WebHtmlSource,
   WebLoadEvent,
   WebLoadStartEvent,
@@ -611,17 +599,3 @@ export type {
   PermissionsReason,
   PermissionStatus,
 } from './permissions/permissions';
-
-// ---- Deprecated (the names before the consolidated API review; every alias is removed in 0.8.0) ---------------------------
-export {useRootTagDeprecated as useRootTag} from './rootTag';
-export type {CameraError, CameraErrorCode} from './camera/types';
-export type {
-  ImageDecodeResult,
-  ImageDecodeUnavailableReason,
-} from './camera/types';
-export type {PdfViewErrorReason} from './pdf/types';
-export {isNativeGestureOwnerAvailable} from './GestureOwnerView';
-export {isNativeGestureRootAvailable} from './GestureRootView';
-export {isNativeTouchShieldAvailable} from './TouchShieldView';
-export {isNativeSystemMenuAvailable} from './menu/NativeSystemMenu';
-export {isNativePresentationAvailable} from './presentation/NativePresentationHost';

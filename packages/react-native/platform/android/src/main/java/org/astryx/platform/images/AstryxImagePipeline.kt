@@ -1,10 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The app's own Fresco configuration, with one guard for Preview projects — and its set-up, from core:
-// an app's generated shell (AstryxReactApplication.onCreate) or the Preview capability's process-start initializer calls
-// `setUp`; an app that configures Fresco itself takes `config`. Core, not Preview, so an app's MainApplication never
-// imports Preview code (the generated shell links core only); the guard is inert without the Preview capability (every
-// caller context is the app's).
+// Lab code: not a support claim. The app's own Fresco configuration, with one guard for Preview projects — and its
+// set-up, from core: an app's generated shell (AstryxReactApplication.onCreate) or the Preview capability's
+// process-start initializer calls `setUp`; an app that configures Fresco itself takes `config`. Core, not Preview, so
+// an app's MainApplication never imports Preview code (the generated shell links core only); the guard is inert without
+// the Preview capability (every caller context is the app's).
 //
 // React Native initialises Fresco once per process: the app's runtime does it first (FrescoModule), and every other
 // runtime — a Preview project's included — finds it initialised. Fresco's process pipeline fetches over the app's
@@ -22,7 +22,7 @@
 //   project's cookie store, HTTP cache, TLS client identities and the cleartext rule), never the app's.
 //
 // A caller context that is not a React context (React Native's own image views pass none), or the app's runtime, keeps
-// React Native's default keys and the app's client: the app's own images are cached as before. Removing a project's
+// React Native's default keys and the app's client: the app's own images are cached as usual. Removing a project's
 // data (AstryxStorage.clearProjectData → `purgeProject`) purges its keys from the memory caches, removes the disk
 // entries it fetched in this process and moves its keys to a new generation; older disk entries can no longer be read
 // and wait for Fresco's eviction.
@@ -33,8 +33,7 @@
 // configuration, then one FrescoModule constructed with its `hasBeenInitializedExternally` flag (FrescoModule initializes
 // Fresco unless ITS OWN flag says so — not Fresco.hasBeenInitialized; a second Fresco.initialize would replace this
 // pipeline with the default one). The app's manifest meta-data `org.astryx.platform.imagePipeline` =
-// `disabled` opts out (the app then configures Fresco itself, `config` in hand); the Preview capability's earlier key
-// opts out too for one minor (the plugin's deprecated option writes both; CHANGELOG).
+// `disabled` opts out (the app then configures Fresco itself, `config` in hand).
 package org.astryx.platform.images
 
 import android.content.Context

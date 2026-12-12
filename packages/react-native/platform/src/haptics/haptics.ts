@@ -115,7 +115,6 @@ export const AstryxHaptics: AstryxHapticsApi = {
     supported ??= module.isSupported() === true;
     return supported;
   },
-  version: () => moduleVersion(handles().haptics),
   play: (kind, options) => {
     if (!AstryxHaptics.isAvailable()) return;
     handles().haptics?.play(kind, [

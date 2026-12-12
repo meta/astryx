@@ -38,7 +38,7 @@ export function moduleVersion(
 }
 
 /**
- * Whether the module has the behaviour the earlier packages counted from `version` (false when it is absent or
+ * Whether the module has the behaviour an epoch-0 binary counts from `version` (false when it is absent or
  * unversioned): any present module on a binary of this package, `version` or later on an earlier binary (revisionEpoch.ts).
  */
 export function hasModuleVersion(

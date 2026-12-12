@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Bundled web folders from a private origin on Android (AstryxWebView revision 8; the module spec
-// src/specs/web/NativeAstryxWebBundles.ts; docs/architecture/web-bundled-origin.md §7, step A). The iOS twin is
-// ios/web/AstryxWebBundles.mm + AstryxWebBundleSchemeHandler.mm.
+// Lab code: not a support claim. Bundled web folders from a private origin on Android (AstryxWebView revision 8; the
+// module spec src/specs/web/NativeAstryxWebBundles.ts; docs/architecture/web-bundled-origin.md §7, step A). The iOS
+// twin is ios/web/AstryxWebBundles.mm + AstryxWebBundleSchemeHandler.mm.
 //
 // - The origin. Android has no scheme handler, so a bundle is served from `https://<name>.astryx-bundle.invalid/`
 //   through `shouldInterceptRequest` (AstryxWebBundleServer): `.invalid` never resolves, so a request interception

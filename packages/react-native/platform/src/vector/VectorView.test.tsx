@@ -38,15 +38,6 @@ function render(element: React.ReactElement): renderer.ReactTestRenderer {
   return tree;
 }
 
-it('is available where the view is registered and its handle is linked', () => {
-  expect(VECTOR_VIEW_NAME).toBe('AstryxVectorView');
-  expect(isNativeVectorViewAvailable()).toBe(false);
-  mockPlatform({views: {NativeVectorView: true}});
-  expect(isNativeVectorViewAvailable()).toBe(true);
-  mockPlatform({native: {VectorView: null}});
-  expect(isNativeVectorViewAvailable()).toBe(false);
-});
-
 it('serialises the scene once per scene object and takes no touches', () => {
   mockPlatform({views: {NativeVectorView: true}});
   const tree = render(<NativeVectorView scene={SCENE} />);
@@ -157,21 +148,6 @@ it('forwards the ref to the native view', () => {
   // The host component instance (the mocked native view), not the wrapper.
   expect(ref.current).not.toBeNull();
   expect(ref.current._nativeTag).toBeDefined();
-});
-
-it('draws through the linked handle', () => {
-  const seen: string[] = [];
-  function FakeHost(props: {scene?: string}) {
-    seen.push(props.scene ?? '');
-    return null;
-  }
-  mockPlatform({
-    views: {NativeVectorView: true},
-    native: {VectorView: FakeHost as never},
-  });
-  render(<NativeVectorView scene={SCENE} />);
-  expect(seen).toHaveLength(1);
-  expect(JSON.parse(seen[0]!)).toEqual(SCENE);
 });
 
 it("AstryxVectorInfo reports the binary's highest scene version, and null without the module", () => {

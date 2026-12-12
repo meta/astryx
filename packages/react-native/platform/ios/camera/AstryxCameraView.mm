@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // AstryxCameraView: a live camera preview, photo capture and code detection in a Fabric view (AVFoundation, Objective-C++, no Swift
-// and no extra pod). Exploration-only: the code compiles for the simulator, which has no camera, so everything below
-// the "unavailable" report is unmeasured until it runs on a device.
+// and no extra pod). Lab code, not a support claim: the code compiles for the simulator, which has no camera, so
+// everything below the "unavailable" report is unmeasured until it runs on a device.
 //
 // - Session: one AVCaptureSession (preset Photo) on a private serial queue, one AVCaptureDeviceInput and one
 //   AVCapturePhotoOutput; the preview is an AVCaptureVideoPreviewLayer (aspect fill) as the view's first sublayer.

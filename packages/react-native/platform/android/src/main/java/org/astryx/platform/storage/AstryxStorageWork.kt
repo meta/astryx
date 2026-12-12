@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxStorage's work behind its native seam (the generated AstryxStorageModule interface), with no
-// engine type: an async string key-value store kept as files in the app's internal storage
+// Lab code: not a support claim. AstryxStorage's work behind its native seam (the generated AstryxStorageModule
+// interface), with no engine type: an async string key-value store kept as files in the app's internal storage
 // (`<filesDir>/AstryxStorage/<namespace>/<sha256(key)>.value` and `….key`), each write atomic (AtomicFile), on the one
 // storage thread (StorageSpace). The namespace is the calling runtime's (its AstryxModuleHost): `app`, or a Preview
 // project's own `preview-<hash>`. No limits of the module's own: a value is bounded by the free space of the data

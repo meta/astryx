@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The app runtime's network caches on Android — their policy and their clear
+// Lab code: not a support claim. The app runtime's network caches on Android — their policy and their clear
 // (docs/architecture/http-cache-policy.md; the iOS twin is the app's half of ios/network/AstryxProjectNetworking.mm).
 //
 // - The HTTP cache: React Native's OkHttp cache, `<cacheDir>/http-cache` (OkHttpClientProvider.createClientBuilder(context):
@@ -150,7 +150,7 @@ internal object AstryxAppCaches {
   /**
    * The app clients' network interceptor that keeps a request in flight across a clear out of `cache` (pure over its
    * inputs, JVM-tested): a response whose head arrives after a clear started is marked `Cache-Control: no-store` (OkHttp's
-   * cache, above the network interceptors, then never writes it; the app reads it as before), and one whose head came
+   * cache, above the network interceptors, then never writes it; the app reads it as usual), and one whose head came
    * before but whose body ends after is removed from `cache` when its body is closed (its write committed on the body's
    * end, just before). Each request counts as in flight until its body is closed, for the clear's second sweep.
    */
@@ -264,7 +264,7 @@ internal object AstryxAppCaches {
   /**
    * Rewrites a live cache's journal from its (now empty) entries: header lines only, so not even a cached URL's hash is
    * left. OkHttp's DiskLruCache does this itself only after 2000 redundant operations; its own rebuild (`rebuildJournal`,
-   * internal) is reached by reflection, exploration-only and guarded: false when OkHttp moved it.
+   * internal) is reached by reflection, lab-only and guarded: false when OkHttp moved it.
    */
   @JvmStatic
   fun rewriteJournal(cache: Cache): Boolean =

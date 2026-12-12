@@ -1,14 +1,14 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. A namespace's AstryxFiles cache folder for native writers outside the files module (a picture an
-// object renders into the cache: AstryxPageSnapshots, AstryxPdf's page images), and its clear generation: a counter
-// every path that empties the folder, or part of it, bumps BEFORE it removes anything — AstryxFiles' clearCache (with or
-// without a prefix) and AstryxStorage's clearProjectData. A writer reads the generation when its job starts, writes to a
-// hidden temporary file in the folder (listCache skips hidden names; the folder's clear removes it with the rest), and
-// commits it under its name only if the generation is unchanged: a clear (a sign-out) that ran while it worked drops its
-// result instead of the file appearing after the clear. The check and the rename hold one lock the bump also takes, so a
-// commit either lands before the bump (and the clear that follows removes it) or is refused. Implemented in
-// AstryxFiles.mm; any thread.
+// Lab code: not a support claim. A namespace's AstryxFiles cache folder for native writers outside the files module (a
+// picture an object renders into the cache: AstryxPageSnapshots, AstryxPdf's page images), and its clear generation: a
+// counter every path that empties the folder, or part of it, bumps BEFORE it removes anything — AstryxFiles' clearCache
+// (with or without a prefix) and AstryxStorage's clearProjectData. A writer reads the generation when its job starts,
+// writes to a hidden temporary file in the folder (listCache skips hidden names; the folder's clear removes it with the
+// rest), and commits it under its name only if the generation is unchanged: a clear (a sign-out) that ran while it
+// worked drops its result instead of the file appearing after the clear. The check and the rename hold one lock the
+// bump also takes, so a commit either lands before the bump (and the clear that follows removes it) or is refused.
+// Implemented in AstryxFiles.mm; any thread.
 #import <Foundation/Foundation.h>
 
 NS_ASSUME_NONNULL_BEGIN

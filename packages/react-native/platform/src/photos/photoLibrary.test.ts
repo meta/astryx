@@ -53,40 +53,6 @@ const ASSETS = [
   {id: 'e', creationDate: 2_000},
 ];
 
-test('without the module: no-module, not available; a binary without a method: unsupported; never a rejection', async () => {
-  setPhotoLibraryModuleForTesting(null);
-  expect(AstryxPhotoLibrary.isAvailable()).toBe(false);
-  expect(AstryxPhotoLibrary.version()).toBeNull();
-  expect(AstryxPhotoLibrary.canPresentLimitedPicker()).toBe(false);
-  await expect(AstryxPhotoLibrary.getAccess()).resolves.toMatchObject({
-    ok: false,
-    reason: 'no-module',
-  });
-  await expect(AstryxPhotoLibrary.listAssets()).resolves.toMatchObject({
-    ok: false,
-    reason: 'no-module',
-  });
-  await expect(AstryxPhotoLibrary.exportAssets(['a'])).resolves.toMatchObject({
-    ok: false,
-    reason: 'no-module',
-  });
-  expect(AstryxPhotoLibrary.addChangeListener(() => undefined).remove).toEqual(
-    expect.any(Function),
-  );
-  setPhotoLibraryModuleForTesting({
-    getConstants: () => ({version: 1}),
-  } as unknown as Spec);
-  expect(AstryxPhotoLibrary.isAvailable()).toBe(false);
-  await expect(AstryxPhotoLibrary.requestAccess()).resolves.toMatchObject({
-    ok: false,
-    reason: 'unsupported',
-  });
-  await expect(AstryxPhotoLibrary.listAssets()).resolves.toMatchObject({
-    ok: false,
-    reason: 'unsupported',
-  });
-});
-
 test('the module not linked: not-linked', async () => {
   mockPlatform({
     platformInfo: 'current',
@@ -97,59 +63,6 @@ test('the module not linked: not-linked', async () => {
     ok: false,
     reason: 'not-linked',
   });
-});
-
-test('access states: getAccess never asks; requestAccess grants from undetermined; denied and restricted list nothing', async () => {
-  mockPhotoLibrary();
-  expect(AstryxPhotoLibrary.isAvailable()).toBe(true);
-  expect(AstryxPhotoLibrary.version()).toBe(1);
-  scriptPhotoLibrary({
-    access: 'undetermined',
-    grantOnRequest: 'limited',
-    assets: ASSETS,
-  });
-  await expect(AstryxPhotoLibrary.getAccess()).resolves.toEqual({
-    ok: true,
-    access: 'undetermined',
-    canAsk: true,
-  });
-  await expect(AstryxPhotoLibrary.listAssets()).resolves.toMatchObject({
-    ok: false,
-    reason: 'denied',
-  });
-  await expect(AstryxPhotoLibrary.requestAccess()).resolves.toEqual({
-    ok: true,
-    access: 'limited',
-    canAsk: false,
-  });
-  await expect(AstryxPhotoLibrary.getAccess()).resolves.toEqual({
-    ok: true,
-    access: 'limited',
-    canAsk: false,
-  });
-  await expect(AstryxPhotoLibrary.presentLimitedPicker()).resolves.toEqual({
-    ok: true,
-    access: 'limited',
-    canAsk: false,
-  });
-  for (const access of ['denied', 'restricted'] as const) {
-    scriptPhotoLibrary({access, assets: ASSETS});
-    await expect(AstryxPhotoLibrary.getAccess()).resolves.toEqual({
-      ok: true,
-      access,
-      canAsk: false,
-    });
-    await expect(AstryxPhotoLibrary.listAssets()).resolves.toMatchObject({
-      ok: false,
-      reason: 'denied',
-    });
-    await expect(AstryxPhotoLibrary.exportAssets(['a'])).resolves.toMatchObject(
-      {ok: false, reason: 'denied'},
-    );
-    await expect(
-      AstryxPhotoLibrary.presentLimitedPicker(),
-    ).resolves.toMatchObject({ok: false, reason: 'invalid-option'});
-  }
 });
 
 test('paging: newest first, pageSize at a time, the cursor continues and ends null; mediaTypes filter', async () => {

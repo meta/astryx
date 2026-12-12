@@ -118,6 +118,5 @@ export const STRINGS = {
   clearConfirmBody: 'Pinned chats are deleted too. This can’t be undone.',
   clearConfirm: 'Delete all chats',
   cancel: 'Cancel',
-  about:
-    'A demo built from the exploration library: scripted replies, no network.',
+  about: 'A demo built from the Astryx library: scripted replies, no network.',
 } as const;

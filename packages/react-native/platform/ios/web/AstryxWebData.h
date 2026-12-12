@@ -1,8 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The runtime's shared web data and how long it lives (src/specs/web/NativeAstryxWebData.ts;
-// docs/architecture/web-storage-policy.md): the `AstryxWebData` TurboModule, the per-namespace count of shared-store
-// web views AstryxWebView keeps up to date, the per-namespace policy, the pending mark and the start sweep.
+// Lab code: not a support claim. The runtime's shared web data and how long it lives
+// (src/specs/web/NativeAstryxWebData.ts; docs/architecture/web-storage-policy.md): the `AstryxWebData` TurboModule, the
+// per-namespace count of shared-store web views AstryxWebView keeps up to date, the per-namespace policy, the pending
+// mark and the start sweep.
 #import <Foundation/Foundation.h>
 
 NS_ASSUME_NONNULL_BEGIN

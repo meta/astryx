@@ -23,7 +23,7 @@
  * through the platform's keyboard dock; the footer's chrome report is inert (a sheet's footer is never the screen's) —
  * `detentIndex` as the host's selected stop (tallest first; the host re-applies a change) and its stop reports as
  * `onDetentChange`. Stacking: a native sheet joins the open-sheet stack; a covered one keeps its own detent
- * (it no longer goes to the large detent; UIKit dims it, steps a large one back, and tucks a partial one
+ * (it does not go to the large detent; UIKit dims it, steps a large one back, and tucks a partial one
  * out of view, even under a shorter sheet — iOS 27 simulator). A no-scrim sheet
  * is undimmed and leaves the page interactive. The host stays mounted until it reports the sheet gone.
  * Render-model facts; the platform behaviour is the host's simulator evidence (platform package README).
@@ -114,7 +114,6 @@ export function NativeBottomSheet({
   onDetentChange,
   onDismissAttempt,
   onDismissed,
-  hasCloseButton,
   closeButton,
   id,
   bodyLayout = 'scroll',
@@ -284,19 +283,14 @@ export function NativeBottomSheet({
       ? {padding: spaceValue(a, padding)}
       : styles.body.padding;
   // `closeButton="own"`: the header or content has its own Close; a second one would be read twice (rules R19).
-  const closeMode =
-    closeButton ?? (hasCloseButton === false ? 'hidden' : 'auto');
+  let closeMode = closeButton;
+  closeMode ??= 'auto';
   const hasClose =
     closeMode !== 'own' &&
     (purpose === 'info' || (purpose === 'form' && isScreenReader));
-  // `closeButton` wins whenever it is given: `hasCloseButton` (deprecated) counts only without it.
+  let drawsOwnClose: boolean | undefined = closeMode !== 'hidden';
   const isCloseDrawn =
-    isScreenReader ||
-    drawsCloseButton(
-      purpose,
-      header,
-      closeButton !== undefined ? closeMode !== 'hidden' : hasCloseButton,
-    );
+    isScreenReader || drawsCloseButton(purpose, header, drawsOwnClose);
   // Concentric with UIKit's corner (internal/closeButton): the large detent's radius at a `large` sheet's tallest stop,
   // the floating sheet's at a partial stop.
   const closeInset = concentricInset(
@@ -322,8 +316,8 @@ export function NativeBottomSheet({
           heights,
           fitHeight,
           selectedIndex,
-          grabber: heights.length > 1,
-          ...(retained?.isEntered === true ? {retained: true} : null),
+          hasGrabber: heights.length > 1,
+          ...(retained?.isEntered === true ? {isRetained: true} : null),
         }}
         colorScheme={a.mode}
         estimatedSize={{width: window.width, height: heights[0] ?? budget}}

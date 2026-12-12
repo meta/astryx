@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxPhotoLibraryWork: AstryxPhotoLibrary's work behind the engine-neutral AstryxPhotoLibraryModule
+// Lab code: not a support claim. AstryxPhotoLibraryWork: AstryxPhotoLibrary's work behind the engine-neutral
+// AstryxPhotoLibraryModule
 // (the person's photo library, read: access, pages, albums, asset info, export, change events). React Native's Turbo
 // Native Module (AstryxPhotoLibrary.mm) holds one and forwards to it; another engine calls it directly and sets itself as
 // the `eventSink`. See AstryxPhotoLibrary.mm.

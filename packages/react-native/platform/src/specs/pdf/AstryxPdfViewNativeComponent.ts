@@ -6,7 +6,7 @@
  * src/pdf/PdfView.tsx.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-07.
- * Stability: exploration.
+ * Stability: lab.
  *
  * Version history: 1 — initial.
  */

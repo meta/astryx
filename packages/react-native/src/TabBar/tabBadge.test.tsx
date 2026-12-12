@@ -22,7 +22,7 @@ import type {ReactTestInstance} from 'react-test-renderer';
 import {findByTestID} from '../../test/tree';
 import {InsetsProvider} from '../platform/insets';
 import {useAstryx, type Astryx} from '../theme/useAstryx';
-import {TabBar, tabBarItemsFromRoutes} from './TabBar';
+import {TabBar, TabBarItem, tabBarItemsFromRoutes} from './TabBar';
 import type {TabBarItemData} from './TabBar.contract';
 import {IOS_TAB_BADGE} from './TabBar.styles';
 
@@ -39,6 +39,18 @@ const ITEMS: TabBarItemData[] = [
   {key: 'new', label: 'New', icon: 'grid', badge: 'dot', badgeId: 'b-dot'},
 ];
 
+/** The tabs as `<TabBarItem>` children, from the tab data the cases keep. */
+function tabs(items: readonly TabBarItemData[]): React.ReactElement[] {
+  return items.map(({key, isDisabled, ...item}) => (
+    <TabBarItem
+      key={key}
+      value={key}
+      {...item}
+      {...(isDisabled === true ? {'aria-disabled': true} : null)}
+    />
+  ));
+}
+
 function render(
   theme: FixtureThemeName = 'neutral',
   textScale = 1,
@@ -51,13 +63,9 @@ function render(
   }
   const tree = renderWithTheme(
     <InsetsProvider insets={{top: 59, right: 0, bottom: 34, left: 0}}>
-      <TabBar
-        id="bar"
-        label="Tabs"
-        items={ITEMS}
-        selectedKey="home"
-        onSelect={() => undefined}
-      />
+      <TabBar id="bar" label="Tabs" value="home" onChange={() => undefined}>
+        {tabs(ITEMS)}
+      </TabBar>
       <Probe />
     </InsetsProvider>,
     {theme, textScale, mode},
@@ -140,10 +148,8 @@ describe("the drawn tab bar badge on iOS: UITabBar's own, in every theme", () =>
   it('a count of 0 shows no badge and reads no value', () => {
     const tree = renderWithTheme(
       <InsetsProvider insets={{top: 59, right: 0, bottom: 34, left: 0}}>
-        <TabBar
-          id="bar"
-          label="Tabs"
-          items={[
+        <TabBar id="bar" label="Tabs" value="cart" onChange={() => undefined}>
+          {tabs([
             {
               key: 'cart',
               label: 'Cart',
@@ -152,10 +158,8 @@ describe("the drawn tab bar badge on iOS: UITabBar's own, in every theme", () =>
               badgeId: 'b-zero',
               id: 'tab-cart',
             },
-          ]}
-          selectedKey="cart"
-          onSelect={() => undefined}
-        />
+          ])}
+        </TabBar>
       </InsetsProvider>,
     );
     expect(
@@ -201,7 +205,7 @@ describe("the drawn tab bar badge on iOS: UITabBar's own, in every theme", () =>
   });
 });
 
-describe("a badged glyph keeps its place (on rc.17 the whole icon sat at the tab's start)", () => {
+describe("a badged glyph keeps its place (the whole icon never moves to the tab's start)", () => {
   it.each(['ios', 'android'] as const)(
     "%s: the badged glyph's wrapper is centred in its tab, as an unbadged glyph is; nothing on its way up sits at the start",
     os => {
@@ -303,7 +307,9 @@ describe("badgeColor / badgeTextColor (tabBarBadgeColor / tabBarBadgeTextColor):
             <TabBar
               id="bar"
               label="Tabs"
-              items={[
+              value="cart"
+              onChange={() => undefined}>
+              {tabs([
                 {
                   key: 'cart',
                   label: 'Cart',
@@ -313,10 +319,8 @@ describe("badgeColor / badgeTextColor (tabBarBadgeColor / tabBarBadgeTextColor):
                   badgeColor: '#7a4a2aff',
                   badgeTextColor: '#ffffffff',
                 },
-              ]}
-              selectedKey="cart"
-              onSelect={() => undefined}
-            />
+              ])}
+            </TabBar>
           </InsetsProvider>,
         );
         const badge = findByTestID(tree.root, 'b-cart');

@@ -130,7 +130,7 @@ export function useProviderValue(
       textScaleOverride,
       // No `fonts` anywhere up the tree: the table a host published before the bundle (the Preview prelude's), else the
       // registry the generated shell derived from the app's font files, when its pre-entry registered one
-      // (src/shell/fonts.ts); undefined otherwise, as before.
+      // (src/shell/fonts.ts); undefined otherwise.
       fonts:
         overrides.fonts ??
         base?.fonts ??

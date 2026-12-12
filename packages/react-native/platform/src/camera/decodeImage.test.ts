@@ -7,9 +7,7 @@
  */
 import {
   AstryxBarcode,
-  decodeImageCodes,
   imageDecodeResult,
-  isImageDecodingAvailable,
   setBarcodeModuleForTesting,
 } from './decodeImage';
 import type {Spec} from '../specs/camera/NativeAstryxBarcode';
@@ -27,38 +25,6 @@ const code = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 const REQUEST = {uri: 'file:///a.png', types: ['qr'] as const};
-
-it('absent (Jest, web) and older binaries: unavailable, and decoding resolves no-module', async () => {
-  expect(AstryxBarcode.isAvailable()).toBe(false);
-  expect(AstryxBarcode.version()).toBeNull();
-  await expect(AstryxBarcode.decodeImage(REQUEST)).resolves.toEqual({
-    ok: false,
-    reason: 'no-module',
-  });
-  setBarcodeModuleForTesting({
-    getConstants: () => ({version: 1}),
-  } as unknown as Spec);
-  expect(AstryxBarcode.isAvailable()).toBe(false);
-  expect(AstryxBarcode.version()).toBe(1);
-  await expect(AstryxBarcode.decodeImage(REQUEST)).resolves.toEqual({
-    ok: false,
-    reason: 'no-module',
-  });
-  // The module is here but its decoder cannot run on this device: not available, and decoding says `unavailable`.
-  const decodeImage = jest.fn();
-  setBarcodeModuleForTesting({
-    getConstants: () => ({version: 1}),
-    isSupported: () => false,
-    decodeImage,
-  } as unknown as Spec);
-  expect(AstryxBarcode.isAvailable()).toBe(false);
-  await expect(AstryxBarcode.decodeImage(REQUEST)).resolves.toEqual({
-    ok: false,
-    reason: 'unavailable',
-    message: expect.any(String),
-  });
-  expect(decodeImage).not.toHaveBeenCalled();
-});
 
 it('passes the request and maps the codes (boxes in the image’s pixels, with its size)', async () => {
   const decodeImage = jest.fn(() =>
@@ -164,14 +130,6 @@ it('a module that throws resolves error (never rejects)', async () => {
     ok: false,
     reason: 'error',
     message: 'boom',
-  });
-});
-
-it('the deprecated functions answer through the object (one build)', async () => {
-  expect(isImageDecodingAvailable()).toBe(false);
-  await expect(decodeImageCodes(REQUEST)).resolves.toEqual({
-    ok: false,
-    reason: 'no-module',
   });
 });
 

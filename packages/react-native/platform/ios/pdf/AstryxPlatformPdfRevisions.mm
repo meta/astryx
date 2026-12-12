@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. This pod's native components and their behaviour revisions (the latest number in each spec's
-// version history), set in core's registry when the subspec loads, for AstryxPlatformInfo (W2, B2); and the capability's
-// link with its view classes.
+// Lab code: not a support claim. This pod's native components and their behaviour revisions (the latest number in each
+// spec's version history), set in core's registry when the subspec loads, for AstryxPlatformInfo (W2, B2); and the
+// capability's link with its view classes.
 #import <AstryxPlatform/AstryxPlatformRegistry.h>
 
 @interface AstryxPlatformPdfRevisions : NSObject

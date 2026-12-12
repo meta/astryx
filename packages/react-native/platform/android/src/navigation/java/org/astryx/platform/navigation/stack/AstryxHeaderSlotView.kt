@@ -1,9 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. A header slot: the React subtree of `headerTitle`/`headerLeft`/`headerRight` given as React, a child
-// of `AstryxStackScreen` that the screen's app bar hosts (`title` in place of the title, `left` after the navigation
-// icon and left items, `right` before the action items). Its size is its content's (the router lays it out absolutely
-// at the screen's origin with no size of its own); the app bar shows it at that size. Its shared C++ shadow node
+// Lab code: not a support claim. A header slot: the React subtree of `headerTitle`/`headerLeft`/`headerRight` given as
+// React, a child of `AstryxStackScreen` that the screen's app bar hosts (`title` in place of the title, `left` after
+// the navigation icon and left items, `right` before the action items). Its size is its content's (the router lays it
+// out absolutely at the screen's origin with no size of its own); the app bar shows it at that size. Its shared C++
+// shadow node
 // (common/cpp/AstryxNavigation) keeps `contentOffset` as state: where the bar shows the content minus where the slot lays
 // out, so `measure` and press regions of its descendants are the bar's. The app bar reports it on every layout.
 package org.astryx.platform.navigation.stack

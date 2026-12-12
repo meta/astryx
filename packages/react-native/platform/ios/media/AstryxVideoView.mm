@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // AstryxVideoView (stage 2): renders an AstryxAudio player (opened with `video`) in an AVPlayerLayer
-// and offers picture in picture for it. Exploration-only. Spec: src/specs/AstryxVideoViewNativeComponent.ts.
+// and offers picture in picture for it. Lab code: not a support claim. Spec:
+// src/specs/AstryxVideoViewNativeComponent.ts.
 //
 // - The view owns no player: `playerId` names one in the audio module's registry (AstryxAudioRegistry.h); the view
 //   re-reads it whenever a player opens or closes, so a second view (the library's fullscreen) shows the same player

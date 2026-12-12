@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// JVM unit tests of PdfRenderPool: the render threads every PDF view shares (Android health audit: a view used to own
-// a single-thread executor nothing shut down, one idle thread per view ever mounted). Threads stay bounded under many
-// views, a lane runs its tasks one at a time in order, a drop drains the lane and still closes after the task in
+// JVM unit tests of PdfRenderPool: the render threads every PDF view shares (a view that owned a single-thread
+// executor, which nothing shuts down, would leave one idle thread per view ever mounted). Threads stay bounded under
+// many views, a lane runs its tasks one at a time in order, a drop drains the lane and still closes after the task in
 // flight, and once the views are gone the threads go too. The view itself and PdfRenderer are emulator evidence.
 package org.astryx.platform.pdf
 

@@ -129,7 +129,7 @@ export function compileJs(pkgDir, {babel, preset}, files = sourceFiles(pkgDir), 
       const result = babel.transformSync(compiled.code, {...common, filename: path.join(pkgDir, outRel), sourceType: 'script', plugins: [[assetPathsPlugin, {sourceRel: rel, outRel}]]});
       // Third pass (stripComments): the same program printed again without its comments, except licence lines and the
       // minifier annotations (KEPT_COMMENT); the AST is checked equal to the commented one, file by file, so the shipped
-      // JavaScript runs exactly as before (astEqual: locations, comments and formatting-only `extra` fields aside).
+      // JavaScript runs exactly as the commented one (astEqual: locations, comments and formatting-only `extra` fields aside).
       let code = result.code;
       if (stripComments) {
         const stripped = babel.transformSync(code, {...common, filename: path.join(pkgDir, outRel), sourceType: 'script', plugins: [], shouldPrintComment: keptComment}).code;
@@ -152,7 +152,7 @@ export function compileJs(pkgDir, {babel, preset}, files = sourceFiles(pkgDir), 
 
 /**
  * The comments lib/ JavaScript keeps when stripComments is on: licence and copyright lines, and the annotations a
- * minifier reads (`#__PURE__`, `#__NO_SIDE_EFFECTS__`), so a bundle is minified exactly as before.
+ * minifier reads (`#__PURE__`, `#__NO_SIDE_EFFECTS__`), so a bundle is minified exactly as from the commented sources.
  */
 export const KEPT_COMMENT = /copyright|@license|@preserve|spdx-license-identifier|^\s*!|[#@]__(?:PURE|NO_SIDE_EFFECTS)__/i;
 export const keptComment = text => KEPT_COMMENT.test(text);

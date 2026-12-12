@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * InspectProvider and useInspectable: the opt-in component inspector (docs/showcase/inspector.md). Exploration-only.
+ * InspectProvider and useInspectable: the opt-in component inspector (docs/showcase/inspector.md). Lab code: not a
+ * support claim.
  *
  * - `<InspectProvider registry={r} isActive={on}>`: while `isActive`, every public library component under it records
  *   itself in `r` (`{id, name, ref, parentId}`); while idle it records nothing. Absent, nothing is read beyond one

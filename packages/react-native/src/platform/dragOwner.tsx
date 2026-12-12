@@ -23,7 +23,7 @@
  * navigators; `atLeadingEdge` does so only while a scroller shows its leading edge (`owns` then names what it can still
  * scroll; a component that does not scroll acts as `always`); `never` keeps the back direction too. Undeclared: the
  * component's own rule (`owns`). The frame carries the value to the native side, where the iOS stack's per-screen gate
- * reads it. `isBackSwipeAllowed` is its deprecated boolean (true = `always`).
+ * reads it.
  *
  * Directions are physical (`right` is the finger moving toward larger x). Responder- and render-model facts only; what a
  * native provider does on a device is the provider's evidence.
@@ -71,8 +71,6 @@ export interface DragOwnerOptions {
   readonly ownsEdge?: boolean;
   /** When the back gesture may begin on a drag starting on the component (the file comment). Undeclared: `owns` alone. */
   readonly backGesture?: BackGesture | undefined;
-  /** @deprecated `backGesture: 'always'` (true); false = undeclared. Removed in 0.8.0. */
-  readonly isBackSwipeAllowed?: boolean | undefined;
   /** Right-to-left layout (the back direction is then left). Default: the app's (I18nManager). */
   readonly isRTL?: boolean;
 }
@@ -100,28 +98,15 @@ export interface DragOwner {
   readonly owner: GestureOwner;
 }
 
-const warnedAlias = new Set<string>();
-
 /**
- * A component's `backGesture`, with its deprecated `isBackSwipeAllowed` (true = `always`, false = undeclared) read when
- * `backGesture` is absent; development says once per component that the boolean is deprecated.
+ * A component's `backGesture`.
  */
 export function resolveBackGesture(
   component: string,
   backGesture: BackGesture | undefined,
-  isBackSwipeAllowed: boolean | undefined,
 ): BackGesture | undefined {
-  if (
-    isBackSwipeAllowed !== undefined &&
-    __DEV__ &&
-    !warnedAlias.has(component)
-  ) {
-    warnedAlias.add(component);
-    console.warn(
-      `${component}: isBackSwipeAllowed is deprecated and removed in 0.8.0; use backGesture ('always' for true).`,
-    );
-  }
-  return backGesture ?? (isBackSwipeAllowed === true ? 'always' : undefined);
+  let gesture = backGesture;
+  return gesture;
 }
 
 // a11y-alternative: none of its own — this declares who owns a drag (arbitration with navigators and scroll views); each
@@ -145,11 +130,9 @@ export function useDragOwner({
   releasesScroll = false,
   ownsEdge = false,
   backGesture,
-  isBackSwipeAllowed,
   isRTL = I18nManager.isRTL,
 }: DragOwnerOptions): DragOwner {
-  const gesture =
-    backGesture ?? (isBackSwipeAllowed === true ? 'always' : undefined);
+  let gesture = backGesture;
   const back: GestureDirection = isRTL ? 'left' : 'right';
   const yields = backDirectionYields(gesture, releasesScroll);
   const declared = !enabled
@@ -235,7 +218,7 @@ export interface ScrollGestureOwner {
  *   the inner owner's grant also blocks the native responder (Item swipe), on iOS a native touch-frame provider can
  *   prefer the innermost frame (platform/gestureOwnerView `depth`); without those it is a race the JS side cannot
  *   settle.
- * A drag that starts elsewhere in the scroller, with no inner owner under it, is the scroller's as before. The scroll
+ * A drag that starts elsewhere in the scroller, with no inner owner under it, is the scroller's. The scroll
  * view is on again when the touch ends.
  */
 export function useScrollGestureOwner({

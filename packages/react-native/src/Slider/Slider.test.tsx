@@ -296,7 +296,6 @@ describe('Slider', () => {
       'accessibilityStep',
       'valueText',
       'backGesture',
-      'isBackSwipeAllowed',
     ]);
   });
 

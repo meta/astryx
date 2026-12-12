@@ -36,27 +36,6 @@ const result = (state: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-test('without the module on iOS: no-module, never a prompt; an older binary: unsupported', async () => {
-  setPermissionsModuleForTesting(null);
-  expect(AstryxPermissions.isAvailable()).toBe(false);
-  expect(AstryxPermissions.version()).toBeNull();
-  await expect(AstryxPermissions.get('camera')).resolves.toEqual({
-    ok: false,
-    reason: 'no-module',
-  });
-  await expect(AstryxPermissions.request('camera')).resolves.toEqual({
-    ok: false,
-    reason: 'no-module',
-  });
-  setPermissionsModuleForTesting({
-    getConstants: () => ({version: 1}),
-  } as unknown as Spec);
-  await expect(AstryxPermissions.get('camera')).resolves.toMatchObject({
-    ok: false,
-    reason: 'unsupported',
-  });
-});
-
 test('get and request read the native state defensively; unknown names and states fail as data', async () => {
   const get = jest.fn(async () => result('denied'));
   const request = jest.fn(async () => result('granted', {hasHardware: 'yes'}));

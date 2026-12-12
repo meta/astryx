@@ -148,7 +148,7 @@ export function useGlassSurface(
             : s.glassFill));
   // The glass's tint: the accent for primary; on the platform glass in dark mode `color.neutral` (a light veil), so the
   // circle reads as an object on a flat dark page, as the system's glass close button does (about 25 levels above its page;
-  // untinted, build 60's Search close painted #1a on the #1b page with only its rim showing). The native material draws
+  // untinted, a Search close paints #1a on the #1b page with only its rim showing). The native material draws
   // the neutral circle under itself (a second veil would read brighter than native); light mode untinted.
   // A labelled capsule in dark mode (not primary): words need 4.5:1 over any photo, so the glass carries a deep veil (the
   // page colour at 70 % or more, as the words need: they hold ≥ 4.5:1 even over white), as the system's dark glass pills keep a deep tint;

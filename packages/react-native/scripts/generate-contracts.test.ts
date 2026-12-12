@@ -109,7 +109,7 @@ const VIEW_SPEC = (
 /**
  * ${aside}
  *
- * Owner: fixture. Platforms: iOS, Android. Since: today. Stability: exploration.
+ * Owner: fixture. Platforms: iOS, Android. Since: today. Stability: lab.
  * Version history: ${history}.
  */
 import {codegenNativeCommands, codegenNativeComponent} from 'react-native';
@@ -150,7 +150,7 @@ const MODULE_SPEC = (
 /**
  * A module.
  *
- * Owner: fixture. Platforms: ${platforms}. Since: today. Stability: exploration.
+ * Owner: fixture. Platforms: ${platforms}. Since: today. Stability: lab.
  * Version history (getConstants().version): ${history}.
  */
 import {TurboModuleRegistry} from 'react-native';
@@ -408,7 +408,7 @@ test("a spec whose header says `Stability: dev-only` is flagged devOnly (the fra
       'iOS',
       '1 — first release',
       1,
-    ).replace('Stability: exploration.', 'Stability: dev-only.'),
+    ).replace('Stability: lab.', 'Stability: dev-only.'),
   });
   expect(run(root).status).toBe(0);
   expect(entry(root, 'module:AstryxRecorder')).toMatchObject({

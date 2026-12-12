@@ -8,7 +8,7 @@
 // and switch is core's `space.s2` at both sizes. The label block is the field family's.
 // At large text sizes (useStackAtLargeText) the switch moves under the label so the label has the row's whole width and
 // breaks between words, not inside one (round-2 review: "Notificati / ons" beside the switch).
-// Token track (round T1; the default since the drawn-defaults round): core draws the track and thumb with
+// Token track (the default): core draws the track and thumb with
 // `--radius-full`, and so does the library, at core's literal px boxes (SWITCH_TRACK_DP, SWITCH_THUMB_DP): track sm
 // 32 × 20 inset 2, md 40 × 24 inset 4; thumb off/on sm 14/16, md 16/20 (core `thumbOffSizeStyles` /
 // `thumbOnSizeStyles`). The system switch draws only under a native opt-in (Switch.shared.tsx) and only where

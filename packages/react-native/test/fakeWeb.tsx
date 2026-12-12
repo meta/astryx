@@ -55,9 +55,10 @@ export function fakeWeb({
   const commands: string[] = [];
   function FakeWebView(props: NativeWebViewProps): React.JSX.Element {
     views.push(props);
-    // The handle comes through `ref` (React 19: a prop) or, until 0.8.0, `handleRef`.
+    // The handle comes through `ref` (React 19: a prop).
+    let handle = props.ref;
     React.useImperativeHandle<NativeWebViewHandle, NativeWebViewHandle>(
-      props.ref ?? props.handleRef,
+      handle,
       () => ({
         postMessage: data => commands.push(`postMessage ${data}`),
         reload: () => commands.push('reload'),
@@ -68,23 +69,18 @@ export function fakeWeb({
   FakeWebView.displayName = FAKE_WEB_VIEW;
   const session: AstryxAuthSessionApi = {
     isAvailable: () => true,
-    version: () => 3,
     signIn: async () => ({ok: false, reason: 'unsupported'}),
     cancel: () => undefined,
     getRedirectUri: async () => ({ok: false, reason: 'unsupported'}),
-    redirectUri: async () => ({ok: false, reason: 'unsupported'}),
     createPkce: async () => ({ok: false, reason: 'unsupported'}),
     ...(authSession ?? {}),
   };
   const web: WebCapabilityModule = {
     NativeWebView:
       FakeWebView as unknown as WebCapabilityModule['NativeWebView'],
-    WebView: FakeWebView as unknown as WebCapabilityModule['NativeWebView'],
     isNativeWebViewAvailable: () => webView,
-    isWebViewAvailable: () => webView,
     AstryxWebViewInfo: {
       isAvailable: () => webView,
-      version: () => (webView ? version : null),
       supports: feature => webView && supports.includes(feature),
     },
     AstryxAuthSession:
@@ -92,13 +88,11 @@ export function fakeWeb({
     // Inert page snapshots: absent in the fake (the module's native word is false: apps keep their art).
     AstryxPageSnapshots: {
       isAvailable: () => false,
-      version: () => null,
       capture: async () => ({ok: false, reason: 'no-module'}),
     },
     // Bundled web folders: absent in the fake (the web view's `source={{bundle}}` is refused as unsupported here).
     AstryxWebBundles: {
       isAvailable: () => false,
-      version: () => null,
       register: async () => ({ok: false, reason: 'no-module'}),
       remove: async () => ({ok: false, reason: 'no-module'}),
       respond: async () => ({ok: false, reason: 'no-module'}),
@@ -110,14 +104,12 @@ export function fakeWeb({
     // Sessions are the platform's own (the library's WebView passes `session` through); this fake offers none.
     AstryxWebSessions: {
       isAvailable: () => false,
-      version: () => null,
       create: async () => ({ok: false, reason: 'no-module'}),
       remove: async () => ({ok: false, reason: 'no-module'}),
     },
     // The shared web data is the platform's own too (web view revision 7); this fake has no store to clear.
     AstryxWebData: {
       isAvailable: () => false,
-      version: () => null,
       clear: async () => ({ok: false, reason: 'no-module'}),
       setPolicy: async () => ({ok: false, reason: 'no-module'}),
     },

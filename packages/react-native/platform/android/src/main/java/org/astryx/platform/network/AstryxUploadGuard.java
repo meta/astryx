@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Java because React Native declares NetworkingModule.RequestBodyHandler `internal` (visible to Java
-// as a public interface, not to Kotlin). See AstryxProjectNetworking.kt: a Preview project's request body that names a
-// local file it may not read (`{uri}` or a FormData part's `uri`) fails before the file is opened.
+// Lab code: not a support claim. Java because React Native declares NetworkingModule.RequestBodyHandler `internal`
+// (visible to Java as a public interface, not to Kotlin). See AstryxProjectNetworking.kt: a Preview project's request
+// body that names a local file it may not read (`{uri}` or a FormData part's `uri`) fails before the file is opened.
 package org.astryx.platform.network;
 
 import android.content.Context;

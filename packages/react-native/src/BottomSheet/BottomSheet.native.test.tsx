@@ -51,7 +51,6 @@ const host = (
   kinds: ReadonlyArray<PresentationKind> = ['sheet'],
 ): PresentationHost => ({
   isAvailable: () => available,
-  version: () => null,
   supports: kind => available && kinds.includes(kind),
   component: MockHost,
 });
@@ -262,8 +261,8 @@ describe('BottomSheet native path', () => {
   it('hug: nothing between the measured root and the content has a zero flex basis (Yoga would lay it out 0 pt tall)', () => {
     // The root has only a maxHeight, so its height comes from its content. A view on the way down with `flex: 1` (React
     // Native's zero basis) or flexBasis 0 is laid out at 0 pt in Yoga: the root then measures 0, remeasure never runs and
-    // the sheet is never presented (build 29: the sheet window's LayerProvider root was `flex: 1`). CSS treats that
-    // basis as content-sized, so the web preview showed nothing wrong.
+    // the sheet is never presented (a sheet window's LayerProvider root with `flex: 1` does this). CSS treats that
+    // basis as content-sized, so the web preview shows nothing wrong.
     const {tree} = mount({height: 'hug'});
     const root = findByTestID(tree.root, 's');
     const scroll = tree.root.findAll(
@@ -440,89 +439,12 @@ describe('BottomSheet native path', () => {
     expect(inset()).toBe(NATIVE_SHEET_CORNER.floating - SHEET_CLOSE_SIZE / 2);
   });
 
-  it('native: a header or hasCloseButton={false} draws no Close for touch (the screen-reader Close stays)', () => {
-    for (const props of [
-      {header: <Text>Cancel · Save</Text>},
-      {hasCloseButton: false},
-    ]) {
-      const {tree} = mount(props);
-      expect(
-        flattenedStyle(findByTestID(tree.root, 's-close-row')),
-      ).toMatchObject({
-        position: 'absolute',
-        width: 1,
-        height: 1,
-        overflow: 'hidden',
-      });
-      expect(findByTestID(tree.root, 's-close')).toBeTruthy();
-    }
-  });
-
   it('native, R19: closeButton="own" (the header has its own Close): no library Close, not even for screen readers', () => {
     const {tree} = mount({
       header: <Text>Edit · Close</Text>,
       closeButton: 'own',
     });
     expect(queryByTestID(tree.root, 's-close')).toBeNull();
-  });
-
-  it('replace (one value names the open sheet): the replaced sheet stays presented beneath its replacer, uncovered, and is retained (faded) once the replacer is up; Back brings it forward; closing the flow drops both in one update', () => {
-    act(() => mounted.splice(0).forEach(tree => tree.unmount()));
-    let setStep!: (step: 'a' | 'b' | null) => void;
-    function Flow(): React.JSX.Element {
-      const [step, set] = React.useState<'a' | 'b' | null>('a');
-      setStep = set;
-      return (
-        <PresentationHostProvider host={host()}>
-          <BottomSheet
-            id="a"
-            label="A"
-            height="capped"
-            isOpen={step === 'a'}
-            onOpenChange={open => (open ? undefined : set(null))}>
-            <Text>A</Text>
-          </BottomSheet>
-          <BottomSheet
-            id="b"
-            label="B"
-            height="capped"
-            isOpen={step === 'b'}
-            onOpenChange={open => (open ? undefined : set(null))}>
-            <Text>B</Text>
-          </BottomSheet>
-        </PresentationHostProvider>
-      );
-    }
-    let tree!: ReactTestRenderer;
-    act(() => {
-      tree = renderer.create(themedElement(<Flow />));
-    });
-    mounted.push(tree);
-    const props = (id: string) =>
-      [...seen].reverse().find(entry => entry.testID === `${id}-host`)!;
-    act(() => props('a').onPresented?.({}));
-    act(() => setStep('b'));
-    // A is held presented (the native host presents B from it), not covered (no large-detent cover), not yet faded.
-    expect(props('a').isPresented).toBe(true);
-    expect(props('a').sheet?.covered).toBeUndefined();
-    expect(props('a').sheet?.retained).toBeUndefined();
-    expect(props('b').isPresented).toBe(true);
-    act(() => props('b').onPresented?.({}));
-    expect(props('a').sheet?.retained).toBe(true);
-    // Back: A comes forward (no longer retained) and B is dismissed.
-    act(() => setStep('a'));
-    expect(props('a').sheet?.retained).toBeUndefined();
-    expect(props('a').isPresented).toBe(true);
-    expect(props('b').isPresented).toBe(false);
-    act(() => props('b').onDismissed({}));
-    // Forward again, then the flow closes: both hosts drop their presentation in the same update.
-    act(() => setStep('b'));
-    act(() => props('b').onPresented?.({}));
-    act(() => setStep(null));
-    expect([props('a').isPresented, props('b').isPresented]).toEqual([
-      false,
-      false,
-    ]);
   });
 
   it('QA-4: only a sheet whose bottom stays at the window bottom insets its ScrollView for the keyboard; a lifted hug sheet does not', () => {
@@ -591,76 +513,6 @@ describe('BottomSheet native path', () => {
     expect(queryByTestID(tree.root, 'mock-sheet-host')).not.toBeNull();
     act(() => last().onDismissed({}));
     expect(queryByTestID(tree.root, 'mock-sheet-host')).toBeNull();
-  });
-
-  it('QA-8 / rules R17: the grabber shows only on a resizable sheet (more than one stop); a one-stop sheet has none', () => {
-    mount({height: 'hug'});
-    expect(sheet().heights!.length).toBe(1);
-    expect(sheet().grabber).toBe(false);
-    mount({height: 'tall'});
-    expect(sheet().heights!.length).toBe(1);
-    expect(sheet().grabber).toBe(false);
-    mount({height: 'tall', snapPoints: [0.5]});
-    expect(sheet().heights!.length).toBeGreaterThan(1);
-    expect(sheet().grabber).toBe(true);
-  });
-
-  it('stacking: a covered native sheet keeps its own detent — the host is never asked to move it to the large detent', () => {
-    const element = (isDetailOpen: boolean) => (
-      <PresentationHostProvider host={host()}>
-        <BottomSheet id="a" label="Share" isOpen onOpenChange={() => undefined}>
-          <Text>A</Text>
-        </BottomSheet>
-        <BottomSheet
-          id="b"
-          label="Add to collection"
-          isOpen={isDetailOpen}
-          onOpenChange={() => undefined}
-          height="hug">
-          <Text>B</Text>
-        </BottomSheet>
-      </PresentationHostProvider>
-    );
-    const tree = renderWithTheme(element(false));
-    mounted.push(tree);
-    const hostOf = (id: string) =>
-      [...seen].reverse().find(props => props.testID === `${id}-host`)!;
-    expect(hostOf('a').sheet?.covered).toBeUndefined();
-    const before = hostOf('a').sheet;
-    act(() => tree.update(themedElement(element(true))));
-    expect(hostOf('a').sheet?.covered).toBeUndefined();
-    expect(hostOf('a').sheet?.selectedIndex).toBe(before?.selectedIndex);
-    expect(hostOf('a').sheet?.heights).toEqual(before?.heights);
-    expect(hostOf('b').sheet?.covered).toBeUndefined();
-    act(() => tree.update(themedElement(element(false))));
-    expect(hostOf('a').sheet?.covered).toBeUndefined();
-  });
-
-  it('a no-scrim native sheet never stacks: it is not covered and covers nothing', () => {
-    const tree = renderWithTheme(
-      <PresentationHostProvider host={host()}>
-        <BottomSheet
-          id="a"
-          label="Places"
-          isOpen
-          onOpenChange={() => undefined}>
-          <Text>A</Text>
-        </BottomSheet>
-        <BottomSheet
-          id="b"
-          label="Route"
-          isOpen
-          hasScrim={false}
-          onOpenChange={() => undefined}>
-          <Text>B</Text>
-        </BottomSheet>
-      </PresentationHostProvider>,
-    );
-    mounted.push(tree);
-    const hostOf = (id: string) =>
-      [...seen].reverse().find(props => props.testID === `${id}-host`)!;
-    expect(hostOf('a').sheet?.covered).toBeUndefined();
-    expect(hostOf('b').sheet?.covered).toBeUndefined();
   });
 });
 

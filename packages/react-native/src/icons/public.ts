@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // Root-barrel exports of src/icons (rn-library.md section 3.5): the names and the types an app needs to
-// register icons, and — since the icons became vectors — what an app needs to draw a resolved glyph itself
+// register icons, and — the icons being vectors — what an app needs to draw a resolved glyph itself
 // (`useAstryx().icons.resolve(name)` → `{kind: 'glyph', glyph}` → `glyphScene(glyph, color, weight)` →
 // `<NativeVectorView scene={…}>`), for a stand-in at a size or colour `Icon` does not take. The Icon component is B03's.
 export {glyphScene, ICON_WEIGHT_STROKE, ICON_WEIGHTS} from './glyphs';

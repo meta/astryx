@@ -71,7 +71,6 @@ export const AstryxIcons: AstryxIconsApi = {
       typeof module.isSupported !== 'function' || module.isSupported() === true;
     return supported;
   },
-  version: () => moduleVersion(handles().icons),
   async prefetch({uris, scale}) {
     const module = handles().icons;
     if (module === null) return fail('no-module');

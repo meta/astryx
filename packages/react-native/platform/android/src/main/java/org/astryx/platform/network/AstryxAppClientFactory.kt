@@ -1,14 +1,14 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The one installer of React Native's OkHttp client factory (OkHttpClientProvider, process-wide) for
-// the app's own clients. Two platform rules shape that client and each used to install a factory of its own, so the
-// last one silently dropped the other:
+// Lab code: not a support claim. The one installer of React Native's OkHttp client factory (OkHttpClientProvider,
+// process-wide) for the app's own clients. Two platform rules shape that client, and a factory installed by each would
+// let the last one silently drop the other:
 //
 // - the plain-http rule (AstryxCleartextPolicy.install from the app's Application.onCreate: `interceptor`), and
 // - the app runtime's client identity (AstryxAppRuntimeIdentity, the manifest flag: the `app` namespace's TLS identities,
 //   tracked so a binding change drops pooled connections).
 //
-// Each now turns its part on here and the factory composes both: React Native's own builder, plus the interceptor when
+// Each turns its part on here and the factory composes both: React Native's own builder, plus the interceptor when
 // the rule is on, plus the identity socket factory when the flag is on. A third part is always there: the app's HTTP
 // cache (AstryxAppCaches) — React Native's builder makes a new OkHttp cache over `<cacheDir>/http-cache` for every
 // client (the networking module's, the image pipeline's), and two caches over one directory is OkHttp's documented

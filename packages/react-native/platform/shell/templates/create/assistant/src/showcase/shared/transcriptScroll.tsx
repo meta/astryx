@@ -6,8 +6,8 @@
  * adjustment puts the safe area and the system bar into its adjusted content inset, and drawn chrome becomes content
  * padding (`useScreenScrollProps` + `useScreenContentStyle`, as any screen list) — except the screen's `contentInset` and
  * `scrollIndicatorInsets`, which the platform's keyboard dock owns on this list (it writes them natively, frame by frame
- * with the keyboard; a prop would write over them). The list is not inverted (0.1.0-rc.5),
- * so nothing here flips, pads the top for the bar or hides a scroll-edge effect; the list's own props (its content
+ * with the keyboard; a prop would write over them). The list is not inverted, so
+ * nothing here flips, pads the top for the bar or hides a scroll-edge effect; the list's own props (its content
  * style, `keyboardDismissMode`, its scroll handlers and size reports) win over the screen's, and the keyboard stays the
  * layout's business (ChatLayout docks the composer and the list follows its frame), so UIKit's keyboard inset
  * adjustment is off here. The list clones the returned element with its own ref, so a component (not a bare ScrollView)

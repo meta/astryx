@@ -133,7 +133,6 @@ export function Item({
   swipeActions,
   swipeBehavior = 'reveal',
   backGesture,
-  isBackSwipeAllowed,
   onLongPress,
   stateLabel,
   labelWeight,
@@ -166,11 +165,7 @@ export function Item({
   // The swipe runs natively when the engine set provides a native swipe row (platform/gestures), drawn otherwise. A row
   // that declares backGesture needs a native row that honours it (revision 2); an older binary's row would keep its own
   // rule, so the row is drawn there.
-  const resolvedBackGesture = resolveBackGesture(
-    'Item',
-    backGesture,
-    isBackSwipeAllowed,
-  );
+  const resolvedBackGesture = resolveBackGesture('Item', backGesture);
   const isNativeSwipe =
     useNativeSwipeRow() !== null &&
     (resolvedBackGesture === undefined ||
@@ -461,8 +456,8 @@ export function Item({
             {slot('marker', marker)}
             {slot('start', startContent)}
             {/* A static row read as one element (`row`): its words are in the row's name, so the text column is hidden on both
-          platforms and no text under the row is an accessibility element of its own (an iOS AX tree listed the title or
-          the subtitle as a child of the merged row, build 145). */}
+          platforms and no text under the row is an accessibility element of its own (otherwise an iOS AX tree lists the title or
+          the subtitle as a child of the merged row). */}
             <View
               style={[
                 s.text,

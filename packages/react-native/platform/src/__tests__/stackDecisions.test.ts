@@ -388,7 +388,7 @@ describe('iOS stack host decisions', () => {
     'falls back to the screen-wide search when the named scroll target is not mounted, and looks again after a mount',
     () => {
       const r = run();
-      // AstryxContentScrollSearch: in target 0, in screen 1. L9-D: a scrollViewNativeID with no mounted view used to leave
+      // AstryxContentScrollSearch: in target 0, in screen 1. L9-D: a scrollViewNativeID with no mounted view must not leave
       // the screen with no content scroll view (no large-title collapse, scroll-edge effects or re-select-to-top).
       expect([r['cs-no-id'], r['cs-id-found'], r['cs-id-missing']]).toEqual([
         1, 0, 1,

@@ -5,9 +5,9 @@
 //
 // npm and yarn hoist every package into the app's node_modules, so an app can reach a package it never declared (a
 // dependency of this package, of React Native, of the CLI) and nothing notices; pnpm's node_modules gives the app only
-// what its package.json lists. rc.16's generated pre-entry imported `@formatjs/intl-pluralrules/locale-data/en.js`
-// (this package's dependency) from the app's `.astryx/entry.js`, and every pnpm app's bundle and build failed
-// ("Unable to resolve module"). This check reads what the package writes into an app and what it resolves
+// what its package.json lists. A generated pre-entry that imports a package the app does not list (say
+// `@formatjs/intl-pluralrules/locale-data/en.js`, this package's optional peer) from the app's `.astryx/entry.js` fails
+// every pnpm app's bundle and build ("Unable to resolve module"). This check reads what the package writes into an app and what it resolves
 // from one, for every `create` template:
 //   template      the app's own files (index.js, App.tsx, the Jest test, babel/metro/jest/react-native configs and
 //                 tsconfig.json): every import or require, Babel's presets and plugins, Jest's preset and setup files,

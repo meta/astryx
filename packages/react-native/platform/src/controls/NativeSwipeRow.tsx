@@ -54,7 +54,6 @@ export function createNativeSwipeRow(
     onSettle,
     onCommit,
     ref,
-    handleRef,
     onLayout,
     onTouchStart,
     style,
@@ -63,11 +62,12 @@ export function createNativeSwipeRow(
     ...rest
   }: NativeSwipeRowProps): React.JSX.Element {
     const host = React.useRef<HostInstance>(null);
-    // The handle comes through `ref` (React 19: a prop) or, until 0.8.0, `handleRef`.
+    // The handle comes through `ref` (React 19: a prop).
+    let handle = ref;
     React.useImperativeHandle<NativeSwipeRowHandle, NativeSwipeRowHandle>(
-      ref ?? handleRef,
+      handle,
       () => ({
-        // One options object; the positional form is the deprecated alias.
+        // One options object: `{index}`.
         snapTo: (
           indexOrOptions: SwipeRowSnap | {readonly index: SwipeRowSnap},
         ) => {

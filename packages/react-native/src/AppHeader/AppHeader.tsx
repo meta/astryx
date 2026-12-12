@@ -6,11 +6,11 @@
  * `controls`.
  * @input title, variant ("large", "inline", "floating"), subtitle, titleMenu, titleMenuTitle, titleAccessibilityLabel,
  *   titleContent (large/inline: custom content in the bar's title position, e.g. a capsule title),
- *   startContent / endContent (the app's IconButton, Button, ButtonGroup and DropdownMenu, drawn in the bar's glass look;
- *   leading / trailing / mark, the earlier item data, are deprecated), controls (floating), search (placeholder; onPress or
+ *   startContent / endContent (the app's IconButton, Button, ButtonGroup and DropdownMenu, drawn in the bar's glass look),
+ *   controls (floating), search (placeholder; onPress or
  *   value/onChange/onSubmit/onCancel, autoCapitalize, cancelLabel, hasAutoFocus, hidesWhenScrolling — false keeps the row
  *   below the bar and draws no circle — and obscuresBackground: a dim under the row while the field is edited and empty),
- *   searchEndContent (icon buttons beside the search field; `controls` is its deprecated spelling), scrollEdge ("soft",
+ *   searchEndContent (icon buttons beside the search field; it wins over `controls`), scrollEdge ("soft",
  *   "hard", "none"), scrollSource / scrollY, placement, onHeightChange, onCollapsedChange (at the collapse crossings);
  *   id/isHidden
  * @output iOS: the bar row (the start and end content on the chrome glass, a ButtonGroup as one capsule, the title centred), the large
@@ -55,11 +55,11 @@ import type {RNBaseProps} from '../contract/base';
 import {BarButtonGroupView, renderBarButton} from './internal/barButtonGroup';
 import {BarButtonSharedContext} from './internal/barButton';
 import {BAR_TARGET} from '../BarButton/BarButton.styles';
-import type {BarButtonItem} from '../BarButton/BarButton.contract';
+import type {BarButtonItem} from '../BarButton/internal/props';
 import {DropdownMenu} from '../DropdownMenu/DropdownMenu';
 import {useStrings} from '../i18n/strings';
 import {FloatingHeaderView} from './internal/floatingHeader';
-import type {FloatingHeaderAction} from '../FloatingHeader/FloatingHeader.contract';
+import type {FloatingHeaderAction} from '../FloatingHeader/internal/props';
 import {FloatingSearchFieldContext} from '../FloatingHeader/internal/field';
 import {FloatingMotionV2Context, wordsKey} from '../FloatingHeader/internal/v2';
 import type {InputHandle} from '../contract/base';
@@ -143,6 +143,7 @@ import {HeaderHeightReportContext} from './internal/heightReport';
 import {sameProps} from './internal/sameProps';
 import {barTitlePlacement} from './internal/barSides';
 import {requiredPress} from '../internal/pressProps';
+import type {AppHeaderInternalProps} from './internal/dataProps';
 
 export type AppHeaderProps = AppHeaderCoreProps & RNBaseProps;
 
@@ -173,7 +174,7 @@ function warnInertSearch(): void {
  * keep their base heights unless their content (`measured`: the large title's words plus the row's room; the search
  * bar's height plus its room) is more than a dp taller, as at large text sizes; then they grow to it. Within a dp of
  * the base is the base: a laid-out line is a third of a dp over its token on a 3× screen, and the default size must
- * lay out exactly as before. The bar row keeps its height at every size, as UIKit's inline bar does (its title
+ * lay out at the base height. The bar row keeps its height at every size, as UIKit's inline bar does (its title
  * truncates; its controls show the large content viewer). A search that does not hide when scrolling
  * (`searchHides` false) stays below the bar: its row is not part of the travel.
  */
@@ -348,21 +349,23 @@ export function AppHeader({
   useInspectable('AppHeader', props);
   const screen = React.useContext(HeaderScreenContext);
   const inSlot = React.useContext(HeaderSlotContext);
-  // In a sheet or a layer a content header is the sheet's top (in the layout flow); the deprecated header keeps its own.
+  // In a sheet or a layer a content header is the sheet's top (in the layout flow); a data-props header keeps its own.
   const placement = React.useContext(HeaderPlacementContext);
+  // The header as the library's own callers may hand it data (internal/dataProps.ts).
+  const data = props as AppHeaderInternalProps;
   const resolved = useResolvedHeader(
-    props,
+    data,
     placement !== undefined &&
       props.placement === undefined &&
       props.collapseWith === undefined &&
-      !usesDeprecatedProps(props)
+      !usesDeprecatedProps(data)
       ? placement
       : undefined,
   );
   // Inside a stack screen's content the header is the screen's bar: the stack draws it (the platform's bar under
   // render="system"). A header that names where it draws (`placement`, `collapseWith`) or uses the item-data props
-  // draws in place, as before.
-  if (screen !== null && !inSlot && becomesScreenBar(props))
+  // draws in place.
+  if (screen !== null && !inSlot && becomesScreenBar(data))
     return (
       <ScreenBarHeader
         resolved={resolved}
@@ -375,6 +378,11 @@ export function AppHeader({
 }
 
 AppHeader.astryxPart = 'AppHeader';
+
+/** AppHeader as the library's own callers render it with data (internal/dataProps.ts): the router's drawn header. */
+const AppHeaderWithData = AppHeader as unknown as (
+  props: AppHeaderInternalProps,
+) => React.JSX.Element | null;
 
 /** The header drawn from its resolved props (the variants), in place or in a stack's header slot. */
 function ResolvedHeader(props: ResolvedHeaderProps): React.JSX.Element {
@@ -430,11 +438,11 @@ function ResolvedHeaderBody({
 
 /** The resolved props, kept while the props are the same in content (so a screen's re-render with equal props reuses them). */
 function useResolvedHeader(
-  props: AppHeaderProps,
+  props: AppHeaderInternalProps,
   placement: 'screen' | 'inline' | undefined,
 ): ResolvedHeaderProps {
   const last = React.useRef<{
-    props: AppHeaderProps;
+    props: AppHeaderInternalProps;
     placement: 'screen' | 'inline' | undefined;
     resolved: ResolvedHeaderProps;
   } | null>(null);
@@ -518,7 +526,7 @@ function warnSystemInDrawnStack(): void {
 
 // The variants re-render only when their props change in content (internal/sameProps): a screen re-rendering with new
 // arrays or objects of the same items (a store update; an inline `search` object or `mark` element) leaves the header
-// alone, where every part used to redo its work (its icons, glass, presses and animated bindings) on each screen render.
+// alone, so no part redoes its work (its icons, glass, presses and animated bindings) on each screen render.
 const MemoFloatingVariant = React.memo(FloatingVariant, sameProps);
 const MemoBarVariant = React.memo(BarVariant, sameProps);
 
@@ -722,7 +730,7 @@ function BarVariant({
   const isScreen = placement === 'screen';
   const top = isScreen ? insets.top : 0;
   // The large title's words (and subtitle), measured on the words themselves (no wrapper, so the default size lays out
-  // exactly as before): the row grows at large text sizes, where the title may wrap to two lines. A title menu's
+  // at the base height): the row grows at large text sizes, where the title may wrap to two lines. A title menu's
   // trigger stays one line, so its row grows by its line's growth. The search bar's height is its own (`searchBarHeight`).
   const [words, setWords] = React.useState<{title?: number; subtitle?: number}>(
     {},
@@ -1858,7 +1866,7 @@ export function AppHeaderForNavigation({
   const strings = useStrings();
   // The screen's scroll view feeds the source under its route key (ScreenScroll); the header reads the same one.
   const scroll = useChromeScroll({key: route.key});
-  const own = options.astryxHeader ?? {};
+  const own: Partial<AppHeaderInternalProps> = options.astryxHeader ?? {};
   const {leading: ownLeading, trailing: ownTrailing, ...rest} = own;
   const title =
     own.title ??
@@ -1869,7 +1877,7 @@ export function AppHeaderForNavigation({
     route.name;
   const {header} = chrome;
   return (
-    <AppHeader
+    <AppHeaderWithData
       variant={header.variant}
       scrollEdge={header.scrollEdge}
       {...(header.search !== undefined
@@ -1901,16 +1909,3 @@ export function AppHeaderForNavigation({
 }
 
 AppHeader.ForNavigation = AppHeaderForNavigation;
-
-export {
-  /** @deprecated Renamed `AppHeader` (props unchanged; `Header.ForNavigation` is `AppHeader.ForNavigation`). Removed in 0.8.0. */
-  AppHeader as Header,
-  /** @deprecated Renamed `AppHeaderForNavigation` (`AppHeader.ForNavigation`). Removed in 0.8.0. */
-  AppHeaderForNavigation as HeaderForNavigation,
-};
-export type {
-  /** @deprecated Renamed `AppHeaderProps`. Removed in 0.8.0. */
-  AppHeaderProps as HeaderProps,
-  /** @deprecated Renamed `AppHeaderForNavigationProps`. Removed in 0.8.0. */
-  AppHeaderForNavigationProps as HeaderForNavigationProps,
-};

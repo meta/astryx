@@ -7,7 +7,7 @@
  * src/storage/storage.ts.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-07.
- * Stability: exploration.
+ * Stability: lab.
  *
  * Namespaced as AstryxStorage is (the app's runtime `app`, a Preview project's runtime its own `preview-<hash>`),
  * decided natively.

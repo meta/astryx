@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxClientIdentityService: AstryxClientIdentity's work (hardware-backed keys, CSRs, certificates,
-// host bindings) behind its engine-neutral seam protocol, with no React Native dependency. React Native's Turbo Native
-// Module (AstryxClientIdentity.mm) holds one per runtime and forwards to it; another engine links
+// Lab code: not a support claim. AstryxClientIdentityService: AstryxClientIdentity's work (hardware-backed keys, CSRs,
+// certificates, host bindings) behind its engine-neutral seam protocol, with no React Native dependency. React Native's
+// Turbo Native Module (AstryxClientIdentity.mm) holds one per runtime and forwards to it; another engine links
 // AstryxClientIdentityService.mm and calls it directly.
 #import <Foundation/Foundation.h>
 #import "AstryxClientIdentityModule.h"

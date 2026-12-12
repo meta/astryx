@@ -2,7 +2,7 @@
 
 /**
  * @file src/List/internal/useListValue.ts
- * @input A list's density, dividers, edge (and its deprecated spelling), separator inset and row minimum height
+ * @input A list's density, dividers, edge (and core's legacy edgeCompensation), separator inset and row minimum height
  * @output The ListContext value its rows read, and the resolved edge
  * @position List's children mode and its data mode (internal/RecycledRows) read the same value, so rows look the same in both.
  */

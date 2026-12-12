@@ -15,7 +15,7 @@
  *     the press, and the row's `onPressCancel` hides the fill at once, without a fade. A cancel during the onset means
  *     the delayed press-in is never delivered, so a scroll whose first scroll event comes after the delay does not
  *     flash the row (UIKit's scroll view never forwards a touch it turned into a pan). A cancelled press never
- *     activates, so the fill can no longer vanish while the row still opens on lift (audit row 1, M1 regression 7).
+ *     activates, so the fill cannot vanish while the row still opens on lift (audit row 1, M1 regression 7).
  *   - Hold: full strength at press-in, at once.
  *   - Release (Pressable's onPress, a lift inside the row): the paint holds until PRESS_FLASH_MS after press-in, so a
  *     tap shorter than the onset still shows it (Pressability sends press-in at the lift), then fades to 0 over the

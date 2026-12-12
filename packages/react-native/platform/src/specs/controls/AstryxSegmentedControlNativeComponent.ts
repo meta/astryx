@@ -32,7 +32,7 @@
  *   with it and compares the width with the room it has).
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS. Since: 2026-11-12.
- * Stability: exploration.
+ * Stability: lab.
  * Version history: 1 — initial.
  */
 import type React from 'react';

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // A Heading's level, made safe: core's `level` is required (1–6), but a caller without types or a level read from data
-// can leave it out, and an unresolved level used to throw while picking the type's font weight.
+// can leave it out, and an unresolved level must not throw while picking the type's font weight.
 import type {HeadingCoreProps} from '../Heading.contract';
 
 /** The level a Heading without a valid `level` draws and announces as (core's level is required; a missing one must not crash). */

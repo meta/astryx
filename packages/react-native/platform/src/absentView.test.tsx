@@ -14,21 +14,14 @@ import {
   GlassContainerView,
 } from './material/GlassContainerView';
 import {GLASS_VIEW_NAME, NativeGlassView} from './material/NativeGlassView';
-import {
-  MaterialView,
-  MATERIAL_VIEW_NAME,
-  supportsMaterialVariant,
-} from './material/MaterialView';
+import {MaterialView, MATERIAL_VIEW_NAME} from './material/MaterialView';
 import {
   SCROLL_EDGE_VIEW_NAME,
   NativeScrollEdgeView,
 } from './material/NativeScrollEdgeView';
 import {SymbolView, SYMBOL_VIEW_NAME} from './symbols/SymbolView';
-import {
-  resetPlatformForTesting,
-  setNativeForTesting,
-  setViewRegisteredForTesting,
-} from './testing';
+import {resetPlatformForTesting, setViewRegisteredForTesting} from './testing';
+import {setNativeForTesting} from './nativeHandles';
 
 const mounted: renderer.ReactTestRenderer[] = [];
 afterEach(() => {
@@ -44,30 +37,6 @@ function mount(node: React.ReactElement) {
   mounted.push(tree);
   return tree;
 }
-
-test('MaterialView without its native view renders its children in a plain View (layout props kept, nothing dropped)', () => {
-  setNativeForTesting({MaterialView: null});
-  setViewRegisteredForTesting(MATERIAL_VIEW_NAME, false);
-  const tree = mount(
-    <MaterialView
-      variant="glass"
-      intensity="regular"
-      appearance="light"
-      cornerRadius={12}
-      testID="glass"
-      style={{padding: 4}}>
-      <Text>content</Text>
-    </MaterialView>,
-  );
-  const host = tree.root.findByType(View);
-  expect(host.props.testID).toBe('glass');
-  expect(host.props.style).toEqual([{padding: 4}, {borderRadius: 12}]);
-  expect(host.props.variant).toBeUndefined();
-  expect(tree.root.findByType(Text).props.children).toBe('content');
-  // `MaterialView.supports(variant)` is the probe (false here); `supportsMaterialVariant` is its deprecated alias.
-  expect(MaterialView.supports('glass')).toBe(false);
-  expect(supportsMaterialVariant('blur')).toBe(false);
-});
 
 test('GlassContainerView without its native view renders its children in a plain View (layout props kept)', () => {
   setNativeForTesting({GlassContainer: null});

@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Astryx video view (an AstryxAudio player in an AVPlayerLayer, with picture in picture). See the .mm.
+// Lab code: not a support claim. Astryx video view (an AstryxAudio player in an AVPlayerLayer, with picture in
+// picture). See the .mm.
 #import <React/RCTViewComponentView.h>
 #import <UIKit/UIKit.h>
 

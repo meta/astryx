@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The bootstrap script's iOS copy (see AstryxWebBootstrap.h; src/web/bootstrap.test.ts compares it
-// with src/web/bootstrap.ts and the Android copy, between the BEGIN and END markers).
+// Lab code: not a support claim. The bootstrap script's iOS copy (see AstryxWebBootstrap.h; src/web/bootstrap.test.ts
+// compares it with src/web/bootstrap.ts and the Android copy, between the BEGIN and END markers).
 #import "AstryxWebBootstrap.h"
 
 NSString *AstryxWebBootstrapSource(void)

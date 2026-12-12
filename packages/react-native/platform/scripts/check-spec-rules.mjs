@@ -24,20 +24,16 @@
 //   R11 a method that is not in SHIPPED_BEFORE_STATUS_RULE (every module method as of the first platform release, frozen)
 //      resolves an object with `status`, `reason` and `message` (`status` is `ok`,
 //      `cancelled` or `error`; a domain outcome such as "not found" is a field of an `ok` result, never a status).
-//   R12 every `@deprecated` tag names the release that removes the member (`Removed in <major.minor.patch>.`), so the
-//      deprecation horizon is one sentence everywhere ("Removed in 0.8.0." for the aliases deprecated on core's 0.7 line) — checked over the whole
-//      package, with R17 (the release is ahead and breaking) and R18 (reaching it deletes the member), by
-//      check-deprecations.mjs beside this file, not here.
 //   R13 src/specs/first-release.json (each module's first release: its version and methods, the table `/testing`'s
 //      `'old'` fakes are generated from) agrees with the spec both ways: an entry names only methods the spec has, and
 //      every spec method outside the entry is declared optional (`name?(…)`: a binary of the first release lacks it), or
 //      is an event emitter (codegen has no optional emitter; the wrapper checks it is there).
-//      Contract revisions stay at 1, so the Version history no longer lists later methods;
+//      Contract revisions stay at 1, so the Version history lists no later methods;
 //   R14 no type exported from the public entry is a `status`-discriminated result: an object, or a union of objects,
 //      whose `status` member names an operation's outcome (`'cancelled'` or `'failed'`); results are
 //      `AstryxResult` (`ok`, `reason`, `message`) only, and a hook's, player's or field's `status` (`'loading' | 'ready'`,
 //      `'playing' | 'paused'`, `'error' | 'warning' | 'success'`) is state, not a result. The first build's seam shapes (`AuthSessionResult`,
-//      `FilePickerResult`) live in the library while its deprecated hooks need them.
+//      `FilePickerResult`) live in the library.
 //   R15 a string union a spec ships (an enum prop: `WithDefault<'a' | 'b', 'a'>` or `'a' | 'b'`) is frozen: its values
 //      equal src/specs/shipped-unions.json's record both ways. Codegen's enum parser aborts on a value it does not know,
 //      so a grown union would crash every older binary that receives the new value; new behaviour is a new prop. A new union is recorded with `--record-unions` (it adds missing entries, never changes one).
@@ -547,7 +543,7 @@ function scriptableViews(platformRoot) {
   return names;
 }
 
-/** Probes an opt-in entry exports that are not a view's (`is<View>Available`): a module's probe, a deprecated alias of an object's. */
+/** Probes an opt-in entry exports that are not a view's (`is<View>Available`): a module's probe, or an object's alias. */
 const NON_VIEW_PROBES = new Set(['isImageDecodingAvailable', 'isAndroidDatePickerAvailable', 'isStackHostAvailable', 'isTabsHostAvailable']);
 /** The one `Astryx*` object outside the object rule: the registry, whose interface is its own. */
 const UNTYPED_OBJECTS = new Set(['AstryxPlatform']);

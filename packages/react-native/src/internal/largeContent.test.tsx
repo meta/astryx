@@ -14,11 +14,8 @@ import {act} from 'react-test-renderer';
 import type {ReactTestInstance} from 'react-test-renderer';
 import {renderWithTheme} from '../../test/render';
 import {findByTestID, glyphScene, isIconGlyph} from '../../test/tree';
-import {BarButton} from '../BarButton/BarButton';
-import {FloatingHeader} from '../FloatingHeader/FloatingHeader';
 import {Icon} from '../Icon/Icon';
 import {IconButton} from '../IconButton/IconButton';
-import {SearchBar} from '../SearchBar/SearchBar';
 import {InsetsProvider} from '../platform/insets';
 import {
   LargeContentGlyph,
@@ -128,98 +125,10 @@ describe('largeContentProps and the glyph markers', () => {
 });
 
 describe('the library bar controls: the glyph is the image of the press that shows the viewer', () => {
-  it('BarButton: its drawn glyph is marked, inside the target carrying the viewer and its title; play to pause swaps the scene on the same marked glyph', () => {
-    let setPlaying: (playing: boolean) => void = () => undefined;
-    function Player(): React.JSX.Element {
-      const [playing, set] = React.useState(false);
-      setPlaying = set;
-      return (
-        <BarButton
-          id="p"
-          type="button"
-          icon={playing ? 'pause' : 'play'}
-          label={playing ? 'Pause' : 'Play'}
-          onClick={() => undefined}
-        />
-      );
-    }
-    const tree = renderWithTheme(<Player />);
-    const [glyph] = marked(tree.root);
-    expect(glyph).toBeDefined();
-    expect(viewerOf(glyph!)?.props).toMatchObject({
-      accessibilityShowsLargeContentViewer: true,
-      accessibilityLargeContentTitle: 'Play',
-    });
-    const playScene = glyph!.props.scene as string;
-    act(() => setPlaying(true));
-    const [after] = marked(tree.root);
-    expect(after!.props.scene).not.toBe(playScene);
-    expect(glyphScene(after!).shapes.length).toBeGreaterThan(0);
-    expect(viewerOf(after!)?.props.accessibilityLargeContentTitle).toBe(
-      'Pause',
-    );
-  });
-
-  it('BarButton with words (no icon) marks nothing', () => {
-    const tree = renderWithTheme(
-      <BarButton type="button" label="Done" onClick={() => undefined} />,
-    );
-    expect(marked(tree.root)).toHaveLength(0);
-  });
-
   it('IconButton marks its glyph only where it carries the viewer (a fixed-size control); a plain IconButton marks nothing', () => {
     const plain = renderWithTheme(
       <IconButton icon="play" label="Play" onClick={() => undefined} />,
     );
     expect(marked(plain.root)).toHaveLength(0);
-  });
-
-  it('FloatingHeader: each action press and the collapsed search press hold one marked glyph of their own glyph', () => {
-    const tree = renderWithTheme(
-      <InsetsProvider insets={{top: 59, right: 0, bottom: 34, left: 0}}>
-        <FloatingHeader
-          id="h"
-          title="Library"
-          search={{placeholder: 'Search', onPress: jest.fn()}}
-          actions={[
-            {
-              key: 'select',
-              label: 'Select',
-              icon: 'checkDouble',
-              onClick: () => undefined,
-            },
-          ]}
-          scrollY={new Animated.Value(0)}
-        />
-      </InsetsProvider>,
-    );
-    const select = findByTestID(tree.root, 'h-action-select');
-    expect(marked(select)).toHaveLength(1);
-    expect(viewerOf(marked(select)[0]!)).toBe(select);
-    const searchPress = findByTestID(tree.root, 'h-search-button');
-    expect(marked(searchPress)).toHaveLength(1);
-  });
-
-  it("SearchBar: the collapsed circle's press holds the marked search glyph", () => {
-    const tree = renderWithTheme(
-      <SearchBar id="l" placeholder="Search" onClick={() => undefined} />,
-    );
-    const circle = findByTestID(tree.root, 'l-circle');
-    expect(marked(circle)).toHaveLength(1);
-  });
-
-  it('Android: no control marks a glyph (no Large Content Viewer)', () => {
-    const tree = withOS('android', () =>
-      renderWithTheme(
-        <BarButton
-          type="button"
-          icon="play"
-          label="Play"
-          onClick={() => undefined}
-        />,
-      ),
-    );
-    expect(marked(tree.root)).toHaveLength(0);
-    expect(unmarked(tree.root)).toHaveLength(1);
   });
 });

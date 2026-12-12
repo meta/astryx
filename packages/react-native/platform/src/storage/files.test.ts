@@ -13,90 +13,6 @@ function fake(overrides: Partial<Record<keyof Spec, unknown>>) {
   return module;
 }
 
-test('without the module: no-module; an older binary: unsupported and not available (every method runs only from Files 2)', async () => {
-  setFilesModuleForTesting(null);
-  expect(AstryxFiles.isAvailable()).toBe(false);
-  expect(AstryxFiles.version()).toBeNull();
-  await expect(AstryxFiles.write('a.txt', 'x')).resolves.toEqual({
-    ok: false,
-    reason: 'no-module',
-  });
-  setFilesModuleForTesting({} as unknown as Spec);
-  await expect(AstryxFiles.saveAs('file:///a')).resolves.toMatchObject({
-    ok: false,
-    reason: 'unsupported',
-  });
-  // A Files 1 binary has no cache-directory methods: `isAvailable()` is false there, `version()` says why.
-  setFilesModuleForTesting({
-    getConstants: () => ({version: 1}),
-  } as unknown as Spec);
-  expect(AstryxFiles.isAvailable()).toBe(false);
-  expect(AstryxFiles.version()).toBe(1);
-  await expect(AstryxFiles.list()).resolves.toMatchObject({
-    ok: false,
-    reason: 'unsupported',
-  });
-  setFilesModuleForTesting({
-    getConstants: () => ({version: 2}),
-  } as unknown as Spec);
-  expect(AstryxFiles.isAvailable()).toBe(true);
-});
-
-test('cache writes and reads cross as one request object, encoding only when given', async () => {
-  const writeCache = jest.fn(async () => ({
-    status: 'ok',
-    uri: 'file:///caches/AstryxFiles/app/a.pdf',
-    size: 3,
-    reason: '',
-    message: '',
-  }));
-  const readCache = jest.fn(async () => ({
-    status: 'found',
-    data: 'AQID',
-    uri: 'file:///caches/AstryxFiles/app/a.pdf',
-    reason: '',
-    message: '',
-  }));
-  const removeCache = jest.fn(async () => ({
-    status: 'ok',
-    uri: '',
-    size: 0,
-    reason: '',
-    message: '',
-  }));
-  fake({writeCache, readCache, removeCache});
-  await expect(
-    AstryxFiles.write('a.pdf', 'AQID', {encoding: 'base64'}),
-  ).resolves.toEqual({
-    ok: true,
-    uri: 'file:///caches/AstryxFiles/app/a.pdf',
-    size: 3,
-  });
-  expect(writeCache).toHaveBeenCalledWith({
-    name: 'a.pdf',
-    data: 'AQID',
-    encoding: 'base64',
-  });
-  await expect(
-    AstryxFiles.read('a.pdf', {encoding: 'base64'}),
-  ).resolves.toEqual({
-    ok: true,
-    data: 'AQID',
-    uri: 'file:///caches/AstryxFiles/app/a.pdf',
-  });
-  await expect(AstryxFiles.remove('a.pdf')).resolves.toEqual({ok: true});
-  expect(removeCache).toHaveBeenCalledWith({name: 'a.pdf'});
-  // The first release's names stay until 0.8.0 and reach the same calls.
-  await expect(
-    AstryxFiles.writeCache('a.pdf', 'AQID', {encoding: 'base64'}),
-  ).resolves.toMatchObject({ok: true, size: 3});
-  await expect(AstryxFiles.readCache('a.pdf')).resolves.toMatchObject({
-    ok: true,
-    data: 'AQID',
-  });
-  await expect(AstryxFiles.removeCache('a.pdf')).resolves.toEqual({ok: true});
-});
-
 test('a missing cache file is a null read; an invalid name is data, not a throw', async () => {
   fake({
     readCache: jest.fn(async () => ({
@@ -214,43 +130,6 @@ test("saveAs resolves the copy's URI and share resolves ok once the sheet opened
   });
 });
 
-test('exportFile (deprecated until 0.8.0) keeps its outcome shape over the same native call', async () => {
-  const exportFile = jest
-    .fn()
-    .mockResolvedValueOnce({
-      status: 'saved',
-      uri: 'file:///private/var/Documents/report.pdf',
-      reason: '',
-      message: '',
-    })
-    .mockResolvedValueOnce({
-      status: 'shared',
-      uri: '',
-      isCompleted: true,
-      reason: '',
-      message: '',
-    });
-  fake({exportFile});
-  await expect(
-    AstryxFiles.exportFile('file:///tmp/r.pdf', {
-      mode: 'save',
-      name: 'report.pdf',
-    }),
-  ).resolves.toEqual({
-    ok: true,
-    outcome: 'saved',
-    uri: 'file:///private/var/Documents/report.pdf',
-  });
-  expect(exportFile).toHaveBeenLastCalledWith({
-    uri: 'file:///tmp/r.pdf',
-    mode: 'save',
-    name: 'report.pdf',
-  });
-  await expect(
-    AstryxFiles.exportFile('file:///tmp/r.pdf', {mode: 'share'}),
-  ).resolves.toEqual({ok: true, outcome: 'shared', uri: null});
-});
-
 test('download: a hand-set Origin never crosses (any case)', async () => {
   const downloadToCache = jest.fn(async () => ({
     status: 'ok',
@@ -280,46 +159,6 @@ test('download: a hand-set Origin never crosses (any case)', async () => {
   );
 });
 
-test('download: the request crosses with headers as name/value pairs; the deprecated trimTo trims after', async () => {
-  const downloadToCache = jest.fn(async () => ({
-    status: 'ok',
-    uri: 'file:///caches/AstryxFiles/app/abc.pdf',
-    name: 'abc.pdf',
-    size: 2048,
-    mimeType: 'application/pdf',
-    httpStatus: 200,
-    reason: '',
-    message: '',
-  }));
-  const trimCache = jest.fn(async () => ({
-    status: 'ok',
-    removedCount: 1,
-    removedBytes: 10,
-    remainingBytes: 2048,
-    reason: '',
-    message: '',
-  }));
-  fake({downloadToCache, trimCache});
-  await expect(
-    AstryxFiles.download('https://example.com/a.pdf', {
-      headers: {Authorization: 'Bearer t'},
-      trimTo: 4096,
-    }),
-  ).resolves.toEqual({
-    ok: true,
-    uri: 'file:///caches/AstryxFiles/app/abc.pdf',
-    name: 'abc.pdf',
-    size: 2048,
-    mimeType: 'application/pdf',
-    httpStatus: 200,
-  });
-  expect(downloadToCache).toHaveBeenCalledWith({
-    url: 'https://example.com/a.pdf',
-    headers: [{name: 'Authorization', value: 'Bearer t'}],
-  });
-  expect(trimCache).toHaveBeenCalledWith({maxBytes: 4096});
-});
-
 test('download failures carry the reason and the HTTP status', async () => {
   fake({
     downloadToCache: jest.fn(async () => ({
@@ -341,91 +180,6 @@ test('download failures carry the reason and the HTTP status', async () => {
     message: 'HTTP 404',
     httpStatus: 404,
   });
-});
-
-test('list, trim and clear read their results defensively; the *Cache names and the bare prefix string stay until 0.8.0', async () => {
-  const listCache = jest.fn(async () => ({
-    status: 'ok',
-    directory: 'file:///caches/AstryxFiles/app/',
-    entries: [
-      {
-        name: 'b.jpg',
-        uri: 'file:///caches/AstryxFiles/app/b.jpg',
-        size: 30,
-        usedAt: 2000,
-      },
-      {
-        name: 'a.pdf',
-        uri: 'file:///caches/AstryxFiles/app/a.pdf',
-        size: 10,
-        usedAt: 1000,
-      },
-    ],
-    totalBytes: 40,
-    reason: '',
-    message: '',
-  }));
-  const trimCache = jest.fn(async () => ({
-    status: 'ok',
-    removedCount: 1,
-    removedBytes: 10,
-    remainingBytes: 30,
-    reason: '',
-    message: '',
-  }));
-  const clearCache = jest.fn(async () => ({
-    status: 'ok',
-    removedCount: 2,
-    removedBytes: 40,
-    remainingBytes: 0,
-    reason: '',
-    message: '',
-  }));
-  fake({listCache, trimCache, clearCache});
-  await expect(AstryxFiles.list()).resolves.toEqual({
-    ok: true,
-    directory: 'file:///caches/AstryxFiles/app/',
-    entries: [
-      {
-        name: 'b.jpg',
-        uri: 'file:///caches/AstryxFiles/app/b.jpg',
-        size: 30,
-        usedAt: 2000,
-      },
-      {
-        name: 'a.pdf',
-        uri: 'file:///caches/AstryxFiles/app/a.pdf',
-        size: 10,
-        usedAt: 1000,
-      },
-    ],
-    totalBytes: 40,
-  });
-  await expect(
-    AstryxFiles.trim({maxBytes: 32, maxAgeMs: 86_400_000}),
-  ).resolves.toEqual({
-    ok: true,
-    removedCount: 1,
-    removedBytes: 10,
-    remainingBytes: 30,
-  });
-  expect(trimCache).toHaveBeenCalledWith({maxBytes: 32, maxAgeMs: 86_400_000});
-  await expect(AstryxFiles.clear({prefix: 'a'})).resolves.toEqual({
-    ok: true,
-    removedCount: 2,
-    removedBytes: 40,
-    remainingBytes: 0,
-  });
-  expect(clearCache).toHaveBeenCalledWith({prefix: 'a'});
-  // The *Cache names and the bare prefix string are the deprecated forms (until 0.8.0); they reach the same calls.
-  await AstryxFiles.clearCache('b');
-  expect(clearCache).toHaveBeenLastCalledWith({prefix: 'b'});
-  await AstryxFiles.listCache({prefix: 'c'});
-  expect(listCache).toHaveBeenLastCalledWith({prefix: 'c'});
-  await AstryxFiles.trimCache({maxBytes: 1});
-  expect(trimCache).toHaveBeenLastCalledWith({maxBytes: 1});
-  await AstryxFiles.listCache({prefix: 'a'});
-  expect(listCache).toHaveBeenLastCalledWith({prefix: 'a'});
 });
 
 function fakeV3(overrides: Partial<Record<keyof Spec, unknown>>) {

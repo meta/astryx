@@ -9,11 +9,11 @@
  *   field; under `render="drawn"` a `header` that draws that same AppHeader in the stack's header slot with Back; for a
  *   header that draws in place (floating, or `render="drawn"` over platform bars) the title alone and the platform's bar
  *   hidden. Back's words are the previous screen's title, so the previous screen's AppHeader title names it.
- * @position Between the library's AppHeader and the stack's options: the screen's options stay the deprecated shorthand;
+ * @position Between the library's AppHeader and the stack's options: the screen's options stay the shorthand;
  *   an AppHeader in the screen sets the keys it decides (the ones it drops go back to the screen's own).
  */
 import React, {useMemo, useRef, useSyncExternalStore} from 'react';
-import type {BarButtonItem} from '../../BarButton/BarButton.contract';
+import type {BarButtonItem} from '../../BarButton/internal/props';
 import {headerLeadingItems} from '../../AppHeader/AppHeader';
 import {
   HeaderScreenContext,
@@ -32,8 +32,8 @@ import type {
   HeaderProps,
   NavigationMenu,
   SearchBarOptions,
-  StackOptions,
 } from './options';
+import type {RouterStackOptions} from './options';
 
 type Side = 'leading' | 'trailing';
 
@@ -215,7 +215,7 @@ export function headerScreenOptions(
   store: HeaderStore,
   mode: 'bar' | 'inPlace',
   render: 'system' | 'drawn',
-): Partial<StackOptions> {
+): Partial<RouterStackOptions> {
   const resolved: ResolvedHeaderProps = store.get();
   // A header drawn over the screen: the platform's bar is hidden; the title still names the next screen's Back.
   if (mode === 'inPlace') return {title: resolved.title, headerShown: false};
@@ -225,10 +225,9 @@ export function headerScreenOptions(
       headerShown: true,
       header: slotRenderer(store),
     };
-  const options: Partial<StackOptions> = {
+  const options: Partial<RouterStackOptions> = {
     title: resolved.title,
     headerShown: true,
-    headerLargeTitleEnabled: resolved.variant === 'large',
   };
   if (resolved.subtitle !== undefined)
     options.headerSubtitle = resolved.subtitle;
@@ -250,7 +249,7 @@ export function headerScreenOptions(
 }
 
 /** What decides whether the options must be set again: their data (functions and React elements by kind only). */
-function optionsKey(options: Partial<StackOptions>): string {
+function optionsKey(options: Partial<RouterStackOptions>): string {
   return JSON.stringify(options, (_key, value: unknown) =>
     typeof value === 'function'
       ? '[fn]'
@@ -271,7 +270,7 @@ export function HeaderScreenBarProvider({
   children,
 }: {
   render: 'system' | 'drawn';
-  setOptions: (options: Partial<StackOptions>) => void;
+  setOptions: (options: Partial<RouterStackOptions>) => void;
   children: React.ReactNode;
 }): React.JSX.Element {
   const declared = useRef<Set<string>>(new Set());
@@ -285,7 +284,7 @@ export function HeaderScreenBarProvider({
       declare(store, mode) {
         unsubscribe.current?.();
         unsubscribe.current = null;
-        const apply = (options: Partial<StackOptions>) => {
+        const apply = (options: Partial<RouterStackOptions>) => {
           const key = optionsKey(options);
           if (key === lastKey.current) return;
           lastKey.current = key;
@@ -293,7 +292,7 @@ export function HeaderScreenBarProvider({
           for (const name of declared.current)
             if (!(name in now)) now[name] = undefined;
           declared.current = new Set(Object.keys(options));
-          latestSet.current(now as Partial<StackOptions>);
+          latestSet.current(now as Partial<RouterStackOptions>);
         };
         if (store === null) {
           if (declared.current.size > 0) apply({});

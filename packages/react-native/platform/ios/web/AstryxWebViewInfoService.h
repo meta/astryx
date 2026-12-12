@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxWebViewInfoService: AstryxWebViewInfo's work behind its engine-neutral seam protocol, with no
-// React Native dependency. React Native's Turbo Native Module (AstryxWebViewInfo.mm) holds one and forwards to it;
-// another engine links AstryxWebViewInfoService.mm and calls it directly.
+// Lab code: not a support claim. AstryxWebViewInfoService: AstryxWebViewInfo's work behind its engine-neutral seam
+// protocol, with no React Native dependency. React Native's Turbo Native Module (AstryxWebViewInfo.mm) holds one and
+// forwards to it; another engine links AstryxWebViewInfoService.mm and calls it directly.
 #import <Foundation/Foundation.h>
 #import "AstryxWebViewInfoModule.h"
 

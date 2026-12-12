@@ -19,10 +19,10 @@ export const SEARCH_ROW = 52;
 export const M3_BAR_ROW = 64;
 export const M3_LARGE_ROW = 88;
 /**
- * The room a measured row (the large title's, the search's) keeps above and below its content: the old rows' least
+ * The room a measured row (the large title's, the search's) keeps above and below its content: the fixed rows' least
  * centring room, so default-size content still fits them (iOS: the tallest themes' 44 dp heading 1 + 2 × 4 = 52; the
- * 44 pt search capsule + 2 × 4 = 52). A large title with a subtitle may grow at the default size (it overflowed the
- * 52 dp row before); Android's 56 dp search bar grows its row to 64 (it overflowed the 52 dp row before).
+ * 44 pt search capsule + 2 × 4 = 52). A large title with a subtitle may grow at the default size (it overflows a fixed
+ * 52 dp row); Android's 56 dp search bar grows its row to 64 (it overflows a fixed 52 dp row).
  */
 export const HEADER_ROW_ROOM = 4;
 /** Android (content props): the room above and below the 56 dp search bar (a 72 dp row: the field never meets the band's edge). */

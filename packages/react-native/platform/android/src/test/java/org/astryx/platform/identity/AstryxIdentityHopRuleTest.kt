@@ -54,7 +54,7 @@ class AstryxIdentityHopRuleTest {
     val withIdentity = OkHttpClient.Builder().sslSocketFactory(identityFactory, trust).cookieJar(jar).followRedirects(false).build()
     val plain = AstryxIdentityHopRule.withoutIdentity(withIdentity, trust)
     assertNotSame("another TLS socket factory", identityFactory, plain.sslSocketFactory)
-    assertSame("the same trust manager: the server's chain validated as before", trust, plain.x509TrustManager)
+    assertSame("the same trust manager: the server's chain validated as usual", trust, plain.x509TrustManager)
     assertSame("the same jar", jar, plain.cookieJar)
     assertSame("the same connection pool", withIdentity.connectionPool, plain.connectionPool)
     assertFalse(plain.followRedirects)

@@ -13,9 +13,3 @@ export function useRootTag(): number | undefined {
   const tag = Number(React.useContext(RootTagContext));
   return Number.isFinite(tag) && tag > 0 ? tag : undefined;
 }
-
-/**
- * @deprecated Plumbing, not app API (apps never handle root tags): the platform's own views and the library read it from
- * `./host`, where it stays. Removed in 0.8.0.
- */
-export const useRootTagDeprecated = useRootTag;

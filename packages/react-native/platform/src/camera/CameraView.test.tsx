@@ -309,25 +309,6 @@ test('takePhoto sends a numbered request and resolves with the native result; an
   });
 });
 
-test('focus goes to the native view; the simulated camera ignores it', () => {
-  const focus = jest
-    .spyOn(Commands, 'focus')
-    .mockImplementation(() => undefined);
-  const ref = React.createRef<CameraViewHandle>();
-  mount(<CameraView ref={ref} />);
-  act(() => ref.current!.focus(10, 20));
-  expect(focus).not.toHaveBeenCalled();
-  act(() => mounted.splice(0).forEach(tree => tree.unmount()));
-  registerCamera();
-  resetPlatformRegistryForTesting();
-  mount(<CameraView ref={ref} />);
-  act(() => ref.current!.focus({x: 10, y: 20}));
-  expect(focus).toHaveBeenCalledWith(expect.anything(), 10, 20);
-  // The positional form is the deprecated alias (until 0.8.0).
-  act(() => ref.current!.focus(3, 4));
-  expect(focus).toHaveBeenLastCalledWith(expect.anything(), 3, 4);
-});
-
 describe('Android without the permissions module (the PermissionsAndroid fallback)', () => {
   const os = Platform.OS;
   beforeEach(() => {

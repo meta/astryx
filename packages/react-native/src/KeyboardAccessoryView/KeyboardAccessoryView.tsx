@@ -27,7 +27,7 @@
  *   0 once the IME has settled and the padding matches — and its start/end reports set the padding with no layout
  *   animation (on the measured path; a drawn sheet's computed footer overlap is scheduled by the sheet from the same
  *   reports, AccessorySurfaceDockContext; a natively lifted drawn sheet's body provides a computed overlap of 0, so the
- *   dock there is parked and the panel's own lift dock carries it — a drag of the panel as the IME settles can no longer
+ *   dock there is parked and the panel's own lift dock carries it — a drag of the panel as the IME settles cannot
  *   land in its padding; a covered screen leaves it parked). iOS: a show, hide or height change rides on the render
  *   server — the dock animates its children to the keyboard's place with the keyboard's own duration and curve, in the
  *   keyboard's own transaction, as UIKit's input accessory view does, and the padding lands in one un-animated commit
@@ -102,7 +102,7 @@ const SETTLED_CORRECTION = {
  * covers the window's bottom band (the navigation bar under the IME, the bottom inset), so a frame the keyboard does not
  * overlap — one inside a surface already lifted to the IME's top, the drawn sheet, whose lift is the whole covered height
  * since the shared frame counts the navigation bar (platform/keyboard `dockedFrame`) — has no inset below it to rest
- * above. Without it (iOS, where UIKit places its sheets) a frame the keyboard misses keeps the resting inset, as before.
+ * above. Without it (iOS, where UIKit places its sheets) a frame the keyboard misses keeps the resting inset.
  *
  * `gap` (`keyboardGap`, default 0) is added above the keyboard while it covers the frame — part of the same padding, so
  * it lands in the keyboard change's one padding commit (which the native dock compensates) and the content never

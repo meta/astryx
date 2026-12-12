@@ -194,35 +194,6 @@ describe('NativeIconView', () => {
 });
 
 describe('AstryxIcons', () => {
-  it('without the module: no-module, not available, no version', async () => {
-    expect(AstryxIcons.isAvailable()).toBe(false);
-    expect(AstryxIcons.version()).toBeNull();
-    await expect(
-      AstryxIcons.prefetch({uris: ['a'], scale: 2}),
-    ).resolves.toEqual({ok: false, reason: 'no-module'});
-  });
-
-  it('hands the URIs and scale to the module once and answers its counts; an empty set costs nothing', async () => {
-    const module = prefetchModule();
-    setIconsModuleForTesting(module);
-    expect(AstryxIcons.isAvailable()).toBe(true);
-    expect(AstryxIcons.version()).toBe(1);
-    await expect(
-      AstryxIcons.prefetch({uris: [URI, 'http://h/b.png'], scale: 3}),
-    ).resolves.toEqual({ok: true, loaded: 2, failed: 0});
-    expect(module.prefetch).toHaveBeenCalledTimes(1);
-    expect(module.prefetch.mock.calls[0]![0]).toEqual({
-      uris: [URI, 'http://h/b.png'],
-      scale: 3,
-    });
-    await expect(AstryxIcons.prefetch({uris: [], scale: 3})).resolves.toEqual({
-      ok: true,
-      loaded: 0,
-      failed: 0,
-    });
-    expect(module.prefetch).toHaveBeenCalledTimes(1);
-  });
-
   it('maps the native answers: partial is ok with failures; unavailable is fetch-failed; not-allowed passes through; never rejects', async () => {
     setIconsModuleForTesting(
       prefetchModule({

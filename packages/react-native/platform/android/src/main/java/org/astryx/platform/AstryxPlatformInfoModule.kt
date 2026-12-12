@@ -1,8 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxPlatformInfo on Android: what this binary has (src/specs/NativeAstryxPlatformInfo.ts; the iOS
-// twin is ios/AstryxPlatformInfoService.mm). The work and its tables are AstryxPlatformInfoWork.kt; this class turns React
-// Native's values into the seam's. Nothing runs at module creation.
+// Lab code: not a support claim. AstryxPlatformInfo on Android: what this binary has
+// (src/specs/NativeAstryxPlatformInfo.ts; the iOS twin is ios/AstryxPlatformInfoService.mm). The work and its tables
+// are AstryxPlatformInfoWork.kt; this class turns React Native's values into the seam's. Nothing runs at module
+// creation.
 package org.astryx.platform
 
 import com.facebook.react.bridge.Arguments

@@ -178,7 +178,7 @@ const APP_FILE_PATH = /^(?:[^\\/\0.][^\\/\0]*\/)*[^\\/\0.][^\\/\0]*$/;
 /**
  * `astryx.shell.icon`: the app icon as one app-relative PNG (`"assets/icon.png"`, 1024×1024, opaque — checked when the
  * file is read, icon.js), from which both platforms' icon sets are derived. Null when not set: the app's own
- * `shell/ios/<set>.appiconset` and `shell/android/res/mipmap-*` (or the template's) are used, as before.
+ * `shell/ios/<set>.appiconset` and `shell/android/res/mipmap-*` (or the template's) are used, as usual.
  */
 function checkIcon(raw, where) {
   if (raw === undefined) return null;
@@ -543,27 +543,11 @@ function normalizePreview(raw) {
   return out;
 }
 
-/**
- * `astryx.stage` held the settings of the `stage` verb, which the package no longer ships. For one minor a block left in
- * package.json is accepted and ignored, with this warning (the shell generator and `apply` print it); it is refused
- * after that.
- */
-const RETIRED_STAGE_WARNING = 'astryx.stage is no longer read (the package no longer ships the retired `stage` verb): delete the "stage" block from the astryx section of package.json';
 
-/** @deprecated `astryx.stage` is no longer read; kept for one minor so existing callers keep working. */
-const STAGE_KEYS = ['source', 'provider'];
-
-/**
- * @deprecated `astryx.stage` is no longer read: this accepts any value and returns null. Kept for one minor so existing
- * callers keep working.
- */
-function normalizeStage(_raw) {
-  return null;
-}
-
-/** The warnings for an app's `astryx` block that are not errors: `[RETIRED_STAGE_WARNING]` when it still sets `stage`. */
+/** The warnings for an app's `astryx` block that are not errors. */
 function manifestWarnings(astryx) {
-  return isObject(astryx) && astryx.stage !== undefined ? [RETIRED_STAGE_WARNING] : [];
+  const warnings = [];
+  return warnings;
 }
 
 /** The environment variable that names the profiles to apply when no explicit list is given (comma-separated). */
@@ -589,15 +573,25 @@ function readManifest(appRoot, {profiles = []} = {}) {
     fail(`${file} could not be read (${error.message})`);
   }
   if (!isObject(json.astryx) || json.astryx.shell === undefined) fail(`${file} has no astryx.shell block. The least the generator needs:\n${MINIMAL_SHELL}\n(name: the Xcode project and Gradle root project; the rest — displayName, version, links, fonts, localizations, profiles — has defaults; the platform README's "Generated app shells" lists every key)`);
-  // `stage` is the retired `stage` block: ignored here, reported by manifestWarnings.
-  const {shell: rawShell, preview: rawPreview, stage: _retiredStage, ...rawPlugin} = json.astryx;
+  const {
+    shell: rawShell,
+    preview: rawPreview,
+    ...rawPlugin
+  } = json.astryx;
   // The plugin's options, checked by the plugin (unknown keys, capability names, usage strings, web and Android).
-  if (rawPlugin.web?.claimsOpenURL !== undefined) fail('astryx.web.claimsOpenURL is not a shell option: the generated shell\'s AstryxSceneDelegate and AstryxAppDelegate make the sign-in\'s URL claim themselves');
   const pluginOptions = rawPlugin;
   const pluginNormalized = plugin.normalize(pluginOptions);
   const shell = normalizeShell(rawShell, {profiles, capabilities: pluginNormalized.capabilities});
   const preview = normalizePreview(rawPreview);
-  return {appRoot, packageName: typeof json.name === 'string' ? json.name : null, pluginOptions, plugin: pluginNormalized, shell, preview, stage: null, warnings: manifestWarnings(json.astryx)};
+  return {
+    appRoot,
+    packageName: typeof json.name === 'string' ? json.name : null,
+    pluginOptions,
+    plugin: pluginNormalized,
+    shell,
+    preview,
+    warnings: manifestWarnings(json.astryx),
+  };
 }
 
-module.exports = {SHELL_REVISION, readManifest, selectedProfiles, PROFILE_ENV, normalizeShell, normalizePreview, normalizeStage, manifestWarnings, RETIRED_STAGE_WARNING, findAppRoot, profileOnlyKeys, SHELL_KEYS, PREVIEW_KEYS, STAGE_KEYS, PROFILE_KEYS, ORIENTATIONS, DEVICES, BACKUPS, HTTP_CACHES, DECLARED_META_DATA, SHELL_META_DATA, SHELL_KEYS_IOS};
+module.exports = {SHELL_REVISION, readManifest, selectedProfiles, PROFILE_ENV, normalizeShell, normalizePreview, manifestWarnings, findAppRoot, profileOnlyKeys, SHELL_KEYS, PREVIEW_KEYS, PROFILE_KEYS, ORIENTATIONS, DEVICES, BACKUPS, HTTP_CACHES, DECLARED_META_DATA, SHELL_META_DATA, SHELL_KEYS_IOS};

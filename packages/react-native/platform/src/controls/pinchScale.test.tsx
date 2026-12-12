@@ -17,9 +17,9 @@ import {
   recordedWarnings,
   resetPlatformForTesting,
   resetWarnings,
-  setNativeForTesting,
   setViewRegisteredForTesting,
 } from '../testing/index';
+import {setNativeForTesting} from '../nativeHandles';
 
 // The test renderer's host nodes carry no native tag; hand the frame event's attach one (the native module is the
 // preset's mock, so nothing is sent anywhere).

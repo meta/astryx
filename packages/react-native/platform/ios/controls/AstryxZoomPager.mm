@@ -749,7 +749,7 @@ static double AstryxClamp(double v, double lo, double hi)
           NSInteger target = ended ? [self panTurnTarget] : -1;
           if (target >= 0) [self goTo:target animated:YES];
           // A pinch handed on to this pan may have left the scale past its limits, and a cancelled pan has no fling:
-          // those settle as before; a released pan glides on with the finger's velocity.
+          // those settle as usual; a released pan glides on with the finger's velocity.
           else if (!ended || _zs < 1 || _zs > _zoomMax) [self settleZoom];
           else [self glideWithVelocityX:vx y:vy];
           break;

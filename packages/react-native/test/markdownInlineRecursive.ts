@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * The Markdown inline parser as it was before the slice fix (src/Markdown/internal/inline.ts at the Hermes slice audit), kept unchanged as the test oracle: it parses each link and image label by a recursive call on a copy of the
+ * The Markdown inline parser in its recursive form, kept as the test oracle: it parses each link and image label by a recursive call on a copy of the
  * label, so ~2,000 nested images overflow the call stack. The library's parser must build the same trees on every input
  * this one handles (src/Markdown/internal/inlineNesting.test.ts). Test-only; never imported by the library.
  */
@@ -143,7 +143,8 @@ function backtickRun(text: string, at: number): number {
 
 /**
  * One text's lookups, each built once on first use, so the parser stays linear in the text's length: an unclosed `[` or
- * backtick run used to scan to the end of the text, once per bracket or run (a text of 32,000 unclosed `[` took 9 s).
+ * backtick run is not scanned to the end of the text once per bracket or run (which would take 9 s on a text of
+ * 32,000 unclosed `[`).
  * Nothing here copies the text (Hermes copies a string slice; see the CodeBlock lexer's note).
  */
 class InlineScan {

@@ -172,7 +172,7 @@ describe('FloatingSurface hanging from its anchor (a pull-down at AX sizes)', ()
     );
   });
 
-  it('without it (Popover, HoverCard) the surface may span the bounds and is clamped away from the trigger, as before', () => {
+  it('without it (Popover, HoverCard) the surface may span the bounds and is clamped away from the trigger', () => {
     const plain = placed(EDGES.trailing, 'start', false);
     expect(plain.width).toBe(402 - 2 * MARGIN);
     expect(plain.left).toBe(MARGIN);

@@ -2,7 +2,8 @@
 
 /**
  * Code detection on the shared camera layer (CameraView `codeTypes`, `scanRegion`, `onCodesScanned`): the types, the
- * native event's mapping, and the de-duplication a scanner wants on top of the native stream. Exploration-only.
+ * native event's mapping, and the de-duplication a scanner wants on top of the native stream. Lab code: not a support
+ * claim.
  *
  * The native view (iOS AVCaptureMetadataOutput, Android CameraX + ZXing) already throttles: one `onCodesScanned` at
  * most every 100 ms while codes are in view, and one empty list when they leave. `createCodeDetector` turns that

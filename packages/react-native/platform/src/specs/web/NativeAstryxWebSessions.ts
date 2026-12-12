@@ -10,7 +10,7 @@
  * wrapper is `AstryxWebSessions` in src/web/sessions.ts.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-09.
- * Stability: exploration.
+ * Stability: lab.
  *
  * What it carries: `create`, `remove`; the `create` request's `allowsPageStorage` (web view revision 7: the view's
  * page gets no web storage; an older binary ignores the key and the view keeps storage on). Every method is optional

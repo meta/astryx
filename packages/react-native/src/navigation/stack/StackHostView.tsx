@@ -98,6 +98,7 @@ import {
   useShownCard,
   useTopAppearanceSlots,
 } from '../core/topScreenAppearance';
+import type {RouterStackOptions} from './options';
 
 export type StackHostViewProps = {
   views: StackHostViews;
@@ -137,7 +138,7 @@ type Track = {
  * navigator's `screenOptions`, its screen's `options`; with the `setOptions` overrides it left with). Theme colours are
  * read when options resolve (header and bar colours, tint, title colours, status bar), so a light/dark change that lands
  * with a pop — Android: the App's link-mode Back restores the saved mode in the commit that pops — re-themes the leaving
- * page's bar with its content; it had kept the old mode's colours over the new content until it was gone. An unchanged
+ * page's bar with its content, so its bar never keeps the previous mode's colours over the new content. An unchanged
  * theme resolves to the same values: the leaving screen shows what it left with.
  */
 export function cardOptions(
@@ -196,7 +197,7 @@ const ANDROID_LARGE_BAR_ESTIMATE = 112;
  */
 function barEstimate(options: StackOptions): number {
   if (isIOS()) return 44;
-  return options.headerLargeTitleEnabled === true
+  return (options as RouterStackOptions).headerLargeTitleEnabled === true
     ? ANDROID_LARGE_BAR_ESTIMATE
     : 64;
 }
@@ -498,7 +499,8 @@ export function StackHostView({
             __DEV__ &&
             render === 'drawn' &&
             !defaultChrome &&
-            options.headerSearchBarOptions !== undefined &&
+            (options as RouterStackOptions).headerSearchBarOptions !==
+              undefined &&
             options.header === undefined
           )
             warnDrawnSearchWithoutHeader(route.name);
@@ -540,25 +542,37 @@ export function StackHostView({
                               onSearchChange: (
                                 event: NativeSyntheticEvent<{text: string}>,
                               ) =>
-                                options.headerSearchBarOptions?.onChangeText?.(
+                                (
+                                  options as RouterStackOptions
+                                ).headerSearchBarOptions?.onChangeText?.(
                                   event.nativeEvent.text,
                                 ),
                               onSearchFocus: () =>
-                                options.headerSearchBarOptions?.onFocus?.(),
+                                (
+                                  options as RouterStackOptions
+                                ).headerSearchBarOptions?.onFocus?.(),
                               onSearchBlur: () =>
-                                options.headerSearchBarOptions?.onBlur?.(),
+                                (
+                                  options as RouterStackOptions
+                                ).headerSearchBarOptions?.onBlur?.(),
                               onSearchCancel: () =>
-                                options.headerSearchBarOptions?.onCancelButtonPress?.(),
+                                (
+                                  options as RouterStackOptions
+                                ).headerSearchBarOptions?.onCancelButtonPress?.(),
                               onSearchButtonPress: (
                                 event: NativeSyntheticEvent<{text: string}>,
                               ) =>
-                                options.headerSearchBarOptions?.onSearchButtonPress?.(
+                                (
+                                  options as RouterStackOptions
+                                ).headerSearchBarOptions?.onSearchButtonPress?.(
                                   event.nativeEvent.text,
                                 ),
                               onScopeChange: (
                                 event: NativeSyntheticEvent<{index: number}>,
                               ) =>
-                                options.headerSearchBarOptions?.onScopeChange?.(
+                                (
+                                  options as RouterStackOptions
+                                ).headerSearchBarOptions?.onScopeChange?.(
                                   event.nativeEvent.index,
                                 ),
                             }
@@ -681,7 +695,8 @@ export function StackHostView({
                                   render === 'system' &&
                                   options.headerShown !== false &&
                                   !nativeSearch
-                                    ? options.headerSearchBarOptions
+                                    ? (options as RouterStackOptions)
+                                        .headerSearchBarOptions
                                     : undefined
                                 }
                                 routeKey={route.key}

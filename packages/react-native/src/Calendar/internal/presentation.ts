@@ -2,7 +2,7 @@
 
 /**
  * @file src/Calendar/internal/presentation.ts
- * @input A date-family component's `presentation` / deprecated `nativePicker` props, its calendar system, whether the
+ * @input A date-family component's `presentation` / legacy `nativePicker` props, its calendar system, whether the
  *   native picker can express its props, the pointer kind, and the provider's state (platform switch + presentation default)
  * @output The surface the component draws: `native` (the platform's picker), `bottom-sheet`, `popover` or `text-input`
  *   (the Astryx surfaces), and whether an explicit `native` that cannot be honoured deserves a development warning
@@ -18,7 +18,7 @@
  *   - `native`: the native picker on every pointer; without a host the bottom sheet (touch) or popover (fine pointer),
  *     with the seam's one development warning per control.
  *   - `bottom-sheet`, `popover`, `text-input` (TimeInput): that Astryx surface on every pointer.
- *   - `nativePicker` (deprecated): `touch` → `adaptive-native`, `always` → `native`, `never` → `adaptive-bottom-sheet`
+ *   - `nativePicker` (core's legacy prop): `touch` → `adaptive-native`, `always` → `native`, `never` → `adaptive-bottom-sheet`
  *     (TimeInput: `text-input`); `presentation` wins when both are set.
  *   - A calendar other than gregory/iso8601, or props the native picker cannot express (seconds, an increment it cannot
  *     step by, presets or span limits): never native; an explicit `native` warns in development.
@@ -48,7 +48,7 @@ export type PickerPresentation =
   | 'adaptive-native';
 /** Core `InputPresentation`: TimeInput adds the typed-only surface. */
 export type InputPresentation = PickerPresentation | 'text-input';
-/** Core `LegacyNativePicker` (deprecated `nativePicker`). */
+/** Core `LegacyNativePicker` (`nativePicker`). */
 export type LegacyNativePicker = 'touch' | 'always' | 'never';
 /** What a date-family component draws. */
 export type PickerSurface =
@@ -117,7 +117,7 @@ export interface DatePresentationInput {
 
 export interface DatePresentationResolution {
   readonly surface: PickerSurface;
-  /** The value after the prop, the deprecated alias, the provider and the default. */
+  /** The value after the prop, the legacy `nativePicker`, the provider and the default. */
   readonly effective: SeamPresentation;
   /** What the component hands the seam (`bottom-sheet` when the calendar or the props rule native out). */
   readonly passed: SeamPresentation;

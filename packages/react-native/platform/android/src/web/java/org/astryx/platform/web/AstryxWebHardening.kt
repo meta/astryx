@@ -1,9 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The hardening script's Android copy (src/web/hardening.ts explains it; src/web/hardening.test.ts
-// compares the copies between the BEGIN and END markers). Android's WebView has no setting that turns WebRTC off, so
-// this document-start script, injected into every frame (WebViewCompat.addDocumentStartJavaScript with "*"), is the
-// layer here; AstryxWebViewManager.kt also denies every media capture permission request.
+// Lab code: not a support claim. The hardening script's Android copy (src/web/hardening.ts explains it;
+// src/web/hardening.test.ts compares the copies between the BEGIN and END markers). Android's WebView has no setting
+// that turns WebRTC off, so this document-start script, injected into every frame
+// (WebViewCompat.addDocumentStartJavaScript with "*"), is the layer here; AstryxWebViewManager.kt also denies every
+// media capture permission request.
 package org.astryx.platform.web
 
 internal object AstryxWebHardening {

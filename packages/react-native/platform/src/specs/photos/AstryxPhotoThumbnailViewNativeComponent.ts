@@ -15,7 +15,7 @@
  * photo access), `unreadable`, `not-allowed` (a Preview project).
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-13.
- * Stability: exploration.
+ * Stability: lab.
  *
  * Version history: 1 — initial.
  */

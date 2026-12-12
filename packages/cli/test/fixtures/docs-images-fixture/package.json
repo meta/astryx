@@ -1,0 +1,6 @@
+{
+  "name": "@astryx-fixtures/docs-images",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A doc with every form of image, read as a doc the CLI ships by the docsite's canary build and its browser check."
+}

@@ -76,7 +76,6 @@ export function Carousel({
   itemWidth = 'auto',
   hasPageDots = false,
   backGesture,
-  isBackSwipeAllowed,
   ...base
 }: CarouselProps): React.JSX.Element {
   useInspectable('Carousel', base);
@@ -219,9 +218,7 @@ export function Carousel({
       isRTL: a.isRTL,
     }),
     releasesScroll: true,
-    backGesture:
-      resolveBackGesture('Carousel', backGesture, isBackSwipeAllowed) ??
-      'atLeadingEdge',
+    backGesture: resolveBackGesture('Carousel', backGesture) ?? 'atLeadingEdge',
     isRTL: a.isRTL,
   });
   const OwnerView = drag.Frame;

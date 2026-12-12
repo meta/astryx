@@ -1,11 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. What a module's engine-neutral work (the Astryx*Work classes: the work behind each module's native
-// seam interface) asks of the engine that hosts it, with no engine type in sight: the application's context, the
-// runtime it serves (its identity and storage namespace), the activity to present over, a runtime permission prompt and
-// the Preview boundary's capability check. React Native's is AstryxReactModuleHost (one per React Native runtime, over
-// its ReactApplicationContext); another engine implements it over its own runtime. The iOS counterpart is
-// ios/AstryxEngineHooks.h.
+// Lab code: not a support claim. What a module's engine-neutral work (the Astryx*Work classes: the work behind each
+// module's native seam interface) asks of the engine that hosts it, with no engine type in sight: the application's
+// context, the runtime it serves (its identity and storage namespace), the activity to present over, a runtime
+// permission prompt and the Preview boundary's capability check. React Native's is AstryxReactModuleHost (one per React
+// Native runtime, over its ReactApplicationContext); another engine implements it over its own runtime. The iOS
+// counterpart is ios/AstryxEngineHooks.h.
 //
 // Lifecycle stays with the engine: a work object that cares has plain methods (`onHostResume`, `invalidate`) its
 // engine calls when its runtime resumes or goes away.

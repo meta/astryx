@@ -162,7 +162,7 @@ class AstryxLaunchHoldTest {
 
   @Test
   fun mountedScreenContentNeedsJavaScriptsWordAndNeverBeatsTheTestHook() {
-    // Without the word (another router, no router) the content fallback and its grace decide, as before.
+    // Without the word (another router, no router) the content fallback and its grace decide, as usual.
     val state = LaunchHoldState(graceMs = 100)
     val hold = begin(state)!!
     assertFalse(state.onPreDraw(hold, now = 0, rootHasContent = true, screenContentMounted = true))

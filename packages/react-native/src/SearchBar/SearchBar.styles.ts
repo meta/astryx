@@ -4,7 +4,7 @@
 // search glyph `space.s3` in, then the body-type text or the secondary placeholder; collapsed, a 44 pt glass circle with
 // the glyph. Android: Material 3's search bar: a 56 dp filled capsule (no glass; `backgroundMuted`, or `backgroundSurface` where muted is the page's colour, SearchField's `auto` fill), the 24 dp glyph `space.s4`
 // in; collapsed, a 48 dp icon button. iOS keeps the capsule at 44 pt and its words at the default size at every text size,
-// as the system's search field does (Settings' search at the largest accessibility size, build 57 visual review run); on
+// as the system's search field does (Settings' search at the largest accessibility size); on
 // Android the capsule grows by as much as its words' line grew (exactly 56 at the default size), as Material's does. The
 // glyph and the collapsed circle keep their size (the circle shows the large content viewer).
 import type {TextStyle, ViewStyle} from 'react-native';

@@ -8,7 +8,7 @@
  *   circle, centred), taking the press; with `menu`, a DropdownMenu (`presentation="auto"`) whose system menu host wraps
  *   the whole target, so the menu opens from the full frame and the target says its expanded state. The pressed overlay
  *   covers the drawing, not the target (`inset`). Library-internal: BarButton draws its face in it; IconButton and other
- *   system-menu triggers can reuse it for a full-target menu around a smaller drawing (build 38's gap b).
+ *   system-menu triggers can reuse it for a full-target menu around a smaller drawing.
  * @position BarButton (library addition)
  */
 import React from 'react';

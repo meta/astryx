@@ -200,7 +200,7 @@ class BlockLineSpanTest {
 
   /**
    * The screenshot-free evidence: the line bounds the span produces for the device input, beside what a span that
-   * re-centres the incoming metrics (the previous rule) produces for the same input. Written under the module's
+   * re-centres the incoming metrics (the recentring rule) produces for the same input. Written under the module's
    * build/reports/astryx/ when the module directory is known (the Gradle test task sets `astryx.moduleDir`).
    */
   @Test
@@ -213,7 +213,7 @@ class BlockLineSpanTest {
     text.appendLine("# blocks: h2 (84 px lines, 2 lines, gap 42), p1 (63 px, 7 lines, gap 42), p2 (63 px, 6 lines, gap 42), p3 (63 px, 11 lines)")
     text.appendLine("# first-line ascent handed in: h2 font, p1 -145, p2 -229, p3 -269; every later line: StaticLayout's carried metrics")
     text.appendLine()
-    text.appendLine("block line | recentring (previous rule): top bottom baseline descent pitch | block font (this change): top bottom baseline descent pitch")
+    text.appendLine("block line | recentring: top bottom baseline descent pitch | block font: top bottom baseline descent pitch")
     fixed.indices.forEach { i ->
       val r = recentred[i]
       val f = fixed[i]
@@ -229,8 +229,8 @@ class BlockLineSpanTest {
     val out = File(moduleDir, "build/reports/astryx/selectable-text-line-bounds.txt")
     out.parentFile.mkdirs()
     out.writeText(text.toString())
-    assertTrue("the previous rule reproduces the overlap", overlapping > 0)
-    assertEquals("this change draws every baseline inside its box", 0, fixed.count { it.descent < 0 })
+    assertTrue("the recentring rule reproduces the overlap", overlapping > 0)
+    assertEquals("the block font draws every baseline inside its box", 0, fixed.count { it.descent < 0 })
   }
 
   private fun dump(name: String, lines: List<Line>, blocks: List<Block>) {
@@ -238,7 +238,7 @@ class BlockLineSpanTest {
     lines.forEach { println("[$name] ${it.block} ${it.index} ${it.top} ${it.bottom} ${it.baseline} ${it.descent} ${it.height} (${blocks[it.block].lineHeight})") }
   }
 
-  /** The rule before this change: centre `lineHeight` on whatever metrics the layout hands in. */
+  /** The recentring rule, for comparison: centre `lineHeight` on whatever metrics the layout hands in. */
   private class RecentringSpan(private val lineHeight: Int, private val spacingAfter: Int, private val blockEnd: Int) : LineHeightSpan {
     override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, lineHeightPx: Int, fm: Paint.FontMetricsInt) {
       if (lineHeight > 0) {

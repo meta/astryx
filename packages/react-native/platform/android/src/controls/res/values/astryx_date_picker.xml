@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Exploration-only. Themes for Material 3's date and time picker dialogs (AstryxDatePickerModule.kt).
+<!-- Lab code: not a support claim. Themes for Material 3's date and time picker dialogs (AstryxDatePickerModule.kt).
      A React Native app's theme is usually AppCompat (Theme.AppCompat.DayNight.NoActionBar), and Material components
      refuse to inflate without a Material 3 theme. The dialogs therefore get a whole Material 3 dialog theme (applied
      over the activity's theme by the dialog's ContextThemeWrapper) plus the picker overlay's own items, copied from

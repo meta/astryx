@@ -9,9 +9,9 @@
 // excepts, and a name with no rule has its last label as its suffix (the implicit `*`). Hosts compare in ASCII
 // (punycode), lower case, without a trailing dot. Both sections are bundled, ICANN and private (`github.io`), as
 // browsers and Android's WebView read them, so the platforms agree. The table is read once, on first use, from the
-// pod's resource bundle. **It fails safe:** a missing, empty or unparsable table (no rule) makes every name its own
-// public suffix (logged once) — cookies stay host-only and no wildcard identity binding matches — never the implicit
-// rule, which would make `co.uk` look registrable.
+// package's `public-suffix.txt` resource when it carries one. **It fails safe:** a missing, empty or unparsable table
+// (no rule) makes every name its own public suffix (logged once) — cookies stay host-only and no wildcard identity
+// binding matches — never the implicit rule, which would make `co.uk` look registrable.
 #import "AstryxPublicSuffix.h"
 
 #import <os/log.h>
@@ -62,19 +62,24 @@ static AstryxPublicSuffixTable *AstryxTable(void)
   static AstryxPublicSuffixTable *table;
   static dispatch_once_t once;
   dispatch_once(&once, ^{
-    NSString *text = nil;
-    // The list ships as the pod's `AstryxPlatform_publicSuffix` resource bundle (CocoaPods) or in the Swift package
-    // target's own resource bundle (SwiftPM, SWIFTPM_MODULE_BUNDLE), where the file sits at the root.
-    NSURL *bundleURL = [[NSBundle bundleForClass:AstryxPublicSuffixTable.class] URLForResource:@"AstryxPlatform_publicSuffix" withExtension:@"bundle"];
-    NSURL *file = bundleURL != nil ? [[NSBundle bundleWithURL:bundleURL] URLForResource:@"public-suffix" withExtension:@"txt"] : nil;
+    // The list ships, when the package carries it, as the pod's `AstryxPlatform_publicSuffix` resource bundle
+    // (CocoaPods) or in the Swift package target's own resource bundle (SwiftPM, SWIFTPM_MODULE_BUNDLE), at its root.
+    NSString *text = AstryxPublicSuffixBundledText([NSBundle bundleForClass:AstryxPublicSuffixTable.class]);
 #ifdef SWIFTPM_MODULE_BUNDLE
-    if (file == nil) file = [SWIFTPM_MODULE_BUNDLE URLForResource:@"public-suffix" withExtension:@"txt"];
+    if (text == nil) text = AstryxPublicSuffixBundledText(SWIFTPM_MODULE_BUNDLE);
 #endif
-    if (file != nil) text = [NSString stringWithContentsOfURL:file encoding:NSUTF8StringEncoding error:nil];
-    if (text == nil) os_log_error(os_log_create("org.astryx.platform", "public-suffix"), "the bundled public suffix table is missing");
+    if (text == nil) os_log(os_log_create("org.astryx.platform", "public-suffix"), "no public suffix table in the package: every name is its own public suffix");
     table = AstryxParseTable(text ?: @"");
   });
   return table;
+}
+
+NSString *_Nullable AstryxPublicSuffixBundledText(NSBundle *bundle)
+{
+  NSURL *bundleURL = [bundle URLForResource:@"AstryxPlatform_publicSuffix" withExtension:@"bundle"];
+  NSURL *file = bundleURL != nil ? [[NSBundle bundleWithURL:bundleURL] URLForResource:@"public-suffix" withExtension:@"txt"] : nil;
+  if (file == nil) file = [bundle URLForResource:@"public-suffix" withExtension:@"txt"];
+  return file != nil ? [NSString stringWithContentsOfURL:file encoding:NSUTF8StringEncoding error:nil] : nil;
 }
 
 void AstryxPublicSuffixUseTable(NSString *_Nullable text)

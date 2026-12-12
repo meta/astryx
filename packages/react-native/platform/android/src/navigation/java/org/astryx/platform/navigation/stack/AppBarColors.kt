@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The stack app bar's default colours in a Material context (AstryxScreenAppBar.recolor): what a bar
-// built in that context starts with, read from the same styles Material's views read when they are created, so a
-// light/dark change recolours the existing bar instead of building a new one.
+// Lab code: not a support claim. The stack app bar's default colours in a Material context
+// (AstryxScreenAppBar.recolor): what a bar built in that context starts with, read from the same styles Material's
+// views read when they are created, so a light/dark change recolours the existing bar instead of building a new one.
 package org.astryx.platform.navigation.stack
 
 import android.content.Context

@@ -3,7 +3,7 @@
 /**
  * The drawn Popover never clamps over its own trigger: its FloatingSurface caps it to the roomier side (`capsContent`),
  * and its body (CappedBody) scrolls inside the cap with a bottom-edge fade while content remains below. Fractional heights
- * that used to read as "fits neither side" fit (fit.test covers fitsIn); here the body's behaviour under a cap.
+ * fit rather than reading as "fits neither side" (fit.test covers fitsIn); here the body's behaviour under a cap.
  */
 import React from 'react';
 import {StyleSheet, Text, TextInput} from 'react-native';

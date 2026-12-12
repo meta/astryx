@@ -19,7 +19,7 @@
 //   sets, a new size) dispatches `topCameraFrame` {x, y, scale} once per change (an unchanged camera sends nothing, so
 //   none at rest; PanZoomCamera.FrameGate), plus once with the current camera when frames are turned on, handed
 //   straight to Android's NativeAnimatedNodesManager (DragFrameRoute, the drag snap's route), so
-//   `Animated.attachNativeEvent` maps it and no frame crosses to JavaScript (C++ Animated on: dispatched as before).
+//   `Animated.attachNativeEvent` maps it and no frame crosses to JavaScript (C++ Animated on: dispatched as usual).
 // - Revision 3, `topTap` {x, y, viewX, viewY}: a one-finger single tap from GestureDetector's onSingleTapConfirmed (the
 //   double-tap detector's own: it comes once the double-tap timeout has passed and never for either tap of a double
 //   tap), dropped when the touch became a pan (past the slop) or a pinch, a second finger landed, or the touch stopped a

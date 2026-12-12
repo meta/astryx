@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxVideoView (stage 2): renders an AstryxAudio player (opened with `video`) in
+// Lab code: not a support claim. AstryxVideoView (stage 2): renders an AstryxAudio player (opened with `video`) in
 // Media3's PlayerView with no controller (the library draws the controls) and offers picture in picture.
 // Spec: src/specs/AstryxVideoViewNativeComponent.ts.
 //

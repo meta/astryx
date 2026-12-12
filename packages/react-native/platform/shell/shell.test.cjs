@@ -33,7 +33,7 @@ const MANIFEST = {
     name: 'ArtifactRnAstryx',
     displayName: 'Sample RN Astryx',
     entry: 'index.app',
-    launchModule: 'ArtifactsLive',
+    launchModule: 'ShowcaseLive',
     version: '1.0',
     build: 7,
     links: [{scheme: 'artifactsrnastryx', hosts: ['open']}],
@@ -43,7 +43,7 @@ const MANIFEST = {
     android: {applicationId: 'org.astryx.artifacts.rnastryx', properties: {edgeToEdgeEnabled: true}},
     profiles: {
       dev: {displayName: 'Sample RN Dev', ios: {icon: 'AppIconDev'}},
-      testing: {entry: 'index.testing', launchModules: ['ArtifactsLiveMock', 'ArtifactsUnmountBench']},
+      testing: {entry: 'index.testing', launchModules: ['ShowcaseLiveMock', 'ShowcaseUnmountBench']},
     },
   },
 };
@@ -52,19 +52,30 @@ const MANIFEST = {
 const LIBRARY_ROOT = path.resolve(__dirname, '..', '..');
 /** Locale names for `dataName`'s cases. */
 const DATA_NAMES = ['ar', 'de', 'en', 'fr', 'he', 'kok', 'kok-Latn', 'pt', 'pt-PT', 'sr', 'zh'];
-/** This checkout's library version and the locales of its plural-data modules. */
-const LIBRARY_VERSION = require('../../package.json').version;
-const LIBRARY_DATA_NAMES = fs.readdirSync(path.join(LIBRARY_ROOT, 'src/shell/plural-data')).filter(file => file.endsWith('.ts')).map(file => file.slice(0, -3)).sort();
 
-/** A stand-in of `@formatjs/intl-pluralrules` in an app's node_modules: an app that still lists it (the rc.16 workaround). */
-function installData(root, {version = '6.3.1', names = DATA_NAMES} = {}) {
+/**
+ * A stand-in of `@formatjs/intl-pluralrules` (the library's optional peer) in an app's node_modules, its exports map as
+ * the real package's (no `./package.json`); `list` also adds it to the app's dependencies.
+ */
+function installData(root, {version = '6.3.1', names = DATA_NAMES, list = true} = {}) {
   const dir = path.join(root, 'node_modules/@formatjs/intl-pluralrules');
   fs.mkdirSync(path.join(dir, 'locale-data'), {recursive: true});
-  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({name: '@formatjs/intl-pluralrules', version, exports: {'.': './index.js', './locale-data/*': './locale-data/*'}}));
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({name: '@formatjs/intl-pluralrules', version, exports: {'.': './index.js', './polyfill.js': './polyfill.js', './locale-data/*': './locale-data/*'}}));
+  fs.writeFileSync(path.join(dir, 'index.js'), '// class\n');
+  fs.writeFileSync(path.join(dir, 'polyfill.js'), '// polyfill\n');
   for (const name of names) {
     fs.writeFileSync(path.join(dir, `locale-data/${name}.js`), '// data\n');
     fs.writeFileSync(path.join(dir, `locale-data/${name}.d.ts`), 'export {};\n');
   }
+  if (list) listData(root, version);
+}
+
+/** Adds `@formatjs/intl-pluralrules` to the app's dependencies (installed or not). */
+function listData(root, version = '6.3.1') {
+  const file = path.join(root, 'package.json');
+  const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+  manifest.dependencies = {...manifest.dependencies, '@formatjs/intl-pluralrules': version};
+  fs.writeFileSync(file, JSON.stringify(manifest, null, 2));
 }
 
 /** A temporary app folder with the manifest, two fonts (one a duplicate copy left out by the negated glob), an icon set and a lock. */
@@ -98,16 +109,15 @@ function fixture(manifest = MANIFEST, {assets = true} = {}) {
 }
 
 /**
- * `fixture`, with the library installed in the app as a stand-in folder of its own (its package.json and its
- * plural-data modules, no node_modules), so the generator reads the plural-rules data from the app's install the way
- * an installed package does: never from this package's own development install.
+ * `fixture`, with the library installed in the app as a stand-in folder of its own (its package.json, no
+ * node_modules), so the generator reads what the app resolves the way an installed package does: never this package's
+ * own development install (whose node_modules has @formatjs/intl-pluralrules, a development dependency).
  */
 function isolatedFixture(manifest = MANIFEST, options = {}) {
   const root = fixture(manifest, options);
   const library = path.join(root, 'node_modules/@astryxdesign/react-native');
   fs.mkdirSync(path.join(library, 'src/shell'), {recursive: true});
   fs.copyFileSync(path.join(LIBRARY_ROOT, 'package.json'), path.join(library, 'package.json'));
-  fs.symlinkSync(path.join(LIBRARY_ROOT, 'src/shell/plural-data'), path.join(library, 'src/shell/plural-data'), 'dir');
   return root;
 }
 
@@ -121,7 +131,7 @@ const text = (files, name) => {
 
 test('the manifest: defaults, profiles composing in order, and the keys a profile may not change', () => {
   const base = normalizeShell(MANIFEST.shell);
-  assert.equal(base.launchModule, 'ArtifactsLive');
+  assert.equal(base.launchModule, 'ShowcaseLive');
   assert.deepEqual(base.launchModules, []);
   assert.equal(base.android.namespace, 'org.astryx.artifacts.rnastryx');
   assert.deepEqual(base.profiles, ['dev', 'testing']);
@@ -129,7 +139,7 @@ test('the manifest: defaults, profiles composing in order, and the keys a profil
   assert.equal(both.displayName, 'Sample RN Dev');
   assert.equal(both.ios.icon, 'AppIconDev');
   assert.equal(both.entry, 'index.testing');
-  assert.deepEqual(both.launchModules, ['ArtifactsLiveMock', 'ArtifactsUnmountBench']);
+  assert.deepEqual(both.launchModules, ['ShowcaseLiveMock', 'ShowcaseUnmountBench']);
   assert.deepEqual(both.applied, ['dev', 'testing']);
   assert.equal(both.name, 'ArtifactRnAstryx');
   assert.throws(() => normalizeShell(MANIFEST.shell, {profiles: ['ship']}), /no profile "ship" \(the profiles are dev, testing\)/);
@@ -160,7 +170,7 @@ test('the manifest refuses what a typo or a hand-written key would be', () => {
   assert.throws(() => withShell({ios: {...MANIFEST.shell.ios, infoPlist: {UIAppFonts: []}}}), /written by the generator/);
   assert.throws(() => withShell({ios: {...MANIFEST.shell.ios, infoPlist: {AstryxLaunchModules: ['X']}}}), /written by the generator/);
   assert.throws(() => withShell({ios: {...MANIFEST.shell.ios, infoPlist: {NSCameraUsageDescription: 'x'}}}), /written by the config plugin/);
-  assert.throws(() => withShell({ios: {...MANIFEST.shell.ios, infoPlist: {AstryxAuthClaimsOpenURL: true}}}), /not an Apple key nor one the platform declares/); // deprecated: no key turns the URL claim on
+  assert.throws(() => withShell({ios: {...MANIFEST.shell.ios, infoPlist: {AstryxAuthClaimsOpenURL: true}}}), /not an Apple key nor one the platform declares/); // no key turns the URL claim on
   assert.throws(() => withShell({ios: {...MANIFEST.shell.ios, infoPlist: {MyOwnKey: true}}}), /not an Apple key nor one the platform declares/);
   assert.throws(() => withShell({ios: {...MANIFEST.shell.ios, infoPlist: {UIFileSharingEnabled: null}}}), /UIFileSharingEnabled matches none of/); // the schema refuses null before the plist rule
   assert.throws(() => withShell({android: {applicationId: 'org.example.app', metaData: {'org.astryx.platform.launchModule': 'X'}}}), /written from launchModule/);
@@ -170,16 +180,13 @@ test('the manifest refuses what a typo or a hand-written key would be', () => {
   assert.equal(ok.ios.infoPlist.UIFileSharingEnabled, true);
 });
 
-test('readManifest: the plugin options are the plugin\'s, with no deprecation warning; a missing block says where to look', () => {
+test('readManifest: the plugin options are the plugin\'s, with no warning; a missing block says where to look', () => {
   const root = fixture();
   const manifest = readManifest(root);
   assert.deepEqual(manifest.plugin.capabilities, ['camera', 'media', 'web']);
-  assert.deepEqual(manifest.plugin.warnings.filter(warning => /claimsOpenURL/.test(warning)), []);
   assert.equal(manifest.plugin.web.callbackScheme, 'artifactsrnastryx');
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({name: 'x', astryx: {capabilities: []}}));
   assert.throws(() => readManifest(root), /no astryx\.shell block\. The least the generator needs:\n\{\n  "astryx": \{\n    "shell": \{\n      "name": "MyApp",\n      "ios": \{\n        "bundleIdentifier": "com\.example\.myapp"\n      \},\n      "android": \{\n        "applicationId": "com\.example\.myapp"\n      \}/);
-  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({name: 'x', astryx: {...MANIFEST, web: {...MANIFEST.web, claimsOpenURL: true}}}));
-  assert.throws(() => readManifest(root), /claimsOpenURL is not a shell option/);
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({name: 'x', astryx: {...MANIFEST, capabilities: ['camera', 'nope']}}));
   assert.throws(() => readManifest(root), /unknown capabilities nope/);
 });
@@ -227,16 +234,6 @@ test('iOS: the launch fonts the shell warms are the default theme family\'s upri
   assert.doesNotMatch(text(none.ios, 'ArtifactRnAstryx/Info.plist'), /AstryxLaunchFonts/);
 });
 
-test('a retired astryx.stage block is ignored with one warning naming the fix; the shell is the same as without it', async () => {
-  const {RETIRED_STAGE_WARNING, normalizeStage} = require('./manifest');
-  const plain = await shell.generate(fixture());
-  const retired = await shell.generate(fixture({...MANIFEST, stage: {source: 'package'}}));
-  assert.deepEqual(retired.warnings, [RETIRED_STAGE_WARNING]);
-  assert.match(RETIRED_STAGE_WARNING, /delete the "stage" block/);
-  assert.equal(retired.manifest.stage, null);
-  assert.equal(text(retired.ios, 'ArtifactRnAstryx/Info.plist'), text(plain.ios, 'ArtifactRnAstryx/Info.plist'));
-  assert.equal(normalizeStage({anything: true}), null, 'the deprecated checker accepts any value');
-});
 
 test('iOS: the template project with the manifest, the launch keys, the fonts, the icon set and the plugin\'s declarations', async () => {
   const root = fixture();
@@ -244,7 +241,7 @@ test('iOS: the template project with the manifest, the launch keys, the fonts, t
   assert.deepEqual(warnings, []);
   const plist = text(ios, 'ArtifactRnAstryx/Info.plist');
   assert.match(plist, /<key>CFBundleDisplayName<\/key>\n\t<string>Sample RN Astryx<\/string>/);
-  assert.match(plist, /<key>AstryxLaunchModule<\/key>\n\t<string>ArtifactsLive<\/string>/);
+  assert.match(plist, /<key>AstryxLaunchModule<\/key>\n\t<string>ShowcaseLive<\/string>/);
   assert.doesNotMatch(plist, /AstryxLaunchModules/);
   // The bundle root is the generated pre-entry, which imports the manifest's entry last.
   assert.match(plist, /<key>AstryxBundleRoot<\/key>\n\t<string>\.astryx\/entry<\/string>/);
@@ -419,7 +416,7 @@ test('Android: the template project with the manifest, the launch meta-data, the
   const {android, warnings} = await shell.generate(root);
   assert.deepEqual(warnings, []);
   const manifest = text(android, 'app/src/main/AndroidManifest.xml');
-  assert.match(manifest, /android:name="org.astryx.platform.launchModule" android:value="ArtifactsLive"/);
+  assert.match(manifest, /android:name="org.astryx.platform.launchModule" android:value="ShowcaseLive"/);
   assert.doesNotMatch(manifest, /platform\.launchModules/);
   assert.match(manifest, /<data android:scheme="artifactsrnastryx" \/>\n\s*<data android:host="open" \/>/);
   assert.match(manifest, /android:name="android.permission.CAMERA"/);
@@ -486,26 +483,27 @@ test('profiles: dev + testing compose; a shipped shell lists no test module anyw
   const both = await shell.generate(root, {profiles: ['dev', 'testing']});
   assert.deepEqual(both.manifest.shell.applied, ['dev', 'testing']);
   const plist = text(both.ios, 'ArtifactRnAstryx/Info.plist');
-  assert.match(plist, /<key>AstryxLaunchModules<\/key>\n\t<array>\n\t\t<string>ArtifactsLiveMock<\/string>\n\t\t<string>ArtifactsUnmountBench<\/string>/);
+  assert.match(plist, /<key>AstryxLaunchModules<\/key>\n\t<array>\n\t\t<string>ShowcaseLiveMock<\/string>\n\t\t<string>ShowcaseUnmountBench<\/string>/);
   assert.match(plist, /<string>Sample RN Dev<\/string>/);
   assert.match(plist, /<key>AstryxBundleRoot<\/key>\n\t<string>\.astryx\/entry<\/string>/);
   assert.match(text(both.entry, 'entry.js'), /^import '\.\.\/index\.testing';$/m);
   assert.match(text(both.ios, 'ArtifactRnAstryx.xcodeproj/project.pbxproj'), /ASSETCATALOG_COMPILER_APPICON_NAME = AppIconDev;/);
-  assert.match(text(both.android, 'app/src/main/AndroidManifest.xml'), /launchModules" android:value="ArtifactsLiveMock,ArtifactsUnmountBench"/);
+  assert.match(text(both.android, 'app/src/main/AndroidManifest.xml'), /launchModules" android:value="ShowcaseLiveMock,ShowcaseUnmountBench"/);
   assert.match(text(both.android, 'app/build.gradle'), /entryFile = file\("\.\.\/\.\.\/\.astryx\/entry\.js"\)/);
   for (const files of [ship.ios, ship.android, ship.entry]) {
     for (const [, {content}] of files) {
       const body = Buffer.isBuffer(content) ? content.toString('latin1') : content;
-      assert.doesNotMatch(body, /ArtifactsLiveMock|ArtifactsUnmountBench|index\.testing/);
+      assert.doesNotMatch(body, /ShowcaseLiveMock|ShowcaseUnmountBench|index\.testing/);
     }
   }
 });
 
 // ---- The pre-entry (.astryx/entry.js) -----------------------------------------------------------------------------------
 
-test('the pre-entry: en, then each declared language once, then the manifest\'s entry; the bundle root on both platforms', async () => {
-  const {entrySource, dataName, pluralRulesData, ENTRY_ROOT} = require('./entry');
+test('the pre-entry without the plural-rules package: the library\'s shell entry, the fonts, then the manifest\'s entry; the bundle root on both platforms', async () => {
+  const {pluralRulesData, ENTRY_ROOT} = require('./entry');
   const root = isolatedFixture();
+  assert.deepEqual(pluralRulesData(root), {package: null, version: null, names: []});
   const {entry} = await shell.generate(root);
   // The font registry derived from the manifest's fonts rides beside the pre-entry, which registers it before the app's entry.
   assert.deepEqual([...entry.keys()], ['fonts.json', 'fonts.js', 'entry.js', '.generated.json']);
@@ -513,7 +511,6 @@ test('the pre-entry: en, then each declared language once, then the manifest\'s 
     text(entry, 'entry.js'),
     [
       '// Generated by @astryxdesign/react-native shell from package.json (astryx.shell). Do not edit: .astryx/ is written again by every build.',
-      "import '@astryxdesign/react-native/shell/plural-data/en';",
       "import '@astryxdesign/react-native/shell';",
       "import './fonts.js';",
       "import '../index.app';",
@@ -544,96 +541,82 @@ test('the pre-entry: en, then each declared language once, then the manifest\'s 
   assert.deepEqual([...fontless.entry.keys()], ['entry.js', '.generated.json']);
   assert.doesNotMatch(text(fontless.entry, 'entry.js'), /fonts\.js/);
   assert.equal(ENTRY_ROOT, '.astryx/entry');
+  // Declared localizations without the package: still no plural imports (the engine's rules or the fallback serve).
+  const localized = await shell.generate(isolatedFixture({...MANIFEST, shell: {...MANIFEST.shell, localizations: ['ar', 'ru']}}));
+  assert.doesNotMatch(text(localized.entry, 'entry.js'), /intl-pluralrules|plural-data/);
+});
+
+test('the pre-entry with the plural-rules package: its polyfill, en and each declared language once, before the library\'s shell entry', async () => {
+  const {entrySource, dataName, pluralRulesData} = require('./entry');
+  const root = isolatedFixture({...MANIFEST, shell: {...MANIFEST.shell, localizations: ['ar', 'en-GB', 'he', 'pt-BR', 'pt-PT', 'zh-Hant', 'ar-EG']}});
+  installData(root);
+  const {entry} = await shell.generate(root);
   // Declared localizations, in manifest order after en (deduplicated, en once); a region or script tag uses its
   // language's data unless CLDR gives it rules of its own (pt-PT).
-  const localized = await shell.generate(isolatedFixture({...MANIFEST, shell: {...MANIFEST.shell, localizations: ['ar', 'en-GB', 'he', 'pt-BR', 'pt-PT', 'zh-Hant', 'ar-EG']}}));
   assert.deepEqual(
-    text(localized.entry, 'entry.js').split('\n').filter(line => line.startsWith('import ') && line !== "import './fonts.js';"),
-    [...['en', 'ar', 'he', 'pt', 'pt-PT', 'zh'].map(name => `import '@astryxdesign/react-native/shell/plural-data/${name}';`), "import '@astryxdesign/react-native/shell';", "import '../index.app';"],
+    text(entry, 'entry.js').split('\n').filter(line => line.startsWith('import ') && line !== "import './fonts.js';"),
+    ["import '@formatjs/intl-pluralrules/polyfill.js';", ...['en', 'ar', 'he', 'pt', 'pt-PT', 'zh'].map(name => `import '@formatjs/intl-pluralrules/locale-data/${name}.js';`), "import '@astryxdesign/react-native/shell';", "import '../index.app';"],
   );
-  // The names: the locales the library has a module for (CLDR has no rules of its own for kok).
-  assert.deepEqual(pluralRulesData(root), {version: LIBRARY_VERSION, names: LIBRARY_DATA_NAMES});
-  assert.ok(pluralRulesData(root).names.includes('pt-PT'));
-  assert.ok(!pluralRulesData(root).names.includes('kok'));
+  // The names: the locales the package has data for, read from the app's install.
+  assert.deepEqual(pluralRulesData(root), {package: '@formatjs/intl-pluralrules', version: '6.3.1', names: [...DATA_NAMES].sort()});
   assert.equal(dataName('PT-pt', DATA_NAMES), 'pt-PT');
   assert.equal(dataName('kok-Latn', DATA_NAMES), 'kok-Latn');
   assert.equal(dataName('kok-Deva', DATA_NAMES), 'kok');
   assert.equal(dataName('sr-Latn', DATA_NAMES), 'sr');
-  // No conditionals, no require, nothing but data imports, the library's shell entry, the font registration and the entry.
-  // Every bare import names the library (an app always declares it): never its dependency, which pnpm keeps from the app.
-  for (const line of entrySource(localized.manifest, {names: DATA_NAMES}).split('\n').slice(1).filter(Boolean)) assert.match(line, /^import '(@astryxdesign\/react-native\/shell\/plural-data\/[A-Za-z-]+|@astryxdesign\/react-native\/shell|\.\.\/index\.app)';$/);
-  for (const line of entrySource(localized.manifest, {names: DATA_NAMES}, {fonts: true}).split('\n').slice(1).filter(Boolean)) assert.match(line, /^import '(@astryxdesign\/react-native\/shell\/plural-data\/[A-Za-z-]+|@astryxdesign\/react-native\/shell|\.\/fonts\.js|\.\.\/index\.app)';$/);
+  // No conditionals, no require: the polyfill, data imports, the library's shell entry, the font registration and the
+  // entry. Every bare import names a package the app lists (the library, and the plural-rules package it listed).
+  const data = {package: '@formatjs/intl-pluralrules', names: DATA_NAMES};
+  const manifest = {shell: {entry: 'index.app', localizations: ['ar', 'pt-PT']}};
+  for (const line of entrySource(manifest, data).split('\n').slice(1).filter(Boolean)) assert.match(line, /^import '(@formatjs\/intl-pluralrules\/polyfill\.js|@formatjs\/intl-pluralrules\/locale-data\/[A-Za-z-]+\.js|@astryxdesign\/react-native\/shell|\.\.\/index\.app)';$/);
+  for (const line of entrySource(manifest, data, {fonts: true}).split('\n').slice(1).filter(Boolean)) assert.match(line, /^import '(@formatjs\/intl-pluralrules\/polyfill\.js|@formatjs\/intl-pluralrules\/locale-data\/[A-Za-z-]+\.js|@astryxdesign\/react-native\/shell|\.\/fonts\.js|\.\.\/index\.app)';$/);
+  // A language the package has no rules for is refused by name.
+  const klingon = isolatedFixture({...MANIFEST, shell: {...MANIFEST.shell, localizations: ['en', 'tlh']}});
+  installData(klingon);
+  await assert.rejects(() => shell.generate(klingon), /"tlh" has no plural rules in @formatjs\/intl-pluralrules/);
 });
 
-test('the pre-entry needs only the library: its data modules hold the rules, with rules for each declared language', async () => {
-  // No @formatjs/intl-pluralrules anywhere in the app: the shell generates, and the data modules import nothing.
-  const root = isolatedFixture();
-  assert.ok(!fs.existsSync(path.join(root, 'node_modules/@formatjs')));
-  const {entry} = await shell.generate(root, {platforms: ['ios']});
-  assert.match(text(entry, 'entry.js'), /^import '@astryxdesign\/react-native\/shell\/plural-data\/en';$/m);
-  for (const name of LIBRARY_DATA_NAMES) assert.doesNotMatch(fs.readFileSync(path.join(LIBRARY_ROOT, 'src/shell/plural-data', `${name}.ts`), 'utf8'), /^\s*(import|export) .* from |^\s*import '|require\(/m, name);
-  await assert.rejects(() => shell.generate(isolatedFixture({...MANIFEST, shell: {...MANIFEST.shell, localizations: ['en', 'tlh']}})), /"tlh" has no plural rules in @astryxdesign\/react-native/);
+test('an app that lists the plural-rules package without installing it is refused with its own package manager\'s install command', async () => {
+  for (const [lockfile, install] of [['pnpm-lock.yaml', 'pnpm install'], ['yarn.lock', 'yarn install'], ['package-lock.json', 'npm install']]) {
+    const root = isolatedFixture();
+    listData(root);
+    fs.writeFileSync(path.join(root, lockfile), '');
+    await assert.rejects(() => shell.generate(root), new RegExp(`the app lists @formatjs/intl-pluralrules but it is not installed \\(run ${install}\\)`), lockfile);
+  }
 });
 
 /**
  * An app as pnpm installs it (its default isolated node_modules): the library's real folder in the store
- * (node_modules/.pnpm/<id>/node_modules/@astryxdesign/react-native), linked from the app's node_modules; the
- * library has no dependency for the pre-entry. `modules`:
- * the locale names the library has plural-data modules for (null: a library that predates them).
+ * (node_modules/.pnpm/<id>/node_modules/@astryxdesign/react-native), linked from the app's node_modules. `appData`: the
+ * app lists and installs @formatjs/intl-pluralrules itself.
  */
-function pnpmFixture({modules = ['ar', 'en'], appData = false, lockfile = 'pnpm-lock.yaml', slim = false} = {}) {
+function pnpmFixture({appData = false, lockfile = 'pnpm-lock.yaml'} = {}) {
   const root = fixture(MANIFEST);
   const store = path.join(root, 'node_modules/.pnpm/@astryxdesign+react-native@0.1.0/node_modules');
   const library = path.join(store, '@astryxdesign/react-native');
   fs.mkdirSync(library, {recursive: true});
   fs.writeFileSync(path.join(library, 'package.json'), JSON.stringify({name: '@astryxdesign/react-native', version: '0.1.0'}));
-  if (modules && slim) {
-    // The slim package: no TypeScript source copy, only the compiled lib/ modules (and their declarations).
-    fs.mkdirSync(path.join(library, 'lib/src/shell/plural-data'), {recursive: true});
-    for (const name of modules) {
-      fs.writeFileSync(path.join(library, `lib/src/shell/plural-data/${name}.js`), '"use strict";\n');
-      fs.writeFileSync(path.join(library, `lib/src/shell/plural-data/${name}.d.ts`), 'export {};\n');
-    }
-  } else if (modules) {
-    fs.mkdirSync(path.join(library, 'src/shell/plural-data'), {recursive: true});
-    for (const name of modules) fs.writeFileSync(path.join(library, `src/shell/plural-data/${name}.ts`), 'export {};\n');
-  }
   fs.mkdirSync(path.join(root, 'node_modules/@astryxdesign'), {recursive: true});
   fs.symlinkSync(library, path.join(root, 'node_modules/@astryxdesign/react-native'), 'dir');
-  if (appData) installData(root); // the rc.16 workaround: the app lists the data package itself
+  if (appData) installData(root, {names: ['ar', 'en']});
   if (lockfile) fs.writeFileSync(path.join(root, lockfile), '');
   return {root, library, store};
 }
 
-test('pnpm\'s isolated node_modules: the pre-entry reaches the data through the library (resolved from the library\'s store folder, never from the app), and an app that also lists the old data package keeps working', async () => {
+test('pnpm\'s isolated node_modules: every bare import of the pre-entry is a package the app lists (the library; the plural-rules package only when the app lists it)', async () => {
   const {root, library} = pnpmFixture();
   assert.ok(!fs.existsSync(path.join(root, 'node_modules/@formatjs')), 'the app\'s node_modules has no @formatjs (pnpm gives an app only what it declares)');
   const {libraryRoot, pluralRulesData} = require('./entry');
   assert.equal(libraryRoot(root).root, fs.realpathSync(library), 'the library the app resolves, at its real (store) folder');
-  // The data names: the library's modules.
-  assert.deepEqual(pluralRulesData(root), {version: '0.1.0', names: ['ar', 'en']});
-  const generated = await shell.generate(root);
-  const entry = text(generated.entry, 'entry.js');
-  assert.match(entry, /^import '@astryxdesign\/react-native\/shell\/plural-data\/en';$/m);
+  assert.deepEqual(pluralRulesData(root), {package: null, version: null, names: []});
+  const entry = text((await shell.generate(root)).entry, 'entry.js');
   for (const specifier of [...entry.matchAll(/^import '([^']+)';$/gm)].map(match => match[1])) {
-    assert.ok(specifier.startsWith('.') || specifier === '@astryxdesign/react-native/shell' || specifier.startsWith('@astryxdesign/react-native/shell/plural-data/'), `${specifier}: the app declares only the library`);
+    assert.ok(specifier.startsWith('.') || specifier === '@astryxdesign/react-native/shell', `${specifier}: the app declares only the library`);
   }
-  // The rc.16 workaround (the app lists @formatjs/intl-pluralrules too): the same pre-entry; that copy is unused.
-  const workaround = pnpmFixture({appData: true});
-  assert.equal(text((await shell.generate(workaround.root)).entry, 'entry.js'), entry);
-  assert.ok(fs.existsSync(path.join(workaround.root, 'node_modules/@formatjs/intl-pluralrules/package.json')));
-});
-
-test('the slim package (no src/ TypeScript): the locale data names come from its compiled lib/ modules, and the pre-entry is the same as with sources', async () => {
-  const {root} = pnpmFixture({slim: true});
-  const {pluralRulesData} = require('./entry');
-  assert.deepEqual(pluralRulesData(root), {version: '0.1.0', names: ['ar', 'en']});
-  const slimEntry = text((await shell.generate(root)).entry, 'entry.js');
-  const sources = pnpmFixture();
-  assert.equal(slimEntry, text((await shell.generate(sources.root)).entry, 'entry.js'));
-  // Neither layout: the library predates the modules (the message is unchanged).
-  const none = pnpmFixture({modules: null});
-  assert.throws(() => pluralRulesData(none.root), /has no shell\/plural-data modules \(it predates them\)/);
+  // The app lists @formatjs/intl-pluralrules: its polyfill and data, resolved from the app's own node_modules.
+  const listed = pnpmFixture({appData: true});
+  assert.deepEqual(pluralRulesData(listed.root), {package: '@formatjs/intl-pluralrules', version: '6.3.1', names: ['ar', 'en']});
+  const listedEntry = text((await shell.generate(listed.root)).entry, 'entry.js');
+  assert.match(listedEntry, /^import '@formatjs\/intl-pluralrules\/polyfill\.js';\nimport '@formatjs\/intl-pluralrules\/locale-data\/en\.js';\nimport '@astryxdesign\/react-native\/shell';$/m);
 });
 
 test('the Gradle wrapper pins the checksum of the distribution it names: the template\'s properties plus distributionSha256Sum; an unrecorded version fails', async () => {
@@ -718,13 +701,6 @@ test('the Gradle plugin builds where it is when it sits under the app\'s node_mo
   assert.match(root, /contains\("node_modules"\)/);
 });
 
-test('a library that predates the plural-data modules is refused with the app\'s own package manager\'s commands', async () => {
-  for (const [lockfile, exec] of [['pnpm-lock.yaml', 'pnpm exec'], ['yarn.lock', 'yarn'], ['package-lock.json', 'npx']]) {
-    const old = pnpmFixture({modules: null, lockfile});
-    await assert.rejects(() => shell.generate(old.root), new RegExp(`@astryxdesign/react-native 0\\.1\\.0 at .* has no shell/plural-data modules \\(it predates them\\).*\\(${exec} astryx-react-native shell\\)`, 's'), lockfile);
-  }
-});
-
 test('ensureEntry: null for an app without astryx.shell; writes an absent pre-entry (with the font registry); fails on one that differs', async () => {
   const plain = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-shell-'));
   fs.writeFileSync(path.join(plain, 'package.json'), JSON.stringify({name: 'plain'}));
@@ -759,19 +735,19 @@ test('ensureEntry after a package upgrade: a .astryx/ an earlier version wrote (
     const older = fs.readFileSync(entry, 'utf8').replace(/^\/\/.*\n/, '// generated by an earlier release\n');
     fs.writeFileSync(entry, older);
     const m = marker(root);
-    m.version = '0.0.1-rc.17';
+    m.version = '0.0.1-beta.17';
     m.files['entry.js'] = require('crypto').createHash('sha256').update(older).digest('hex');
     fs.writeFileSync(path.join(root, '.astryx/.generated.json'), `${JSON.stringify(m, null, 2)}\n`);
     return older;
   };
   const lines = [];
   const log = line => lines.push(line);
-  // 1. Pristine output of rc.17 → regenerated, one line, current afterwards.
+  // 1. Pristine output of an earlier release → regenerated, one line, current afterwards.
   const root = fixture();
   await shell.ensureEntry(root, {log});
   assert.equal(marker(root).version, version);
   const older = olderOutput(root);
-  assert.deepEqual(shell.entryUpgradeable(root), {upgradable: true, from: '0.0.1-rc.17'});
+  assert.deepEqual(shell.entryUpgradeable(root), {upgradable: true, from: '0.0.1-beta.17'});
   assert.equal(await shell.ensureEntry(root, {log}), path.join(root, '.astryx/entry.js'));
   assert.deepEqual(lines, [`Updated .astryx/ for @astryxdesign/react-native ${version}`]);
   assert.notEqual(fs.readFileSync(path.join(root, '.astryx/entry.js'), 'utf8'), older);
@@ -806,7 +782,7 @@ test('ensureEntry after a package upgrade: a .astryx/ an earlier version wrote (
   assert.equal(await shell.ensureEntry(adopt, {log}), path.join(adopt, '.astryx/entry.js'));
   assert.deepEqual(lines, []);
   assert.equal(marker(adopt).version, version);
-  // 4. No marker (a folder from before rc.18, as rc.16's) whose files all open with the generator's header and bear its names:
+  // 4. No marker (an earlier generator's folder) whose files all open with the generator's header and bear its names:
   // regenerated, the old folder moved aside by exact path (never deleted), the line says where.
   const unmarked = fixture();
   await shell.ensureEntry(unmarked, {log});

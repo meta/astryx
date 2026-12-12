@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxAudio version 4's peak levels (iOS twin: ios/media/AstryxAudioLevels.mm).
+// Lab code: not a support claim. AstryxAudio version 4's peak levels (iOS twin: ios/media/AstryxAudioLevels.mm).
 //
 // - The source is local (`file://`, `content://`, the app's `android.resource://` raw resource or `asset:///` file):
 //   MediaExtractor picks its first audio track and MediaCodec decodes it to linear PCM (16-bit, or float where the

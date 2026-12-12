@@ -38,7 +38,7 @@ static BOOL AstryxCookieDomainAllowed(NSString *domain, NSString *host)
   if ([d isEqualToString:h]) return YES;
   if (AstryxIsIPHost(h) || AstryxIsIPHost(d)) return NO;
   if ([d hasPrefix:@"."] || ![d containsString:@"."] || ![h hasSuffix:[@"." stringByAppendingString:d]]) return NO;
-  // Fails closed: without the bundled table (no VERSION line read) no parent domain is allowed, only host-only cookies.
+  // Fails closed: without the package's table (no VERSION line read) no parent domain is allowed, only host-only cookies.
   if (AstryxPublicSuffixListVersion().length == 0) return NO;
   return !AstryxIsPublicSuffix(d);
 }

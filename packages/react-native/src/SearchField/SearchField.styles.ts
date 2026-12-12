@@ -50,8 +50,8 @@ export const useSearchFieldStyles = createStyles(a => {
     fieldSurface: {backgroundColor: c.backgroundSurface} satisfies ViewStyle,
     /**
      * `fill="auto"` when its fill is faint on the page (1 pt in the emphasized border colour: the default border, a
-     * translucent white in dark themes, is about as faint as the fill; a hairline was one device pixel, which build 57's
-     * dark Search tab showed as practically invisible), and every fill under Increase Contrast (1 pt in the contrast
+     * translucent white in dark themes, is about as faint as the fill; a hairline is one device pixel, practically
+     * invisible on a dark Search tab), and every fill under Increase Contrast (1 pt in the contrast
      * border, which is the emphasized one unless the theme defines its own).
      */
     fieldEdge: {
@@ -93,8 +93,8 @@ export const useSearchFieldStyles = createStyles(a => {
     cancelClosed: {width: 0} satisfies ViewStyle,
     /** iOS 26+: the glass circle's slot is not clipped (its halo reaches past the circle; a clip squared it off). */
     cancelGlass: {overflow: 'visible'} satisfies ViewStyle,
-    // M4: the absolute Cancel was measured inside the clip while the clip was 0 wide, so Yoga shrank it to fit and the
-    // label truncated ("C…") — then the clip only ever opened to that truncated width. It now lays out in a fixed-width
+    // An absolute Cancel measured inside the clip while the clip is 0 wide would be shrunk by Yoga to fit, its label
+    // truncated ("C…"), and the clip would only ever open to that truncated width. It lays out in a fixed-width
     // measuring box (wider than any Cancel label; the clip hides the rest) and the button keeps its natural width.
     cancel: {
       position: 'absolute',

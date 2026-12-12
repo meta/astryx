@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Where the app runtime's shared-store web views keep their data on Android, and what AstryxWebData's
-// clear reaches (web view revision 9; docs/architecture/web-storage-policy.md §2.6). Pure: JVM-tested
+// Lab code: not a support claim. Where the app runtime's shared-store web views keep their data on Android, and what
+// AstryxWebData's clear reaches (web view revision 9; docs/architecture/web-storage-policy.md §2.6). Pure: JVM-tested
 // (AstryxWebStoreRuleTest); the effects live in AstryxWebView (the profile set on the view) and AstryxWebDataStore (the
 // clear). The iOS twin is the page store in ios/web/AstryxWebView.mm and ios/web/AstryxWebData.mm.
 //

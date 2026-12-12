@@ -16,8 +16,6 @@ import type {
   BarItem,
   NavigationMenu,
   SearchBarOptions,
-  StackHeaderInternalOptions,
-  StackOptions,
   TitleStyle,
 } from './options';
 import {formatNumber} from '../../i18n/numbers';
@@ -26,6 +24,7 @@ import {Platform, processColor} from 'react-native';
 import {isAndroid, isIOS} from '../../platform/constants';
 import type {ColorValue} from 'react-native';
 import {meetsRevision} from '../../../platform/src/revisionEpoch';
+import type {RouterStackOptions} from './options';
 
 export function itemId(item: BarItem, index: number, side: string): string {
   return item.id ?? `${side}${index}`;
@@ -139,7 +138,7 @@ export function toNativeItems(
  * right and toolbar items by id).
  */
 export function findMenu(
-  options: StackOptions,
+  options: RouterStackOptions,
   barItemId: string,
 ): NavigationMenu | undefined {
   if (barItemId === '') return options.headerTitleMenu;
@@ -149,7 +148,7 @@ export function findMenu(
 
 /** The item the host reported a press for (searching left, right and toolbar items by id). */
 export function findItem(
-  options: StackOptions,
+  options: RouterStackOptions,
   id: string,
 ): BarItem | undefined {
   const groups: Array<[readonly BarItem[] | undefined, string]> = [
@@ -172,7 +171,7 @@ const warned = new Set<string>();
  * trailing → leading and their items have another shape, so honouring them would silently reverse an app's buttons.
  * Development says so once per key, naming the rename and the reversal.
  */
-export function warnRemovedItemKeys(options: StackOptions): void {
+export function warnRemovedItemKeys(options: RouterStackOptions): void {
   const legacy = options as {
     unstable_headerLeftItems?: unknown;
     unstable_headerRightItems?: unknown;
@@ -186,7 +185,7 @@ export function warnRemovedItemKeys(options: StackOptions): void {
   if (legacy.unstable_headerRightItems !== undefined) {
     warnOnce(
       'unstable_headerRightItems',
-      'Navigation: `unstable_headerRightItems` is not supported and is ignored; use `headerRightItems` and reverse the array (it lists items leading → trailing; the old key listed the trailing-most first).',
+      'Navigation: `unstable_headerRightItems` is not supported and is ignored; use `headerRightItems` and reverse the array (it lists items leading → trailing; `unstable_headerRightItems` lists the trailing-most first).',
     );
   }
 }
@@ -235,7 +234,7 @@ function nativeTitleStyle(style: TitleStyle): TitleStyle {
 /** Native screen props for a route's options (everything but routeKey/active/events). */
 /** `nativeSearch`: the screen's header search is the native field (`usesNativeSearch`); its options then cross. */
 export function toNativeScreenProps(
-  options: StackOptions,
+  options: RouterStackOptions,
   render: 'system' | 'drawn',
   icons?: NavigationIconSet,
   weight?: IconWeight,
@@ -243,7 +242,9 @@ export function toNativeScreenProps(
   nativeSearch = false,
 ): Partial<Defined<StackScreenNativeProps>> {
   const props: Partial<Record<keyof StackScreenNativeProps, unknown>> = {};
-  const copy = <K extends keyof StackOptions & keyof StackScreenNativeProps>(
+  const copy = <
+    K extends keyof RouterStackOptions & keyof StackScreenNativeProps,
+  >(
     key: K,
   ) => {
     if (options[key] !== undefined) props[key] = options[key];
@@ -324,10 +325,7 @@ export function toNativeScreenProps(
       options.headerLargeTitleStyle,
     );
   // The composed header's in-row large title (StackHeader; StackScreen revision 17 — an older binary ignores the key).
-  if (
-    (options as StackOptions & StackHeaderInternalOptions)
-      .headerLargeTitleInRow === true
-  )
+  if (options.headerLargeTitleInRow === true)
     props.headerLargeTitleInRow = true;
   // v1 push animations; the host has no `slide_from_bottom` yet: it pushes with the default animation (said once in
   // development, never silently).
@@ -395,7 +393,7 @@ export const LARGE_TITLE_IN_ROW_REVISION = 17;
  * button makes UIKit show it below the row again (Android keeps it in the row beside the back arrow).
  */
 export function largeTitleCollapses(
-  options: StackOptions,
+  options: RouterStackOptions,
   render: 'system' | 'drawn',
   isRoot: boolean,
   stackScreenRevision: number | null,
@@ -408,9 +406,7 @@ export function largeTitleCollapses(
     options.headerLargeTitleEnabled !== true
   )
     return false;
-  const inRow =
-    (options as StackOptions & StackHeaderInternalOptions)
-      .headerLargeTitleInRow === true;
+  const inRow = options.headerLargeTitleInRow === true;
   if (
     !inRow ||
     !meetsRevision(stackScreenRevision, LARGE_TITLE_IN_ROW_REVISION)
@@ -422,7 +418,7 @@ export function largeTitleCollapses(
 }
 
 export function usesNativeSearch(
-  options: StackOptions,
+  options: RouterStackOptions,
   render: 'system' | 'drawn',
   stackScreenRevision: number | null,
 ): boolean {
@@ -471,7 +467,7 @@ export function toNativeSearchBarOptions(
   return out;
 }
 
-export function isModalPresentation(options: StackOptions): boolean {
+export function isModalPresentation(options: RouterStackOptions): boolean {
   return options.presentation !== undefined && options.presentation !== 'card';
 }
 
@@ -484,7 +480,7 @@ export function isModalPresentation(options: StackOptions): boolean {
  * reports them; the host's report wins. A platform or dynamic colour counts as opaque (the system's backgrounds are), as
  * the host resolves it.
  */
-export function extendsUnderBar(options: StackOptions): boolean {
+export function extendsUnderBar(options: RouterStackOptions): boolean {
   if (isAndroid())
     return (
       options.headerShown === false ||

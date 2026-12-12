@@ -1,8 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxAccessibilitySettingsService: AstryxAccessibilitySettings's work behind its engine-neutral
-// seam protocol, with no React Native dependency. React Native's Turbo Native Module (AstryxAccessibilitySettings.mm)
-// holds one and forwards to it; another engine links AstryxAccessibilitySettingsService.mm and calls it directly.
+// Lab code: not a support claim. AstryxAccessibilitySettingsService: AstryxAccessibilitySettings's work behind its
+// engine-neutral seam protocol, with no React Native dependency. React Native's Turbo Native Module
+// (AstryxAccessibilitySettings.mm) holds one and forwards to it; another engine links
+// AstryxAccessibilitySettingsService.mm and calls it directly.
 #import <Foundation/Foundation.h>
 #import "AstryxAccessibilitySettingsModule.h"
 

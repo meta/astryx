@@ -12,7 +12,7 @@
  * (the doc app's saved Light/Dark). The launch storyboard / splash cannot follow it (the system draws it
  * before any app code runs); the first frame of the app's window does.
  *
- * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-12. Stability: exploration.
+ * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-12. Stability: lab.
  *
  *   override  'light' | 'dark' | 'system' ('system': nothing saved; the window follows the system). Strings on the
  *             wire, never a codegen enum (rule 15): a newer JavaScript may send a value an older binary does not know,

@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxIconView: one ImageView drawing a theme icon mask for the library's Icon, in the view's
-// first frame when the mask is at hand (AstryxIconCache; the iOS twin is ios/icons/AstryxIconView.mm). Engine-neutral:
-// this file names no React Native type (React Native's view manager is AstryxIconViewManager.kt).
+// Lab code: not a support claim. AstryxIconView: one ImageView drawing a theme icon mask for the library's Icon, in the
+// view's first frame when the mask is at hand (AstryxIconCache; the iOS twin is ios/icons/AstryxIconView.mm).
+// Engine-neutral: this file names no React Native type (React Native's view manager is AstryxIconViewManager.kt).
 // The mask is tinted with `tintColor` (SRC_IN: the PNG's alpha is the shape), fitted inside the view (aspect fit, as
 // `<Image resizeMode="contain">`), and flipped for `mirrored`.
 // Preview boundary (AstryxIconSource): the engine that creates the view decides which remote and file masks it may draw

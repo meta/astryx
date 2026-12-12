@@ -9,7 +9,7 @@
  *   Android: the drawn header's title menu with the same rows. A change plays `select`;
  * - trailing: New chat (`compose`) and More (a header menu: Voice mode and Settings…, a form sheet route).
  * The page is the library ChatLayout (composer docked, scroll-to-latest pill) around the library ChatMessageList
- * (a plain list in document order resting at its end — not inverted, 0.1.0-rc.5; `isStreaming` while a reply is written), or — before the first message — the new
+ * (a plain list in document order resting at its end — not inverted; `isStreaming` while a reply is written), or — before the first message — the new
  * chat's greeting and suggestion chips in ChatLayout's `emptyState`. A finished or stopped reply is announced once by
  * the list (`announceOnComplete`, with the app's words: "Reply finished. …"), streamed or shown at once; the list is
  * keyed by the chat so leaving a chat mid-reply announces nothing. The library docks the composer (ChatLayout's

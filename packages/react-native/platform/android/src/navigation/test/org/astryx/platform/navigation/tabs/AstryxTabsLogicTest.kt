@@ -203,8 +203,8 @@ class AstryxTabsLogicTest {
     assertFalse(AstryxTabsLogic.rebuildsOnConfiguration(day, day, 1.3f, 1.3f, followsSystemScheme = true))
   }
 
-  // A light/dark switch recolours the same bar: a re-created bar vanished for 2–10 frames and faded back in on every
-  // switch (Android build 152, API 36, 16/16 switches). Only a font size change builds a new bar.
+  // A light/dark switch recolours the same bar: a re-created bar vanishes for 2–10 frames and fades back in on every
+  // switch (Android, API 36, 16/16 switches). Only a font size change builds a new bar.
   @Test
   fun aLightDarkSwitchRecoloursTheBarInPlace() {
     val day = android.content.res.Configuration.UI_MODE_NIGHT_NO

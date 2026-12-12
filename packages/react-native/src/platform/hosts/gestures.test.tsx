@@ -13,12 +13,12 @@ import {Item} from '../../Item/Item';
 import {AstryxProvider} from '../../theme/AstryxProvider';
 import {ASTRYX_SPRINGS, springPhysics} from '../../theme/springs';
 import {isNativeGestureAvailable} from '../gestures/native';
-import type {PlatformNative} from '../../../platform/src/testing/index';
+import type {PlatformNative} from '../../../platform/src/nativeTypes';
 import {
   resetPlatformForTesting,
   resetPlatformRegistryForTesting,
-  setNativeForTesting,
 } from '../../../platform/src/testing/index';
+import {setNativeForTesting} from '../../../platform/src/nativeHandles';
 
 /** Lays mocked handles over the platform's (its objects and the controls package read them at each call). */
 function withNative(native: Partial<PlatformNative>) {

@@ -842,8 +842,8 @@ export function formatMessage(
 
 /**
  * Fills a `{count}` template with `count` formatted for the catalog's locale (grouped: "1,000 results"); `oneTemplate`,
- * when given, is used for counts whose plural category is `one` (`pluralCategory`: Intl.PluralRules, or English's rule
- * where the engine has none). Other placeholders come from `values`.
+ * when given, is used for counts whose plural category is `one` (`pluralCategory`: the engine's Intl.PluralRules,
+ * `@formatjs/intl-pluralrules` when the app installs it, else one for exactly 1). Other placeholders come from `values`.
  */
 export function formatCountMessage(
   strings: Pick<Strings, 'locale'>,

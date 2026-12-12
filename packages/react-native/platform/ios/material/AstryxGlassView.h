@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. A Fabric view whose React children live inside a glass material (UIGlassEffect, iOS 26+).
-// See AstryxGlassView.mm.
+// Lab code: not a support claim. A Fabric view whose React children live inside a glass material (UIGlassEffect, iOS
+// 26+). See AstryxGlassView.mm.
 #import <React/RCTViewComponentView.h>
 #import <UIKit/UIKit.h>
 

@@ -3,7 +3,7 @@
 /**
  * `createWebSocket(url, {protocols, headers, origin})`: React Native's WebSocket with handshake headers — the
  * documented, typed form of the third constructor argument React Native takes (`new WebSocket(url, protocols,
- * {headers})`), which the DOM typings leave out. Exploration-only.
+ * {headers})`), which the DOM typings leave out. Lab code: not a support claim.
  *
  * ```ts
  * const socket = createWebSocket('wss://app.example.com/live', {headers: {Authorization: `Bearer ${token}`}});

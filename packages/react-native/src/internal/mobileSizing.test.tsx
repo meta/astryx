@@ -246,7 +246,7 @@ describe('Neutral platform layers', () => {
       '14/20',
       '16/24',
     ],
-    // No platform layer: core's coarse-pointer phone type, as before.
+    // No platform layer: core's coarse-pointer phone type.
     web: [
       '26/36',
       '22/32',
@@ -517,13 +517,13 @@ describe('Neutral platform layers', () => {
     },
   );
 
-  // The Gallery's and a consumer app's header and tab bar look the same as before the layers.
+  // The Gallery's and a consumer app's header and tab bar look the same as without the layers.
   const chrome: readonly ComponentExamples<any>[] = [
     headerExamples,
     tabBarExamples,
   ];
   it.each(['ios', 'android'] as const)(
-    "draws every AppHeader and TabBar example's bars as before the layers (%s, light and dark)",
+    "draws every AppHeader and TabBar example's bars as without the layers (%s, light and dark)",
     os => {
       withOS(os, () => {
         const differing: string[] = [];
@@ -564,106 +564,6 @@ describe('Neutral platform layers', () => {
         }
         expect(differing).toEqual([]);
       });
-    },
-  );
-
-  // The router's own bar pieces: the system stack's drawn search row and both tab accessories (the drawn tabs' and the
-  // platform tabs host's) hold app content that keeps the pre-layer look.
-  it.each(['ios', 'android'] as const)(
-    "draws the stack's search row and the tabs' bottom accessory as before the layers (%s)",
-    os => {
-      const hosts = mockNavigationHosts();
-      try {
-        withOS(os, () => {
-          const Stack = createStack<{Page: undefined}>();
-          const Page = () => null;
-          const accessory = () => (
-            <Button label="Play" size="sm" onClick={noop} />
-          );
-          const Drawn = createTabs<{Home: undefined}>();
-          const SystemTabs = createTabs<{Home: undefined}>();
-          const apps = {
-            search: () => (
-              <NavigationRoot>
-                <Stack.Navigator render="system">
-                  <Stack.Screen
-                    name="Page"
-                    component={Page}
-                    options={{
-                      title: 'Files',
-                      headerSearchBarOptions: {placeholder: 'Search files'},
-                    }}
-                  />
-                </Stack.Navigator>
-              </NavigationRoot>
-            ),
-            drawnAccessory: () => (
-              <NavigationRoot>
-                <Drawn.Navigator render="drawn">
-                  <Drawn.Screen
-                    name="Home"
-                    component={Page}
-                    options={{bottomAccessory: accessory}}
-                  />
-                </Drawn.Navigator>
-              </NavigationRoot>
-            ),
-            systemAccessory: () => (
-              <NavigationRoot>
-                <SystemTabs.Navigator render="system">
-                  <SystemTabs.Screen
-                    name="Home"
-                    component={Page}
-                    options={{bottomAccessory: accessory}}
-                  />
-                </SystemTabs.Navigator>
-              </NavigationRoot>
-            ),
-          };
-          // The bar part of each tree: the search row's field, or the accessory's button.
-          const part = (
-            tree: ReactTestRenderer,
-            name: keyof typeof apps,
-          ): string => {
-            const nodes =
-              name === 'search'
-                ? tree.root.findAll(
-                    n =>
-                      typeof n.type === 'string' &&
-                      typeof n.props.testID === 'string' &&
-                      n.props.testID.startsWith('astryx-header-search-field:'),
-                  )
-                : tree.root.findAll(
-                    n =>
-                      typeof n.type === 'string' &&
-                      n.props.accessibilityLabel === 'Play',
-                  );
-            expect([name, nodes.length > 0]).toEqual([name, true]);
-            return JSON.stringify(
-              nodes.map(n => ({
-                type: n.type,
-                style: StyleSheet.flatten(n.props.style),
-                placeholder: n.props.placeholder,
-                label: n.props.accessibilityLabel,
-              })),
-            ).replace(/_r_[0-9a-z]+_/g, '_r_');
-          };
-          const differing: string[] = [];
-          for (const name of Object.keys(apps) as (keyof typeof apps)[]) {
-            const App = apps[name];
-            const before = render(CORE, <App />);
-            const after = render(neutralTheme, <App />);
-            if (part(after, name) !== part(before, name)) differing.push(name);
-            act(() => {
-              before.unmount();
-              after.unmount();
-            });
-          }
-          expect(differing).toEqual([]);
-        });
-      } finally {
-        hosts.restore();
-      }
     },
   );
 });

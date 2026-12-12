@@ -78,7 +78,7 @@ internal object AstryxTabsLogic {
    * React Native's touch targeting (TouchTargetHelper in 0.88) for the bar or rail. It walks native views by frame,
    * ignores visibility and treats a non-React view as `auto`. The host keeps the bar as its last child (top of the
    * z-order), and `tabBarHidden` leaves it GONE with its frame intact, so a hidden bar won every JS touch where it had
-   * been and the touch went to the host. Hidden: never a target, nor its items (`none`). Shown: `auto`, as before, so
+   * been and the touch went to the host. Hidden: never a target, nor its items (`none`). Shown: `auto`, as usual, so
    * the bar owns its frame and JS content under it gets nothing there (`box-none` let touches fall through the bar,
    * whose items are not React views, to the content under it); its items take their taps natively either way.
    */

@@ -11,7 +11,7 @@ internal object AstryxLaunchModules {
   const val MODULES_META = "org.astryx.platform.launchModules"
   /** The extra names the launch extra goes by (`AstryxLaunchModule` and an app's aliases, comma-separated); absent = the platform's only. */
   const val EXTRAS_META = "org.astryx.platform.launchModuleExtras"
-  /** The intent extra that picks a listed module (`adb shell am start … --es AstryxLaunchModule ArtifactsLiveMock`). */
+  /** The intent extra that picks a listed module (`adb shell am start … --es AstryxLaunchModule ShowcaseLiveMock`). */
   const val EXTRA = "AstryxLaunchModule"
 
   /** The extra names to read: the platform's, then the aliases the shell's meta-data lists (in order, no repeats). */

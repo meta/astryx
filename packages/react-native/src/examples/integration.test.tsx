@@ -2,9 +2,8 @@
 
 /**
  * Cross-batch integration tests, kept by the integrator. Each batch tests its own folder without the others;
- * these check the seams between batches that were built in parallel (wave 2: B03 controls ↔ B04 layer root; wave 3:
- * shared contexts moved to src/internal so earlier and sibling batches read them; wave 5: B17's SideNavHeading provides
- * B18's nav-heading close context).
+ * these check the seams between batches that were built in parallel (B03 controls ↔ B04 layer root; the shared
+ * contexts in src/internal that every batch reads; B17's SideNavHeading providing B18's nav-heading close context).
  * They live under B00's src/examples (every batch may import from here and check-batch allows it) so that no
  * component batch gains a dependency on another just for a test. They check what the views set, not what
  * VoiceOver or TalkBack read or what a device draws.

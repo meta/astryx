@@ -10,7 +10,7 @@
  * content origin offset, so `measure` and press regions of its descendants are the bar's.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-10. Stability:
- * exploration.
+ * lab.
  * Version history: 1 — initial.
  */
 import {codegenNativeComponent} from 'react-native';

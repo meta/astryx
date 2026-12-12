@@ -43,7 +43,6 @@ import {
   wordFitTextScale,
 } from './internal/labelLayout';
 import {ButtonGroup} from '../ButtonGroup/ButtonGroup';
-import {DockedBar} from '../DockedBar/DockedBar';
 import {Toolbar} from '../Toolbar/Toolbar';
 import {wireColor} from '../Vector/internal/encode';
 
@@ -103,38 +102,6 @@ describe('Button', () => {
     // The label wraps when the width is limited (UIKit and SwiftUI buttons do, at every text size), centred.
     expect(label.props.numberOfLines).toBeUndefined();
     expect(flattenedStyle(label).textAlign).toBe('center');
-  });
-
-  it('label lines: a long label wraps in a narrow column; a compact place (Toolbar, DockedBar, ButtonGroup) keeps one line', () => {
-    const long = 'Open original document in a new window';
-    const free = renderWithTheme(
-      <View style={{width: 200}}>
-        <Button id="free" label={long} />
-      </View>,
-    );
-    expect(findByText(free.root, long).props.numberOfLines).toBeUndefined();
-    for (const element of [
-      <Toolbar
-        key="t"
-        label="Actions"
-        startContent={<Button id="c" label={long} />}
-      />,
-      <DockedBar key="d" label="Player">
-        <Button id="c" label={long} />
-      </DockedBar>,
-      <ButtonGroup key="g" label="Group">
-        <Button id="c" label={long} />
-        <Button id="c2" label="Two" />
-      </ButtonGroup>,
-    ]) {
-      const tree = renderWithTheme(element);
-      const label = findByText(tree.root, long);
-      expect([
-        element.key,
-        label.props.numberOfLines,
-        label.props.ellipsizeMode,
-      ]).toEqual([element.key, 1, 'tail']);
-    }
   });
 
   it('label lines: a compact place can cap how far the label grows with the text size (font scaling stays on)', () => {

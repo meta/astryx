@@ -2,7 +2,7 @@
 
 /**
  * The drawn glass's iOS 27 look (glass27.ts): only the self-painted `translucent` paints change, only on iOS 27 or later;
- * iOS 26 and Android draw as before. Render-model facts; how close it reads to native glass is Simulator evidence.
+ * iOS 26 and Android keep their own paints. Render-model facts; how close it reads to native glass is Simulator evidence.
  */
 import React from 'react';
 import {Platform, Text} from 'react-native';

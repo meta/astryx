@@ -5,7 +5,8 @@ package com.google.android.material.appbar;
 import androidx.annotation.NonNull;
 
 /**
- * Exploration-only. Drives an AppBarLayout's collapse from a scroll offset the Astryx stack host reads on the UI thread
+ * Lab code: not a support claim. Drives an AppBarLayout's collapse from a scroll offset the Astryx stack host reads on
+ * the UI thread
  * (React Native's scroll views do not nested-scroll reliably, so the CoordinatorLayout behaviour never runs): the host
  * moves the bar up by the offset itself and tells the AppBarLayout here, which updates its listeners —
  * CollapsingToolbarLayout's pins the toolbar, scales the title between its expanded and collapsed positions and shows its

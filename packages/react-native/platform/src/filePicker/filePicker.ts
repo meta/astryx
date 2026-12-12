@@ -2,7 +2,7 @@
 
 /**
  * `pickFiles()` and the library's `filePicker` capability engine over the AstryxFilePicker TurboModule.
- * Exploration-only.
+ * Lab code: not a support claim.
  *
  * - iOS: `photos` is `PHPickerViewController` (no photo library permission: the picker runs out of process and hands
  *   back only what the person chose), `camera` is `UIImagePickerController` (iOS asks the first time; offered only where
@@ -85,27 +85,21 @@ function sourcesOf(picker: Spec | null): FilePickerSource[] {
 }
 
 /**
- * The spec's options for a request: the defaults filled, `accept` parsed once. The deprecated `mimeTypes`/`extensions`
- * (until 0.8.0) are read only when `accept` is absent: as with every renamed pair on this package, the new name wins.
+ * The spec's options for a request: the defaults filled, `accept` parsed once.
  */
 export function toPickOptions(
   request: FilePickerRequest,
 ): Parameters<Spec['pick']>[0] {
   const plan = parseAccept(request.accept);
-  const useDeprecatedLists = request.accept === undefined;
+  let mimeTypes = [...plan.mimeTypes];
+  let extensions = [...plan.extensions];
   return {
     source: request.source,
     multiple: request.isMultiple ?? false,
     limit: Math.max(0, Math.floor(request.limit ?? 0)),
     media: request.media ?? plan.media ?? 'all',
-    mimeTypes:
-      useDeprecatedLists && request.mimeTypes !== undefined
-        ? [...request.mimeTypes]
-        : [...plan.mimeTypes],
-    extensions:
-      useDeprecatedLists && request.extensions !== undefined
-        ? [...request.extensions]
-        : [...plan.extensions],
+    mimeTypes,
+    extensions,
     // Version 2: present over the calling surface (an older binary ignores the key).
     ...(request.rootTag !== undefined ? {rootTag: request.rootTag} : null),
   };
@@ -211,9 +205,6 @@ export const AstryxFilePicker: AstryxFilePickerApi = {
     if (available === undefined || available.module !== current)
       available = {module: current, value: sourcesOf(current).length > 0};
     return available.value;
-  },
-  version(): number | null {
-    return moduleVersion(module());
   },
   sources: filePickerSources,
   pick: pickFiles,

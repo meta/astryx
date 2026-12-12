@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The one composite factory for the app's clients keeps both platform rules: the plain-http interceptor and, when the
-// app declares it, the app identity's socket factory (they used to overwrite each other).
+// app declares it, the app identity's socket factory (neither overwrites the other).
 package org.astryx.platform.network
 
 import javax.net.ssl.SSLContext

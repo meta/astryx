@@ -3,7 +3,7 @@
 /**
  * @file src/internal/a11y.ts
  * @input Label parts, status messages, press-target refs
- * @output `composeLabel`, `useAnnounceOnChange` (deprecated alias `useAnnounce` until 0.8.0), `useBusyAnnouncement`, `useTargetAudit`
+ * @output `composeLabel`, `useAnnounceOnChange`, `useBusyAnnouncement`, `useTargetAudit`
  *   and the audit registry the doc-site Audit screen reads;
  *   screen-reader focus: `setAccessibilityFocus`, `useAccessibilityFocus`, `useAccessibilityFocusReturn`,
  *   `AccessibilityFocusTargetContext`; `isScreenReaderRunning` (a one-off check)
@@ -119,12 +119,6 @@ export function useAnnounceOnChange(
     });
   }, [message]);
 }
-
-/**
- * @deprecated The library's declarative announce hook is `useAnnounceOnChange` (same arguments, same behaviour); the
- * root API's `useAnnounce` is core's imperative hook. Removed in 0.8.0.
- */
-export const useAnnounce = useAnnounceOnChange;
 
 /**
  * Announces `message` once for each busy start (core `useBusyAnnouncement`): a frame after `isBusy` turns true, so work

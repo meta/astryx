@@ -9,7 +9,7 @@
  * AstryxWebViewInfo's revision is one of the components here (that module stays for older JavaScript).
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-09.
- * Stability: exploration.
+ * Stability: lab.
  *
  * What it carries: `getInfo`, the `app` constants; the `capabilities` constant (the capabilities whose native code
  * this binary links, comma-separated); `components` in `getConstants()` too, the same list `getInfo` answers, so a

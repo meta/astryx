@@ -167,7 +167,7 @@ describe('BottomSheet (drawn) body drags inside the real Modal', () => {
     )[0]!;
     expect(after.props.scrollEnabled).toBe(true);
     // The sheet cannot move from such a touch, so the panel does not claim it on start (on Android a responder held from
-    // the start kept the native scroll view still): the content scrolls natively, as before the panel claimed touches.
+    // the start kept the native scroll view still): the content scrolls natively, as with no panel claiming touches.
     const next = finger(host(tree, 'body-text'), 200, 300, 2000);
     expect(who(next.responder())).not.toBe('s');
     next.release();

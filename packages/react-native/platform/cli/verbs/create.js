@@ -185,7 +185,7 @@ function npxPackageTarball(env, cwd) {
 }
 
 /**
- * Whether `npx --package <spec>` fetched this package from a registry (`@astryxdesign/react-native@next`, `…@0.1.0-rc.9`,
+ * Whether `npx --package <spec>` fetched this package from a registry (`@astryxdesign/react-native@next`, `…@0.1.0-beta.9`,
  * a bare name): the version the verb runs as is then on the registry an app installs from — npm has just resolved it —
  * so the app may depend on it by exact version. A path or URL spec is not a registry fetch.
  */
@@ -239,7 +239,7 @@ function ownPackage() {
  * The package spec written for this package when `--package` is not given, in order: the tarball `npx --package` ran
  * this from (any file name); a `${TARBALL_BASE}<version>.tgz` release tarball beside the new folder (this version's,
  * else the newest); this exact version when `npx --package` fetched the package from a registry (it is there); else a
- * published version — only for a release: a prerelease (`0.1.0-rc.9`) run from a local install is not known to be on
+ * published version — only for a release: a prerelease (`0.1.0-beta.9`) run from a local install is not known to be on
  * the registry a consumer installs from, so with no tarball found the verb stops before writing and asks for
  * `--package ./file.tgz`.
  */
@@ -249,7 +249,7 @@ function defaultPackageSpec(parent, {env = process.env, cwd = parent, appDir = n
   if (fromNpx) return resolvePackageSpec(fromNpx, cwd, appDir ?? path.join(parent, 'app'));
   const tarballs = fs.existsSync(parent) ? fs.readdirSync(parent).filter(file => file.startsWith(TARBALL_BASE) && file.endsWith('.tgz')) : [];
   const exact = tarballs.find(file => file === `${TARBALL_BASE}${version}.tgz`);
-  // Several tarballs and none of this version: the newest by version (not by name: rc.10 is newer than rc.2).
+  // Several tarballs and none of this version: the newest by version (not by name: beta.10 is newer than beta.2).
   const versioned = tarballs.filter(file => semver.parse(tarballVersion(file)));
   const tarball = exact ?? [...versioned].sort((a, b) => semver.compare(tarballVersion(a), tarballVersion(b)))[versioned.length - 1];
   if (tarball) return `file:../${tarball}`;
@@ -500,9 +500,8 @@ function mergeNpmrc(existing, {scope, registry}) {
 }
 
 /**
- * The error for a template this package names but does not carry: a pack made before the showcase templates came back
- * into the package (0.0.1-rc.43 to rc.46 shipped them as @astryxdesign/react-native-templates, which create no longer
- * reads), or a damaged install.
+ * The error for a template this package names but does not carry: a pack without the showcase templates, or a damaged
+ * install.
  */
 function missingTemplate(template) {
   return `template "${template}" is missing from this package (${path.join(TEMPLATES_DIR, template)}); every template ships in ${PACKAGE} itself, ` +

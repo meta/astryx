@@ -12,7 +12,7 @@
 // linked unit when its key matches and the launch arguments do not switch it off (`-AstryxStaticHermes NO`), else its
 // bytecode.
 // Without AstryxStaticHermes.json (Debug, an opted-out Release build), or when main.jsbundle is not the app part the
-// record names (a swapped full bundle), it does nothing and main.jsbundle loads exactly as before. Preview runtimes
+// record names (a swapped full bundle), it does nothing and main.jsbundle loads as usual. Preview runtimes
 // never call it (their host has its own factory delegate). A split main.jsbundle whose record or framework part is
 // missing (an app repackaged without them) stops at its first statement with a JavaScript error naming what is missing
 // (the reason is left in `__astryxStaticHermes`; a fault in the log), never as an app without React.

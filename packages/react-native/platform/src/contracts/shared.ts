@@ -6,6 +6,7 @@
  */
 import type {AstryxCapability} from '../capability';
 import type {ContractHarness} from './types';
+import {capabilityRevision} from '../capabilityRevision';
 
 /** The six reasons any call may answer (src/result.ts), as the absent contract allows them. */
 export const COMMON_REASONS: readonly string[] = [
@@ -17,15 +18,15 @@ export const COMMON_REASONS: readonly string[] = [
   'error',
 ];
 
-/** `isAvailable()` is a boolean; `version()` is null or a revision of 1 or more, and a revision where the module is linked. */
+/** `isAvailable()` is a boolean; the revision (`capabilityRevision`) is null or a revision of 1 or more, and a revision where the module is linked. */
 export function expectCapabilityShape(
   harness: ContractHarness,
-  api: Pick<AstryxCapability<string>, 'isAvailable' | 'version'>,
+  api: Pick<AstryxCapability<string>, 'isAvailable'>,
 ): void {
   const {expect} = harness;
   const available = api.isAvailable();
   expect(typeof available).toBe('boolean');
-  const version = api.version();
+  const version = capabilityRevision(api);
   expect(version === null || (Number.isInteger(version) && version >= 1)).toBe(
     true,
   );

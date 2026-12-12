@@ -2,7 +2,7 @@
 
 /**
  * `AstryxStorage` (a string key-value store) and `AstryxSecureStorage` (secrets) over their TurboModules.
- * Exploration-only; no third-party dependency.
+ * Lab code, not a support claim; no third-party dependency.
  *
  * - Namespaced natively: the app's runtime sees the `app` namespace; a project run by Astryx Preview's host sees
  *   only its own (`preview-<hash>`), so projects never read each other's data or the app's. JavaScript cannot choose it.
@@ -33,8 +33,7 @@ export {
   setStorageModuleForTesting,
 } from './handle';
 /**
- * `clearProjectData`'s result (`AstryxPreviewHost.clearProjectData`, and the deprecated `AstryxStorage.clearProjectData`
- * until 0.8.0): everything the Preview project at `bundleUrl` stored is removed. `ok`: the cleared namespace and
+ * `clearProjectData`'s result (`AstryxPreviewHost.clearProjectData`): everything the Preview project at `bundleUrl` stored is removed. `ok`: the cleared namespace and
  * whether the project's web view data went too; `invalid-url` (not a URL: empty, or no scheme — refused here) or
  * `not-allowed` (a common reason: called from a Preview project, or the URL is the app's own bundle — the native
  * side's answer). Neither native side answers `unavailable` (a binary without the method is `unsupported`).
@@ -42,7 +41,7 @@ export {
  * could not be removed within 5 s — iOS: WebKit refuses while a web view of the project is still alive, or the wait
  * timed out; Android: the web profile's deletion failed or timed out (a profile still in use is not deleted, but its
  * cookies and web storage are cleared, so Android reads true then). The project's files are gone either way, and the
- * app may call again later. The engine, and a binary built before 0.1 (which does not say), read as true.
+ * app may call again later. The engine, and a binary that does not say, read as true.
  */
 export type ClearProjectDataResult = AstryxResult<
   {namespace: string; isWebDataCleared: boolean},
@@ -55,7 +54,7 @@ const URL_SHAPE = /^[a-z][a-z0-9+.-]*:\S/i;
 /**
  * Storage's `clearProjectData` (version 2+): every package's stores for the project's namespace (each registers a clearer
  * with core's AstryxPlatformRegistry natively). The Preview package's `AstryxPreviewHost.clearProjectData` calls this
- * (through `/host`), as the deprecated `AstryxStorage.clearProjectData` does. The reasons split by who can tell: this
+ * (through `/host`). The reasons split by who can tell: this
  * side answers `invalid-url` for anything that is not a URL (empty, or no scheme) before calling; the natives answer
  * `not-allowed` for what only they know — a call from a Preview project, or the app's own bundle URL.
  */
@@ -115,18 +114,6 @@ export type StorageJSONResult<
   R extends string = StorageReason,
 > = AstryxResult<{value: T | null}, R>;
 export type StorageInfoResult = AstryxResult<StorageInfo, StorageReason>;
-
-/** @deprecated Use `AstryxFailure<StorageReason>`. Removed in 0.8.0. */
-export type StorageFailure<R extends string = StorageReason> = AstryxFailure<R>;
-/** @deprecated Use `StorageGetResult`. Removed in 0.8.0. */
-export type StorageValue<R extends string = StorageReason> =
-  StorageGetResult<R>;
-/** @deprecated Use `StorageDoneResult`. Removed in 0.8.0. */
-export type StorageDone<R extends string = StorageReason> =
-  StorageDoneResult<R>;
-/** @deprecated Use `StorageKeysResult`. Removed in 0.8.0. */
-export type StorageKeys<R extends string = StorageReason> =
-  StorageKeysResult<R>;
 
 export interface StorageInfo {
   /** `app`, or `preview-<hash>` inside an Astryx Preview project. */
@@ -293,20 +280,14 @@ export interface AstryxStorageApi extends AstryxCapability {
   remove(key: string): Promise<StorageDoneResult>;
   /** The keys stored, or only those starting with `prefix`. */
   keys(options?: StoragePrefixOptions): Promise<StorageKeysResult>;
-  /** @deprecated Pass one options object: `keys({prefix})`. Removed in 0.8.0. */
-  keys(prefix: string): Promise<StorageKeysResult>;
   /** Removes every key, or only those starting with `prefix`. */
   clear(options?: StoragePrefixOptions): Promise<StorageDoneResult>;
-  /** @deprecated Pass one options object: `clear({prefix})`. Removed in 0.8.0. */
-  clear(prefix: string): Promise<StorageDoneResult>;
   /** `get`, then `JSON.parse` (`invalid-json` when the stored string does not parse); `value: null` when there is none. */
   getJSON<T = unknown>(key: string): Promise<StorageJSONResult<T>>;
   /** `JSON.stringify`, then `set` (`invalid-json` for a value that does not serialize: a cycle, `undefined`). */
   setJSON(key: string, value: unknown): Promise<StorageDoneResult>;
   /** This runtime's namespace, its key count, the bytes on disk its store takes and the free space (`io`, `no-namespace`). */
   info(): Promise<StorageInfoResult>;
-  /** @deprecated Use `AstryxPreviewHost.clearProjectData`. Removed in 0.8.0. */
-  clearProjectData(bundleUrl: string): Promise<ClearProjectDataResult>;
 }
 
 /** The key-value store (see the file comment). Values are strings; `getJSON` / `setJSON` (de)serialize. */
@@ -315,10 +296,6 @@ export const AstryxStorage: AstryxStorageApi = {
   /** Whether the native module is linked in this binary. */
   isAvailable(): boolean {
     return storage() !== null;
-  },
-  /** The module's behaviour revision (`getConstants().version`), or null. */
-  version(): number | null {
-    return moduleVersion(storage());
   },
   async set(key: string, value: string): Promise<StorageDoneResult> {
     if (typeof value !== 'string')
@@ -339,10 +316,6 @@ export const AstryxStorage: AstryxStorageApi = {
   async setJSON(key: string, value: unknown): Promise<StorageDoneResult> {
     const serialized = serialize<StorageReason>(value);
     return serialized.ok ? AstryxStorage.set(key, serialized.text) : serialized;
-  },
-  /** @deprecated Use `AstryxPreviewHost.clearProjectData`. Removed in 0.8.0. */
-  clearProjectData(bundleUrl: string): Promise<ClearProjectDataResult> {
-    return clearProjectDataInStorage(bundleUrl);
   },
   async info(): Promise<StorageInfoResult> {
     const raw = await callNative(storage(), 'getInfo', {});
@@ -392,14 +365,10 @@ export interface AstryxSecureStorageApi extends AstryxCapability {
   keys(
     options?: StoragePrefixOptions,
   ): Promise<StorageKeysResult<SecureStorageReason>>;
-  /** @deprecated Pass one options object: `keys({prefix})`. Removed in 0.8.0. */
-  keys(prefix: string): Promise<StorageKeysResult<SecureStorageReason>>;
   /** Removes every key, or only those starting with `prefix`. */
   clear(
     options?: StoragePrefixOptions,
   ): Promise<StorageDoneResult<SecureStorageReason>>;
-  /** @deprecated Pass one options object: `clear({prefix})`. Removed in 0.8.0. */
-  clear(prefix: string): Promise<StorageDoneResult<SecureStorageReason>>;
   /** A JSON value stored as a secret's string (`invalid-json` when the stored text does not parse). */
   getJSON<T = unknown>(
     key: string,
@@ -478,9 +447,6 @@ export const AstryxSecureStorage: AstryxSecureStorageApi = {
   },
   isAvailable(): boolean {
     return secure() !== null;
-  },
-  version(): number | null {
-    return moduleVersion(secure());
   },
   async set(
     key: string,

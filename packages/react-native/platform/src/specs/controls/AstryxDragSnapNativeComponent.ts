@@ -12,7 +12,7 @@
  * Positions are dp along the axis (+ down, + right); velocities dp/ms; a dismiss line at ±1e9 or beyond is none.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-07. Stability:
- * exploration.
+ * lab.
  * Version history: 1 — initial.
  */
 import type * as React from 'react';

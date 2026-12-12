@@ -16,11 +16,8 @@ import {
   NATIVE_PRESENTATION_COMPONENT_NAME,
   NativePresentationHost,
 } from './presentation/NativePresentationHost';
-import {
-  resetPlatformForTesting,
-  setNativeForTesting,
-  setViewRegisteredForTesting,
-} from './testing';
+import {resetPlatformForTesting, setViewRegisteredForTesting} from './testing';
+import {setNativeForTesting} from './nativeHandles';
 
 const mounted: renderer.ReactTestRenderer[] = [];
 beforeEach(() => {
@@ -69,24 +66,6 @@ describe('MaterialView colorScheme', () => {
       colorScheme: 'unspecified',
       appearance: 'light',
     });
-  });
-
-  it('light or dark pins the material; the deprecated appearance prop still pins it', () => {
-    expect(material(mount(<MaterialView colorScheme="dark" />))).toMatchObject({
-      colorScheme: 'dark',
-      appearance: 'dark',
-    });
-    expect(material(mount(<MaterialView colorScheme="light" />))).toMatchObject(
-      {colorScheme: 'light', appearance: 'light'},
-    );
-    expect(material(mount(<MaterialView appearance="dark" />))).toMatchObject({
-      colorScheme: 'dark',
-      appearance: 'dark',
-    });
-    // `colorScheme` wins over the deprecated prop.
-    expect(
-      material(mount(<MaterialView colorScheme="system" appearance="dark" />)),
-    ).toMatchObject({colorScheme: 'unspecified'});
   });
 
   it('defaults to the PlatformAppearanceProvider’s scheme', () => {

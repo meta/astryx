@@ -1,8 +1,9 @@
 #!/bin/sh
 # Copyright (c) Meta Platforms, Inc. and affiliates.
 
-# Exploration-only. Compiles and runs the media capability's native-logic tests on a Mac (ios/media/tests/*.mm) against
-# Foundation and AVFoundation: AstryxAudioRegistry (ios/media/AstryxAudioRegistry.mm) and AstryxMediaControls
+# Lab code: not a support claim. Compiles and runs the media capability's native-logic tests on a Mac
+# (ios/media/tests/*.mm) against Foundation and AVFoundation: AstryxAudioRegistry (ios/media/AstryxAudioRegistry.mm) and
+# AstryxMediaControls
 # (ios/media/AstryxMediaControls.mm, the volume/mute/loop rules of AstryxAudio version 3) and AstryxAudioLevels (ios/media/AstryxAudioLevels.mm, version 4's peak levels) have no UIKit, MediaPlayer or
 # React Native dependency, so their rules run as plain programs — no simulator, no Xcode project. Needs Xcode's
 # command-line tools (xcrun); exits 0 when every scenario passes. `npm run test:native-ios` runs it.

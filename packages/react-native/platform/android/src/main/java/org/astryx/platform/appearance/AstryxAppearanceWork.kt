@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxAppearance's work behind its native seam (the generated AstryxAppearanceModule interface), with
-// no engine type: the app's light/dark choice. `constants().initialOverride` is the saved choice; `setOverride` saves it
+// Lab code: not a support claim. AstryxAppearance's work behind its native seam (the generated AstryxAppearanceModule
+// interface), with no engine type: the app's light/dark choice. `constants().initialOverride` is the saved choice;
+// `setOverride` saves it
 // (AstryxAppearanceStore) and applies it at once through AppCompat's default night mode (process-wide), or, with
 // `persist: false`, applies it for this run only (AstryxAppearanceRun) without saving or handing it to the system's
 // per-app night mode. Only the app's own runtime (its AstryxModuleHost) may change it; another reads `system`. Also here:

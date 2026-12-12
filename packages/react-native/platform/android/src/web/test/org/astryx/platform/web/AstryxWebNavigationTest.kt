@@ -26,7 +26,7 @@ class AstryxWebNavigationTest {
 
   @Test
   fun aPersonsHttpLinkToAnotherOriginOpensOutsideNotDropped() {
-    // The cleartext rule used to cancel it silently before the external hand-off.
+    // The cleartext rule does not cancel it silently before the external hand-off.
     assertEquals(Step.OPEN_EXTERNAL, step(scheme = "http", allowed = false, localHost = false))
     assertEquals(Step.OPEN_EXTERNAL, step(scheme = "https", allowed = false))
   }

@@ -85,7 +85,7 @@
   XCTAssertEqualObjects(ends.firstObject[@"willReload"], @YES);
   XCTAssertTrue([self waitFor:^BOOL {
     return view.loadEventsForTesting == 2;
-  } timeout:20], @"the view reloads by itself (as before revision 13)");
+  } timeout:20], @"the view reloads by itself (the default)");
 }
 
 - (void)testOptedOutTheEndIsReportedAndNothingLoadsUntilTheReloadCommand

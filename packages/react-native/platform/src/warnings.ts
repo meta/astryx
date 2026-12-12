@@ -2,9 +2,9 @@
 
 /**
  * The platform's development-warning seam. A warning says once, in development only, what a caller asked for and
- * cannot have (a deprecated component, a theme token a system control cannot take); release builds say nothing.
+ * cannot have (a theme token a system control cannot take); release builds say nothing.
  *
- *   warnOnce('deprecated:AstryxNativeRoot', 'AstryxNativeRoot is deprecated: …');
+ *   warnOnce(`token-reach:${platform}:${control}:${token}`, 'Astryx: … the theme override cannot reach the system control …');
  *
  * `key` is what "once" means (the same key never warns twice in a process); the message is printed as given, so each
  * caller keeps its own wording. `/testing` reads what warned (`recordedWarnings()`) and lets a test start clean

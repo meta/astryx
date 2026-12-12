@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Routing a web sign-in's callback to the runtime that started it (AstryxAuthSession): the project
-// redirect URI, the state and redirect checks, and PKCE values. See AstryxAuthRouting.mm.
+// Lab code: not a support claim. Routing a web sign-in's callback to the runtime that started it (AstryxAuthSession):
+// the project redirect URI, the state and redirect checks, and PKCE values. See AstryxAuthRouting.mm.
 #import <Foundation/Foundation.h>
 
 NS_ASSUME_NONNULL_BEGIN

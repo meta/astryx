@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxAuthSession version 5's follow-up grant on Android, as iOS's AstryxFollowUpGrants
+// Lab code: not a support claim. AstryxAuthSession version 5's follow-up grant on Android, as iOS's
+// AstryxFollowUpGrants
 // (preview/ios/AstryxPreviewConsent.mm): a Preview project's sign-in that declares its one stateless follow-up asks one
 // consent naming both steps (AstryxCapabilityGate, sign-in); its Allow — or the policy's allow without a sheet (a trusted
 // origin) — holds a grant for that namespace, the origin recorded for it (AstryxRequestOrigin), the follow-up's callback

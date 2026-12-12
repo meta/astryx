@@ -2,7 +2,7 @@
 
 /**
  * The date family's presentation (core's vocabulary) on React Native, and the native pickers through the engine
- * double (test/nativeControls.tsx): the resolution matrix, the deprecated `nativePicker`, the calendar rule and its
+ * double (test/nativeControls.tsx): the resolution matrix, the legacy `nativePicker`, the calendar rule and its
  * development warning, the host props each component hands the engine, value events and the haptic rule. Render-model
  * facts only; UIDatePicker and the Material pickers are the platform package's.
  */
@@ -309,7 +309,7 @@ describe('resolution matrix (presentation × host × pointer)', () => {
   });
 });
 
-describe('deprecated nativePicker', () => {
+describe('legacy nativePicker', () => {
   it('maps touch → adaptive-native, always → native, never → adaptive-bottom-sheet (TimeInput: text-input)', () => {
     expect(presentationFromNativePicker('touch', 'date')).toBe(
       'adaptive-native',

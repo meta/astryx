@@ -1,9 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxSafeArea's work behind its native seam (the generated AstryxSafeAreaModule interface), with no
-// engine type: the window's safe area from SafeAreaSnapshot (the root insets for `systemBars | displayCutout`, the
-// keyboard excluded, and the window's size, in dp). Live, not a launch-time snapshot; before anything was measured it
-// answers without `initialWindowMetrics` and posts a read of the current activity to the UI thread for the next call.
+// Lab code: not a support claim. AstryxSafeArea's work behind its native seam (the generated AstryxSafeAreaModule
+// interface), with no engine type: the window's safe area from SafeAreaSnapshot (the root insets for `systemBars |
+// displayCutout`, the keyboard excluded, and the window's size, in dp). Live, not a launch-time snapshot; before
+// anything was measured it answers without `initialWindowMetrics` and posts a read of the current activity to the UI
+// thread for the next call.
 package org.astryx.platform.safeArea
 
 import org.astryx.platform.AstryxMainThread

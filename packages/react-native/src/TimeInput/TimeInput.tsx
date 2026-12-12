@@ -5,7 +5,7 @@
  * @input label, value + onChange (ISO `HH:MM` or `HH:MM:SS`; clearing reports `''`), min/max, hasSeconds, hourFormat,
  *   increment, placeholder, size, description, isOptional/isRequired, isLabelHidden, labelTooltip, status +
  *   statusVariant, isDisabled + disabledMessage, isLoading, hasClear; id/isHidden on the control; ref → InputHandle
- *   presentation (+ deprecated nativePicker), pickerStyle (iOS)
+ *   presentation (+ core's legacy nativePicker), pickerStyle (iOS)
  * @output label block and status around either the native picker (presentation `native`, or `adaptive-native` —
  *   the default only where a theme or the provider opts in to native — with the platform package's engine: iOS UIDatePicker's compact time pill, Android's Material
  *   time picker opened from the Astryx field) or the typed field: a bordered box with the clock glyph, an RN TextInput

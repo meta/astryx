@@ -34,7 +34,7 @@ function readOptions(appRoot) {
     throw new Error(`${file} has no "astryx" block; the least apply needs:\n${JSON.stringify({astryx: {capabilities: []}}, null, 2)}`);
   }
   if (astryx.shell !== undefined) throw new Error(`${file} has an astryx.shell block: this app generates its native shell — run \`shell\`, which applies the declarations itself`);
-  const {stage: _retiredStage, ...options} = astryx;
+  let options = astryx;
   plugin.normalize(options, {projectRoot: appRoot});
   return options;
 }

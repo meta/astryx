@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxClientIdentity on iOS: React Native's Turbo Native Module over AstryxClientIdentityService
+// Lab code: not a support claim. AstryxClientIdentity on iOS: React Native's Turbo Native Module over
+// AstryxClientIdentityService
 // (AstryxClientIdentityService.mm: TLS client identities for the calling runtime's namespace, behind the module's
 // engine-neutral seam protocol). One service per module instance, its namespace from the runtime's bundle URL
 // (AstryxStorageNamespace), never from JavaScript. It converts each call to the seam's records, forwards it on the

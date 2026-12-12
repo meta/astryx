@@ -79,7 +79,7 @@ export function gridMetrics(a: Astryx): {
   hourGap: number;
 } {
   const {space} = a.tokens;
-  // Below a cap a metric grows exactly as before (`a.scaled`); past it, it holds at the cap.
+  // Below a cap a metric grows exactly as `a.scaled` does; past it, it holds at the cap.
   const upTo = (max: number, dp: number) =>
     a.textScale > max ? dp * max : a.scaled(dp);
   return {

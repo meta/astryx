@@ -61,9 +61,6 @@ export function describeContract(
     expect(NETWORK_TYPES).toContain(state.type);
     expect(typeof state.isMetered).toBe('boolean');
     expect(typeof state.isConstrained).toBe('boolean');
-    expect(state.connected).toBe(state.isConnected);
-    expect(state.expensive).toBe(state.isMetered);
-    expect(state.constrained).toBe(state.isConstrained);
   });
 
   test('network: subscribe returns an unsubscribe function that can be called twice', () => {

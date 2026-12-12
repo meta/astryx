@@ -167,65 +167,6 @@ test('the request has defaults (one file, the platform limit, any media and file
   );
 });
 
-test('accept is parsed once into the document picker filters and the media the photo picker offers; the deprecated lists still cross', () => {
-  expect(parseAccept(undefined)).toEqual({
-    media: 'all',
-    mimeTypes: [],
-    extensions: [],
-  });
-  expect(parseAccept('.PDF, application/pdf')).toEqual({
-    media: null,
-    mimeTypes: ['application/pdf'],
-    extensions: ['pdf'],
-  });
-  expect(parseAccept(['image/*', '.mov'])).toEqual({
-    media: 'all',
-    mimeTypes: ['image/*'],
-    extensions: ['mov'],
-  });
-  expect(parseAccept('.jpg,.heic')).toEqual({
-    media: 'images',
-    mimeTypes: [],
-    extensions: ['jpg', 'heic'],
-  });
-  expect(parseAccept('*/*,.pdf')).toEqual({
-    media: 'all',
-    mimeTypes: [],
-    extensions: [],
-  });
-  expect(toPickOptions({source: 'files', accept: 'image/*,.pdf'})).toEqual({
-    source: 'files',
-    multiple: false,
-    limit: 0,
-    media: 'images',
-    mimeTypes: ['image/*'],
-    extensions: ['pdf'],
-  });
-  // An explicit `media` wins over what `accept` implies; a PDF-only accept offers `all` media when the caller still asks for photos.
-  expect(
-    toPickOptions({source: 'photos', accept: '.pdf', media: 'videos'}),
-  ).toMatchObject({media: 'videos'});
-  expect(toPickOptions({source: 'photos', accept: '.pdf'})).toMatchObject({
-    media: 'all',
-  });
-  // Until 0.8.0 the parsed lists may be given directly; with `accept` beside them, `accept` wins (the new name does).
-  expect(
-    toPickOptions({
-      source: 'files',
-      mimeTypes: ['text/plain'],
-      extensions: ['md'],
-    }),
-  ).toMatchObject({mimeTypes: ['text/plain'], extensions: ['md']});
-  expect(
-    toPickOptions({
-      source: 'files',
-      accept: '.pdf',
-      mimeTypes: ['text/plain'],
-      extensions: ['md'],
-    }),
-  ).toMatchObject({mimeTypes: [], extensions: ['pdf']});
-});
-
 test('sources keep the native order, drop unknown names, and a throwing probe offers none', () => {
   fake({}, ['photos', 'scanner', 'files']);
   expect(filePickerSources()).toEqual(['photos', 'files']);
@@ -237,17 +178,6 @@ test('sources keep the native order, drop unknown names, and a throwing probe of
   } as unknown as Spec);
   expect(filePickerSources()).toEqual([]);
   expect(AstryxFilePicker.isAvailable()).toBe(false);
-});
-
-test('AstryxFilePicker reads the module at each call: the test seam applies', async () => {
-  fake({status: 'cancelled'}, ['photos', 'files']);
-  expect(AstryxFilePicker.isAvailable()).toBe(true);
-  expect(AstryxFilePicker.version()).toBeNull(); // the fake has no getConstants (a first-release binary)
-  expect(AstryxFilePicker.sources()).toEqual(['photos', 'files']);
-  await expect(AstryxFilePicker.pick(REQUEST)).resolves.toEqual({
-    ok: false,
-    reason: 'cancelled',
-  });
 });
 
 test('onLoading from the native side reaches the caller once (the iOS photo picker closed before its items load)', async () => {

@@ -81,7 +81,6 @@ const metric = (value: unknown): number | null =>
 
 export const AstryxDailyMetrics: AstryxDailyMetricsApi = {
   isAvailable: () => module() !== null,
-  version: () => moduleVersion(module()),
   async latest() {
     const current = module();
     if (current === null && Platform.OS === 'android')

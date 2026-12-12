@@ -95,7 +95,8 @@ outputs:
   rn_only:
     description: >-
       The PR changes only the React Native packages (and Changesets): it runs
-      the React Native lane, nothing else.
+      the React Native lane instead of the web test legs; Storybook, the
+      repository guards and the scoped UI legs still run.
     value: ${{ steps.scope.outputs.rn_only }}
   full_suite:
     description: The import graph cannot scope this change; run every test.

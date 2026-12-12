@@ -1,11 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Which parts of the native Button (AstryxNativeButtonView) an update re-applies (the Android twin of
-// the iOS AstryxNativeButton's per-group diff). Props arrive on every re-render of the JS Button, even when nothing
-// changed; re-applying everything rebuilt the ColorStateLists, the shape and the progress drawable, reset the text (a
-// relayout) and measured the button UNSPECIFIED on each one. Each part is now applied only when its inputs changed
-// against the inputs last applied, and the fitting size comes from a process-wide cache keyed by everything it depends
-// on. The resulting MaterialButton state is the same as applying everything (NativeButtonUpdatesTest).
+// Lab code: not a support claim. Which parts of the native Button (AstryxNativeButtonView) an update re-applies (the
+// Android twin of the iOS AstryxNativeButton's per-group diff). Props arrive on every re-render of the JS Button, even
+// when nothing changed; re-applying everything rebuilt the ColorStateLists, the shape and the progress drawable, reset
+// the text (a relayout) and measured the button UNSPECIFIED on each one. Each part is now applied only when its inputs
+// changed against the inputs last applied, and the fitting size comes from a process-wide cache keyed by everything it
+// depends on. The resulting MaterialButton state is the same as applying everything (NativeButtonUpdatesTest).
 package org.astryx.platform.controls
 
 /** Everything the native Button's drawing and size depend on, resolved from its props and the configuration. */

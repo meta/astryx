@@ -1,10 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The TLS client side of a Preview project's identities on Android: an X509ExtendedKeyManager that
-// answers a server's certificate request with the project's identity bound to that server's host
+// Lab code: not a support claim. The TLS client side of a Preview project's identities on Android: an
+// X509ExtendedKeyManager that answers a server's certificate request with the project's identity bound to that server's
+// host
 // (AstryxIdentityStore.aliasForHost), backed by the Keystore key (it never leaves the Keystore; Conscrypt signs through
 // it) and the stored certificate chain; nothing for any other host. The SSL context pairs it with the platform's default
-// trust manager, so the server's chain is validated exactly as before (the app's network security config included).
+// trust manager, so the server's chain is validated as usual (the app's network security config included).
 // One context per namespace, so TLS sessions are never resumed across projects.
 package org.astryx.platform.identity
 

@@ -1,6 +1,6 @@
 # The `photos` capability
 
-Exploration-only, private, source-only. It is not a release, is never published, and is not Astryx native support.
+Lab code: not Astryx native support or device qualification.
 
 AstryxPhotoLibrary (photo access, newest-first pages, export to files, change events: PhotoKit on iOS, MediaStore on Android) and PhotoThumbnail (a natively decoded, cached thumbnail per asset). Part of `@astryxdesign/react-native` (native capabilities opted in per app).
 

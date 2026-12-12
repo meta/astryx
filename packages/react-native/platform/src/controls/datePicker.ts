@@ -104,7 +104,6 @@ export const AstryxDatePicker: AstryxDatePickerApi = {
   isAvailable: () =>
     Platform.OS === 'android' &&
     controlsHandles().datePicker?.isAvailable() === true,
-  version: () => moduleVersion(controlsHandles().datePicker),
   openDate: request => {
     const native: DateRequest = {
       value: request.value ?? '',

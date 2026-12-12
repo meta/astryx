@@ -56,7 +56,6 @@ export function ResizeHandle({
   isAlwaysVisible = true,
   pillPlacement = 'auto',
   backGesture,
-  isBackSwipeAllowed,
   label: labelProp,
   resizable,
   children,
@@ -93,11 +92,7 @@ export function ResizeHandle({
     owns: isHorizontal ? HORIZONTAL_OWNS : VERTICAL_OWNS,
     enabled: !isDisabled,
     ownsEdge: true,
-    backGesture: resolveBackGesture(
-      'ResizeHandle',
-      backGesture,
-      isBackSwipeAllowed,
-    ),
+    backGesture: resolveBackGesture('ResizeHandle', backGesture),
     isRTL: a.isRTL,
   });
   const Frame = drag.Frame;

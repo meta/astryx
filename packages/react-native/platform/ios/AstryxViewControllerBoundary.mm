@@ -10,7 +10,7 @@ static os_log_t AstryxBoundaryLog(void)
   static os_log_t log;
   static dispatch_once_t once;
   dispatch_once(&once, ^{
-    log = os_log_create("org.astryx.exploration.platform", "boundary");
+    log = os_log_create("org.astryx.platform", "boundary");
   });
   return log;
 }

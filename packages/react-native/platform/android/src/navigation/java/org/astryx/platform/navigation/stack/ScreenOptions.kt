@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. An Android stack screen's props as plain data (the host contract: the same names as iOS), reduced
-// one prop at a time by the view manager. Every contract screen prop is either applied on Android or listed in
-// [ScreenOptions.UNAVAILABLE] — documented as unavailable on Android (platform/docs/capabilities/navigation.md) and a
-// no-op here, which the JVM tests assert. Pure Kotlin.
+// Lab code: not a support claim. An Android stack screen's props as plain data (the host contract: the same names as
+// iOS), reduced one prop at a time by the view manager. Every contract screen prop is either applied on Android or
+// listed in [ScreenOptions.UNAVAILABLE] — documented as unavailable on Android
+// (platform/docs/capabilities/navigation.md) and a no-op here, which the JVM tests assert. Pure Kotlin.
 package org.astryx.platform.navigation.stack
 
 internal data class ScreenOptions(

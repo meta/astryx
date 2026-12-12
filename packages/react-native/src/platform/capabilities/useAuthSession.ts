@@ -21,7 +21,6 @@ import type {
   RedirectUriResult,
   SignInResult,
 } from '../../../platform/src/index';
-import type {AuthSessionResult} from './types';
 import {useSurfaceRootTag} from '../surface';
 import {probe, usePlatformEnabled} from './context';
 
@@ -34,41 +33,13 @@ export interface AuthSession {
   cancel(): void;
   /** This runtime's own redirect URI (`<scheme>://oauth/<namespace>[/path]`; the scheme defaults to the app's first configured one). */
   getRedirectUri(options?: RedirectUriOptions): Promise<RedirectUriResult>;
-  /** @deprecated Use `getRedirectUri({callbackScheme, path})`. Removed in 0.8.0. */
-  redirectUri(
-    callbackScheme: string,
-    options?: {readonly path?: string},
-  ): Promise<RedirectUriResult>;
   /** PKCE values and a state from the system's secure random generator. */
   createPkce(): Promise<CreatePkceResult>;
-  /** @deprecated The first build's shape (`status: 'success' | 'cancelled' | 'unavailable' | 'failed'`); use `signIn`. Removed in 0.8.0. */
-  start(request: AuthSessionRequest): Promise<AuthSessionResult>;
 }
 
 /** The web capability's sign-in object, or null (its native code not opted in). */
 export function nativeAuthSession(): AstryxAuthSessionApi | null {
   return AstryxPlatform.capability('web')?.AstryxAuthSession ?? null;
-}
-
-/** @deprecated The first build's result shape for a platform sign-in result (kept for `AuthSession.start`). Removed in 0.8.0. */
-export function toAuthSessionResult(result: SignInResult): AuthSessionResult {
-  if (result.ok) return {status: 'success', url: result.url};
-  if (result.reason === 'cancelled') return {status: 'cancelled'};
-  if (
-    result.reason === 'no-module' ||
-    result.reason === 'not-linked' ||
-    result.reason === 'unsupported'
-  )
-    return {
-      status: 'unavailable',
-      reason: 'no-module',
-      ...(result.message !== undefined ? {message: result.message} : null),
-    };
-  return {
-    status: 'failed',
-    reason: result.reason,
-    ...(result.message !== undefined ? {message: result.message} : null),
-  };
 }
 
 const message = (error: unknown) =>
@@ -115,17 +86,6 @@ export function useAuthSession(): AuthSession {
           return fail('error', message(error));
         }
       },
-      redirectUri: async (callbackScheme, options) => {
-        if (!active) return fail('no-module');
-        try {
-          return await active.getRedirectUri({
-            callbackScheme,
-            ...(options?.path !== undefined ? {path: options.path} : null),
-          });
-        } catch (error) {
-          return fail('error', message(error));
-        }
-      },
       createPkce: async () => {
         if (!active) return fail('no-module');
         try {
@@ -134,7 +94,6 @@ export function useAuthSession(): AuthSession {
           return fail('error', message(error));
         }
       },
-      start: async request => toAuthSessionResult(await signIn(request)),
     };
   }, [isPlatformEnabled, rootTag]);
 }

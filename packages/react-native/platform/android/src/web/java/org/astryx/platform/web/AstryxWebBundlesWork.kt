@@ -1,10 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxWebBundles' work behind its native seam (the generated AstryxWebBundlesModule interface), with
-// no engine type: the app runtime's bundled folders served on their own origin, and the byte route (a page's
-// `/_app/…` request goes to the runtime as `onRequest`, through the engine's event sink, and the runtime answers with
-// `respond` / `write` / `end`). Only the app's own runtime (its AstryxModuleHost) registers folders. The rules, the
-// registry and the router's process-wide pieces are here too. The engine calls `invalidate` when its runtime goes away.
+// Lab code: not a support claim. AstryxWebBundles' work behind its native seam (the generated AstryxWebBundlesModule
+// interface), with no engine type: the app runtime's bundled folders served on their own origin, and the byte route (a
+// page's `/_app/…` request goes to the runtime as `onRequest`, through the engine's event sink, and the runtime answers
+// with `respond` / `write` / `end`). Only the app's own runtime (its AstryxModuleHost) registers folders. The rules,
+// the registry and the router's process-wide pieces are here too. The engine calls `invalidate` when its runtime goes
+// away.
 package org.astryx.platform.web
 
 import android.util.Log

@@ -19,8 +19,8 @@
  * - `match` omitted: every navigable link. Given, every field it names must fit:
  *   - `schemes`: the link's scheme is one of them (compared lower-case); an empty list fits nothing.
  *   - `hosts`: the link's host equals one of them (case-insensitive), or one is `*.<domain>` and the host is a subdomain
- *     of `<domain>` (never `<domain>` itself). A `*.` pattern over a public suffix (`*.com`, `*.co.uk`, by the bundled
- *     Public Suffix List's ICANN section) or with an empty label fits nothing. An empty list fits nothing. Write hosts in
+ *     of `<domain>` (never `<domain>` itself). A `*.` pattern over a public suffix (`*.com`, `*.co.uk`, by the package's
+ *     Public Suffix List; without one every name is a public suffix) or with an empty label fits nothing. An empty list fits nothing. Write hosts in
  *     ASCII (an internationalized name as its punycode, `xn--…`): the view reads links with punycode hosts.
  *   - `pathPrefix`: whole path segments, as a web session's pin — `/docs/` fits `/docs/` and `/docs/a`, `/docs` fits
  *     `/docs` and `/docs/a` but not `/docsx`; a prefix not starting with `/` fits nothing.

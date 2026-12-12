@@ -1,9 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * SearchBox — the drawn search box behind TextInput `type="search"` and the deprecated SearchField (src/SearchField/
- * SearchField.tsx describes it: the capsule, the clear button, the way out, both platforms). Internal: apps reach it
- * through TextInput.
+ * SearchBox — the drawn search box behind TextInput `type="search"`: the capsule, the clear button, the way out, both
+ * platforms. Internal: apps reach it through TextInput.
  */
 import React from 'react';
 import {
@@ -54,7 +53,7 @@ import {useBackHandler} from '../../platform/backRegistry';
 import {useIsScreenFocused} from '../../platform/screenFocus';
 import {SearchFieldBackOwnedContext} from './back';
 import {useAstryx} from '../../theme/useAstryx';
-import type {SearchFieldCoreProps} from '../SearchField.contract';
+import type {SearchFieldCoreProps} from './props';
 import {
   CANCEL_MEASURE_WIDTH,
   useSearchFieldStyles,
@@ -80,8 +79,7 @@ const RIM_WIDTH = 1;
 const SEARCH_MAGNIFIER = 16;
 
 /**
- * The drawn search box (the implementation behind TextInput `type="search"` and the deprecated SearchField): the library
- * uses it under this name so its own callers keep no deprecated reference.
+ * The drawn search box (the implementation behind TextInput `type="search"`).
  */
 export const SearchBox = React.forwardRef<InputHandle, SearchFieldProps>(
   function SearchFieldBody(

@@ -35,6 +35,7 @@ import type {
   NativeSegmentedControlHostProps,
   NativeTextInputProps,
 } from '../presentation/controls';
+import {capabilityRevision} from '../../../platform/src/capabilityRevision';
 
 export const DATE_PICKER_CONTROLS: readonly (
   'DateInput' | 'TimeInput' | 'DateTimeInput' | 'DateRangeInput'
@@ -143,7 +144,6 @@ function AstryxNativeSegmentedControl({
 function AstryxNativeTextField({
   startIcon,
   ref,
-  handleRef,
   ...rest
 }: NativeTextInputProps): React.JSX.Element | null {
   const NativeTextField = controlsPackage()?.NativeTextField;
@@ -152,8 +152,8 @@ function AstryxNativeTextField({
     startIcon !== undefined
       ? platformSymbolName(startIcon)?.ios?.name
       : undefined;
-  // The handle goes down as `ref` (the deprecated `handleRef` is read until 0.8.0).
-  const handle = ref ?? handleRef;
+  // The handle goes down as `ref`.
+  let handle = ref;
   return (
     <NativeTextField
       {...rest}
@@ -229,7 +229,7 @@ export function datePickerVersion(): number | null {
   const controls = controlsPackage();
   if (controls === null || pickerView(controls) !== null) return null;
   try {
-    return controls.AstryxDatePicker.version();
+    return capabilityRevision(controls.AstryxDatePicker);
   } catch {
     return null;
   }

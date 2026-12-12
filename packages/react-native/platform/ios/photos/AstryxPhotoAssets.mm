@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. See AstryxPhotoAssets.h.
+// Lab code: not a support claim. See AstryxPhotoAssets.h.
 #import "AstryxPhotoAssets.h"
 
 typedef void (^AstryxPhotoThumbnailCompletion)(UIImage *_Nullable image, BOOL final, NSString *_Nullable reason);

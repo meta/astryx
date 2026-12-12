@@ -3,7 +3,7 @@
 /**
  * useDragOwner (platform/dragOwner): one declaration feeds the JS protocol and the native touch frame. Defaults per
  * component (Resizable and Slider own the screen edge too; the swipe row, scrollers and Calendar do not) and the
- * `backGesture` declaration (and its deprecated `isBackSwipeAllowed`). Render- and responder-model facts only; what a native frame does is the bridge's evidence.
+ * `backGesture` declaration. Render- and responder-model facts only; what a native frame does is the bridge's evidence.
  */
 import React from 'react';
 import {View} from 'react-native';
@@ -13,8 +13,6 @@ import {findByTestID} from '../../test/tree';
 import {BackGestureView} from '../../platform/src/BackGestureView';
 import {Calendar} from '../Calendar/Calendar';
 import {Carousel} from '../Carousel/Carousel';
-import {ChipGroup} from '../Chip/ChipGroup';
-import {Pager} from '../Pager/Pager';
 import {Item} from '../Item/Item';
 import type {ItemSwipeAction} from '../Item/itemSwipe';
 import {LayerProvider} from '../Layer/LayerProvider';
@@ -233,46 +231,6 @@ describe('useDragOwner', () => {
     });
   });
 
-  it("undeclared: the component's own rule, no native declaration; the deprecated isBackSwipeAllowed is 'always'", () => {
-    expect(
-      declared({owns: {left: true, right: true}, ownsEdge: true}, 14).frame,
-    ).toEqual({
-      owns: {left: true, right: true},
-      releasesScroll: false,
-      ownsEdge: true,
-    });
-    expect(
-      declared(
-        {
-          owns: {left: true, right: true},
-          isBackSwipeAllowed: true,
-          isRTL: false,
-        },
-        15,
-      ).frame,
-    ).toEqual({
-      owns: {left: true},
-      releasesScroll: false,
-      ownsEdge: false,
-      backGesture: 'always',
-    });
-  });
-
-  it('resolveBackGesture: backGesture wins; the deprecated boolean maps true to always and warns once per component in development', () => {
-    const warn = jest
-      .spyOn(console, 'warn')
-      .mockImplementation(() => undefined);
-    expect(resolveBackGesture('ProbeA', 'never', true)).toBe('never');
-    expect(resolveBackGesture('ProbeA', undefined, true)).toBe('always');
-    expect(resolveBackGesture('ProbeB', undefined, false)).toBeUndefined();
-    expect(resolveBackGesture('ProbeC', undefined, undefined)).toBeUndefined();
-    expect(warn.mock.calls.map(call => String(call[0]))).toEqual([
-      "ProbeA: isBackSwipeAllowed is deprecated and removed in 0.8.0; use backGesture ('always' for true).",
-      "ProbeB: isBackSwipeAllowed is deprecated and removed in 0.8.0; use backGesture ('always' for true).",
-    ]);
-    warn.mockRestore();
-  });
-
   it('owns nothing while disabled', () => {
     const {Frame, seen} = recordingFrame();
     mount(
@@ -290,40 +248,6 @@ describe('useDragOwner', () => {
 });
 
 describe('component defaults', () => {
-  it("library scrollers declare atLeadingEdge on their own frame, so an enclosing BackGestureView's value does not reach them; drag controls stay undeclared", () => {
-    const {Frame, seen} = recordingFrame();
-    mount(
-      <GestureOwnerViewProvider component={Frame}>
-        <BackGestureView backGesture="always">
-          <Pager label="Pages" id="pager">
-            <View />
-            <View />
-          </Pager>
-          <Carousel id="carousel">
-            <View />
-            <View />
-          </Carousel>
-          <ChipGroup label="Chips" layout="scroll" id="chips">
-            <View />
-          </ChipGroup>
-          <Slider
-            label="Volume"
-            value={3}
-            min={0}
-            max={10}
-            onChange={() => undefined}
-            id="slider"
-          />
-        </BackGestureView>
-      </GestureOwnerViewProvider>,
-    );
-    const scrollers = [...seen.values()].filter(v => v.releasesScroll);
-    expect(scrollers.length).toBeGreaterThanOrEqual(3);
-    expect(scrollers.every(v => v.backGesture === 'atLeadingEdge')).toBe(true);
-    const slider = [...seen.values()].find(v => v.ownsEdge);
-    expect(slider?.backGesture).toBeUndefined();
-  });
-
   const ENTRY: ItemSwipeAction = {
     label: 'Archive',
     variant: 'destructive',

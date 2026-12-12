@@ -3,8 +3,8 @@
 /**
  * Android Button md: Material 3's 40 dp common button, so two
  * md buttons stacked 8 dp apart (the Preview confirm's Open and Cancel) pad to the 48 dp touch floor by 4 dp each side and
- * their touch targets tile the 8 dp gap exactly: no overlap, a touch in the gap goes to the nearer one. At the old 32 dp
- * each padded 8 dp and they overlapped by 8.
+ * their touch targets tile the 8 dp gap exactly: no overlap, a touch in the gap goes to the nearer one. At 32 dp
+ * each would pad 8 dp and they would overlap by 8.
  */
 import React from 'react';
 import {Platform} from 'react-native';

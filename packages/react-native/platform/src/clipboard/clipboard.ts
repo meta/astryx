@@ -10,7 +10,7 @@
  * module (web, Jest, an app without the package) every call answers `no-module`; with the module linked but
  * `isSupported()` false (no pasteboard on this device or build) it answers `unavailable` (src/result.ts: linked and
  * current, but this device cannot do it now) and `isAvailable()` is false either way. The engine reports available and
- * keeps an in-memory string. `setString(text)` stays as a deprecated alias of `write({text})` until 0.8.0.
+ * keeps an in-memory string.
  * `detectPatterns(patterns)` (Clipboard 3) says whether the pasteboard probably holds a web URL, a web search or a
  * number without reading it (no paste notice); a key the platform cannot tell is left out of the answer.
  */
@@ -30,8 +30,6 @@ export type WriteTextResult = AstryxResult<
   Record<never, never>,
   ClipboardReason
 >;
-/** @deprecated Use `WriteTextResult`. Removed in 0.8.0. */
-export type SetStringResult = WriteTextResult;
 /** `not-allowed` (a common reason): a Preview project whose read the person declined, or the app blocked (README § Preview boundary). */
 export type GetStringResult = AstryxResult<
   {readonly value: string | null},
@@ -67,8 +65,6 @@ export interface AstryxClipboardApi extends AstryxCapability {
    * pasteboard on this device.
    */
   write(request: WriteTextRequest): Promise<WriteTextResult>;
-  /** @deprecated Use `write({text})`. Removed in 0.8.0. */
-  setString(text: string): Promise<WriteTextResult>;
   /** The pasteboard's text (`value: null` when empty or not text); `not-allowed` when a Preview project's read was refused. */
   getString(): Promise<GetStringResult>;
   /**
@@ -101,7 +97,6 @@ export const AstryxClipboard: AstryxClipboardApi = {
     supported ??= module.isSupported() === true;
     return supported;
   },
-  version: () => moduleVersion(handles().clipboard),
   async write(request) {
     const module = handles().clipboard;
     if (module === null) return fail('no-module');
@@ -130,9 +125,6 @@ export const AstryxClipboard: AstryxClipboardApi = {
         error instanceof Error ? error.message : String(error),
       );
     }
-  },
-  setString(text) {
-    return AstryxClipboard.write({text});
   },
   async getString() {
     if (handles().clipboard === null) return fail('no-module');

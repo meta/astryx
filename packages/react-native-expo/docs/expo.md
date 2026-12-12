@@ -9,8 +9,8 @@ its peer range allows): the config plugin, with no native code of its own. At pr
 app-lifecycle calls into Expo's `AppDelegate`; on Android the library attaches itself. The library carries no Expo
 code, dependency, pod, Gradle module or autolinking entry, so an app without Expo builds none of it.
 
-Verified on an iOS 26.2 simulator (iPhone 17 Pro, Release build) with an Expo 58 app on 0.0.1-rc.30 and rc.39. Android
-is not run yet. A simulator run is not device, accessibility or performance qualification.
+Verified on an iOS 26.2 simulator (iPhone 17 Pro, Release build) with an Expo 58 app. Android
+is not verified. A simulator run is not device, accessibility or performance qualification.
 
 ## Requirements
 
@@ -37,8 +37,7 @@ is not run yet. A simulator run is not device, accessibility or performance qual
 | 7    | —                     | `npx expo prebuild`, then build as usual                                                                                                                                                                                                                 |
 
 ```sh
-npm i @astryxdesign/react-native@<version> @astryxdesign/react-native-expo@<version>
-# or the release tarballs: npm i ./astryxdesign-react-native-<version>.tgz ./astryxdesign-react-native-expo-<version>.tgz
+npm i @astryxdesign/react-native@canary @astryxdesign/react-native-expo@canary
 ```
 
 ```json
@@ -336,8 +335,9 @@ Expo only `AstryxOpenURLUnclaimedContexts(URLContexts)`, so the callback reaches
 in `AppDelegate.swift`, `application(_:open:options:)` answers `true` at once when `AstryxOpenURLClaimURL` claims the URL
 (for an app delegate UIKit calls without the scene life cycle). An override the app already has gets the call first in
 its body; a delegate that is not Swift, or not on Expo's base class, is left as it is with a warning naming the call.
-The library changes no method at run time, so these lines are the claim. `web.claimsOpenURL: false` (deprecated, read
-for one minor) leaves them out. On Android, Expo's `MainActivity` and `MainApplication` replace
+The library changes no method at run time, so these lines are the claim.
+
+On Android, Expo's `MainActivity` and `MainApplication` replace
 the platform's `AstryxReactActivity` and `AstryxReactApplication`, and no edit is written: the library's own
 app-lifecycle callbacks (registered by its process-start initializer for every React Native activity) run the same
 steps there: the app's image pipeline after `Application.onCreate`; the saved Light/Dark choice set again after the
@@ -366,23 +366,6 @@ block's default `launchModule` (Expo runs `main`); the Android shell has no laun
 The full shape is `platform/plugin/options.schema.json` in `@astryxdesign/react-native` (the options are the library's,
 the same ones its shell generator reads from `package.json` `astryx`); an unknown key fails the prebuild naming the
 allowed ones. In an `app.config.ts`, `import type {AstryxPluginOptions} from '@astryxdesign/react-native-expo'`.
-
-### Moving from the library's plugin line
-
-Before this package, the library itself was the config plugin. An app that still lists `@astryxdesign/react-native`
-in `plugins` adds one dependency and renames the line, options unchanged:
-
-```sh
-npm i @astryxdesign/react-native-expo@<the library's version>
-```
-
-```diff
--    "plugins": [["@astryxdesign/react-native", {"capabilities": ["navigation"]}]]
-+    "plugins": [["@astryxdesign/react-native-expo", {"capabilities": ["navigation"]}]]
-```
-
-For one release the old line still runs this package's plugin when it is installed, printing a deprecation line; without
-it the prebuild fails with the same fix. The release after next drops the old line.
 
 ## Moving off Expo Router
 

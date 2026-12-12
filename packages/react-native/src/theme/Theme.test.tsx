@@ -81,8 +81,8 @@ describe('Theme', () => {
   });
 
   it('Custom theme example: at large text the sheet title takes the whole row and the action stacks below it', () => {
-    // Android build 139, font scale 2.0: the wrapping row kept the title and "Directions" on one line and squeezed the
-    // title narrower than one word ("Save / d pl / aces"). From the library's two-column rule (useStackAtLargeText) the
+    // Android, font scale 2.0: a wrapping row keeps the title and "Directions" on one line and squeezes the
+    // title narrower than one word ("Save / d pl / aces"). With the library's two-column rule (useStackAtLargeText) the
     // header stacks: the title box stretches across the row (wraps only between words), the action sits below it.
     const example = examples.examples.find(entry => entry.id === 'custom')!;
     const titleRowAt = (textScale: number) => {

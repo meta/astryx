@@ -49,7 +49,7 @@ export const rejected: BottomSheetProps[] = [
   // @ts-expect-error finalFocusRef is web-only (web element reference)
   {label: 'x', children: null, finalFocusRef: {current: null}},
   // prettier-ignore
-  // @ts-expect-error sheetId is not offered: removed with BottomSheetSwitcher (deprecated in core)
+  // @ts-expect-error sheetId is not offered, as BottomSheetSwitcher is not (core deprecates both)
   {label: 'x', children: null, sheetId: 's'},
   // prettier-ignore
   // @ts-expect-error padding is a spacing step

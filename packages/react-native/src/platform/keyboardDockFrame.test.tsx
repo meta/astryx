@@ -168,7 +168,7 @@ describe('the shared keyboard frame with a keyboard dock mounted', () => {
     notifications.fire('keyboardDidShow', SHOW);
     expect(keyboardFrame().height).toBe(0);
     report(0, true);
-    // The next show: React Native's event leads the IME, as before.
+    // The next show: React Native's event leads the IME.
     notifications.fire('keyboardDidShow', SHOW);
     expect(keyboardFrame().height).toBe(336);
   });

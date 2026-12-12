@@ -22,7 +22,6 @@ import {
   resetKeyboardFrameForTesting,
 } from '../../platform/keyboard';
 import {ScreenFocusProvider} from '../../platform/screenFocus';
-import {SearchField} from '../../SearchField/SearchField';
 import {
   NavigationRoot,
   ScreenScroll,
@@ -30,10 +29,13 @@ import {
   createStack,
 } from '../index';
 import type {ScreenProps, StackOptions} from '../index';
+import type {RouterStackOptions} from './options';
 
 type List = {Home: undefined; Detail: undefined};
 
 let hosts: NavigationHostsMock;
+/** Screen options with the router's own header keys (StackHeaderInternalOptions), as the library's chrome passes them. */
+const router = (options: RouterStackOptions): StackOptions => options;
 const cleanups: Array<() => void> = [];
 let os: 'ios' | 'android' = 'android';
 
@@ -130,8 +132,8 @@ function Page({route}: ScreenProps) {
 
 function app(
   ref: ReturnType<typeof createNavigationRef<List>>,
-  home: StackOptions,
-  detail: StackOptions = {},
+  home: RouterStackOptions,
+  detail: RouterStackOptions = {},
 ) {
   const S = createStack<List>();
   return themedElement(
@@ -196,7 +198,7 @@ describe('header search: Android Back closes search before going back', () => {
     expect(ref.getCurrentRoute()!.name).toBe('Home');
     expect(BackRegistry.size()).toBe(before);
 
-    // Back 3: nothing in JavaScript takes it at the root (the system finishes the app, as before).
+    // Back 3: nothing in JavaScript takes it at the root (the system finishes the app).
     expect(pressBack()).toBe(false);
   });
 
@@ -339,14 +341,14 @@ describe('header search: Android Back closes search before going back', () => {
               <S.Screen
                 name="Home"
                 component={Page}
-                options={{
+                options={router({
                   headerSearchBarOptions: {
                     placeholder: 'Find',
                     ...(text !== undefined ? {text} : null),
                     onFocus: () => setActive(true),
                     onCancelButtonPress: () => setActive(false),
                   },
-                }}
+                })}
               />
               <S.Screen name="Detail" component={Page} />
             </S.Navigator>
@@ -379,76 +381,6 @@ describe('header search: Android Back closes search before going back', () => {
     );
     const key = ref.getCurrentRoute()!.key;
     act(() => field(tree, key).props.onFocus());
-    expect(BackRegistry.size()).toBe(0);
-  });
-});
-
-describe('SearchField: Android Back while editing does what the drawn Back does', () => {
-  function Field({
-    onCancel,
-    hasCancel,
-    focused = true,
-  }: {
-    onCancel: () => void;
-    hasCancel?: boolean;
-    focused?: boolean;
-  }) {
-    const [value, setValue] = React.useState('');
-    return (
-      <ScreenFocusProvider isFocused={focused}>
-        <SearchField
-          id="plain-search"
-          label="Search"
-          value={value}
-          onChange={setValue}
-          onCancel={onCancel}
-          {...(hasCancel !== undefined ? {hasCancel} : null)}
-        />
-      </ScreenFocusProvider>
-    );
-  }
-  function input(tree: ReactTestRenderer) {
-    return tree.root.findAll(
-      n =>
-        n.props.accessibilityRole === 'search' &&
-        typeof n.props.onFocus === 'function',
-    )[0]!;
-  }
-
-  it('Back 1 hides the keyboard, Back 2 ends the search (clear, blur, onCancel), Back 3 goes on', () => {
-    const kb = keyboard();
-    const onCancel = jest.fn();
-    const tree = mount(themedElement(<Field onCancel={onCancel} />));
-    expect(BackRegistry.size()).toBe(0);
-    act(() => input(tree).props.onFocus({}));
-    act(() => input(tree).props.onChangeText('pier'));
-    kb.show();
-    expect(BackRegistry.size()).toBe(1);
-    expect(pressBack()).toBe(true);
-    expect(onCancel).not.toHaveBeenCalled();
-    kb.hide();
-    expect(pressBack()).toBe(true);
-    expect(onCancel).toHaveBeenCalledTimes(1);
-    expect(input(tree).props.value).toBe('');
-    expect(BackRegistry.size()).toBe(0);
-    expect(pressBack()).toBe(false);
-  });
-
-  it('no consumer without a drawn Back (hasCancel false), on a covered screen, or on iOS', () => {
-    keyboard();
-    const none = mount(
-      themedElement(<Field onCancel={() => {}} hasCancel={false} />),
-    );
-    act(() => input(none).props.onFocus({}));
-    expect(BackRegistry.size()).toBe(0);
-    const covered = mount(
-      themedElement(<Field onCancel={() => {}} focused={false} />),
-    );
-    act(() => input(covered).props.onFocus({}));
-    expect(BackRegistry.size()).toBe(0);
-    setOS('ios');
-    const ios = mount(themedElement(<Field onCancel={() => {}} />));
-    act(() => input(ios).props.onFocus({}));
     expect(BackRegistry.size()).toBe(0);
   });
 });

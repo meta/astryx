@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The app's own runtime presenting a client identity (iOS), declared by the app in its Info.plist.
-// See AstryxAppRuntimeIdentity.mm.
+// Lab code: not a support claim. The app's own runtime presenting a client identity (iOS), declared by the app in its
+// Info.plist. See AstryxAppRuntimeIdentity.mm.
 #import <Foundation/Foundation.h>
 
 NS_ASSUME_NONNULL_BEGIN
@@ -24,7 +24,7 @@ FOUNDATION_EXPORT BOOL AstryxClientIdentityServesNamespace(NSString *ns);
  * app declared the key; then it ranks above RCTHTTPRequestHandler and sends through AstryxProjectHTTPRequestHandler for
  * `app` (the app's shared cookie jar, as RCTHTTPRequestHandler uses; a client-certificate challenge answered with the
  * identity bound to that host). Everywhere else (a Preview project, the project host's own runtime, an app without the
- * key) it takes nothing and React Native's handlers work as before.
+ * key) it takes nothing and React Native's handlers work as usual.
  */
 @interface AstryxAppRuntimeHTTPRequestHandler : NSObject
 @end

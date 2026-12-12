@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxFilePicker's work behind its native seam (the generated AstryxFilePickerModule interface), with
-// no engine type: the system pickers as a promise — the Photo Picker (`photos`) and the Storage Access Framework
+// Lab code: not a support claim. AstryxFilePicker's work behind its native seam (the generated AstryxFilePickerModule
+// interface), with no engine type: the system pickers as a promise — the Photo Picker (`photos`) and the Storage Access
+// Framework
 // (`files`), launched through the calling surface's ComponentActivity's ActivityResultRegistry (its AstryxModuleHost's
 // `surfaceActivity`), one at a time, resolving with {uri, name, size, type} read from the ContentResolver; a photo or
 // video also carries its pixel size, length and date (feature `media-details`: BitmapFactory bounds and EXIF for images,

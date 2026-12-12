@@ -254,7 +254,6 @@ export const AstryxPhotoLibrary: AstryxPhotoLibraryApi = {
       typeof current.listAssets === 'function'
     );
   },
-  version: () => moduleVersion(module()),
   getAccess: async () => accessResult(await callBare(module(), 'getAccess')),
   requestAccess: async () =>
     accessResult(await callBare(module(), 'requestAccess')),

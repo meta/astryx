@@ -1,20 +1,21 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. `AstryxAppearance` (src/specs/NativeAstryxAppearance.ts, version 2): `getConstants().initialOverride`
-// is the saved choice when the constants are read (so the first render agrees with the first frame the activity set);
-// `setOverride` saves the choice (AstryxAppearanceStore) and applies it at once through AppCompat's default night mode —
-// process-wide, the same lever React Native's Appearance.setColorScheme pulls, so an activity recreation or a React
-// Native reload keeps it (an app that calls both: the last call wins at runtime; the saved override is applied again at
-// the next launch regardless). The launch apply is AstryxPlatformInitializer's APPEARANCE step — before Application.onCreate
-// and before any activity's attachBaseContext builds its first configuration from the default night mode (an apply in an
-// activity's onCreate would come after that: a first-frame flash or an extra configuration pass), so every activity,
-// the sign-in one included, starts in the saved style. On API 31+ both steps also hand the choice to the system as the
-// app's own night mode (AstryxApplicationNightMode.kt), so the system's launch window — the splash screen — and every
-// activity start in it too (a launch that finds the system's copy differs hands it over once the app is in the background).
+// Lab code: not a support claim. `AstryxAppearance` (src/specs/NativeAstryxAppearance.ts, version 2):
+// `getConstants().initialOverride` is the saved choice when the constants are read (so the first render agrees with the
+// first frame the activity set); `setOverride` saves the choice (AstryxAppearanceStore) and applies it at once through
+// AppCompat's default night mode — process-wide, the same lever React Native's Appearance.setColorScheme pulls, so an
+// activity recreation or a React Native reload keeps it (an app that calls both: the last call wins at runtime; the
+// saved override is applied again at the next launch regardless). The launch apply is AstryxPlatformInitializer's
+// APPEARANCE step — before Application.onCreate and before any activity's attachBaseContext builds its first
+// configuration from the default night mode (an apply in an activity's onCreate would come after that: a first-frame
+// flash or an extra configuration pass), so every activity, the sign-in one included, starts in the saved style. On API
+// 31+ both steps also hand the choice to the system as the app's own night mode (AstryxApplicationNightMode.kt), so the
+// system's launch window — the splash screen — and every activity start in it too (a launch that finds the system's
+// copy differs hands it over once the app is in the background).
 //
 // The named feature `persist-false`: the request's optional `persist`. `false` (a choice for this run only) applies the override through
 // AppCompat's default night mode exactly as a saved change (the activities, their system bars and the Modal windows'
-// bars follow the configuration change as before) but writes nothing to the store and never hands it to the system's
+// bars follow the configuration change as usual) but writes nothing to the store and never hands it to the system's
 // per-app night mode (UiModeManager.setApplicationNightMode persists across launches on API 31+). AppCompat's default
 // lives in the process: a new process (a cold start, or the system ending the app in the background) starts in the
 // saved choice. The run's own override is kept in memory (AstryxAppearanceRun) so reapplySaved (the app-lifecycle host's per-activity

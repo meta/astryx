@@ -1,10 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxPlatformInfo's work behind its native seam (the generated AstryxPlatformInfoModule interface),
-// with no engine type: what this binary has (the iOS twin is ios/AstryxPlatformInfoService.mm). The tables below are
-// kept equal to the specs' version histories and to the iOS copy by src/platformInfo/platformInfo.test.ts, which reads
-// both files, and are read by scripts/generate-contracts.mjs. The launch time, install time and measures answer only the
-// app's own runtime (its AstryxModuleHost). Nothing runs at creation.
+// Lab code: not a support claim. AstryxPlatformInfo's work behind its native seam (the generated
+// AstryxPlatformInfoModule interface), with no engine type: what this binary has (the iOS twin is
+// ios/AstryxPlatformInfoService.mm). The tables below are kept equal to the specs' version histories and to the iOS
+// copy by src/platformInfo/platformInfo.test.ts, which reads both files, and are read by
+// scripts/generate-contracts.mjs. The launch time, install time and measures answer only the app's own runtime (its
+// AstryxModuleHost). Nothing runs at creation.
 package org.astryx.platform
 
 import android.content.Context

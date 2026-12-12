@@ -42,8 +42,6 @@ export interface CapabilitiesState {
   readonly isPlatformEnabled: boolean;
   /** Global haptics switch (`isHapticsEnabled={false}` turns every moment off). */
   readonly isHapticsEnabled: boolean;
-  /** @deprecated The same value as `isHapticsEnabled`. Removed in 0.8.0. */
-  readonly haptics: boolean;
   readonly iconSource: IconSourcePreference;
   readonly surfaceMaterial: SurfaceMaterial;
   /**
@@ -60,7 +58,6 @@ export interface CapabilitiesState {
 export const DEFAULT_CAPABILITIES_STATE: CapabilitiesState = Object.freeze({
   isPlatformEnabled: true,
   isHapticsEnabled: true,
-  haptics: true,
   iconSource: 'theme',
   surfaceMaterial: 'opaque',
   nativePresentation: DEFAULT_NATIVE_PRESENTATION,
@@ -77,8 +74,6 @@ export interface AstryxCapabilitiesProviderProps {
   isPlatformEnabled?: boolean;
   /** `false` turns every haptic moment off (kiosks, policies). Default: on (the system setting still governs). */
   isHapticsEnabled?: boolean;
-  /** @deprecated Use `isHapticsEnabled`. Removed in 0.8.0. */
-  haptics?: boolean;
   /** Glyph source for Icon: `theme` (PNG masks, default) or `platform`; a function picks per theme name. */
   iconSource?: IconSourcePreference;
   /** Paint of the library's floating surfaces: `opaque` (default), `translucent` or `material`. */
@@ -91,18 +86,12 @@ export interface AstryxCapabilitiesProviderProps {
   nativePresentation?: NativePresentationPreference;
   /** Called with each haptic event the library sends to the platform (the doc site's call log). */
   onHaptic?: (event: HapticEvent) => void;
-  /**
-   * @deprecated The first build's engine set. `null` is `isPlatformEnabled={false}`; an object is ignored (the library
-   * calls the platform's objects itself; a test scripts them through `@astryxdesign/react-native/testing`).
-   * Removed in 0.8.0.
-   */
-  capabilities?: object | null;
   children?: React.ReactNode;
 }
 
 let warnedCapabilities = false;
 
-/** Test seam: let the deprecated `capabilities` prop warn again. */
+/** Test seam: let the `capabilities` prop warn again. */
 export function resetCapabilitiesWarning(): void {
   warnedCapabilities = false;
 }
@@ -110,17 +99,14 @@ export function resetCapabilitiesWarning(): void {
 export function AstryxCapabilitiesProvider({
   isPlatformEnabled,
   isHapticsEnabled,
-  haptics,
   iconSource,
   surfaceMaterial,
   nativePresentation,
   onHaptic,
-  capabilities,
   children,
 }: AstryxCapabilitiesProviderProps): React.JSX.Element {
   const parent = React.useContext(CapabilitiesContext);
-  // The deprecated `haptics` prop is the same switch under its first-build name; the new name wins when both are given.
-  const hapticsEnabled = isHapticsEnabled ?? haptics;
+  let hapticsEnabled = isHapticsEnabled;
   // A map literal is a new object each render; its content is what matters.
   const presentationKey =
     typeof nativePresentation === 'object'
@@ -138,28 +124,12 @@ export function AstryxCapabilitiesProvider({
       ),
     [parent.nativePresentation, presentationKey],
   );
-  React.useEffect(() => {
-    if (
-      !__DEV__ ||
-      capabilities === undefined ||
-      capabilities === null ||
-      warnedCapabilities
-    )
-      return;
-    warnedCapabilities = true;
-    console.warn(
-      'Astryx: AstryxCapabilitiesProvider ignores `capabilities`: the library calls the platform package directly. Use `isPlatformEnabled={false}` to turn the platform off, `onHaptic` for a haptic call log, and `@astryxdesign/react-native/testing` to script the native side in tests.',
-    );
-  }, [capabilities]);
-  // `capabilities={null}` was the engine-set era's "off"; an object was a set, which the platform's own objects replace.
-  const platformEnabled =
-    isPlatformEnabled ?? (capabilities === null ? false : undefined);
+  let platformEnabled = isPlatformEnabled;
   const value = React.useMemo<CapabilitiesState>(() => {
     const nextHaptics = hapticsEnabled ?? parent.isHapticsEnabled;
     return {
       isPlatformEnabled: platformEnabled ?? parent.isPlatformEnabled,
       isHapticsEnabled: nextHaptics,
-      haptics: nextHaptics,
       iconSource: iconSource ?? parent.iconSource,
       surfaceMaterial: surfaceMaterial ?? parent.surfaceMaterial,
       isSurfaceMaterialSet:

@@ -11,16 +11,11 @@ export const accepted: AppHeaderProps[] = [
   {title: 'Library'},
   {
     title: 'Library',
-    variant: 'inline',
+    titleDisplayMode: 'inline',
     subtitle: '24 files',
     titleMenu: [{label: 'All files'}],
-    titleMenuTitle: 'Places',
     titleAccessibilityLabel: 'Library, places',
-    leading: [{id: 'back', label: 'Back', icon: 'chevronLeft', onClick: noop}],
-    trailing: [{id: 'more', type: 'menu', label: 'More', menu: [{label: 'A'}]}],
-    search: {placeholder: 'Search', onPress: noop},
     scrollEdge: 'hard',
-    scrollSource: createChromeScroll(),
     placement: 'inline',
     onHeightChange: (_height: number) => undefined,
     id: 'h',
@@ -28,9 +23,6 @@ export const accepted: AppHeaderProps[] = [
   {
     title: 'Library',
     variant: 'floating',
-    controls: [{id: 'f', label: 'Filter', icon: 'funnel', onClick: noop}],
-    mark: null,
-    scrollY: new Animated.Value(0),
   },
 ];
 

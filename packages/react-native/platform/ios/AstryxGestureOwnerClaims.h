@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The gesture owners' questions for the native interaction primitives and the navigation stack (a
-// public header of the core pod, Objective-C only, so the controls package's swipe row, drag snap and zoom pager and the
-// navigation capability's back-swipe gate can ask them). See AstryxGestureOwnerView.mm.
+// Lab code: not a support claim. The gesture owners' questions for the native interaction primitives and the navigation
+// stack (a public header of the core pod, Objective-C only, so the controls package's swipe row, drag snap and zoom
+// pager and the navigation capability's back-swipe gate can ask them). See AstryxGestureOwnerView.mm.
 #import <UIKit/UIKit.h>
 
 NS_ASSUME_NONNULL_BEGIN

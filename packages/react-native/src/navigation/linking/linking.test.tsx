@@ -170,7 +170,7 @@ describe('compiled patterns', () => {
     '/settings',
   ];
 
-  it('compiles a config once per config object, with the same results as before, fresh on every call', () => {
+  it('compiles a config once per config object, with the same results as a fresh compile, fresh on every call', () => {
     const {config, compiles} = counted(CONFIG.screens);
     const results = PATHS.map(path => getStateFromPath(path, config));
     expect(compiles()).toBe(1);
@@ -1252,7 +1252,7 @@ describe("the project host's link prefixes (prelude revision 2)", () => {
           '"otherapp://a/5" is under none of the linking prefixes',
         ),
       );
-      // The app's own scheme opens as before, with no warning.
+      // The app's own scheme opens with no warning.
       warn.mockClear();
       const mine = createNavigationRef<Root>();
       mount(<App ref={mine} linking={own(() => 'trufflecafe://a/7')} />);

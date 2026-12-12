@@ -220,7 +220,7 @@ static NSString *AstryxStorageReason(NSError *error)
   // The cache's clear generation first (AstryxFilesCache.h): a picture still being made for the project is dropped.
   AstryxFilesBumpCacheGeneration(ns);
   [files removeItemAtURL:[[caches URLByAppendingPathComponent:@"AstryxFiles" isDirectory:YES] URLByAppendingPathComponent:ns isDirectory:YES] error:nil];
-  NSDictionary *secrets = @{(__bridge id)kSecClass : (__bridge id)kSecClassGenericPassword, (__bridge id)kSecAttrService : [@"org.astryx.exploration.secure." stringByAppendingString:ns]};
+  NSDictionary *secrets = @{(__bridge id)kSecClass : (__bridge id)kSecClassGenericPassword, (__bridge id)kSecAttrService : AstryxStoreIdentifier([@"secure." stringByAppendingString:ns])};
   SecItemDelete((__bridge CFDictionaryRef)secrets);
   AstryxIdentityRemoveAll(ns);
   // Every other package's stores for the namespace (the Preview package's caches and remembered consent answers, …),

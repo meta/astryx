@@ -34,7 +34,7 @@ void AstryxVerticalBarConfigurationDidChange(UIViewController *_Nullable control
  *  flip with no size change, and the hosts read it in their layout pass). Call once, from viewDidLoad. */
 void AstryxVerticalBarObserveEdge(UIViewController *_Nullable controller);
 
-/** Debug log of what a screen host reported (subsystem `org.astryx.exploration.platform`, category `insets`): the
+/** Debug log of what a screen host reported (subsystem `org.astryx.platform`, category `insets`): the
  *  simulator measurements window profiles are built from. `kind`: `stack` or `tab`. */
 void AstryxVerticalBarLogReport(NSString *kind, NSString *routeKey, CGSize size, UIEdgeInsets insets, AstryxVerticalBarEdge edge);
 

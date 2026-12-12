@@ -4,7 +4,7 @@
  * The web view's and web sign-in's contracts: content sources, load failures, embedded-session options and cookies,
  * the view's props and handle, feature probes, and the sign-in request, result and PKCE values. `NativeWebView`,
  * `AstryxWebViewInfo` and `AstryxAuthSession` implement them; the library's WebView and WebContent and useAuthSession
- * compose them. The seam-era names (`WebContentSource`, `WebContentError`) stay as deprecated aliases until 0.8.0;
+ * compose them.
  * `WebEngineViewProps`/`WebEngineViewHandle` are the library's seam types, on `./host` (Astryx packages only).
  */
 import type * as React from 'react';
@@ -55,9 +55,6 @@ export type NativeWebViewSource =
   | {readonly url: string}
   | WebBundleSource;
 
-/** @deprecated Use `NativeWebViewSource` (`{uri}` beside `{html}`). Removed in 0.8.0. */
-export type WebContentSource = WebHtmlSource | {readonly url: string};
-
 /**
  * Why a page did not load (`invalid-config`: a session, cookie, pin or user agent the view refused; web view revision 4;
  * `no-native-view`: the view is not registered in this binary — the absent-view contract; `unsupported`: a valid source
@@ -83,9 +80,6 @@ export type NativeWebViewFailure = AstryxFailure<WebContentErrorReason> & {
   readonly url: string;
 };
 
-/** @deprecated Use `NativeWebViewFailure` (the same fields, plus `ok: false`). Removed in 0.8.0. */
-export type WebContentError = NativeWebViewFailure;
-
 /** A cookie a web view gets in its own store before the page loads: HttpOnly, Secure, a session cookie, for exactly `domain`. */
 export interface WebSessionCookie {
   readonly name: string;
@@ -105,12 +99,6 @@ export interface WebSessionCookie {
 export type WebSessionProp = WebSessionOptions | {readonly sessionId: string};
 
 export interface WebSessionOptions {
-  /**
-   * Requires `isEphemeral` (else the load is refused with `invalid-config`): a shared store would hand them to other web
-   * views. @deprecated Create a session with `AstryxWebSessions.create({cookies})` and pass `{sessionId}` (cookie values
-   * as view props are readable by every layer that diffs props). Removed in 0.8.0.
-   */
-  readonly cookies?: readonly WebSessionCookie[];
   /**
    * A data store of the view's own (iOS: in memory; Android: a throwaway profile, on disk while the view lives). Changing
    * it on a live view follows the README's embedded-sessions paragraph on `isEphemeral`: iOS rebuilds the view with
@@ -303,7 +291,7 @@ export interface NativeWebViewProps {
    * and does not claim the feature): the actions whose `match` fits the link, in order, titled with the link (`title:
    * 'href'`, the default) or untitled (`'none'`); choosing one calls `onLinkMenuAction({id, href})` and the view opens
    * nothing. Only http, https, mailto, tel and sms links get a menu, whatever a matcher allows; in a view with `linkMenu`, a
-   * link no action fits (or an image) is lifted with no menu — never WebKit's own menu; a view without it is as before. No link preview is shown or loaded. A Preview project's view ignores
+   * link no action fits (or an image) is lifted with no menu — never WebKit's own menu; a view without it lifts every long-pressed link with no menu. No link preview is shown or loaded. A Preview project's view ignores
    * it. The matching rules: src/web/linkMenu.ts. An older binary ignores it (check `AstryxWebViewInfo.supports('linkMenu')`).
    */
   readonly linkMenu?: LinkMenu;
@@ -316,13 +304,13 @@ export interface NativeWebViewProps {
    * With a `{bundle}` source: adopt a loaded page of the bundle's warm pool (`AstryxWebBundles.prewarm`) on mount, so the
    * page shows without a load — `onLoad` fires at once, then any message the page sent while it waited, in order; the
    * message channel and `ref` reach the adopted page. With no page ready (or an appended or replaced user agent, page
-   * storage off, session cookies) the view loads its own page as before, with no error. A page is adopted by one view
+   * storage off, session cookies) the view loads its own page as usual, with no error. A page is adopted by one view
    * and never returned to the pool or reused. Web view revision 12, feature `warmBundle` (iOS; Android ignores it).
    */
   readonly warm?: boolean;
   /**
    * Whether the view loads the page again by itself when the page's content process ends (web view revision 13, feature
-   * `contentProcessEnd`): true (the default — iOS reloaded silently before revision 13, so existing apps are unchanged;
+   * `contentProcessEnd`): true (the default — iOS reloads the page in the same view;
    * Android drops the dead engine view and loads the page in a fresh one) or false (the view stays empty and
    * `onContentProcessEnded` reports `willReload: false`, so the app shows its own card — "This page stopped" — and
    * recovers with `ref.reload()` or a new `key`). An older binary ignores it (iOS reloads; an Android binary before 13
@@ -337,8 +325,6 @@ export interface NativeWebViewProps {
   readonly onContentProcessEnded?: (event: WebContentProcessEndedEvent) => void;
   /** The view's handle (React 19: `ref` is a prop). */
   readonly ref?: React.Ref<NativeWebViewHandle>;
-  /** @deprecated Use `ref`. Removed in 0.8.0. */
-  readonly handleRef?: React.Ref<NativeWebViewHandle>;
   /** Drawn where the native view is absent (nothing by default); `onError` then reports `no-native-view` once. */
   readonly fallback?: React.ReactNode;
   readonly style?: StyleProp<ViewStyle>;
@@ -836,11 +822,6 @@ export interface AstryxAuthSessionApi extends AstryxCapability {
    * `invalid-url`: the callback scheme is not a URL scheme.
    */
   getRedirectUri(options?: RedirectUriOptions): Promise<RedirectUriResult>;
-  /** @deprecated Use `getRedirectUri({callbackScheme, path})`. Removed in 0.8.0. */
-  redirectUri(
-    callbackScheme: string,
-    options?: {readonly path?: string},
-  ): Promise<RedirectUriResult>;
   /** PKCE (RFC 7636) values from the system's secure random generator, plus a `state`. */
   createPkce(): Promise<CreatePkceResult>;
 }

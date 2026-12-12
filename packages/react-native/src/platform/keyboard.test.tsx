@@ -271,7 +271,7 @@ describe('keyboard overlap modes', () => {
     expect(nativeSheetKeyboardOverlapMode(false, 'ios', true, true)).toBe(
       'measure',
     );
-    // Without the native dock a measurement inside an iOS sheet is sheet-relative: the iPad card keeps none, as before.
+    // Without the native dock a measurement inside an iOS sheet is sheet-relative: the iPad card keeps none.
     expect(nativeSheetKeyboardOverlapMode(false, 'ios', true, false)).toBe(
       'none',
     );

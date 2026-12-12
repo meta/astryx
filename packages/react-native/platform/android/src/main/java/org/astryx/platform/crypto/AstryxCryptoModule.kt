@@ -1,9 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Bytes from java.security.SecureRandom (the platform's cryptographically secure generator),
-// synchronously, for `crypto.getRandomValues` and `crypto.randomUUID` in a runtime (`installCryptoPolyfills()`;
-// src/specs/NativeAstryxCrypto.ts). Stateless and app-data-free, so the app's runtime and every Preview project
-// get the same module. Never logs the bytes; no fallback: out of range answers '' and the JavaScript side throws.
+// Lab code: not a support claim. Bytes from java.security.SecureRandom (the platform's cryptographically secure
+// generator), synchronously, for `crypto.getRandomValues` and `crypto.randomUUID` in a runtime
+// (`installCryptoPolyfills()`; src/specs/NativeAstryxCrypto.ts). Stateless and app-data-free, so the app's runtime and
+// every Preview project get the same module. Never logs the bytes; no fallback: out of range answers '' and the
+// JavaScript side throws.
 package org.astryx.platform.crypto
 
 import com.facebook.react.bridge.ReactApplicationContext

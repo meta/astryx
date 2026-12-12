@@ -60,17 +60,6 @@ afterEach(() => {
 });
 
 describe('useComponentRevision', () => {
-  it('reads the constants synchronously: the first render knows, and getInfo is never called', () => {
-    const module = infoModule([{name: 'AstryxZoomPager', revision: 2}], {
-      inConstants: true,
-    }) as unknown as {getInfo: jest.Mock};
-    setPlatformInfoModuleForTesting(module as never);
-    const {read} = mount(<Probe name="AstryxZoomPager" />);
-    expect(read()).toBe('2');
-    expect(mount(<Probe name="AstryxNothing" />).read()).toBe('null');
-    expect(module.getInfo).not.toHaveBeenCalled();
-  });
-
   it('an older binary: null first, then the revision once get() has answered', async () => {
     const module = infoModule([
       {name: 'AstryxZoomPager', revision: 1},

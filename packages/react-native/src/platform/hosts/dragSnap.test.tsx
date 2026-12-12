@@ -13,12 +13,12 @@ import renderer, {act} from 'react-test-renderer';
 import {BottomSheet} from '../../BottomSheet/BottomSheet';
 import {AstryxProvider} from '../../theme/AstryxProvider';
 import {isNativeGestureAvailable} from '../gestures/native';
-import type {PlatformNative} from '../../../platform/src/testing/index';
+import type {PlatformNative} from '../../../platform/src/nativeTypes';
 import {
   resetPlatformForTesting,
   resetPlatformRegistryForTesting,
-  setNativeForTesting,
 } from '../../../platform/src/testing/index';
+import {setNativeForTesting} from '../../../platform/src/nativeHandles';
 
 /** Lays mocked handles over the platform's (its objects and the controls package read them at each call). */
 function withNative(native: Partial<PlatformNative>) {

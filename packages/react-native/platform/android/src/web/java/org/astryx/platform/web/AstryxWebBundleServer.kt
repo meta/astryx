@@ -1,10 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Serves a bundle view's own origin from `shouldInterceptRequest` (AstryxWebView; docs/architecture/
-// web-bundled-origin.md §7, step A) — the Android twin of the iOS scheme handler's file route. Pure over an
-// `AssetSource` (the app's AssetManager in the view; an in-memory map in AstryxWebBundleServerTest), so every answer is
-// JVM-tested: the checked path, 404 with no body for a refused/missing path or an unknown extension, 405 for anything
-// but GET/HEAD, 206/416 for one Range header, and on every answer `X-Content-Type-Options: nosniff`,
+// Lab code: not a support claim. Serves a bundle view's own origin from `shouldInterceptRequest` (AstryxWebView;
+// docs/architecture/web-bundled-origin.md §7, step A) — the Android twin of the iOS scheme handler's file route. Pure
+// over an `AssetSource` (the app's AssetManager in the view; an in-memory map in AstryxWebBundleServerTest), so every
+// answer is JVM-tested: the checked path, 404 with no body for a refused/missing path or an unknown extension, 405 for
+// anything but GET/HEAD, 206/416 for one Range header, and on every answer `X-Content-Type-Options: nosniff`,
 // `Cache-Control: no-store`, `Accept-Ranges: bytes`, `Content-Length`, the Content Security Policy — never a CORS header
 // (an opaque-origin frame can read no answer). The byte route (`/_app/`) is AstryxWebBundleRouter's (step B); 404 `no-route` where none is wired.
 // Bodies are streams over the asset (a bounded window for a range): no size cap, bounded memory.

@@ -124,7 +124,6 @@ function ReportingHost(props: PresentationHostProps): React.JSX.Element | null {
 }
 const REPORTING_HOST: PresentationHost = {
   isAvailable: () => true,
-  version: () => null,
   supports: kind => kind === 'sheet' || kind === 'overFullScreen',
   component: ReportingHost,
 };
@@ -148,7 +147,6 @@ function LateHost(props: PresentationHostProps): React.JSX.Element {
 }
 const LATE_HOST: PresentationHost = {
   isAvailable: () => true,
-  version: () => null,
   supports: kind => kind === 'sheet' || kind === 'overFullScreen',
   component: LateHost,
 };

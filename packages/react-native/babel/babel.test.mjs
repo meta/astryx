@@ -28,14 +28,30 @@ function rewrite(source, options = {}, filename = path.join(APP, 'App.tsx')) {
   return babel.transformSync(source, {filename, babelrc: false, configFile: false, plugins: [[plugin, options]], parserOpts: {plugins: ['typescript', 'jsx']}, code: true}).code;
 }
 const lines = code => code.split('\n').filter(line => /^(import|export) /.test(line));
-/** The rewrite's specifier from `App.tsx` at the app root: through the app's own node_modules, relative to the file. */
-const installed = module => `./node_modules/@astryxdesign/react-native/${module}`;
 /** The rewrite's specifier from a file for a module of a package at `packageDir` (relative, posix). */
 const relativeTo = (filename, packageDir, module) => {
   const rel = path.relative(path.dirname(filename), path.join(packageDir, module)).split(path.sep).join('/');
   return rel.startsWith('.') ? rel : `./${rel}`;
 };
 const pkg = fs.realpathSync(PACKAGE);
+/**
+ * The package as a file at the app root reaches it, whatever the install layout: the first of Node's own `node_modules`
+ * lookup folders from there (the app's, then each folder above it) that holds the package, as the app sees it (a
+ * workspace or `file:` symlink kept); with none (a workspace that resolves the package by its own name), the package the
+ * plugin ships in.
+ */
+const INSTALLED = (() => {
+  const from = path.join(APP, 'App.tsx');
+  for (const dir of createRequire(from).resolve.paths('@astryxdesign/react-native') ?? []) {
+    const above = path.relative(path.dirname(dir), APP);
+    if (path.basename(dir) !== 'node_modules' || above.startsWith('..') || path.isAbsolute(above)) continue;
+    const candidate = path.join(dir, '@astryxdesign', 'react-native');
+    if (fs.existsSync(path.join(candidate, 'package.json'))) return candidate;
+  }
+  return pkg;
+})();
+/** The rewrite's specifier from `App.tsx` at the app root: into the installed package, relative to the file. */
+const installed = module => relativeTo(path.join(APP, 'App.tsx'), INSTALLED, module);
 
 test('the map names every value the root barrel exports, as a package-relative module path that exists', () => {
   assert.equal(map.format, 'astryx-import-map/1');
@@ -157,8 +173,9 @@ test('a packed install (exports resolve to lib/) is rewritten to lib/<module>, t
 test('a file with no node_modules/@astryxdesign/react-native above it targets the package the plugin ships in; a file deeper in the project climbs to it; the output never carries the project\'s absolute location', () => {
   const nowhere = rewrite("import {Button} from '@astryxdesign/react-native';\nconsole.log(Button);", {}, '/nowhere/App.tsx');
   assert.deepEqual(lines(nowhere), [`import { Button } from "${relativeTo('/nowhere/App.tsx', pkg, 'src/Button/Button')}";`]);
-  const deep = rewrite("import {Button} from '@astryxdesign/react-native';\nconsole.log(Button);", {}, path.join(APP, 'src/screens/Home.tsx'));
-  assert.deepEqual(lines(deep), ['import { Button } from "../../node_modules/@astryxdesign/react-native/src/Button/Button";']);
+  const deepFile = path.join(APP, 'src/screens/Home.tsx');
+  const deep = rewrite("import {Button} from '@astryxdesign/react-native';\nconsole.log(Button);", {}, deepFile);
+  assert.deepEqual(lines(deep), [`import { Button } from "${relativeTo(deepFile, INSTALLED, 'src/Button/Button')}";`]);
   assert.ok(!deep.includes(APP), 'no absolute path in the output');
   // Babel without a filename: nothing to be relative to, so the absolute path of the plugin\'s own package.
   const bare = babel.transformSync("import {Button} from '@astryxdesign/react-native';\nconsole.log(Button);", {babelrc: false, configFile: false, plugins: [[plugin, {}]], parserOpts: {plugins: ['typescript', 'jsx']}, code: true}).code;

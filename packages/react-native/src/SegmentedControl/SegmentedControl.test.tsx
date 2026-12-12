@@ -395,7 +395,7 @@ describe('SegmentedControl', () => {
     it('a selection change whose label and word measures arrive one at a time keeps the track in one row (no segment remounts)', () => {
       // The selected label is semibold: selecting a segment widens its label and its word measure in one commit, but the two
       // layout events arrive one after the other. Until both are in, the new word width meets the old (narrower) box; that
-      // used to switch the track to wrapping for good, which re-parents and so remounts every segment.
+      // must not switch the track to wrapping for good, which would re-parent and so remount every segment.
       let select: (value: string) => void = () => undefined;
       function Host() {
         const [value, setValue] = React.useState('light');

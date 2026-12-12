@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The navigation capability's ReactPackage (registered through the generated
+// Lab code: not a support claim. The navigation capability's ReactPackage (registered through the generated
 // AstryxCapabilityRegistrations when `navigation` is in `astryxCapabilities`): the native stack (stack/: screens as
 // fragments on a FragmentManager back stack, predictive back, the Material 3 app bar, header slots) — the same codegen
 // components and component revisions as iOS; and the native tabs (tabs/: a Material 3 navigation bar or rail, the More list,

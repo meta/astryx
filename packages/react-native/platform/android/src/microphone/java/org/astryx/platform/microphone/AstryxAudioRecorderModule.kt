@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxAudioRecorder on Android: the microphone recorded to a file (the microphone capability; spec
-// src/specs/microphone/NativeAstryxAudioRecorder.ts; the iOS twin is ios/microphone/AstryxAudioRecorder.mm).
+// Lab code: not a support claim. AstryxAudioRecorder on Android: the microphone recorded to a file (the microphone
+// capability; spec src/specs/microphone/NativeAstryxAudioRecorder.ts; the iOS twin is
+// ios/microphone/AstryxAudioRecorder.mm).
 //
 // - Recorder: MediaRecorder (MIC source, MPEG-4 container, AAC) into the runtime's AstryxFiles cache
 //   (`<cache>/AstryxFiles/<namespace>/recording-<id>.m4a`), every call on one recorder thread. Pause and resume are

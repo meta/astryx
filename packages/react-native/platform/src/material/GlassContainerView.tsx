@@ -36,7 +36,7 @@ export interface GlassContainerViewProps
   readonly ref?: React.Ref<React.ComponentRef<typeof View>>;
 }
 
-/** Whether this binary registers the glass container (iOS, a build at or after rn-library build 35). */
+/** Whether this binary registers the glass container (iOS, on a binary that has it). */
 export function isGlassContainerViewAvailable(): boolean {
   return (
     Platform.OS === 'ios' &&

@@ -164,7 +164,6 @@ function checked(
 
 export const AstryxPageSnapshots: AstryxPageSnapshotsApi = {
   isAvailable: () => isSupported(module()),
-  version: () => moduleVersion(module()),
   async capture(source, options): Promise<PageSnapshotResult> {
     const request = checked(source, options);
     if ('ok' in request) return request;

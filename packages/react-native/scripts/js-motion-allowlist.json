@@ -49,13 +49,6 @@
       "reason": "The recycling engine re-renders from onScroll only when rows it needs are not live (a window tick, not a position: rows keep their places, the scroll is native and sticky rows pin on the native driver); a windowing primitive off the JS thread is on the motion audit, pending."
     },
     {
-      "path": "src/Pager/Pager.tsx",
-      "patterns": [
-        "move-handler-state"
-      ],
-      "reason": "The drawn pager mirrors the scroll offset into state each scroll event for its indicator; the native ZoomPager and an Animated.event with the native driver replace it, on the motion audit, pending."
-    },
-    {
       "path": "src/platform/usePressScale.ts",
       "patterns": [
         "native-driver-off"

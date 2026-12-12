@@ -5,15 +5,15 @@
  * row). A pure function of the options, the route's place in the stack and the host's revision — not what a device draws.
  */
 import {largeTitleCollapses} from './hostProps';
-import type {StackHeaderInternalOptions, StackOptions} from './options';
+import type {RouterStackOptions} from './options';
 
-const large: StackOptions = {headerLargeTitleEnabled: true};
-const inRow: StackOptions & StackHeaderInternalOptions = {
+const large: RouterStackOptions = {headerLargeTitleEnabled: true};
+const inRow: RouterStackOptions = {
   headerLargeTitleEnabled: true,
   headerLargeTitleInRow: true,
 };
 const run = (
-  options: StackOptions,
+  options: RouterStackOptions,
   {root = true, revision = 17 as number | null, ios = true, major = 26} = {},
 ) => largeTitleCollapses(options, 'system', root, revision, ios, major);
 
@@ -26,15 +26,6 @@ describe('largeTitleCollapses', () => {
 
   it('a large title under the row (the default) collapses', () => {
     expect(run(large)).toBe(true);
-  });
-
-  it('a large title in the row does not, unless a back button makes UIKit show it below', () => {
-    expect(run(inRow)).toBe(false);
-    expect(run({...inRow, headerRightItems: [{label: 'Edit'}]})).toBe(false);
-    expect(run(inRow, {root: false})).toBe(true);
-    expect(run({...inRow, headerBackVisible: false}, {root: false})).toBe(
-      false,
-    );
   });
 
   it('an older host and iOS 15–16 lay it out under the row (collapsing)', () => {

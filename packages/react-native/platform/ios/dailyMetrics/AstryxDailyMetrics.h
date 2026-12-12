@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The daily metrics TurboModule: the system's last day of measurements of this app (MetricKit),
-// kept on the device (src/specs/NativeAstryxDailyMetrics.ts). See AstryxDailyMetrics.mm.
+// Lab code: not a support claim. The daily metrics TurboModule: the system's last day of measurements of this app
+// (MetricKit), kept on the device (src/specs/NativeAstryxDailyMetrics.ts). See AstryxDailyMetrics.mm.
 #import <Foundation/Foundation.h>
 
 #import "AstryxDailyMetricsModule.h"

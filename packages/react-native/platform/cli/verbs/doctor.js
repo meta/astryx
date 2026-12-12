@@ -32,7 +32,7 @@ const DEFAULT_METRO_PORT = 8081;
 /** `--scope`: `preview` checks only what Astryx Preview needs; the native build items become informational. */
 const SCOPES = ['preview'];
 /** The items only a native build needs (Preview runs the project's JavaScript in the host app). */
-const NATIVE_BUILD_ITEMS = new Set(['ios-tools', 'jdk', 'android-sdk', 'shells', 'seed-lock', 'apply', 'meta-data-names', 'manifest', 'capability-use']);
+const NATIVE_BUILD_ITEMS = new Set(['ios-tools', 'jdk', 'android-sdk', 'shells', 'seed-lock', 'apply', 'manifest', 'capability-use']);
 const PREVIEW_NOTE = 'not needed for Astryx Preview (the host app runs your JavaScript; only a native build needs it)';
 const JDK_RANGE = '>=17.0.0';
 
@@ -246,49 +246,6 @@ function checkImportRewrite(appRoot) {
   const mb = bytes => `${(bytes / 1048576).toFixed(1)} MB`;
   const numbers = cost ? ` (a one-button app bundles ${mb(cost.withoutBytes)} of JavaScript instead of ${mb(cost.withBytes)})` : '';
   return warn('import-rewrite', label, `babel.config.js does not load ${babelConfig.IMPORT_REWRITE_PLUGIN}: every import from the package root bundles the whole catalog${numbers}`, `add plugins: ['${babelConfig.IMPORT_REWRITE_PLUGIN}'] to babel.config.js`);
-}
-
-// ---- Renamed Android meta-data names --------------------------------------------------------------------------------
-
-const OLD_META_DATA_PREFIXES = ['org.astryx.exploration.platform', 'org.astryx.exploration.auth'];
-
-/**
- * The platform's current meta-data prefix, from the names the shell generator declares. While those still start with
- * the old prefix the rename has not shipped and the item does not apply (null).
- */
-function currentMetaDataPrefix(declared = manifest.DECLARED_META_DATA) {
-  const first = declared?.[0];
-  if (typeof first !== 'string' || OLD_META_DATA_PREFIXES.some(prefix => first.startsWith(prefix))) return null;
-  return first.replace(/\.[^.]+$/, '');
-}
-
-/**
- * Old `org.astryx.exploration.*` meta-data names in the app's own `astryx` block, or in a hand-kept
- * android/app/src/main/AndroidManifest.xml (an app without astryx.shell): read for one minor, then gone.
- */
-function checkMetaDataNames(appRoot, {prefix = currentMetaDataPrefix(), app = null} = {}) {
-  const label = 'Android meta-data names';
-  if (!prefix) return null; // the rename has not shipped in this package: nothing to say
-  if (!appRoot) return null;
-  const json = app ?? (() => {
-    try {
-      return JSON.parse(fs.readFileSync(path.join(appRoot, 'package.json'), 'utf8'));
-    } catch {
-      return null;
-    }
-  })();
-  const found = [];
-  const text = json?.astryx ? JSON.stringify(json.astryx) : '';
-  for (const old of OLD_META_DATA_PREFIXES) if (text.includes(old)) found.push(`package.json astryx block: ${old}.*`);
-  if (!json?.astryx?.shell) {
-    const file = path.join(appRoot, 'android', 'app', 'src', 'main', 'AndroidManifest.xml');
-    if (fs.existsSync(file)) {
-      const xml = fs.readFileSync(file, 'utf8');
-      for (const old of OLD_META_DATA_PREFIXES) if (xml.includes(old)) found.push(`android/app/src/main/AndroidManifest.xml: ${old}.*`);
-    }
-  }
-  if (!found.length) return ok('meta-data-names', label, `none of the old org.astryx.exploration.* names (current: ${prefix}.*)`);
-  return warn('meta-data-names', label, found.join('; '), `rename to ${prefix}.* before 0.8.0 (the old names are read for one minor with a warning in logcat)`);
 }
 
 // ---- An app with its own native projects (apply) -----------------------------------------------------------------------
@@ -519,7 +476,6 @@ async function diagnose(io, options = {}) {
     await checkGeneratedShells(appRoot, read.manifest !== null),
     await checkApplied(appRoot, hasShellBlock, options.apply === undefined ? applyModule() : options.apply),
     checkSeedLock(appRoot),
-    checkMetaDataNames(appRoot, options.metaDataPrefix === undefined ? {} : {prefix: options.metaDataPrefix}),
     checkIos(io, options.platform ?? null),
     ...androidToolchain(io, options.platform ?? null),
     scoped(checkAndroidWebView(io), 'android', options.platform ?? null),
@@ -559,8 +515,6 @@ module.exports = {
   diagnose,
   format,
   checkApplied,
-  checkMetaDataNames,
-  currentMetaDataPrefix,
   DEFAULT_METRO_PORT,
   SCOPES,
   NATIVE_BUILD_ITEMS,

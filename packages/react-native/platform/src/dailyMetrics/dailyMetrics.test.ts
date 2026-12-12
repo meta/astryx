@@ -27,24 +27,6 @@ const fake = (getLatest: () => Promise<unknown>): Spec =>
 
 afterEach(() => setDailyMetricsModuleForTesting(undefined));
 
-test('latest() reads the kept payload: its range, the three measures, the version and build it describes', async () => {
-  setDailyMetricsModuleForTesting(fake(async () => PAYLOAD));
-  expect(AstryxDailyMetrics.isAvailable()).toBe(true);
-  expect(AstryxDailyMetrics.version()).toBe(1);
-  await expect(AstryxDailyMetrics.latest()).resolves.toEqual({
-    ok: true,
-    metrics: {
-      beganAt: 1_794_380_000_000,
-      endedAt: 1_794_466_400_000,
-      hitchMsPerS: 2.1,
-      peakMemoryBytes: 190_840_832,
-      firstDrawMedianMs: 450,
-      appVersion: '1.4.0',
-      build: '212',
-    },
-  });
-});
-
 test('a metric the payload does not carry is null; no payload yet is ok with metrics null', async () => {
   const partial: Record<string, unknown> = {...PAYLOAD, peakMemoryBytes: -1};
   delete partial.hitchMsPerS;
@@ -116,25 +98,4 @@ test('refusals are data: unavailable, not-allowed (a Preview project), an unknow
     ok: false,
     reason: 'unsupported',
   });
-});
-
-test('without the module: no-module on iOS (and the web, Jest); the module reason os on Android, where the OS has no daily metrics', async () => {
-  setDailyMetricsModuleForTesting(null);
-  expect(AstryxDailyMetrics.isAvailable()).toBe(false);
-  expect(AstryxDailyMetrics.version()).toBeNull();
-  const os = jest.replaceProperty(Platform, 'OS', 'ios');
-  try {
-    await expect(AstryxDailyMetrics.latest()).resolves.toMatchObject({
-      ok: false,
-      reason: 'no-module',
-    });
-    os.replaceValue('android');
-    await expect(AstryxDailyMetrics.latest()).resolves.toEqual({
-      ok: false,
-      reason: 'os',
-      message: 'Android delivers no on-device daily metrics',
-    });
-  } finally {
-    os.restore();
-  }
 });

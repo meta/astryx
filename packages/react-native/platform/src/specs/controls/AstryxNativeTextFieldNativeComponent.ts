@@ -20,7 +20,7 @@
  *   (Android's spell checker follows the suggestions flag, `autoCorrect`).
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-06. Stability:
- * exploration.
+ * lab.
  * Version history: 1 — initial.
  */
 import type * as React from 'react';

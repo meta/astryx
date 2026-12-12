@@ -124,8 +124,6 @@ export function webViewSupports(
 export const AstryxWebViewInfo: AstryxWebViewInfoApi = {
   /** Whether the AstryxWebViewInfo module is linked here (the web view's revision can be read). */
   isAvailable: (): boolean => (webHandles().webViewInfo ?? null) !== null,
-  /** The web view's behaviour revision (`AstryxWebViewInfo.getConstants().version`), or null without the module. */
-  version: (): number | null => moduleVersion(webHandles().webViewInfo ?? null),
   /** Whether this binary's web view has `feature` (by its revision). */
   supports: (feature: WebViewFeature): boolean =>
     webViewSupports(

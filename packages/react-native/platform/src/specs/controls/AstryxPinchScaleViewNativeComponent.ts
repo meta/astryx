@@ -38,7 +38,7 @@
  *
  * `pinchEnabled` false: no recognizer takes part, scroll views are never stopped and no event is sent.
  *
- * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-18. Stability: exploration.
+ * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-18. Stability: lab.
  * Version history: 1 — initial.
  */
 import {codegenNativeComponent} from 'react-native';

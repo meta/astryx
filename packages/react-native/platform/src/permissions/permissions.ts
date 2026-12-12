@@ -225,9 +225,6 @@ export const AstryxPermissions: AstryxPermissionsApi = {
   isAvailable(): boolean {
     return permissions() !== null;
   },
-  version(): number | null {
-    return moduleVersion(permissions());
-  },
   get(name) {
     return read(name, 'get');
   },

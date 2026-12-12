@@ -20,7 +20,7 @@ export interface BarSidesInput {
  * its title out: null when the title fits centred with the gap on both sides (the base layout, untouched); otherwise
  * the title moves off centre only as far as the wider side needs (`offset`, a logical relative shift, negative toward the leading side: the sides keep their flex
  * shares, so every item stays exactly where it was) and is narrowed (`maxWidth`, truncating) only when no room is left.
- * It never touches or covers an item; items alone wider than the bar overflow it, as before.
+ * It never touches or covers an item; items alone wider than the bar overflow it.
  */
 export function barTitlePlacement({
   bar,

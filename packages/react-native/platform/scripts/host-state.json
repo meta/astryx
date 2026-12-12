@@ -83,7 +83,7 @@
       "file": "ios/network/AstryxPublicSuffix.mm",
       "symbol": "table",
       "scope": "once",
-      "reason": "The bundled public suffix table, parsed once (dispatch_once) and never changed; the same list for every runtime by design."
+      "reason": "The package's public suffix table (empty without one), parsed once (dispatch_once) and never changed; the same list for every runtime by design."
     },
     {
       "file": "ios/presentation/AstryxPresentationHostSurfaceView.mm",
@@ -661,7 +661,7 @@
       "file": "android/src/main/java/org/astryx/platform/network/AstryxPublicSuffix.kt",
       "symbol": "loaded",
       "scope": "once",
-      "reason": "The bundled public suffix table, parsed once and never changed; the same list for every runtime by design."
+      "reason": "The package's public suffix table (empty without one), parsed once and never changed; the same list for every runtime by design."
     },
     {
       "file": "android/src/media/java/org/astryx/platform/media/AstryxAudioService.kt",
@@ -914,18 +914,6 @@
       "symbol": "AstryxBoundaryPresentedKey",
       "scope": "process",
       "reason": "The associated-object key of a boundary's weak list of the controllers presented for it. The list lives on that boundary (one Preview container per project host), never shared between hosts."
-    },
-    {
-      "file": "android/src/main/java/org/astryx/platform/AstryxPlatformInitializer.kt",
-      "symbol": "warnedLegacyKeys",
-      "scope": "process",
-      "reason": "The pre-rename meta-data keys (org.astryx.exploration.platform.*) already warned about, so the rename warning logs once per key per process; a set of key names, no host's data."
-    },
-    {
-      "file": "android/src/web/java/org/astryx/platform/web/AstryxAuthSessionModule.kt",
-      "symbol": "warnedLegacyMetaData",
-      "scope": "process",
-      "reason": "The pre-rename auth meta-data names (org.astryx.exploration.auth.*) already warned about, so the rename warning logs once per key per process; a set of key names, no host's data."
     },
     {
       "file": "ios/navigation/AstryxStackScreenSurfaceView.mm",

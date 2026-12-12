@@ -332,7 +332,7 @@ describe('slot pool', () => {
     ).toBe(true);
     expect(inserted.parked).toEqual([]);
     expect(pool.size).toBe(4);
-    // Already parked slots stay parked for scrolling; a scroll render recycles as before.
+    // Already parked slots stay parked for scrolling; a scroll render recycles.
     pool.assign(keyed(['n', 'a']), 2);
     const removed = pool.assign(keyed(['n']), 2, false);
     expect(removed.parked.length).toBe(2);
@@ -553,7 +553,7 @@ describe('Recycler', () => {
     expect(quiet).not.toHaveBeenCalled();
   });
 
-  it('focused-slot pinning: with a screen reader, the row it focused keeps its slot through a page scroll (TalkBack auto-scroll, build 145)', () => {
+  it('focused-slot pinning: with a screen reader, the row it focused keeps its slot through a page scroll (TalkBack auto-scroll)', () => {
     // A screen reader focuses rows on screen and scrolls a page (at most a viewport) at the edge. Rest 1 viewport (floor
     // 0) and a page scroll moving at ~2,000 pt/s: half the rest distance behind would recycle the row at the viewport's
     // top; with a screen reader a viewport stays drawn behind, so that row is never handed to another row.
@@ -853,7 +853,7 @@ describe('Recycler', () => {
     expect(rowNumbers(tree)).toContain(510);
   });
 
-  describe('fast reversing flings (iOS blank rows, build 139)', () => {
+  describe('fast reversing flings (iOS blank rows)', () => {
     let now = 0;
     let clock: jest.SpyInstance<number, []>;
     beforeEach(() => {
@@ -892,7 +892,7 @@ describe('Recycler', () => {
       layout(tree, 500);
       const y = fling(tree, 0, 112, 72); // to row ~161
       const live = drawn(tree);
-      // Six frames of travel back (672 pt above the viewport) plus the viewport: all drawn (was 75 pt behind: 1–2 rows).
+      // Six frames of travel back (672 pt above the viewport) plus the viewport: all drawn (not 75 pt behind: 1–2 rows).
       expect(rowsOf(y - 672, y + 500).filter(row => !live.has(row))).toEqual(
         [],
       );
@@ -988,7 +988,7 @@ describe('Recycler', () => {
       const y = fling(tree, 0, 112, 72);
       fling(tree, y, -112, 30);
       act(() => jest.runOnlyPendingTimers());
-      // Hundreds of slots recycled both ways: the anchor stayed put (it moved the content by thousands of points before).
+      // Hundreds of slots recycled both ways: the anchor stays put (rather than moving the content by thousands of points).
       expect(topOf()).toBe(start);
       // A header that grows 40 pt moves the rows by 40: the anchor moves with them, so the native side keeps them in view.
       const headerView = tree.root

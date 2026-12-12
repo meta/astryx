@@ -7,8 +7,10 @@ library layer; the library layer depends on it (types, objects and views) and ke
 (icon names, themes, sheets). React Native codegen only (native components on Fabric and Turbo native modules), New Architecture only, and no Expo
 app-framework dependency: any app shell (the generated one, a hand-made native project, one a framework such as Expo
 generates) runs the platform through its neutral app-lifecycle entry ("App lifecycle"); an Expo app adds the Expo
-package's config plugin, which writes those calls at prebuild. Pre-1.0: names can change between 0.x releases, with the deprecations `CHANGELOG.md` lists; nothing here
+package's config plugin, which writes those calls at prebuild. Pre-1.0: names can change between 0.x releases, with the renames `CHANGELOG.md` lists; nothing here
 is Astryx native support or device qualification.
+
+Records: `spec:AST-140` (the platform code).
 
 **The engine is the contract.** Every section below states the behaviour to build against as what an engine — a host
 that emulates the native side for fast checks (this package ships none) — does, and notes where iOS and Android differ
@@ -60,9 +62,7 @@ its simulated camera and reports the same. The library reaches capabilities thro
   `permissions` (`camera`, `localNetwork`); `web` — `callbackScheme` (a **dedicated** scheme: Expo's `expo.scheme` puts a
   host-less filter on MainActivity that also matches sign-in callbacks, so the plugin warns when they are equal; or
   host-limit the app's own links with `android.intentFilters`), `callbackHosts` (added to `oauth`),
-  `statelessCallbackHosts`, `claimsOpenURL` (deprecated, read for one minor: no Info.plist key turns the sign-in's URL
-  claim on; under Expo `false` leaves the plugin's open-URL edits out of `SceneDelegate` and `AppDelegate`, "Opened
-  URLs"), `projectCallbackHosts` (the project callback table below,
+  `statelessCallbackHosts`, `projectCallbackHosts` (the project callback table below,
   `[{host, authorize, clientParameter?, ownClientIds, clientShape?}]`, shape checked at prebuild; written to Info.plist
   `AstryxAuthProjectCallbackHosts` and the redirect activity's meta-data, merged by host; each host joins the redirect
   filter). The redirect activity is merged: an app's own attributes and meta-data on it stay. `android` —
@@ -119,8 +119,8 @@ link handler, the capability policy). The Android module's Kotlin API is explici
 contract — `AstryxPlatform`, the registry and its types, the install hooks, `AstryxPlatformPackage`, the manifest
 components, the modules and view managers — listed with its reasons in `platform/android/api/public-api.txt` (a JVM
 test keeps it equal to the sources); everything else is `internal`, the Kotlin contract (Java can still reach a
-JVM-public `internal` class; that is unsupported). `node scripts/check-platform-capabilities.mjs` (repository root)
-checks the layout and prints this table:
+JVM-public `internal` class; that is unsupported). The platform capability check verifies the layout and prints this
+table:
 
 | Capability    | iOS subspec               | Native components                                                                                                                                                                                                                                                                                                                                                                                                                      | Native modules                                                                                                                                                                                                                                                                                                                                                                                                                                            | iOS host keys (plugin)         | Android permissions (plugin)                                                                | Android components                                                                                     | Android libraries                                                                                                                                  | iOS frameworks                                                                                                            | Required-reason APIs     |
 | ------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
@@ -153,7 +153,7 @@ cost of a capability is the difference between a build with it and one without: 
 Unit tests: `npm run platform:test:size-report`.
 
 Measured once on a Release build of the doc app (iOS Simulator, arm64, before dead-stripping; the Android release
-APK) at 0.1.0-rc.1 — regenerate rather than trust these after a change:
+APK) — regenerate rather than trust these after a change:
 
 | Capability    | iOS code + data |                         Android dex, own code (methods) | Android dex, libraries only it declares                                                                               |
 | ------------- | --------------: | ------------------------------------------------------: | --------------------------------------------------------------------------------------------------------------------- |
@@ -266,7 +266,7 @@ answers `unavailable` naming the permission.
   (`platform/scripts/hermes/static-hermes/`): the framework part — Metro's prelude and polyfills, React, React Native's
   renderer/reconciler and the scheduler (`s1.json`) — is compiled by `shermes` (Static Hermes, from the same Hermes tag
   as the engine) to C and by the SDK's clang to one object per architecture, which the app links into its binary; the
-  app part (every other module) is `main.jsbundle`, Hermes bytecode as before. At launch the app's runtime runs the
+  app part (every other module) is `main.jsbundle`, Hermes bytecode as usual. At launch the app's runtime runs the
   linked framework part before React Native loads `main.jsbundle` (`ios/app/AstryxStaticHermes.mm`). The unit is
   compiled per app build (module ids depend on the app's graph), cached by content. Measured on the iOS Simulator
   (the doc app, tuned Hermes both sides, n=30 per step): render JavaScript per interaction 0.87-0.90x of bytecode (sum of
@@ -364,7 +364,7 @@ its declaration and a CHANGELOG entry; the check names the call site otherwise.
 ## Install
 
 ```sh
-npm i ./astryxdesign-react-native-<version>.tgz   # the release tarball; `@astryxdesign/react-native@canary` once published; in this repository: "file:../../packages/react-native"
+npm i @astryxdesign/react-native@canary   # in this repository: "file:../../packages/react-native"
 cd ios && pod install                    # autolinking finds AstryxPlatform.podspec (its Core subspec) and its codegenConfig
 # capabilities: the `astryx` block in package.json (read by `shell` and the config plugin), or the Podfile helper and the Gradle property ("One package, opt-in capabilities")
 ```
@@ -372,11 +372,10 @@ cd ios && pod install                    # autolinking finds AstryxPlatform.pods
 A project from zero is in the package README and the getting-started guide (`docs/getting-started.md` in the package).
 
 Peers: `react >= 19.0.0` and `react-native >= 0.88.0 < 0.89.0` (New Architecture: Fabric and Turbo native modules; there is no
-old-architecture path). The one other peer is optional and belongs to the deprecated `./navigation-legacy/core` only
-(react-native-safe-area-context): an app that does not import it installs nothing else. No third-party navigation. No
+old-architecture path). No third-party navigation. No
 liquid-glass: `NativeGlassView` and `GlassContainerView` replace it. iOS: the app's `min_ios_version_supported` (React
 Native 0.88's floor); Android: `minSdk 24`, Kotlin, Gradle through autolinking. Source-only: Metro compiles `src/` and
-`platform/src/` (no build step, no `lib/`); releases are tarballs and, once published, `canary` versions on npm.
+`platform/src/` (no build step, no `lib/`); releases are `canary` versions on npm.
 
 The `paths` entries for `@astryxdesign/react-native/*` in this repository's `tsconfig.json` files are an in-repository
 need: the package is a `file:` link resolved outside `node_modules`, where TypeScript's `*` fallback cannot find a
@@ -396,7 +395,7 @@ integration (`npx react-native spm`, React Native 0.88, prebuilt React Native). 
 prebuild" says what was verified).
 
 ```sh
-npm i ./astryxdesign-react-native-<version>.tgz   # the release tarball; in this repository: "file:../../packages/react-native"
+npm i @astryxdesign/react-native@canary   # in this repository: "file:../../packages/react-native"
 cd ios && npx react-native spm            # React Native: codegen, autolinking (it finds Package.swift), prebuilt frameworks, the Xcode project
 node ../node_modules/@astryxdesign/react-native/platform/plugin/swiftpm.js --project . camera pdf   # the capabilities, as the Podfile helper would
 ```
@@ -453,8 +452,6 @@ run time, so these calls are the only place the claim happens:
 The claim is the registry's (`AstryxPlatformRegistry.openURLClaimer`, which the web pod sets when it is linked; nothing
 registered means nothing claimed), and it never logs the URL. Universal links and the cold-launch URLs
 (`connectionOptions`) need no call: a sign-in callback is never a universal link, and a cold launch has no sign-in open.
-Info.plist `AstryxAuthClaimsOpenURL` is deprecated and turns nothing on (Removed in 0.8.0.): an app that still sets it to
-YES logs one fault at launch naming the two calls.
 
 ### Install hooks (app shells the platform did not write)
 
@@ -502,7 +499,6 @@ npx @astryxdesign/react-native doctor --app <dir> --port 8090
 | Generated ios/ and android/                       | the folders equal the manifest (`shell --check`); one platform generated alone is ok with a pointer to the other                                                                                                            | `shell` to regenerate, or `shell --save-lock` for a lock `pod install` changed |
 | Declarations applied to `ios/` and `android/`     | for an app that keeps its own native projects (no `astryx.shell`): the apply verb's check passes (present once that verb ships; skipped for a generated-shell app)                                                          | `apply`                                                                        |
 | Committed Podfile lock                            | `shell/ios/Podfile.lock` exists (a fresh clone resolves the recorded pods); before the first `pod install` its absence is a warning                                                                                         | `shell --save-lock` once `ios/Podfile.lock` exists                             |
-| Android meta-data names                           | the app's own `astryx` block (and a hand-kept `AndroidManifest.xml`) carry none of the old `org.astryx.exploration.*` names once the package has renamed them (the item appears only then)                                  | rename before 0.8.0 (warning)                                                  |
 | iOS: Xcode and CocoaPods                          | `xcodebuild` and `pod` answer (macOS; skip elsewhere)                                                                                                                                                                       | the one missing and its install                                                |
 | Android: JDK 17                                   | `JAVA_HOME/bin/java` (or the macOS JDK selector, or `java` on PATH) is 17 or newer                                                                                                                                          | install JDK 17 and set `JAVA_HOME`                                             |
 | Android: SDK                                      | `ANDROID_HOME` (or `ANDROID_SDK_ROOT`) holds the SDK folders                                                                                                                                                                | install the SDK and export `ANDROID_HOME`                                      |
@@ -592,7 +588,7 @@ the contract bumps it and this package's minor.
 ### A new app (`create`)
 
 ```sh
-npx --package ./astryxdesign-react-native-<version>.tgz astryx-react-native create my-app [--template starter|artifacts-lite|tabs] [--package-manager npm|pnpm|yarn]
+npx --package @astryxdesign/react-native@canary astryx-react-native create my-app [--template starter|artifacts-lite|tabs] [--package-manager npm|pnpm|yarn]
 ```
 
 Writes `my-app/` from a template (`platform/shell/templates/create/`: `common/` plus the template's folder; the core
@@ -613,8 +609,8 @@ iOS icon set and the Android launcher icons from it, so a store or device instal
 `__tests__/App.test.tsx` rendering the app under `AstryxAppRoot`, `npm test`) and a README with the commands. The
 screens' content sits on the theme's gutter (`createStyles`, `a.tokens.space.s4` as `contentContainerStyle` on
 `ScreenScroll`); a stack renders the native bar (`render="system"` with `useNavigationOptions().stack`), tabs the
-library's drawn tab bar. The package dependency is the release tarball beside the new folder
-(`file:../astryxdesign-react-native-<version>.tgz`) when there is one, else this version; `--package <spec>` sets it.
+library's drawn tab bar. The package dependency is a tarball of this package beside the new folder when there is
+one, else this version; `--package <spec>` sets it.
 `--display-name <words>` names the app on the home screen, `--dir <parent>` the folder to create in, `--no-install`
 writes the files only (so no `shell` either), `--no-shell` installs without writing the shells. A non-empty folder is
 refused. Exit codes: 2 a wrong flag or name, 1 a failed install or `shell`. Template files are plain text with
@@ -653,7 +649,7 @@ checks a manifest with its own rules, which also refuse what a schema cannot nam
 | `name`                                                                                                      | the Xcode project, scheme and target; the Gradle root project; the default AppRegistry module                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `displayName`, `version`, `build`                                                                           | `CFBundleDisplayName` / `app_name`; `MARKETING_VERSION` / `versionName`; `CURRENT_PROJECT_VERSION` / `versionCode` (a build overrides them: `xcodebuild CURRENT_PROJECT_VERSION=N`, `-PastryxVersionCode=N`, `-PastryxApplicationId=…`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `entry`                                                                                                     | the app's own entry module (`index`, `index.app`), imported last by the generated pre-entry (`.astryx/entry.js`, below), which is the bundle root: Info.plist `AstryxBundleRoot` (`.astryx/entry`), the bundle phase's `ENTRY_FILE`, Gradle `entryFile`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `launchModule`, `launchModules`, `launchArgumentAliases`                                                    | Info.plist `AstryxLaunchModule` / `AstryxLaunchModules` / `AstryxLaunchModuleArguments`, manifest meta-data `org.astryx.exploration.platform.launchModule(s)` / `launchModuleExtras`: the module the app runs, the ones the `-AstryxLaunchModule <name>` launch argument / `AstryxLaunchModule` intent extra may pick (a testing profile's; a shipped shell has no list), and other names that argument goes by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `launchModule`, `launchModules`, `launchArgumentAliases`                                                    | Info.plist `AstryxLaunchModule` / `AstryxLaunchModules` / `AstryxLaunchModuleArguments`, manifest meta-data `org.astryx.platform.launchModule(s)` / `launchModuleExtras`: the module the app runs, the ones the `-AstryxLaunchModule <name>` launch argument / `AstryxLaunchModule` intent extra may pick (a testing profile's; a shipped shell has no list), and other names that argument goes by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `links`                                                                                                     | `[{scheme, hosts?}]`: `CFBundleURLTypes` and the main activity's VIEW intent filters (no hosts: every host)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `icon`                                                                                                      | one app-relative 1024×1024 opaque PNG (`"assets/icon.png"`): the iOS icon set (`ios.icon`'s name, a single-size universal image) and the Android launcher bitmaps at every density are derived from it; left out, the app's own `shell/ios/<set>.appiconset` and `shell/android/res/mipmap-*` (or the template's) are used — never both                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `fonts`                                                                                                     | app-relative globs (`"!…"` removes matches): `UIAppFonts` and project resources; Android `assets/fonts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -688,27 +684,25 @@ environment or the app's ignored `.env`).
 like them never committed (the app's `.gitignore` lists `/.astryx/`; the repository guard fails a tracked copy). It is
 the bundle root on both platforms (Debug: Info.plist `AstryxBundleRoot` and Android meta-data
 `org.astryx.platform.bundleRoot` = `.astryx/entry`; Release: `ENTRY_FILE` and Gradle `entryFile` =
-`.astryx/entry.js`), so it runs before the app's code: the library's plural-rules data for `en`, then for
-each language in `localizations` (the same declaration `CFBundleLocalizations` comes from; a region or script tag uses its
-language's data unless CLDR gives it rules of its own, such as `pt-PT`), then `import '../<entry>'` (a profile's entry
+`.astryx/entry.js`), so it runs before the app's code: when the app lists `@formatjs/intl-pluralrules` (the library's
+optional peer for plural rules), its polyfill and its locale data for `en`, then for each language in `localizations`
+(the same declaration `CFBundleLocalizations` comes from; a region or script tag uses its language's data unless CLDR
+gives it rules of its own, such as `pt-PT`); then the library's shell entry, `import '../<entry>'` (a profile's entry
 too), and — when the manifest names `fonts` — the registration of the font registry derived from them (below). Every
-import in it is data-only or the library's own registration, with no conditionals and nothing an app configures. It is
+import in it is data, the library's own registration or the app's entry, with no conditionals. It is
 the one mechanism for code that must run before the app's entry: a host prelude later comes through the same file.
 `shell --check` compares it (missing, differs, any other file in `.astryx/`), `--ensure` writes it when absent and never
 overwrites it, and it is written with either platform. A changed `localizations`, `entry` or font file therefore fails
 `platform:check:shell` until `shell` writes the pre-entry again, as any manifest change does for `ios/` and `android/`.
 
-The data modules are imported through this package's own subpath, `@astryxdesign/react-native/shell/plural-data/<language>`
-(`src/shell/plural-data/<language>.ts`, one module per CLDR locale, each holding its locale's rules; generated by
-`scripts/generate-plural-data.mjs` from `@formatjs/intl-pluralrules` 6.3.1's locale data, a development dependency of the
-generator only, and held to it by `check:generated`), so the pre-entry needs no package besides this one, and the app
-declares only this package. `shell` checks before it generates anything that the package the app resolves has the
-modules and that every declared language has rules; it fails with the remedy in the app's own package manager's words
-otherwise. `check:app-imports` fails on any package the pre-entry, the shells,
-the templates or `preview bundle`'s files resolve from an app without the app declaring it. On an engine with its own
-`Intl.PluralRules` the data modules leave their data in a global buffer nothing reads (a few kilobytes). A build that sets `ENTRY_FILE` itself
+Every bare import in it names a package the app lists: this package, and the plural-rules package only when the app
+lists it (without it the pre-entry imports no plural data; the engine's `Intl.PluralRules` or the library's one/other
+fallback serves). `shell` checks before it generates anything that a listed plural-rules package is installed and that
+every declared language has rules in it; it fails with the remedy in the app's own package manager's words otherwise.
+`check:app-imports` fails on any package the pre-entry, the shells, the templates or `preview bundle`'s files resolve
+from an app without the app declaring it. A build that sets `ENTRY_FILE` itself
 (the doc app's `scripts/ios-probe.sh`) bundles that entry instead: the bundle phase writes
-`ENTRY_FILE="${ENTRY_FILE:-.astryx/entry.js}"`, and such a build has `en` plural data only. The release-graph and
+`ENTRY_FILE="${ENTRY_FILE:-.astryx/entry.js}"`, and such a build loads no plural data of its own. The release-graph and
 Metro-resolution checks and the bundle composition report bundle the pre-entry too (writing the folder's files first
 when absent); one that cannot be generated, or differs from the manifest, fails them.
 
@@ -723,7 +717,7 @@ wraps them in the launcher's shape. The same PNG gives the same bytes on any mac
 changed picture as drift like any other change. A profile may name its own `icon` (a testing build's badge); the derived
 set follows the profile's `ios.icon` name. Not derived (yet): adaptive icons (a foreground + background pair,
 `mipmap-anydpi-v26`) and iOS 18's dark and tinted appearances — an app that wants them keeps its own
-`shell/ios/<set>.appiconset` / `shell/android/res/mipmap-*` as before, and the two are exclusive: `icon` beside a
+`shell/ios/<set>.appiconset` / `shell/android/res/mipmap-*` as usual, and the two are exclusive: `icon` beside a
 hand-kept set fails naming both. The doc app keeps its hand-kept set for that reason (its dark and tinted variants).
 
 **The font registry (`.astryx/fonts.json`).** The faces the manifest's `fonts` globs match are read by the generator
@@ -846,7 +840,7 @@ Exit codes: 0 the app runs (with Metro, when Metro ends); 1 refused — a check 
 (no native project, the shell differs, a doctor item, no react-native in `node_modules`, a simulator or AVD that is
 not there, something else on the Metro port); 2 the wrapped tool failed (`bundle`, `pod`, the React Native CLI, the
 emulator, `simctl`), with its last 20 lines repeated after the failure line, or a wrong flag (the usage follows).
-`npm run ios` / `npm run android` in a created app still run the React Native CLI alone, as before. Known redundancy:
+`npm run ios` / `npm run android` in a created app still run the React Native CLI alone, as usual. Known redundancy:
 on the first run of an app the React Native CLI runs its own pods check once more after this verb's `pod install`
 (its cache is empty until then; `react-native.config.js`'s `automaticPodsInstallation`), and caches it.
 
@@ -915,37 +909,31 @@ on, and an app may call them directly for a capability no component covers: `Ast
 from `/storage`, `CameraView` from `/camera`, `NativeWebView` from `/web`, and so on ("Public surface"). No provider is
 needed for those; each reports `isAvailable()` / `is<View>Available()` and resolves the result vocabulary below.
 
-`AstryxNativeProvider`, `AstryxNativeRoot` and `createAstryxNativeRoot` still export as deprecated pass-throughs (they
-render their children and warn once in development; removed in 0.8.0); the library's `NativeHostsProvider` (or
-`AstryxAppRoot`) is the real provider.
-
 ## Public surface
 
 **Apps: import from the library's components first; these entries are what the components are built on, and what an app
 or an extension author uses for a capability no component covers.** The package's entries (its `exports` map):
 
-| Entry                                                                 | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Status                                                                                                                                                                                                                               |
-| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `.`                                                                   | the library's components, themes and hooks, and the platform core: the result vocabulary (`AstryxResult`, `ok`, `fail`, `isCancelled`), `AstryxPlatform`, `AstryxPlatformInfo`, `AstryxPermissions`, `AstryxHaptics`, `AstryxClipboard`, `AstryxFilePicker`, the core views (`GestureOwnerView`, `SymbolView`, `MaterialView`, `GlassContainerView`, `NativeGlassView`, `NativeScrollEdgeView`, `NativeIconView`, `NativeSelectableTextView`, `NativeDragItemView` / `NativeDropZoneView`, `NativeVectorView`) and hosts, `usePlatformStatus`, the token-reach map (`TOKEN_REACH`, `tokenReach`, `reachableTokens`, `tokenReaches`, `unreachableTokens`, `tokenUnreachable`); `useRootTag` (deprecated on the root; plumbing on `./host`) | public                                                                                                                                                                                                                               |
-| `./storage`                                                           | `AstryxStorage`, `AstryxSecureStorage`, `AstryxFiles`, `readBundledAsset`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | public                                                                                                                                                                                                                               |
-| `./network`                                                           | `AstryxNetwork` (`useNetworkState`), `AstryxCookies`, `AstryxClientIdentity`, `createWebSocket`, `AstryxCrypto`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | public                                                                                                                                                                                                                               |
-| `./updates`                                                           | `AstryxUpdates` (`useAppUpdate`): in-app update checks over a provider the app registers; JavaScript only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | public                                                                                                                                                                                                                               |
-| `./camera`                                                            | `CameraView`, `AstryxBarcode`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | public; native code opted in                                                                                                                                                                                                         |
-| `./media`                                                             | `AstryxAudio`, `NativeVideoView`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | public; native code opted in                                                                                                                                                                                                         |
-| `./web`                                                               | `NativeWebView`, `AstryxWebSessions`, `AstryxWebData`, `AstryxAuthSession`, `AstryxWebViewInfo`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | public; native code opted in                                                                                                                                                                                                         |
-| `./microphone`                                                        | `AstryxAudioRecorder`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | public; native code opted in                                                                                                                                                                                                         |
-| `./pdf`                                                               | `PdfView`, `AstryxPdfModule`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | public; native code opted in                                                                                                                                                                                                         |
-| `./photos`                                                            | `AstryxPhotoLibrary`, `PhotoThumbnail`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | public; native code opted in                                                                                                                                                                                                         |
-| `./controls`                                                          | `NativeButton`, `NativeTextField`, `NativeSlider` (iOS), `NativeSegmentedControl` (iOS), `NativePasteControl` (iOS 16+), the date pickers, `SwipeRowView`, `DragSnapView`, `ZoomPagerView`, `PanZoomView`, `PinchScaleView`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | public; native code opted in                                                                                                                                                                                                         |
-| `./navigation-legacy`, `./navigation-legacy/core`                     | the React Navigation 8 binding (optional peers)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | transitional, deprecated; removed no earlier than the minor after the Android native stack host ships — migrate to the Astryx router in `./navigation`                                                                               |
-| `./theme`, `./styles`, `./i18n`                                       | the library's theme, style and locale helpers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | public                                                                                                                                                                                                                               |
-| `./markdown`                                                          | the `Markdown` component's parser under RN names (`parseMarkdownDocument` → `MarkdownBlock[]`, `parseMarkdownInline`, `markdownInlineText`) and its link/image checks (`isAcceptedHref`, `isAcceptedImageSource`); not core's `BlockNode` tree                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | public                                                                                                                                                                                                                               |
-| `./testing`, `./testing/jest-setup`                                   | what a Jest suite needs to script the native side: `mockPlatform`, the typed doubles (`mock<Noun>`, `mock<Entry>Capability`) and the contract suites (`describe<Entry>Contract`) ([Testing](#testing-testing))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | public, for tests                                                                                                                                                                                                                    |
-| `./contract-runner`                                                   | the contract suites (`CONTRACTS`) and the Jest-free device runner (`runContracts`, `countContractTests`, `reportHarness`, `ContractAssertionError`) and their report types, without the mocks: what an app runs against its own binary (the doc app's Labs → Contracts); `/testing` re-exports all of it                                                                                                                                                                                                                                                                                                                                                                                                                                  | public                                                                                                                                                                                                                               |
-| `./app.plugin.js`, `./declarations`, `./declarations/*`               | the config plugin (its types, `AstryxPluginOptions`, for an `app.config.ts`), the declarations index (core, the capabilities, the reserved names) and each capability's host declarations                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | public                                                                                                                                                                                                                               |
-| `./host`                                                              | the plumbing the library's components and the capabilities share with core                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | internal: Astryx packages only, in lockstep with the library, not semver; its changes are recorded in the CHANGELOG; `scripts/check-platform-capabilities.mjs` fails when anything outside the package imports it in this repository |
-| `./preview`, `./simulation`, `./internal`, `./contract`, `./examples` | the host app's project host, the simulated camera's parts, the doc site's internals                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | internal: no compatibility promise                                                                                                                                                                                                   |
-| `./platform`                                                          | the library's former platform entry                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | deprecated alias of the root; removed in 0.8.0                                                                                                                                                                                       |
+| Entry                                                                 | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Status                                                                                                                                                                                                                               |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `.`                                                                   | the library's components, themes and hooks, and the platform core: the result vocabulary (`AstryxResult`, `ok`, `fail`, `isCancelled`), `AstryxPlatform`, `AstryxPlatformInfo`, `AstryxPermissions`, `AstryxHaptics`, `AstryxClipboard`, `AstryxFilePicker`, the core views (`GestureOwnerView`, `SymbolView`, `MaterialView`, `GlassContainerView`, `NativeGlassView`, `NativeScrollEdgeView`, `NativeIconView`, `NativeSelectableTextView`, `NativeDragItemView` / `NativeDropZoneView`, `NativeVectorView`) and hosts, `usePlatformStatus`, the token-reach map (`TOKEN_REACH`, `tokenReach`, `reachableTokens`, `tokenReaches`, `unreachableTokens`, `tokenUnreachable`) | public                                                                                                                                                                                                                               |
+| `./storage`                                                           | `AstryxStorage`, `AstryxSecureStorage`, `AstryxFiles`, `readBundledAsset`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | public                                                                                                                                                                                                                               |
+| `./network`                                                           | `AstryxNetwork` (`useNetworkState`), `AstryxCookies`, `AstryxClientIdentity`, `createWebSocket`, `AstryxCrypto`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | public                                                                                                                                                                                                                               |
+| `./updates`                                                           | `AstryxUpdates` (`useAppUpdate`): in-app update checks over a provider the app registers; JavaScript only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | public                                                                                                                                                                                                                               |
+| `./camera`                                                            | `CameraView`, `AstryxBarcode`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | public; native code opted in                                                                                                                                                                                                         |
+| `./media`                                                             | `AstryxAudio`, `NativeVideoView`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | public; native code opted in                                                                                                                                                                                                         |
+| `./web`                                                               | `NativeWebView`, `AstryxWebSessions`, `AstryxWebData`, `AstryxAuthSession`, `AstryxWebViewInfo`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | public; native code opted in                                                                                                                                                                                                         |
+| `./microphone`                                                        | `AstryxAudioRecorder`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | public; native code opted in                                                                                                                                                                                                         |
+| `./pdf`                                                               | `PdfView`, `AstryxPdfModule`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | public; native code opted in                                                                                                                                                                                                         |
+| `./photos`                                                            | `AstryxPhotoLibrary`, `PhotoThumbnail`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | public; native code opted in                                                                                                                                                                                                         |
+| `./controls`                                                          | `NativeButton`, `NativeTextField`, `NativeSlider` (iOS), `NativeSegmentedControl` (iOS), `NativePasteControl` (iOS 16+), the date pickers, `SwipeRowView`, `DragSnapView`, `ZoomPagerView`, `PanZoomView`, `PinchScaleView`                                                                                                                                                                                                                                                                                                                                                                                                                                                  | public; native code opted in                                                                                                                                                                                                         |
+| `./theme`, `./styles`, `./i18n`                                       | the library's theme, style and locale helpers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | public                                                                                                                                                                                                                               |
+| `./markdown`                                                          | the `Markdown` component's parser under RN names (`parseMarkdownDocument` → `MarkdownBlock[]`, `parseMarkdownInline`, `markdownInlineText`) and its link/image checks (`isAcceptedHref`, `isAcceptedImageSource`); not core's `BlockNode` tree                                                                                                                                                                                                                                                                                                                                                                                                                               | public                                                                                                                                                                                                                               |
+| `./testing`, `./testing/jest-setup`                                   | what a Jest suite needs to script the native side: `mockPlatform`, the typed doubles (`mock<Noun>`, `mock<Entry>Capability`) and the contract suites (`describe<Entry>Contract`) ([Testing](#testing-testing))                                                                                                                                                                                                                                                                                                                                                                                                                                                               | public, for tests                                                                                                                                                                                                                    |
+| `./contract-runner`                                                   | the contract suites (`CONTRACTS`) and the Jest-free device runner (`runContracts`, `countContractTests`, `reportHarness`, `ContractAssertionError`) and their report types, without the mocks: what an app runs against its own binary (the doc app's Labs → Contracts); `/testing` re-exports all of it                                                                                                                                                                                                                                                                                                                                                                     | public                                                                                                                                                                                                                               |
+| `./app.plugin.js`, `./declarations`, `./declarations/*`               | the config plugin (its types, `AstryxPluginOptions`, for an `app.config.ts`), the declarations index (core, the capabilities, the reserved names) and each capability's host declarations                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | public                                                                                                                                                                                                                               |
+| `./host`                                                              | the plumbing the library's components and the capabilities share with core                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | internal: Astryx packages only, in lockstep with the library, not semver; its changes are recorded in the CHANGELOG; `scripts/check-platform-capabilities.mjs` fails when anything outside the package imports it in this repository |
+| `./preview`, `./simulation`, `./internal`, `./contract`, `./examples` | the host app's project host, the simulated camera's parts, the doc site's internals                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | internal: no compatibility promise                                                                                                                                                                                                   |
 
 Nothing named `*ForTesting`, `reset*`, `SIMULATED_*` or `*_NAME` is exported from `.` (the spec rules check it).
 
@@ -1063,8 +1051,6 @@ use(r.value);
 interface AstryxCapability<F extends string = never> {
   /** Linked in this binary, and every method of this object runs here. */
   isAvailable(): boolean;
-  /** @deprecated Ask for a behaviour by name: `AstryxPlatformInfo.contractFeatures` lists the named contract features this binary has (`ContractFeature`). Removed in 0.8.0. */
-  version(): number | null;
   /** Only on capabilities with optional features (`supports('background')`), over a closed union of feature names. */
   supports?(feature: F): boolean;
 }
@@ -1080,23 +1066,18 @@ const AstryxPlatform: {
   isRegistered(name: string): boolean;
   /** Whether a capability's native code is in this binary (opted in per app): `linked`, `not-linked` (the package is installed, the app did not opt it in) or `no-module` (no native platform code: the web, Jest). */
   linkState(name: LinkStateName): CapabilityLinkState;
-  /** @deprecated Plumbing: use `moduleVersion(module)` from `/host`, or an object's own `version()`. Removed in 0.8.0. */
-  version(module: VersionedModule | null | undefined): number | null;
   /** A capability's exports (`camera`, …; src/capabilities.ts). */
   capability<N extends AstryxCapabilityName>(
     name: N,
   ): AstryxCapabilityModules[N] | null;
-  /** @deprecated Plumbing: use `hasModuleVersion(module, minVersion)` from `/host`. Removed in 0.8.0. */
-  has(module: VersionedModule | null | undefined, minVersion: number): boolean;
 };
 ```
 
 <!-- /api -->
 
-Every object answers `isAvailable()` (linked here and usable now; synchronous and cached), `version()` (the native
-behaviour revision, or null; deprecated: contract revisions stay at 1, so it answers 1 on every binary built from this
-package, and a behaviour added later is a named contract feature in `AstryxPlatformInfo.contractFeatures`, typed
-`ContractFeature`) and, where a capability has optional features, `supports(feature)`. Views answer through
+Every object answers `isAvailable()` (linked here and usable now; synchronous and cached) and, where a capability has
+optional features, `supports(feature)`; a behaviour added later is a named contract feature in
+`AstryxPlatformInfo.contractFeatures`, typed `ContractFeature`. Views answer through
 `is<View>Available()`, all read from `AstryxPlatform.isRegistered(name)`, the package's one registration probe.
 Absence is normal: react-native-web, Jest and an older binary answer `isAvailable() === false`, and the library draws
 its fallback.
@@ -1155,8 +1136,7 @@ namespace is a registration, decided natively and never from a JavaScript argume
 
 A project reads and writes only its own data and exports only files in its own cache (`not-allowed`). The engine follows
 the same rule. Removing a project's data: `AstryxPreviewHost.clearProjectData(bundleUrl)`, which names the project by
-its bundle URL ([`AstryxPreviewHost`](#astryxpreviewhost)). Release note: before 0.1 an iOS app that loaded an
-over-the-air bundle stored under a namespace derived from that bundle's URL; that data is not migrated.
+its bundle URL ([`AstryxPreviewHost`](#astryxpreviewhost)).
 
 ### Names
 
@@ -1189,9 +1169,7 @@ second runtime, a host app that ships native less often). Every module and compo
 that case (proposal `docs/architecture/proposals/platform-lessons-from-production-app.md`). This package's
 `npm run check:spec-rules` (`scripts/check-spec-rules.mjs`, part of `npm run verify`; the library's `npm run check:source`
 runs rules 1–6 too) checks the rules marked _(checked)_ over `src/specs/*.ts`, this package's sources, its public
-entry and its declarations. The deprecation rules (12, 17 and 18) are `scripts/check-deprecations.mjs`'s (`npm run
-platform:check:deprecations`), over the whole package: the library's `src/`, this layer's `src/` and `plugin/`,
-`app.plugin.js` and the `exports` map.
+entry and its declarations.
 
 1. **Registry reads are nullable** _(checked)_: `TurboModuleRegistry.get`, never `getEnforcing`. A missing module is
    `null`, and every caller copes.
@@ -1226,15 +1204,9 @@ platform:check:deprecations`), over the whole package: the library's `src/`, thi
     `SHIPPED_BEFORE_STATUS_RULE` (the frozen list of every module method shipped before the rule) resolves an object
     with `status` (`ok`, `cancelled` or `error`), `reason` and `message`. A domain outcome ("not found") is a field of an
     `ok` result, never a status. Shipped methods keep their shapes.
-12. **Every deprecation names its removal** _(checked, R12)_: a `@deprecated` doc tag — on an export, a member, a prop,
-    an overload, a union value, or an entry's leading `@packageDocumentation` comment — ends with `Removed in
-<major.minor.patch>.` (`Removed in 0.8.0.` for the aliases deprecated on core's 0.7 line), so the horizon is one sentence everywhere. A
-    `@deprecated` in a `//` comment fails: TypeScript and editors never see it. An entry's comment precedes an
-    `export … from` line (TypeScript attaches it to no export; before a declaration it would mark that one export), and
-    the entry warns once in development where it is imported. Outside TypeScript the same sentence is required of the
-    package's own notices in the shipped native and build files — a `[astryx] … is deprecated` warning (the Gradle and
-    Podfile helpers), a Kotlin `@Deprecated(…)` on the package's own declaration, an Objective-C deprecation attribute,
-    a Swift `@available(*, deprecated, …)` — and every `removed in <version>` phrase there is held to rules 17 and 18.
+
+<!-- Each rule keeps its number, so the list may skip one. -->
+
 13. **The first release's method lists agree with the specs** _(checked, R13)_: `src/specs/first-release.json` agrees
     with each spec both ways: an entry names only methods the spec has, and every spec method outside the entry is
     declared optional (`name?(…)`).
@@ -1254,30 +1226,22 @@ platform:check:deprecations`), over the whole package: the library's `src/`, thi
     double typed as it, and every `is<View>Available` probe an opt-in entry exports is scriptable by its view's name
     (`mockPlatform({views})`). An internal or reserved capability is exempt; `AstryxPlatform`, the registry, is the one
     object outside the rule.
-17. **A removal release is ahead and breaking** _(checked, R17)_: the release a tag names is later than `package.json`'s
-    version (pre-release tags aside: `0.1.0-rc.1` is 0.1.0 here) and a breaking release — a later `0.<minor>.0` (or
-    `1.0.0`) while the package is 0.x, a later `<major>.0.0` from 1.0 on. `Removed in 0.8.5.` fails.
-18. **Reaching the release deletes the member** _(checked, R18)_: once `package.json`'s version reaches a named release
-    (`0.8.0-rc.1` has reached `0.8.0`: a release candidate carries the release's surface), every member still tagged
-    with it fails, so the release commit fails until the deprecated exports, members and entries are deleted; and every
-    `exports` key still points at a file, so an entry removed without its key fails here rather than in a consumer's
-    resolver. `node platform/scripts/check-deprecations.mjs --inventory` (from `packages/react-native`) lists the
-    deprecated public exports per entry with their release — the release's deletion list (`--json` for the data).
-    **Contract revisions.** Every contract in `contracts.json` (views, modules, protocols, runtime) is at revision 1, and
-    the file says so with `"revisionEpoch": 1`; the generator refuses a spec `REVISION`, a native revision table row or a
-    module version above 1. There are no revision bumps: a contract change changes its spec (the entry's `specHash` /
-    `typesHash` move), and a behaviour gained after the baseline is a named contract feature (below). A binary built from this package reports 1 for every
-    module and component and is recognised as epoch 1 by `AstryxPlatformInfo` answering version 1 with its components in
-    its constants; binaries from the packages up to 0.0.1-rc.47 (epoch 0) report the numbers their specs counted then, and
-    the library's revision gates (`hasModuleVersion`, `hasComponentRevision`, `src/revisionEpoch.ts`) keep those numbers
-    only for such binaries — a project host from an earlier build still runs projects made with this package.
+
+**Contract revisions.** Every contract in `contracts.json` (views, modules, protocols, runtime) is at revision 1, and
+the file says so with `"revisionEpoch": 1`; the generator refuses a spec `REVISION`, a native revision table row or a
+module version above 1. There are no revision bumps: a contract change changes its spec (the entry's `specHash` /
+`typesHash` move), and a behaviour gained after the baseline is a named contract feature (below). A binary built from this package reports 1 for every
+module and component and is recognised as epoch 1 by `AstryxPlatformInfo` answering version 1 with its components in
+its constants; an epoch-0 binary (one that reports other revisions) reports the numbers its specs count, and the
+library's revision gates (`hasModuleVersion`, `hasComponentRevision`, `src/revisionEpoch.ts`) keep those numbers only
+for such binaries, so a project host of epoch 0 runs projects made with this package.
 
 **Named contract features.** A behaviour a contract gains after that revision-1 baseline (`platform/contracts/
 baseline.json`, frozen) is a named feature in `platform/contracts/features.json` (`AstryxStackHost.pop-start`,
 `AstryxAppearance.persist-false`, `.run-override`, `.launch-link`): a binary lists the ones it has in
 `AstryxPlatformInfo`'s `contractFeatures` constant (core's in its own table, a capability's through the registry), and
 the library asks `hasContractFeature(contract, feature)`
-(`src/revisionEpoch.ts`; an epoch-0 binary answers by the earlier packages' frozen rule). A missing feature never makes
+(`src/revisionEpoch.ts`; an epoch-0 binary answers by the frozen epoch-0 rule). A missing feature never makes
 the library do the wrong thing silently: it falls back or refuses (`unsupported`), and says so once in development and
 Release. The generator fails when a contract's hashes moved off the baseline without a `features.json` entry at its
 current hashes — the feature it adds, or `noBehaviourChange` with the reason — and when a declared feature is missing
@@ -1712,8 +1676,6 @@ On Android an `ownsEdge` frame owning a horizontal direction excludes its own bo
 4. Inner owners (owner mode, owning something). The same delegate method answers YES for every enclosing pan — a scroll view's, UIKit's own sheet drag (`UISheetPresentationController`'s pan on its drop shadow view), the native drag-and-snap view's, swipe row's and zoomable pager's — between the view and its window (the window's own recognizers and screen-edge pans excluded). Asked per touch, nothing is stored. An owned drag begins the recognizer at 4 pt, and it then fails the waiting pans still in Possible for that touch (disable + re-enable), as UIKit keeps a tracking control's touch from a scroll view; a drag it does not own (a vertical drag on a horizontal Slider) fails it within those 4 pt and the pans go on. Both halves are needed: without the wait, UIKit's sheet pan begins at the first movement, before the owner decides; without failing them, a waiting pan still tries to begin in the same touch event, UIKit asks React Native's touch handler whether it recognizes alongside, and `RCTSurfaceTouchHandler` cancels React's touches for any outside recognizer that cancels touches in view, so a Slider in UIKit's sheet lost its drag after about 10 pt although the sheet never moved. The primitives also ask `AstryxInnerGestureOwnerClaims` in `gestureRecognizerShouldBegin:` (the owner's state for this touch, or its rule while it is still deciding). Measured on the iOS simulator with a vertical and a horizontal Slider above a sheet's list (short and long lists): the drawn sheet on the native drag-and-snap view and UIKit's sheet, before and after sheet drags, at either stop.
 5. `releasesScroll` (Carousel) works the other way round. The descendant `UIScrollView`'s pan waits for the recognizer, which never begins in this mode. After 4 pt, a horizontal drag the frame does _not_ own (at the leading edge, a drag toward it) fails the scroller's pan for that touch, again by disabling and re-enabling it; then the recognizer fails as well. react-native-screens makes the pop wait for any horizontal scroller's pan, so with that pan failed the back swipe takes the drag, as UIKit does at a scroller's edge. Without this, the scroller just bounces. An owned direction only fails the recognizer, and the scroller scrolls. When the recognizer itself began instead, the scroller's pan failed but the pop still did not start (measured).
 
-The `requireToFail` strategy (`GestureOwnerView`'s `unstable_gestureOwnerStrategy`) is retired: native code ignores it and always uses the delegate, because a fixed `requireGestureRecognizerToFail:` on a pop recognizer cannot be removed. The prop is deprecated and goes in 0.8.0.
-
 `releasesScroll` stands aside inside the platform's iOS native stack: there the stack screen's back-swipe gate alone decides, per touch, whether a drag on a horizontal scroll view scrolls or goes back (next section).
 
 ### Back gesture contract (`backGesture`, `BackGestureView`)
@@ -1944,7 +1906,7 @@ The style is read when the presentation starts (UIKit fixes it): a changed kind 
 - **Queue.** Every host shares one presentation queue. A presentation waits while any host is in a transition, and for the presenter's own `transitionCoordinator`. It is made from the topmost presented controller, so sibling, nested and deep-linked sheets stack in request order. React Native's `Modal` (option (a) in the write-up) presents from the controller that holds it in the page, so UIKit refuses a second sibling sheet.
 - **Detents.** `sheetTallest` is `large` (the system detent), `fit` (`sheetFitHeight`, the content height measured in JavaScript) or `height` (`sheetHeights[0]`). The remaining `sheetHeights` (visible points from the bottom edge, tallest first) are iOS 16 custom detents whose resolver subtracts the bottom safe area. iOS 15 gets `large` plus one `medium`. `isModal` false sets `largestUndimmedDetentIdentifier` to the tallest stop, so nothing is dimmed and the page stays interactive.
 - **Colour mode.** `colorScheme` sets the presented controller's `overrideUserInterfaceStyle` and the presentation controller's trait overrides (iOS 17+; `overrideTraitCollection` before), because the sheet's own surface (the opaque large-detent background, the glass) belongs to the presentation controller: with the controller's override alone a large sheet stayed white under dark content (iOS 27 simulator). **Live switch.** React Native learns of a light/dark switch only from its root view, and UIKit takes a full-screen presenter's view out of the window, so under a full-screen presentation (and a sheet over one) `Appearance` and `useColorScheme` never fired: a route's mode was never sent again and its content kept the old theme (the doc app's Showcase apps after a live switch to dark). While it is on screen the presented controller follows its window's style (`ios/presentation/AstryxAppearanceRelay.h`; trait-change registration on the window from iOS 17; before it a zero-size, empty probe view added to the window itself, out of touches and accessibility) and posts React Native's `RCTUserInterfaceStyleDidChangeNotification` with the window's traits when it changes, whatever style the route pins on the controller; nothing while the app is in the background, as React Native's root view. XCTest: `ios/HostedTests/AstryxPresentationAppearanceTests.mm` (a real window; a test seam runs the probe path too).
-- **Stacking.** A modal sheet opened over another is presented from it, so UIKit stacks them. From the large detent the covered sheet steps back behind the new one (scaled, dimmed, its top edge showing above); from a smaller detent UIKit tucks it down out of view (iOS 27 simulator), even under a shorter sheet (the BottomSheet nested-menu example's Share sheet under Add to collection). `sheetCovered` (`SheetOptions.covered`) rests a covered sheet at the large detent, added for the time when its stops lack it, and returns it to its stop when it is uncovered; a stop report is never sent for that borrowed detent. The library no longer sets it (a covered sheet keeps its own detent); the host keeps it for an app that wants the stepped-back look from a partial detent.
+- **Stacking.** A modal sheet opened over another is presented from it, so UIKit stacks them. From the large detent the covered sheet steps back behind the new one (scaled, dimmed, its top edge showing above); from a smaller detent UIKit tucks it down out of view (iOS 27 simulator), even under a shorter sheet (the BottomSheet nested-menu example's Share sheet under Add to collection). `sheetCovered` (`SheetOptions.covered`) rests a covered sheet at the large detent, added for the time when its stops lack it, and returns it to its stop when it is uncovered; a stop report is never sent for that borrowed detent. The library does not set it (a covered sheet keeps its own detent); the host keeps it for an app that wants the stepped-back look from a partial detent.
 - **Dismissal.** `canDismiss` false sets `isModalInPresentation`: UIKit rubber-bands the swipe and `onDismissAttempt` fires. A swipe that dismisses fires `onUserDismiss` (`swipe`) and `onDismissed`; the presentation controller's delegate is set for every kind, so a page or form sheet's swipe reports the same way. The element that had VoiceOver focus before the sheet opened is focused again after it leaves.
 - **VoiceOver (revision 2).** The presented content view is the last stop of the VoiceOver escape (two-finger scrub): an escape no element inside handles (a component's own Close comes first) dismisses the presentation when `canDismiss` and reports `onUserDismiss({reason: 'escape'})` once it is gone; otherwise it fires `onDismissAttempt({reason: 'escape'})` (a resisted swipe reports `swipe`), so the caller's veto decides as for a resisted swipe (the router's `usePreventRemove`, as for a stack pop). `fullScreen` and `overFullScreen` mark the presented view `accessibilityViewIsModal` while `isModal`; sheets leave it to UIKit's own confinement, so their grabber stays reachable. Every kind lowers and hides the containers under it as described next.
 - **Accessibility over a full-screen route (M3).** A sheet presented over react-native-screens' `fullScreenModal` (a Showcase app) was missing from the accessibility tree, grabber and all: the full-screen presentation's container, a sibling of the sheet's container in the window, reports `accessibilityViewIsModal`. While a sheet is up its controller turns off that flag on any container under it and, for a modal sheet (a scrim), hides those containers from accessibility, then restores both when the sheet leaves by any route (even when its host has unmounted). VoiceOver focus moves into the sheet. Checked with the simulator's accessibility tree (idb describe-all) and the flags in the debugger, not heard on a device.
@@ -2038,8 +2000,6 @@ Entry: `.` · iOS, Android · device spec 1 · engine: implemented.
 interface AstryxClipboardApi extends AstryxCapability {
   /** Replaces the pasteboard's contents with `text`. */
   write(request: WriteTextRequest): Promise<WriteTextResult>;
-  /** @deprecated Use `write({text})`. Removed in 0.8.0. */
-  setString(text: string): Promise<WriteTextResult>;
   /** The pasteboard's text (`value: null` when empty or not text); `not-allowed` when a Preview project's read was refused. */
   getString(): Promise<GetStringResult>;
   /** Which of `patterns` the pasteboard probably holds, without reading its content or showing a paste notice (iOS 14+ pattern detection; Android 12+ the clip's URL confidence). */
@@ -2131,20 +2091,14 @@ interface AstryxStorageApi extends AstryxCapability {
   remove(key: string): Promise<StorageDoneResult>;
   /** The keys stored, or only those starting with `prefix`. */
   keys(options?: StoragePrefixOptions): Promise<StorageKeysResult>;
-  /** @deprecated Pass one options object: `keys({prefix})`. Removed in 0.8.0. */
-  keys(prefix: string): Promise<StorageKeysResult>;
   /** Removes every key, or only those starting with `prefix`. */
   clear(options?: StoragePrefixOptions): Promise<StorageDoneResult>;
-  /** @deprecated Pass one options object: `clear({prefix})`. Removed in 0.8.0. */
-  clear(prefix: string): Promise<StorageDoneResult>;
   /** `get`, then `JSON.parse` (`invalid-json` when the stored string does not parse); `value: null` when there is none. */
   getJSON<T = unknown>(key: string): Promise<StorageJSONResult<T>>;
   /** `JSON.stringify`, then `set` (`invalid-json` for a value that does not serialize: a cycle, `undefined`). */
   setJSON(key: string, value: unknown): Promise<StorageDoneResult>;
   /** This runtime's namespace, its key count, the bytes on disk its store takes and the free space (`io`, `no-namespace`). */
   info(): Promise<StorageInfoResult>;
-  /** @deprecated Use `AstryxPreviewHost.clearProjectData`. Removed in 0.8.0. */
-  clearProjectData(bundleUrl: string): Promise<ClearProjectDataResult>;
 }
 
 type StorageReason =
@@ -2175,16 +2129,16 @@ const saved = await AstryxStorage.getJSON<string[]>('favorites'); // {ok: true, 
 
 Device details (spec method names):
 
-|                                                                                   | iOS                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Android                                                                                                                                                                                                                                                                                                                                    |
-| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `AstryxStorage` (`getItem`/`setItem`/`removeItem`/`getAllKeys`/`clear`/`getInfo`) | `ios/storage/AstryxStorage.mm`: one file per key in `Application Support/AstryxStorage/<namespace>/` (`<sha256(key)>.value` with the value's UTF-8 bytes, `.key` with the key), atomic writes, one serial queue for every runtime; kept across launches and in the device backup                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | `storage/AstryxStorageModule.kt`: the same layout in the internal files directory with `AtomicFile`; one background thread. Plain files rather than DataStore (no added dependency)                                                                                                                                                        |
-| `getInfo()`                                                                       | `keyCount` = the `.key` files; `usedBytes` = the bytes on disk of every file in the namespace's directory (values and keys, hidden files left out) — what `clear()` frees, not the AstryxFiles cache, cookies or web data; `availableBytes` the volume's capacity for important usage                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | the same two counts over the same files (`listFiles`, hidden files left out); `availableBytes` from `StorageManager`                                                                                                                                                                                                                       |
-| Limits                                                                            | none of the module's own: free space (`getInfo().availableBytes`, the volume's capacity for important usage; declared in the pod's privacy manifest as disk space, E174.1; an app that shows the number sets `privacy.displaysAvailableBytes` for 85F4.1; neither code lets it leave the device) and memory (a value crosses as one string)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | none of the module's own: free space (`StorageManager.getAllocatableBytes`, API 26+; else the directory's usable space) and memory                                                                                                                                                                                                         |
-| `AstryxSecureStorage`                                                             | `ios/storage/AstryxSecureStorage.mm`: Keychain generic passwords, service `org.astryx.exploration.secure.<namespace>`, the key as the account; `accessible` `afterFirstUnlock` (default) or `whenUnlocked`, `thisDeviceOnly` picks the `…ThisDeviceOnly` class; a read of a `whenUnlocked` item while locked resolves `locked`. Items outlive an app deletion (the Keychain's own rule). A binary without an application identifier (the Simulator build of `scripts/ios.sh`, which compiles with `CODE_SIGNING_ALLOWED=NO`) has no Keychain access and resolves `unavailable`; a signed build (Xcode's ad hoc "sign to run locally" on the Simulator, any device build) works. `requireUserPresence` (version 2) asks for Face ID, Touch ID or the passcode before each read. Not built: biometry-only flags, access groups, iCloud Keychain | `storage/AstryxSecureStorageModule.kt`: AES-256-GCM under an Android Keystore key per namespace and access class (never leaves the Keystore), values in the no-backup directory; `whenUnlocked` keys require an unlocked device (API 28+); `thisDeviceOnly` is always true. EncryptedSharedPreferences not used (deprecated, a dependency) |
-| `AstryxFiles` cache (`write`/`read`/`remove`)                                     | `Caches/AstryxFiles/<namespace>/<name>`, UTF-8 or base64; a name is one path component                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | `cacheDir/AstryxFiles/<namespace>/<name>`                                                                                                                                                                                                                                                                                                  |
-| `AstryxFiles.saveAs`                                                              | `UIDocumentPickerViewController` exporting a copy (the person picks a folder in Files): `saved` with the copy's URL, or `cancelled`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | the Storage Access Framework's create-document picker, then a byte copy into the new document: `saved` with its `content://` URI, or `cancelled`; a recreated activity resolves `cancelled`                                                                                                                                                |
-| `AstryxFiles.share`                                                               | `UIActivityViewController` with the file (AirDrop, Messages, Save to Files…): `{ok: true, isCompleted}` once the sheet ran — `isCompleted` is `true` when iOS saw an activity complete; confirm a share on `isCompleted === true`, never on `ok` alone; on iPad anchored at the bottom centre                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | the share chooser with the file through the package's own FileProvider (`${applicationId}.astryxfiles`, cache and files directories only): `shared` means the sheet opened (Android does not report completion)                                                                                                                            |
-| Presenting                                                                        | from the calling surface (`rootTag`, `AstryxPresenterForSurface`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | over the calling surface's activity (`SurfaceActivity`)                                                                                                                                                                                                                                                                                    |
+|                                                                                   | iOS                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Android                                                                                                                                                                                                                                                                                                                                    |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `AstryxStorage` (`getItem`/`setItem`/`removeItem`/`getAllKeys`/`clear`/`getInfo`) | `ios/storage/AstryxStorage.mm`: one file per key in `Application Support/AstryxStorage/<namespace>/` (`<sha256(key)>.value` with the value's UTF-8 bytes, `.key` with the key), atomic writes, one serial queue for every runtime; kept across launches and in the device backup                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `storage/AstryxStorageModule.kt`: the same layout in the internal files directory with `AtomicFile`; one background thread. Plain files rather than DataStore (no added dependency)                                                                                                                                                        |
+| `getInfo()`                                                                       | `keyCount` = the `.key` files; `usedBytes` = the bytes on disk of every file in the namespace's directory (values and keys, hidden files left out) — what `clear()` frees, not the AstryxFiles cache, cookies or web data; `availableBytes` the volume's capacity for important usage                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | the same two counts over the same files (`listFiles`, hidden files left out); `availableBytes` from `StorageManager`                                                                                                                                                                                                                       |
+| Limits                                                                            | none of the module's own: free space (`getInfo().availableBytes`, the volume's capacity for important usage; declared in the pod's privacy manifest as disk space, E174.1; an app that shows the number sets `privacy.displaysAvailableBytes` for 85F4.1; neither code lets it leave the device) and memory (a value crosses as one string)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | none of the module's own: free space (`StorageManager.getAllocatableBytes`, API 26+; else the directory's usable space) and memory                                                                                                                                                                                                         |
+| `AstryxSecureStorage`                                                             | `ios/storage/AstryxSecureStorage.mm`: Keychain generic passwords, service `<prefix>.secure.<namespace>` (`<prefix>`: `AstryxStoreIdentifierPrefix`, `ios/storage/AstryxStorageNamespace.h`), the key as the account; `accessible` `afterFirstUnlock` (default) or `whenUnlocked`, `thisDeviceOnly` picks the `…ThisDeviceOnly` class; a read of a `whenUnlocked` item while locked resolves `locked`. Items outlive an app deletion (the Keychain's own rule). A binary without an application identifier (the Simulator build of `scripts/ios.sh`, which compiles with `CODE_SIGNING_ALLOWED=NO`) has no Keychain access and resolves `unavailable`; a signed build (Xcode's ad hoc "sign to run locally" on the Simulator, any device build) works. `requireUserPresence` (version 2) asks for Face ID, Touch ID or the passcode before each read. Not built: biometry-only flags, access groups, iCloud Keychain | `storage/AstryxSecureStorageModule.kt`: AES-256-GCM under an Android Keystore key per namespace and access class (never leaves the Keystore), values in the no-backup directory; `whenUnlocked` keys require an unlocked device (API 28+); `thisDeviceOnly` is always true. EncryptedSharedPreferences not used (deprecated, a dependency) |
+| `AstryxFiles` cache (`write`/`read`/`remove`)                                     | `Caches/AstryxFiles/<namespace>/<name>`, UTF-8 or base64; a name is one path component                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | `cacheDir/AstryxFiles/<namespace>/<name>`                                                                                                                                                                                                                                                                                                  |
+| `AstryxFiles.saveAs`                                                              | `UIDocumentPickerViewController` exporting a copy (the person picks a folder in Files): `saved` with the copy's URL, or `cancelled`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | the Storage Access Framework's create-document picker, then a byte copy into the new document: `saved` with its `content://` URI, or `cancelled`; a recreated activity resolves `cancelled`                                                                                                                                                |
+| `AstryxFiles.share`                                                               | `UIActivityViewController` with the file (AirDrop, Messages, Save to Files…): `{ok: true, isCompleted}` once the sheet ran — `isCompleted` is `true` when iOS saw an activity complete; confirm a share on `isCompleted === true`, never on `ok` alone; on iPad anchored at the bottom centre                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | the share chooser with the file through the package's own FileProvider (`${applicationId}.astryxfiles`, cache and files directories only): `shared` means the sheet opened (Android does not report completion)                                                                                                                            |
+| Presenting                                                                        | from the calling surface (`rootTag`, `AstryxPresenterForSurface`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | over the calling surface's activity (`SurfaceActivity`)                                                                                                                                                                                                                                                                                    |
 
 Evidence: Jest over mocked modules (`src/storage/storage.test.ts`, `src/storage/files.test.ts`,
 `src/pdf/PdfView.test.tsx`, `src/network/network.test.tsx`); the doc app's Labs → Capabilities page runs every call on
@@ -2205,8 +2159,7 @@ device qualification.
   runtime (`preview-<hash>`, unchanged values); every other runtime on iOS is the app's (`app`), an over-the-air bundle
   and a Debug dev-server bundle included. On Android the app's ReactHost context is `app`, a brownfield host registers
   its own runtime with `AstryxPlatform.registerAppRuntime(reactContext)`, and any other runtime answers `no-namespace`
-  from storage, secure storage and files (never a throwaway namespace). _Release note:_ before 0.1 an app that loaded
-  an over-the-air bundle on iOS stored under a namespace derived from that bundle's URL; that data is not migrated.
+  from storage, secure storage and files (never a throwaway namespace).
 - **Storage:** an empty key is `invalid-key` on both platforms.
   **Engine (the contract):** version 3, the same (`clearProjectData` from the app's runtime removes a project's storage, secure storage, files cache and cookie jar).
 - **Secure storage 3.** `thisDeviceOnly` defaults to true (the wrapper sends `thisDeviceOnly ?? true`); an unknown
@@ -2224,16 +2177,13 @@ device qualification.
   A hand-set `Origin` in `headers` is dropped (any case, natively too, as fetch and WebSockets do), and none is sent by
   default: a project's script cannot claim another origin to a server.
   **Engine (the contract):** version 3 with the same redirect rule (its own copy with the device's test vectors), `credentials`, `timeoutMs` (inactivity) and cancel; progress is one `onDownloadProgress` event when the body is complete (no byte counts while it runs: not built yet).
-- **Public suffix list (Network 3).** One generated table of the whole list, its ICANN **and private** sections
-  (`resources/public-suffix.txt`, `scripts/generate-public-suffix.mjs`, the list's date in its header), ships in the
-  package and is read natively on both platforms, so iOS, Android's WebView (Chromium reads the private section too) and
-  the engine agree: `github.io` is a public suffix, `someone.github.io` registrable. Identity host bindings
-  (`*.example.com`) and the cookie API's `domain` check use it, and `AstryxNetwork.getDomainInfo(host)` answers
-  `publicSuffix`, `registrableDomain`, `isPublicSuffix` and `listVersion` (the list's date). **No table means nothing is
-  registrable:** if the bundled file is missing, empty or unparsable, every name is its own public suffix — cookies are
-  host-only, no wildcard identity binding matches, `getDomainInfo` answers `isPublicSuffix: true`, no registrable
-  domain and an empty `listVersion` — never the list's implicit `*` rule (which would make `co.uk` look registrable). It is logged once.
-  **Engine (the contract):** version 3, `getDomainInfo` from the same table compiled in, with the same no-table rule.
+- **Public suffix rules (Network 3).** The package carries no Public Suffix List, so nothing is registrable: every
+  name is its own public suffix. Cookies are host-only (the cookie API refuses a parent `domain`), a wildcard identity
+  host binding (`*.example.com`) is refused (`invalid-host`), a wildcard trusted origin or link-menu host matches
+  nothing, and `AstryxNetwork.getDomainInfo(host)` answers `isPublicSuffix: true`, the host as its `publicSuffix`, no
+  `registrableDomain` and an empty `listVersion`. Exact host names work everywhere. This is the list's fail-safe
+  reading, never its implicit `*` rule (which would make `co.uk` look registrable); it is logged once.
+  **Engine (the contract):** version 3, `getDomainInfo` with the same no-table rule.
 - **Result messages** name no URL path or query and no absolute file path (an origin, `…/<file name>`).
 
 ### `AstryxSecureStorage`
@@ -2261,14 +2211,10 @@ interface AstryxSecureStorageApi extends AstryxCapability {
   keys(
     options?: StoragePrefixOptions,
   ): Promise<StorageKeysResult<SecureStorageReason>>;
-  /** @deprecated Pass one options object: `keys({prefix})`. Removed in 0.8.0. */
-  keys(prefix: string): Promise<StorageKeysResult<SecureStorageReason>>;
   /** Removes every key, or only those starting with `prefix`. */
   clear(
     options?: StoragePrefixOptions,
   ): Promise<StorageDoneResult<SecureStorageReason>>;
-  /** @deprecated Pass one options object: `clear({prefix})`. Removed in 0.8.0. */
-  clear(prefix: string): Promise<StorageDoneResult<SecureStorageReason>>;
   /** A JSON value stored as a secret's string (`invalid-json` when the stored text does not parse). */
   getJSON<T = unknown>(
     key: string,
@@ -2319,7 +2265,7 @@ const oauth = await AstryxSecureStorage.getJSON<{accessToken: string}>('oauth');
 kept with each value. Not the Keychain or the Keystore: no encryption and no lock state, so `whenUnlocked` is always
 readable and `locked` never happens; `requireUserPresence` and `prompt` (version 2) answer `unsupported`.
 `--secret NAME` supplies an item for one run, held in memory only. **iOS** Keychain generic passwords, service
-`org.astryx.exploration.secure.<namespace>`. **Android** Keystore-wrapped values (see the table under
+`<prefix>.secure.<namespace>` (`<prefix>`: `AstryxStoreIdentifierPrefix`, `ios/storage/AstryxStorageNamespace.h`). **Android** Keystore-wrapped values (see the table under
 `AstryxStorage`).
 
 ### `AstryxFiles`
@@ -2355,31 +2301,6 @@ interface AstryxFilesApi extends AstryxCapability {
   share(uri: string, options?: ShareOptions): Promise<ShareResult>;
   /** The system's save-to picker for the file at `uri`; `ok` with the copy's URI. */
   saveAs(uri: string, options?: SaveAsOptions): Promise<SaveAsResult>;
-  /** @deprecated Use `write`. Removed in 0.8.0. */
-  writeCache(
-    name: string,
-    data: string,
-    options?: {encoding?: 'utf8' | 'base64'},
-  ): Promise<WriteResult>;
-  /** @deprecated Use `read`. Removed in 0.8.0. */
-  readCache(
-    name: string,
-    options?: {encoding?: 'utf8' | 'base64'},
-  ): Promise<ReadResult>;
-  /** @deprecated Use `remove`. Removed in 0.8.0. */
-  removeCache(name: string): Promise<RemoveResult>;
-  /** @deprecated Use `list({prefix})`. Removed in 0.8.0. */
-  listCache(options?: StoragePrefixOptions): Promise<ListResult>;
-  /** @deprecated Use `list({prefix})`. Removed in 0.8.0. */
-  listCache(prefix: string): Promise<ListResult>;
-  /** @deprecated Use `trim`. Removed in 0.8.0. */
-  trimCache(options: TrimOptions): Promise<TrimResult>;
-  /** @deprecated Use `clear({prefix})`. Removed in 0.8.0. */
-  clearCache(options?: StoragePrefixOptions): Promise<TrimResult>;
-  /** @deprecated Use `clear({prefix})`. Removed in 0.8.0. */
-  clearCache(prefix: string): Promise<TrimResult>;
-  /** @deprecated Use `saveAs(uri, options)` or `share(uri, options)`. Removed in 0.8.0. */
-  exportFile(uri: string, options: ExportOptions): Promise<ExportResult>;
 }
 
 interface DownloadOptions {
@@ -2397,12 +2318,6 @@ interface DownloadOptions {
   signal?: DownloadAbortSignal;
   /** Called as bytes arrive (at most about ten times a second). */
   onProgress?: (progress: DownloadProgress) => void;
-  /** @deprecated Call `trim({maxBytes})` after the download. Removed in 0.8.0. */
-  trimTo?: number;
-}
-
-interface ExportOptions extends FileHandoffOptions {
-  mode: 'save' | 'share';
 }
 
 type FilesReason =
@@ -2415,8 +2330,6 @@ type FilesReason =
   | 'busy'
   | 'invalid-url'
   | 'invalid-option'
-  /** @deprecated Never answered: an option this binary predates is the common `unsupported` (src/result.ts). Removed in 0.8.0. */
-  | 'unsupported-option'
   | 'http'
   | 'redirect'
   | 'timeout'
@@ -2449,8 +2362,7 @@ HttpURLConnection on a pool of four download threads); the body goes to disk, ne
 replaces a file of the same name only once complete. The default name is 16 hex digits of the URL's SHA-256 plus its
 extension, so the same URL lands on the same file. Writes, reads and downloads set a file's modification time, its last
 use: `list()` lists most recently used first with the total, `trim({maxBytes?, maxAgeMs?})` removes the least
-recently used until the app's own budget and age limit hold (call it after a download; the deprecated `trimTo`
-option did that until 0.8.0), `clear({prefix?})` empties it. The system's own purge (iOS when space runs low, Android past the app's cache quota) still applies. Names
+recently used until the app's own budget and age limit hold (call it after a download), `clear({prefix?})` empties it. The system's own purge (iOS when space runs low, Android past the app's cache quota) still applies. Names
 starting with a dot are refused (in-progress downloads use them). Android shares a renamed copy when `share`'s
 `name` differs from the file's, as iOS does. Plain-http URLs follow the app's transport security (refused by default on
 both). Cookies: iOS downloads use the calling runtime's session — the app's shared cookie store for the app, a
@@ -2476,13 +2388,9 @@ interface AstryxNetworkApi extends AstryxCapability<NetworkFeature> {
   ): Promise<UntrustedFetchResult>;
   /** The current state (`isConnected`, `type`, `isMetered`, `isConstrained`); `unavailable` where the device cannot read it now. */
   getState(): Promise<NetworkStateResult>;
-  /** @deprecated Use `AstryxCookies.get(url)`: the names of the cookies this runtime's jar would send to `url`. Removed in 0.8.0. */
-  cookieNames(url: string): Promise<CookieNamesResult>;
-  /** @deprecated Use `AstryxCookies.clear()`: empties this runtime's cookie jar. Removed in 0.8.0. */
-  clearCookies(): Promise<ClearCookiesResult>;
   /** Each change of the network state (not the current one); returns the unsubscribe function. */
   subscribe(listener: (state: NetworkState) => void): () => void;
-  /** `host`'s public suffix and registrable domain by the bundled Public Suffix List (ICANN and private sections, so `github.io` is a public suffix): the table client-identity wildcard bindings and the cookie API use natively. */
+  /** `host`'s public suffix and registrable domain by the Public Suffix List the package carries (ICANN and private sections, so `github.io` is a public suffix): the table client-identity wildcard bindings and the cookie API use natively. */
   getDomainInfo(host: string): Promise<DomainInfoResult>;
 }
 
@@ -2494,12 +2402,6 @@ interface NetworkState {
   isMetered: boolean;
   /** iOS Low Data Mode; Android Data Saver restricting the app. */
   isConstrained: boolean;
-  /** @deprecated Use `isConnected`. Removed in 0.8.0. */
-  connected: boolean;
-  /** @deprecated Use `isMetered`. Removed in 0.8.0. */
-  expensive: boolean;
-  /** @deprecated Use `isConstrained`. Removed in 0.8.0. */
-  constrained: boolean;
 }
 
 type NetworkReason = 'unavailable' | 'invalid-url' | 'invalid-host';
@@ -2567,13 +2469,12 @@ emitter (`onNetworkChange`) and returns the unsubscribe function; `useNetworkSta
 each change, `unavailable` (`state: null`) without the module or when the platform cannot read the state.
 **Changed in 0.1:** it returned `NetworkState | null` before; read `state` (and `status` for the loading and unavailable
 cases) instead.
-The cookie jar moved to `AstryxCookies` (below); `AstryxNetwork.cookieNames` / `clearCookies` stay until 0.8.0 as
-deprecated wrappers over it. `isConnected` has one meaning on every platform: a default route to the internet exists —
+The cookie jar is `AstryxCookies` (below). `isConnected` has one meaning on every platform: a default route to the internet exists —
 not validated connectivity (a captive portal before sign-in reads connected everywhere; iOS has no validation signal)
 and not a promise that a server answers. iOS: one `nw_path_monitor` per module (`isConnected` is path status satisfied;
 `type` the first of Wi-Fi, cellular, wired, other; `isMetered` is a metered path such as cellular or a personal
 hotspot, `isConstrained` is Low Data Mode). Android: the default network callback (`isConnected` is the default network
-carrying INTERNET — VALIDATED is not required, as it was before 0.1; `isMetered` is the absence of NOT_METERED;
+carrying INTERNET — VALIDATED is not required; `isMetered` is the absence of NOT_METERED;
 `isConstrained` is Data Saver restricting the app); the app declares ACCESS_NETWORK_STATE, a normal permission (the
 config plugin writes it; without it the state is `unavailable`). The engine answers `isConnected` when a default route
 exists. Not built: reachability of a given host, a VPN flag, cellular
@@ -2848,10 +2749,6 @@ interface FilePickerRequest {
   readonly media?: FilePickerMedia;
   /** The HTML `accept` attribute's rules — `.pdf`, `image/*`, `application/pdf` — as a comma-separated string or a list: `files` filters by them; `photos` offers the media they allow. */
   readonly accept?: string | readonly string[];
-  /** @deprecated Use `accept` (`['image/*']`). Removed in 0.8.0. */
-  readonly mimeTypes?: readonly string[];
-  /** @deprecated Use `accept` (`['.heic']`). Removed in 0.8.0. */
-  readonly extensions?: readonly string[];
   /** The calling surface's root tag (useSurfaceRootTag): the picker presents over that surface. */
   readonly rootTag?: number;
 }
@@ -2888,7 +2785,7 @@ main queue, when the module is created). One picker at a time (`busy`). `onLoadi
 | `camera`           | `UIImagePickerController` (`.camera`), photos only (recording video would also need a microphone purpose string), offered only where a camera exists (never on the simulator), where the app declares `NSCameraUsageDescription` (the one shared camera purpose string; without it a core-only app never sees the source and `pick({source: 'camera'})` answers `unsupported-source` naming the key, instead of iOS killing the app when the camera opens) and where `accept` allows images; camera access asked first; saved as JPEG (`Photo <date> at <time>.jpg`) | Not offered: a system camera result needs a FileProvider and, when the app declares `CAMERA`, the runtime permission; `pick({source: 'camera'})` answers `unsupported-source` saying so                                                                                                                                                                     |
 | `files`            | `UIDocumentPickerViewController(forOpeningContentTypes:asCopy: true)`; UTTypes from `accept` (`image/*` → `.image`, `video/*` → `.movie`, `audio/*` → `.audio`, `text/*` → `.text`, exact types by MIME, `.ext` by extension; none → `.item`); multiple selection when asked                                                                                                                                                                                                                                                                                         | Storage Access Framework (`OpenDocument` / `OpenMultipleDocuments`) with the MIME types of `accept` (extensions through `MimeTypeMap`; none → `*/*`); takes a persistable read grant when the provider offers one                                                                                                                                           |
 | Result             | each file copied to `tmp/AstryxFilePicker/<uuid>/<name>`, returned as a `file://` URL; size from the file, type from its UTType                                                                                                                                                                                                                                                                                                                                                                                                                                      | the granted `content://` URI as it is; name and size from `OpenableColumns`, type from the ContentResolver                                                                                                                                                                                                                                                  |
-| Loading            | the photo picker closes as soon as the person chooses (Apple's pattern), then the items load and copy; `onLoading` fires once and FileInput shows a spinner until the pick settles (a long video no longer leaves a frozen picker)                                                                                                                                                                                                                                                                                                                                   | not used: a granted URI's metadata is read at once                                                                                                                                                                                                                                                                                                          |
+| Loading            | the photo picker closes as soon as the person chooses (Apple's pattern), then the items load and copy; `onLoading` fires once and FileInput shows a spinner until the pick settles (a long video never leaves a frozen picker)                                                                                                                                                                                                                                                                                                                                       | not used: a granted URI's metadata is read at once                                                                                                                                                                                                                                                                                                          |
 | Dismissal          | Cancel, or a swipe down (the presentation delegate) → `cancelled`; resolves after the picker has gone                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Back → `cancelled`                                                                                                                                                                                                                                                                                                                                          |
 | Activity recreated | —                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | the launching activity is held weakly. When a recreated activity resumes ("Don't keep activities", a font or locale change), the pick is registered again under its saved key and the new registry delivers its result; with none it resolves `cancelled`. A new pick while the old pick's activity is gone resolves that one `cancelled` instead of `busy` |
 
@@ -2936,7 +2833,7 @@ their VoiceOver labels and ISO dates. With `--platform android` the MaterialDate
 
 The library's DateInput, TimeInput, DateTimeInput and DateRangeInput resolve core's `presentation` (the library's default
 `adaptive-bottom-sheet` draws the Astryx picker; a theme's `native.presentation`, the provider's `nativePresentation` or
-the prop asks for `native`/`adaptive-native`; the deprecated `nativePicker` maps onto it) through the library's presentation seam and ask the controls
+the prop asks for `native`/`adaptive-native`; core's legacy `nativePicker` maps onto it) through the library's presentation seam and ask the controls
 package (`AstryxPlatform.capability('controls')`: `datePickerView()`, `AstryxDatePicker`, `AndroidDatePicker`,
 `AndroidDateRangePicker`; the library's `hosts/controls.tsx` composes them) for a native picker, available when the
 native side is linked; elsewhere (Jest, the web, Expo Go, no pod or Gradle module) the probe answers no and the library
@@ -2982,11 +2879,10 @@ runtime (a project is not told the host's install time).
 per-platform differences as data (`features`: `authSession.prefersEphemeral` is false on Android, `datePicker.dialogModule`
 is Android's, …, each with a note), self-checks of the private React Native, UIKit and Android touchpoints the package
 leans on (`compat`), and the calling runtime's namespace. `AstryxPlatformInfo.supports(name)` reads a feature after the
-first `get()` (`name`: a `PlatformFeature`, generated from the native feature tables; `PlatformFeatureName` is its
-deprecated alias, removed in 0.8.0). `AstryxPlatformInfo.contractFeatures` lists, synchronously from the constants, the
+first `get()` (`name`: a `PlatformFeature`, generated from the native feature tables). `AstryxPlatformInfo.contractFeatures` lists, synchronously from the constants, the
 named contract features this binary has (`['AstryxStackHost.pop-start', …]`; the names this package declares are the
-`ContractFeature` type, generated from `platform/contracts/features.json`); null without the module and on a binary
-from rc.47 or earlier. `AstryxPlatformInfo.componentRevision(name)` reads a component's revision synchronously from the
+`ContractFeature` type, generated from `platform/contracts/features.json`); null without the module and on an
+epoch-0 binary. `AstryxPlatformInfo.componentRevision(name)` reads a component's revision synchronously from the
 constants (module version 3; an older binary answers from the last `get()`, else null), and
 `hasComponentRevision(name, min)` gates a feature on it with no first render on the old behaviour. The native tables are kept at the specs' revision, 1, by `src/platformInfo/platformInfo.test.ts` and the contracts generator. **Engine (the contract):** version 1 with the `components` constant (epoch 1), platform `ios`, the components it draws at their revisions, the iOS feature table with the engine's own answers, no compat checks, and `app` with the engine host's own values.
 No module does UIKit or system work at creation: the network monitor starts on the first `getState`, the file
@@ -3300,11 +3196,6 @@ interface AstryxAuthSessionApi extends AstryxCapability {
   cancel(): void;
   /** The calling runtime's own redirect URI (`<scheme>://oauth/<namespace>[/path]`); every option has a default. */
   getRedirectUri(options?: RedirectUriOptions): Promise<RedirectUriResult>;
-  /** @deprecated Use `getRedirectUri({callbackScheme, path})`. Removed in 0.8.0. */
-  redirectUri(
-    callbackScheme: string,
-    options?: {readonly path?: string},
-  ): Promise<RedirectUriResult>;
   /** PKCE (RFC 7636) values from the system's secure random generator, plus a `state`. */
   createPkce(): Promise<CreatePkceResult>;
 }
@@ -3492,8 +3383,8 @@ await AstryxSecureStorage.set('token', accessToken, {thisDeviceOnly: true}); // 
   with providers that allow a path per client or per environment. A sign-in URL whose `redirect_uri` names another
   runtime's namespace is refused before anything opens (`wrong-project`), and so is a callback that names one. Where a
   provider allows only one fixed redirect URI, state binding alone routes it.
-- **No https forwarding proxy.** The host never relays a callback through a web service of its own (the pattern Expo
-  retired for security: the proxy saw every code and could be used to phish). Providers redirect straight to the app.
+- **No https forwarding proxy.** The host never relays a callback through a web service of its own (a pattern that is
+  unsafe: the proxy sees every code and can be used to phish). Providers redirect straight to the app.
 - **The shared scheme, and PKCE.** Every project shares the host app's callback scheme, and a custom scheme is not
   owned: on Android another app can declare it, and the redirect activity is exported, so any app can send a forged
   `scheme://…` while a session is open; on iOS another app can register the same scheme for its own links (the
@@ -3504,7 +3395,7 @@ await AstryxSecureStorage.set('token', accessToken, {thisDeviceOnly: true}); // 
 
 **2. Secrets per project** (`AstryxSecureStorage` version 2).
 
-- Already isolated: each namespace has its own Keychain service (`org.astryx.exploration.secure.<namespace>`) on iOS and
+- Already isolated: each namespace has its own Keychain service (`<prefix>.secure.<namespace>`, `AstryxStoreIdentifierPrefix`) on iOS and
   its own Keystore key and folder on Android.
 - New: `requireUserPresence` (iOS) stores the item with a user-presence access control: each read asks for Face ID,
   Touch ID or the passcode (`get(key, {prompt})` names why; `auth-failed`, `cancelled`), device-bound. Android:
@@ -3567,8 +3458,8 @@ await AstryxSecureStorage.set('token', accessToken, {thisDeviceOnly: true}); // 
     `credentials: 'omit'`. Defaults: HttpOnly (its value never comes back to JavaScript: `get(url)` lists it with
     `value: null`), Secure for https, SameSite=Lax, path `/`, host-only, a session cookie. `domain` may be the URL's host
     or a parent of it, never a public suffix (`invalid-cookie`, like every malformed cookie; the native side checks it
-    against the platform's one public-suffix table; without the bundled table every parent is refused, host-only cookies
-    only) and never for an IP host; `set` and `remove` need `AstryxCookies.supports('write')` (Network 4); a lifetime is
+    against the platform's one public-suffix table; without one in the package every parent is refused, host-only
+    cookies only) and never for an IP host; `set` and `remove` need `AstryxCookies.supports('write')` (Network 4); a lifetime is
     `maxAgeSeconds`; a domain equal to the host is stored host-only. As Android's Chromium
     store enforces, every platform refuses (`invalid-cookie`) Secure on a non-https URL other than a loopback host, a
     `__Secure-` cookie without Secure, and a `__Host-` cookie without Secure, with a domain or with a path other than
@@ -3609,7 +3500,7 @@ await AstryxSecureStorage.set('token', accessToken, {thisDeviceOnly: true}); // 
     `Location`), not a browser's opaque `status: 0`. https → http fails in every mode. Where the runtime's handler does not honour
     the mode — a host older than version 4, or the app's own runtime on a device, which keeps React Native's handler
     (`AstryxNetwork.redirectModes()` false) — `error` and `manual` reject at once (never followed). Android follows hop by hop in an application interceptor
-    (the project's OkHttp client no longer follows itself); iOS decides in `willPerformHTTPRedirection`.
+    (the project's OkHttp client does not follow redirects itself); iOS decides in `willPerformHTTPRedirection`.
   - `crypto.getRandomValues` / `crypto.randomUUID` (`installCryptoPolyfills()` from `./network`, which the Preview
     package calls for every project; there is no side-effect entry, and the library and the platform call
     `AstryxCrypto` rather than the global) and `AstryxCrypto.randomBytes(n)` read the
@@ -3642,11 +3533,11 @@ await AstryxSecureStorage.set('token', accessToken, {thisDeviceOnly: true}); // 
   `Image`, `ImageBackground` and the library's `Image`, `Avatar` and `Thumbnail`) over a controller builder that fails
   a refused local URI, and its own `ImageLoader` module (`Image.getSize`, `Image.prefetch`, `queryCache`) with the
   same rule. Fresco keeps the pipeline in a static field (`ImagePipelineFactory.getImagePipeline()` returns the
-  process's one pipeline from any factory instance; until build 23 a project's images therefore went out with the app's
-  client and cookies), so the project's pipeline is built with its factory's private `createImagePipeline()`
+  process's one pipeline from any factory instance, so a project's images would go out with the app's client and
+  cookies), so the project's pipeline is built with its factory's private `createImagePipeline()`
   (reflection) and checked not to be the process pipeline; if that fails, the project's images and ImageLoader load
   nothing. The app's own Fresco configuration (core's `AstryxImagePipeline.config`, set up by the generated shell's
-  `AstryxReactApplication` or the Preview package's `AstryxPreviewInitializer` before `Application.onCreate`; formerly the app's `MainPackageConfig`) is project-aware where react-native-screens loads header and tab icons through the process
+  `AstryxReactApplication` or the Preview package's `AstryxPreviewInitializer` before `Application.onCreate`) is project-aware where react-native-screens loads header and tab icons through the process
   pipeline with the view's context: for a caller context of a project runtime its bitmap, encoded and disk cache keys
   carry the project's namespace (so an image the app has cached is never served to the project, nor joins an app
   request in flight) and the fetch goes out with the project's own client (its cookies, TLS identities); the app's own
@@ -3689,10 +3580,10 @@ await AstryxSecureStorage.set('token', accessToken, {thisDeviceOnly: true}); // 
   found no token either. After review: a WebSocket message arrived and the socket closed cleanly; `canOpenURL` for
   another app's scheme answered false and its `openURL` was refused; a web link raised the host app's alert ("Open
   Chrome?"), Open launched Chrome and Cancel rejected; decoding a MediaStore `content://` URI the project was never
-  given was refused. Images (build 23 fix): with `appsid` in the app's jar for the test host, a project's `Image`,
+  given was refused. Images: with `appsid` in the app's jar for the test host, a project's `Image`,
   `ImageBackground`, `Image.prefetch` and `Image.getSize` requests carried only the project's own cookie (the
   sample's "Image cookies" row, and the reviewer's cookie-echo probe), and `Image.getSize` of a file in the app's
-  data directory was refused. Screens icons (after build 24): an icon URL the app had cached (served from its disk
+  data directory was refused. Screens icons: an icon URL the app had cached (served from its disk
   cache again after a restart) used as a project's header icon (`RNSStackHeaderConfigAndroid`
   `backButtonImageIconResource`) was fetched again carrying only the project's cookie; before the fix it was served
   from the app's cache with no request. Not exercised: a picker grant read back, the upload rule on a device, a tab
@@ -3793,11 +3684,11 @@ await AstryxClientIdentity.bindToHosts('work', [
 - **Certificate:** `storeCertificate` takes the CA's PEM chain, leaf first, and refuses a leaf for another key
   (`key-mismatch`). `getInfo` and `list` report the subject, validity (iOS 18+ / Android), the SHA-256 fingerprint and
   the bound hosts. `remove` deletes the key, certificate and binding.
-- **Per namespace:** keys are tagged `org.astryx.exploration.identity.<namespace>.<label>`. A Preview project lists,
+- **Per namespace:** keys are tagged `<prefix>.identity.<namespace>.<label>` (`AstryxStoreIdentifierPrefix`). A Preview project lists,
   uses and removes only its own identities; removing the project (`clearProjectData`) deletes them.
 - **Host binding:** exact names, or `*.example.com` for subdomains. A wildcard over a public suffix is refused
-  (`invalid-host`). Without shipping the public suffix list the rule is: the base needs two labels, and three where
-  its last two look like a country's second-level suffix (`*.co.uk`, `*.com.au` refused; `*.example.co.uk` allowed).
+  (`invalid-host`), by the package's Public Suffix List (`*.co.uk`, `*.com.au`, `*.github.io` refused;
+  `*.example.co.uk` allowed); a package without the list refuses every wildcard (every name is then a public suffix).
 
 **2. Per-project network clients with a client identity (mTLS)** (iOS; Android since version 2).
 
@@ -3853,7 +3744,7 @@ await AstryxClientIdentity.bindToHosts('work', [
   OkHttp client (fetch, XMLHttpRequest, and its Fresco image pipeline, both built by `AstryxProjectNetworking.client`)
   gets an SSL context of its own namespace. Its `X509ExtendedKeyManager` answers a certificate request with the identity
   bound to the server's host, backed by the Keystore key (Conscrypt signs through it; the key never leaves the
-  Keystore) and the stored chain. The default trust manager validates the server as before, including the app's network
+  Keystore) and the stored chain. The default trust manager validates the server as usual, including the app's network
   security config. WebSocket: React Native builds each connection's client from the app's client plus one process-wide
   `CustomClientBuilder`. The host records the project runtime's JavaScript and native-modules threads when it creates
   the project's `WebSocketModule`, and the builder gives a connection made on one of them that project's SSL context;
@@ -3923,7 +3814,7 @@ const result = await auth.start({
   (`scheme-not-registered` otherwise). Every opened URL reaches `+[AstryxAuthSession handleOpenURL:sourceApplication:]`
   first, from the app's own scene or app delegate ("Opened URLs": `AstryxOpenURLUnclaimedContexts` /
   `AstryxOpenURLClaimURL`, or the web package's `astryx_handleOpenURL:sourceApplication:` through `NSClassFromString`). It claims only the in-flight session's scheme
-  with the expected `callback` host and path. Everything else goes to Linking as before.
+  with the expected `callback` host and path. Everything else goes to Linking as usual.
 - **Bound to the session and the starting project:** one sign-in is in flight across the host (`busy` otherwise; the
   next one can start as soon as the previous resolves, so two sheets in sequence work). The project makes the state
   (`createPkce().state`, at least 16 characters in a Preview project) and puts it in the sign-in URL under
@@ -3942,7 +3833,7 @@ const result = await auth.start({
 - **Android** (version 3): where the default browser offers **Chrome's Auth Tab** (androidx.browser 1.9, Chrome 132+),
   the sign-in opens there. Its callback comes back as the activity's result to this app alone (an `ActivityResultRegistry`
   registration per session), and the exported redirect activity cannot deliver into an Auth Tab session. Elsewhere it
-  opens a Custom Tab with the redirect activity, as before. An empty `callbackScheme` uses the redirect activity's
+  opens a Custom Tab with the redirect activity, as usual. An empty `callbackScheme` uses the redirect activity's
   `org.astryx.platform.auth.callbackScheme` meta-data (the app sets it from the same `astryxAuthScheme` build setting
   as the activity's intent filter). `callback` host and path, `stateParameter` and the state wrapping behave as on iOS.
   If the activity is destroyed during an Auth Tab sign-in (recreation, process death), the session resolves
@@ -4009,7 +3900,7 @@ const result = await auth.start({
   Bool; Android: the bool resource `astryx_app_runtime_identity`
   overridden to `true` in the app's `res/values` (core's default is false, and its provider is then never created); the config plugin writes both) lets the app's own runtime (namespace `app`) bind its client identities to exact hosts (no `*.` wildcard: `invalid-host`; a project runtime keeps wildcards, refused at or above a public suffix) with `bindToHosts` and present them on
   its fetch/XMLHttpRequest TLS handshakes. Absent, or anything but a true Bool (the default): `bindToHosts` refuses
-  `app` with `not-presentable` (before 0.1: `unsupported`) and React Native's handlers present nothing, as before. The key is the app's own; nothing in
+  `app` with `not-presentable` and React Native's handlers present nothing. The key is the app's own; nothing in
   JavaScript or a Preview project reaches it. The platform registers `AstryxAppRuntimeHTTPRequestHandler` with React
   Native's codegen (`modulesConformingToProtocol.RCTURLRequestHandler`); it serves only a runtime whose namespace
   (`AstryxStorageNamespaceForBundleURL`) is `app`, through the project handler for `app` (shared cookie jar; the
@@ -4072,12 +3963,12 @@ const result = await auth.start({
 
 ### `AstryxClientIdentity`
 
-> **Redirects (since 0.1).** An identity is presented only to the host the app's code asked for — the
+> **Redirects.** An identity is presented only to the host the app's code asked for — the
 > original request's host and port — never to a host a redirect led to, in every sink (`fetch`/XHR, images, WebSockets,
 > `AstryxFiles` downloads, on both platforms). iOS checks the task's original host at the client-certificate challenge;
 > Android follows redirects hop by hop (OkHttp's own following is off on a client with an identity) and runs a hop to
 > another host on the same client without its identity. A flow that must carry an identity across two hosts needs an
-> explicit allow-listed host pair (none yet). Web views present only to their pinned origin, as before.
+> explicit allow-listed host pair (none yet). Web views present only to their pinned origin, as usual.
 > **Content-chosen URLs** (the same ask): a URL that content chose — an image in Markdown or a chat message, a citation's
 > icon, a thumbnail, a video poster — presents no identity even when its host IS an identity host: the library's
 > components mark those requests (`untrustedImageSource` / `untrustedRequestHeaders` from `/network`, the
@@ -4107,12 +3998,6 @@ interface AstryxClientIdentityApi extends AstryxCapability<IdentityFeature> {
   ): Promise<CreateKeyResult>;
   /** A PEM certificate signing request for the identity's key, naming `subject` and `altNames`. */
   createCsr(label: string, options: CreateCsrOptions): Promise<CreateCsrResult>;
-  /** @deprecated Pass one options object: `createCsr(label, {subject, altNames})`. Removed in 0.8.0. */
-  createCsr(
-    label: string,
-    subject: readonly SubjectField[],
-    altNames?: readonly AltName[],
-  ): Promise<CreateCsrResult>;
   /** Signs base64 `data` (`input: 'digest'`: a 32-byte SHA-256 digest); resolves a DER ECDSA signature, base64. */
   sign(
     label: string,
@@ -4135,8 +4020,6 @@ interface AstryxClientIdentityApi extends AstryxCapability<IdentityFeature> {
   ): Promise<IdentityDoneResult>;
   /** Deletes the key, its certificate chain and its host binding; `ok` whether or not it was there (`invalid-label`). */
   remove(label: string): Promise<IdentityDoneResult>;
-  /** @deprecated Use `supports('systemIdentity')`. Removed in 0.8.0. */
-  hasSystemIdentities(): boolean;
   /** Version 3 (Android): a system KeyChain certificate (an MDM's, or the user's) under `label`; iOS answers `no-system-identities`. */
   useSystemIdentity(
     label: string,
@@ -4185,7 +4068,7 @@ interface AstryxWebViewInfoApi extends AstryxCapability<WebViewFeature> {
 <!-- /api -->
 
 The web view's behaviour revision as a constant: 2 embedded sessions and hardening, 3 user agent, external links,
-first-render errors. It moves into `AstryxPlatformInfo` (deprecated alias, removed in 0.8.0) when that module lands.
+first-render errors. It moves into `AstryxPlatformInfo` when that module lands.
 
 ### `AstryxWebData`
 
@@ -4539,18 +4422,10 @@ Entry: `/media` (capability `media`, opted in) · iOS, Android · device spec 3 
 interface AstryxAudioApi extends AstryxCapability<AudioFeature> {
   /** Whether this binary and host do `feature` (`background`: the host declares the audio mode / service). */
   supports(feature: AudioFeature): boolean;
-  /** @deprecated Use `supports('background')`. Removed in 0.8.0. */
-  supportsBackground(): boolean;
   /** Opens `source` and starts loading. */
   open(
     source: MediaSource | MediaQueue,
     options?: MediaPlayerOptions,
-  ): OpenAudioResult;
-  /** @deprecated Pass the listener to `player.subscribe` instead of a third argument. Removed in 0.8.0. */
-  open(
-    source: MediaSource,
-    options: MediaPlayerOptions,
-    onState: (state: MediaState) => void,
   ): OpenAudioResult;
   /** The peak levels of a local source (a waveform): decoded off the main thread to linear PCM, each frame read at its loudest channel, one peak (0–1) per `perSamples` frames (default 1024). */
   levels(
@@ -4646,14 +4521,6 @@ interface MediaPlayerOptions {
   readonly maxBitrate?: number;
   /** Seconds to buffer ahead of the playhead (iOS preferredForwardBufferDuration; Android the load control's maximum). */
   readonly forwardBuffer?: number;
-  /** @deprecated Use `allowsBackground`. Removed in 0.8.0. */
-  readonly background?: boolean;
-  /** @deprecated Use `showsNowPlaying`. Removed in 0.8.0. */
-  readonly nowPlaying?: boolean;
-  /** @deprecated Use `skipIntervalSeconds`. Removed in 0.8.0. */
-  readonly skipInterval?: number;
-  /** @deprecated Use `hasVideo`. Removed in 0.8.0. */
-  readonly video?: boolean;
 }
 ```
 
@@ -4917,8 +4784,6 @@ interface CameraViewProps {
   flash?: CameraFlash;
   /** The torch (continuous light) is on. */
   isTorchOn?: boolean;
-  /** @deprecated Use `isTorchOn`. Removed in 0.8.0. */
-  torch?: boolean;
   /** Runs the camera; false pauses it (the screen is hidden or a modal covers it). */
   isActive?: boolean;
   /** The simulated camera's switch, scenery seed and codes (one object; see `CameraSimulationOptions`). */
@@ -4957,8 +4822,6 @@ interface CameraViewHandle {
   takePhoto(options?: TakePhotoOptions): Promise<TakePhotoResult>;
   /** Focus and expose at a point in the view's own coordinates. */
   focus(point: {readonly x: number; readonly y: number}): void;
-  /** @deprecated Pass one point object: `focus({x, y})`. Removed in 0.8.0. */
-  focus(x: number, y: number): void;
   /** Records a video (`mode="video"`); resolves when it ends — `stopRecording()` or a limit — with `{ok: true, video}`, or `{ok: false, reason}` (never rejects). */
   recordVideo(options?: RecordVideoOptions): Promise<RecordVideoResult>;
   /** Ends the running recording (its `recordVideo()` then resolves). */
@@ -5106,8 +4969,6 @@ interface PdfViewProps extends AbsentViewProps<PdfDocumentReason> {
   source: PdfSource;
   /** The page shown first, 0-based. */
   initialPageIndex?: number;
-  /** @deprecated Use `initialPageIndex` (the same 0-based page). Removed in 0.8.0. */
-  initialPage?: number;
   /** `width` (default): a page fills the width; `page`: a whole page fits. */
   fit?: 'width' | 'page';
   /** `continuous` (default) or `single`. */
@@ -5119,7 +4980,7 @@ interface PdfViewProps extends AbsentViewProps<PdfDocumentReason> {
   /** The view's background behind the pages: `light`, `dark`, or `system` (default) — the appearance provider's scheme where one is set, else the OS's (the native view takes light or dark; `system` is resolved here). */
   colorScheme?: ColorScheme;
   onLoad?: (event: {pageCount: number}) => void;
-  /** The page shown changed: `{pageIndex, pageCount}` (0-based; `page` is the deprecated twin of `pageIndex`). */
+  /** The page shown changed: `{pageIndex, pageCount}` (0-based). */
   onPageChange?: (event: PdfPageChangeEvent) => void;
   onScaleChange?: (event: {scale: number}) => void;
   /** iOS 16+: the system find bar over the document (UIFindInteraction on PDFView: every match highlighted, next and previous, ⌘F and ⌘G with a keyboard; `presentFindNavigator()` opens it). */
@@ -5137,12 +4998,8 @@ interface PdfViewHandle {
     readonly pageIndex: number;
     readonly isAnimated?: boolean;
   }): void;
-  /** @deprecated Pass one options object: `goToPage({pageIndex, isAnimated})`. Removed in 0.8.0. */
-  goToPage(pageIndex: number, isAnimated?: boolean): void;
   /** Zooms back to the fitted scale (a jump when `isAnimated` is false; default true). */
   resetZoom(options?: {readonly isAnimated?: boolean}): void;
-  /** @deprecated Pass one options object: `resetZoom({isAnimated})`. Removed in 0.8.0. */
-  resetZoom(isAnimated: boolean): void;
   /** Finds every match of `query` in the document's text (iOS: PDFKit; Android: the page text of API 35+), highlights them all and moves to the first one on or after the page shown — the current match is selected. */
   find(query: string, options?: PdfFindOptions): Promise<PdfFindResult>;
   /** Moves to the next match (after the last, the first) and selects it; with no find, the empty state. */
@@ -5168,7 +5025,7 @@ commands move it), `resetZoom` does nothing, no text selection or links; find an
 |                                                     | iOS                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Android                                                                                                                                                                                                                                                                                                                                                             |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `PdfView` (`AstryxPdfView` Fabric native component) | `ios/pdf/AstryxPdfDocumentView.mm` (wrapped by the Fabric view `ios/pdf/AstryxPdfView.mm`): PDFKit's `PDFView` with PDFView's own pinch, double tap and scrolling; `continuous` (vertical) or `single` (the page view controller, horizontal); the fitted scale (`fit` width or page) is the minimum and `maxZoom` × it the maximum, reapplied on a size change until the reader zooms                                                                                                                                                           | `pdf/AstryxPdfView.kt`: PdfRenderer pages in our own view (scroll, fling, pinch around the fingers, double tap, `single` snapping), rendered on the views' one shared bounded pool (each view's work in order on its own lane) at up to 2× the view width per page, pages in one process-wide LRU bitmap cache of an eighth of the heap, dropped when the view goes |
-| PDF events and errors                               | `onLoad {pageCount}`, `onPageChange {pageIndex, pageCount}` (0-based; `page` is the deprecated twin), `onScaleChange {scale}` (× the fitted scale); errors `missing-file`, `unreadable`, `locked` (password: no entry is built), a common reason as reported (`not-allowed`: a Preview project may not read the file)                                                                                                                                                                                                                            | the same                                                                                                                                                                                                                                                                                                                                                            |
+| PDF events and errors                               | `onLoad {pageCount}`, `onPageChange {pageIndex, pageCount}` (0-based), `onScaleChange {scale}` (× the fitted scale); errors `missing-file`, `unreadable`, `locked` (password: no entry is built), a common reason as reported (`not-allowed`: a Preview project may not read the file)                                                                                                                                                                                                                                                           | the same                                                                                                                                                                                                                                                                                                                                                            |
 | Find (view revision 2)                              | The system find bar (iOS 16+ `UIFindInteraction` on PDFView, on by default: every match highlighted, next/previous, ⌘F/⌘G; `presentFindNavigator()` opens it, as the Swift viewer's Find in PDF does) and `find(query, {caseSensitive})` / `findNext()` / `findPrevious()` / `clearFind()`: PDFKit's `findString` on its own copy of the document off the main thread, every match kept (no limit) and highlighted, the first on or after the page shown selected and scrolled to; results `{query, count, index, pageIndex}` and `onFindResult` | API 35+: `PdfRenderer.Page.searchText` page by page on the view's lane (case-insensitive only), the matches drawn over the pages and the current one scrolled to; below API 35 (no text layer), a case-sensitive find and `presentFindNavigator()` (no system find bar) are `unsupported`                                                                           |
 
 Not built: PDF text selection, links, annotations and markup, remote PDF URLs (download to the cache first), Android's
@@ -5590,8 +5447,6 @@ interface SymbolViewProps extends Omit<ViewProps, 'children'>, AbsentViewProps {
   readonly effect?: SymbolEffect;
   /** Flips the glyph for right-to-left (for symbols with a direction). */
   readonly mirrored?: boolean;
-  /** @deprecated Use `mirrored`. Removed in 0.8.0. */
-  readonly isMirrored?: boolean;
   readonly style?: StyleProp<ViewStyle>;
 }
 ```
@@ -5618,8 +5473,6 @@ interface MaterialViewProps extends ViewProps {
   readonly intensity?: MaterialIntensity;
   /** The material's colour mode: `light` or `dark` pins it; `system` lets it follow the OS (the trait collection). */
   readonly colorScheme?: ColorScheme;
-  /** @deprecated Use `colorScheme`. Removed in 0.8.0. */
-  readonly appearance?: 'light' | 'dark';
   /** A tint over the material (glass takes it as its tint colour). */
   readonly tint?: ColorValue;
   /** Glass that reacts to touch (iOS 26). */
@@ -6002,8 +5855,6 @@ interface NativeTextFieldProps extends AbsentViewProps, AccessibilityProps {
   readonly accessibilityLabel?: string;
   /** The field's handle (React 19: `ref` is a prop). */
   readonly ref?: React.Ref<NativeTextFieldHandle>;
-  /** @deprecated Use `ref`. Removed in 0.8.0. */
-  readonly handleRef?: React.Ref<NativeTextFieldHandle>;
   readonly testID?: string;
   readonly nativeID?: string;
   readonly style?: StyleProp<ViewStyle>;
@@ -6182,8 +6033,6 @@ interface NativeSwipeRowProps extends AccessibilityProps {
   readonly onCommit: (event: SwipeRowCommitEvent) => void;
   /** The command handle (React 19: `ref` is a prop). */
   readonly ref?: React.Ref<NativeSwipeRowHandle>;
-  /** @deprecated Use `ref`. Removed in 0.8.0. */
-  readonly handleRef?: React.Ref<NativeSwipeRowHandle>;
   readonly onLayout?: (event: LayoutChangeEvent) => void;
   readonly onTouchStart?: (event: GestureResponderEvent) => void;
   readonly style?: StyleProp<ViewStyle>;
@@ -6229,8 +6078,6 @@ interface NativeDragSnapProps extends AccessibilityProps {
   readonly onThresholdCross?: (event: DragSnapThresholdEvent) => void;
   /** The command handle (React 19: `ref` is a prop). */
   readonly ref?: React.Ref<NativeDragSnapHandle>;
-  /** @deprecated Use `ref`. Removed in 0.8.0. */
-  readonly handleRef?: React.Ref<NativeDragSnapHandle>;
   readonly onLayout?: (event: LayoutChangeEvent) => void;
   /** The surface's style, Animated values allowed (the component drives its own transform). */
   readonly style?: Animated.WithAnimatedValue<StyleProp<ViewStyle>>;
@@ -6283,8 +6130,6 @@ interface NativeZoomPagerProps extends AccessibilityProps {
   readonly onSwipeUp?: (event: ZoomPagerSwipeUpEvent) => void;
   /** The command handle (React 19: `ref` is a prop). */
   readonly ref?: React.Ref<NativeZoomPagerHandle>;
-  /** @deprecated Use `ref`. Removed in 0.8.0. */
-  readonly handleRef?: React.Ref<NativeZoomPagerHandle>;
   /** The viewer's style, Animated values allowed. */
   readonly style?: Animated.WithAnimatedValue<StyleProp<ViewStyle>>;
   readonly testID?: string;
@@ -6354,7 +6199,7 @@ The rules are the library's pure functions (`platform/gestures/dragSnap`: `dragS
 | Release                           | `dragSnapRelease`: the detent nearest where it would coast (velocity × projection), ahead of the start, one stop per fling; a dismiss past a line or on a flick; with `canDismiss` false it settles back and reports an attempt                                                                         | same                                                                                                                                                                                                                                                                                                                                                                     |
 | Motion, interruption              | critically damped, clamped spring from the release velocity (`CADisplayLink` at the platform's frame-rate policy, `animating`: up to 120 Hz, 60 under Low Power Mode); a touch-down stops it, a touch with no drag resumes it                                                                           | the same on `Choreographer`; `VelocityTracker`                                                                                                                                                                                                                                                                                                                           |
 | Frames to Animated                | the swipe row's route (`AstryxDragEmitFrame`: the legacy notification, or a Fabric direct event with the C++ Animated backend)                                                                                                                                                                          | an ordinary event                                                                                                                                                                                                                                                                                                                                                        |
-| Commands                          | the handle: `snapTo({index, isAnimated})`, `placeAt({position, index})` (the positional forms are deprecated aliases, removed in 0.8.0); native: `snapTo(index, animated)`, `placeAt(position, index)`                                                                                                  | same                                                                                                                                                                                                                                                                                                                                                                     |
+| Commands                          | the handle: `snapTo({index, isAnimated})`, `placeAt({position, index})`; native: `snapTo(index, animated)`, `placeAt(position, index)`                                                                                                                                                                  | same                                                                                                                                                                                                                                                                                                                                                                     |
 | Reduce Motion, RTL                | prop or the system setting: jumps; a horizontal axis's edges mirror in RTL                                                                                                                                                                                                                              | prop or the animator scale at 0                                                                                                                                                                                                                                                                                                                                          |
 
 Events: `onDragStateChange` {state, axis}, `onDragSnap` {index, chosen}, `onDragDismiss` {axis, direction},
@@ -6371,7 +6216,7 @@ there is no card-deck consumer in the library, so the deck is not built.
 Part 3. The controls package's third gesture primitive is a **zoomable pager**: a host whose children are a
 media viewer's strip and pages, running its gestures on the UI thread and driving the viewer's own Animated values
 (`strip`, the current page's `zoomScale`/`zoomX`/`zoomY`, the dismiss `dragX`/`dragY`, optional `dismissProgress`)
-through Animated's native driver. The viewer draws exactly as before; only the gesture source changes. Its consumer is
+through Animated's native driver. The viewer draws the same either way; only the gesture source differs. Its consumer is
 the Gallery Showcase app's `ZoomPager` stand-in (`useNativeZoomPager()`; `isZoomPagerViewAvailable()`), which keeps
 its responder version otherwise (Jest, react-native-web, a host without this package). The rules are the library's pure
 functions (`platform/gestures/zoomPager`: `pinchAnchor`, `pinchZoom`, `zoomSettle`, `doubleTapZoom`, `zoomPan`,
@@ -6397,7 +6242,7 @@ screen reader uses in place of the gestures; a pager rendered with none warns on
 | Reduce Motion, RTL | prop or the system setting: jumps; RTL puts the next page on the left                                                                                                                                                                                                                                                                                  | prop or the animator scale at 0                                                                                                    |
 
 Commands (the handle): `setIndex({index, isAnimated})`, `resetZoom({isAnimated})`, `toggleZoom({x, y})`,
-`zoomTo({zoom, isAnimated})` (the positional forms are deprecated until 0.8.0); native: `setIndex(index, animated)`,
+`zoomTo({zoom, isAnimated})`; native: `setIndex(index, animated)`,
 `resetZoom(animated)`, `toggleZoom(x, y)`, `zoomTo(scale, x, y, animated)`. Events (native): `onPagerIndexChange`,
 `onPagerZoom`, `onPagerDismiss`, `onPagerTap`, `onPagerSwipeUp`; the wrapper (`ZoomPagerView`): `onIndexChange({index})`,
 `onZoom({scale})`, `onDismiss({})`, `onTap({})`, `onSwipeUp({})`. Accessibility is the viewer's:
@@ -6751,8 +6596,6 @@ interface NativeVideoViewProps extends AbsentViewProps {
   readonly isLooping?: boolean;
   /** The view's handle (React 19: `ref` is a prop). */
   readonly ref?: React.Ref<NativeVideoViewHandle>;
-  /** @deprecated Use `ref`. Removed in 0.8.0. */
-  readonly handleRef?: React.Ref<NativeVideoViewHandle>;
   readonly style?: StyleProp<ViewStyle>;
   readonly testID?: string;
 }
@@ -6766,7 +6609,7 @@ The video-size event comes from the file's video track; picture in picture repor
 hides its control, as on the iPhone Simulator). `controls: 'system'` draws the bare picture.
 
 A video player is an `AstryxAudio` player opened with
-`hasVideo: true` (module version 2; `video` is its deprecated spelling); the Fabric view `AstryxVideoView` (spec `src/specs/AstryxVideoViewNativeComponent.ts`,
+`hasVideo: true` (module version 2); the Fabric view `AstryxVideoView` (spec `src/specs/AstryxVideoViewNativeComponent.ts`,
 JavaScript `src/media/video.tsx`) renders the player named by its `playerId` prop and plays nothing itself, so a
 second view — the library's fullscreen — shows the same player without restarting it. Probed with
 `isNativeVideoViewAvailable()`; the engine reports `supports('video' | 'pictureInPicture')` with the view
@@ -6854,14 +6697,12 @@ interface NativeWebViewProps {
   readonly onLinkMenuAction?: (event: LinkMenuActionEvent) => void;
   /** With a `{bundle}` source: adopt a loaded page of the bundle's warm pool (`AstryxWebBundles.prewarm`) on mount, so the page shows without a load — `onLoad` fires at once, then any message the page sent while it waited, in order; the message channel and `ref` reach the adopted page. */
   readonly warm?: boolean;
-  /** Whether the view loads the page again by itself when the page's content process ends (web view revision 13, feature `contentProcessEnd`): true (the default — iOS reloaded silently before revision 13, so existing apps are unchanged; Android drops the dead engine view and loads the page in a fresh one) or false (the view stays empty and `onContentProcessEnded` reports `willReload: false`, so the app shows its own card — "This page stopped" — and recovers with `ref.reload()` or a new `key`). */
+  /** Whether the view loads the page again by itself when the page's content process ends (web view revision 13, feature `contentProcessEnd`): true (the default — iOS reloads the page in the same view; Android drops the dead engine view and loads the page in a fresh one) or false (the view stays empty and `onContentProcessEnded` reports `willReload: false`, so the app shows its own card — "This page stopped" — and recovers with `ref.reload()` or a new `key`). */
   readonly reloadsOnContentProcessEnd?: boolean;
   /** The page's content process ended (a crash, the system reclaiming memory, a page too large to show): its reason and whether the view reloads by itself (`reloadsOnContentProcessEnd`). */
   readonly onContentProcessEnded?: (event: WebContentProcessEndedEvent) => void;
   /** The view's handle (React 19: `ref` is a prop). */
   readonly ref?: React.Ref<NativeWebViewHandle>;
-  /** @deprecated Use `ref`. Removed in 0.8.0. */
-  readonly handleRef?: React.Ref<NativeWebViewHandle>;
   /** Drawn where the native view is absent (nothing by default); `onError` then reports `no-native-view` once. */
   readonly fallback?: React.ReactNode;
   readonly style?: StyleProp<ViewStyle>;
@@ -7015,7 +6856,7 @@ elsewhere. iOS: `WKWebView` (`ios/web/AstryxWebContentView.mm`, wrapped by the F
   and `onError` says so. There is no length limit of the view's own. A change reloads the page.
 - **External links** (version 3). `externalNavigation` decides what happens to links the view would open outside
   itself: another origin a person follows, a non-web scheme (`mailto:`), `target=_blank` and `window.open`. `allow`
-  (default) opens them as before. `report` opens nothing and calls `onNavigationBlocked({url, reason})` with reason
+  (default) opens them as usual. `report` opens nothing and calls `onNavigationBlocked({url, reason})` with reason
   `external` or `newWindow`; a pin's blocks come with reason `pin`. `block` opens nothing and says nothing. Android
   loads `target=_blank` in the same view (no multiple windows), so it reports `external` there, never `newWindow`, and a
   `target=_blank` link to the page's own origin simply loads in place. A non-web link (`mailto:`) leaves an Android view
@@ -7058,7 +6899,7 @@ elsewhere. iOS: `WKWebView` (`ios/web/AstryxWebContentView.mm`, wrapped by the F
   or this one's deep links, by script. In a Preview project's runtime every such link goes through the project's
   Linking gate (below, "Links a project opens"): `http`/`https` (Android: in a browser), `mailto:`, `tel:`, `sms:`, each
   after the person confirms; any other scheme — another app's, `market:`, this app's own deep links — is dropped, and
-  `onWebOpenExternal` fires only for a link that opened. The app's own web views open as before.
+  `onWebOpenExternal` fires only for a link that opened. The app's own web views open as usual.
 - **Appearance.** `colorScheme` (the Astryx mode) sets the root's CSS `color-scheme`; on iOS also the view's interface
   style, which drives `prefers-color-scheme`. Android has no per-view switch for that media query (it follows the app's
   theme), and algorithmic darkening stays off. `textScale` sets `-webkit-text-size-adjust` (iOS) or `textZoom`
@@ -7126,8 +6967,8 @@ reason: 'invalid-config' | <common>, message}` (a cookie outside its rules, a pi
   `astryx-app-pages`, iOS 17+ a `WKWebsiteDataStore` by identifier — apart from the platform's default store, whose
   cookies are React Native's cookie jar (`fetch`, `AstryxCookies`). [`AstryxWebData`](#astryxwebdata) version 2's
   `clear()` and policy empty the page store (and the default store's storage and cache left by older binaries) and
-  never the jar: an app on cookie sessions is no longer signed out by its last page's close. A page view no longer
-  sees cookies set through `AstryxCookies` or by `fetch`; the explicit route into a page stays the ephemeral session
+  never the jar: an app on cookie sessions stays signed in when its last page closes. A page view does not see
+  cookies set through `AstryxCookies` or by `fetch`; the explicit route into a page stays the ephemeral session
   (`AstryxWebSessions.create({cookies, isEphemeral: true})`). A shared-store view with `allowsPageStorage: false` drops
   its store's HTTP cache when it goes (Android's `LOAD_NO_CACHE` writes what it loads, measured; iOS's subresource
   cache likewise) — the whole store's cache, so other open page views refetch (a cost, not a correctness matter; in the
@@ -7174,7 +7015,7 @@ testID?)` scripts an end on the mounted views (`willReload` defaults to each vie
   replacement after each adoption, drops every page on a memory warning or when the app goes to the background (warming
   again on its return), and **never takes a page back**: an adopted page goes with its view, so no content is shared
   between two opens. With no page ready — or an appended or replaced user agent, page storage off, session cookies — the
-  view loads its own page as before, with no error. `release()` drops the pool. Android, an engine and older binaries:
+  view loads its own page as usual, with no error. `release()` drops the pool. Android, an engine and older binaries:
   `prewarm` keeps nothing and `warm` is ignored (`AstryxWebViewInfo.supports('warmBundle')` says which). Measured on a
   native reference app's equivalent viewer pool: first-open body ≈ +1.25 s vs +2.0–2.5 s without.
 - **Revision 11 (both platforms; feature `messageOrigin`).** `onMessage` events carry `origin` (the sending frame's
@@ -7572,8 +7413,7 @@ afterEach(() => mock.restore());
 - **Named contract features:** `contractFeatures: ['AstryxStackHost.pop-start']` lays the list over the platform info
   fake (`[]`: a binary of this package without any, so the library refuses or falls back and warns once); without the
   key the `'current'` fake lists every feature `platform/contracts/features.json` declares.
-- **Views** by exported component name (`views: {PdfView: true}`; the registry name `AstryxPdfView` is still accepted
-  and removed in 0.8.0).
+- **Views** by exported component name (`views: {PdfView: true}`).
 - **`linked`** names the capabilities the binary links (`[]` is core only; omitted, every one in
   `LINKABLE_CAPABILITIES`): the others answer `not-linked`, as in an app that did not opt them in.
   **`capabilities: {camera: null}`** instead makes `AstryxPlatform.capability('camera')` answer `null` (its JavaScript
@@ -7627,12 +7467,6 @@ reason?)` reports a resisted swipe (default) or a refused VoiceOver `escape`. A 
   `tokenReachWarnings()` (each "token cannot reach the system control" warning: control, token, platform, the library
   component and the reachable set), `resetWarnings()` and `resetTokenReachWarnings()` (let them say themselves again;
   `restore()` does too). A suite still silences the console (`jest.spyOn(console, 'warn')`) and asserts through these.
-- **Deprecated, removed in 0.8.0:** `mockPlatform({native})`, `setNativeForTesting`, `nativeHandles` and
-  `PlatformNative` on `/testing`; `setCapabilityForTesting`; `emitNetworkChange` and `emitAudioState` (use `emitNetworkState` and `emitMediaState`);
-  views by registry name; the library plumbing on `/testing`: `toNativeMenu` and the `NativeMenuJSON*` types (now on
-  `/host`), and `pickFiles`, `filePickerSources`, `FILE_PICKER_ENGINE_NAME`, `sfSymbolFor`, `NATIVE_PRESENTATION_KINDS`
-  (no replacement: use `AstryxFilePicker` and the root's views); the raw native components are the root's `GestureOwnerView`,
-  `GestureRootView`, `SystemMenuView`, `PresentationHostView`.
 
 ### Typed doubles (`mock<Noun>`, `mock<Entry>Capability`)
 
@@ -7849,7 +7683,7 @@ EAS Build is not exercised for 0.1: `eas build --local` needs an Expo account an
 ### Swift package
 
 `Package.swift` (package root) names the podspec's source sets, one target per subspec, and
-`scripts/check-platform-capabilities.mjs` (repository root; C18) holds the two together — its data block (the
+the platform capability check holds the two together — its data block (the
 capabilities, Core's header search paths, the frameworks, the privacy manifests, the Swift sources and the test folders)
 and the forwarding headers under `platform/include/AstryxPlatform/` are generated from `declarations/` and the folders
 (`--write`), and the check fails when either is stale, when a capability imports a `<AstryxPlatform/…>` header the
@@ -7857,7 +7691,7 @@ podspec does not list as public, or when the npm `files` leave the manifest out.
 
 | Podspec                                 | Swift package                                                                                            | Sources                                                                                               | Notes                                                                                                                                                                                                                                                                                                |
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AstryxPlatform/Core` (default subspec) | target and product `AstryxPlatform` (+ `AstryxPlatform-Swift`)                                           | `platform/ios` outside the capability folders and `ios/Tests`, `platform/common/cpp` without `tests/` | `publicHeadersPath` `platform/include` (the forwarders: capabilities import `<AstryxPlatform/…>`); resources `ios/PrivacyInfo.xcprivacy` and `resources/public-suffix.txt` (the Public Suffix List, read from the pod's `AstryxPlatform_publicSuffix` bundle or the target's own); Core's frameworks |
+| `AstryxPlatform/Core` (default subspec) | target and product `AstryxPlatform` (+ `AstryxPlatform-Swift`)                                           | `platform/ios` outside the capability folders and `ios/Tests`, `platform/common/cpp` without `tests/` | `publicHeadersPath` `platform/include` (the forwarders: capabilities import `<AstryxPlatform/…>`); resource `ios/PrivacyInfo.xcprivacy` (the package ships no Public Suffix List resource, so `ios/network/AstryxPublicSuffix.mm` treats each host name as its own public suffix); Core's frameworks |
 | `AstryxPlatform/<Capability>`           | target and product `AstryxPlatform-<Capability>` (+ `-Swift` for `controls`)                             | `platform/ios/<capability>` without `tests/`                                                          | depends on `AstryxPlatform`; its frameworks from `declarations/<capability>.json`; its `PrivacyInfo.xcprivacy` as a resource; registers its views through `+load` (React Native's project sets `-ObjC`, so the objects of a linked product stay)                                                     |
 | test spec `Tests`                       | test targets `AstryxPlatformTests` (`ios/Tests`) and `AstryxPlatform-PreviewTests` (`ios/preview/tests`) | the XCTest sources                                                                                    | not part of an app build                                                                                                                                                                                                                                                                             |
 
@@ -7890,8 +7724,7 @@ From `packages/react-native` (`npm run verify` runs them with the library's chec
 
 ```sh
 npm run platform:typecheck              # the platform layer's TypeScript
-npm run platform:check:spec-rules       # the spec evolution and public-surface rules (R1–R16, the deprecation rules aside)
-npm run platform:check:deprecations     # every deprecation names a breaking release ahead; reaching it deletes the member (R12, R17, R18)
+npm run platform:check:spec-rules       # the spec evolution and public-surface rules (R1–R16)
 npm run platform:check:host-state       # rule H1: every process-wide native declaration is listed in scripts/host-state.json with its scope
 npm run platform:test:scripts           # the H1 scanner's own vectors (what is and is not a process-wide declaration)
 npm run platform:check:gesture-a11y     # every native or platform file registering a gesture declares its accessible alternative (docs/architecture/gesture-accessibility.md)
@@ -7942,9 +7775,9 @@ scripts/release-platform.test.mjs`.
   **`preview-bundle`**, the packed CLI's `preview bundle --platform ios` on the scratch app (the bundle and manifest it
   writes are checked), and **`preview-single-file`**, the packed `preview bundle --single-file --platform ios` on the
   same project (it draws one image at 1x/2x/3x): `ios/index.js` alone, Metro's prelude as its first bytes, the inline
-  asset after it, the 3x file and not the 1x as a `data:` URI, `layout: "single-file"`, no temporary file left. `--only <check,check>` runs a subset. Every hosted bundle from 0.0.1-rc.6 to rc.11 threw
-  `undefined is not a function` at start (the prelude read an ESM module as CommonJS) while dev-server previews worked;
-  `bundle-entry` fails on that prelude and passes on the fixed one.
+  asset after it, the 3x file and not the 1x as a `data:` URI, `layout: "single-file"`, no temporary file left. `--only <check,check>` runs a subset. A hosted bundle whose prelude reads an ESM module as
+  CommonJS throws `undefined is not a function` at start while dev-server previews work; `bundle-entry` fails on that
+  prelude and passes on a correct one.
 - `platform/scripts/check-hosted-bundle-render.sh --tarball <tarball> --app <Astryx .app for the iOS Simulator> --udid <booted simulator> --out <dir>`
   (macOS, Xcode, idb): the render half no Node check stands in for. The smoke's hosted bundle is served with the packed
   CLI's `preview serve-bundle` on loopback, the Astryx build under test is uninstalled and installed on the booted

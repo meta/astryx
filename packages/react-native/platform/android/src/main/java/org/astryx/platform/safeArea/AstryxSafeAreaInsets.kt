@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The safe-area arithmetic shared by the provider, the safe-area view and the module:
+// Lab code: not a support claim. The safe-area arithmetic shared by the provider, the safe-area view and the module:
 // pure functions over pixels (the JVM tests in src/test cover them), plus the window-insets read.
 package org.astryx.platform.safeArea
 

@@ -306,7 +306,7 @@ describe("dismiss toward the trailing side ('downOrRight')", () => {
     expect(dismissDragX(50, {...right, dir: 1}, metrics)).toBe(50);
     expect(dismissDragX(-40, {...right, dir: 1}, metrics)).toBeCloseTo(-14);
     expect(dismissDragX(-40, {...right, dir: -1}, metrics)).toBe(-40);
-    expect(dismissDragX(-40, {dir: 1}, metrics)).toBe(-40); // down only: free, as before
+    expect(dismissDragX(-40, {dir: 1}, metrics)).toBe(-40); // down only: free
   });
   it('progress is the larger of down and trailing travel over a viewport height', () => {
     expect(dismissProgressOf(100, 800, {dragX: 400, dir: 1, ...right})).toBe(

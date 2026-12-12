@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxWebData on iOS: React Native's Turbo Native Module over AstryxWebDataService
+// Lab code: not a support claim. AstryxWebData on iOS: React Native's Turbo Native Module over AstryxWebDataService
 // (AstryxWebDataService.mm: the runtime's shared web data, its lifetime rule and the start sweep, behind the module's
 // engine-neutral seam protocol). It converts each call to the seam's records, forwards it and answers with the same
 // payload; another engine links AstryxWebDataService without this file.

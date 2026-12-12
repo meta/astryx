@@ -3,7 +3,7 @@
 /**
  * A long-press affordance consumes the hold (docs/research/hig/rules.md R1–R4, audit rows 2 and 4): inside ContextMenu
  * or a Tooltip wrapper the hold that opens the menu or tooltip cancels the child's tap, like UIKit's
- * `cancelsTouchesInView`; a control's own `tooltip` prop no longer turns its hold into a tooltip while the control can
+ * `cancelsTouchesInView`; a control's own `tooltip` prop does not turn its hold into a tooltip while the control can
  * act, so a hold behaves the same with or without one (R3: it fires on release). Responder-model facts
  * (test/responder.ts) with fake timers, not device feel.
  */
@@ -168,7 +168,7 @@ describe('Tooltip wrapper: a hold opens no tooltip on touch (rules.md R9), so th
   });
 });
 
-/** Controls whose `tooltip` used to turn the hold into a tooltip and swallow the tap (audit row 4). */
+/** Controls with a `tooltip` whose hold must not become a tooltip that swallows the tap (audit row 4). */
 const WITH_TOOLTIP: ReadonlyArray<
   [string, (spy: jest.Mock, tooltip: string | undefined) => React.ReactElement]
 > = [

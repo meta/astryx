@@ -5,7 +5,7 @@
  * capsule at every offset; `searchEndContent`'s buttons sit beside it; at the collapse crossing the search button and
  * those buttons join the bar (timed), in one capsule with endContent's icon buttons on iOS and as plain icon buttons on
  * Android; the floating header's top row stays, its Search button materializes at 30 % and its glyphs merge at 98 %;
- * `onCollapsedChange` fires at the crossings only; a header written with the deprecated props keeps its collapse.
+ * `onCollapsedChange` fires at the crossings only.
  * Render-model facts (structure, accessibility, interpolation outputs), not device feel.
  */
 import React from 'react';
@@ -102,49 +102,6 @@ const value = (node: unknown): number =>
     : ((node as {__getValue(): number}).__getValue() as number);
 
 describe('AppHeader motion (content props)', () => {
-  it('reads searchEndContent (and its deprecated spelling controls) as the buttons beside the field, and marks the content props for the new motion', () => {
-    const resolved = resolveHeaderProps({
-      title: 'A',
-      search: <SearchInput label="S" value="" onChange={noop} />,
-      searchEndContent: (
-        <IconButton id="filter" icon="funnel" label="Filter" onClick={noop} />
-      ),
-    });
-    expect(resolved.motion).toBe('v2');
-    expect(resolved.controls?.map(item => item.id)).toEqual(['filter']);
-    const alias = resolveHeaderProps({
-      title: 'A',
-      controls: (
-        <IconButton id="grid" icon="grid" label="View" onClick={noop} />
-      ),
-    });
-    expect(alias.controls?.map(item => item.id)).toEqual(['grid']);
-    // searchEndContent wins over controls.
-    const both = resolveHeaderProps({
-      title: 'A',
-      controls: (
-        <IconButton id="grid" icon="grid" label="View" onClick={noop} />
-      ),
-      searchEndContent: (
-        <IconButton id="filter" icon="funnel" label="Filter" onClick={noop} />
-      ),
-    });
-    expect(both.controls?.map(item => item.id)).toEqual(['filter']);
-    // The deprecated props keep the collapse as it was.
-    expect(
-      resolveHeaderProps({
-        title: 'A',
-        search: {placeholder: 'S', onPress: noop},
-      }).motion,
-    ).toBeUndefined();
-    expect(
-      resolveHeaderProps({
-        title: 'A',
-        trailing: [{id: 'x', icon: 'compose', label: 'X', onClick: noop}],
-      }).motion,
-    ).toBeUndefined();
-  });
-
   it('iOS standard: the field keeps its whole capsule (no collapse progress), and at the crossing search and compose join ONE capsule in the bar', () => {
     withOS('ios', () => {
       const {tree, source} = render(<Inbox />);
@@ -359,27 +316,6 @@ describe('AppHeader motion (content props)', () => {
     });
   });
 
-  it('a header written with the deprecated props keeps its capsule-to-circle collapse and its own bar circle', () => {
-    withOS('ios', () => {
-      const {tree} = render(
-        <AppHeader
-          id="h"
-          title="Inbox"
-          variant="large"
-          search={{placeholder: 'Search', onPress: noop}}
-          trailing={[
-            {id: 'compose', icon: 'compose', label: 'New', onClick: noop},
-          ]}
-        />,
-      );
-      expect(
-        tree.root.findByType(SearchBarView).props.collapseProgress,
-      ).toBeDefined();
-      expect(findByTestID(tree.root, 'h-bar-search-glass')).toBeDefined();
-      expect(queryByTestID(tree.root, 'h-trailing-capsule')).toBeNull();
-    });
-  });
-
   it('Android standard: a 72 dp search row, the field faded by 60 % of it, the band whole until then, and the joining buttons as plain icon buttons before endContent', () => {
     withOS('android', () => {
       const {tree, source} = render(
@@ -523,26 +459,6 @@ describe('AppHeader motion (content props)', () => {
       expect(StyleSheet.flatten(capsule.props.style).width).toBe(
         4 * 44 + 3 * 4,
       );
-    });
-  });
-
-  it('floating: the deprecated props keep the old collapse (no merged capsule, the top row moves into the collapsed row)', () => {
-    withOS('ios', () => {
-      const {tree} = render(
-        <AppHeader
-          id="h"
-          variant="floating"
-          title="Library"
-          trailing={[
-            {id: 'compose', icon: 'compose', label: 'New', onClick: noop},
-          ]}
-          controls={[
-            {id: 'filter', icon: 'funnel', label: 'Filter', onClick: noop},
-          ]}
-          search={{placeholder: 'Search', onPress: noop}}
-        />,
-      );
-      expect(queryByTestID(tree.root, 'h-merged-capsule')).toBeNull();
     });
   });
 });

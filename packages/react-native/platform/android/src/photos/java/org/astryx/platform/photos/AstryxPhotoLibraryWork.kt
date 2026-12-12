@@ -1,9 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxPhotoLibrary's work on Android, behind its native seam (AstryxPhotoLibraryModule), with no
-// React Native type: React Native's module (AstryxPhotoLibraryModule.kt) turns its values into these records, forwards,
-// and emits the work's events; another engine calls it directly. The person's photos and videos, read (src/specs/photos/
-// NativeAstryxPhotoLibrary.ts; the iOS twin is ios/photos/AstryxPhotoLibrary.mm). MediaStore through the ContentResolver.
+// Lab code: not a support claim. AstryxPhotoLibrary's work on Android, behind its native seam
+// (AstryxPhotoLibraryModule), with no React Native type: React Native's module (AstryxPhotoLibraryModule.kt) turns its
+// values into these records, forwards, and emits the work's events; another engine calls it directly. The person's
+// photos and videos, read (src/specs/photos/NativeAstryxPhotoLibrary.ts; the iOS twin is
+// ios/photos/AstryxPhotoLibrary.mm). MediaStore through the ContentResolver.
 //
 // - Access: Android 14+ READ_MEDIA_IMAGES / READ_MEDIA_VIDEO (full) or READ_MEDIA_VISUAL_USER_SELECTED alone (limited:
 //   the person's selection); Android 13 the two media reads; Android 12 and older READ_EXTERNAL_STORAGE. The app declares

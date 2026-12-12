@@ -5,7 +5,8 @@
  * @input Loops and masters in grid units
  * @output Exports the render master shapes and the polygon helpers of the
  *   renderer: area, bounds, crossings, loop cleanup and affine transforms
- * @position Internal to Lab; used by renderer.ts and offset.ts
+ * @position Internal to Lab; used by the renderer, offset, colour roles,
+ *   master lint and the motion modules
  *
  * Loops are closed point lists on the 24u grid, y-down. The helpers accept
  * a duplicated closing point.
@@ -331,21 +332,12 @@ export function checkMatrix(m: unknown): number {
     m.length !== 6 ||
     m.some((v: unknown) => typeof v !== 'number' || !isFinite(v))
   ) {
-    throw new TypeError(
-      'transform must be an affine matrix [a, b, c, d, e, f] of finite numbers',
-    );
+    throw new TypeError('transform must be six finite numbers');
   }
   const v = m as number[];
   const det = v[0] * v[3] - v[1] * v[2];
   if (Math.abs(det) < DET_EPS) {
-    throw new RangeError(
-      'degenerate transform matrix (|det| = ' +
-        Math.abs(det) +
-        ' < ' +
-        DET_EPS +
-        '): a zero scale collapses topology, so ' +
-        'degenerate matrices are rejected, not clamped',
-    );
+    throw new RangeError('degenerate transform matrix (|det| < 1e-6)');
   }
   return det;
 }

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The launch link's appearance (AstryxAppearance; src/specs/NativeAstryxAppearance.ts): an app
-// that opts in names a query parameter (the config plugin's `appearance.launchLinkParameter`, written as the
+// Lab code: not a support claim. The launch link's appearance (AstryxAppearance; src/specs/NativeAstryxAppearance.ts):
+// an app that opts in names a query parameter (the config plugin's `appearance.launchLinkParameter`, written as the
 // `<application>` meta-data `org.astryx.platform.appearance.launchLinkParameter`), and a link the app opens with that
 // parameter set to `light`, `dark` or `system` is in force for this run from the first frame, exactly as
 // `AstryxAppearance.setOverride(value, {persist: false})` would apply it once the JavaScript read the URL.

@@ -26,9 +26,9 @@
  * `transcriptNativeID` the transcript stays in flow (no inset is written) and the view instead watches that scroll
  * view's touches on the UI thread: a finger dragging it down by the touch slop hides the IME once per gesture, keeping
  * the focused field's focus (Google Messages' rule; a behaviour of the existing prop, no revision: an older Android
- * binary ignores it, as before).
+ * binary ignores it, as usual).
  *
- * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-10. Stability: exploration.
+ * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-10. Stability: lab.
  * Version history: 1 — initial.
  */
 import {codegenNativeComponent} from 'react-native';

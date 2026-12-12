@@ -95,7 +95,7 @@ internal class TabBarHiddenTouchTargetTest {
     val x = host.width / 2f
     // Above the bar: the content.
     assertEquals(CONTENT_TAG, jsTarget(x, barTop / 2f))
-    // On the bar: never the content under it (its destinations are native; React sees the host, as before).
+    // On the bar: never the content under it (its destinations are native; React sees the host, as usual).
     assertEquals(HOST_TAG, jsTarget(x, (barTop + host.height) / 2f))
 
     // Hidden, then shown again: the bar takes its frame back.

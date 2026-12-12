@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxNetwork on Android: the default network's state and its changes.
+// Lab code: not a support claim. AstryxNetwork on Android: the default network's state and its changes.
 //
 // ConnectivityManager.registerDefaultNetworkCallback while the module lives (unregistered in invalidate). `connected`
 // has one meaning on every platform: a default route to the internet exists — here the

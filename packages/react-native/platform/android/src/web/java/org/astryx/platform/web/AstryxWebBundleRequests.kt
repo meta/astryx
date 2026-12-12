@@ -1,12 +1,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The byte route of a bundle view on Android (docs/architecture/web-bundled-origin.md §7, step B; the
-// iOS twin is the pending table in ios/web/AstryxWebBundlesWork.mm): a page's `GET /_app/<path>?<query>` on its bundle origin
-// reaches `shouldInterceptRequest` on WebView's I/O thread, which must answer synchronously — so the request is recorded
-// under a random 128-bit id, `onRequest` is emitted to the module instance of the bundle's runtime, and the I/O thread
-// WAITS (at most the respond bound, 10 s — it holds one of WebView's shared interception threads) for the app's `respond`; then the WebResourceResponse is built from the answer:
-// a UTF-8 `text`, one `base64` body, a `file` of the runtime's AstryxFiles cache (streamed from disk with the request's
-// Range cut here), or `isStream` — a body the app's `write` chunks fill and `end` closes, read by Chromium as they come
+// Lab code: not a support claim. The byte route of a bundle view on Android (docs/architecture/web-bundled-origin.md
+// §7, step B; the iOS twin is the pending table in ios/web/AstryxWebBundlesWork.mm): a page's `GET
+// /_app/<path>?<query>` on its bundle origin reaches `shouldInterceptRequest` on WebView's I/O thread, which must
+// answer synchronously — so the request is recorded under a random 128-bit id, `onRequest` is emitted to the module
+// instance of the bundle's runtime, and the I/O thread WAITS (at most the respond bound, 10 s — it holds one of
+// WebView's shared interception threads) for the app's `respond`; then the WebResourceResponse is built from the
+// answer: a UTF-8 `text`, one `base64` body, a `file` of the runtime's AstryxFiles cache (streamed from disk with the
+// request's Range cut here), or `isStream` — a body the app's `write` chunks fill and `end` closes, read by Chromium as they come
 // (an idle bound, 30 s: a stream with no `write`/`end` for that long fails with an I/O error). Every answer carries
 // `Content-Security-Policy: sandbox` (an app-served document gets an opaque origin), nosniff, no-store, never a CORS
 // header. No answer within the bound → 504 `X-Astryx-Error: timeout`; no module of the runtime alive → 404

@@ -57,11 +57,6 @@ declare namespace withAstryxExpo {
     callbackHosts?: string[];
     /** Hosts a project may wait on without state, merged with the app's. */
     statelessCallbackHosts?: string[];
-    /**
-     * @deprecated No Info.plist key turns the sign-in's URL claim on; the plugin writes the claim into SceneDelegate and
-     * AppDelegate with `web` listed, and `false` leaves those edits out. Removed in 0.8.0.
-     */
-    claimsOpenURL?: boolean;
     /** The project callback table, merged by host with the app's entries. */
     projectCallbackHosts?: ProjectCallbackHost[];
     /** The web view's private WebKit hardening switches. */
@@ -90,11 +85,8 @@ declare namespace withAstryxExpo {
     fontScaleInPlace?: boolean;
     /** The plain-http rule's meta-data: `false` writes `disabled`, `true` writes `on`, unset leaves the app's entry. */
     cleartextPolicy?: boolean;
-    /** The Preview image pipeline's meta-data (with `preview` listed): `false` writes `disabled`, `true` writes `on`. */
     /** The app's image pipeline (core's install hook): `false` opts out, `true` writes on. */
     imagePipeline?: boolean;
-    /** @deprecated Set `imagePipeline`. Removed in 0.8.0. */
-    previewImagePipeline?: boolean;
   }
 
   /** The plugin's options: `["@astryxdesign/react-native", options]` in app.json / app.config. */
@@ -169,8 +161,6 @@ declare namespace withAstryxExpo {
       callbackHosts: string[];
       projectCallbackHosts: ProjectCallbackHost[];
       statelessCallbackHosts: string[];
-      /** Whether the plugin writes the sign-in's URL claim into SceneDelegate and AppDelegate (`web.claimsOpenURL` unless false). */
-      claimsOpenURL: boolean;
       privateHardening: boolean;
     };
     ios: {
@@ -184,7 +174,6 @@ declare namespace withAstryxExpo {
       /** null: the option was not given (the app's own entry stays). */
       cleartextPolicy: boolean | null;
       imagePipeline: boolean | null;
-      previewImagePipeline: boolean | null;
     };
     /** null: not opted in (the app's own entry stays). */
     appearance: {launchLinkParameter: string | null};

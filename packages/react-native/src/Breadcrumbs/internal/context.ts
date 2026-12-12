@@ -79,7 +79,7 @@ export function foldSteps(
   if (total <= available) return {collapsed: [], isSaturated: false};
   if (count <= 2) return {collapsed: [], isSaturated: true};
   for (let last = 1; last <= count - 2; last++) {
-    // slice-ok: an array of a trail's few step widths, not a string; summed in the same order as before
+    // slice-ok: an array of a trail's few step widths, not a string; summed in step order
     const shown =
       (w[0] ?? 0) +
       menuWidth +

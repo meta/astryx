@@ -16,7 +16,8 @@ import {
 } from './filePicker/filePicker';
 import {AstryxHaptics, resetHapticsForTesting} from './haptics/haptics';
 import {hasModuleVersion, moduleVersion} from './modules';
-import {resetPlatformForTesting, setNativeForTesting} from './testing';
+import {resetPlatformForTesting} from './testing';
+import {setNativeForTesting} from './nativeHandles';
 
 afterEach(() => resetPlatformForTesting());
 
@@ -53,60 +54,5 @@ describe('engine version()', () => {
     prepare: jest.fn(),
     setString: jest.fn(),
     getString: () => Promise.resolve(''),
-  });
-
-  it('reports each module through its object, null where there is no module or no version', () => {
-    setNativeForTesting({
-      haptics: versioned(1) as never,
-      clipboard: {isSupported: () => true} as never,
-    });
-    expect(AstryxHaptics.version()).toBe(1);
-    expect(AstryxClipboard.version()).toBeNull();
-    setNativeForTesting({haptics: null});
-    expect(AstryxHaptics.version()).toBeNull();
-    setFilePickerModuleForTesting({
-      getConstants: () => ({version: 1}),
-      getSources: () => [],
-      pick: jest.fn(),
-    } as never);
-    expect(AstryxFilePicker.version()).toBe(1);
-    setFilePickerModuleForTesting(null);
-    expect(AstryxFilePicker.version()).toBeNull();
-    setActionSheetModuleForTesting(null);
-    expect(createNativeActionSheet().version()).toBeNull();
-    setActionSheetModuleForTesting({
-      getConstants: () => ({version: 1}),
-      isSupported: () => true,
-      show: jest.fn(),
-    } as never);
-    expect(createNativeActionSheet().version()).toBe(1);
-    setActionSheetModuleForTesting(undefined);
-  });
-
-  it('clipboard and haptics: linked but unsupported on this device is not available, and the clipboard answers unavailable (not no-module)', async () => {
-    resetClipboardForTesting();
-    resetHapticsForTesting();
-    setNativeForTesting({
-      haptics: {...versioned(1), isSupported: () => false} as never,
-      clipboard: {...versioned(1), isSupported: () => false} as never,
-    });
-    expect(AstryxHaptics.isAvailable()).toBe(false);
-    expect(AstryxClipboard.isAvailable()).toBe(false);
-    await expect(AstryxClipboard.setString('x')).resolves.toMatchObject({
-      ok: false,
-      reason: 'unavailable',
-    });
-    await expect(AstryxClipboard.getString()).resolves.toMatchObject({
-      ok: false,
-      reason: 'unavailable',
-    });
-    resetClipboardForTesting();
-    setNativeForTesting({clipboard: null});
-    await expect(AstryxClipboard.getString()).resolves.toEqual({
-      ok: false,
-      reason: 'no-module',
-    });
-    resetClipboardForTesting();
-    resetHapticsForTesting();
   });
 });

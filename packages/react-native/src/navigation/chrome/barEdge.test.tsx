@@ -12,6 +12,7 @@ import {themedElement} from '../../../test/render';
 import {NavigationRoot, createStack, useNavigation} from '../index';
 import type {ScreenProps} from '../index';
 import {deliverBarEdgeForTesting, useBarEdge} from './barEdge';
+import type {RouterStackOptions, StackOptions} from '../stack/options';
 
 let hosts: NavigationHostsMock;
 beforeEach(() => {
@@ -19,6 +20,8 @@ beforeEach(() => {
 });
 afterEach(() => hosts.restore());
 
+/** Screen options with the router's own header keys (StackHeaderInternalOptions), as the library's chrome passes them. */
+const router = (options: RouterStackOptions): StackOptions => options;
 const seen: Record<string, Animated.Value | null> = {};
 let push: (() => void) | null = null;
 
@@ -42,7 +45,7 @@ function mount(): ReactTestRenderer {
             <S.Screen
               name="Home"
               component={Page}
-              options={{headerLargeTitleEnabled: true}}
+              options={router({headerLargeTitleEnabled: true})}
             />
             <S.Screen name="Detail" component={Page} />
           </S.Navigator>

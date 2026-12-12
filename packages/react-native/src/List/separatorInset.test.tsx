@@ -540,7 +540,7 @@ describe('separatorInset="auto": per row, text → trailing with a leading icon/
   });
 });
 
-describe('a plain List defaults to auto (build 64 visual QA: the List page\'s "Header, icons and badges")', () => {
+describe('a plain List defaults to auto (the List page\'s "Header, icons and badges")', () => {
   it("the example's own composition: under each icon row the divider runs from the text to the trailing margin, none under the last row", () => {
     const {tree, a} = render(
       <List hasDividers>

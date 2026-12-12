@@ -128,7 +128,7 @@ export function useAssistiveTechnologyEnabled(): boolean {
 /**
  * One AccessibilityInfo boolean shared by every component that reads it: a module-level store per flag with one change
  * listener however many components subscribe, and at most one native read in flight (a long list of rows each asking
- * whether a screen reader runs used to make one read and one listener per row; rows mounting together now share one
+ * whether a screen reader runs does not make one read and one listener per row; rows mounting together share one
  * read). A newly mounted reader asks again when no read is in flight, so an answer never goes stale. Ref-counted: the
  * listener goes when the last subscriber unmounts. Until a read lands a reader sees the last known value (a flag that
  * changed while nobody listened is stale for that one render, better than a false flash). An event wins over any read

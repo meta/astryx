@@ -58,7 +58,7 @@
  *   the home indicator. The sheet measures its container's bottom edge in the window and compares it with the band the
  *   safe area and the app's chrome (InsetsProvider `chrome`, a tab bar's height; the sheet is a non-modal in-screen
  *   surface, like the toast region) cover: over a bar, the whole sheet rests on top of it (the peek was hidden under
- *   Social's tab bar); over the home indicator alone, the panel runs under it and pads its content clear, as before.
+ *   Social's tab bar); over the home indicator alone, the panel runs under it and pads its content clear, as usual.
  *   A container that ends above the band (Android's bottom bar takes layout space) clears nothing. On iOS the chrome is
  *   the larger of its own and its LayerProvider's (the focused screen's reported bars), so a sheet mounted outside that
  *   screen (beside the navigator, in a stack screen hosting a tab navigator) rests on the tab bar too.
@@ -701,7 +701,7 @@ export function InlineSheet({
   // scroll view fills the panel, so its first rows drew in the band, under the handle or dimmed by the 3-button scrim
   // (at font scale 2 cut by the screen's edge). A cover in the sheet's fill, fixed to the container's bottom over the
   // band (outside the moving panel), hides the body there: opaque at the lowest stop, faded out over the last band's
-  // height of travel above it, so the taller stops keep the body running under the bar as before. Opacity from the
+  // height of travel above it, so the taller stops keep the body running under the bar as usual. Opacity from the
   // panel's offset on the native driver: no JavaScript per frame. iOS keeps its float and home-indicator padding.
   const coversNavBand = isAndroid() && pad > 0 && lowestStop > 0;
   const navBandOpacity = React.useMemo(

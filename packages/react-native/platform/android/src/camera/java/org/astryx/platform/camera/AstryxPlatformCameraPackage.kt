@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The camera package's ReactPackage (autolinked from react-native.config.js): the CameraX camera
-// view and the image code decoder (ZXing). Its manifest adds the CAMERA permission.
+// Lab code: not a support claim. The camera package's ReactPackage (autolinked from react-native.config.js): the
+// CameraX camera view and the image code decoder (ZXing). Its manifest adds the CAMERA permission.
 package org.astryx.platform.camera
 
 import org.astryx.platform.ComponentRevision

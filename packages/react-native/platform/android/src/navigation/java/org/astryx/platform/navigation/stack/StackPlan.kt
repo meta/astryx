@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The Android stack host's decisions as pure functions (the navigation host contract),
+// Lab code: not a support claim. The Android stack host's decisions as pure functions (the navigation host contract),
 // the twin of the iOS host's AstryxStackDecisions block (ios/navigation/AstryxStackHostView.mm) so both platforms classify
 // a JavaScript change the same way. JVM-tested (src/navigation/test): no Android types here.
 package org.astryx.platform.navigation.stack

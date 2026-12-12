@@ -7,7 +7,7 @@
  * network callback. The wrapper is `AstryxNetwork` in src/network/network.ts.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-07.
- * Stability: exploration.
+ * Stability: lab.
  *
  * `connected` has one meaning on every platform: a default route to the internet exists (iOS: path status satisfied;
  * Android: the default network carries INTERNET; engine: a default route exists). It is not validated connectivity — a
@@ -15,10 +15,10 @@
  * still fail; handle their errors. `expensive` (metered) and `constrained` are separate flags.
  *
  * What it carries: The first release; the calling runtime's cookie jar: `getCookies` (names for a URL) and
- * `clearCookies` (sign-out); `getDomainInfo`: a host's public suffix and registrable domain by the bundled Public
- * Suffix List, ICANN and private sections (resources/public-suffix.txt), the table client-identity bindings and the
- * cookie API use natively (0.1, no bump: Android's `connected` no longer requires VALIDATED — a default route to the
- * internet, as on iOS and in the engine). writing and reading that jar for `AstryxCookies` (src/network/cookies.ts):
+ * `clearCookies` (sign-out); `getDomainInfo`: a host's public suffix and registrable domain by the Public Suffix List
+ * the package carries, ICANN and private sections (without it every name is its own public suffix), the table
+ * client-identity bindings and the cookie API use natively (Android's `connected` does not require VALIDATED: a default route to the internet, as on
+ * iOS and in the engine). writing and reading that jar for `AstryxCookies` (src/network/cookies.ts):
  * `setCookie` (a public-suffix domain refused by that table), `listCookies` (an httpOnly cookie's value is never
  * handed over), `removeCookie`, and `redirectModes` (fetch's `redirect` and `origin` modes honoured).
  * Every method is optional (R3), takes one request object (R4) and resolves an
@@ -95,7 +95,7 @@ export type DomainInfoResult = {
   /** The suffix plus one label (`example.co.uk`); '' when the host is a public suffix itself. */
   registrableDomain: string;
   isPublicSuffix: boolean;
-  /** The bundled list's VERSION line (the table's age); '' under the fail-safe (no table, or one that did not parse: every name is its own public suffix) — the wrapper passes it through as is. */
+  /** The package's list's VERSION line (the table's age); '' under the fail-safe (no table, or one that did not parse: every name is its own public suffix) — the wrapper passes it through as is. */
   listVersion: string;
   reason: string;
   message: string;
@@ -163,7 +163,7 @@ export interface Spec extends TurboModule {
   readonly onNetworkChange: CodegenTypes.EventEmitter<NetworkChange>;
   getCookies?(request: CookiesRequest): Promise<CookiesResult>;
   clearCookies?(request: CookiesRequest): Promise<CookiesResult>;
-  /** Version 3: the host's public suffix and registrable domain (the bundled Public Suffix List). */
+  /** Version 3: the host's public suffix and registrable domain (the package's Public Suffix List, when it carries one). */
   getDomainInfo?(request: DomainInfoRequest): Promise<DomainInfoResult>;
   /** Version 4: stores one cookie in the calling runtime's jar (the request is validated again natively). */
   setCookie?(request: SetCookieRequest): Promise<CookieWriteResult>;

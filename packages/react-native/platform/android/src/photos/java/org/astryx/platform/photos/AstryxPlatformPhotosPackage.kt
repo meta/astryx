@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The photos package's ReactPackage (autolinked from react-native.config.js): the photo thumbnail view and AstryxPhotoLibrary.
+// Lab code: not a support claim. The photos package's ReactPackage (autolinked from react-native.config.js): the photo
+// thumbnail view and AstryxPhotoLibrary.
 package org.astryx.platform.photos
 
 import org.astryx.platform.ComponentRevision

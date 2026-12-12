@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The photo library TurboModule (PhotoKit), forwarding to AstryxPhotoLibraryWork. See AstryxPhotoLibrary.mm.
+// Lab code: not a support claim. The photo library TurboModule (PhotoKit), forwarding to AstryxPhotoLibraryWork. See
+// AstryxPhotoLibrary.mm.
 #import <Foundation/Foundation.h>
 
 #ifdef __cplusplus

@@ -1,8 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The stack screen's record props (its native seam, AstryxStackScreenHost) to and from what the
-// Android screen uses: the view manager reads React Native's objects into the records, the screen turns the records into
-// its bar items and title styles. The rules are the ones BarItemData.of and TitleStyle.of apply to the objects.
+// Lab code: not a support claim. The stack screen's record props (its native seam, AstryxStackScreenHost) to and from
+// what the Android screen uses: the view manager reads React Native's objects into the records, the screen turns the
+// records into its bar items and title styles. The rules are the ones BarItemData.of and TitleStyle.of apply to the
+// objects.
 package org.astryx.platform.navigation.stack
 
 import org.astryx.platform.seam.AstryxSeamColor

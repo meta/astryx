@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The native pinch source around a scroll view (AstryxPinchScaleView revision 1): a two-finger pinch
-// reported to Animated's native driver while the scroll view inside stops dragging. See AstryxPinchScaleView.mm.
+// Lab code: not a support claim. The native pinch source around a scroll view (AstryxPinchScaleView revision 1): a
+// two-finger pinch reported to Animated's native driver while the scroll view inside stops dragging. See
+// AstryxPinchScaleView.mm.
 #import <React/RCTViewComponentView.h>
 #import <QuartzCore/QuartzCore.h>
 #import <UIKit/UIKit.h>

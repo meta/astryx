@@ -27,13 +27,6 @@ module.exports = {
       rules: {'no-restricted-imports': ['error', libraryRestrictedImports]},
     },
     {
-      // The deprecated ./navigation-legacy subpaths import their optional peer (safe-area-context)
-      // (check-source-rules.mjs NAVIGATION_PACKAGES).
-      files: ['src/navigation-legacy/**/*.{ts,tsx}'],
-      excludedFiles: ['**/*.test.ts', '**/*.test.tsx', '**/__tests__/**'],
-      rules: {'no-restricted-imports': 'off'},
-    },
-    {
       files: ['**/*.mjs'],
       parser: 'espree',
       parserOptions: {ecmaVersion: 2022, sourceType: 'module'},

@@ -186,29 +186,6 @@ describe('drawn tabs: the bottom accessory', () => {
     expect(insetsSeen.bottom).toBe(126);
   });
 
-  it('a custom tabBar that renders the library TabBar with the accessory owns it: no docked copy', () => {
-    function LibraryBar({state, descriptors}: TabBarProps) {
-      const focused = descriptors[state.routes[state.index]!.key]!.options;
-      return (
-        <TabBar
-          label="Tabs"
-          items={[
-            {key: 'Home', label: 'Home', icon: 'play'},
-            {key: 'Library', label: 'Library', icon: 'folder'},
-          ]}
-          selectedKey={state.routes[state.index]!.name}
-          onSelect={() => undefined}
-          minimize="never"
-          bottomAccessory={focused.bottomAccessory?.({placement: 'expanded'})}
-        />
-      );
-    }
-    const tree = mount(tabs({tabBar: props => <LibraryBar {...props} />}));
-    expect(hostNodes(tree, 'mini-player')).toHaveLength(1);
-    // The bar's own line holds it; this view docked nothing (no accessory surface of its own).
-    expect(hostNodes(tree, DRAWN_TAB_ACCESSORY_ID)).toHaveLength(0);
-  });
-
   it("the screens' bottom inset counts the accessory once: the bar's reported height (accessory included), nothing added", () => {
     const tree = mount(tabs({}));
     // Lay out every frame around the accessory at the bar's full height (bar + accessory line = 160): the floating

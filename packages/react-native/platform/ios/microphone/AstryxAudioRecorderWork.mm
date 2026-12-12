@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxAudioRecorder on iOS: the microphone recorded to a file (the microphone capability; spec
-// src/specs/microphone/NativeAstryxAudioRecorder.ts; the Android twin is android/…/microphone/AstryxAudioRecorderModule.kt).
+// Lab code: not a support claim. AstryxAudioRecorder on iOS: the microphone recorded to a file (the microphone
+// capability; spec src/specs/microphone/NativeAstryxAudioRecorder.ts; the Android twin is
+// android/…/microphone/AstryxAudioRecorderModule.kt).
 //
 // - Engine: an AVAudioEngine whose input node's tap hands each buffer to AstryxAudioRecordingWriter (AAC in .m4a, or
 //   16-bit linear PCM in .wav for `format: 'wav'`, converted from the input's format to the requested rate and channels). Pause stops the engine and drops buffers;

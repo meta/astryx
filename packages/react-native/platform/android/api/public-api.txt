@@ -2,7 +2,7 @@
 # `public` Kotlin declaration under android/src/*/java and every `public` top-level Java type, one per line as `<kind>
 # <qualified name>  # why it is public`, sorted. PublicApiSurfaceTest fails when the sources and this list differ. Regenerate, keeping the reasons:
 #   ./gradlew :astryxdesign_react-native:testDebugUnitTest --tests '*PublicApiSurfaceTest*' -PastryxWritePublicApi=true
-# A new line is API under the package's 0.x rule (deprecated for one minor before it goes), so it is reviewed as one.
+# A new line is API under the package's 0.x rule (it keeps working for one minor, with notice, before it goes), so it is reviewed as one.
 
 class androidx.fragment.app.AstryxFragmentBackBridge  # Java bridge in a foreign package (androidx.fragment's package-private back-press state); public is the only visibility Kotlin can call from this module, not host API
 class com.google.android.material.appbar.AstryxAppBarOffsetBridge  # Java bridge in a foreign package (Material's package-private app-bar offset); public is the only visibility Kotlin can call from this module, not host API
@@ -1058,10 +1058,6 @@ class org.astryx.platform.permissions.AstryxPermissionsModule  # React Native mo
 class org.astryx.platform.photos.AstryxPhotoLibraryModule  # React Native module `AstryxPhotoLibrary`, created by name through the package; its contract is the JavaScript spec
 class org.astryx.platform.photos.AstryxPhotoThumbnailView  # the view `AstryxPhotoThumbnailViewManager` creates and names in its signature (React Native's component contract, not a host API)
 class org.astryx.platform.photos.AstryxPhotoThumbnailViewManager  # view manager of the native component `AstryxPhotoThumbnailView`, created through the package; its contract is the component spec
-class org.astryx.platform.preview.AstryxPreviewHostManager  # view manager of the native component `AstryxPreviewHost`, created through the package; its contract is the component spec
-class org.astryx.platform.preview.AstryxPreviewHostModule  # React Native module `AstryxPreviewHostModule`, created by name through the package; its contract is the JavaScript spec
-class org.astryx.platform.preview.AstryxPreviewHostView  # the view `AstryxPreviewHostManager` creates and names in its signature (React Native's component contract, not a host API)
-class org.astryx.platform.preview.AstryxPreviewInitializer  # manifest component: the ContentProvider that runs core's image-pipeline set-up before Application.onCreate (apps without the generated shell)
 class org.astryx.platform.safeArea.AstryxSafeAreaModule  # React Native module `AstryxSafeArea`, created by name through the package; its contract is the JavaScript spec
 class org.astryx.platform.safeArea.AstryxSafeAreaProviderView  # the view `AstryxSafeAreaProviderViewManager` creates and names in its signature (React Native's component contract, not a host API)
 class org.astryx.platform.safeArea.AstryxSafeAreaProviderViewManager  # view manager of the native component `AstryxSafeAreaProvider`, created through the package; its contract is the component spec
@@ -1345,7 +1341,6 @@ fun org.astryx.platform.pdf.AstryxPdfViewManager.setPageGap  # `@ReactProp` sett
 fun org.astryx.platform.pdf.AstryxPdfViewManager.setSource  # `@ReactProp` setter React Native finds by reflection on `AstryxPdfViewManager`
 fun org.astryx.platform.photos.AstryxPhotoThumbnailViewManager.setAssetId  # `@ReactProp` setter React Native finds by reflection on `AstryxPhotoThumbnailViewManager`
 fun org.astryx.platform.photos.AstryxPhotoThumbnailViewManager.setContentMode  # `@ReactProp` setter React Native finds by reflection on `AstryxPhotoThumbnailViewManager`
-fun org.astryx.platform.preview.AstryxAppImagePipeline.config  # deprecated forwarder to images.AstryxImagePipeline.config (one minor)
 fun org.astryx.platform.safeArea.AstryxSafeAreaViewManager.setMode  # `@ReactProp` setter React Native finds by reflection on `AstryxSafeAreaViewManager`
 fun org.astryx.platform.selectableText.AstryxSelectableTextManager.setAllowsFontScaling  # `@ReactProp` setter React Native finds by reflection on `AstryxSelectableTextManager`
 fun org.astryx.platform.selectableText.AstryxSelectableTextManager.setColorScheme  # `@ReactProp` setter React Native finds by reflection on `AstryxSelectableTextManager`
@@ -1368,7 +1363,6 @@ object org.astryx.platform.app.AstryxReactActivity.Companion  # the shell activi
 object org.astryx.platform.app.AstryxReactApplication.Companion  # host API: the bundle-root meta-data name and its rule
 object org.astryx.platform.images.AstryxImagePipeline  # host install hook (README "Install hooks"): the app image pipeline's set-up and configuration, from core (the generated shell's base class calls setUp; an app configuring Fresco itself takes config)
 object org.astryx.platform.network.AstryxCleartextPolicy  # host install hook (README "Install hooks"): the plain-http rule an app may install, query or add to its own clients
-object org.astryx.platform.preview.AstryxAppImagePipeline  # deprecated forwarder (moved to core as images.AstryxImagePipeline; removed after one minor)
 val org.astryx.platform.AstryxPlatformRegistry.Kind.Companion.CAPABILITY_POLICY  # registry seam constant
 val org.astryx.platform.AstryxPlatformRegistry.Kind.Companion.CLIENT_CERTIFICATE_PROVIDER  # registry seam constant
 val org.astryx.platform.AstryxPlatformRegistry.Kind.Companion.COMPONENT_REVISION  # registry seam constant

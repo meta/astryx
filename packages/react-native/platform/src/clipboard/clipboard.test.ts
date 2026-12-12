@@ -12,13 +12,11 @@ import {mockPlatform, resetClipboardForTesting} from '../testing';
 function withClipboard(getString: () => Promise<string>) {
   resetClipboardForTesting();
   return mockPlatform({
-    native: {
-      clipboard: {
-        getConstants: () => ({version: 1}),
-        isSupported: () => true,
-        setString: () => undefined,
-        getString,
-      },
+    clipboard: {
+      getConstants: () => ({version: 1}),
+      isSupported: () => true,
+      setString: () => undefined,
+      getString,
     } as never,
   });
 }
@@ -60,22 +58,6 @@ test('a refused read (code not-allowed) is not-allowed; another rejection is err
 
 describe('write (Clipboard 2): a dropped write is not-allowed, never a silent ok', () => {
   afterEach(() => resetClipboardForTesting());
-
-  test('a Clipboard 2 binary: write lands in the pasteboard (the current fake), and the deprecated setString goes the same way', async () => {
-    const mock = mockPlatform({clipboard: 'current'});
-    expect(AstryxClipboard.version()).toBe(1);
-    expect(await AstryxClipboard.write({text: 'copied'})).toEqual({ok: true});
-    expect(await AstryxClipboard.getString()).toEqual({
-      ok: true,
-      value: 'copied',
-    });
-    expect(await AstryxClipboard.setString('again')).toEqual({ok: true});
-    expect(await AstryxClipboard.getString()).toEqual({
-      ok: true,
-      value: 'again',
-    });
-    mock.restore();
-  });
 
   test('the app blocked clipboard-write for this Preview project: not-allowed with the native message; another native error is error', async () => {
     const blocked = mockPlatform({
@@ -119,35 +101,6 @@ describe('write (Clipboard 2): a dropped write is not-allowed, never a silent ok
       message: 'bridge',
     });
     rejecting.restore();
-  });
-
-  test('a Clipboard 1 binary (no write): the void setString is used and the write reads ok — the one case that cannot say', async () => {
-    const written: string[] = [];
-    // A partial shape lays over the current fake, so `write` is unset explicitly to model the first release.
-    const legacy = {
-      getConstants: () => ({version: 1}),
-      isSupported: () => true,
-      setString: (text: string) => {
-        written.push(text);
-      },
-      getString: async () => written.at(-1) ?? '',
-      write: undefined,
-    } as unknown as Partial<ClipboardSpec>;
-    const mock = mockPlatform({clipboard: legacy});
-    expect(AstryxClipboard.version()).toBe(1);
-    expect(await AstryxClipboard.write({text: 'legacy'})).toEqual({ok: true});
-    expect(written).toEqual(['legacy']);
-    mock.restore();
-    resetClipboardForTesting();
-    const old = mockPlatform({clipboard: 'old'});
-    expect(await AstryxClipboard.write({text: 'first release'})).toEqual({
-      ok: true,
-    });
-    expect(await AstryxClipboard.getString()).toEqual({
-      ok: true,
-      value: 'first release',
-    });
-    old.restore();
   });
 
   test('no module, an unsupported pasteboard, and a non-string text', async () => {

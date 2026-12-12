@@ -4,7 +4,7 @@
  * The overlay surfaces' material (useOverlayMaterial, MaterialSurface.tsx): on iOS 26+ with the platform on and its
  * MaterialView linked, the drawn menus, Popover, BottomSheet (below its tallest stop, or hugging), Dialog
  * and AlertDialog put the platform's glass behind their content and drop their opaque fill; everywhere else they paint
- * exactly as before. Tooltip is deliberately excluded. Render-model checks: what the device draws is the cloud-Mac
+ * their opaque fill. Tooltip is deliberately excluded. Render-model checks: what the device draws is the cloud-Mac
  * capture's job.
  */
 import React from 'react';
@@ -202,7 +202,7 @@ describe('iOS 26+, platform on: the platform glass behind each overlay surface',
   });
 });
 
-describe('opaque, exactly as before', () => {
+describe('opaque, exactly the token fill', () => {
   /** Each surface's fill with glass off (the baseline every case below must match). */
   async function opaqueFills(): Promise<Record<string, unknown>> {
     const fills: Record<string, unknown> = {};
@@ -447,7 +447,7 @@ describe('BottomSheet: a change of paint at settle cross-fades (the opaque surfa
     ).toBe(settledOpaque);
   });
 
-  it('settled at a stop the paint is as before: opaque at the large detent (no glass, no cover), glass below it (no cover over it)', () => {
+  it('settled at a stop the paint is the resting one: opaque at the large detent (no glass, no cover), glass below it (no cover over it)', () => {
     const top = mount(tallAt(0));
     act(() => jest.runAllTimers());
     expect(glass(top, 'x-material')).toHaveLength(0);
@@ -501,7 +501,7 @@ describe('BottomSheet: a change of paint at settle cross-fades (the opaque surfa
     act(() => fakeAccessibilityInfo.reset());
   });
 
-  it('without glass (Android) no cover is drawn: the sheet is opaque as before', () => {
+  it('without glass (Android) no cover is drawn: the sheet is opaque', () => {
     restoreVersion?.();
     restoreVersion = undefined;
     const os = jest.replaceProperty(Platform, 'OS', 'android');

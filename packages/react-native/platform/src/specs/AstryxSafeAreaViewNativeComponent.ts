@@ -18,7 +18,7 @@
  *   native view's state (the provider's live insets) wins.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-10.
- * Stability: exploration.
+ * Stability: lab.
  * Version history: 1 — initial.
  */
 import {codegenNativeComponent} from 'react-native';

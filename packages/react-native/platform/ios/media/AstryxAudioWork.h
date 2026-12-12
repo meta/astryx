@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxAudioWork: AstryxAudio's work behind the engine-neutral AstryxAudioModule (players, the shared
-// audio session, Now Playing and remote commands, peak levels). React Native's Turbo Native Module (AstryxAudio.mm)
-// holds one and forwards to it; another engine calls it directly. See AstryxAudio.mm.
+// Lab code: not a support claim. AstryxAudioWork: AstryxAudio's work behind the engine-neutral AstryxAudioModule
+// (players, the shared audio session, Now Playing and remote commands, peak levels). React Native's Turbo Native Module
+// (AstryxAudio.mm) holds one and forwards to it; another engine calls it directly. See AstryxAudio.mm.
 #import <AstryxPlatform/AstryxAudioModule.h>
 #import <Foundation/Foundation.h>
 

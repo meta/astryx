@@ -223,7 +223,7 @@ export interface ContractDriver {
 
 /** A behaviour run's report: the contract report (its runner named as it is), the declared revisions and every case's contract. */
 export interface BehaviourReport extends Omit<ContractReport, 'runner'> {
-  /** `device` (the Simulator or a device), `doubles` (Jest); `stage` is deprecated (the retired desktop runner), kept for one minor. */
+  /** `device` (the Simulator or a device), `doubles` (Jest), `stage` (a desktop runner). */
   readonly runner: 'stage' | 'device' | 'doubles';
   readonly declared: Readonly<Record<string, number>>;
   /** Every known case's contract (`{name, revision?}`), so a per-contract matrix reads the report alone. */

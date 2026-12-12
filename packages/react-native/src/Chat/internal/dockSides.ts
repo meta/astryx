@@ -8,7 +8,7 @@ import type {AccessorySideInsets} from '../../KeyboardAccessoryView/internal/sid
  * keyboard-up inset, what the keyboard accessory adds to its frame at rest and under the keyboard (the part beyond the
  * column's: the column pads the smaller of the two, the accessory the rest, by the branch of its bottom padding).
  * `keyboardSide` is the keyboard-up inset (`dockInset`, else the density's padding). Unset or equal: no accessory side
- * padding, the column pads `keyboardSide` as before.
+ * padding, the column pads `keyboardSide`.
  */
 export function chatDockSides(
   keyboardSide: number,

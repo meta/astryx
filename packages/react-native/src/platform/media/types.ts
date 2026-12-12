@@ -10,7 +10,7 @@
  * unavailable (Jest, the web, an app without the media package, the provider's `isPlatformEnabled={false}`),
  * `useAudioPlayer` reports `isAvailable: false` and `status: 'unavailable'`, and the controls an app wires to it draw disabled.
  *
- * Exploration code, not a stable API: these types may change without notice.
+ * Lab code, not a stable API: these types may change without notice.
  */
 import type {
   AstryxResult,
@@ -79,12 +79,10 @@ export function formatPlaybackTime(seconds: number): string {
 export {MEDIA_IDLE, MEDIA_UNAVAILABLE} from '../../../platform/src/media/types';
 export type {
   MediaTrack,
-  AudioSource,
   MediaSource,
   MediaStatus,
   MediaPauseReason,
   MediaState,
-  AudioPlayerOptions,
   MediaPlayerOptions,
   PictureInPictureState,
   NativeVideoViewHandle,

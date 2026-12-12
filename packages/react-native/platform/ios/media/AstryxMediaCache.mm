@@ -100,7 +100,7 @@ static NSString *const kSchemePrefix = @"astryxcache-";
     NSOperationQueue *operations = [NSOperationQueue new];
     operations.underlyingQueue = _queue;
     operations.maxConcurrentOperationCount = 1;
-    // The app runtime's HTTP cache, as before NSURLCache.sharedURLCache was left to the app: AstryxWebData.clear empties it.
+    // The app runtime's HTTP cache (NSURLCache.sharedURLCache is left to the app): AstryxWebData.clear empties it.
     NSURLSessionConfiguration *configuration = NSURLSessionConfiguration.defaultSessionConfiguration;
     configuration.URLCache = AstryxAppHTTPCache();
     _session = [NSURLSession sessionWithConfiguration:configuration delegate:self delegateQueue:operations];

@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The one cookie rule on Android and its wire forms, kept free of Android types so JVM tests cover
-// them: `check` (AstryxCookies.set, AstryxNetworkModule version 4; as src/network/cookies.ts, which checks first),
-// `checkSessionCookie` (the web view's session cookies: AstryxWebSessions.create and AstryxWebView's flat
+// Lab code: not a support claim. The one cookie rule on Android and its wire forms, kept free of Android types so JVM
+// tests cover them: `check` (AstryxCookies.set, AstryxNetworkModule version 4; as src/network/cookies.ts, which checks
+// first), `checkSessionCookie` (the web view's session cookies: AstryxWebSessions.create and AstryxWebView's flat
 // `sessionCookies`, the same rule for a cookie written Secure, HttpOnly, session and host-only), the Set-Cookie line
 // CookieManager.setCookie takes, and the parse of CookieManagerCompat.getCookieInfo's lines.
 package org.astryx.platform.network
@@ -66,7 +66,7 @@ internal object AstryxCookieRules {
     if (d == host) return true
     if (isIpHost(host) || isIpHost(d)) return false
     if (d.startsWith(".") || !d.contains('.') || !host.endsWith(".$d")) return false
-    // Fails closed: without the bundled table (no VERSION line read) no parent domain is allowed, only host-only cookies.
+    // Fails closed: without the package's table (no VERSION line read) no parent domain is allowed, only host-only cookies.
     if (AstryxPublicSuffix.table().version.isEmpty()) return false
     return !AstryxPublicSuffix.isPublicSuffix(d)
   }

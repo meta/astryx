@@ -7,7 +7,7 @@
  * untouched: JavaScript still sees the whole touch. The doc site's Component Inspector shields the inspected app.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-07. Stability:
- * exploration.
+ * lab.
  * Version history: 1 — initial.
  */
 import {codegenNativeComponent} from 'react-native';

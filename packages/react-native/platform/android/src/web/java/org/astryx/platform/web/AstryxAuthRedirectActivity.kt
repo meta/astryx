@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The landing activity for web sign-in redirects (AstryxAuthSessionModule): it takes the
+// Lab code: not a support claim. The landing activity for web sign-in redirects (AstryxAuthSessionModule): it takes the
 // `callbackScheme://…` URL the browser opens, hands it to the open session, then brings the app's launch activity back
 // to the front (CLEAR_TOP closes the Custom Tab above it) and finishes. Declared by this package with no intent filter;
 // the app adds one for its own scheme (README "Web sign-in").

@@ -19,7 +19,7 @@
  * whose namespace's cache was cleared while it ran resolves `cancelled` too and leaves nothing.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-12.
- * Stability: exploration.
+ * Stability: lab.
  *
  * What it carries: The first release: `renderPage`, `cancel`. Every method is optional (R3), takes one request object
  * (R4) and resolves `{status: 'ok' | 'cancelled' | 'error', reason, message}` (R5, R11). `renderPage`'s reasons:

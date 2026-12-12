@@ -61,7 +61,7 @@ export type TabsOptions = {
   popToTopOnBlur?: boolean;
   /** false: render this tab before it is first visited. Default true (lazy). */
   lazy?: boolean;
-  /** The selected item's tint (default: the theme's accent; the system bar used system blue / Material's before). */
+  /** The selected item's tint (default: the theme's accent, not the system bar's system blue / Material's). */
   tabBarActiveTintColor?: ColorValue;
   /** The other items' tint (default: the theme's secondary text). */
   tabBarInactiveTintColor?: ColorValue;

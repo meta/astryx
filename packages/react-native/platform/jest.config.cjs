@@ -12,6 +12,6 @@ module.exports = {
     '^.+\\.(js|ts|tsx)$': ['babel-jest', {configFile: path.join(__dirname, '../babel.config.js')}],
   },
   // The library is a source package; its assets (icon PNGs) need the preset's asset transform.
-  transformIgnorePatterns: ['node_modules/(?!(?:\\.pnpm/)?((jest-)?react-native|@react-native(-community)?|@astryx-exploration)[/+@])'],
+  transformIgnorePatterns: ['node_modules/(?!(?:\\.pnpm/)?((jest-)?react-native|@react-native(-community)?)[/+@])'],
   testMatch: ['<rootDir>/src/**/*.test.[jt]s?(x)'],
 };

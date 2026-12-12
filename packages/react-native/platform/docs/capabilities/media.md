@@ -1,6 +1,6 @@
 # The `media` capability
 
-Exploration-only, private, source-only. It is not a release, is never published, and is not Astryx native support.
+Lab code: not Astryx native support or device qualification.
 
 AstryxAudio (playback with the Now Playing card and remote commands; volume, mute and loop from version 3) and NativeVideoView (with picture in picture). Part of `@astryxdesign/react-native` (native capabilities opted in per app).
 

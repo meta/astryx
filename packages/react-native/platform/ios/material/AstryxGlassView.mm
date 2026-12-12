@@ -114,7 +114,7 @@ static_assert((int)AstryxGlassViewColorScheme::Dark == AstryxGlassViewSeamColorS
   UIView *hit = [_surface hitTestChildrenAndGlass:[_surface convertPoint:point fromView:self]
                                       passThrough:mode == PointerEventsMode::BoxNone
                                         withEvent:event];
-  // Below iOS 26 the glass itself answers with the surface: the touch's target is this component view, as before.
+  // Below iOS 26 the glass itself answers with the surface: the touch's target is this component view, as usual.
   return hit == _surface ? self : hit;
 }
 

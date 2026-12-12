@@ -11,8 +11,8 @@
 // keeps the app's layout, so the showcase's relative imports resolve unchanged.
 //
 // A created app uses this package's PUBLIC API only. Every import is checked as it is written:
-// - `@astryxdesign/react-native/<entry>`: only the documented public entries (PUBLIC_ENTRIES); the deprecated
-//   `./platform` alias and the internal `./internal` and `./contract` entries are rewritten to the package root, and every name imported
+// - `@astryxdesign/react-native/<entry>`: only the documented public entries (PUBLIC_ENTRIES); the
+//   `./platform`, `./internal` and `./contract` entries (not public) are rewritten to the package root, and every name imported
 //   through them must be a root export in public-exports.json — else generation fails, naming the gap (make it public
 //   if it belongs in the API, or give the template a stand-in module for that file);
 // - a relative import must land on a file the template writes;
@@ -41,9 +41,9 @@ export const INPUTS = path.join(here, 'create-templates');
 export const TEMPLATES_DIR = path.join(PACKAGE_ROOT, 'platform', 'shell', 'templates', 'create');
 const PACKAGE = '@astryxdesign/react-native';
 
-/** The package entries a created app may import (README "Entries", minus deprecated and internal ones). */
+/** The package entries a created app may import (README "Entries", minus the ones that are not public). */
 export const PUBLIC_ENTRIES = ['', 'navigation', 'storage', 'network', 'updates', 'camera', 'media', 'web', 'microphone', 'pdf', 'photos', 'controls', 'theme', 'styles', 'i18n', 'markdown', 'testing'];
-/** Entries rewritten to the root (the deprecated alias, the internal entries): each name must then be a root export. */
+/** Entries rewritten to the root (the entries that are not public): each name must then be a root export. */
 export const TO_ROOT = ['platform', 'internal', 'contract'];
 /** Bare modules a template may import besides the package. */
 const ALLOWED_BARE = ['react', 'react-native'];
@@ -251,7 +251,7 @@ export const SPECS = {
   },
 };
 
-/** The root names public-exports.json records (the committed snapshot `npm run generate` keeps current), minus the deprecated ones (gone in a coming minor). */
+/** The root names public-exports.json records (the committed snapshot `npm run generate` keeps current), minus the ones it records as leaving in a coming minor. */
 function rootExports() {
   const snapshot = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'public-exports.json'), 'utf8'));
   return new Set(Object.entries(snapshot.entries['.'] ?? {}).filter(([, record]) => !record?.deprecated).map(([name]) => name));

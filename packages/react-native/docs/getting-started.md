@@ -4,8 +4,8 @@ For an engineer who has never seen this repository: install `@astryxdesign/react
 see it run two ways — in the **host app** on your phone (Preview) and as a **native build** of your own (Mac for iOS;
 Mac or Linux for Android).
 
-The package is pre-1.0 (`0.1.0-rc.x`): names can change between 0.x releases, each rename or removal is deprecated
-for one minor and listed in its `CHANGELOG.md`. A passing build or test is not native-support,
+The package is pre-1.0 (0.x): names can change between 0.x releases; a renamed or removed name keeps working
+for one minor and is listed in its `CHANGELOG.md`. A passing build or test is not native-support,
 accessibility, performance or device qualification; each component's page in the doc app labels its approximations
 and gaps.
 
@@ -17,22 +17,17 @@ Astryx in an Expo app (the `@astryxdesign/react-native-expo` package: its `docs/
 ## 1. Install
 
 ```sh
-sha256sum astryxdesign-react-native-0.0.1-rc.61.tgz      # Linux; Mac: shasum -a 256 — compare with the digest on the download page
-npm i ./astryxdesign-react-native-0.0.1-rc.61.tgz        # the release tarball (the current one is 0.0.1-rc.61), with npm
-pnpm add ./astryxdesign-react-native-0.0.1-rc.61.tgz     # … with pnpm
-yarn add ./astryxdesign-react-native-0.0.1-rc.61.tgz     # … with yarn
-npm i @astryxdesign/react-native@canary                  # once the package is published (never `latest` while 0.x)
+npm i @astryxdesign/react-native@canary      # with npm (never `latest` while 0.x)
+pnpm add @astryxdesign/react-native@canary   # … with pnpm
+yarn add @astryxdesign/react-native@canary   # … with yarn
 ```
-
-Check the tarball's digest before anything runs from it; a different digest is a different file.
 
 - **Inside an organisation** the package may come from an internal registry under an alias; the exact line, the
   `.npmrc` and any sign-in step are in your organisation's companion documentation
   ([below](#inside-an-organisation)). Your code imports `@astryxdesign/react-native` either way.
 - **Tuned iOS Hermes (optional, Release only).** `@astryxdesign/hermes-engine-ios` is React Native's own Hermes
   built at `-O3` + ThinLTO. `create` lists it as an optional dependency at the version it pins, so a registry install
-  gets it with nothing to add; from tarballs, put `astryxdesign-hermes-engine-ios-260318099.0.4-o3-thinlto.2.tgz` beside
-  the platform tarball, in the same form. `pod install` uses it only when its Hermes version is React Native's and its
+  gets it with nothing to add. `pod install` uses it only when its Hermes version is React Native's and its
   sha256 checks; otherwise Release keeps the stock engine. Opt out with `"astryx": {"ios": {"hermes": "stock"}}` in
   `package.json`, or `ASTRYX_HERMES=stock pod install` for one install.
 - **Static Hermes compiler (optional, iOS Release only, macOS).** `@astryxdesign/shermes-macos` is a prebuilt `shermes`
@@ -43,8 +38,7 @@ Check the tarball's digest before anything runs from it; a different digest is a
 - **Peers.** `react >= 19` and `react-native >= 0.88.0 < 0.89.0` with the **New Architecture** on (there is no
   old-architecture path). `@react-native/virtualized-lists` is an optional peer at React Native's own version — React
   Native installs it, nothing to add; the chat transcript uses its list-context reset to be its own scroller inside
-  another list. `react-native-safe-area-context` is optional too (only the deprecated `./navigation-legacy/core` reads
-  it). Nothing else: no navigation peer.
+  another list. Nothing else: no navigation peer.
 - **Built JavaScript with type declarations.** The package ships `lib/` (its `exports` point there, with `.d.ts`
   beside each module); the TypeScript sources ride along for an `@astryxdesign/source` export condition. Native code
   (the platform layer) is autolinked: `AstryxPlatform.podspec` on iOS, a Gradle module on Android. A capability's
@@ -81,8 +75,7 @@ An app on the platform is JavaScript only: the `ios/` and `android/` folders are
 ### One command
 
 ```sh
-npx -y --package ./astryxdesign-react-native-0.0.1-rc.61.tgz astryx-react-native create my-app   # from the tarball beside you
-npx -y --package @astryxdesign/react-native astryx-react-native create my-app                    # once published
+npx -y --package @astryxdesign/react-native@canary astryx-react-native create my-app
 cd my-app
 npx astryx-react-native run ios                                # or: run android — the checks, the gems and pods, Metro, the build, the launch
 ```
@@ -90,9 +83,9 @@ npx astryx-react-native run ios                                # or: run android
 With pnpm or yarn, name it: `create` installs with that manager, writes the shells after the install, and the app's README names its commands — one command, as with npm.
 
 ```sh
-npx -y --package ./astryxdesign-react-native-0.0.1-rc.61.tgz astryx-react-native create my-app --package-manager pnpm
+npx -y --package @astryxdesign/react-native@canary astryx-react-native create my-app --package-manager pnpm
 cd my-app && pnpm exec astryx-react-native run ios
-npx -y --package ./astryxdesign-react-native-0.0.1-rc.61.tgz astryx-react-native create my-app --package-manager yarn
+npx -y --package @astryxdesign/react-native@canary astryx-react-native create my-app --package-manager yarn
 cd my-app && yarn astryx-react-native run ios
 ```
 
@@ -100,7 +93,7 @@ cd my-app && yarn astryx-react-native run ios
 (the app's Gemfile puts CocoaPods and the pods in place, gems under `vendor/bundle`), then `npm run ios` (or
 `npm run android`).
 
-`npx --package` needs a reachable npm registry even from a tarball: npm resolves the manifest of every peer the
+`npx --package` needs a reachable npm registry: npm resolves the manifest of every peer the
 package declares (`react`, `react-native`; the optional ones too) before it runs the bin, so on a machine whose
 registry is a mirror or unreachable the command waits on those fetches. Point npm at the registry you can reach
 (`npm config set registry <url>`, or `--registry <url>` on the command), or warm the cache once online
@@ -143,8 +136,7 @@ installed version has.
 
 ### By hand
 
-1. **`package.json`** — React Native 0.88's toolchain, the package (the tarball beside the project, or `"canary"` once
-   published), and the `astryx` block the shell generator reads:
+1. **`package.json`** — React Native 0.88's toolchain, the package (`"canary"`), and the `astryx` block the shell generator reads:
 
    ```json
    {
@@ -158,7 +150,7 @@ installed version has.
        "check": "astryx-react-native shell --check"
      },
      "dependencies": {
-       "@astryxdesign/react-native": "file:./astryxdesign-react-native-<version>.tgz",
+       "@astryxdesign/react-native": "canary",
        "react": "19.3.0",
        "react-native": "0.88.0"
      },
@@ -207,6 +199,8 @@ installed version has.
      unknown keys fail the run with the accepted list.
    - `permissions` (`camera`, `localNetwork`) holds the purpose strings a listed capability writes into Info.plist and
      the Android manifest.
+   - Apps localized into languages with more plural forms than one/other (ru, pl, ar, cs, …) install
+     `@formatjs/intl-pluralrules`; the generated shell then loads its rules for every language in `localizations`.
 
 2. **Three config files** — React Native's defaults:
 
@@ -411,8 +405,6 @@ you reach for a capability no component covers.
 | `./declarations`, `./declarations/*`                                                                                      | the per-capability host declarations                                                                                                                                                                                                                                                                                                | public                             |
 | `./contract-runner`                                                                                                       | the platform's contract suites and their Jest-free device runner                                                                                                                                                                                                                                                                    | public                             |
 | `./contracts.json`, `./contracts.schema.json`, `./contracts/normalize`                                                    | the machine-readable list of every native contract the package ships (one entry per view, module, protocol and runtime table: `revision`, `specHash`, `typesHash`, props, events, commands, methods), its schema, and the normaliser that recomputes the hashes — what a host that implements the native side checks itself against | public                             |
-| `./navigation-legacy`, `./navigation-legacy/core`                                                                         | the former React Navigation 8 binding, now aliases of the router with no React Navigation dependency                                                                                                                                                                                                                                | deprecated; removed in 0.8.0       |
-| `./platform`                                                                                                              | the old host-seam alias (use `.` or `./host`)                                                                                                                                                                                                                                                                                       | deprecated; removed in 0.8.0       |
 | `./host`, `./preview/host`, `./simulation`, `./internal`, `./contract`, `./examples`, `./coverage.json`, `./babel/config` | host seams, the host app's own project host, the simulated camera, the doc site's internals                                                                                                                                                                                                                                         | internal: no compatibility promise |
 
 **Where the reference lives** (all inside `node_modules/@astryxdesign/react-native/` once installed):
@@ -491,13 +483,14 @@ device) and `contracts.json` carries it as `runtime:Intl`.
 | `Intl.supportedValuesOf`                 | absent   | absent   |
 
 "required": the package relies on it and the engine has it; "absent": the engine lacks it and the package never calls
-it unguarded. `Intl.PluralRules` becomes "polyfilled" once the CLDR polyfill lands (the library installs it only where
-the engine lacks it). On iOS, `DateTimeFormat.formatToParts` exists but its part types are unreliable in multi-literal
+it unguarded. The library reads plural categories from `Intl.PluralRules` when the engine has it, else from
+`@formatjs/intl-pluralrules` when the app installs it, else from a one/other split (right for English and languages
+like it; a development build warns once for any other language). On iOS, `DateTimeFormat.formatToParts` exists but its part types are unreliable in multi-literal
 patterns, so don't rely on `type` there.
 
 ## 6. Known issues and where to report
 
-Known at the current release candidate (rc.22):
+Known issues:
 
 - **Android is behind iOS.** Native presentation (form sheets, full-screen modals) and the scroll edge effect are
   iOS-only. Inside the host app's Preview, Android withholds the navigation views from projects (see section 4). Android health work (the PDF view's shared executor and cache, JVM unit tests as a gate) is in
@@ -514,9 +507,6 @@ Known at the current release candidate (rc.22):
 - **Bundle size**: a one-`Button` app bundles about 2.25 MB more JavaScript and 396 assets than a bare React Native
   app (the icon sets of every theme ride along; the neutral theme's alone is 393 PNG files, 343 KB). Build-time icon
   generation and lazier entries are planned.
-
-Fixed since rc.3: the composer's rise following the keyboard's curve; the first arrival on the Home
-and Chat screens.
 
 **Report a problem** through the channel that gave you the package (the package has no public home yet); include the
 package version (`npm ls @astryxdesign/react-native`),

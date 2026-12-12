@@ -16,6 +16,7 @@ import type {
   PresentationHost,
   PresentationHostProps,
   PresentationKind,
+  SheetOptions,
 } from './types';
 import {useNativeAppearance} from '../appearance';
 import {AstryxPlatform} from '../platform';
@@ -74,9 +75,6 @@ export function isPresentationHostAvailable(): boolean {
     AstryxPlatform.isRegistered(NATIVE_PRESENTATION_COMPONENT_NAME)
   );
 }
-
-/** @deprecated Use `isPresentationHostAvailable()`. Removed in 0.8.0. */
-export const isNativePresentationAvailable = isPresentationHostAvailable;
 
 const REASONS: ReadonlySet<string> = new Set<DismissReason>([
   'swipe',
@@ -155,12 +153,11 @@ export function NativePresentationHost({
             sheetHeights: sheet.heights ?? [],
             sheetFitHeight: sheet.fitHeight ?? 0,
             sheetSelectedIndex: sheet.selectedIndex ?? 0,
-            sheetGrabber: sheet.hasGrabber ?? sheet.grabber ?? true,
-            sheetScrollExpands:
-              sheet.expandsOnScroll ?? sheet.scrollExpands ?? true,
+            sheetGrabber: sheetFlag(sheet, 'hasGrabber') ?? true,
+            sheetScrollExpands: sheetFlag(sheet, 'expandsOnScroll') ?? true,
             sheetCornerRadius: sheet.cornerRadius ?? -1,
-            sheetCovered: sheet.isCovered ?? sheet.covered ?? false,
-            sheetRetained: sheet.isRetained ?? sheet.retained ?? false,
+            sheetCovered: sheetFlag(sheet, 'isCovered') ?? false,
+            sheetRetained: sheetFlag(sheet, 'isRetained') ?? false,
           }
         : null)}
       // One object per event (principle 9); an unknown native dismiss reason reads as `system`.
@@ -205,11 +202,18 @@ export const nativePresentationHost: PresentationHost = {
   /** Whether the native host is linked here (iOS with the pod); `supports(kind)` says what it presents. */
   isAvailable: () =>
     presentationHostOverride.component ? true : isPresentationHostAvailable(),
-  /** A Fabric view carries no module revision: null (the component's `Version history` is in its spec). */
-  version: () => null,
   supports: kind =>
     presentationHostOverride.kinds
       ? presentationHostOverride.kinds.has(kind)
       : isPresentationKindBuilt(kind) && isPresentationHostAvailable(),
   component: PresentationHostEntry,
 };
+
+/** A sheet option's flag as given. */
+function sheetFlag(
+  sheet: SheetOptions,
+  name: 'hasGrabber' | 'expandsOnScroll' | 'isCovered' | 'isRetained',
+): boolean | undefined {
+  let value = sheet[name];
+  return value;
+}

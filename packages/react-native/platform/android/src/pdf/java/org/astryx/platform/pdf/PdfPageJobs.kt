@@ -1,12 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxPdfModule's renders in flight and the two pure computations a render needs (AstryxPdfModule.kt),
-// kept free of android.graphics.pdf so the JVM tests run them (PdfPageJobsTest). Each render is named by the caller's
-// requestId and answered exactly once: by its result, by a cancel — at once, whatever the render is doing; a queued one
-// then never starts and one in flight discards its picture at its next checkpoint (`isCancelled`) — or by the module's
-// teardown. The picture's pixel size puts the page's longest side at maxPixels (aspect kept); its cache name is a hash of
-// the document's identity, the page and maxPixels, so the same request lands on the same file. Nothing here refuses a
-// page for its size: maxPixels is the caller's bound on the picture.
+// Lab code: not a support claim. AstryxPdfModule's renders in flight and the two pure computations a render needs
+// (AstryxPdfModule.kt), kept free of android.graphics.pdf so the JVM tests run them (PdfPageJobsTest). Each render is
+// named by the caller's requestId and answered exactly once: by its result, by a cancel — at once, whatever the render
+// is doing; a queued one then never starts and one in flight discards its picture at its next checkpoint
+// (`isCancelled`) — or by the module's teardown. The picture's pixel size puts the page's longest side at maxPixels
+// (aspect kept); its cache name is a hash of the document's identity, the page and maxPixels, so the same request lands
+// on the same file. Nothing here refuses a page for its size: maxPixels is the caller's bound on the picture.
 package org.astryx.platform.pdf
 
 import java.security.MessageDigest

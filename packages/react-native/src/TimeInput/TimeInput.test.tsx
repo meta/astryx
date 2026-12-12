@@ -78,7 +78,7 @@ describe('TimeInput', () => {
     expect(TIME_INPUT_CONTRACT.core.presentation?.default).toBe(
       'adaptive-bottom-sheet',
     );
-    // Unset, the deprecated alias has no value of its own: presentation decides (no core 'touch' default).
+    // Unset, the legacy alias has no value of its own: presentation decides (no core 'touch' default).
     expect(TIME_INPUT_CONTRACT.core.nativePicker?.default).toBeUndefined();
   });
 

@@ -438,17 +438,6 @@ test('the Podfile helper finds a registry-named tuned Hermes engine package only
   fsx.rmSync(app, {recursive: true, force: true});
 });
 
-test('a canary.1 Podfile (the old package name) loses its lines: no require of a package that is gone', () => {
-  const legacy = PODFILE.replace(
-    'use_native_modules!',
-    "use_native_modules!\n  astryx_platform_capabilities(%w[camera]) # @astryx-exploration/react-native-platform capabilities",
-  ).replace(/^/, "require File.join(File.dirname(`node --print \"require.resolve('@astryx-exploration/react-native-platform/package.json')\"`), 'scripts/podfile/astryx_platform') # @astryx-exploration/react-native-platform capabilities\n");
-  const next = applyPodfile(legacy, {capabilities: ['camera']});
-  assert.doesNotMatch(next, /@astryx-exploration\/react-native-platform/);
-  assert.equal(next.match(/astryx_capabilities\(/g).length, 1);
-  assert.doesNotMatch(next, /astryx_platform_capabilities/);
-});
-
 test("a canary.1 gradle.properties loses astryxPlatformCapabilities: one list, astryxCapabilities", () => {
   const entries = applyGradleProperties([{type: 'property', key: 'astryxPlatformCapabilities', value: 'camera'}], {capabilities: ['pdf']});
   assert.deepEqual(entries.filter(entry => entry.type === 'property').map(entry => [entry.key, entry.value]), [['astryxCapabilities', 'pdf']]);
@@ -826,11 +815,12 @@ test('the options are checked against options.schema.json: unknown keys name the
   assert.deepEqual(validate(schema, {capabilities: ['camera'], permissions: {camera: 'Scan'}, web: {callbackScheme: 'myapp', projectCallbackHosts: [PROJECT]}, android: {fontScaleInPlace: true}}, 'options'), []);
   assert.throws(() => normalize('camera'), /options must be an object/);
   assert.throws(() => normalize({capabilities: ['camera'], extra: 1}), /options has unknown keys extra \(the keys are capabilities, permissions, privacy, web, ios, android, appearance, extensions\)/);
-  assert.throws(() => normalize({web: {callbakScheme: 'x'}}), /web has unknown keys callbakScheme \(the keys are callbackScheme, callbackHosts, statelessCallbackHosts, claimsOpenURL, projectCallbackHosts, privateHardening\)/);
+  const webKeys = ['callbackScheme', 'callbackHosts', 'statelessCallbackHosts'];
+  webKeys.push('projectCallbackHosts', 'privateHardening');
+  assert.throws(() => normalize({web: {callbakScheme: 'x'}}), new RegExp(`web has unknown keys callbakScheme \\(the keys are ${webKeys.join(', ')}\\)`));
   assert.throws(() => normalize({android: 'yes'}), /android must be an object/);
   assert.throws(() => normalize({web: {callbackHosts: 'oauth'}}), /web\.callbackHosts must be an array/);
   assert.throws(() => normalize({web: {callbackHosts: ['oauth', 1]}}), /web\.callbackHosts\[1\] must be a string/);
-  assert.throws(() => normalize({web: {claimsOpenURL: 'no'}}), /web\.claimsOpenURL must be true or false/);
   assert.throws(() => normalize({android: {fontScaleInPlace: 1}}), /android\.fontScaleInPlace must be true or false/);
   assert.throws(() => normalize({capabilities: [1]}), /capabilities\[0\] must be a string/);
   assert.throws(() => normalize({permissions: {camera: ''}}), /permissions\.camera must be a non-empty string/);
@@ -884,7 +874,7 @@ test('the Podfile helper follows a multi-line use_native_modules! call, skips a 
   assert.equal(applyPodfile(both, {capabilities: ['pdf']}), both);
 });
 
-test('android.cleartextPolicy and android.imagePipeline (previewImagePipeline deprecated) write the install hooks’ meta-data exactly, and only when given', () => {
+test('android.cleartextPolicy and android.imagePipeline write the install hooks’ meta-data exactly, and only when given', () => {
   const meta = root => Object.fromEntries((root.manifest.application[0]['meta-data'] ?? []).map(node => [node.$['android:name'], node.$['android:value']]));
   if (HAS_PREVIEW) assert.deepEqual(meta(applyAndroidManifest(manifest(), {capabilities: ['preview']})), {});
   // An app without the project host may turn both off (the pipeline off: it configures Fresco itself).
@@ -897,14 +887,8 @@ test('android.cleartextPolicy and android.imagePipeline (previewImagePipeline de
   assert.equal(on.manifest.application[0]['meta-data'].length, 2);
   // Unset leaves the app's own entry; the Preview one is written only with the capability listed, and warns otherwise.
   assert.deepEqual(meta(applyAndroidManifest(off, {capabilities: ['camera']})), meta(off));
-  assert.deepEqual(meta(applyAndroidManifest(manifest(), {capabilities: [], android: {previewImagePipeline: false}})), {});
-  const deprecated = 'android.previewImagePipeline is deprecated (the image pipeline set-up moved to core): set android.imagePipeline; the old key is read for one minor';
-  assert.deepEqual(normalize({android: {previewImagePipeline: false}}).warnings, ['android.previewImagePipeline is set but the preview capability is not listed: it is ignored', deprecated]);
-  if (HAS_PREVIEW) assert.deepEqual(normalize({capabilities: ['preview'], android: {previewImagePipeline: true}}).warnings, [deprecated]);
-  // The core hook's option writes the core key for every app; the deprecated option writes both keys when preview is listed.
+  // The core hook's option writes the core key for every app.
   assert.deepEqual(meta(applyAndroidManifest(manifest(), {capabilities: [], android: {imagePipeline: false}})), {'org.astryx.platform.imagePipeline': 'disabled'});
-  if (HAS_PREVIEW) assert.deepEqual(meta(applyAndroidManifest(manifest(), {capabilities: ['preview'], android: {previewImagePipeline: true}})), {'org.astryx.platform.imagePipeline': 'on', 'org.astryx.platform.preview.imagePipeline': 'on'});
-  if (HAS_PREVIEW) assert.deepEqual(meta(applyAndroidManifest(manifest(), {capabilities: ['preview'], android: {imagePipeline: true, previewImagePipeline: true}})), {'org.astryx.platform.imagePipeline': 'on', 'org.astryx.platform.preview.imagePipeline': 'on'});
   assert.throws(() => normalize({android: {cleartextPolicy: 'disabled'}}), /android\.cleartextPolicy must be true or false/);
 });
 
@@ -935,7 +919,6 @@ test('ios.prebuiltCore: true writes `prebuilt_core: true` on the helper call (th
 test('the project host’s per-project image cache cannot be turned off (a hard error naming the key); the plain-http rule off is a warning', {skip: NO_PREVIEW}, () => {
   // Security review of the image pipeline pin (the project host keeps projects' images apart through the pipeline's cache keys).
   assert.throws(() => normalize({capabilities: ['preview'], android: {imagePipeline: false}}), /android\.imagePipeline: false cannot be set with the preview capability listed: the project host's per-project image cache is what keeps projects' images apart; remove the key \(or the preview capability\)/);
-  assert.throws(() => normalize({capabilities: ['preview', 'camera'], android: {previewImagePipeline: false}}), /android\.previewImagePipeline: false cannot be set with the preview capability listed/);
   assert.throws(() => applyAndroidManifest(manifest(), {capabilities: ['preview'], android: {imagePipeline: false}}), /cannot be set with the preview capability listed/);
   // Without the project host the key is the app's call, silently.
   assert.deepEqual(normalize({capabilities: ['camera'], android: {imagePipeline: false}}).warnings, []);

@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The audio recorder's file writer (AstryxAudioRecordingWriter.h).
+// Lab code: not a support claim. The audio recorder's file writer (AstryxAudioRecordingWriter.h).
 #import "AstryxAudioRecordingWriter.h"
 
 #import <math.h>

@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The native slider (UISlider) for the library's Slider and MediaScrubber. See AstryxNativeSlider.mm.
+// Lab code: not a support claim. The native slider (UISlider) for the library's Slider and MediaScrubber. See
+// AstryxNativeSlider.mm.
 #import <React/RCTViewComponentView.h>
 #import <UIKit/UIKit.h>
 

@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Plain-text copy and paste over ClipboardManager. Android 13+ shows its own copy confirmation.
-// In a Preview project's runtime (W2b, preview/AstryxCapabilityGate.kt): `setString` needs `clipboard-write`
+// Lab code: not a support claim. Plain-text copy and paste over ClipboardManager. Android 13+ shows its own copy
+// confirmation. In a Preview project's runtime (W2b, preview/AstryxCapabilityGate.kt): `setString` needs
+// `clipboard-write`
 // (allowed by default; refused: nothing is copied), `getString` needs `clipboard-read` (asks the person first;
 // refused: the promise rejects with code `not-allowed`, which the JavaScript wrapper turns into
 // `{ok: false, reason: 'not-allowed'}`; the host's onPreviewCapabilityDenied carries the refusal too). Version 2:

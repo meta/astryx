@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The PDF view's find state (AstryxPdfView.kt, spec revision 2): the pages of every match of the
-// query in reading order (no limit on how many), the current one, where a find starts (the first match on or after the
-// page shown, else the first) and the wrapping step. Pure, so the JVM tests run it (PdfFindCursorTest.kt); the view
-// keeps each match's bounds beside it.
+// Lab code: not a support claim. The PDF view's find state (AstryxPdfView.kt, spec revision 2): the pages of every
+// match of the query in reading order (no limit on how many), the current one, where a find starts (the first match on
+// or after the page shown, else the first) and the wrapping step. Pure, so the JVM tests run it (PdfFindCursorTest.kt);
+// the view keeps each match's bounds beside it.
 package org.astryx.platform.pdf
 
 internal class PdfFindCursor(val query: String, private val pages: IntArray, shownPage: Int) {

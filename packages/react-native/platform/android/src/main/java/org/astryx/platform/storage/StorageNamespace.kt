@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. React Native's half of what the storage modules share on Android: the namespace of the runtime a
-// module serves, and the forms of `run` that resolve a React Native promise. The engine-neutral half (directories, the
-// key hash, the one storage thread, the closed I/O reasons) is StorageSpace.kt; the members below that only forward
-// there keep every React Native caller as it was.
+// Lab code: not a support claim. React Native's half of what the storage modules share on Android: the namespace of the
+// runtime a module serves, and the forms of `run` that resolve a React Native promise. The engine-neutral half
+// (directories, the key hash, the one storage thread, the closed I/O reasons) is StorageSpace.kt; the members below
+// that only forward there keep every React Native caller as it was.
 //
 // The namespace is decided natively from the runtime that created the module, never from a JavaScript argument
 // (the same rule as ios/storage/AstryxStorageNamespace.mm):

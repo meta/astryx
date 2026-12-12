@@ -11,7 +11,7 @@
 // `surface="glass"` (LIBRARY ADDITION, Showcase icon-button audit): a circle at least the touch target — 44 pt for
 // sm/md/lg (an iOS 26 bar button), 48 pt for `xl` (a bottom or over-media control: Photos' viewer toolbar). iOS keeps
 // the circle and its glyph at that size at every text size, as the system's glass buttons do (Settings' search close at
-// the largest accessibility size, build 57: a 48 pt circle; the large content viewer shows its name); Android grows it to
+// the largest accessibility size: a 48 pt circle; the large content viewer shows its name); Android grows it to
 // the element size grown with the text when that is larger; a md glyph (`lg`: the 32 dp `xl` glyph frame, the sheet Close's
 // measured ~16–17 pt xmark; `xl`: lg). The material is the platform's glass (MaterialBackdrop); the circle's own fill is
 // `color.neutral` (a tint over whatever is behind: darker in light mode, lighter in dark) with a hairline rim, under the

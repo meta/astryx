@@ -55,7 +55,7 @@
 
 static NSString *AstryxJarIdentifier(NSString *ns)
 {
-  return [@"org.astryx.exploration.cookies." stringByAppendingString:ns];
+  return AstryxStoreIdentifier([@"cookies." stringByAppendingString:ns]);
 }
 
 NSHTTPCookieStorage *AstryxCookieStorageForNamespace(NSString *ns)
@@ -148,7 +148,7 @@ NSUUID *_Nullable AstryxWebsiteDataStoreIdentifier(NSString *ns)
 {
   if ([ns isEqualToString:@"app"]) return nil;
   // A name-based UUID (version 5 layout) from SHA-256 of the namespace: stable across launches, one per project.
-  NSString *hex = AstryxSHA256Hex([@"org.astryx.exploration.webdata." stringByAppendingString:ns]);
+  NSString *hex = AstryxSHA256Hex(AstryxStoreIdentifier([@"webdata." stringByAppendingString:ns]));
   uuid_t bytes;
   for (int i = 0; i < 16; i++) bytes[i] = (unsigned char)strtoul([[hex substringWithRange:NSMakeRange(i * 2, 2)] UTF8String], NULL, 16);
   bytes[6] = (bytes[6] & 0x0F) | 0x50;
@@ -161,7 +161,7 @@ NSUUID *AstryxPageDataStoreIdentifier(void)
   // The same layout as a project's identifier, from its OWN derivation domain (`webpages`, not the `webdata.<namespace>`
   // domain project identifiers come from), so no namespace string — not even one spelt `app-pages` — can map a project
   // store onto the page store: stable across launches, one per app.
-  NSString *hex = AstryxSHA256Hex(@"org.astryx.exploration.webpages.app");
+  NSString *hex = AstryxSHA256Hex(AstryxStoreIdentifier(@"webpages.app"));
   uuid_t bytes;
   for (int i = 0; i < 16; i++) bytes[i] = (unsigned char)strtoul([[hex substringWithRange:NSMakeRange(i * 2, 2)] UTF8String], NULL, 16);
   bytes[6] = (bytes[6] & 0x0F) | 0x50;

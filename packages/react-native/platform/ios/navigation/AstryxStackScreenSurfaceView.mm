@@ -690,7 +690,7 @@ static void *AstryxBarEdgeOffsetContext = &AstryxBarEdgeOffsetContext;
   }
 }
 
-/** The controller's style: the screen's own appearance, else the host's pin (Unspecified: it inherits, as before). */
+/** The controller's style: the screen's own appearance, else the host's pin (Unspecified: it inherits, as usual). */
 - (void)applyControllerStyle
 {
   UIUserInterfaceStyle own = [self appearanceStyle];

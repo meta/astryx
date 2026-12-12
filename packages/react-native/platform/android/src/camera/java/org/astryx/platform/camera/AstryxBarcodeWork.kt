@@ -1,12 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxBarcode's work behind its native seam (the generated AstryxBarcodeModule interface), with no
-// engine type: codes in a still image, with ZXing (the camera view's decoder; no Google Play services). The image is
-// read through the ContentResolver, decoded at most MAX_SIDE pixels on its long side and turned upright from its EXIF
-// orientation; QR codes go through QRCodeMultiReader, other types through GenericMultipleBarcodeReader, each with the
-// hybrid and then the global histogram binarizer. A runtime that is not the app's decodes only images it may read and
-// asks the Preview boundary's `camera` capability first (its AstryxModuleHost). The engine calls `invalidate` when its
-// runtime goes away (the decoding thread ends).
+// Lab code: not a support claim. AstryxBarcode's work behind its native seam (the generated AstryxBarcodeModule
+// interface), with no engine type: codes in a still image, with ZXing (the camera view's decoder; no Google Play
+// services). The image is read through the ContentResolver, decoded at most MAX_SIDE pixels on its long side and turned
+// upright from its EXIF orientation; QR codes go through QRCodeMultiReader, other types through
+// GenericMultipleBarcodeReader, each with the hybrid and then the global histogram binarizer. A runtime that is not the
+// app's decodes only images it may read and asks the Preview boundary's `camera` capability first (its
+// AstryxModuleHost). The engine calls `invalidate` when its runtime goes away (the decoding thread ends).
 package org.astryx.platform.camera
 
 import android.content.Context

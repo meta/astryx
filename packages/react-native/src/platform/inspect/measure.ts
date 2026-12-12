@@ -33,8 +33,6 @@ export interface MeasureOptions {
    * true. See `isHostHidden`.
    */
   readonly skipHidden?: boolean;
-  /** @deprecated The old name of `skipHidden`. Removed in 0.8.0. */
-  readonly skipUnfocusedScreens?: boolean;
 }
 
 /** The navigation object a screen provides (React Navigation's shape), as far as this check reads it. */
@@ -97,7 +95,7 @@ function fiberHides(fiber: FiberLike): boolean {
 }
 
 /**
- * Whether a host draws nothing although it has layout. Exploration heuristic: React Native's element keeps its React
+ * Whether a host draws nothing although it has layout. Lab heuristic: React Native's element keeps its React
  * instance handle (`__internalInstanceHandle`, what the DevTools read); the walk up its owners asks a context value
  * shaped like a React Navigation `navigation` object `isFocused()`, and reads each host view's committed `opacity`. No
  * navigation library is imported; without the handle (as in Jest) every host counts as drawn. Pass one `cache` per
@@ -189,9 +187,10 @@ export function isOnScreen(
 export async function measureInspectables(
   registry: InspectRegistry,
   bounds: InspectBounds,
-  {skipHidden, skipUnfocusedScreens}: MeasureOptions = {},
+  options: MeasureOptions = {},
 ): Promise<InspectSnapshotItem[]> {
-  const skip = skipHidden ?? skipUnfocusedScreens ?? true;
+  let skip = options.skipHidden;
+  skip ??= true;
   const cache: HiddenCache = new Map();
   const registrations = registry
     .list()

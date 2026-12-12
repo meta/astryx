@@ -7,8 +7,7 @@
  *   NativeHostsProvider  the platform's native hosts (gesture owner and root, the platform preferences, presentation,
  *                        system menu and action sheet), rendered by default with `nativeHosts` options; `nativeHosts:
  *                        null` leaves every host on its JavaScript default (the components still call the platform's
- *                        objects; `nativeHosts: {isPlatformEnabled: false}` turns those off too). The `native` slot
- *                        still wraps the tree (deprecated).
+ *                        objects; `nativeHosts: {isPlatformEnabled: false}` turns those off too).
  *   SafeAreaProvider     the platform's measured safe area (`useSafeAreaInsets`/`useSafeAreaFrame`/`SafeAreaView` work
  *                        anywhere under the root; `safeArea: false` leaves it out). It feeds `insets` below when the app
  *                        passes none.
@@ -20,7 +19,7 @@
  *   navigation slot      the host's navigation container (React Navigation's, a native router's), around the app.
  *
  * Every piece is optional: `<AstryxAppRoot>{app}</AstryxAppRoot>` gives an app the defaults of every seam. The separate
- * providers stay exported and keep working for apps that compose them by hand. Exploration code, not a stable API.
+ * providers stay exported and keep working for apps that compose them by hand. Lab code, not a stable API.
  */
 import React, {useContext, useMemo} from 'react';
 import {LayerProvider} from '../Layer/LayerProvider';
@@ -70,8 +69,6 @@ export interface AstryxAppRootProps {
    * every seam on its JavaScript default (the web preview, a pure-JS host).
    */
   readonly nativeHosts?: Omit<NativeHostsProviderProps, 'children'> | null;
-  /** @deprecated A component wrapped around the tree; the hosts are rendered by default now (`nativeHosts`). Removed in 0.8.0. */
-  readonly native?: AstryxAppRootSlot | null;
   /** The host's navigation container, mounted inside the layer host around the app. */
   readonly navigation?: AstryxAppRootSlot | null;
   /** Mount the platform's `SafeAreaProvider` around the tree (default true; false when the app mounts its own). */
@@ -91,7 +88,6 @@ export function AstryxAppRoot({
   chrome,
   hostServices,
   nativeHosts,
-  native: Native,
   navigation: Navigation,
   safeArea = true,
   children,
@@ -122,14 +118,14 @@ export function AstryxAppRoot({
     services
   );
   // The hosts wrap the whole tree (the gesture root is the native root view; layers and sheets render inside it).
-  // A deprecated `native` slot supplies the hosts itself unless `nativeHosts` is given too.
-  const hosted =
-    nativeHosts === null || (nativeHosts === undefined && Native) ? (
-      tree
-    ) : (
-      <NativeHostsProvider {...(nativeHosts ?? {})}>{tree}</NativeHostsProvider>
-    );
-  return Native ? <Native>{hosted}</Native> : hosted;
+  let ownHosts = nativeHosts === null;
+  const hosted = ownHosts ? (
+    tree
+  ) : (
+    <NativeHostsProvider {...(nativeHosts ?? {})}>{tree}</NativeHostsProvider>
+  );
+  let rooted = hosted;
+  return rooted;
 }
 
 /** The root's InsetsProvider: the app's insets, else the SafeAreaProvider's live measurement, else the measured default. */

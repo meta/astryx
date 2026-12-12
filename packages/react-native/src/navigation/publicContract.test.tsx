@@ -366,14 +366,10 @@ describe('titleMenuOptions', () => {
     const items = [{label: 'Archive', onClick: jest.fn()}];
     const onOpenChange = jest.fn();
     const options = titleMenuOptions({title: 'Inbox', items, onOpenChange});
-    expect(Object.keys(options).sort()).toEqual([
-      'headerLargeTitleEnabled',
-      'headerTitle',
-      'title',
-    ]);
+    const keys = ['headerTitle', 'title'];
+    expect(Object.keys(options).sort()).toEqual(keys);
     // `title` stays: the back button of the next screen reads it.
     expect(options.title).toBe('Inbox');
-    expect(options.headerLargeTitleEnabled).toBe(false);
     expect(typeof options.headerTitle).toBe('function');
     const element = (
       options.headerTitle as () => React.ReactElement<Record<string, unknown>>
@@ -397,10 +393,6 @@ describe('titleMenuOptions', () => {
       button: {label: 'Mail'},
       triggerLook: 'title',
     });
-    // Spread after the stack's options, it turns the large title off.
-    expect({...stackOptions(a), ...options}.headerLargeTitleEnabled).toBe(
-      false,
-    );
   });
 });
 

@@ -98,7 +98,6 @@ export interface AstryxCrashReportsApi extends AstryxCapability {
 
 export const AstryxCrashReports: AstryxCrashReportsApi = {
   isAvailable: () => module() !== null,
-  version: () => moduleVersion(module()),
   isEnabled(): boolean {
     const current = module();
     if (current === null || typeof current.getConstants !== 'function')

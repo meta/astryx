@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Theme icon masks decoded once per process, behind AstryxIconView and the AstryxIcons module (the
-// iOS twin is ios/icons/AstryxIconCache.mm; src/specs/AstryxIconViewNativeComponent.ts says why Image is not).
+// Lab code: not a support claim. Theme icon masks decoded once per process, behind AstryxIconView and the AstryxIcons
+// module (the iOS twin is ios/icons/AstryxIconCache.mm; src/specs/AstryxIconViewNativeComponent.ts says why Image is
+// not).
 //
 // - Synchronous sources, decoded on the caller's thread (a 24–72 px PNG, well under a millisecond): a drawable
 //   resource name (a release build's bundled assets: resolveAssetSource gives the resource name, no scheme),

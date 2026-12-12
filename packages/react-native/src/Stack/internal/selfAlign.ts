@@ -16,7 +16,7 @@
  * so the child still stretches; auto margins move the child and push a row's siblings). But `alignSelf` also overrides
  * the parent's own alignment, so it is set only where that alignment is `stretch`:
  * - in a library stack (HStack, VStack, Stack, Center, Toolbar, EmptyState, the Layout and Card regions …) the part
- *   reads the stack's cross alignment: `stretch` → flex-start (hug, as before); anything else → no alignSelf;
+ *   reads the stack's cross alignment: `stretch` → flex-start (hug); anything else → no alignSelf;
  * - outside any library stack the parent is a plain View, whose direction and alignment a child cannot read: the
  *   part assumes React Native's default (a stretching column) and hugs. In a plain View that centres or end-aligns its
  *   children, or in a plain row, place the part in a library stack with the alignment, or give it `style={{alignSelf}}`

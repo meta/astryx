@@ -22,14 +22,27 @@ interface Line {
   readonly text: string;
 }
 
-const HISTORY: Line[] = Array.from({length: 14}, (_, i) => ({
-  id: `h${i}`,
-  sender: i % 2 === 0 ? 'user' : 'assistant',
-  text:
-    i % 2 === 0
-      ? `Question ${i / 2 + 1}: what changed in build ${100 + i}?`
-      : `Build ${99 + i} moved the theme tokens and **fixed two flaky tests**.`,
-}));
+const TOPICS = [
+  'the theme tokens',
+  'the icon set',
+  'the date picker',
+  'the toast timing',
+  'the list spacing',
+  'the sheet stops',
+  'the tab bar',
+];
+
+const HISTORY: Line[] = Array.from({length: 14}, (_, i) => {
+  const topic = TOPICS[Math.floor(i / 2)]!;
+  return {
+    id: `h${i}`,
+    sender: i % 2 === 0 ? 'user' : 'assistant',
+    text:
+      i % 2 === 0
+        ? `Question ${i / 2 + 1}: what changed in ${topic}?`
+        : `${topic.charAt(0).toUpperCase()}${topic.slice(1)} moved to shared values and **two flaky tests were fixed**.`,
+  };
+});
 
 function Chat(
   props: Partial<ChatLayoutProps> & {initial: Line[]},
@@ -119,17 +132,17 @@ export const examples = defineExamples<ChatLayoutProps>({
         '  <ChatMessageList>',
         '    <ChatMessage sender="user">',
         '      <ChatMessageBubble>',
-        '        Question 1: what changed in build 100?',
+        '        Question 1: what changed in the theme tokens?',
         '      </ChatMessageBubble>',
         '    </ChatMessage>',
         '    <ChatMessage sender="assistant">',
         '      <ChatMessageBubble>',
-        '        Build 100 moved the theme tokens and **fixed two flaky tests**.',
+        '        The theme tokens moved to shared values and **two flaky tests were fixed**.',
         '      </ChatMessageBubble>',
         '    </ChatMessage>',
         '    <ChatMessage sender="user">',
         '      <ChatMessageBubble>',
-        '        Question 2: what changed in build 102?',
+        '        Question 2: what changed in the icon set?',
         '      </ChatMessageBubble>',
         '    </ChatMessage>',
         '    {/* …and 11 more ChatMessage like these */}',
@@ -193,17 +206,17 @@ export const examples = defineExamples<ChatLayoutProps>({
         '  <ChatMessageList>',
         '    <ChatMessage sender="user">',
         '      <ChatMessageBubble>',
-        '        Question 1: what changed in build 100?',
+        '        Question 1: what changed in the theme tokens?',
         '      </ChatMessageBubble>',
         '    </ChatMessage>',
         '    <ChatMessage sender="assistant">',
         '      <ChatMessageBubble>',
-        '        Build 100 moved the theme tokens and **fixed two flaky tests**.',
+        '        The theme tokens moved to shared values and **two flaky tests were fixed**.',
         '      </ChatMessageBubble>',
         '    </ChatMessage>',
         '    <ChatMessage sender="user">',
         '      <ChatMessageBubble>',
-        '        Question 2: what changed in build 102?',
+        '        Question 2: what changed in the icon set?',
         '      </ChatMessageBubble>',
         '    </ChatMessage>',
         '    {/* …and 11 more ChatMessage like these */}',
@@ -241,17 +254,17 @@ export const examples = defineExamples<ChatLayoutProps>({
         '  <ChatMessageList>',
         '    <ChatMessage sender="user">',
         '      <ChatMessageBubble>',
-        '        Question 1: what changed in build 100?',
+        '        Question 1: what changed in the theme tokens?',
         '      </ChatMessageBubble>',
         '    </ChatMessage>',
         '    <ChatMessage sender="assistant">',
         '      <ChatMessageBubble>',
-        '        Build 100 moved the theme tokens and **fixed two flaky tests**.',
+        '        The theme tokens moved to shared values and **two flaky tests were fixed**.',
         '      </ChatMessageBubble>',
         '    </ChatMessage>',
         '    <ChatMessage sender="user">',
         '      <ChatMessageBubble>',
-        '        Question 2: what changed in build 102?',
+        '        Question 2: what changed in the icon set?',
         '      </ChatMessageBubble>',
         '    </ChatMessage>',
         '    {/* …and 11 more ChatMessage like these */}',

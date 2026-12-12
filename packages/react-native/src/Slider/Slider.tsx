@@ -153,7 +153,6 @@ export function Slider({
   marks,
   isDisabled = false,
   backGesture,
-  isBackSwipeAllowed,
   disabledMessage,
   isOptional = false,
   isRequired = false,
@@ -189,7 +188,7 @@ export function Slider({
     owns: sliderOwns({vertical, isDisabled}),
     enabled: !isDisabled,
     ownsEdge: true,
-    backGesture: resolveBackGesture('Slider', backGesture, isBackSwipeAllowed),
+    backGesture: resolveBackGesture('Slider', backGesture),
     isRTL: a.isRTL,
   });
   const OwnerView = drag.Frame;

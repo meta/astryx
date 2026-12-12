@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. A Fabric container whose React children ride the software keyboard natively: a show, hide or
-// height change on the render server with the keyboard's own timing, an interactive dismissal frame by frame. See
-// AstryxKeyboardDockView.mm; the UIKit half (and the pure rules below) is AstryxKeyboardDockSurfaceView.
+// Lab code: not a support claim. A Fabric container whose React children ride the software keyboard natively: a show,
+// hide or height change on the render server with the keyboard's own timing, an interactive dismissal frame by frame.
+// See AstryxKeyboardDockView.mm; the UIKit half (and the pure rules below) is AstryxKeyboardDockSurfaceView.
 #import <React/RCTViewComponentView.h>
 #import <UIKit/UIKit.h>
 

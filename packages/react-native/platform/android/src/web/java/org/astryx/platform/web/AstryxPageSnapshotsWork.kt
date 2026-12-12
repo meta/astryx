@@ -1,11 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxPageSnapshots' work behind its native seam (the generated AstryxPageSnapshotsModule interface),
-// with no engine type: a picture of an HTML document, drawn by an offscreen WebView in a throwaway profile with the
-// network refused, written as a PNG to the runtime's AstryxFiles cache and committed only if that cache was not cleared
-// since the capture was asked. One capture at a time for the process; only the app's own runtime (its
-// AstryxModuleHost) may take one. The rules, the queue and the job are here too. The engine calls `invalidate` when its
-// runtime goes away (its snapshots are cancelled).
+// Lab code: not a support claim. AstryxPageSnapshots' work behind its native seam (the generated
+// AstryxPageSnapshotsModule interface), with no engine type: a picture of an HTML document, drawn by an offscreen
+// WebView in a throwaway profile with the network refused, written as a PNG to the runtime's AstryxFiles cache and
+// committed only if that cache was not cleared since the capture was asked. One capture at a time for the process; only
+// the app's own runtime (its AstryxModuleHost) may take one. The rules, the queue and the job are here too. The engine
+// calls `invalidate` when its runtime goes away (its snapshots are cancelled).
 package org.astryx.platform.web
 
 import android.annotation.SuppressLint

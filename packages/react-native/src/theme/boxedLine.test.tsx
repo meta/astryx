@@ -13,7 +13,6 @@ import {View} from 'react-native';
 import type {ReactTestInstance} from 'react-test-renderer';
 import {flattenedStyle, renderWithTheme} from '../../test/render';
 import {findByTestID, findByText} from '../../test/tree';
-import {IconBadge} from '../IconBadge/IconBadge';
 import {Step} from '../Stepper/Step';
 import {Stepper} from '../Stepper/Stepper';
 import {boxedLine, textStyle, typeSize} from './typography';
@@ -102,33 +101,6 @@ describe('Stepper: the step number is centred in its dot (VA-1)', () => {
             words.props.dynamicTypeRamp === 'body',
         ).toBe(true);
       }
-    });
-  }
-});
-
-describe('IconBadge: a one-digit count is a circle with the digit centred (VA-4)', () => {
-  for (const textScale of SCALES) {
-    it(`width = height and centre offset 0 at text scale ${textScale}`, () => {
-      const {tree, a} = render(
-        <IconBadge id="b" count={3}>
-          <View testID="anchor" />
-        </IconBadge>,
-        textScale,
-      );
-      const words = findByText(findByTestID(tree.root, 'b'), '3');
-      const pill = flattenedStyle(boxOf(words));
-      const line = flattenedStyle(words);
-      const ring = num(pill.borderWidth);
-      expect(ring).toBe(a.tokens.size.borderWidth * 2);
-      // The pill's content box (inside the ring) is the line box: no taller than wide.
-      expect(num(pill.minHeight)).toBe(num(pill.minWidth));
-      expect(num(line.lineHeight) + ring * 2).toBe(num(pill.minHeight));
-      const offset =
-        (num(pill.minHeight) - ring * 2 - num(line.lineHeight)) / 2;
-      expect([textScale, offset]).toEqual([textScale, 0]);
-      expect(line.textAlign).toBe('center');
-      // The digit fits the pill's width: xs type, not the supporting size that overfilled it.
-      expect(num(line.fontSize)).toBe(typeSize(a, a.tokens.font.size.xs));
     });
   }
 });

@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxWebBundles: the registry of bundled web folders a web view shows from a private origin
+// Lab code: not a support claim. AstryxWebBundles: the registry of bundled web folders a web view shows from a private
+// origin
 // (src/specs/web/NativeAstryxWebBundles.ts; docs/architecture/web-bundled-origin.md) and the byte route their pages read
 // the app's own data over. See AstryxWebBundles.mm.
 #import <Foundation/Foundation.h>

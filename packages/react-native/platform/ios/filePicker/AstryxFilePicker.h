@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The file picker TurboModule behind the library's `filePicker` capability and `pickFiles()`
+// Lab code: not a support claim. The file picker TurboModule behind the library's `filePicker` capability and
+// `pickFiles()`
 // (src/filePicker/filePicker.ts). See AstryxFilePicker.mm.
 #import <Foundation/Foundation.h>
 

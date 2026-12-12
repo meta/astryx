@@ -10,6 +10,7 @@ import type {MicrophoneCapabilityModule} from '../capabilities';
 import {jestHarness} from './types';
 import type {ContractHarness} from './types';
 import {expectCapabilityShape, expectCommonFailure} from './shared';
+import {capabilityRevision} from '../capabilityRevision';
 
 const STATES = ['granted', 'undetermined', 'denied', 'blocked'];
 
@@ -54,7 +55,7 @@ export function describeContract(
       if (
         !result.ok &&
         AstryxAudioRecorder.isAvailable() &&
-        AstryxAudioRecorder.version() !== null
+        capabilityRevision(AstryxAudioRecorder) !== null
       )
         expect(result.reason).toBe('invalid-option');
     }

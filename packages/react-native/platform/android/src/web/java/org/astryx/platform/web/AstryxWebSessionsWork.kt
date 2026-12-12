@@ -1,11 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxWebSessions' work behind its native seam (the generated AstryxWebSessionsModule interface), with
-// no engine type: the web view's session registry. `create` validates an embedded page's session (each cookie under the
-// platform's one cookie rule, network/AstryxCookieRules.checkSessionCookie; cookies need an ephemeral store; a pin is an
-// https origin) and keeps it in memory under a random id with the namespace of the runtime that created it (its
-// AstryxModuleHost); AstryxWebView's `sessionId` prop names it, and the view applies it only when its own runtime is
-// that namespace. Nothing is written to disk or logged; a session ends with `remove` or when the process ends.
+// Lab code: not a support claim. AstryxWebSessions' work behind its native seam (the generated AstryxWebSessionsModule
+// interface), with no engine type: the web view's session registry. `create` validates an embedded page's session (each
+// cookie under the platform's one cookie rule, network/AstryxCookieRules.checkSessionCookie; cookies need an ephemeral
+// store; a pin is an https origin) and keeps it in memory under a random id with the namespace of the runtime that
+// created it (its AstryxModuleHost); AstryxWebView's `sessionId` prop names it, and the view applies it only when its
+// own runtime is that namespace. Nothing is written to disk or logged; a session ends with `remove` or when the process
+// ends.
 package org.astryx.platform.web
 
 import android.net.Uri

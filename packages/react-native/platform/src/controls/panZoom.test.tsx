@@ -14,9 +14,9 @@ import {clampPanZoomCamera} from './NativePanZoom';
 import {isPanZoomViewAvailable, PanZoomView} from './index';
 import {
   resetPlatformForTesting,
-  setNativeForTesting,
   setViewRegisteredForTesting,
 } from '../testing/index';
+import {setNativeForTesting} from '../nativeHandles';
 
 const PAN_ZOOM = 'AstryxPanZoomView';
 const commands = {animateTo: jest.fn(), setCamera: jest.fn()};

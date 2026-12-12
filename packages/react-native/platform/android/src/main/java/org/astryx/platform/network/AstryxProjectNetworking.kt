@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Per-project HTTP state on Android: the cookie store, HTTP cache and request client a Preview
-// project's runtime uses (fetch, XMLHttpRequest, WebSocket handshakes, remote images), and what local files it may
-// upload or draw. The Android side of ios/network/AstryxProjectNetworking.mm.
+// Lab code: not a support claim. Per-project HTTP state on Android: the cookie store, HTTP cache and request client a
+// Preview project's runtime uses (fetch, XMLHttpRequest, WebSocket handshakes, remote images), and what local files it
+// may upload or draw. The Android side of ios/network/AstryxProjectNetworking.mm.
 //
 // Cookies: a project's namespace gets its own AndroidX WebKit profile (`astryx-<namespace>`, ProfileStore; needs the
 // installed WebView's MULTI_PROFILE feature). The profile's CookieManager is the project's one cookie store — the
@@ -10,7 +10,7 @@
 // app's runtime uses the default CookieManager for all of them (React Native's ForwardingCookieHandler). The app's jar is
 // never reached: the project's NetworkingModule gets a client whose CookieJar is the profile's, and its own
 // ForwardingCookieHandler (used only by `Networking.clearCookies`) is pointed at the profile's CookieManager (a private
-// field set by reflection, exploration-only, as the iOS host reaches RCTDevSettings' packager connection by KVC). Where
+// field set by reflection, lab-only, as the iOS host reaches RCTDevSettings' packager connection by KVC). Where
 // the WebView has no MULTI_PROFILE, or the field is not found, the project host does not start (fails closed).
 //
 // TLS client identities (as iOS): a project's clients (fetch, XMLHttpRequest, images) and its WebSocket connections
@@ -107,7 +107,7 @@ internal object AstryxProjectNetworking {
   /**
    * React Native's client configuration with the namespace's jar and HTTP cache (`<cacheDir>/AstryxPreview/<ns>/http`),
    * and for a project its TLS client identities (AstryxIdentityKeyManager: presented only to hosts bound with
-   * AstryxClientIdentity.bindToHosts; the server's chain validated by the default trust manager as before).
+   * AstryxClientIdentity.bindToHosts; the server's chain validated by the default trust manager as usual).
    */
   fun client(context: Context, namespace: String): OkHttpClient {
     val builder =

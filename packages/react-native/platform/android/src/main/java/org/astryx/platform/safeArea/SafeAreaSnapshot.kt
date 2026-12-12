@@ -1,11 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The live window metrics AstryxSafeAreaModule answers with: the resumed activity's window safe
-// area (`systemBars | displayCutout`, the keyboard excluded) and size, in dp. Kept current on the UI thread — by a
-// global-layout listener on the resumed activity's decor view (rotation, navigation-mode and inset changes all lay the
-// window out again; AstryxActivities attaches it from process start) and by every AstryxSafeAreaProviderView when it
-// measures — so a provider mounted after a rotation, in a dialog or in a Preview project starts from today's numbers.
-// Read from any thread without blocking.
+// Lab code: not a support claim. The live window metrics AstryxSafeAreaModule answers with: the resumed activity's
+// window safe area (`systemBars | displayCutout`, the keyboard excluded) and size, in dp. Kept current on the UI thread
+// — by a global-layout listener on the resumed activity's decor view (rotation, navigation-mode and inset changes all
+// lay the window out again; AstryxActivities attaches it from process start) and by every AstryxSafeAreaProviderView
+// when it measures — so a provider mounted after a rotation, in a dialog or in a Preview project starts from today's
+// numbers. Read from any thread without blocking.
 package org.astryx.platform.safeArea
 
 import android.app.Activity

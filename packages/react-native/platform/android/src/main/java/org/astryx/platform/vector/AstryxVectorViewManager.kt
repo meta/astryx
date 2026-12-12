@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. React Native's view manager of the native component `AstryxVectorView`: it creates the engine-neutral
-// AstryxVectorView (AstryxVectorView.kt), writes the `scene` prop to its seam host, and turns the view's
+// Lab code: not a support claim. React Native's view manager of the native component `AstryxVectorView`: it creates the
+// engine-neutral AstryxVectorView (AstryxVectorView.kt), writes the `scene` prop to its seam host, and turns the view's
 // `onVectorError` into the component's direct event.
 package org.astryx.platform.vector
 

@@ -54,7 +54,11 @@ const RUNNERS = {
   },
   'api/integration/pack-check.mjs': {
     runs: "`npm pack`, `tar`, and a Node script that resolves the packed specifiers, to check a package as published, and the package's doc modules, to see which need a newer CLI",
-    sites: ['child_process.spawnSync ×2', 'loadTopicModule'],
+    sites: [
+      'child_process.spawnSync ×2',
+      'importDocModule',
+      'loadTopicModule ×2',
+    ],
   },
   'api/search/_gather-docs.mjs': {
     runs: "each extension doc of a topic, to leave an experimental extension's sections out of search",
@@ -378,8 +382,8 @@ const RUNNERS = {
     sites: ['importDocModule'],
   },
   'foundation/discovery/runner-commands.mjs': {
-    runs: "the package's topics, to find each Astryx command written with a package runner",
-    sites: ['loadTopicModule'],
+    runs: "the package's topics, to find each Astryx command written with a package runner, and each translation a topic ships, to find its problem swatch tags",
+    sites: ['importDocModule', 'loadTopicModule'],
   },
   'foundation/discovery/stray-pointers.mjs': {
     runs: "the CLI's own guides, for their names, to tell which written `astryx docs <name>` points at a doc that exists",

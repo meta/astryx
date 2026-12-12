@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The system pickers as a promise: the Photo Picker (`photos`: ActivityResultContracts
+// Lab code: not a support claim. The system pickers as a promise: the Photo Picker (`photos`: ActivityResultContracts
 // .PickVisualMedia / .PickMultipleVisualMedia; the AndroidX back-port opens the document picker where the Photo Picker
 // is missing) and the Storage Access Framework (`files`: OpenDocument / OpenMultipleDocuments with the MIME types made
 // from FileInput's `accept`). Both are launched through the current ComponentActivity's ActivityResultRegistry, one at a

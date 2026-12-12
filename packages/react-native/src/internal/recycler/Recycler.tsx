@@ -124,8 +124,8 @@ export interface RecyclerProps<T> {
    * siblings by their frames on both platforms (VoiceOver; Android's ViewGroup.addChildrenForAccessibility sorts children
    * by location), so List passes `stable` everywhere: in `row` order a recycle that sends rows from the top to the bottom
    * moves every slot that stays (React Native's differ removes and re-inserts each), and Android clears accessibility
-   * focus from a view it removes (ViewGroup.removeViewInternal), so TalkBack lost the focused row and started over at the
-   * top of the screen (Labs › Performance, build 145). The engine reads no platform itself, so benchmark screens use this
+   * focus from a view it removes (ViewGroup.removeViewInternal), so TalkBack would lose the focused row and start over at the
+   * top of the screen. The engine reads no platform itself, so benchmark screens use this
    * file unchanged.
    */
   slotOrder?: 'stable' | 'row' | undefined;
@@ -145,9 +145,9 @@ export interface RecyclerProps<T> {
    * A screen reader's page scroll clears the content padding (List passes it on Android). TalkBack's linear navigation
    * scrolls a page when it passes the last row on screen (ACTION_SCROLL_FORWARD / BACKWARD), and React Native's
    * ScrollView pages by its whole height: it does not know that the content padding is drawn chrome (a screen's top bar
-   * and status bar, a tab bar). The row after the last one on screen then came to rest under the status bar, TalkBack
-   * dropped the focus it had just given it and started over at the top of the screen (the screen title), and that row
-   * was never read (Labs › Performance, build 145). With this on and a screen reader running, a scroll that no touch
+   * and status bar, a tab bar). The row after the last one on screen then comes to rest under the status bar, TalkBack
+   * drops the focus it has just given it and starts over at the top of the screen (the screen title), and that row
+   * is never read. With this on and a screen reader running, a scroll that no touch
    * drives and the engine did not issue, and that moves exactly one viewport, is backed off by the padding it ran
    * under the moment it ends (forward: the top padding; backward: the bottom one), so the next row rests below the
    * top chrome (above the bottom chrome), as a native list pages by its height minus its padding.
@@ -862,7 +862,7 @@ function RecyclerInner<T>(
     );
   // A data change with keyed content (no row reuse): rows that enter mount new slots and rows that leave unmount theirs,
   // so an app's layout animation for an insert, removal or move animates rows in place, as FlatList cells do. Scroll
-  // renders (no input change) recycle as before.
+  // renders (no input change) recycle.
   const assignment = pool.current.assign(
     liveRows,
     keepParked,

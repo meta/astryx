@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The app bar's data as pure Kotlin, JVM-tested: bar items as the router sends them (the screen spec's
-// `StackBarItem`), menus (`AstryxMenuSpec`: `{version: 1, title?, items}` as JSON), title styles, and the large title's
-// collapse math. The view code turns them into Material views.
+// Lab code: not a support claim. The app bar's data as pure Kotlin, JVM-tested: bar items as the router sends them (the
+// screen spec's `StackBarItem`), menus (`AstryxMenuSpec`: `{version: 1, title?, items}` as JSON), title styles, and the
+// large title's collapse math. The view code turns them into Material views.
 package org.astryx.platform.navigation.stack
 
 /** One bar item (the screen spec's `StackBarItem`). Kinds: `button`, `menu`; `spacer`/`flexibleSpacer` take no room on Android. */

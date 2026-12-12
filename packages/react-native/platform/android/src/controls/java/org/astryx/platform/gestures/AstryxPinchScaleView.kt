@@ -26,7 +26,7 @@
 //   scale 1 in the frame that resets the held content scale (with content scale off too).
 // - Frames: with `framesEnabled`, every move (and the begin, at scale 1) sends `topPinchFrame` {scale, focalX, focalY}
 //   straight to Android's NativeAnimatedNodesManager (DragFrameRoute, the drag snap's route), so
-//   `Animated.attachNativeEvent` maps it and no frame crosses to JavaScript (C++ Animated on: dispatched as before).
+//   `Animated.attachNativeEvent` maps it and no frame crosses to JavaScript (C++ Animated on: dispatched as usual).
 // a11y-alternative: React Native's accessibilityActions prop — the library component's caller passes TalkBack actions that
 // do what the pinch does (a grid's larger / smaller columns; docs/architecture/gesture-accessibility.md).
 package org.astryx.platform.gestures

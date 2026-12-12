@@ -20,7 +20,6 @@ import {findByTestID, press, queryByTestID} from '../../test/tree';
 import {AstryxCapabilitiesProvider} from '../platform/capabilities/context';
 import type {NativeTextInputProps} from '../platform/presentation/controls';
 import {resetPresentationWarnings} from '../platform/presentation/usePresentation';
-import {SearchField} from '../SearchField/SearchField';
 import {SearchBox} from '../SearchField/internal/SearchBox';
 import {TextInput} from '../TextInput/TextInput';
 import {TextInputBody} from '../TextInput/TextInput.shared';
@@ -133,38 +132,6 @@ describe('SearchInput', () => {
         'presentation',
       ]),
     );
-  });
-
-  it('draws the field SearchField draws, with endContent in its end slot (SearchField is its deprecated alias)', () => {
-    // SearchField (the deprecated alias) draws the same search box.
-    expect(
-      renderWithTheme(
-        <SearchField label="Search places" value="" onChange={() => {}} />,
-      ).root.findAllByType(SearchBox),
-    ).toHaveLength(1);
-    const tree = renderWithTheme(
-      <SearchInput
-        id="search"
-        label="Search places"
-        value=""
-        endContent={avatar}
-      />,
-    );
-    const box = tree.root.findByType(SearchBox);
-    expect(box.props.trailing).toBe(avatar);
-    expect(box.props).not.toHaveProperty('endContent');
-    expect(queryByTestID(tree.root, 'avatar')).not.toBeNull();
-    // The search defaults: Search key, sentence capitalization, no autocorrection, no AutoFill; named by the label.
-    expect(field(tree).props).toMatchObject({
-      enterKeyHint: 'search',
-      autoCapitalize: 'sentences',
-      autoCorrect: false,
-      textContentType: 'none',
-      autoComplete: 'off',
-      accessibilityLabel: 'Search places',
-      accessibilityRole: 'search',
-      placeholder: 'Search',
-    });
   });
 
   it('iOS: Cancel replaces the end content while editing, clears, blurs and calls onCancel; the clear button does not cancel', () => {

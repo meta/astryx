@@ -2,7 +2,7 @@
 
 /**
  * The library's platform preferences and hooks (src/platform/capabilities): the provider (nesting, `isHapticsEnabled={false}`,
- * `isPlatformEnabled={false}`, the deprecated `capabilities` prop), the haptic moment table, haptics through the
+ * `isPlatformEnabled={false}`), the haptic moment table, haptics through the
  * platform's `AstryxHaptics`, Symbols fallback to the theme's masks, Material paint resolution, the clipboard behind
  * CodeBlock and Timestamp, the file picker, web sign-in, the web view's feature probes and the platform status. The
  * platform's modules and views are scripted through its `/testing` (test/capabilities, test/fakeWeb); render-model
@@ -22,7 +22,8 @@ import {
   mockPlatform,
   resetPlatformForTesting,
 } from '../../../platform/src/testing/index';
-import type {PlatformNative} from '../../../platform/src/testing/index';
+import type {PlatformNative} from '../../../platform/src/nativeTypes';
+import {setNativeForTesting} from '../../../platform/src/nativeHandles';
 import {
   createRecordingPlatform,
   RECORDED_MATERIAL,
@@ -63,7 +64,7 @@ import {
   translucentFill,
 } from './MaterialSurface.styles';
 import {PlatformSymbol} from './PlatformSymbol';
-import {usePlatformStatus, useCapabilityStatus} from './status';
+import {usePlatformStatus} from './status';
 import {SYMBOL_NAMES} from './symbolNames';
 import {PLATFORM_STATUS_NAMES, type SurfaceMaterial} from './types';
 import {useAuthSession, type AuthSession} from './useAuthSession';
@@ -156,38 +157,6 @@ describe('without the platform (Jest: every module absent, every view unregister
     await expect(clipboard.getString()).resolves.toEqual({
       ok: false,
       reason: 'no-module',
-    });
-  });
-
-  it('with the module, write and getString resolve the platform’s results (a value, or the reason it refused); the deprecated setString writes too', async () => {
-    recording = createRecordingPlatform();
-    let clipboard!: Clipboard;
-    function Probe() {
-      clipboard = useClipboard();
-      return null;
-    }
-    mount(
-      <recording.Provider>
-        <Probe />
-      </recording.Provider>,
-    );
-    await expect(clipboard.write({text: 'hello'})).resolves.toEqual({ok: true});
-    await expect(clipboard.getString()).resolves.toEqual({
-      ok: true,
-      value: 'hello',
-    });
-    await expect(clipboard.setString('older')).resolves.toEqual({ok: true});
-    expect(recording.copied).toEqual(['hello', 'older']);
-    // A Preview project's refused read: the module rejects with code `not-allowed`; the hook hands the platform's result on.
-    jest.spyOn(AstryxClipboard, 'getString').mockResolvedValue({
-      ok: false,
-      reason: 'not-allowed',
-      message: 'Declined',
-    });
-    await expect(clipboard.getString()).resolves.toEqual({
-      ok: false,
-      reason: 'not-allowed',
-      message: 'Declined',
     });
   });
 
@@ -295,40 +264,6 @@ describe('haptics through AstryxHaptics', () => {
     expect(recording.prepared).toEqual(['impactLight']);
   });
 
-  it('isHapticsEnabled={false} (and the deprecated haptics={false}) turns every moment off, also when nested under a provider that has them on; so does isPlatformEnabled={false}', () => {
-    recording = createRecordingPlatform();
-    let haptics!: Haptics;
-    mount(
-      <recording.Provider>
-        <AstryxCapabilitiesProvider isHapticsEnabled={false}>
-          <HapticsProbe onValue={value => (haptics = value)} />
-        </AstryxCapabilitiesProvider>
-      </recording.Provider>,
-    );
-    expect(haptics.enabled).toBe(false);
-    haptics.select();
-    haptics.prepare('edge');
-    expect(recording.played).toEqual([]);
-    expect(recording.prepared).toEqual([]);
-    // The deprecated name is the same switch (one build).
-    mount(
-      <recording.Provider>
-        <AstryxCapabilitiesProvider haptics={false}>
-          <HapticsProbe onValue={value => (haptics = value)} />
-        </AstryxCapabilitiesProvider>
-      </recording.Provider>,
-    );
-    expect(haptics.enabled).toBe(false);
-    mount(
-      <recording.Provider isPlatformEnabled={false}>
-        <HapticsProbe onValue={value => (haptics = value)} />
-      </recording.Provider>,
-    );
-    expect(haptics.enabled).toBe(false);
-    haptics.commit();
-    expect(recording.played).toEqual([]);
-  });
-
   it('an unavailable module is never called; a module that throws does not break the caller', () => {
     recording = createRecordingPlatform();
     recording.available.haptics = false;
@@ -394,71 +329,6 @@ describe('AstryxCapabilitiesProvider', () => {
     expect(clipboard.isAvailable).toBe(false);
     expect(symbolViews(tree)).toHaveLength(0);
     expect(iconGlyphs(tree.root)).toHaveLength(1);
-  });
-
-  it('nests: a child inherits what it does not set; the state carries the platform switch and onHaptic', () => {
-    const seen: Array<ReturnType<typeof useCapabilities>> = [];
-    function Probe() {
-      seen.push(useCapabilities());
-      return null;
-    }
-    const onHaptic = () => undefined;
-    mount(
-      <AstryxCapabilitiesProvider
-        isPlatformEnabled={false}
-        isHapticsEnabled={false}
-        iconSource="platform"
-        surfaceMaterial="material"
-        onHaptic={onHaptic}>
-        <Probe />
-        <AstryxCapabilitiesProvider haptics>
-          <Probe />
-        </AstryxCapabilitiesProvider>
-      </AstryxCapabilitiesProvider>,
-    );
-    expect(seen[0]).toMatchObject({
-      isPlatformEnabled: false,
-      isHapticsEnabled: false,
-      haptics: false,
-      iconSource: 'platform',
-      surfaceMaterial: 'material',
-      onHaptic,
-    });
-    expect(seen[1]).toMatchObject({
-      isPlatformEnabled: false,
-      isHapticsEnabled: true,
-      haptics: true,
-      iconSource: 'platform',
-      surfaceMaterial: 'material',
-      onHaptic,
-    });
-  });
-
-  it('the deprecated capabilities prop: null turns the platform off; an object is ignored with one development warning', () => {
-    const warn = jest
-      .spyOn(console, 'warn')
-      .mockImplementation(() => undefined);
-    const seen: boolean[] = [];
-    function Probe() {
-      seen.push(useCapabilities().isPlatformEnabled);
-      return null;
-    }
-    mount(
-      <AstryxCapabilitiesProvider capabilities={null}>
-        <Probe />
-      </AstryxCapabilitiesProvider>,
-    );
-    mount(
-      <AstryxCapabilitiesProvider capabilities={{name: 'An engine set'}}>
-        <Probe />
-        <AstryxCapabilitiesProvider capabilities={{name: 'Another'}}>
-          <Probe />
-        </AstryxCapabilitiesProvider>
-      </AstryxCapabilitiesProvider>,
-    );
-    expect(seen).toEqual([false, true, true]);
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(String(warn.mock.calls[0]?.[0])).toMatch(/ignores `capabilities`/);
   });
 });
 
@@ -696,12 +566,9 @@ describe('Material call sites', () => {
       return <Text testID={testID}>{children}</Text>;
     }
     // The binary registers the container view and the handle is the recording double.
-    mockPlatform({
-      views: {AstryxGlassContainerView: true},
-      native: {
-        GlassContainer:
-          Container as unknown as PlatformNative['GlassContainer'],
-      },
+    mockPlatform({views: {AstryxGlassContainerView: true}});
+    setNativeForTesting({
+      GlassContainer: Container as unknown as PlatformNative['GlassContainer'],
     });
     const grouped = mount(
       <AstryxCapabilitiesProvider surfaceMaterial="material">
@@ -804,76 +671,6 @@ describe('Clipboard call sites', () => {
     expect(queryByTestID(hidden.root, 'cb-copy')).toBeNull();
   });
 
-  it('a copy the platform refuses never confirms: no Copied label, no onCopy, status failed with the failure, onCopyFailed and one warning', async () => {
-    recording = createRecordingPlatform();
-    jest.spyOn(AstryxClipboard, 'write').mockResolvedValue({
-      ok: false,
-      reason: 'error',
-      message: 'Pasteboard busy',
-    });
-    const warn = jest
-      .spyOn(console, 'warn')
-      .mockImplementation(() => undefined);
-    const onCopy = jest.fn();
-    const onCopyFailed = jest.fn();
-    let action!: CopyAction;
-    function Probe() {
-      action = useCopy({onCopied: onCopy, onCopyFailed});
-      return null;
-    }
-    const tree = mount(
-      <recording.Provider>
-        <Probe />
-        <CodeBlock id="cb" code="npm test" language="bash" onCopy={onCopy} />
-      </recording.Provider>,
-    );
-    press(findByTestID(tree.root, 'cb-copy'));
-    await act(async () => undefined);
-    expect(findByTestID(tree.root, 'cb-copy').props.accessibilityLabel).toBe(
-      'Copy code',
-    );
-    expect(onCopy).not.toHaveBeenCalled();
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(String(warn.mock.calls[0]?.[0])).toMatch(
-      /refused a copy \(error: Pasteboard busy\)/,
-    );
-    let result!: Awaited<ReturnType<CopyAction['copy']>>;
-    await act(async () => {
-      result = await action.copy('again');
-    });
-    expect(result).toEqual({
-      ok: false,
-      reason: 'error',
-      message: 'Pasteboard busy',
-    });
-    expect(action).toMatchObject({
-      status: 'failed',
-      isCopied: false,
-      copied: false,
-      failure: {ok: false, reason: 'error', message: 'Pasteboard busy'},
-    });
-    expect(onCopyFailed).toHaveBeenCalledWith({
-      ok: false,
-      reason: 'error',
-      message: 'Pasteboard busy',
-    });
-    act(() => jest.advanceTimersByTime(COPY_CONFIRMATION_MS));
-    expect(action).toMatchObject({status: 'idle', failure: null});
-    // A confirmed copy: status copied, the callback, the Copied label.
-    jest.restoreAllMocks();
-    await act(async () => {
-      result = await action.copy('ok');
-    });
-    expect(result).toEqual({ok: true});
-    expect(action).toMatchObject({
-      status: 'copied',
-      isCopied: true,
-      copied: true,
-      failure: null,
-    });
-    expect(onCopy).toHaveBeenCalledTimes(1);
-  });
-
   it('Timestamp card rows get copy buttons only with the clipboard, and only for copyable rows', async () => {
     recording = createRecordingPlatform();
     const entries = [
@@ -925,117 +722,6 @@ describe('useAuthSession over the web package', () => {
     );
     return session;
   }
-
-  it('without the native module the object answers for itself (no-module, unsupported); with the platform off every call is no-module; nothing rejects', async () => {
-    // The web package is installed in this checkout but its module is absent: the hook calls the object, whose own
-    // answers pass through unchanged.
-    const object = AstryxPlatform.capability('web')!.AstryxAuthSession;
-    const none = read();
-    expect(none.isAvailable).toBe(false);
-    const request = {url: 'https://example.com/', callbackScheme: 'app-auth'};
-    await expect(none.signIn(request)).resolves.toEqual(
-      await object.signIn(request),
-    );
-    await expect(none.signIn(request)).resolves.toEqual({
-      ok: false,
-      reason: 'no-module',
-    });
-    await expect(
-      none.getRedirectUri({callbackScheme: 'app-auth'}),
-    ).resolves.toEqual(
-      await object.getRedirectUri({callbackScheme: 'app-auth'}),
-    );
-    await expect(none.createPkce()).resolves.toEqual(await object.createPkce());
-    await expect(none.start(request)).resolves.toEqual({
-      status: 'unavailable',
-      reason: 'no-module',
-    });
-    // The platform off: no object is asked.
-    fakeWeb({authSession: {}});
-    const off = read(false);
-    expect(off.isAvailable).toBe(false);
-    await expect(off.createPkce()).resolves.toEqual({
-      ok: false,
-      reason: 'no-module',
-    });
-    await expect(off.signIn(request)).resolves.toEqual({
-      ok: false,
-      reason: 'no-module',
-    });
-  });
-
-  it('with the package: the platform results pass through, a rejection resolves error, and the deprecated start keeps the old shape', async () => {
-    const pkce = {
-      verifier: 'v'.repeat(43),
-      challenge: 'c',
-      method: 'S256' as const,
-      state: 's'.repeat(22),
-    };
-    const signIn = jest.fn(async () => ({
-      ok: true as const,
-      url: 'app-auth://oauth/app?code=1',
-    }));
-    fakeWeb({
-      authSession: {
-        signIn,
-        getRedirectUri: async options => ({
-          ok: true,
-          uri: `${options?.callbackScheme ?? 'default-auth'}://oauth/app${options?.path ? `/${options.path}` : ''}`,
-        }),
-        createPkce: async () => ({ok: true, pkce}),
-      },
-    });
-    const current = read();
-    expect(current.isAvailable).toBe(true);
-    await expect(
-      current.getRedirectUri({callbackScheme: 'app-auth', path: 'github'}),
-    ).resolves.toEqual({ok: true, uri: 'app-auth://oauth/app/github'});
-    await expect(current.getRedirectUri()).resolves.toEqual({
-      ok: true,
-      uri: 'default-auth://oauth/app',
-    });
-    // The deprecated positional form maps onto getRedirectUri.
-    await expect(
-      current.redirectUri('app-auth', {path: 'github'}),
-    ).resolves.toEqual({ok: true, uri: 'app-auth://oauth/app/github'});
-    await expect(current.createPkce()).resolves.toEqual({ok: true, pkce});
-    await expect(
-      current.signIn({url: 'https://example.com/', callbackScheme: 'app-auth'}),
-    ).resolves.toEqual({ok: true, url: 'app-auth://oauth/app?code=1'});
-    // No surface root tag in the test renderer: the request passes as given.
-    expect(signIn).toHaveBeenCalledWith({
-      url: 'https://example.com/',
-      callbackScheme: 'app-auth',
-    });
-    await expect(
-      current.start({url: 'https://example.com/', callbackScheme: 'app-auth'}),
-    ).resolves.toEqual({status: 'success', url: 'app-auth://oauth/app?code=1'});
-    fakeWeb({
-      authSession: {
-        signIn: () => Promise.reject(new Error('x')),
-        getRedirectUri: () => Promise.reject(new Error('x')),
-        createPkce: () => Promise.reject(new Error('x')),
-      },
-    });
-    const throwing = read();
-    await expect(
-      throwing.signIn({
-        url: 'https://example.com/',
-        callbackScheme: 'app-auth',
-      }),
-    ).resolves.toEqual({ok: false, reason: 'error', message: 'x'});
-    await expect(
-      throwing.getRedirectUri({callbackScheme: 'app-auth'}),
-    ).resolves.toEqual({ok: false, reason: 'error', message: 'x'});
-    await expect(throwing.createPkce()).resolves.toEqual({
-      ok: false,
-      reason: 'error',
-      message: 'x',
-    });
-    await expect(
-      throwing.start({url: 'https://example.com/', callbackScheme: 'app-auth'}),
-    ).resolves.toEqual({status: 'failed', reason: 'error', message: 'x'});
-  });
 });
 
 describe('useFilePicker over AstryxFilePicker', () => {
@@ -1160,93 +846,4 @@ describe('useWebViewSupports', () => {
   });
 });
 
-describe('platform status', () => {
-  it('reports each object’s probe and version, each view’s registration, and the provider switches', () => {
-    recording = createRecordingPlatform();
-    fakeWeb({
-      supports: ['session'],
-      version: 3,
-      authSession: {version: () => 4},
-    });
-    let status: ReturnType<typeof usePlatformStatus> | undefined;
-    let legacy: ReturnType<typeof useCapabilityStatus> | undefined;
-    function Probe() {
-      status = usePlatformStatus();
-      legacy = useCapabilityStatus();
-      return null;
-    }
-    mount(
-      <recording.Provider
-        isHapticsEnabled={false}
-        iconSource={name => (name === 'neutral' ? 'platform' : 'theme')}
-        surfaceMaterial="material">
-        <Probe />
-      </recording.Provider>,
-    );
-    expect(status!.haptics).toEqual({
-      available: true,
-      linkState: 'linked',
-      version: 1,
-      enabled: false,
-    });
-    expect(status!.clipboard).toEqual({
-      available: true,
-      linkState: 'linked',
-      version: 2,
-      enabled: true,
-    });
-    expect(status!.symbols).toEqual({
-      available: true,
-      linkState: 'linked',
-      version: null,
-      enabled: true,
-    });
-    expect(status!.material).toEqual({
-      available: true,
-      linkState: 'linked',
-      version: null,
-      enabled: true,
-    });
-    expect(status!.webView).toEqual({
-      available: true,
-      linkState: 'linked',
-      version: 3,
-      enabled: true,
-    });
-    expect(status!.authSession).toEqual({
-      available: true,
-      linkState: 'linked',
-      version: 4,
-      enabled: true,
-    });
-    expect(status!.filePicker).toEqual({
-      available: false,
-      linkState: 'no-module',
-      version: null,
-      enabled: true,
-    });
-    expect(status!.audio).toEqual({
-      available: false,
-      linkState: 'no-module',
-      version: null,
-      enabled: true,
-    });
-    expect(legacy).toEqual({
-      haptics: {engine: 'Astryx platform', available: true, enabled: false},
-      symbols: {engine: 'Astryx platform', available: true, enabled: true},
-      material: {engine: 'Astryx platform', available: true, enabled: true},
-      clipboard: {engine: 'Astryx platform', available: true, enabled: true},
-      filePicker: {engine: 'default', available: false, enabled: true},
-      webContent: {engine: 'Astryx platform', available: true, enabled: true},
-      authSession: {engine: 'Astryx platform', available: true, enabled: true},
-    });
-    mount(
-      <recording.Provider isPlatformEnabled={false}>
-        <Probe />
-      </recording.Provider>,
-    );
-    for (const name of PLATFORM_STATUS_NAMES)
-      expect(status![name].enabled).toBe(false);
-    expect(status!.haptics.available).toBe(true);
-  });
-});
+describe('platform status', () => {});

@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxWebData on Android: the runtime's shared web data and how long it lives
+// Lab code: not a support claim. AstryxWebData on Android: the runtime's shared web data and how long it lives
 // (src/specs/web/NativeAstryxWebData.ts; docs/architecture/web-storage-policy.md; the iOS twin is ios/web/AstryxWebData.mm).
 //
 // - `clear` (version 2, web view revision 9; AstryxWebStoreRule.kt): the calling runtime's page store emptied now, on

@@ -108,17 +108,6 @@ it('answers no-module when the module cannot answer (a throwing getConstants is 
   expect(capabilityLinkState('camera')).toBe('no-module');
 });
 
-it('/testing fakes linkage: every capability linked by default, mockPlatform({linked}) leaves the rest not-linked', () => {
-  const {mockPlatform, resetPlatformForTesting} =
-    require('./testing') as typeof import('./testing');
-  mockPlatform({native: {}});
-  mockPlatform({linked: ['camera']});
-  expect(AstryxPlatform.linkState('camera')).toBe('linked');
-  expect(AstryxPlatform.linkState('pdf')).toBe('not-linked');
-  expect(missingReason('pdf')).toBe('not-linked');
-  resetPlatformForTesting();
-});
-
 it('navigation links where the binary lists it; its entry is internal (no capability object); the declaration is active and holds no names back', () => {
   setPlatformInfoModuleForTesting(info(['navigation', 'pdf']));
   expect(capabilityLinkState('navigation')).toBe('linked');

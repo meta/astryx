@@ -208,7 +208,7 @@ describe('ChatComposerInput', () => {
   });
 
   describe('Android hardware Enter with a render committed between key down and key up', () => {
-    // A slower frame (3-button navigation on the emulator, build 127) let React commit the send's render (the cleared
+    // A slower frame (3-button navigation on the emulator) lets React commit the send's render (the cleared
     // draft) between the key-down and key-up editor actions. The key up carries the field's native text, still the sent
     // text until the clear reaches the native view: it must neither send again nor put the text back in the field.
     const ev = (text: string) => ({nativeEvent: {text}});

@@ -18,43 +18,43 @@
 
 - (void)testLaunchModuleIsTheDefaultWithoutAnArgument
 {
-  NSDictionary *info = @{AstryxLaunchModuleKey : @"ArtifactsLive", AstryxLaunchModulesKey : @[ @"ArtifactsLiveMock" ]};
-  XCTAssertEqualObjects(AstryxLaunchModuleName(info, @{}), @"ArtifactsLive");
-  XCTAssertEqualObjects(AstryxLaunchModuleName(info, nil), @"ArtifactsLive");
+  NSDictionary *info = @{AstryxLaunchModuleKey : @"ShowcaseLive", AstryxLaunchModulesKey : @[ @"ShowcaseLiveMock" ]};
+  XCTAssertEqualObjects(AstryxLaunchModuleName(info, @{}), @"ShowcaseLive");
+  XCTAssertEqualObjects(AstryxLaunchModuleName(info, nil), @"ShowcaseLive");
 }
 
 - (void)testAListedArgumentPicksThatModule
 {
-  NSDictionary *info = @{AstryxLaunchModuleKey : @"ArtifactsLive", AstryxLaunchModulesKey : @[ @"ArtifactsLiveMock", @"ArtifactsUnmountBench" ]};
-  XCTAssertEqualObjects(AstryxLaunchModuleName(info, @{AstryxLaunchModuleArgument : @"ArtifactsUnmountBench"}), @"ArtifactsUnmountBench");
+  NSDictionary *info = @{AstryxLaunchModuleKey : @"ShowcaseLive", AstryxLaunchModulesKey : @[ @"ShowcaseLiveMock", @"ShowcaseUnmountBench" ]};
+  XCTAssertEqualObjects(AstryxLaunchModuleName(info, @{AstryxLaunchModuleArgument : @"ShowcaseUnmountBench"}), @"ShowcaseUnmountBench");
 }
 
 - (void)testAnUnlistedArgumentIsIgnored
 {
-  NSDictionary *info = @{AstryxLaunchModuleKey : @"ArtifactsLive", AstryxLaunchModulesKey : @[ @"ArtifactsLiveMock" ]};
-  XCTAssertEqualObjects(AstryxLaunchModuleName(info, @{AstryxLaunchModuleArgument : @"Evil"}), @"ArtifactsLive");
+  NSDictionary *info = @{AstryxLaunchModuleKey : @"ShowcaseLive", AstryxLaunchModulesKey : @[ @"ShowcaseLiveMock" ]};
+  XCTAssertEqualObjects(AstryxLaunchModuleName(info, @{AstryxLaunchModuleArgument : @"Evil"}), @"ShowcaseLive");
 }
 
 - (void)testWithoutAListEveryArgumentIsIgnored
 {
   // A shipped shell: the generator writes no AstryxLaunchModules, so a launch argument never changes the module.
-  NSDictionary *info = @{AstryxLaunchModuleKey : @"ArtifactsLive"};
-  XCTAssertEqualObjects(AstryxLaunchModuleName(info, @{AstryxLaunchModuleArgument : @"ArtifactsLive"}), @"ArtifactsLive");
-  XCTAssertEqualObjects(AstryxLaunchModuleName(info, @{AstryxLaunchModuleArgument : @"ArtifactsLiveMock"}), @"ArtifactsLive");
+  NSDictionary *info = @{AstryxLaunchModuleKey : @"ShowcaseLive"};
+  XCTAssertEqualObjects(AstryxLaunchModuleName(info, @{AstryxLaunchModuleArgument : @"ShowcaseLive"}), @"ShowcaseLive");
+  XCTAssertEqualObjects(AstryxLaunchModuleName(info, @{AstryxLaunchModuleArgument : @"ShowcaseLiveMock"}), @"ShowcaseLive");
   XCTAssertEqualObjects(AstryxLaunchModuleName(@{AstryxLaunchModuleKey : @"App", AstryxLaunchModulesKey : @"not-a-list"}, @{AstryxLaunchModuleArgument : @"App"}), @"App");
 }
 
 - (void)testAnAliasArgumentCountsOnlyWhenTheShellListsIt
 {
-  NSDictionary *info = @{AstryxLaunchModuleKey : @"ArtifactsLive", AstryxLaunchModulesKey : @[ @"ArtifactsLiveMock" ], AstryxLaunchModuleArgumentsKey : @[ @"AstryxLaunchModule", @"ArtifactsModule" ]};
-  XCTAssertEqualObjects(AstryxLaunchModuleName(info, @{@"ArtifactsModule" : @"ArtifactsLiveMock"}), @"ArtifactsLiveMock");
-  XCTAssertEqualObjects(AstryxLaunchModuleRequested(info, @{@"ArtifactsModule" : @"Evil"}), @"Evil");
-  XCTAssertEqualObjects(AstryxLaunchModuleName(info, @{@"ArtifactsModule" : @"Evil"}), @"ArtifactsLive");
+  NSDictionary *info = @{AstryxLaunchModuleKey : @"ShowcaseLive", AstryxLaunchModulesKey : @[ @"ShowcaseLiveMock" ], AstryxLaunchModuleArgumentsKey : @[ @"AstryxLaunchModule", @"ShowcaseModule" ]};
+  XCTAssertEqualObjects(AstryxLaunchModuleName(info, @{@"ShowcaseModule" : @"ShowcaseLiveMock"}), @"ShowcaseLiveMock");
+  XCTAssertEqualObjects(AstryxLaunchModuleRequested(info, @{@"ShowcaseModule" : @"Evil"}), @"Evil");
+  XCTAssertEqualObjects(AstryxLaunchModuleName(info, @{@"ShowcaseModule" : @"Evil"}), @"ShowcaseLive");
   // The platform's own name wins when both are given; without the aliases key an alias is ignored.
-  XCTAssertEqualObjects(AstryxLaunchModuleRequested(info, @{@"AstryxLaunchModule" : @"A", @"ArtifactsModule" : @"B"}), @"A");
-  NSDictionary *plain = @{AstryxLaunchModuleKey : @"ArtifactsLive", AstryxLaunchModulesKey : @[ @"ArtifactsLiveMock" ]};
-  XCTAssertNil(AstryxLaunchModuleRequested(plain, @{@"ArtifactsModule" : @"ArtifactsLiveMock"}));
-  XCTAssertEqualObjects(AstryxLaunchModuleName(plain, @{@"ArtifactsModule" : @"ArtifactsLiveMock"}), @"ArtifactsLive");
+  XCTAssertEqualObjects(AstryxLaunchModuleRequested(info, @{@"AstryxLaunchModule" : @"A", @"ShowcaseModule" : @"B"}), @"A");
+  NSDictionary *plain = @{AstryxLaunchModuleKey : @"ShowcaseLive", AstryxLaunchModulesKey : @[ @"ShowcaseLiveMock" ]};
+  XCTAssertNil(AstryxLaunchModuleRequested(plain, @{@"ShowcaseModule" : @"ShowcaseLiveMock"}));
+  XCTAssertEqualObjects(AstryxLaunchModuleName(plain, @{@"ShowcaseModule" : @"ShowcaseLiveMock"}), @"ShowcaseLive");
 }
 
 - (void)testNoModuleKeyIsNil
@@ -65,8 +65,8 @@
 
 - (void)testLaunchArgumentsAreTheProcessArgumentsAsPairs
 {
-  NSDictionary *pairs = AstryxLaunchArguments(@[ @"/path/App", @"-AstryxLaunchModule", @"ArtifactsLiveMock", @"-Flag", @"-Other", @"x", @"-Dangling" ]);
-  XCTAssertEqualObjects(pairs, (@{@"AstryxLaunchModule" : @"ArtifactsLiveMock", @"Other" : @"x"}));
+  NSDictionary *pairs = AstryxLaunchArguments(@[ @"/path/App", @"-AstryxLaunchModule", @"ShowcaseLiveMock", @"-Flag", @"-Other", @"x", @"-Dangling" ]);
+  XCTAssertEqualObjects(pairs, (@{@"AstryxLaunchModule" : @"ShowcaseLiveMock", @"Other" : @"x"}));
   XCTAssertEqualObjects(AstryxLaunchArguments(@[ @"/path/App" ]), @{});
   XCTAssertEqualObjects(AstryxLaunchArguments(@[]), @{});
 }

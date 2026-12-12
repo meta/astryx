@@ -129,7 +129,7 @@ describe('IconButton surface="glass"', () => {
     ]);
   });
 
-  it("iOS: keeps its size (and its glyph's) at every text size, as the system's glass buttons (build 57 AX5: a 114 pt rounded square), with the large content viewer; Android grows past the touch target; the accessible name and press stay", () => {
+  it("iOS: keeps its size (and its glyph's) at every text size, as the system's glass buttons (at AX5 a grown one would be a 114 pt rounded square), with the large content viewer; Android grows past the touch target; the accessible name and press stay", () => {
     const onClick = jest.fn();
     const original = Platform.OS;
     try {
@@ -370,8 +370,8 @@ describe('IconButton surface="glass"', () => {
         node => node.props.testID === 'g-primary-glass',
       )[0]!;
       expect(primary.props.tint).toBeDefined();
-      // Dark mode: the glass carries the neutral veil, so the circle reads on a flat dark page (build 60: untinted glass
-      // painted #1a on the #1b page); the drawn circle under it stays clear.
+      // Dark mode: the glass carries the neutral veil, so the circle reads on a flat dark page (untinted glass
+      // paints #1a on the #1b page); the drawn circle under it stays clear.
       const dark = renderWithTheme(
         <AstryxCapabilitiesProvider isHapticsEnabled={false}>
           <IconButton

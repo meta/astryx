@@ -1,17 +1,14 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Token's selectable variants and TokenGroup. They draw exactly what the deprecated Chip and ChipGroup drew: the trees
- * are compared node for node in both modes and on both platforms, and a plain Token is unchanged. These tests check the
- * view tree, not what a device draws.
+ * Token's selectable variants and TokenGroup, in both modes and on both platforms, and a plain Token. These tests check
+ * the view tree, not what a device draws.
  */
 import React from 'react';
 import type {ReactTestRenderer} from 'react-test-renderer';
 import {renderWithTheme} from '../../test/render';
 import {selectingPlatform} from '../../test/platform';
 import {findAllByRole, findByTestID, press} from '../../test/tree';
-import {Chip} from '../Chip/Chip';
-import {ChipGroup} from '../Chip/ChipGroup';
 import {Token, type TokenChipCoreProps} from './Token';
 import {TokenGroup} from './TokenGroup';
 
@@ -53,59 +50,6 @@ const CASES: ReadonlyArray<[string, TokenChipCoreProps]> = [
 ];
 
 describe('Token selectable variants', () => {
-  for (const os of ['ios', 'android'] as const) {
-    for (const mode of ['light', 'dark'] as const) {
-      it.each(CASES)(
-        `draws what Chip drew (%s, ${os}, ${mode})`,
-        (_name, props) => {
-          selectingPlatform(os, () => {
-            const old = shape(
-              renderWithTheme(<Chip id="c" {...props} />, {mode}),
-            );
-            const now = shape(
-              renderWithTheme(<Token id="c" {...props} />, {mode}),
-            );
-            expect(now).toEqual(old);
-          });
-        },
-      );
-
-      it(`TokenGroup draws what ChipGroup drew (${os}, ${mode})`, () => {
-        selectingPlatform(os, () => {
-          for (const layout of ['wrap', 'scroll'] as const) {
-            const group = {
-              id: 'g',
-              label: 'Filters',
-              type: 'multiple' as const,
-              value: ['a'],
-              onChange: noop,
-              layout,
-            };
-            const old = shape(
-              renderWithTheme(
-                <ChipGroup {...group}>
-                  <Chip label="A" value="a" />
-                  <Chip label="B" value="b" />
-                </ChipGroup>,
-                {mode},
-              ),
-            );
-            const now = shape(
-              renderWithTheme(
-                <TokenGroup {...group}>
-                  <Token label="A" value="a" />
-                  <Token label="B" value="b" />
-                </TokenGroup>,
-                {mode},
-              ),
-            );
-            expect(now).toEqual(old);
-          }
-        });
-      });
-    }
-  }
-
   it('a filter token toggles', () => {
     const onSelectedChange = jest.fn();
     const tree = renderWithTheme(

@@ -420,7 +420,7 @@ export function SheetConfirmation({
       onOpenChange={next => (next ? undefined : onCancel())}
       label={title}
       height="hug"
-      hasCloseButton={false}
+      closeButton="hidden"
       {...childID('sheet')}>
       <View style={styles.confirmation}>
         <View style={styles.confirmationWords}>

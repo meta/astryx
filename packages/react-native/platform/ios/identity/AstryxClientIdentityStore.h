@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Where the client identities live (Keychain), per runtime namespace, and how a namespace's requests
-// find the identity bound to a host. Used by AstryxClientIdentity (the module), the Preview project's HTTP handler and
-// WebSocket provider, and AstryxStorage.clearProjectData. See AstryxClientIdentityStore.mm.
+// Lab code: not a support claim. Where the client identities live (Keychain), per runtime namespace, and how a
+// namespace's requests find the identity bound to a host. Used by AstryxClientIdentity (the module), the Preview
+// project's HTTP handler and WebSocket provider, and AstryxStorage.clearProjectData. See AstryxClientIdentityStore.mm.
 #import <Foundation/Foundation.h>
 #import <Security/Security.h>
 

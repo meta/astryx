@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The native Button for the library's presentation seam on Android: a Material 3 MaterialButton
+// Lab code: not a support claim. The native Button for the library's presentation seam on Android: a Material 3
+// MaterialButton
 // (Material Components 1.14), styled in code from the Astryx props so one view can change variant without being
 // recreated.
 //

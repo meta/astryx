@@ -2,7 +2,7 @@
 
 /**
  * The component inspector's registry (docs/showcase/inspector.md): which public library components are mounted, each
- * as `{id, name, ref, parentId}`, so an app's overlay can measure and label them. Exploration-only.
+ * as `{id, name, ref, parentId}`, so an app's overlay can measure and label them. Lab code: not a support claim.
  *
  * - Recording happens only while an InspectProvider is active (`useInspectable`); an absent or idle provider records
  *   nothing.

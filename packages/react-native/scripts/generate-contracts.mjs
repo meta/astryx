@@ -345,7 +345,7 @@ export function applyProbe(root, probe) {
 }
 
 /**
- * `name: value` pairs of a native revision table (the same tables check-platform-capabilities reads), constants resolved
+ * `name: value` pairs of a native revision table (the same tables the platform capability check reads), constants resolved
  * from `files`; `groups` says which match groups hold the name and the value.
  */
 function tableOf(text, pattern, files, groups = [1, 2]) {

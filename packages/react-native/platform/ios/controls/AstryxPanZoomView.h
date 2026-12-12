@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The native pan and zoom surface (AstryxPanZoomView revision 3): a UIScrollView-based 2D canvas with a
-// programmatic camera. See AstryxPanZoomView.mm.
+// Lab code: not a support claim. The native pan and zoom surface (AstryxPanZoomView revision 3): a UIScrollView-based
+// 2D canvas with a programmatic camera. See AstryxPanZoomView.mm.
 #import <React/RCTViewComponentView.h>
 #import <UIKit/UIKit.h>
 

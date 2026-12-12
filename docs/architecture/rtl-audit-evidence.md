@@ -274,9 +274,6 @@ component/composition contract; absent or invalid dimensions produce an error.
   applicability surface, absent from the base implementation.
 - `apps/storybook/.storybook/preview.tsx` — planned resolved story metadata on the
   existing Storybook root, without a wrapper or sibling around the rendered story.
-- `apps/storybook/stories/SVGIconRegistry.stories.tsx` — reference glyph data;
-  association with the SVGIcon owner and D1 metadata await the fixture-policy
-  implementation.
 - `apps/storybook/rtl-audit/verified-not-applicable.json` — verified-N/A registry;
   OQ1 sets its admission rule.
 - Historical coverage-debt admission is unresolved. No additional debt-baseline

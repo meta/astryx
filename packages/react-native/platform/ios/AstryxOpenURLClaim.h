@@ -23,17 +23,5 @@ FOUNDATION_EXPORT BOOL AstryxOpenURLClaimURL(NSURL *url, NSString *_Nullable sou
 /** `contexts` without the ones the claim swallows (each context's URL and `options.sourceApplication`). Main thread. */
 FOUNDATION_EXPORT NSSet<UIOpenURLContext *> *AstryxOpenURLUnclaimedContexts(NSSet<UIOpenURLContext *> *contexts);
 
-/**
- * Deprecated, read for one minor: the Info.plist key that used to turn on a load-time interceptor. It turns nothing on;
- * an app that still sets it to YES logs one fault at launch naming the two calls to make instead. Removed in 0.8.0.
- */
-FOUNDATION_EXPORT NSString *const AstryxAuthClaimsOpenURLKey
-    __attribute__((deprecated("the interceptor is gone: call AstryxOpenURLUnclaimedContexts from scene:openURLContexts: and AstryxOpenURLClaimURL from application:openURL:options:. Removed in 0.8.0.")));
-
-/** Removed with the interceptor: an app's delegates call the claim themselves (see the file comment). */
-FOUNDATION_EXPORT void AstryxOpenURLClaimInstallOnAppDelegateClass(Class cls)
-    __attribute__((unavailable("removed: call AstryxOpenURLClaimURL first in the app delegate's application:openURL:options:")));
-FOUNDATION_EXPORT void AstryxOpenURLClaimInstallOnSceneDelegateClass(Class cls)
-    __attribute__((unavailable("removed: hand on AstryxOpenURLUnclaimedContexts(contexts) in the scene delegate's scene:openURLContexts:")));
 
 NS_ASSUME_NONNULL_END

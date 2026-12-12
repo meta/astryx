@@ -38,7 +38,7 @@ static os_log_t AstryxWebBundlesLog(void)
   static os_log_t log;
   static dispatch_once_t once;
   dispatch_once(&once, ^{
-    log = os_log_create("org.astryx.exploration.platform", "web-bundles");
+    log = os_log_create("org.astryx.platform", "web-bundles");
   });
   return log;
 }

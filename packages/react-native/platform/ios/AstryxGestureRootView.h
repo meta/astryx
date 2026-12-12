@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. A Fabric view around the app that keeps a system menu's dismiss tap from reaching React's touch
-// handling. See AstryxGestureRootView.mm.
+// Lab code: not a support claim. A Fabric view around the app that keeps a system menu's dismiss tap from reaching
+// React's touch handling. See AstryxGestureRootView.mm.
 #import <React/RCTViewComponentView.h>
 #import <UIKit/UIKit.h>
 

@@ -1,10 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxScreenCapture's work behind its native seam (the generated AstryxScreenCaptureModule interface),
-// with no engine type: holds FLAG_SECURE on the app's window for as long as a restricted body shows. Holds are counted
-// per work object (one per runtime) in the process-wide ledger (AstryxScreenCaptureHolds), so a runtime that goes away
-// takes its holds with it (`invalidate`). A runtime that is not the app's own (its AstryxModuleHost) answers
-// `not-allowed` and is not supported. The pure rules of the count and the ledger are here too (JVM-tested).
+// Lab code: not a support claim. AstryxScreenCapture's work behind its native seam (the generated
+// AstryxScreenCaptureModule interface), with no engine type: holds FLAG_SECURE on the app's window for as long as a
+// restricted body shows. Holds are counted per work object (one per runtime) in the process-wide ledger
+// (AstryxScreenCaptureHolds), so a runtime that goes away takes its holds with it (`invalidate`). A runtime that is not
+// the app's own (its AstryxModuleHost) answers `not-allowed` and is not supported. The pure rules of the count and the
+// ledger are here too (JVM-tested).
 package org.astryx.platform.screenCapture
 
 import android.util.Log

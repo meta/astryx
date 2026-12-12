@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The Fabric view manager for AstryxVideoView (Media3 PlayerView, stage 2). Props and
+// Lab code: not a support claim. The Fabric view manager for AstryxVideoView (Media3 PlayerView, stage 2). Props and
 // commands reach the view through the codegen delegate (AstryxVideoViewManagerDelegate from
 // src/specs/AstryxVideoViewNativeComponent.ts).
 package org.astryx.platform.media

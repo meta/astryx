@@ -68,7 +68,6 @@ export const AstryxImages: AstryxImagesApi = {
     const module = handles().images;
     return module !== null && typeof module.prefetch === 'function';
   },
-  version: () => moduleVersion(handles().images),
   async prefetch({uris, cachePolicy = 'memoryDisk'}) {
     const module = handles().images;
     if (module === null) return fail('no-module');

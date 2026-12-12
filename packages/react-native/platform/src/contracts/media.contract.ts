@@ -13,6 +13,7 @@ import {
   expectComponent,
 } from './shared';
 import {meetsRevision} from '../revisionEpoch';
+import {capabilityRevision} from '../capabilityRevision';
 
 export function describeContract(
   api: MediaCapabilityModule,
@@ -91,7 +92,7 @@ export function describeContract(
     });
     if (
       !AstryxAudio.supports('levels') ||
-      !meetsRevision(AstryxAudio.version(), 5)
+      !meetsRevision(capabilityRevision(AstryxAudio), 5)
     ) {
       expect(read.ok).toBe(false);
       return;

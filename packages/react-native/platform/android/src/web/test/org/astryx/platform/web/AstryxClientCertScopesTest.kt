@@ -108,7 +108,7 @@ class AstryxClientCertScopesTest {
     assertEquals(Gate.GO, s.beforeRequest(cdn, "preview-b", waitMs = 0))
     s.answer(cdn, "preview-a", presents = false) {}
     assertEquals(Gate.GO, s.beforeRequest(cdn, "preview-b", waitMs = 0))
-    // A bound host behaves exactly as before.
+    // A bound host behaves as usual.
     assertEquals(Gate.GO, s.beforeRequest(x, "preview-a", waitMs = 0))
     assertEquals(Gate.REFUSE, s.beforeRequest(x, "preview-b", waitMs = 0))
   }

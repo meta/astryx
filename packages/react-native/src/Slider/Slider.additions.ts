@@ -24,8 +24,6 @@ export const additions: RNAdditions = {
       "Core formats the value with formatValue, a callback that returns words, which the portable contract lists web-only; the caller passes the current value's words instead",
     backGesture:
       'Core runs in a browser, where no system back gesture competes with a drag; on iOS and Android it says when the back gesture may begin on a drag that starts on the component',
-    isBackSwipeAllowed:
-      "Core runs in a browser, where no system back swipe competes with a drag; on iOS and Android the component's touch frame owns its horizontal drags, and this gives them back to the back gestures",
   },
   libraryProps: {
     accessibilityStep: {
@@ -42,11 +40,6 @@ export const additions: RNAdditions = {
       type: {kind: 'enum', values: ['always', 'atLeadingEdge', 'never']},
       optional: true,
       doc: "When the back gesture may begin on a drag that starts on the slider. Unset: a horizontal slider keeps its horizontal drags, also at the screen edge. 'always' or 'atLeadingEdge' give a drag toward the back direction to the back gesture (the other way still moves the thumb); 'never' keeps both directions. The slider keeps the screen edge unset and under 'never' (a thumb at the edge stays draggable); 'always' and 'atLeadingEdge' hand it over with the back direction. A vertical slider is unaffected.",
-    },
-    isBackSwipeAllowed: {
-      type: {kind: 'boolean'},
-      optional: true,
-      doc: "Deprecated: use backGesture (true = 'always'; removed in 0.8.0). A horizontal slider owns its horizontal drags, also at the screen edge: iOS's back swipes and Android's back gesture leave them alone. True gives them back: the back gestures win (a vertical slider is unaffected). Default false.",
     },
   },
 };

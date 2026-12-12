@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxImageView: one picture for the library's Image (spec
+// Lab code: not a support claim. AstryxImageView: one picture for the library's Image (spec
 // src/specs/AstryxImageViewNativeComponent.ts; the iOS twin is ios/images/AstryxImageView.mm).
 //
 // - Loads through the app's Fresco pipeline (core's AstryxImagePipeline configured it: the app's client, cache policy

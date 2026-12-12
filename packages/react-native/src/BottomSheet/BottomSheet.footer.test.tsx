@@ -34,7 +34,6 @@ function MockHost(props: PresentationHostProps): React.JSX.Element {
 }
 const host: PresentationHost = {
   isAvailable: () => true,
-  version: () => null,
   supports: kind => kind === 'sheet',
   component: MockHost,
 };

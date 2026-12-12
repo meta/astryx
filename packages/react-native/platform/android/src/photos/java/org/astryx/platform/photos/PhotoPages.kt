@@ -1,8 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The photos capability's pure rules on Android (JVM-tested in PhotoPagesTest): the page cursor, the
-// access a set of grants means on each API level and the permissions a request asks for, an export's bounded size and
-// its cache file name. AstryxPhotoLibraryModule and AstryxPhotoThumbnailView call these; nothing here touches Android.
+// Lab code: not a support claim. The photos capability's pure rules on Android (JVM-tested in PhotoPagesTest): the page
+// cursor, the access a set of grants means on each API level and the permissions a request asks for, an export's
+// bounded size and its cache file name. AstryxPhotoLibraryModule and AstryxPhotoThumbnailView call these; nothing here
+// touches Android.
 package org.astryx.platform.photos
 
 import java.security.MessageDigest

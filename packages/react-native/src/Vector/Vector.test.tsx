@@ -519,7 +519,7 @@ describe('Vector', () => {
       </AstryxCapabilitiesProvider>,
     );
     expect(recording.vector.scenes).toHaveLength(0);
-    // The view registered without any report module (an older binary): nothing drawn, as before.
+    // The view registered without any report module (an older binary): nothing drawn.
     mockPlatform({vectorInfo: 'absent'});
     renderWithTheme(<Vector width={10} height={10} shapes={SHAPES} />);
     expect(recording.vector.scenes).toHaveLength(0);

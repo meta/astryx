@@ -462,8 +462,8 @@ class TextIndex {
 /**
  * The lookups of one window `[lo, hi)` of a text: the whole text, or a link or image label inside it, which parses as if
  * it were a text of its own (a read at or past `hi` sees the end of the text). Each is built once on first use, so the
- * parser stays linear in the text's length: an unclosed `[` or backtick run used to scan to the end of the text, once per
- * bracket or run (a text of 32,000 unclosed `[` took 9 s).
+ * parser stays linear in the text's length: an unclosed `[` or backtick run is not scanned to the end of the text once per
+ * bracket or run (which would take 9 s on a text of 32,000 unclosed `[`).
  */
 class InlineScan {
   readonly index: TextIndex;

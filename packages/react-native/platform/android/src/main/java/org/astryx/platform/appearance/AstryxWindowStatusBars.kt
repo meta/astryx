@@ -1,9 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The status bar of a window that is not the activity's: React Native's Modal on Android is its own
-// Dialog window (a drawn full-screen modal route, ModalWindow), and while it is up that focused window owns the bar's
-// look. React Native copies the activity window's light-status-bar flag and bar visibility into the dialog once, when
-// it creates it (ReactModalHostView.updateSystemAppearance, RN 0.88), and nothing after that reaches it: StatusBarOwner
+// Lab code: not a support claim. The status bar of a window that is not the activity's: React Native's Modal on Android
+// is its own Dialog window (a drawn full-screen modal route, ModalWindow), and while it is up that focused window owns
+// the bar's look. React Native copies the activity window's light-status-bar flag and bar visibility into the dialog
+// once, when it creates it (ReactModalHostView.updateSystemAppearance, RN 0.88), and nothing after that reaches it:
+// StatusBarOwner
 // (the stack hosts) and React Native's StatusBar module write only the activity window, under the dialog
 // (a story's `statusBarStyle: 'light'` showed dark glyphs).
 //

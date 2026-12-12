@@ -13,7 +13,7 @@ import type {StackOptions} from '../nav';
  *   (the chevron alone, iOS 26 convention), so the previous page's title never appears as a back label or slides
  *   across the page during the interactive back swipe.
  *
- * Exploration code, not a support claim.
+ * Lab code, not a support claim.
  */
 
 export const INLINE_ROOT_HEADER = {

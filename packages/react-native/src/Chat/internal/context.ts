@@ -23,7 +23,7 @@ export interface ChatListHandle {
 export interface ChatLayoutValue {
   readonly density: ChatDensity;
   /**
-   * With the composer dock laid OVER the transcript (iOS with the platform's keyboard dock: the list no longer shrinks
+   * With the composer dock laid OVER the transcript (iOS with the platform's keyboard dock: the list does not shrink
    * for the keyboard; the native dock sets the list's bottom content inset to what the composer covers, the keyboard
    * included, frame by frame): the content padding the list adds below its last row — the gap the in-flow layout keeps
    * above the dock — and the `nativeID` the list's container carries so the dock finds the scroll view. Absent with the

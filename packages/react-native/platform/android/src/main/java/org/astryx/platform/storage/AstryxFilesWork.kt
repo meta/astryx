@@ -1,10 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxFiles' work behind its native seam (the generated AstryxFilesModule interface), with no engine
-// type: the runtime's file cache (`<cacheDir>/AstryxFiles/<namespace>/<name>`, the namespace its AstryxModuleHost's), on
-// the one storage thread; downloads into it (OkHttp through the namespace's client, progress through the engine's event
-// sink); bundled asset reads; and exports (the system's create-document picker or the share sheet, over the calling
-// surface's activity). The engine calls `invalidate` when its runtime goes away (an open export settles `cancelled`).
+// Lab code: not a support claim. AstryxFiles' work behind its native seam (the generated AstryxFilesModule interface),
+// with no engine type: the runtime's file cache (`<cacheDir>/AstryxFiles/<namespace>/<name>`, the namespace its
+// AstryxModuleHost's), on the one storage thread; downloads into it (OkHttp through the namespace's client, progress
+// through the engine's event sink); bundled asset reads; and exports (the system's create-document picker or the share
+// sheet, over the calling surface's activity). The engine calls `invalidate` when its runtime goes away (an open export
+// settles `cancelled`).
 package org.astryx.platform.storage
 
 import android.content.ActivityNotFoundException

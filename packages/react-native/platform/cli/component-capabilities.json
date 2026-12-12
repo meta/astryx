@@ -209,18 +209,6 @@
         ]
       }
     },
-    "PasteButton": {
-      "entry": ".",
-      "capabilities": [
-        "controls"
-      ],
-      "via": {
-        "controls": [
-          "src/internal/pasteButton/PasteButton.tsx",
-          "src/platform/hosts/controls.tsx"
-        ]
-      }
-    },
     "SearchInput": {
       "entry": ".",
       "capabilities": [

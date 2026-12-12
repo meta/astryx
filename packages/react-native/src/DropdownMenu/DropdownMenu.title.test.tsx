@@ -149,7 +149,7 @@ describe('DropdownMenu triggerLook (a title that opens a menu)', () => {
       accessibilityLabel: 'Library, places',
       accessibilityHint: 'Shows the places',
     });
-    // Without them: the visible words and the catalog's menu word, as before.
+    // Without them: the visible words and the catalog's menu word.
     const plain = findByTestID(
       renderWithTheme(
         <DropdownMenu

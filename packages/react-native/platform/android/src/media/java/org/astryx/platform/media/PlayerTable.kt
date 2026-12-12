@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The open players of every runtime's AstryxAudioModule, by id and by the module (runtime) that owns
-// each: the Android twin of AstryxAudioRegistry's player index. One
+// Lab code: not a support claim. The open players of every runtime's AstryxAudioModule, by id and by the module
+// (runtime) that owns each: the Android twin of AstryxAudioRegistry's player index. One
 // module exists per runtime (the app's, and one per project Astryx Preview runs) but the table AstryxVideoView reads is
 // one per process, so it is keyed by owner as well as id: an id another live runtime holds is refused, never shadowed
 // (the first registration stays), and a runtime's close or teardown removes only its own entries — a Preview project

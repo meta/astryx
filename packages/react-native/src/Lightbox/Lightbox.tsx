@@ -236,7 +236,7 @@ export function Lightbox({
     </OverMaterialContext.Provider>
   );
   // iOS: the library's window (the presentation host's over-full-screen presentation, internal/modalWindow), never React
-  // Native's Modal, whose window can outlive its owner. Android: React Native's Modal, as before.
+  // Native's Modal, whose window can outlive its owner. Android: React Native's Modal.
   if (isIOS()) {
     return (
       <ModalWindow isPresented={isOpen} animation="fade" onRequestClose={close}>

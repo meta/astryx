@@ -54,9 +54,6 @@ export type RecordVideoResult = AstryxResult<
   {video: CameraVideo},
   CameraRecordReason
 >;
-/** @deprecated Use `CameraReason`. Removed in 0.8.0. */
-export type CameraErrorCode = CameraReason | 'error';
-
 export interface CameraCapabilities {
   /** The display zoom range: 1 is the main wide lens; below 1 an ultra-wide. */
   readonly minZoom: number;
@@ -67,9 +64,6 @@ export interface CameraCapabilities {
   /** The simulated camera (no hardware). */
   readonly isSimulated: boolean;
 }
-
-/** @deprecated `onError` receives an `AstryxFailure<CameraReason>` (`reason`, `message?`). Removed in 0.8.0. */
-export type CameraError = AstryxFailure<CameraReason>;
 
 /**
  * A photo `takePhoto()` took: a native one (`isSimulated: false`, a `file://` URL to a temporary JPEG) or a simulated one
@@ -82,11 +76,6 @@ export type CameraPhoto = {
   readonly facing: CameraFacing;
   /** `Date.now()` when the photo was taken. */
   readonly takenAt: number;
-  /**
-   * @deprecated A simulated photo's seed is `simulated.seed`; a native photo has none (this field carried its URI).
-   * Removed in 0.8.0.
-   */
-  readonly seed: string;
 } & (
   | {
       readonly isSimulated: false;
@@ -141,8 +130,6 @@ export interface CameraViewHandle {
   takePhoto(options?: TakePhotoOptions): Promise<TakePhotoResult>;
   /** Focus and expose at a point in the view's own coordinates. No-op on the simulated camera. */
   focus(point: {readonly x: number; readonly y: number}): void;
-  /** @deprecated Pass one point object: `focus({x, y})`. Removed in 0.8.0. */
-  focus(x: number, y: number): void;
   /**
    * Records a video (`mode="video"`); resolves when it ends — `stopRecording()` or a limit — with `{ok: true, video}`,
    * or `{ok: false, reason}` (never rejects). Sound is recorded unless `isMuted`, and only with the microphone permission.
@@ -197,8 +184,6 @@ export interface CameraViewProps {
   flash?: CameraFlash;
   /** The torch (continuous light) is on. Default false. */
   isTorchOn?: boolean;
-  /** @deprecated Use `isTorchOn`. Removed in 0.8.0. */
-  torch?: boolean;
   /** Runs the camera; false pauses it (the screen is hidden or a modal covers it). Default true. */
   isActive?: boolean;
   /** The simulated camera's switch, scenery seed and codes (one object; see `CameraSimulationOptions`). */
@@ -270,12 +255,6 @@ export type DecodeImageResult = AstryxResult<
   },
   BarcodeReason
 >;
-
-/** @deprecated Use `BarcodeReason`. Removed in 0.8.0. */
-export type ImageDecodeUnavailableReason =
-  BarcodeReason | 'no-module' | 'error';
-/** @deprecated Use `DecodeImageResult`; the shape is now `AstryxResult`. Removed in 0.8.0. */
-export type ImageDecodeResult = DecodeImageResult;
 
 export interface AstryxBarcodeApi extends AstryxCapability {
   /** Every code of `types` in the image at `uri`: `{ok: true, codes, imageSize}` or a failure; never rejects. */

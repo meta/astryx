@@ -11,8 +11,6 @@ import {Animated} from 'react-native';
 import {act} from 'react-test-renderer';
 import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
 import {renderWithTheme} from '../../test/render';
-import {examples as barTitleCapsuleExamples} from '../BarTitleCapsule/BarTitleCapsule.examples';
-import {examples as floatingHeaderExamples} from '../FloatingHeader/FloatingHeader.examples';
 import {
   ChromeScrollProvider,
   createChromeScroll,
@@ -108,16 +106,6 @@ const CASES: [string, AnyExamples, string][] = [
     headerExamples as unknown as AnyExamples,
     'no-router',
   ],
-  [
-    'BarTitleCapsule › in-header',
-    barTitleCapsuleExamples as unknown as AnyExamples,
-    'in-header',
-  ],
-  [
-    'FloatingHeader › default (HeaderDemo)',
-    floatingHeaderExamples as unknown as AnyExamples,
-    'default',
-  ],
 ];
 
 describe('examples that own their list never adopt an outer ChromeScrollProvider', () => {
@@ -165,24 +153,6 @@ describe('examples that own their list never adopt an outer ChromeScrollProvider
     expect(valueOf(outer.scrollY)).toBe(0);
     expect(outer.getState()).toEqual({direction: 'up', isAtTop: true});
 
-    act(() => tree.unmount());
-  });
-
-  it('control: a bare AppHeader in the same provider does follow the outer source', () => {
-    const {source: outer} = watchedSource();
-    let tree!: ReactTestRenderer;
-    act(() => {
-      tree = renderWithTheme(
-        <ChromeScrollProvider source={outer}>
-          <AppHeader
-            id="control"
-            title="Library"
-            search={{placeholder: 'Search files', onPress: () => undefined}}
-          />
-        </ChromeScrollProvider>,
-      );
-    });
-    expect(readers(outer.scrollY)).toBeGreaterThan(0);
     act(() => tree.unmount());
   });
 });

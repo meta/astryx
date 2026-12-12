@@ -12,7 +12,7 @@
  * - `not-linked`: core's native code is here, the capability's is not — the app did not opt it in (the Podfile helper,
  *   the Gradle property, or the config plugin's `capabilities`). Calls answer the common reason `not-linked`.
  * - `no-module`: core's native code is absent — the web, Jest without a binary, a binary older than AstryxPlatformInfo —
- *   and the fallbacks apply as before.
+ *   and the fallbacks apply as usual.
  */
 import {RESERVED_CAPABILITIES, type AstryxCapabilityName} from './capabilities';
 import {platformInfoModule} from './platformInfo/module';

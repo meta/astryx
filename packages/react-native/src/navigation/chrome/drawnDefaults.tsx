@@ -19,10 +19,10 @@
  * plain colour is never compared with another mode's defaults: a system bar keeps it and so does a drawn bar.
  */
 import React, {useEffect, useMemo, useState} from 'react';
-import type {BarButtonItem} from '../../BarButton/BarButton.contract';
+import type {BarButtonItem} from '../../BarButton/internal/props';
 import type {DropdownMenuOption} from '../../DropdownMenu/DropdownMenu.contract';
 import {AppHeaderForNavigation} from '../../AppHeader/AppHeader';
-import type {AppHeaderProps as LibraryHeaderProps} from '../../AppHeader/AppHeader';
+import type {AppHeaderInternalProps as LibraryHeaderProps} from '../../AppHeader/internal/dataProps';
 import {useStrings} from '../../i18n/strings';
 import {isBuiltinIconName} from '../../icons/registry';
 import {BarTintContext, TabTintContext} from '../../internal/barTint';
@@ -51,6 +51,8 @@ import type {TabsOptions} from '../tabs/options';
 import {stackOptions, tabOptions} from './options';
 import type {LargeTitleType} from './options';
 import {glyphOfSymbol} from './symbols';
+import type {RouterStackOptions} from '../stack/options';
+import type {AppHeaderProps} from '../../AppHeader/AppHeader';
 
 /** The chrome the drawn defaults use: the library's defaults (large title, soft scroll edge, pill tab bar). */
 export const DEFAULT_DRAWN_CHROME: ResolvedChromeConfig = defineChrome({
@@ -314,7 +316,7 @@ export function barButtonItem(
 
 /** The drawn header's own props from a screen's stack options (pure, but for the search field's state). */
 export function headerPropsFromOptions(
-  options: StackOptions,
+  options: RouterStackOptions,
   search:
     | {value: string; onChange: (text: string) => void; onCancel: () => void}
     | undefined,
@@ -404,7 +406,7 @@ export function DefaultDrawnHeader({
   const defaults = useMemo(() => stackOptions(a), [a]);
   const isDefault = (key: keyof StackOptions): boolean =>
     isLibraryStackDefault(key, options[key], defaults, a);
-  const searchOptions = options.headerSearchBarOptions;
+  const searchOptions = (options as RouterStackOptions).headerSearchBarOptions;
   const [text, setText] = useState('');
   const value = searchOptions?.text ?? text;
   const onChange = (next: string) => {
@@ -458,7 +460,8 @@ export function DefaultDrawnHeader({
         ...(typeof options.headerTitle === 'string'
           ? {headerTitle: options.headerTitle}
           : null),
-        astryxHeader: own,
+        // The item data and search description ride through (AppHeader.ForNavigation reads them: internal/dataProps.ts).
+        astryxHeader: own as Partial<AppHeaderProps>,
       }}
       back={options.headerBackVisible === false ? undefined : back}
       chrome={DEFAULT_DRAWN_CHROME}

@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxPlatformInfoService: AstryxPlatformInfo's work behind its engine-neutral seam protocol, with
-// no React Native dependency. React Native's Turbo Native Module (AstryxPlatformInfo.mm) holds one and forwards to it;
-// another engine links AstryxPlatformInfoService.mm and calls it directly.
+// Lab code: not a support claim. AstryxPlatformInfoService: AstryxPlatformInfo's work behind its engine-neutral seam
+// protocol, with no React Native dependency. React Native's Turbo Native Module (AstryxPlatformInfo.mm) holds one and
+// forwards to it; another engine links AstryxPlatformInfoService.mm and calls it directly.
 #import <Foundation/Foundation.h>
 #import "AstryxPlatformInfoModule.h"
 

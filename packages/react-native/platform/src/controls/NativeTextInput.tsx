@@ -101,7 +101,6 @@ export function createNativeTextInput(
     accessibilityState,
     accessibilityLanguage,
     ref,
-    handleRef,
     testID,
     nativeID,
     style,
@@ -121,9 +120,10 @@ export function createNativeTextInput(
     const focused = React.useRef(false);
     const [eventCount, setEventCount] = React.useState(0);
     const [height, setHeight] = React.useState<number | null>(null);
-    // The handle comes through `ref` (React 19: a prop) or, until 0.8.0, `handleRef`.
+    // The handle comes through `ref` (React 19: a prop).
+    let handle = ref;
     React.useImperativeHandle(
-      ref ?? handleRef,
+      handle,
       () => ({
         focus: () => {
           if (host.current) commands.focus(host.current);

@@ -5,8 +5,7 @@
  * typed here, every key required-nullable (each platform file fills every one; `null` is the absent case, never a
  * missing key); each capability registers its handles under its name (src/nativeHandles.ts), and the index
  * signature lets a test lay any capability's handle over them by key. Internal: tests script modules and views through
- * `/testing`'s `mockPlatform` keys; the `setNativeForTesting({…})` form of this record is deprecated there (removed in
- * 0.8.0).
+ * `/testing`'s `mockPlatform` keys.
  */
 import type {HostComponent} from 'react-native';
 import type {NativeProps as MaterialNativeProps} from './specs/AstryxMaterialViewNativeComponent';

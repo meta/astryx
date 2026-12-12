@@ -109,7 +109,7 @@ export interface FloatingSurfaceProps {
   /**
    * The content shrinks to `useFloatingMaxHeight` and scrolls inside (a picker's option list): when the surface fits
    * on neither side it is capped to the roomier side. Without it (Popover, HoverCard, a menu) such a surface keeps its
-   * whole height and is clamped inside the bounds as before (it may cover the anchor), since a cap would clip content
+   * whole height and is clamped inside the bounds (it may cover the anchor), since a cap would clip content
    * that cannot scroll.
    */
   capsContent?: boolean | undefined;

@@ -7,7 +7,7 @@
  * no press under the menu fires, as UIKit's own controls behave. No props of its own.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS. Since: 2026-11-06. Stability:
- * exploration.
+ * lab.
  * Version history: 1 — initial.
  */
 import {codegenNativeComponent} from 'react-native';

@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The persisted appearance override on Android (src/specs/NativeAstryxAppearance.ts): the app's own
-// light / dark choice, saved natively so the generated shell applies it before the first frame of every launch
+// Lab code: not a support claim. The persisted appearance override on Android (src/specs/NativeAstryxAppearance.ts):
+// the app's own light / dark choice, saved natively so the generated shell applies it before the first frame of every
+// launch
 // (AstryxPlatformInitializer's APPEARANCE step reads it before Application.onCreate and sets AppCompat's default night
 // mode), and applied at once
 // when it changes (AstryxAppearanceWork.setOverride).

@@ -1,206 +1,294 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * The Intl.PluralRules polyfill (src/i18n/pluralRules.ts): dormant where the engine has PluralRules (Node, an engine
- * that ships it), installed where it has none (`test/hermesIntl.ts`'s Hermes, as on device),
- * idempotent, the library's own class and data (no third-party package), matching locales without `Intl.Locale`, and the development
- * guard for modules that read the rules early. The class itself is checked against formatjs and ICU in
- * internal/pluralRulesLite.test.ts.
+ * Plural rules (src/i18n/internal/pluralSelection.ts, read by `pluralCategory`): the engine's `Intl.PluralRules` when
+ * it supports the locale, else the optional peer `@formatjs/intl-pluralrules` (a development dependency here) with the
+ * locale data an app loads, else the built-in one/other fallback, which warns once per language in development for a
+ * language it is wrong for and never in production. `test/hermesIntl.ts` removes `Intl.PluralRules` as Hermes lacks it.
  */
-import '../shell/plural-data/ru';
 import fs from 'fs';
 import path from 'path';
 import {
   describeWithHermesIntl,
   HERMES_MISSING_INTL,
 } from '../../test/hermesIntl';
-import {intlSupport} from './intlSupport';
-import {PluralRulesLite} from './internal/pluralRulesLite';
 import {
-  firstEarlyPluralRulesReader,
-  installPluralRulesPolyfill,
-  warnIfPluralRulesReadEarly,
-} from './pluralRules';
+  fallbackPluralCategory,
+  optionalFormatjsPluralRules,
+  resetPluralSelectionForTests,
+  selectPlural,
+} from './internal/pluralSelection';
+import {pluralCategory} from './numbers';
 
 const NativePluralRules = Intl.PluralRules;
+const globals = globalThis as {__DEV__?: boolean | undefined};
 
-describe('on an engine with Intl.PluralRules', () => {
-  it("leaves the engine's rules in place: the polyfill stays dormant", () => {
-    expect(installPluralRulesPolyfill()).toBe('native');
+type FormatjsClass = {
+  new (locale: string): {select(n: number): string};
+  __addLocaleData(...data: unknown[]): void;
+  polyfilled?: boolean;
+};
+
+/** formatjs's class (the same module the library resolves), with the locale data of `names` registered on it. */
+function formatjsWith(...names: string[]): FormatjsClass {
+  const {PluralRules} = require('@formatjs/intl-pluralrules') as {
+    PluralRules: FormatjsClass;
+  };
+  // A locale-data module registers through the global `Intl.PluralRules.__addLocaleData`: make formatjs's the global
+  // while it evaluates, as its polyfill does on an engine without rules.
+  const saved = Object.getOwnPropertyDescriptor(Intl, 'PluralRules');
+  Object.defineProperty(Intl, 'PluralRules', {
+    value: PluralRules,
+    configurable: true,
+    writable: true,
+  });
+  try {
+    jest.isolateModules(() => {
+      for (const name of names)
+        require(`@formatjs/intl-pluralrules/locale-data/${name}.js`);
+    });
+  } finally {
+    if (saved) Object.defineProperty(Intl, 'PluralRules', saved);
+    else delete (Intl as {PluralRules?: unknown}).PluralRules;
+  }
+  return PluralRules;
+}
+
+/** Runs `body` with the optional peer absent, as in an app that did not install it. */
+function withoutFormatjs(
+  body: (fresh: typeof import('./internal/pluralSelection')) => void,
+) {
+  jest.isolateModules(() => {
+    jest.doMock('@formatjs/intl-pluralrules', () => {
+      throw new Error("Cannot find module '@formatjs/intl-pluralrules'");
+    });
+    jest.doMock('@formatjs/intl-pluralrules/polyfill.js', () => {
+      throw new Error(
+        "Cannot find module '@formatjs/intl-pluralrules/polyfill.js'",
+      );
+    });
+    body(require('./internal/pluralSelection'));
+  });
+  jest.dontMock('@formatjs/intl-pluralrules');
+  jest.dontMock('@formatjs/intl-pluralrules/polyfill.js');
+}
+
+function silenceWarnings() {
+  return jest.spyOn(console, 'warn').mockImplementation(() => {});
+}
+
+beforeEach(() => resetPluralSelectionForTests());
+
+describe("the engine's Intl.PluralRules comes first", () => {
+  it("reads the engine (Node's ICU) for every locale it supports", () => {
+    expect(selectPlural('ru', 3)).toEqual({category: 'few', source: 'engine'});
+    expect(selectPlural('ar', 0)).toEqual({category: 'zero', source: 'engine'});
+    expect(selectPlural('en', 1)).toEqual({category: 'one', source: 'engine'});
+    expect(selectPlural('en', 2, 'ordinal')).toEqual({
+      category: 'two',
+      source: 'engine',
+    });
+    expect(pluralCategory('pl-PL', 5)).toBe('many');
     expect(Intl.PluralRules).toBe(NativePluralRules);
   });
 
-  it('never loads the en data module (the engine has its own rules)', () => {
-    jest.isolateModules(() => {
-      jest.doMock('../shell/plural-data/en', () => {
-        throw new Error('the en data module was loaded');
-      });
-      const fresh = require('./pluralRules') as typeof import('./pluralRules');
-      expect(fresh.installPluralRulesPolyfill()).toBe('native');
+  it('an engine class (mocked) answers for the locales it supports, and the library installs nothing over it', () => {
+    const select = jest.fn(() => 'many');
+    class EngineRules {
+      static supportedLocalesOf(locales: readonly string[]) {
+        return locales.filter(locale => locale.startsWith('xx'));
+      }
+      select = select;
+    }
+    const saved = Object.getOwnPropertyDescriptor(Intl, 'PluralRules')!;
+    Object.defineProperty(Intl, 'PluralRules', {
+      value: EngineRules,
+      configurable: true,
+      writable: true,
     });
-    jest.dontMock('../shell/plural-data/en');
+    const warn = silenceWarnings();
+    try {
+      expect(selectPlural('xx-YY', 4)).toEqual({
+        category: 'many',
+        source: 'engine',
+      });
+      expect(select).toHaveBeenCalledWith(4);
+      expect(Intl.PluralRules).toBe(EngineRules);
+      // A locale the engine does not support is never answered with another language's rules: the next source.
+      formatjsWith('ru');
+      expect(selectPlural('ru', 3)).toEqual({
+        category: 'few',
+        source: 'formatjs',
+      });
+    } finally {
+      Object.defineProperty(Intl, 'PluralRules', saved);
+      warn.mockRestore();
+    }
   });
 });
 
 describeWithHermesIntl('on Hermes (no Intl.PluralRules)', () => {
-  it('the probe still reports PluralRules absent before the library installs it (a Hermes that ships it flips this)', () => {
-    expect(intlSupport.pluralRules()).toBe(false);
-  });
-
-  it('installs the polyfill once; a second call keeps it', () => {
-    expect(installPluralRulesPolyfill()).toBe('installed');
-    const installed = Intl.PluralRules;
-    expect(installed).toBe(PluralRulesLite);
-    expect(installed).not.toBe(NativePluralRules);
-    expect(installPluralRulesPolyfill()).toBe('already-installed');
-    expect(Intl.PluralRules).toBe(installed);
-    expect(intlSupport.pluralRules()).toBe(true);
-  });
-
-  it('gives CLDR categories for a locale with data (registered before the install), en by default', () => {
-    installPluralRulesPolyfill();
-    expect(new Intl.PluralRules('ru').select(21)).toBe('one');
-    expect(new Intl.PluralRules('ru').select(3)).toBe('few');
-    expect(new Intl.PluralRules('ru').select(5)).toBe('many');
-    expect(new Intl.PluralRules('en').select(1)).toBe('one');
-    expect(new Intl.PluralRules('en').select(2)).toBe('other');
-    expect(
-      new Intl.PluralRules('en').resolvedOptions().pluralCategories,
-    ).toEqual(expect.arrayContaining(['one', 'other']));
-  });
-
-  it('matches locales without Intl.Locale (Hermes has none): a region falls back to its language, then to en', () => {
-    installPluralRulesPolyfill();
-    expect(typeof (Intl as unknown as {Locale?: unknown}).Locale).toBe(
+  it('with @formatjs/intl-pluralrules installed: its categories for the locales whose data the app loaded', () => {
+    expect(typeof (Intl as {PluralRules?: unknown}).PluralRules).toBe(
       'undefined',
     );
-    expect(new Intl.PluralRules('ru-RU').select(22)).toBe('few');
-    expect(new Intl.PluralRules('ar-EG').resolvedOptions().locale).toBe('en');
-    // ECMA-402: the requested tags that have a match, as requested.
-    expect(Intl.PluralRules.supportedLocalesOf(['ru-RU', 'xx'])).toEqual([
-      'ru-RU',
-    ]);
-  });
-
-  it("installs with no third-party package: the class and its en data are the library's own", () => {
-    jest.isolateModules(() => {
-      jest.doMock('@formatjs/intl-pluralrules', () => {
-        throw new Error("formatjs's code was loaded");
-      });
-      jest.doMock('@formatjs/intl-pluralrules/locale-data/en.js', () => {
-        throw new Error("formatjs's en data was loaded");
-      });
-      // Evaluating the module installs it (as the library's entries do); the call then finds it in place.
-      const fresh = require('./pluralRules') as typeof import('./pluralRules');
-      expect(fresh.installPluralRulesPolyfill()).toBe('already-installed');
-      expect(new Intl.PluralRules('en').select(1)).toBe('one');
-      expect(new Intl.PluralRules('en', {type: 'ordinal'}).select(2)).toBe(
-        'two',
-      );
+    expect(optionalFormatjsPluralRules()).not.toBeNull();
+    formatjsWith('en', 'ru', 'ar');
+    expect(selectPlural('ru', 1)).toEqual({
+      category: 'one',
+      source: 'formatjs',
     });
-    jest.dontMock('@formatjs/intl-pluralrules');
-    jest.dontMock('@formatjs/intl-pluralrules/locale-data/en.js');
+    expect(selectPlural('ru-RU', 3)).toEqual({
+      category: 'few',
+      source: 'formatjs',
+    });
+    expect(pluralCategory('ru', 5)).toBe('many');
+    expect(pluralCategory('ru', 21)).toBe('one');
+    expect(pluralCategory('ar', 0)).toBe('zero');
+    expect(pluralCategory('ar', 2)).toBe('two');
+    expect(pluralCategory('ar', 3)).toBe('few');
+    expect(pluralCategory('ar', 11)).toBe('many');
+    expect(pluralCategory('ar', 100)).toBe('other');
+    expect(pluralCategory('en', 1)).toBe('one');
   });
 
-  it('reads no third-party package anywhere in its source', () => {
-    for (const file of ['pluralRules.ts', 'internal/pluralRulesLite.ts']) {
-      const source = fs.readFileSync(path.join(__dirname, file), 'utf8');
-      expect(source).not.toMatch(/(?:require\(|from |import )['"]@formatjs\//);
+  it('formatjs installed as the global polyfill (polyfilled) counts as formatjs, not the engine', () => {
+    const PluralRules = formatjsWith('ru');
+    expect(PluralRules.polyfilled).toBe(true);
+    Object.defineProperty(Intl, 'PluralRules', {
+      value: PluralRules,
+      configurable: true,
+      writable: true,
+    });
+    expect(selectPlural('ru', 3)).toEqual({
+      category: 'few',
+      source: 'formatjs',
+    });
+  });
+
+  it("formatjs without a locale's data: the fallback, never another language's rules", () => {
+    formatjsWith('en');
+    const warn = silenceWarnings();
+    try {
+      expect(selectPlural('pl', 5)).toEqual({
+        category: 'other',
+        source: 'fallback',
+      });
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      warn.mockRestore();
     }
+  });
+
+  it('without the package: the one/other fallback, right for en, es and de', () => {
+    withoutFormatjs(fresh => {
+      expect(fresh.optionalFormatjsPluralRules()).toBeNull();
+      const warn = silenceWarnings();
+      try {
+        for (const locale of ['en', 'en-US', 'de', 'de-AT']) {
+          expect(fresh.selectPlural(locale, 1)).toEqual({
+            category: 'one',
+            source: 'fallback',
+          });
+          for (const count of [0, 2, 5, 11, 21, 100, 1000000, 1.5])
+            expect(fresh.selectPlural(locale, count).category).toBe('other');
+        }
+        expect(warn).not.toHaveBeenCalled();
+        // Spanish: one/other below a million, as CLDR says; its `many` at whole millions needs the rules, so the
+        // fallback serves it with one warning.
+        for (const locale of ['es', 'es-MX']) {
+          expect(fresh.selectPlural(locale, 1).category).toBe('one');
+          for (const count of [0, 2, 5, 11, 21, 100, 1.5])
+            expect(fresh.selectPlural(locale, count).category).toBe('other');
+        }
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(String(warn.mock.calls[0]?.[0])).toContain('"es"');
+        warn.mockClear();
+        // Ordinals: always 'other' (English's 1st/2nd/3rd need the rules), so the fallback says so once.
+        expect(fresh.selectPlural('en', 1, 'ordinal').category).toBe('other');
+        expect(fresh.selectPlural('en', 2, 'ordinal').category).toBe('other');
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(String(warn.mock.calls[0]?.[0])).toContain(
+          'No ordinal plural rules for "en"',
+        );
+      } finally {
+        warn.mockRestore();
+      }
+    });
+  });
+
+  it('the fallback warns once per language it is wrong for, naming the locale, in development only', () => {
+    withoutFormatjs(fresh => {
+      const warn = silenceWarnings();
+      const dev = globals.__DEV__;
+      try {
+        globals.__DEV__ = false;
+        expect(fresh.selectPlural('ru', 3).category).toBe('other');
+        expect(fresh.selectPlural('ar', 0).category).toBe('other');
+        expect(warn).not.toHaveBeenCalled();
+        globals.__DEV__ = true;
+        fresh.selectPlural('ru-RU', 3);
+        fresh.selectPlural('ru', 5);
+        fresh.selectPlural('ru-UA', 1);
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(String(warn.mock.calls[0]?.[0])).toContain('"ru-RU"');
+        expect(String(warn.mock.calls[0]?.[0])).toContain(
+          '@formatjs/intl-pluralrules',
+        );
+        fresh.selectPlural('ar', 0);
+        fresh.selectPlural('ar-EG', 2);
+        expect(warn).toHaveBeenCalledTimes(2);
+        expect(String(warn.mock.calls[1]?.[0])).toContain('"ar"');
+        // Portuguese (both variants) has rules the fallback does not know (0 `one` in Brazil, `many` at millions):
+        // it warns once for the language.
+        fresh.selectPlural('pt-PT', 0);
+        expect(warn).toHaveBeenCalledTimes(3);
+        fresh.selectPlural('pt-BR', 0);
+        expect(warn).toHaveBeenCalledTimes(3);
+      } finally {
+        globals.__DEV__ = dev;
+        warn.mockRestore();
+      }
+    });
+  });
+
+  it("the fallback's rule", () => {
+    expect(fallbackPluralCategory(1)).toBe('one');
+    expect(fallbackPluralCategory(0)).toBe('other');
+    expect(fallbackPluralCategory(1, 'ordinal')).toBe('other');
   });
 });
 
-describe('the development guard for modules that read Intl.PluralRules before the install', () => {
-  const SELF =
-    'node_modules/@astryxdesign/react-native/src/i18n/pluralRules.ts';
-  // Factories as Metro's development table keeps them: functions whose source names what they read.
-  function early() {
-    return new Intl.PluralRules('en');
-  }
-  function quiet() {
-    return 1;
-  }
-  const table = new Map<number, unknown>([
-    [1, {verboseName: SELF, isInitialized: true, factory: quiet}],
-    [
-      2,
-      {
-        verboseName:
-          'node_modules/@astryxdesign/react-native/src/i18n/numbers.ts',
-        isInitialized: true,
-        factory: early,
-      },
-    ],
-    [
-      3,
-      {
-        verboseName: 'node_modules/@formatjs/intl-pluralrules/index.js',
-        isInitialized: true,
-        factory: early,
-      },
-    ],
-    [
-      4,
-      {
-        verboseName: 'src/screens/Importer.tsx',
-        isInitialized: true,
-        factory: early,
-        dependencyMap: [2],
-      },
-    ],
-    [5, {verboseName: 'src/later.ts', isInitialized: false, factory: early}],
-    [
-      6,
-      {
-        verboseName: 'src/plural.ts',
-        isInitialized: true,
-        factory: early,
-        dependencyMap: [7],
-      },
-    ],
-    [7, {verboseName: 'src/util.ts', isInitialized: true, factory: quiet}],
-  ]);
-
-  it('names the first evaluated module outside the library that reads the rules and does not import the library', () => {
-    expect(firstEarlyPluralRulesReader(table)).toBe('src/plural.ts');
-    expect(firstEarlyPluralRulesReader(Object.fromEntries(table))).toBe(
-      'src/plural.ts',
+describe('the optional peer', () => {
+  it('is resolved only by a guarded require in one module (Metro bundles an app without it)', () => {
+    const source = fs.readFileSync(
+      path.join(__dirname, 'internal/pluralSelection.ts'),
+      'utf8',
     );
-  });
-
-  it('finds nothing without its own record, without such a module, or without a table', () => {
-    expect(
-      firstEarlyPluralRulesReader(
-        new Map([...table].filter(([id]) => id !== 1)),
-      ),
-    ).toBeNull();
-    expect(
-      firstEarlyPluralRulesReader(
-        new Map([...table].filter(([id]) => id !== 6)),
-      ),
-    ).toBeNull();
-    expect(firstEarlyPluralRulesReader(undefined)).toBeNull();
-  });
-
-  it('warns once in development, never outside it', () => {
-    const globals = globalThis as {__DEV__?: boolean | undefined};
-    const dev = globals.__DEV__;
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
-    try {
-      globals.__DEV__ = false;
-      expect(warnIfPluralRulesReadEarly(table)).toBeNull();
-      globals.__DEV__ = true;
-      expect(warnIfPluralRulesReadEarly(table)).toBe('src/plural.ts');
-      expect(warn).toHaveBeenCalledTimes(1);
-      expect(String(warn.mock.calls[0]?.[0])).toContain(
-        'src/plural.ts reads Intl.PluralRules',
+    expect(source).toMatch(
+      /try \{[\s\S]{0,400}?require\('@formatjs\/intl-pluralrules'\)[\s\S]{0,300}?require\('@formatjs\/intl-pluralrules\/polyfill\.js'\)[\s\S]{0,400}?\} catch \{/,
+    );
+    expect(source.match(/require\('@formatjs\//g)).toHaveLength(2);
+    for (const file of ['pluralRules.ts', 'numbers.ts']) {
+      expect(fs.readFileSync(path.join(__dirname, file), 'utf8')).not.toMatch(
+        /(?:require\(|from |import )['"]@formatjs\//,
       );
-      expect(warnIfPluralRulesReadEarly(table)).toBeNull();
-      expect(warn).toHaveBeenCalledTimes(1);
-    } finally {
-      globals.__DEV__ = dev;
-      warn.mockRestore();
     }
+  });
+
+  it('is an optional peer of the package, and a development dependency for these tests (never a dependency)', () => {
+    const pkg = JSON.parse(
+      fs.readFileSync(path.join(__dirname, '../../package.json'), 'utf8'),
+    ) as Record<string, Record<string, unknown> | undefined>;
+    expect(pkg.peerDependencies?.['@formatjs/intl-pluralrules']).toBeDefined();
+    expect(pkg.peerDependenciesMeta?.['@formatjs/intl-pluralrules']).toEqual({
+      optional: true,
+    });
+    expect(pkg.devDependencies?.['@formatjs/intl-pluralrules']).toBeDefined();
+    expect(pkg.dependencies?.['@formatjs/intl-pluralrules']).toBeUndefined();
+    expect(
+      pkg.optionalDependencies?.['@formatjs/intl-pluralrules'],
+    ).toBeUndefined();
   });
 });
 
@@ -242,7 +330,7 @@ describe('test/hermesIntl.probe.json (the contracts runtime:Intl row) agrees wit
     expect(probe.platforms).toEqual(['android', 'ios']);
   });
 
-  it('PluralRules is the one polyfilled member (the suite above installs it where the engine lacks it)', () => {
+  it('no member is polyfilled: the library installs no Intl.PluralRules of its own (it reads the optional peer or falls back)', () => {
     expect(
       Object.entries(probe.features)
         .filter(
@@ -251,6 +339,7 @@ describe('test/hermesIntl.probe.json (the contracts runtime:Intl row) agrees wit
             statusOn(feature, 'ios') === 'polyfilled',
         )
         .map(([name]) => name),
-    ).toEqual(['PluralRules']);
+    ).toEqual([]);
+    expect(probe.features.PluralRules).toBe('absent');
   });
 });

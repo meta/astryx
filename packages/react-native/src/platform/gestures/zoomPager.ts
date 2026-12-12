@@ -14,7 +14,7 @@
  * The rules both platforms implement are this file's pure functions (zoom bounds, the pinch about a focal point, the
  * double-tap zoom, the settle, the page release, the pan-past-the-edge turn, the dismiss release): the native views port
  * them and the drawn pager (the Gallery app's ZoomPager) uses them, so the two paths cannot drift. Coordinates are dp in
- * the pager's viewport, with the zoom's x and y the current page's offset from the centre. Exploration code, not a
+ * the pager's viewport, with the zoom's x and y the current page's offset from the centre. Lab code, not a
  * stable API.
  *
  *   const ZoomPagerHost = useNativeZoomPager();   // null: draw it (Jest, the web, an app without the controls package)
@@ -35,18 +35,6 @@ import {meetsRevision} from '../../../platform/src/revisionEpoch';
 
 /** The native view's name in `AstryxPlatformInfo.components`. */
 const NATIVE_ZOOM_PAGER_COMPONENT = 'AstryxZoomPager';
-
-/**
- * @deprecated Whether the native zoom pager here is registered (the platform on, the controls capability linked, its
- * view in this binary): no consumer is left, and it is a registration probe, not a feature probe — the view forwards
- * `dismissDirections: 'downOrRight'` wherever it is registered, and a binary from before that feature ignores the prop
- * (a drag toward the trailing side pages, or rubber-bands with one page); ask `useComponentRevision('AstryxZoomPager')`
- * for a feature-level answer. Removed in 0.8.0.
- */
-export function useZoomPagerDismissRight(): boolean {
-  const isPlatformEnabled = usePlatformEnabled();
-  return isPlatformEnabled && isNativeGestureAvailable('ZoomPager');
-}
 
 /** The zoom pager revision that has `panRequiresTwoFingers`, `doubleTapCenters` and `metrics.dismissFlingRight`. */
 export const ZOOM_PAGER_TWO_FINGER_REVISION = 2;

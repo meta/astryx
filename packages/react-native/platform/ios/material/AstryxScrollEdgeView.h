@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. A Fabric view that gives an app-drawn bar the iOS 26 scroll-edge effect of a system bar.
-// See AstryxScrollEdgeView.mm.
+// Lab code: not a support claim. A Fabric view that gives an app-drawn bar the iOS 26 scroll-edge effect of a system
+// bar. See AstryxScrollEdgeView.mm.
 #import <React/RCTViewComponentView.h>
 
 NS_ASSUME_NONNULL_BEGIN

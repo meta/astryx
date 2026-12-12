@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. A picked photo's or video's details for the file picker (feature `media-details`): the pixel size as
-// shown (EXIF orientation or the video's rotation applied), the length in seconds (0 for an image) and the date taken
+// Lab code: not a support claim. A picked photo's or video's details for the file picker (feature `media-details`): the
+// pixel size as shown (EXIF orientation or the video's rotation applied), the length in seconds (0 for an image) and
+// the date taken
 // (EXIF DateTimeOriginal, or the video's creation date). Read from a content grant; null when nothing could be read.
 package org.astryx.platform
 

@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The safe-area view's shadow node, shared by iOS and Android (design note §6). Its state
-// is the nearest AstryxSafeAreaProvider's insets; the node applies them as padding or margin on the edges its props
-// choose (`mode`, `edges`) during layout, so the padding lands in the same commit as the insets — never a frame late
-// through a JavaScript round trip.
+// Lab code: not a support claim. The safe-area view's shadow node, shared by iOS and Android (design note §6). Its
+// state is the nearest AstryxSafeAreaProvider's insets; the node applies them as padding or margin on the edges its
+// props choose (`mode`, `edges`) during layout, so the padding lands in the same commit as the insets — never a frame
+// late through a JavaScript round trip.
 //
 // - The first state comes from the `initialInsets` prop: the JavaScript context's value when the view first renders (the
 //   provider's first numbers, from AstryxSafeArea's `initialWindowMetrics` constant), so even the very first layout is

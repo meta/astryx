@@ -120,7 +120,7 @@ for (const name of ['react', 'react-native', '@types/react', '@types/jest', ...r
   link(path.join(installed, name), name);
 }
 if (!reactNativeScoped.includes('@react-native/typescript-config')) fail('@react-native/typescript-config is not installed (the template tsconfig extends it)');
-// The package's own dependencies, as npm installs them beside it (the Intl.PluralRules polyfill and its locale data).
+// The package's own dependencies, as npm installs them beside it (none today: the plural-rules package is an optional peer).
 const packageDependencies = Object.keys(JSON.parse(fs.readFileSync(path.join(platformDir, 'package.json'), 'utf8')).dependencies ?? {});
 for (const name of packageDependencies) {
   if (!fs.existsSync(path.join(installed, name))) fail(`${name} (a dependency of the package) is not installed in ${path.relative(repo, installed)}`);
@@ -156,7 +156,7 @@ const lines = [
   "export const shellFigtree: string | undefined = (shellFontRegistry() ?? fontRegistryFromShell(shellManifest, 'ios')).Figtree?.[400];",
   '// @ts-expect-error the host table\'s generator is not shipped',
   `import * as previewGenerator from '${PLATFORM}/scripts/preview-host/generate.mjs';`,
-  '// The names promoted to the root from the deprecated `./platform` entry (0.1.x), as an app uses them; its internal names are not at the root.',
+  '// The platform names at the root, as an app uses them; the internal names are not at the root.',
   `import {AnimatedPressable, Pressable, textPressProps, usePressControl, LONG_PRESS_MS, usePressFeedback, useRowPressFeedback, useMotion, STACK_AT_TEXT_SCALE, useAccessibilityServiceEnabled, useAssistiveTechnologyEnabled, useScreenReaderEnabled, useStackAtLargeText, useHitSlopLayout, shadowStyle, BottomAccessoryProvider, useBottomAccessoryTop, useDragOwner, ownsFrom, useOwnerFrameComponent, DRAG_SNAP_FREE, dragSnapBand, dragSnapRelease, useDragSnapAccessibility, useNativeDragSnap, dismissDragY, doubleTapZoom, pagerDrag, pagerRelease, pagerStripAt, panPageTurn, pinchAnchor, pinchZoom, useNativeZoomPager, verticalRelease, ZOOM_DECELERATION_RATES, zoomBounds, zoomGlideStart, zoomGlideStep, zoomPagerMode, zoomPan, zoomSettle, type PressableProps, type ControlledPressProps, type PressCancelReason, type PressControl, type PressHandlers, type PressRect, type PressFeedback, type PressFeedbackShape, type CornerRadii, type RowPressableProps, type RowPressFeedback, type Motion, type DragOwner, type DragOwnerFrameProps, type DragOwnerOptions, type OwnerViewComponent, type GestureDirection, type DragSnapAccessibilityOptions, type DragSnapAccessibilityProps, type DragSnapRelease, type DragSnapThresholdEvent, type ZoomDismissAxis, type ZoomGlideAxis} from '${PLATFORM}';`,
   "export const pressableProps: PressableProps = {onPressCancel: (reason: PressCancelReason) => void reason, accessibilityRole: 'button'};",
   'export const pressHandlers: PressHandlers = {onPress: () => undefined};',
@@ -174,7 +174,7 @@ const lines = [
   'export const zoomAxes = (dismiss: ZoomDismissAxis, glide: ZoomGlideAxis): unknown => [dismiss, glide];',
   'export const largeText: boolean = STACK_AT_TEXT_SCALE > 1 && LONG_PRESS_MS > 0;',
   'export const promoted = [AnimatedPressable, Pressable, textPressProps, usePressControl, usePressFeedback, useRowPressFeedback, useMotion, useAccessibilityServiceEnabled, useAssistiveTechnologyEnabled, useScreenReaderEnabled, useStackAtLargeText, useHitSlopLayout, shadowStyle, BottomAccessoryProvider, useBottomAccessoryTop, useDragOwner, useOwnerFrameComponent, DRAG_SNAP_FREE, dragSnapBand, dragSnapRelease, useDragSnapAccessibility, useNativeDragSnap, dismissDragY, doubleTapZoom, pagerDrag, pagerRelease, pagerStripAt, panPageTurn, pinchAnchor, pinchZoom, useNativeZoomPager, verticalRelease, ZOOM_DECELERATION_RATES, zoomBounds, zoomGlideStart, zoomGlideStep, zoomPagerMode, zoomPan, zoomSettle];',
-  "// @ts-expect-error an internal name of the deprecated ./platform entry is not at the root",
+  "// @ts-expect-error an internal platform name is not at the root",
   `import {useSystemSettings as notPromoted} from '${PLATFORM}';`,
   '// An app\'s own controls: the iOS Large Content Viewer (title + glyph), a two-state press control\'s toggle semantics and the app root\'s system menu component, at the root (0.1.x).',
   `import {LargeContentGlyph, LargeContentIcon, largeContentProps, toggleButtonAccessibility, useSystemMenuHost, type LargeContentProps, type ToggleButtonAccessibility, type ToggleStrings, type SystemMenuProps} from '${PLATFORM}';`,

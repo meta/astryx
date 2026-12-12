@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. React Native's component view of the Astryx PDF view: a thin wrapper around the engine-neutral
-// AstryxPdfDocumentView (PDFKit), which owns the behaviour. See AstryxPdfView.mm.
+// Lab code: not a support claim. React Native's component view of the Astryx PDF view: a thin wrapper around the
+// engine-neutral AstryxPdfDocumentView (PDFKit), which owns the behaviour. See AstryxPdfView.mm.
 #import <React/RCTViewComponentView.h>
 #import <UIKit/UIKit.h>
 

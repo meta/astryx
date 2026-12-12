@@ -18,7 +18,7 @@
  * The library calls the platform's objects directly (no engine set): each hook answers a view only when the provider's
  * `isPlatformEnabled` holds and the view's probe passes; the glass and scroll-edge views also need glass to draw here
  * (`MaterialView.supports('glass')`). Absent, chrome keeps today's MaterialBackdrop (the platform's MaterialView, a leaf
- * behind the content) and a plain View for the scroll edge. Exploration code, not a stable API.
+ * behind the content) and a plain View for the scroll edge. Lab code, not a stable API.
  */
 import React from 'react';
 import {Animated} from 'react-native';

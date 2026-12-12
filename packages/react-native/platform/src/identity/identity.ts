@@ -2,7 +2,7 @@
 
 /**
  * `AstryxClientIdentity`: hardware-backed TLS client identities for the calling runtime (the app, or one Preview
- * project; never shared). Exploration-only; no third-party dependency.
+ * project; never shared). Lab code, not a support claim; no third-party dependency.
  *
  * ```ts
  * const key = await AstryxClientIdentity.createKey('work');           // Secure Enclave / StrongBox; {ok, publicKey, isHardwareBacked}
@@ -66,8 +66,6 @@ export type CreateKeyResult =
         isHardwareBacked: boolean;
         /** True on the iOS Simulator or an Android emulator only (see `CreateKeyResult`). */
         isSimulator?: boolean;
-        /** @deprecated Use `isHardwareBacked`. Removed in 0.8.0. */
-        hardware: boolean;
       },
       IdentityReason
     >
@@ -86,9 +84,6 @@ export type IdentityListResult = AstryxResult<
   {identities: ClientIdentityInfo[]; namespace: string},
   IdentityReason
 >;
-/** @deprecated Use `AstryxFailure<IdentityReason>`. Removed in 0.8.0. */
-export type IdentityFailure = AstryxFailure<IdentityReason>;
-
 export interface ClientIdentityInfo {
   label: string;
   hasCertificate: boolean;
@@ -104,14 +99,6 @@ export interface ClientIdentityInfo {
   hosts: string[];
   /** Version 3 (Android): a system KeyChain certificate (useSystemIdentity), not a key of this app's. */
   isSystemIdentity: boolean;
-  /** @deprecated Use `isSystemIdentity`. Removed in 0.8.0. */
-  system: boolean;
-  /** @deprecated Use `isHardwareBacked`. Removed in 0.8.0. */
-  hardware: boolean;
-  /** @deprecated Use `validFromAt`. Removed in 0.8.0. */
-  notBefore: number | null;
-  /** @deprecated Use `validUntilAt`. Removed in 0.8.0. */
-  notAfter: number | null;
 }
 
 export type SubjectField = {type: string; value: string};
@@ -178,10 +165,6 @@ export function toIdentityInfo(raw: RawResult): ClientIdentityInfo {
       (host): host is string => typeof host === 'string',
     ),
     isSystemIdentity: raw?.system === true,
-    system: raw?.system === true,
-    hardware: isHardwareBacked,
-    notBefore: validFromAt,
-    notAfter: validUntilAt,
   };
 }
 
@@ -222,12 +205,6 @@ export interface AstryxClientIdentityApi extends AstryxCapability<IdentityFeatur
   ): Promise<CreateKeyResult>;
   /** A PEM certificate signing request for the identity's key, naming `subject` and `altNames`. */
   createCsr(label: string, options: CreateCsrOptions): Promise<CreateCsrResult>;
-  /** @deprecated Pass one options object: `createCsr(label, {subject, altNames})`. Removed in 0.8.0. */
-  createCsr(
-    label: string,
-    subject: readonly SubjectField[],
-    altNames?: readonly AltName[],
-  ): Promise<CreateCsrResult>;
   /** Signs base64 `data` (`input: 'digest'`: a 32-byte SHA-256 digest); resolves a DER ECDSA signature, base64. */
   sign(
     label: string,
@@ -246,7 +223,8 @@ export interface AstryxClientIdentityApi extends AstryxCapability<IdentityFeatur
   /**
    * The hosts this identity is presented to when they ask for a client certificate. The rule: exact host names in the
    * app's runtime; a Preview project's runtime may also give `*.example.com` for the subdomains of a registrable domain
-   * (by the bundled Public Suffix List), never at or above a public suffix (`*.github.io`, `*.com`) — anything else is
+   * (by the package's Public Suffix List; without one every name is a public suffix), never at or above a public suffix
+   * (`*.github.io`, `*.com`) — anything else is
    * `invalid-host`. `not-presentable` where the runtime's requests cannot present one (the app's own, unless it declares
    * AstryxAppRuntimeClientIdentity / `astryx_app_runtime_identity`); `no-key`, `invalid-label`, `not-allowed`.
    */
@@ -256,8 +234,6 @@ export interface AstryxClientIdentityApi extends AstryxCapability<IdentityFeatur
   ): Promise<IdentityDoneResult>;
   /** Deletes the key, its certificate chain and its host binding; `ok` whether or not it was there (`invalid-label`). */
   remove(label: string): Promise<IdentityDoneResult>;
-  /** @deprecated Use `supports('systemIdentity')`. Removed in 0.8.0. */
-  hasSystemIdentities(): boolean;
   /** Version 3 (Android): a system KeyChain certificate (an MDM's, or the user's) under `label`; iOS answers `no-system-identities`. */
   useSystemIdentity(
     label: string,
@@ -268,9 +244,6 @@ export interface AstryxClientIdentityApi extends AstryxCapability<IdentityFeatur
 export const AstryxClientIdentity: AstryxClientIdentityApi = {
   isAvailable(): boolean {
     return native() !== null;
-  },
-  version(): number | null {
-    return moduleVersion(native());
   },
   isSimulator(): boolean | null {
     const module = native();
@@ -387,9 +360,6 @@ export const AstryxClientIdentity: AstryxClientIdentityApi = {
       typeof (module as unknown as Record<string, unknown>)
         .useSystemIdentity === 'function'
     );
-  },
-  hasSystemIdentities(): boolean {
-    return AstryxClientIdentity.supports('systemIdentity');
   },
   /**
    * Version 3 (Android): a certificate from the system's KeyChain (an MDM's, or the user's) under `label`, presented to

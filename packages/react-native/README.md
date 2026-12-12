@@ -2,20 +2,20 @@
 
 Astryx for React Native, in one package: the components, the native platform layer with capabilities an app opts in,
 the Astryx router, the app-shell generator and a Preview project's runtime. You write JavaScript; the package carries
-the native code. Pre-1.0 (`0.1.x`): a minor version may change the API, and every rename or removal is deprecated for
-one minor and listed in [CHANGELOG.md](CHANGELOG.md) with its replacement. It is not `@astryxdesign/native`, and a
+the native code. Pre-1.0 (`0.1.x`): a minor version may change the API; a renamed or removed name keeps working for
+one minor and is listed in [CHANGELOG.md](CHANGELOG.md) with its replacement. It is not `@astryxdesign/native`, and a
 passing build or test is not native-support, accessibility, performance or device qualification. The
 long form of this page is the getting-started guide, [docs/getting-started.md](docs/getting-started.md).
+
+Records: `spec:AST-112` (the packages, their entries and lab status) and `spec:AST-142` (the commands).
 
 ## Install
 
 ```sh
-npm i ./astryxdesign-react-native-0.0.1-rc.61.tgz   # the release tarball, or pnpm add / yarn add (check its sha256 against the download page first)
-npm i @astryxdesign/react-native@canary             # once the package is published
+npm i @astryxdesign/react-native@canary   # or pnpm add / yarn add
 ```
 
-Peers: `react >= 19`, `react-native >= 0.88.0 < 0.89.0` with the New Architecture; nothing else unless you import the
-deprecated `./navigation-legacy/core` (optional `react-native-safe-area-context`). No navigation peer. Node 22.13 or later. Built JavaScript with type declarations (`lib/`). npm (the default), pnpm and yarn are supported and tested; `create --package-manager pnpm` is one command, as with npm ([guide](docs/getting-started.md#1-install)). Optional tuned iOS Hermes engine (Release only): `@astryxdesign/hermes-engine-ios`. `create` lists it as an optional dependency, so a registry install gets it with nothing to add; from tarballs, put `astryxdesign-hermes-engine-ios-260318099.0.4-o3-thinlto.2.tgz` beside the platform tarball. Release keeps React Native's stock engine when the Hermes version or sha256 does not match; opt out with `"astryx": {"ios": {"hermes": "stock"}}` in `package.json` or `ASTRYX_HERMES=stock pod install`.
+Peers: `react >= 19`, `react-native >= 0.88.0 < 0.89.0` with the New Architecture; nothing else. No navigation peer. Node 22.13 or later. Built JavaScript with type declarations (`lib/`). npm (the default), pnpm and yarn are supported and tested; `create --package-manager pnpm` is one command, as with npm ([guide](docs/getting-started.md#1-install)). Optional tuned iOS Hermes engine (Release only): `@astryxdesign/hermes-engine-ios`. `create` lists it as an optional dependency, so a registry install gets it with nothing to add. Release keeps React Native's stock engine when the Hermes version or sha256 does not match; opt out with `"astryx": {"ios": {"hermes": "stock"}}` in `package.json` or `ASTRYX_HERMES=stock pod install`.
 
 ## Start an app
 
@@ -37,8 +37,7 @@ project is in the [guide](docs/getting-started.md#2-start-an-app)):
 ```
 
 ```sh
-npx -y --package ./astryxdesign-react-native-0.0.1-rc.61.tgz astryx-react-native create my-app   # from the tarball beside you
-npx -y --package @astryxdesign/react-native astryx-react-native create my-app                    # once published; add --package-manager pnpm|yarn to install with it
+npx -y --package @astryxdesign/react-native@canary astryx-react-native create my-app   # add --package-manager pnpm|yarn to install with it
 cd my-app
 npx astryx-react-native run ios          # Mac: Xcode; shell, doctor, the Gemfile's CocoaPods + pods, Metro, the simulator
 npx astryx-react-native run android      # Mac or Linux: JDK 17 + Android SDK; an emulator or a device
@@ -166,7 +165,5 @@ asset transform for this package too: add `@astryxdesign` to `transformIgnorePat
 | `./testing`, `./testing/jest-setup`                                                                    | Jest fakes of the native side                                                                                                                                                                                                                                                                                                                       |
 | `./shell`                                                                                              | what the generated pre-entry (`.astryx/entry.js`, written by `npx @astryxdesign/react-native shell`) imports before the app's entry: the font registry derived from the app's font files (`registerShellFonts`, `shellFontRegistry`, `shellFontFaces`, `fontRegistryFromShell`; `AstryxProvider` resolves against it when no `fonts` prop is given) |
 | `./contracts.json`, `./contracts/normalize`, `./contract-runner`; `./declarations/*`                   | every native contract the package ships with revisions and hashes, the hash normaliser and the Jest-free device runner of the contract suites; the per-capability host declarations (Expo apps: the config plugin is the `@astryxdesign/react-native-expo` package)                                                                                 |
-| `./navigation-legacy`, `AstryxNativeProvider`, `AstryxNativeRoot`                                      | deprecated — the former React Navigation 8 binding, now aliases of the router with no React Navigation dependency, and pass-through providers (all removed in 0.8.0); see the CHANGELOG                                                                                                                                                             |
-| `./platform`                                                                                           | deprecated, removed in 0.8.0 — the root's platform names plus 194 internal ones (host plumbing, also on `./host`, and library internals): not an alias of the root. Import from the root; the CHANGELOG (0.1.x, "The package") lists the internal names with their replacements                                                                     |
 | `./host`, `./preview/host`, `./simulation`, `./internal`, `./contract`, `./examples`, `./babel/config` | internal: no compatibility promise                                                                                                                                                                                                                                                                                                                  |
 | reference                                                                                              | the native platform's objects, views, result vocabulary and capabilities: [platform/README.md](platform/README.md)                                                                                                                                                                                                                                  |

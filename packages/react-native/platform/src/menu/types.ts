@@ -29,10 +29,6 @@ export interface SystemMenuAction {
   readonly isDisabled?: boolean;
   /** Keep the menu open after this row is chosen (core `hasCloseOnSelect: false`). */
   readonly keepsMenuPresented?: boolean;
-  /** @deprecated Use `isDestructive`. Removed in 0.8.0. */
-  readonly destructive?: boolean;
-  /** @deprecated Use `isDisabled`. Removed in 0.8.0. */
-  readonly disabled?: boolean;
 }
 
 /** A submenu (`inline: false`; one level only) or an inline section of rows (`inline: true`; separators around it). */
@@ -53,8 +49,6 @@ export interface SystemMenuGroup {
   readonly elementSize?: 'small' | 'medium';
   readonly isDisabled?: boolean;
   readonly children: readonly SystemMenuElement[];
-  /** @deprecated Use `isDisabled`. Removed in 0.8.0. */
-  readonly disabled?: boolean;
 }
 
 /** A placeholder the host draws as the platform's loading row (DropdownMenuSubMenu `hasSpinner`). */

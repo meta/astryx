@@ -1,10 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The app's live activities, tracked from process start (AstryxPlatformInitializer, a content
-// provider in core's manifest): a Preview project's runtime has no current activity, so a view finds the window it is
-// shown in (the web view's preventsCapture) and a system dialog finds the activity in front (useSystemIdentity's picker)
-// here, and the safe-area module's live window metrics follow the activity in front (safeArea/SafeAreaSnapshot.kt).
-// Platform-internal (public for the capability source sets).
+// Lab code: not a support claim. The app's live activities, tracked from process start (AstryxPlatformInitializer, a
+// content provider in core's manifest): a Preview project's runtime has no current activity, so a view finds the window
+// it is shown in (the web view's preventsCapture) and a system dialog finds the activity in front (useSystemIdentity's
+// picker) here, and the safe-area module's live window metrics follow the activity in front
+// (safeArea/SafeAreaSnapshot.kt). Platform-internal (public for the capability source sets).
 package org.astryx.platform
 
 

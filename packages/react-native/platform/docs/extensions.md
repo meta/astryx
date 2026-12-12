@@ -153,6 +153,6 @@ outside that table **by construction**:
 - `node --test platform/plugin/plugin.test.cjs` (from `packages/react-native`): the permissions are written for a
   declared extension (default, override, app value, idempotence), nothing is linked, the notices, every refusal above,
   and every declaration — the package's own and an extension's — against `declarations/schema.json`.
-- `node scripts/check-platform-capabilities.mjs` (repository root): every extension declaration in the checkout (a
+- The platform capability check: every extension declaration in the checkout (a
   `package.json` naming `astryxExtension` under apps, packages, samples or tools) validates with the plugin's own check,
   and the schema's extension kind still requires the three fields with no Preview slot.

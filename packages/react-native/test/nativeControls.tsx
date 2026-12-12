@@ -192,7 +192,6 @@ const ABSENT: ControlsCapabilityModule = {
   isNativeTextFieldAvailable: () => false,
   AstryxDatePicker: {
     isAvailable: () => false,
-    version: () => null,
     openDate: unsupported,
     openDateRange: unsupportedRange,
     openTime: unsupported,
@@ -257,7 +256,6 @@ export function createRecordingControls(
     isDatePickerViewAvailable: () => false,
     AstryxDatePicker: {
       isAvailable: datesAvailable,
-      version: () => (datesAvailable() ? 2 : null),
       openDate: unsupported,
       openDateRange: unsupportedRange,
       openTime: unsupported,

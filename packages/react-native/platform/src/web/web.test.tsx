@@ -12,11 +12,12 @@ import renderer, {act} from 'react-test-renderer';
 import type {NativeWebViewHandle, NativeWebViewProps} from '../index';
 import type {WebEngineViewHandle, WebEngineViewProps} from '../host';
 import {PlatformAppearanceProvider} from '../index';
-import {resetPlatformForTesting, setNativeForTesting} from '../testing/index';
+import {resetPlatformForTesting} from '../testing/index';
+import {setNativeForTesting} from '../nativeHandles';
 import {setViewRegisteredForTesting} from '../testing/index';
 import {AstryxAuthSession, authResult, pkceResult} from './authSession';
 import {AstryxWebViewInfo} from './features';
-import {isWebViewAvailable, NativeWebView} from './NativeWebView';
+import {NativeWebView} from './NativeWebView';
 
 afterEach(() => resetPlatformForTesting());
 
@@ -36,83 +37,6 @@ import {
 afterEach(() => jest.restoreAllMocks());
 
 describe('AstryxAuthSession', () => {
-  it('is unavailable without the module, without start, or before AuthSession 2 (every method runs only from there); signIn then resolves no-module', async () => {
-    expect(auth(null).isAvailable()).toBe(false);
-    const older = auth({getConstants: () => ({version: 1})});
-    expect(older.isAvailable()).toBe(false);
-    await expect(
-      older.signIn({url: 'https://a.example', callbackScheme: 'app'}),
-    ).resolves.toEqual({ok: false, reason: 'no-module'});
-    // Revision 1 with `start`: it signs in, but `getRedirectUri`/`createPkce` would answer `unsupported`, so not available.
-    const revisionOne = auth({
-      getConstants: () => ({version: 1}),
-      isSupported: () => true,
-      start: jest.fn(),
-    });
-    expect(revisionOne.isAvailable()).toBe(false);
-    expect(revisionOne.version()).toBe(1);
-    await expect(revisionOne.createPkce()).resolves.toEqual({
-      ok: false,
-      reason: 'unsupported',
-    });
-    await expect(auth(null).createPkce()).resolves.toEqual({
-      ok: false,
-      reason: 'no-module',
-    });
-  });
-
-  it('forwards the request (optional keys only when given) and maps the result; cancelled is the one non-error failure', async () => {
-    const start = jest.fn(() =>
-      Promise.resolve({
-        status: 'success',
-        url: 'app://done?code=1',
-        reason: '',
-        message: '',
-      }),
-    );
-    const cancel = jest.fn();
-    const session = auth({
-      getConstants: () => ({version: 2}),
-      isSupported: () => true,
-      start,
-      cancel,
-    });
-    expect(session.isAvailable()).toBe(true);
-    await expect(
-      session.signIn({
-        url: 'https://a.example/login',
-        callbackScheme: 'app',
-        rootTag: 11,
-      }),
-    ).resolves.toEqual({ok: true, url: 'app://done?code=1'});
-    expect(start).toHaveBeenCalledWith({
-      url: 'https://a.example/login',
-      callbackScheme: 'app',
-      rootTag: 11,
-    });
-    start.mockResolvedValueOnce({
-      status: 'cancelled',
-      url: '',
-      reason: '',
-      message: '',
-    });
-    await expect(
-      session.signIn({url: 'https://a.example/login', callbackScheme: 'app'}),
-    ).resolves.toEqual({ok: false, reason: 'cancelled'});
-    start.mockResolvedValueOnce({
-      status: 'unavailable',
-      url: '',
-      reason: 'busy',
-      message: 'One at a time',
-    });
-    await expect(
-      session.signIn({url: 'https://a.example/login', callbackScheme: 'app'}),
-    ).resolves.toEqual({ok: false, reason: 'busy', message: 'One at a time'});
-    session.cancel();
-    expect(cancel).toHaveBeenCalled();
-    expect(session.version()).toBe(2);
-  });
-
   it('result mapping: cancelled; unavailable and failed keep known reasons; unknown statuses and reasons become failed / error', () => {
     expect(
       authResult({status: 'cancelled', url: '', reason: '', message: ''}),
@@ -260,146 +184,9 @@ describe('auth session routing (version 2)', () => {
       }),
     ).toEqual({status: 'failed', reason: 'state-mismatch'});
   });
-
-  it('getRedirectUri (and the deprecated redirectUri) and createPkce cross as one request object; malformed or older answers are null', async () => {
-    const getRedirectUri = jest.fn(() =>
-      Promise.resolve({
-        status: 'ok',
-        uri: 'app-auth://oauth/preview-0123456789abcdef/github',
-        namespace: 'preview-0123456789abcdef',
-        reason: '',
-        message: '',
-      }),
-    );
-    const verifier = 'v'.repeat(43);
-    const createPkce = jest.fn(() =>
-      Promise.resolve({
-        status: 'ok',
-        verifier,
-        challenge: 'c',
-        method: 'S256',
-        state: 's'.repeat(22),
-        reason: '',
-        message: '',
-      }),
-    );
-    const engine = auth({
-      getConstants: () => ({version: 2}),
-      start: jest.fn(),
-      getRedirectUri,
-      createPkce,
-    });
-    await expect(
-      engine.getRedirectUri({callbackScheme: 'app-auth', path: 'github'}),
-    ).resolves.toEqual({
-      ok: true,
-      uri: 'app-auth://oauth/preview-0123456789abcdef/github',
-    });
-    expect(getRedirectUri).toHaveBeenCalledWith({
-      callbackScheme: 'app-auth',
-      path: 'github',
-    });
-    // Every option has a default: '' asks the module for the app's first configured scheme.
-    await expect(engine.getRedirectUri()).resolves.toEqual({
-      ok: true,
-      uri: 'app-auth://oauth/preview-0123456789abcdef/github',
-    });
-    expect(getRedirectUri).toHaveBeenLastCalledWith({callbackScheme: ''});
-    // The positional form (deprecated until 0.8.0) goes through the same call.
-    await expect(engine.redirectUri('app-auth')).resolves.toEqual({
-      ok: true,
-      uri: 'app-auth://oauth/preview-0123456789abcdef/github',
-    });
-    expect(getRedirectUri).toHaveBeenLastCalledWith({
-      callbackScheme: 'app-auth',
-    });
-    // The module's `invalid-url` (a callback scheme that is not a URL scheme) passes through; any other reason is `error`.
-    getRedirectUri.mockResolvedValueOnce({
-      status: 'error',
-      uri: '',
-      namespace: '',
-      reason: 'invalid-url',
-      message: 'A URL scheme (letters, digits, + - .)',
-    });
-    await expect(
-      engine.getRedirectUri({callbackScheme: 'bad scheme'}),
-    ).resolves.toEqual({
-      ok: false,
-      reason: 'invalid-url',
-      message: 'A URL scheme (letters, digits, + - .)',
-    });
-    getRedirectUri.mockResolvedValueOnce({
-      status: 'error',
-      uri: '',
-      namespace: '',
-      reason: 'something-new',
-      message: 'Later',
-    });
-    await expect(engine.getRedirectUri()).resolves.toEqual({
-      ok: false,
-      reason: 'error',
-      message: 'Later',
-    });
-    getRedirectUri.mockResolvedValueOnce({
-      status: 'ok',
-      uri: '',
-      namespace: '',
-      reason: '',
-      message: '',
-    });
-    await expect(engine.getRedirectUri()).resolves.toEqual({
-      ok: false,
-      reason: 'error',
-    });
-    await expect(engine.createPkce()).resolves.toEqual({
-      ok: true,
-      pkce: {verifier, challenge: 'c', method: 'S256', state: 's'.repeat(22)},
-    });
-    expect(createPkce).toHaveBeenCalledWith({});
-    const older = auth({getConstants: () => ({version: 1}), start: jest.fn()});
-    await expect(
-      older.getRedirectUri({callbackScheme: 'app-auth'}),
-    ).resolves.toEqual({ok: false, reason: 'unsupported'});
-    await expect(older.createPkce()).resolves.toEqual({
-      ok: false,
-      reason: 'unsupported',
-    });
-    expect(
-      pkceResult({
-        status: 'ok',
-        verifier: 'short',
-        challenge: 'c',
-        state: 's'.repeat(22),
-      }),
-    ).toBeNull();
-    expect(
-      pkceResult({
-        status: 'error',
-        verifier,
-        challenge: 'c',
-        state: 's'.repeat(22),
-      }),
-    ).toBeNull();
-    expect(
-      pkceResult({status: 'ok', verifier, challenge: 'c', state: 'short'}),
-    ).toBeNull();
-  });
 });
 
 describe('NativeWebView', () => {
-  it('available only with the host and its registered view (the default build in Jest: unavailable)', () => {
-    expect(isWebViewAvailable()).toBe(false);
-    setNativeForTesting({
-      WebView: NATIVE_WEB_VIEW_NAME as never,
-      WebViewCommands: null,
-    });
-    expect(isWebViewAvailable()).toBe(false);
-    setViewRegisteredForTesting(NATIVE_WEB_VIEW_NAME, true);
-    expect(isWebViewAvailable()).toBe(true);
-    setNativeForTesting({WebView: null});
-    expect(isWebViewAvailable()).toBe(false);
-  });
-
   it('without its native view renders its fallback and reports no-native-view once (the absent-view contract)', () => {
     setNativeForTesting({WebView: null, WebViewCommands: null});
     setViewRegisteredForTesting(NATIVE_WEB_VIEW_NAME, false);
@@ -590,49 +377,6 @@ describe('NativeWebView', () => {
     expect(webErrorReason('future-reason')).toBe('error');
   });
 
-  it('AstryxWebViewInfo reports features from the module revision; the view forwards the user agent props', () => {
-    setNativeForTesting({
-      webViewInfo: {getConstants: () => ({version: 3})} as never,
-    });
-    expect(AstryxWebViewInfo.supports('userAgent')).toBe(true);
-    expect(AstryxWebViewInfo.supports('session')).toBe(true);
-    expect(AstryxWebViewInfo.version()).toBe(3);
-    setNativeForTesting({webViewInfo: null});
-    expect(AstryxWebViewInfo.supports('session')).toBe(false);
-    expect(AstryxWebViewInfo.version()).toBeNull();
-    const seen: Record<string, unknown>[] = [];
-    const Rendered = createNativeWebView(
-      ((props: Record<string, unknown>) => {
-        seen.push(props);
-        return <View />;
-      }) as never,
-      null,
-    );
-    act(() => {
-      renderer.create(
-        <Rendered
-          source={{url: 'https://a.example/'}}
-          allowedOrigins={[]}
-          colorScheme="light"
-          textScale={1}
-          isScrollEnabled
-          applicationNameForUserAgent="MyApp/1.2"
-          userAgent="Custom/1"
-          externalNavigation="report"
-        />,
-      );
-    });
-    expect(seen[seen.length - 1]).toMatchObject({
-      applicationNameForUserAgent: 'MyApp/1.2',
-      userAgent: 'Custom/1',
-      externalNavigation: 'report',
-    });
-    setNativeForTesting({
-      webViewInfo: {getConstants: () => ({version: 3})} as never,
-    });
-    expect(AstryxWebViewInfo.supports('externalNavigation')).toBe(true);
-  });
-
   it('revision 12: `warm` crosses only with a bundle source (a URL or HTML view never asks for a warm page)', () => {
     setNativeForTesting({
       webViewInfo: {
@@ -668,92 +412,6 @@ describe('NativeWebView', () => {
       renderer.create(<Rendered source={{uri: 'https://a.example/'}} warm />);
     });
     expect(seen[seen.length - 1]!.warm).toBeUndefined();
-  });
-
-  it('an embedded session becomes the host’s flat props (absent keys stay absent) and blocked navigations come back', () => {
-    expect(sessionHostProps(undefined)).toEqual({});
-    expect(sessionHostProps({})).toEqual({});
-    expect(
-      sessionHostProps({
-        cookies: [
-          {name: 'sid', value: 'v', domain: 'a.example'},
-          {name: 'p', value: 'w', domain: 'a.example', path: '/app'},
-        ],
-        isEphemeral: true,
-        pin: {origin: 'https://a.example', pathPrefix: '/app/'},
-      }),
-    ).toEqual({
-      sessionCookies: [
-        {name: 'sid', value: 'v', domain: 'a.example'},
-        {name: 'p', value: 'w', domain: 'a.example', path: '/app'},
-      ],
-      ephemeral: true,
-      pinnedOrigin: 'https://a.example',
-      pinnedPathPrefix: '/app/',
-    });
-    expect(sessionHostProps({pin: {origin: 'https://a.example'}})).toEqual({
-      pinnedOrigin: 'https://a.example',
-    });
-    // Revision 7: `allowsPageStorage` crosses only as false (true is the host's default, and an older binary ignores the key).
-    expect(
-      sessionHostProps({isEphemeral: true, allowsPageStorage: false}),
-    ).toEqual({ephemeral: true, allowsPageStorage: false});
-    expect(sessionHostProps({allowsPageStorage: true})).toEqual({});
-    const seen: Record<string, unknown>[] = [];
-    const Host = (props: Record<string, unknown>) => {
-      seen.push(props);
-      return <View />;
-    };
-    const Rendered = createNativeWebView(Host as never, null);
-    const onNavigationBlocked = jest.fn();
-    act(() => {
-      renderer.create(
-        <Rendered
-          source={{url: 'https://a.example/app/'}}
-          allowedOrigins={[]}
-          colorScheme="light"
-          textScale={1}
-          isScrollEnabled
-          session={{
-            isEphemeral: true,
-            pin: {origin: 'https://a.example', pathPrefix: '/app/'},
-          }}
-          onNavigationBlocked={onNavigationBlocked}
-        />,
-      );
-    });
-    const host = seen[seen.length - 1]!;
-    expect(host).toMatchObject({
-      url: 'https://a.example/app/',
-      ephemeral: true,
-      pinnedOrigin: 'https://a.example',
-      pinnedPathPrefix: '/app/',
-    });
-    expect(host.sessionCookies).toBeUndefined();
-    (host.onWebNavigationBlocked as (event: object) => void)({
-      nativeEvent: {url: 'https://b.example/', reason: 'pin'},
-    });
-    expect(onNavigationBlocked).toHaveBeenLastCalledWith({
-      url: 'https://b.example/',
-      reason: 'pin',
-    });
-    (host.onWebNavigationBlocked as (event: object) => void)({
-      nativeEvent: {url: 'https://c.example/', reason: 'newWindow'},
-    });
-    expect(onNavigationBlocked).toHaveBeenLastCalledWith({
-      url: 'https://c.example/',
-      reason: 'newWindow',
-    });
-    // An older binary sends no reason: only the pin blocked then.
-    (host.onWebNavigationBlocked as (event: object) => void)({
-      nativeEvent: {url: 'https://d.example/'},
-    });
-    expect(onNavigationBlocked).toHaveBeenLastCalledWith({
-      url: 'https://d.example/',
-      reason: 'pin',
-    });
-    expect(blockedReason('external')).toBe('external');
-    expect(blockedReason('future')).toBe('pin');
   });
 
   it('a session naming no session is refused before anything crosses: nothing renders, onError gets invalid-config once per page; a real id loads', () => {

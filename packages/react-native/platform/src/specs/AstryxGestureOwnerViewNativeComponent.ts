@@ -13,7 +13,7 @@
  * binary makes the pop recognizers wait through the delegate, whatever it says.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-05. Stability:
- * exploration.
+ * lab.
  * Version history: 1 — initial.
  */
 import {codegenNativeComponent} from 'react-native';

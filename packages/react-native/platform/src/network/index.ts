@@ -10,7 +10,6 @@ export type {NetworkCapabilityModule} from '../capabilities';
 export {AstryxNetwork, useNetworkState} from './network';
 export type {
   AstryxNetworkApi,
-  CookieNamesResult,
   DomainInfoResult,
   NetworkFeature,
   NetworkReason,

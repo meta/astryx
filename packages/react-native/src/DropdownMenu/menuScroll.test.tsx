@@ -210,7 +210,7 @@ describe("the rows' cap settles when a sub-level is open (review: measured on on
       Array(5).fill(ROOM - sub.beside - MENU_ROOM_SLACK),
     );
   });
-  it("pairing the panel (active level) with the ROOT level's rows (the old wiring) would not settle", () => {
+  it("pairing the panel (active level) with the ROOT level's rows (a miswiring) would not settle", () => {
     let cap = rowsRoom(ROOM, 0)!;
     const caps: number[] = [];
     for (let i = 0; i < 6; i++) {

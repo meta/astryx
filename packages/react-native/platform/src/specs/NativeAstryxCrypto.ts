@@ -6,7 +6,7 @@
  * src/crypto/crypto.ts; the `crypto.getRandomValues` / `crypto.randomUUID` installer is
  * `installCryptoPolyfills()` on `./network`.
  *
- * Owner: @astryxdesign/react-native (platform core). Platforms: iOS, Android. Since: 2026-11-09. Stability: exploration.
+ * Owner: @astryxdesign/react-native (platform core). Platforms: iOS, Android. Since: 2026-11-09. Stability: lab.
  *
  * Synchronous on purpose: `crypto.getRandomValues` is synchronous in every JavaScript platform, and portable code (UUID
  * and id generators, PKCE, nonce makers) calls it inline. The bytes come from the operating system's cryptographically

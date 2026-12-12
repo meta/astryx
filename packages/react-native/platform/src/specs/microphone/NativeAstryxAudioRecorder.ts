@@ -36,7 +36,7 @@
  *   `not-allowed` (the microphone is the app's; no consent point in revision 1).
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-13.
- * Stability: exploration.
+ * Stability: lab.
  *
  * What it carries: The first release: `permission`, `start`, `pause`, `resume`, `stop`, `cancel`, `onLevel`,
  * `onState`. Every method is optional (R3), takes one request object (R4) and resolves `{status: 'ok' | 'error',

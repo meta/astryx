@@ -1,10 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxPdfModule's pure parts (ios/pdf/AstryxPdfModule.mm; XCTest: ios/pdf/tests/AstryxPdfModuleTests.mm;
-// the Android twins are PdfPageJobs.kt and AstryxPdfModule.kt): the renders in flight, each answered exactly once — by its
-// result, by a cancel (at once, whatever the render is doing: a queued render then never starts and one in flight
-// discards its picture at its next checkpoint), or by the module's teardown — and the render itself, which draws one page
-// of a local PDF into the namespace's AstryxFiles cache. No React here, so the tests run it directly.
+// Lab code: not a support claim. AstryxPdfModule's pure parts (ios/pdf/AstryxPdfModule.mm; XCTest:
+// ios/pdf/tests/AstryxPdfModuleTests.mm; the Android twins are PdfPageJobs.kt and AstryxPdfModule.kt): the renders in
+// flight, each answered exactly once — by its result, by a cancel (at once, whatever the render is doing: a queued
+// render then never starts and one in flight discards its picture at its next checkpoint), or by the module's teardown
+// — and the render itself, which draws one page of a local PDF into the namespace's AstryxFiles cache. No React here,
+// so the tests run it directly.
 #import <CoreGraphics/CoreGraphics.h>
 #import <Foundation/Foundation.h>
 

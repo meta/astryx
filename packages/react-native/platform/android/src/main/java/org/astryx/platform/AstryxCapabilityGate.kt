@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The Preview boundary's seam in core (W2b): the gate every module calls before it does something a
-// Preview project may not be allowed to do. The capability tokens and what a consent request adds live in
+// Lab code: not a support claim. The Preview boundary's seam in core (W2b): the gate every module calls before it does
+// something a Preview project may not be allowed to do. The capability tokens and what a consent request adds live in
 // AstryxPreviewCapability.kt, with no engine type. The policy itself (the table, the sheet, remembered answers) is
 // whatever AstryxPlatformRegistry holds as CAPABILITY_POLICY — the Preview package's when it is linked; none registered
 // means everything is allowed. The app's own runtime is never gated.

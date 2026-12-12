@@ -98,7 +98,7 @@ export function renderDoc(
   lines.push('# Web parity of resting visuals');
   lines.push('');
   lines.push(
-    `React Native exploration library against \`@astryxdesign/core\` ${coreVersion()} (the pinned build-time version, DECISIONS B6); entries whose core parts the pinned package lacks (the Tokenizer and PowerSearch touch sheets) read core main's sources vendored under upstream/ at the commit UPSTREAM.json records for them. This is an exploration audit, not a support claim for Astryx native components.`,
+    `React Native library against \`@astryxdesign/core\` ${coreVersion()} (the pinned build-time version, DECISIONS B6); entries whose core parts the pinned package lacks (the Tokenizer and PowerSearch touch sheets) read core main's sources vendored under upstream/ at the commit UPSTREAM.json records for them. This is a lab audit, not a support claim for Astryx native components.`,
   );
   lines.push('');
   lines.push(

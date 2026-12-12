@@ -2,7 +2,7 @@
 
 /**
  * `NativeVideoView`: the platform's video view over AstryxVideoView (the media work, stage 2), which the library's
- * `VideoView` composes (the `Native*` prefix keeps the two apart). Exploration-only.
+ * `VideoView` composes (the `Native*` prefix keeps the two apart). Lab code: not a support claim.
  *
  * The view renders the AstryxAudio player named by `playerId` (opened with `video: true`): iOS an AVPlayerLayer with
  * AVPictureInPictureController, Android Media3's PlayerView with the activity's picture in picture. Its ref offers
@@ -48,7 +48,6 @@ export function createNativeVideoView(
     onVideoSize,
     onFullscreenRequest,
     ref,
-    handleRef,
     style,
     testID,
   }: NativeVideoViewProps): React.JSX.Element {
@@ -65,9 +64,10 @@ export function createNativeVideoView(
       if (isLooping !== undefined)
         openPlayerForId(playerId)?.setLooping({isLooping});
     }, [playerId, isLooping]);
-    // The handle comes through `ref` (React 19: a prop) or, until 0.8.0, `handleRef`.
+    // The handle comes through `ref` (React 19: a prop).
+    let handle = ref;
     React.useImperativeHandle(
-      ref ?? handleRef,
+      handle,
       (): NativeVideoViewHandle => ({
         startPictureInPicture: () => {
           if (host.current) commands.startPictureInPicture(host.current);
@@ -99,9 +99,6 @@ export function createNativeVideoView(
                   isSupported: supported,
                   isActive: active,
                   isPossible: possible,
-                  supported,
-                  active,
-                  possible,
                 });
               },
             }
@@ -147,9 +144,6 @@ export function isNativeVideoViewAvailable(): boolean {
     AstryxPlatform.isRegistered(NATIVE_VIDEO_VIEW_NAME)
   );
 }
-
-/** @deprecated Use `isNativeVideoViewAvailable()` (the probe follows the view's name). Removed in 0.8.0. */
-export const isVideoViewAvailable = isNativeVideoViewAvailable;
 
 /**
  * The native video view over this binary's host view: the picture of an `AstryxAudio` player by `playerId`,

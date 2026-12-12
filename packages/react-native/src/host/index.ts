@@ -2,8 +2,7 @@
 
 /**
  * `@astryxdesign/react-native/host`: internal, no compatibility promise. What a host implements and what the library's
- * composition and the platform's capabilities share beyond the public API (the library's host seams, formerly
- * `./platform`, and the platform's host entry, formerly `./native/host`). Not for apps: they use `.` and the capability
+ * composition and the platform's capabilities share beyond the public API (the library's host seams and the platform's host entry). Not for apps: they use `.` and the capability
  * subpaths.
  */
 export * from '../platform/seam';
@@ -47,5 +46,5 @@ export type {
   RouterStateHostOptions,
 } from '../navigation/routerState';
 // Whether a host's `onTouchStart` is the shared press controller's: a test tells a controlled press target from a raw
-// one (formerly reached through the deprecated `./platform` entry).
+// one.
 export {isPressControlled} from '../platform/pressController';

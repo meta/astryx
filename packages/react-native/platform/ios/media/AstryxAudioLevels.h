@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxAudio version 4's peak levels (reference: a native reference app's
+// Lab code: not a support claim. AstryxAudio version 4's peak levels (reference: a native reference app's
 // AudioLevels, AVAssetReader to 16-bit PCM, one peak per 1,024 samples). Foundation and AVFoundation only, so its rules
 // run as a plain program (tests/AstryxAudioLevelsTests.mm, scripts/media-test-native-ios.sh).
 //

@@ -33,12 +33,12 @@ import {
 import {SegmentedControl} from '../../SegmentedControl/SegmentedControl';
 import {SegmentedControlItem} from '../../SegmentedControl/SegmentedControlItem';
 import {AstryxCapabilitiesProvider} from '../capabilities/context';
-import type {PlatformNative} from '../../../platform/src/testing/index';
+import type {PlatformNative} from '../../../platform/src/nativeTypes';
 import {
   resetPlatformForTesting,
   resetPlatformRegistryForTesting,
-  setNativeForTesting,
 } from '../../../platform/src/testing/index';
+import {setNativeForTesting} from '../../../platform/src/nativeHandles';
 
 /** Lays mocked handles over the platform's (its objects and the controls package read them at each call). */
 function withNative(native: Partial<PlatformNative>) {

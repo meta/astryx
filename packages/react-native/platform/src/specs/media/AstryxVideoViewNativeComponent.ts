@@ -9,7 +9,7 @@
  * Views evolve through optional props (boundary v2); `isNativeVideoViewAvailable()` is the probe.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-07. Stability:
- * exploration.
+ * lab.
  * Version history: 1 — initial. Features (platform/contracts/features.json): linear-playback, fullscreen-request.
  */
 import type * as React from 'react';

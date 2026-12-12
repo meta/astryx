@@ -14,8 +14,6 @@ import {FlatList, Platform, ScrollView} from 'react-native';
 import {act} from 'react-test-renderer';
 import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
 import {renderWithTheme} from '../../test/render';
-import {examples as floatingHeaderExamples} from '../FloatingHeader/FloatingHeader.examples';
-import {examples as floatingTabBarExamples} from '../FloatingTabBar/FloatingTabBar.examples';
 import {examples as listExamples} from '../List/List.examples';
 import {examples as headerExamples} from './AppHeader.examples';
 
@@ -44,16 +42,6 @@ const CASES: [string, AnySet, string][] = [
     'AppHeader › for-navigation (NavigatorDemo)',
     headerExamples as unknown as AnySet,
     'for-navigation',
-  ],
-  [
-    'FloatingHeader › default (HeaderDemo)',
-    floatingHeaderExamples as unknown as AnySet,
-    'default',
-  ],
-  [
-    'FloatingTabBar › over-list',
-    floatingTabBarExamples as unknown as AnySet,
-    'over-list',
   ],
   [
     'List › inset-grouped-windowed',

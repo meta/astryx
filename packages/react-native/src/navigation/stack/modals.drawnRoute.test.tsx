@@ -2,12 +2,12 @@
 
 /**
  * A modal route in the drawn sheet (no native presentation host: Android, Jest): the route owns its scrolling, as in
- * the native sheet. The drawn BottomSheet's own body ScrollView used to wrap the route (ModalPage flex 1 inside a
- * `flexGrow: 1` content container), so the route was never bounded to the sheet: its inner ScrollView grew to its full
- * content, the SHEET's ScrollView became the scrollable one, and an autofocused field's scroll-into-view (and the IME's)
- * moved the sheet's ScrollView, carrying the route's pinned bar (Cancel · New Event · Add) above the sheet's top, where
- * it stayed after the keyboard hid (Calendar › New Event, Android). Now the route renders in a body bounded to the
- * sheet's settled visible height with no ScrollView above it, and the keyboard lifts the panel.
+ * the native sheet. The route renders in a body bounded to the sheet's settled visible height with no ScrollView above
+ * it, and the keyboard lifts the panel. Wrapped in the drawn BottomSheet's own body ScrollView (ModalPage flex 1 inside a
+ * `flexGrow: 1` content container) the route would never be bounded to the sheet: its inner ScrollView would grow to its
+ * full content, the SHEET's ScrollView would become the scrollable one, and an autofocused field's scroll-into-view (and
+ * the IME's) would move the sheet's ScrollView, carrying the route's pinned bar (Cancel · New Event · Add) above the
+ * sheet's top, where it would stay after the keyboard hid (a New Event form, Android).
  * Render-model facts (the views, their ancestry and the styles they set), not device frames.
  */
 import React from 'react';

@@ -1,11 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Web sign-in on Android (src/specs/NativeAstryxAuthSession.ts has the contract): the sign-in URL
-// opens in a Custom Tab (AndroidX Browser; the default browser's tab, or a plain browser intent without one), and the
-// flow's redirect to `callbackScheme://…` arrives at AstryxAuthRedirectActivity, which hands the URL here and brings the
-// app's task back, closing the tab. The app declares that activity's intent filter for its scheme (README "Web sign-in");
-// without one, start() answers `scheme-not-registered` before opening anything. Closing the tab without a redirect is a
-// cancellation: when the app's activity resumes and no redirect arrived shortly after, the session settles `cancelled`.
+// Lab code: not a support claim. Web sign-in on Android (src/specs/NativeAstryxAuthSession.ts has the contract): the
+// sign-in URL opens in a Custom Tab (AndroidX Browser; the default browser's tab, or a plain browser intent without
+// one), and the flow's redirect to `callbackScheme://…` arrives at AstryxAuthRedirectActivity, which hands the URL here
+// and brings the app's task back, closing the tab. The app declares that activity's intent filter for its scheme
+// (README "Web sign-in"); without one, start() answers `scheme-not-registered` before opening anything. Closing the tab
+// without a redirect is a cancellation: when the app's activity resumes and no redirect arrived shortly after, the
+// session settles `cancelled`.
 //
 // Version 5 (as iOS): a sign-in may declare its one stateless follow-up (`followUpCallbackHost`, a host the app lists for
 // stateless callbacks, else `not-allowed`; `followUpStateless` true and the sign-in itself not stateless, else
@@ -133,22 +134,12 @@ public class AstryxAuthSessionModule(reactContext: ReactApplicationContext) : Na
    */
   private fun configuredScheme(): String? = redirectMetaData(SCHEME_META_DATA)?.lowercase()?.takeIf { it.isNotEmpty() }
 
-  /**
-   * One string of the redirect activity's meta-data, by its name; the name before the package rename
-   * (`org.astryx.exploration.auth.<rest>`) is read for one minor with a warning once per key (an app on the config plugin
-   * or the shell generator already writes the new name).
-   */
+  /** One string of the redirect activity's meta-data, by its name, or null. */
   private fun redirectMetaData(key: String): String? =
       runCatching {
             val component = android.content.ComponentName(reactApplicationContext, AstryxAuthRedirectActivity::class.java)
             val metaData = reactApplicationContext.packageManager.getActivityInfo(component, android.content.pm.PackageManager.GET_META_DATA).metaData
             metaData?.getString(key)
-                ?: run {
-                  val legacy = "org.astryx.exploration.auth." + key.removePrefix("$AUTH_META_PREFIX.")
-                  val value = metaData?.getString(legacy) ?: return@run null
-                  if (warnedLegacyMetaData.add(legacy)) Log.w(TAG, "meta-data $legacy is the name before the package rename: rename it to $key (read for one minor)")
-                  value
-                }
           }
           .getOrNull()
 
@@ -601,9 +592,6 @@ public class AstryxAuthSessionModule(reactContext: ReactApplicationContext) : Na
     private const val AUTH_META_PREFIX = "org.astryx.platform.auth"
     private const val SCHEME_META_DATA = "$AUTH_META_PREFIX.callbackScheme"
     private const val STATELESS_HOSTS_META_DATA = "$AUTH_META_PREFIX.statelessCallbackHosts"
-
-    /** The pre-rename meta-data names already warned about (once per key per process). */
-    private val warnedLegacyMetaData: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
 
     /**
      * Whether a callback naming `named` (`oauth/<named>`, null: none) may go to a flight of `namespace`: null when it may;

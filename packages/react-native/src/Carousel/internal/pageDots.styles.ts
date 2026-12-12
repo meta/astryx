@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Page dots styles (Carousel's page indicator; also the deprecated PageDots's) (rn-library.md section 4; proposal B §2.2). Core Pagination's dots: `space.s2` circles in
+// Page dots styles (Carousel's page indicator) (rn-library.md section 4; proposal B §2.2). Core Pagination's dots: `space.s2` circles in
 // `color.border`, the current one in `color.accent`, `space.s1` apart; the current dot is drawn long (`space.s5`,
 // a pill in `radius.full`), sm uses `space.s1_5` dots and a `space.s4` pill. Disabled: `color.iconDisabled` (no
 // opacity). The numeric readout is a `color.backgroundMuted` pill with `color.textSecondary` supporting words. An
@@ -10,7 +10,7 @@ import {MIN_TOUCH_TARGET} from '../../platform/constants';
 import {createStyles} from '../../styles/createStyles';
 import {textStyle} from '../../theme/typography';
 import type {Astryx} from '../../theme/useAstryx';
-import type {PageDotsCoreProps} from '../../Pager/PageDots.contract';
+import type {PageDotsCoreProps} from './pageDotsProps';
 
 type DotsSize = NonNullable<PageDotsCoreProps['size']>;
 

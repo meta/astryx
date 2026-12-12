@@ -1,8 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxIcons on iOS: React Native's Turbo Native Module over AstryxIconsWork (AstryxIconsWork.mm,
-// the module's behaviour behind its engine-neutral seam protocol). It converts each call to the seam's records,
-// forwards it to the work and answers with the same payload; another engine links AstryxIconsWork without this file.
+// Lab code: not a support claim. AstryxIcons on iOS: React Native's Turbo Native Module over AstryxIconsWork
+// (AstryxIconsWork.mm, the module's behaviour behind its engine-neutral seam protocol). It converts each call to the
+// seam's records, forwards it to the work and answers with the same payload; another engine links AstryxIconsWork
+// without this file.
 
 #import "AstryxIcons.h"
 #import "AstryxIconCache.h"

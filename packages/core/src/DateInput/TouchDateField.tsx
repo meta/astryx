@@ -761,6 +761,8 @@ export function TouchDateField({
       ? null
       : clampIndex(anchoredMonthIndex, minMonthIndex, maxMonthIndex),
   );
+  // Each open remounts the month grid on its anchor month.
+  const [openCount, setOpenCount] = useState(0);
   const monthIndex =
     chosenMonthIndex ??
     clampIndex(anchorMonthIndex, minMonthIndex, maxMonthIndex);
@@ -819,6 +821,17 @@ export function TouchDateField({
 
   const openSheet = useCallback(() => {
     if (!isEffectivelyDisabled) {
+      // Each open starts on the value's month, else today's, clamped to min
+      // and max. A value change does not move the open sheet.
+      const opening =
+        value != null && /^\d{4}-\d{2}-\d{2}$/.test(value)
+          ? plainDateFromISO(value)
+          : today;
+      if (opening != null) {
+        setAnchoredMonthIndex(monthModel.indexOf(opening));
+      }
+      setMonthIndex(null);
+      setOpenCount(count => count + 1);
       // Always onto the calendar, whatever was showing last time. The wheels
       // are a detour taken to reach a far month, not a mode to be left in:
       // reopening into them would answer a question the user has not asked
@@ -826,7 +839,20 @@ export function TouchDateField({
       setIsWheelOpen(false);
       setIsSheetOpen(true);
     }
-  }, [isEffectivelyDisabled]);
+  }, [isEffectivelyDisabled, value, today, monthModel]);
+
+  // An open the sheet reports goes through openSheet, so it starts on the
+  // same month as any other open.
+  const handleSheetOpenChange = useCallback(
+    (nextOpen: boolean) => {
+      if (nextOpen) {
+        openSheet();
+      } else {
+        setIsSheetOpen(false);
+      }
+    },
+    [openSheet],
+  );
 
   const handleClear = useCallback(() => {
     fireChange(undefined);
@@ -1236,7 +1262,7 @@ export function TouchDateField({
             isWheelOpen && styles.panelBeneathHidden,
           )}>
           <MonthGrid
-            key={`${minMonthIndex}:${maxMonthIndex}`}
+            key={`${minMonthIndex}:${maxMonthIndex}:${anchorMonthIndex}:${openCount}`}
             handleRef={scrollerHandleRef}
             monthModel={monthModel}
             minMonthIndex={minMonthIndex}
@@ -1443,7 +1469,7 @@ export function TouchDateField({
       {statusIcon}
       <BottomSheet
         isOpen={isSheetOpen}
-        onOpenChange={setIsSheetOpen}
+        onOpenChange={handleSheetOpenChange}
         label={t('@astryx.dateInput.dialogLabel')}
         // The picker is a fixed height by construction, so the sheet should be
         // exactly as tall as it is rather than claiming a viewport budget.

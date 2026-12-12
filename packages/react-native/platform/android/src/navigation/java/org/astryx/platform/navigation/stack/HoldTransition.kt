@@ -1,8 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The screen a `backPreview: 'shrink'` pop reveals stays still, but it still carries a transition: the
-// FragmentManager seeks a pop with the predictive back only when every fragment in it has a seekable transition, so a
-// null here made it run the shrink on commit instead of with the gesture. A Visibility whose animator changes nothing.
+// Lab code: not a support claim. The screen a `backPreview: 'shrink'` pop reveals stays still, but it still carries a
+// transition: the FragmentManager seeks a pop with the predictive back only when every fragment in it has a seekable
+// transition, so a null here made it run the shrink on commit instead of with the gesture. A Visibility whose animator
+// changes nothing.
 package org.astryx.platform.navigation.stack
 
 import android.animation.Animator

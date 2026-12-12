@@ -1,9 +1,8 @@
 {
   "format": "astryx-public-exports/1",
-  "version": "0.0.1-rc.61",
+  "version": "0.7.24",
   "entries": {
     ".": {
-      "ACTION_SHEET_CONTRACT": {},
       "ADDITION_ICON_NAMES": {},
       "ALERT_DIALOG_CONTRACT": {},
       "ALL_ASTRYX_THEMES": {},
@@ -25,16 +24,8 @@
       "AccessibilitySettings": {},
       "AccessibilitySettingsReason": {},
       "AccessibilitySettingsResult": {},
-      "ActionSheet": {},
-      "ActionSheetAction": {},
-      "ActionSheetCoreProps": {},
       "ActionSheetDescription": {},
       "ActionSheetHost": {},
-      "ActionSheetProps": {},
-      "ActionSheetProvider": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "ActionSheetReason": {},
       "AdditionIconName": {},
       "AlertDialog": {},
@@ -44,10 +35,6 @@
       "AlertDialogClassicProps": {},
       "AlertDialogCoreProps": {},
       "AlertDialogProps": {},
-      "AndroidHapticConstant": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "AndroidHapticConstantName": {},
       "AnimatedPressable": {},
       "AnnounceFn": {},
@@ -103,18 +90,6 @@
       "AstryxIconsApi": {},
       "AstryxImageMarkup": {},
       "AstryxImageMarkupApi": {},
-      "AstryxNativeProvider": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "AstryxNativeProviderProps": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "AstryxNativeRoot": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "AstryxPdfModuleApi": {},
       "AstryxPerformance": {},
       "AstryxPerformanceArea": {},
@@ -158,8 +133,6 @@
       "AudioMode": {},
       "AudioOutput": {},
       "AudioOutputKind": {},
-      "AudioPlayerHandle": {},
-      "AudioPlayerOptions": {},
       "AudioRecorderFailure": {},
       "AudioRecorderPermission": {},
       "AudioRecorderPermissionResult": {},
@@ -177,13 +150,10 @@
       "AudioRecordingStatus": {},
       "AudioRecordingStopResult": {},
       "AudioSessionEvent": {},
-      "AudioSource": {},
       "AuthSession": {},
       "AuthSessionPkce": {},
       "AuthSessionReason": {},
       "AuthSessionRequest": {},
-      "AuthSessionResult": {},
-      "AuthSessionUnavailableReason": {},
       "Avatar": {},
       "AvatarCoreProps": {},
       "AvatarGroup": {},
@@ -199,9 +169,6 @@
       "BADGE_CONTRACT": {},
       "BANNER_COMPACT_DP": {},
       "BANNER_CONTRACT": {},
-      "BAR_BUTTON_CONTRACT": {},
-      "BAR_BUTTON_GROUP_CONTRACT": {},
-      "BAR_TITLE_CAPSULE_CONTRACT": {},
       "BASE_TYPEAHEAD_CONTRACT": {},
       "BLOCKQUOTE_CONTRACT": {},
       "BOTTOM_ACCESSORY_CONTRACT": {},
@@ -224,24 +191,6 @@
       "Banner": {},
       "BannerCoreProps": {},
       "BannerProps": {},
-      "BarButton": {},
-      "BarButtonCoreProps": {},
-      "BarButtonDrawnSize": {},
-      "BarButtonGroup": {},
-      "BarButtonGroupCoreProps": {},
-      "BarButtonGroupProps": {},
-      "BarButtonItem": {},
-      "BarButtonItemBase": {},
-      "BarButtonKind": {},
-      "BarButtonMenuItem": {},
-      "BarButtonPress": {},
-      "BarButtonPressItem": {},
-      "BarButtonProps": {},
-      "BarButtonRun": {},
-      "BarButtonSpacerItem": {},
-      "BarTitleCapsule": {},
-      "BarTitleCapsuleCoreProps": {},
-      "BarTitleCapsuleProps": {},
       "BarcodeReason": {},
       "BaseTypeahead": {},
       "BaseTypeaheadCoreProps": {},
@@ -281,7 +230,6 @@
       "ButtonGroupProps": {},
       "ButtonProps": {},
       "CALENDAR_CONTRACT": {},
-      "CAPABILITY_NAMES": {},
       "CARD_CONTRACT": {},
       "CAROUSEL_CONTRACT": {},
       "CENTER_CONTRACT": {},
@@ -307,8 +255,6 @@
       "CHECKBOX_LIST_CONTRACT": {},
       "CHECKBOX_LIST_ITEM_CONTRACT": {},
       "CHECK_INDICATOR_CONTRACT": {},
-      "CHIP_CONTRACT": {},
-      "CHIP_GROUP_CONTRACT": {},
       "CHROME_GLASS_TINT_ALPHA": {},
       "CHROME_SCROLL_SLOP": {},
       "CITATION_CONTRACT": {},
@@ -337,8 +283,6 @@
       "CameraCapabilityModule": {},
       "CameraCaptureReason": {},
       "CameraCodesScannedEvent": {},
-      "CameraError": {},
-      "CameraErrorCode": {},
       "CameraFacing": {},
       "CameraFlash": {},
       "CameraMode": {},
@@ -357,8 +301,6 @@
       "CameraZoomChangeEvent": {},
       "CapabilitiesState": {},
       "CapabilityLinkState": {},
-      "CapabilityName": {},
-      "CapabilityStatus": {},
       "Card": {},
       "CardCoreProps": {},
       "CardProps": {},
@@ -440,12 +382,6 @@
       "CheckboxListItemCoreProps": {},
       "CheckboxListItemProps": {},
       "CheckboxListProps": {},
-      "Chip": {},
-      "ChipCoreProps": {},
-      "ChipGroup": {},
-      "ChipGroupCoreProps": {},
-      "ChipGroupProps": {},
-      "ChipProps": {},
       "ChromeConfig": {},
       "ChromeHeaderConfig": {},
       "ChromeHeaderSearch": {},
@@ -552,15 +488,10 @@
       "DATE_TIME_INPUT_CONTRACT": {},
       "DEFAULT_ACCESSIBILITY_SETTINGS": {},
       "DEFAULT_HOST_SERVICES": {},
-      "DEFAULT_NATIVE_PRESENTATION": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "DIALOG_CONTRACT": {},
       "DIALOG_HEADER_CONTRACT": {},
       "DISPLAY_CORNER_RADIUS_DP": {},
       "DIVIDER_CONTRACT": {},
-      "DOCKED_BAR_CONTRACT": {},
       "DRAG_SNAP_FREE": {},
       "DRAWER_CONTRACT": {},
       "DRAWER_HEADER_CONTRACT": {},
@@ -592,10 +523,6 @@
       "DecodeImageRequest": {},
       "DecodeImageResult": {},
       "DeepPartial": {},
-      "DefaultOwnerView": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "DetectPatternsResult": {},
       "Dialog": {},
       "DialogCoreProps": {},
@@ -608,9 +535,6 @@
       "Divider": {},
       "DividerCoreProps": {},
       "DividerProps": {},
-      "DockedBar": {},
-      "DockedBarCoreProps": {},
-      "DockedBarProps": {},
       "DragEndInfo": {},
       "DragOperationName": {},
       "DragOwner": {},
@@ -680,8 +604,6 @@
       "FILE_INPUT_CONTRACT": {},
       "FILE_PICKER_SOURCES": {},
       "FLOATING_CONTROL_DP": {},
-      "FLOATING_HEADER_CONTRACT": {},
-      "FLOATING_TAB_BAR_CONTRACT": {},
       "FORM_LAYOUT_CONTRACT": {},
       "Field": {},
       "FieldCoreProps": {},
@@ -703,19 +625,7 @@
       "FilePickerReason": {},
       "FilePickerRequest": {},
       "FilePickerSource": {},
-      "FloatingHeader": {},
-      "FloatingHeaderAction": {},
-      "FloatingHeaderCoreProps": {},
-      "FloatingHeaderMenuAction": {},
-      "FloatingHeaderPressAction": {},
-      "FloatingHeaderProps": {},
-      "FloatingHeaderSearch": {},
       "FloatingInsets": {},
-      "FloatingTabBar": {},
-      "FloatingTabBarAccessory": {},
-      "FloatingTabBarCoreProps": {},
-      "FloatingTabBarItem": {},
-      "FloatingTabBarProps": {},
       "FocusTokens": {},
       "FontRegistry": {},
       "FontResolver": {},
@@ -726,33 +636,9 @@
       "FormLayoutProps": {},
       "GRID_CONTRACT": {},
       "GRID_SPAN_CONTRACT": {},
-      "GestureClaimant": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "GestureDirection": {},
-      "GestureOwner": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "GestureOwnerBinding": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "GestureOwnerProvider": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "GestureOwnerRegistry": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "GestureOwnerView": {},
       "GestureOwnerViewProps": {},
-      "GestureOwnerViewProvider": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "GestureOwns": {},
       "GestureRootView": {},
       "GestureTouchKey": {},
@@ -777,63 +663,22 @@
       "GroupedListMetrics": {},
       "HAPTIC_KINDS": {},
       "HAPTIC_MOMENTS": {},
-      "HEADER_CONTRACT": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "HEADING_CONTRACT": {},
       "HOVER_CARD_CONTRACT": {},
       "HStack": {},
       "HStackCoreProps": {},
       "HStackProps": {},
       "H_STACK_CONTRACT": {},
-      "HapticEvent": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "HapticKind": {},
       "HapticMoment": {},
-      "HapticOutcome": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "HapticRequest": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "Haptics": {},
-      "Header": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "HeaderCoreProps": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "HeaderForNavigation": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "HeaderForNavigationProps": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "HeaderNavigatorProps": {},
-      "HeaderProps": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "HeaderScrollEdge": {},
-      "HeaderSearch": {},
       "HeaderTitleMenu": {},
       "HeaderTitleMenuOption": {},
       "Heading": {},
       "HeadingCoreProps": {},
       "HeadingProps": {},
-      "HiddenCache": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "HostAnalytics": {},
       "HostAnalyticsParams": {},
       "HostFlags": {},
@@ -851,7 +696,6 @@
       "HoverCard": {},
       "HoverCardCoreProps": {},
       "HoverCardProps": {},
-      "ICON_BADGE_CONTRACT": {},
       "ICON_BUTTON_CONTRACT": {},
       "ICON_CONTRACT": {},
       "ICON_WEIGHTS": {},
@@ -860,30 +704,11 @@
       "INPUT_CLEAR_BUTTON_CONTRACT": {},
       "INPUT_GROUP_CONTRACT": {},
       "INPUT_GROUP_TEXT_CONTRACT": {},
-      "INSPECT_BRIDGE_MODULE": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "INSPECT_BRIDGE_VERSION": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "INSPECT_HOST_GLOBAL": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "INSPECT_NO_HOST": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "INTERNATIONALIZATION_PROVIDER_CONTRACT": {},
       "ITEM_CONTRACT": {},
       "ITEM_GLYPH_TONES": {},
       "Icon": {},
       "IconAssetRegistry": {},
-      "IconBadge": {},
-      "IconBadgeCoreProps": {},
-      "IconBadgeProps": {},
       "IconButton": {},
       "IconButtonCoreProps": {},
       "IconButtonProps": {},
@@ -900,8 +725,6 @@
       "Image": {},
       "ImageCode": {},
       "ImageCoreProps": {},
-      "ImageDecodeResult": {},
-      "ImageDecodeUnavailableReason": {},
       "ImageErrorInfo": {},
       "ImageHashPlaceholder": {},
       "ImageLoadInfo": {},
@@ -924,38 +747,10 @@
       "Insets4": {},
       "InsetsProvider": {},
       "InsetsProviderProps": {},
-      "InspectBounds": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "InspectBridgeMessage": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "InspectHost": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "InspectPropValue": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "InspectProvider": {},
       "InspectProviderProps": {},
-      "InspectRegistration": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "InspectRegistry": {},
       "InspectSnapshotItem": {},
-      "InspectSuppress": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "InspectTarget": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "InternationalizationProvider": {},
       "InternationalizationProviderCoreProps": {},
       "InternationalizationProviderProps": {},
@@ -1051,10 +846,6 @@
       "ListRowFrameProps": {},
       "ListSeparatorInset": {},
       "MARKDOWN_CONTRACT": {},
-      "MATERIAL_TRANSLUCENT_ALPHA": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "MEDIA_THEME_CONTRACT": {},
       "METADATA_LIST_CONTRACT": {},
       "METADATA_LIST_ITEM_CONTRACT": {},
@@ -1078,10 +869,6 @@
       "MaterialVariant": {},
       "MaterialView": {},
       "MaterialViewProps": {},
-      "MeasureOptions": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "MediaCapabilityModule": {},
       "MediaErrorReason": {},
       "MediaNowPlaying": {},
@@ -1125,26 +912,10 @@
       "NAV_HEADING_MENU_CONTRACT": {},
       "NAV_HEADING_MENU_ITEM_CONTRACT": {},
       "NAV_ICON_CONTRACT": {},
-      "NO_KEYBOARD": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "NUMBER_INPUT_CONTRACT": {},
       "NativeButtonProps": {},
       "NativeColorScheme": {},
-      "NativeControlComponents": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "NativeControlName": {},
-      "NativeControlPropsMap": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "NativeControlStatus": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "NativeDatePickerProps": {},
       "NativeDateRangePickerProps": {},
       "NativeDateRangeValue": {},
@@ -1168,10 +939,6 @@
       "NativePickerStyle": {},
       "NativePickerWords": {},
       "NativePresentationPreference": {},
-      "NativePresentationState": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "NativeScrollEdgeView": {},
       "NativeScrollEdgeViewProps": {},
       "NativeSelectableTextView": {},
@@ -1181,14 +948,6 @@
       "NativeSwipeRowProps": {},
       "NativeTextFieldHandle": {},
       "NativeTextFieldProps": {},
-      "NativeTextInputHandle": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "NativeTextInputProps": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "NativeTheme": {},
       "NativeVectorView": {},
       "NativeVectorViewProps": {},
@@ -1253,8 +1012,6 @@
       "OverrideTrackStyle": {},
       "OwnerViewComponent": {},
       "OwnerViewProps": {},
-      "PAGER_CONTRACT": {},
-      "PAGE_DOTS_CONTRACT": {},
       "PAGINATION_CONTRACT": {},
       "PERMISSION_NAMES": {},
       "PLATFORM_FEATURE_NAMES": {},
@@ -1266,31 +1023,9 @@
       "POWER_SEARCH_TOKEN_CONTRACT": {},
       "PRESS_SLOP": {},
       "PROGRESS_BAR_CONTRACT": {},
-      "PageDots": {},
-      "PageDotsCoreProps": {},
-      "PageDotsProps": {},
-      "Pager": {},
-      "PagerCoreProps": {},
-      "PagerProps": {},
       "Pagination": {},
       "PaginationCoreProps": {},
       "PaginationProps": {},
-      "PasteButton": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "PasteButtonProps": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "PasteType": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "PasteValue": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "PdfAbortSignal": {},
       "PdfCapabilityModule": {},
       "PdfDocumentReason": {},
@@ -1306,7 +1041,6 @@
       "PdfRenderPageReason": {},
       "PdfRenderPageResult": {},
       "PdfSource": {},
-      "PdfViewErrorReason": {},
       "PdfViewHandle": {},
       "PdfViewProps": {},
       "PdfViewReason": {},
@@ -1345,7 +1079,6 @@
       "PlatformBundleMeasure": {},
       "PlatformBundleSizeResult": {},
       "PlatformFeature": {},
-      "PlatformFeatureName": {},
       "PlatformInfo": {},
       "PlatformInfoResult": {},
       "PlatformLaunchInfo": {},
@@ -1359,7 +1092,6 @@
       "PlatformSymbolProps": {},
       "PlayHapticOptions": {},
       "PluralCategory": {},
-      "PluralRulesInstall": {},
       "Popover": {},
       "PopoverCoreProps": {},
       "PopoverProps": {},
@@ -1384,22 +1116,10 @@
       "PrefetchImagesOptions": {},
       "PrefetchImagesResult": {},
       "PresentationChoice": {},
-      "PresentationFallback": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "PresentationHost": {},
       "PresentationHostProps": {},
-      "PresentationHostProvider": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "PresentationHostView": {},
       "PresentationKind": {},
-      "PresentationResolution": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "PressCancelReason": {},
       "PressControl": {},
       "PressFeedback": {},
@@ -1415,10 +1135,6 @@
       "RADIO_LIST_CONTRACT": {},
       "RADIO_LIST_ITEM_CONTRACT": {},
       "RESIZE_HANDLE_CONTRACT": {},
-      "REVEAL_MARGIN": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "RadioIndicator": {},
       "RadioIndicatorCoreProps": {},
       "RadioIndicatorProps": {},
@@ -1441,27 +1157,9 @@
       "ResizeHandleProps": {},
       "ResolvedChromeConfig": {},
       "ResolvedIcon": {},
-      "ResolvedPresentation": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "RevealScroller": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "RevealScrollerOwner": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "RevealScrollerProvider": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "RowPressFeedback": {},
       "RowPressableProps": {},
       "SCROLLABLE_AREA_CONTRACT": {},
-      "SEARCH_BAR_CONTRACT": {},
-      "SEARCH_FIELD_CONTRACT": {},
       "SEARCH_INPUT_CONTRACT": {},
       "SECTION_CONTRACT": {},
       "SEGMENTED_CONTROL_CONTRACT": {},
@@ -1486,10 +1184,6 @@
       "STATUS_DOT_CONTRACT": {},
       "STEPPER_CONTRACT": {},
       "STEP_CONTRACT": {},
-      "SWIPE_ROW_SNAP": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "SWITCH_CONTRACT": {},
       "SYMBOL_NAMES": {},
       "SYNTAX_THEME_CONTRACT": {},
@@ -1502,23 +1196,9 @@
       "ScreenCaptureFeature": {},
       "ScrollEdge": {},
       "ScrollEdgeEffect": {},
-      "ScrollGestureOwner": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "ScrollableArea": {},
       "ScrollableAreaCoreProps": {},
       "ScrollableAreaProps": {},
-      "SeamPresentation": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "SearchBar": {},
-      "SearchBarCoreProps": {},
-      "SearchBarProps": {},
-      "SearchField": {},
-      "SearchFieldCoreProps": {},
-      "SearchFieldProps": {},
       "SearchInput": {},
       "SearchInputCoreProps": {},
       "SearchInputProps": {},
@@ -1555,7 +1235,6 @@
       "SelectorOptionData": {},
       "SelectorOptionProps": {},
       "SelectorProps": {},
-      "SetStringResult": {},
       "ShadowTokens": {},
       "SheetOptions": {},
       "ShowActionSheetResult": {},
@@ -1613,10 +1292,6 @@
       "StringMessagesByLocale": {},
       "Strings": {},
       "SurfaceMaterial": {},
-      "SurfacePaint": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "SurroundingText": {},
       "SurroundingTextValue": {},
       "SwipeRowMetrics": {},
@@ -1653,10 +1328,6 @@
       "SystemMenuHost": {},
       "SystemMenuLoading": {},
       "SystemMenuProps": {},
-      "SystemMenuProvider": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "SystemMenuView": {},
       "TABLE_BODY_CONTRACT": {},
       "TABLE_CELL_CONTRACT": {},
@@ -1924,11 +1595,9 @@
       "WebCapabilityModule": {},
       "WebContent": {},
       "WebContentCoreProps": {},
-      "WebContentError": {},
       "WebContentErrorReason": {},
       "WebContentHeightEvent": {},
       "WebContentProps": {},
-      "WebContentSource": {},
       "WebHtmlSource": {},
       "WebLoadEvent": {},
       "WebLoadStartEvent": {},
@@ -1957,19 +1626,9 @@
       "ZoomPoint": {},
       "ZoomSize": {},
       "ZoomState": {},
-      "androidHapticChain": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "autoColumns": {},
       "avatarColorForHue": {},
-      "barButtonBadgeWords": {},
-      "barButtonRuns": {},
       "butterTheme": {},
-      "carryInspect": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "chocolateTheme": {},
       "chromeGlassTint": {},
       "chromeScrollEvent": {},
@@ -1981,36 +1640,16 @@
       "compareRows": {},
       "composeLabel": {},
       "concentricInset": {},
-      "createAstryxNativeRoot": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "createChromeScroll": {},
       "createCodeDetector": {},
-      "createGestureOwnerRegistry": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "createHaptics": {},
-      "createInspectRegistry": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "createNativeActionSheet": {},
       "createNativeSystemMenu": {},
       "createStaticSource": {},
       "createVelocityTracker": {},
       "defineChrome": {},
       "dismissDragY": {},
-      "dockedFrame": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "doubleTapZoom": {},
-      "dragDirection": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "dragSnapBand": {},
       "dragSnapRelease": {},
       "fail": {},
@@ -2025,31 +1664,10 @@
       "getLocaleDirection": {},
       "glyphScene": {},
       "gothicTheme": {},
-      "hapticEvent": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "hapticKindFor": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "headerLayout": {},
       "headerLeadingItems": {},
       "hideOnScroll": {},
-      "iconSourceFor": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "initialWindowMetrics": {},
-      "inspectProps": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "inspectTag": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "installPluralRulesPolyfill": {},
       "iosDefaultTheme": {},
       "isAnySystemMenuOpen": {},
       "isCancelled": {},
@@ -2057,38 +1675,17 @@
       "isGestureOwnerAvailable": {},
       "isGestureRootAvailable": {},
       "isGlassContainerViewAvailable": {},
-      "isHostHidden": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "isInUnfocusedScreen": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "isItemGlyph": {},
       "isKeyboardDockAvailable": {},
       "isLiquidGlassAvailable": {},
       "isMaterialViewAvailable": {},
-      "isNativeControlAvailable": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "isNativeDragItemViewAvailable": {},
       "isNativeDropZoneViewAvailable": {},
-      "isNativeGestureOwnerAvailable": {},
-      "isNativeGestureRootAvailable": {},
       "isNativeGlassViewAvailable": {},
       "isNativeIconViewAvailable": {},
-      "isNativePresentationAvailable": {},
       "isNativeScrollEdgeViewAvailable": {},
       "isNativeSelectableTextViewAvailable": {},
-      "isNativeSystemMenuAvailable": {},
-      "isNativeTouchShieldAvailable": {},
       "isNativeVectorViewAvailable": {},
-      "isOnScreen": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "isPresentationHostAvailable": {},
       "isSafeAreaProviderAvailable": {},
       "isSafeAreaViewAvailable": {},
@@ -2099,22 +1696,10 @@
       "isTouchShieldAvailable": {},
       "keyboardAccessoryBottom": {},
       "keyboardAccessoryRest": {},
-      "keyboardFrame": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "largeContentProps": {},
       "markupImage": {},
       "matchaTheme": {},
-      "measureInspectables": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "mergeHostServices": {},
-      "mergeNativePresentation": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "nativeActionSheet": {},
       "nativePresentationHost": {},
       "nativeSystemMenu": {},
@@ -2131,48 +1716,18 @@
       "pagerStripAt": {},
       "panPageTurn": {},
       "parseAccept": {},
-      "parseInspectBridgeMessage": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "percent": {},
       "pinchAnchor": {},
       "pinchZoom": {},
       "pixel": {},
-      "platformSymbolName": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "pluralCategory": {},
       "prefetchImages": {},
       "progressFraction": {},
       "proportional": {},
-      "providerPresentation": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "relativeVelocity": {},
-      "renderBarButton": {},
-      "resetPresentationWarnings": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "resolvePercent": {},
-      "resolvePresentation": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "revealShift": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "screenFillHeight": {},
       "scrollTargetId": {},
-      "searchBarShapes": {},
-      "selectPresentation": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "setAccessibilityFocus": {},
       "shadowStyle": {},
       "sortKeyOf": {},
@@ -2182,7 +1737,6 @@
       "springSettleTime": {},
       "springTimingCurve": {},
       "stoneTheme": {},
-      "supportsMaterialVariant": {},
       "supportsScrollEdgeEffects": {},
       "syntaxThemes": {},
       "systemBarItem": {},
@@ -2194,16 +1748,8 @@
       "toggleButtonAccessibility": {},
       "tokenOverridesFromCssVariables": {},
       "touchKey": {},
-      "translucentFill": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "useAccessibilityServiceEnabled": {},
       "useAccessibilitySettings": {},
-      "useActionSheetHost": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "useAnnounce": {},
       "useAnnounceOnChange": {},
       "useAnySystemMenuOpen": {},
@@ -2217,7 +1763,6 @@
       "useBottomAccessoryTopReport": {},
       "useCameraPermission": {},
       "useCapabilities": {},
-      "useCapabilityStatus": {},
       "useChromeInsets": {},
       "useChromeScroll": {},
       "useChromeScrollSource": {},
@@ -2232,16 +1777,7 @@
       "useDragSnapAccessibility": {},
       "useElevatedSurfaceValue": {},
       "useFilePicker": {},
-      "useFloatingHeaderScroll": {},
       "useFloatingInsets": {},
-      "useGestureOwner": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "useGestureOwnerRegistry": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "useGlassPaint": {},
       "useGroupedListMetrics": {},
       "useHaptics": {},
@@ -2249,10 +1785,6 @@
       "useHostServices": {},
       "useInsets": {},
       "useInspectRegistry": {},
-      "useInspectable": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "useIsInspecting": {},
       "useKeyboardCurve": {},
       "useKeyboardFrame": {},
@@ -2262,66 +1794,29 @@
       "useLayerChrome": {},
       "useMicrophonePermission": {},
       "useMotion": {},
-      "useNativeControl": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "useNativeDragSnap": {},
-      "useNativePresentationStatus": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "useNativeSwipeRow": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "useNativeZoomPager": {},
       "useOpenURL": {},
       "useOverlayPaintStyle": {},
       "useOwnerFrameComponent": {},
-      "useOwnerViewComponent": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "usePerformanceMarks": {},
       "usePermission": {},
       "usePlatformAppearance": {},
       "usePlatformStatus": {},
-      "usePresentation": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "usePresentationHost": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "usePressControl": {},
       "usePressFeedback": {},
       "usePreventCapture": {},
       "useProvidedChromeScroll": {},
       "useResizable": {},
-      "useRevealScroller": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "useRootTag": {},
       "useRowPressFeedback": {},
       "useSafeAreaFrame": {},
       "useSafeAreaInsets": {},
       "useScreenReaderEnabled": {},
-      "useScrollGestureOwner": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "useSheetOverlayMaterial": {},
       "useSpring": {},
       "useStackAtLargeText": {},
       "useStrings": {},
       "useSurfaceMaterial": {},
-      "useSurfaceRootTag": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "useSyntaxColors": {},
       "useSystemMenuHost": {},
       "useTableFilters": {},
@@ -2332,10 +1827,6 @@
       "useWebViewSupports": {},
       "verticalRelease": {},
       "whenLogicallyComplete": {},
-      "withInspectRef": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "withTokenOverrides": {},
       "y2kTheme": {},
       "zoomBounds": {},
@@ -2386,11 +1877,8 @@
       "RecordVideoResult": {},
       "TakePhotoOptions": {},
       "TakePhotoResult": {},
-      "decodeImageCodes": {},
       "default": {},
-      "imageDecoderVersion": {},
-      "isCameraViewAvailable": {},
-      "isImageDecodingAvailable": {}
+      "isCameraViewAvailable": {}
     },
     "./cli": {
       "BIN": {},
@@ -2593,9 +2081,6 @@
       "AndroidHapticConstantName": {},
       "AstryxMenuSpec": {},
       "AstryxMenuSpecRow": {},
-      "AstryxNativeProvider": {},
-      "AstryxNativeProviderProps": {},
-      "AstryxNativeRoot": {},
       "CAMERA_VIEW_COMPONENT_NAME": {},
       "DATE_PICKER_CONTROLS": {},
       "DATE_PICKER_VIEW_NAME": {},
@@ -2637,11 +2122,9 @@
       "GestureOwnerProvider": {},
       "GestureOwnerRegistry": {},
       "GestureOwnerStrategy": {},
-      "GestureOwnerStrategyContext": {},
       "GestureOwnerViewProvider": {},
       "GestureOwns": {},
       "GestureTouchKey": {},
-      "GlassContainerProps": {},
       "GlassShape": {},
       "GlassViewProps": {},
       "HAPTIC_KINDS": {},
@@ -2683,10 +2166,6 @@
       "NATIVE_VIDEO_VIEW_NAME": {},
       "NATIVE_WEB_VIEW_NAME": {},
       "NATIVE_ZOOM_PAGER_NAME": {},
-      "NAVIGATION_ANDROID_HINT": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "NAVIGATION_CAPABILITY_HINT": {},
       "NO_KEYBOARD": {},
       "NativeAppearance": {},
@@ -2833,7 +2312,6 @@
       "carryInspect": {},
       "clearProjectDataInStorage": {},
       "controlsPackage": {},
-      "createAstryxNativeRoot": {},
       "createAstryxSystemMenuHost": {},
       "createGestureOwnerRegistry": {},
       "createInspectRegistry": {},
@@ -2924,7 +2402,6 @@
       "stackHostViews": {},
       "str": {},
       "tabsHostViews": {},
-      "toAuthSessionResult": {},
       "toNativeMenu": {},
       "touchKey": {},
       "translucentFill": {},
@@ -2959,7 +2436,6 @@
       "useSurfaceRootTag": {},
       "useSymbolViewProps": {},
       "useSystemMenuHost": {},
-      "useZoomPagerDismissRight": {},
       "useZoomPagerDoubleTapCenters": {},
       "useZoomPagerGlide": {},
       "useZoomPagerTwoFingerPan": {},
@@ -2992,20 +2468,17 @@
       "NumberLocale": {},
       "NumberSymbols": {},
       "PluralCategory": {},
-      "PluralRulesInstall": {},
       "StringMessages": {},
       "StringMessagesByLocale": {},
       "Strings": {},
       "TextDirection": {},
       "catalogList": {},
       "englishRelative": {},
-      "firstEarlyPluralRulesReader": {},
       "formatCountMessage": {},
       "formatMessage": {},
       "formatNumber": {},
       "formatRelativeTime": {},
       "getLocaleDirection": {},
-      "installPluralRulesPolyfill": {},
       "intlConstructor": {},
       "intlSupport": {},
       "isEnglishLocale": {},
@@ -3018,8 +2491,7 @@
       "resolveStrings": {},
       "stripBidiMarks": {},
       "toAsciiDigits": {},
-      "useStrings": {},
-      "warnIfPluralRulesReadEarly": {}
+      "useStrings": {}
     },
     "./internal": {
       "ACCESSIBILITY_HINT_DOC": {},
@@ -3213,10 +2685,6 @@
       "useAccessibilityFocusTarget": {},
       "useAnchorSettle": {},
       "useAnchorSettleSource": {},
-      "useAnnounce": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "useAnnounceOnChange": {},
       "useBackDismiss": {},
       "useBlurOnListDrag": {},
@@ -3285,10 +2753,7 @@
       "AudioMode": {},
       "AudioOutput": {},
       "AudioOutputKind": {},
-      "AudioPlayerHandle": {},
-      "AudioPlayerOptions": {},
       "AudioSessionEvent": {},
-      "AudioSource": {},
       "MediaCapabilityModule": {},
       "MediaErrorReason": {},
       "MediaNowPlaying": {},
@@ -3305,13 +2770,8 @@
       "NativeVideoViewProps": {},
       "OpenAudioResult": {},
       "PictureInPictureState": {},
-      "VideoView": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "default": {},
-      "isNativeVideoViewAvailable": {},
-      "isVideoViewAvailable": {}
+      "isNativeVideoViewAvailable": {}
     },
     "./microphone": {
       "AstryxAudioRecorder": {},
@@ -3496,311 +2956,6 @@
       "useTabBarHeight": {},
       "useVerticalBarEdge": {}
     },
-    "./navigation-legacy": {
-      "AstryxDockedBar": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "AstryxDockedBarBand": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "AstryxDockedBarBandProps": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "AstryxDockedBarOptions": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "AstryxDockedBarPlacement": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "AstryxHrefTarget": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "AstryxInsets": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "AstryxInsetsProvider": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "AstryxLargeTitleType": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "AstryxLinking": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "AstryxLinkingProvider": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "AstryxNavigationOptions": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "AstryxScreen": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "AstryxScreenProps": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "AstryxSearchBarOverrides": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "AstryxStackChoices": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "AstryxStackOverrides": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "AstryxTabScreenLayout": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "AstryxTitleMenu": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "AstryxTitleMenuOptions": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "DEFAULT_LARGE_TITLE_TYPE": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "NO_SCROLL_EDGE_EFFECTS": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "SCROLL_EDGE_EFFECTS": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "SHEET_DETENTS": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "ScreenRefresh": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "ScreenScroll": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "ScreenScrollComponentProps": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "ScreenScrollProps": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "ScreenScrollTarget": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "TAB_BAR_MINIMIZE_BEHAVIOR": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "TabBarChromeReporter": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "astryxChatScreenOptions": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "astryxChatScrollComponent": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "astryxImageIcon": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "astryxNavigationTheme": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "astryxSearchBarOptions": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "astryxSheetOptions": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "astryxStackOptions": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "astryxTabIcon": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "astryxTabOptions": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "astryxTitleMenuOptions": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "chromeAppearance": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "expandTabBar": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "hex": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "hrefTarget": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "largeTitleFont": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "parseColor": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "relativeLuminance": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "statusBarStyleOn": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "supportsBottomAccessory": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "tabBarChrome": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "useAstryxDockedBar": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "useAstryxInsets": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "useAstryxLinking": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "useAstryxNavigationOptions": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "useChromeScrollRouteKey": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "useDockedBarClearance": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "useExpandTabBarOnReturn": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "useScreenScrollProps": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      }
-    },
-    "./navigation-legacy/core": {
-      "AstryxChatHeaderValues": {},
-      "AstryxDockedBarBand": {},
-      "AstryxDockedBarBandProps": {},
-      "AstryxHrefTarget": {},
-      "AstryxIconSource": {},
-      "AstryxInsets": {},
-      "AstryxInsetsProvider": {},
-      "AstryxLargeTitleType": {},
-      "AstryxLinking": {},
-      "AstryxSearchBarValues": {},
-      "AstryxSheetValues": {},
-      "AstryxStackValues": {},
-      "AstryxTabValues": {},
-      "AstryxThemeColors": {},
-      "AstryxThemeFont": {},
-      "AstryxThemeFonts": {},
-      "DEFAULT_LARGE_TITLE_TYPE": {},
-      "FontWeightString": {},
-      "NO_SCROLL_EDGE_EFFECTS": {},
-      "RGB": {},
-      "SCROLL_EDGE_EFFECTS": {},
-      "SHEET_DETENTS": {},
-      "ScreenFill": {},
-      "ScreenRefresh": {},
-      "ScreenScroll": {},
-      "ScreenScrollComponentProps": {},
-      "ScreenScrollProps": {},
-      "TAB_BAR_MINIMIZE_BEHAVIOR": {},
-      "TabBarChromeListener": {},
-      "chatHeaderValues": {},
-      "chromeAppearance": {
-        "deprecated": true
-      },
-      "createHrefOpener": {},
-      "hasScrollEdgeEffects": {},
-      "hex": {
-        "deprecated": true
-      },
-      "hrefTarget": {},
-      "inAppPath": {},
-      "labelFace": {},
-      "largeTitleFont": {},
-      "navigationColors": {},
-      "navigationFonts": {},
-      "parseColor": {
-        "deprecated": true
-      },
-      "relativeLuminance": {
-        "deprecated": true
-      },
-      "searchBarValues": {},
-      "sheetValues": {},
-      "stackValues": {},
-      "statusBarStyleOn": {
-        "deprecated": true
-      },
-      "tabBarChrome": {},
-      "tabValues": {},
-      "themeIconSource": {},
-      "useAstryxInsets": {},
-      "useDockedBarClearance": {},
-      "useRevealTopInset": {},
-      "useScreenScrollProps": {},
-      "useTabBarChrome": {},
-      "weightString": {}
-    },
     "./network": {
       "AltName": {},
       "AstryxClientIdentity": {},
@@ -3815,7 +2970,6 @@
       "ClientIdentityInfo": {},
       "Cookie": {},
       "CookieInit": {},
-      "CookieNamesResult": {},
       "CookieSameSite": {},
       "CookiesReason": {},
       "CreateCsrOptions": {},
@@ -3920,995 +3074,6 @@
       "default": {},
       "isPhotoThumbnailAvailable": {}
     },
-    "./platform": {
-      "ASTRYX_COMMON_REASONS": {},
-      "ASTRYX_PERFORMANCE_AREAS": {},
-      "ASTRYX_PERFORMANCE_METRICS": {},
-      "AbsentViewProps": {},
-      "AcceptPlan": {},
-      "AccessibilityProps": {},
-      "AccessibilitySettings": {},
-      "AccessibilitySettingsReason": {},
-      "AccessibilitySettingsResult": {},
-      "ActionSheetDescription": {},
-      "ActionSheetHost": {},
-      "ActionSheetHostContext": {},
-      "ActionSheetProvider": {},
-      "ActionSheetReason": {},
-      "AndroidHapticConstant": {},
-      "AndroidHapticConstantName": {},
-      "AnimatedPressable": {},
-      "AppearanceOverride": {},
-      "AppearanceOverrideOptions": {},
-      "AppearanceOverrideReason": {},
-      "AppearanceOverrideResult": {},
-      "AstryxAccessibilitySettings": {},
-      "AstryxAccessibilitySettingsApi": {},
-      "AstryxAppRoot": {},
-      "AstryxAppRootProps": {},
-      "AstryxAppRootSlot": {},
-      "AstryxAppearance": {},
-      "AstryxAppearanceApi": {},
-      "AstryxAudioApi": {},
-      "AstryxAudioRecorderApi": {},
-      "AstryxAuthSessionApi": {},
-      "AstryxBarcodeApi": {},
-      "AstryxCapabilitiesProvider": {},
-      "AstryxCapabilitiesProviderProps": {},
-      "AstryxCapability": {},
-      "AstryxCapabilityModules": {},
-      "AstryxCapabilityName": {},
-      "AstryxClipboard": {},
-      "AstryxClipboardApi": {},
-      "AstryxCommonReason": {},
-      "AstryxCrashReports": {},
-      "AstryxCrashReportsApi": {},
-      "AstryxDailyMetrics": {},
-      "AstryxDailyMetricsApi": {},
-      "AstryxDatePickerApi": {},
-      "AstryxFailure": {},
-      "AstryxFilePicker": {},
-      "AstryxFilePickerApi": {},
-      "AstryxHaptics": {},
-      "AstryxHapticsApi": {},
-      "AstryxIcons": {},
-      "AstryxIconsApi": {},
-      "AstryxImageMarkup": {},
-      "AstryxImageMarkupApi": {},
-      "AstryxNativeProvider": {},
-      "AstryxNativeProviderProps": {},
-      "AstryxNativeRoot": {},
-      "AstryxPdfModuleApi": {},
-      "AstryxPerformance": {},
-      "AstryxPerformanceArea": {},
-      "AstryxPerformanceDetail": {},
-      "AstryxPerformanceDetailValue": {},
-      "AstryxPerformanceDump": {},
-      "AstryxPerformanceEntry": {},
-      "AstryxPerformanceMetric": {},
-      "AstryxPerformanceOptions": {},
-      "AstryxPerformanceRuntime": {},
-      "AstryxPermissions": {},
-      "AstryxPermissionsApi": {},
-      "AstryxPhotoLibraryApi": {},
-      "AstryxPlatform": {},
-      "AstryxPlatformInfo": {},
-      "AstryxPlatformInfoApi": {},
-      "AstryxResult": {},
-      "AstryxSafeArea": {},
-      "AstryxSafeAreaApi": {},
-      "AstryxScreenCapture": {},
-      "AstryxScreenCaptureApi": {},
-      "AstryxVectorInfo": {},
-      "AstryxVectorInfoApi": {},
-      "AstryxViewReason": {},
-      "AstryxWebSessionsApi": {},
-      "AstryxWebViewInfoApi": {},
-      "AudioFeature": {},
-      "AudioInterruptionMode": {},
-      "AudioLevelsAbortSignal": {},
-      "AudioLevelsBytesSource": {},
-      "AudioLevelsOptions": {},
-      "AudioLevelsProgress": {},
-      "AudioLevelsReason": {},
-      "AudioLevelsResult": {},
-      "AudioMode": {},
-      "AudioOutput": {},
-      "AudioOutputKind": {},
-      "AudioPlayerHandle": {},
-      "AudioPlayerOptions": {},
-      "AudioRecorderFailure": {},
-      "AudioRecorderPermission": {},
-      "AudioRecorderPermissionResult": {},
-      "AudioRecorderReason": {},
-      "AudioRecording": {},
-      "AudioRecordingChangeReason": {},
-      "AudioRecordingFile": {},
-      "AudioRecordingFormat": {},
-      "AudioRecordingLevel": {},
-      "AudioRecordingOptions": {},
-      "AudioRecordingPreset": {},
-      "AudioRecordingResult": {},
-      "AudioRecordingStartResult": {},
-      "AudioRecordingState": {},
-      "AudioRecordingStatus": {},
-      "AudioRecordingStopResult": {},
-      "AudioSessionEvent": {},
-      "AudioSource": {},
-      "AuthSession": {},
-      "AuthSessionPkce": {},
-      "AuthSessionReason": {},
-      "AuthSessionRequest": {},
-      "AuthSessionResult": {},
-      "AuthSessionUnavailableReason": {},
-      "BackGesture": {},
-      "BackGestureView": {},
-      "BackGestureViewProps": {},
-      "BackRegistry": {},
-      "BarcodeReason": {},
-      "BarsRegistry": {},
-      "BarsRegistryContext": {},
-      "BarsReport": {},
-      "BottomAccessoryProvider": {},
-      "BottomAccessoryStore": {},
-      "CAPABILITY_NAMES": {},
-      "CHROME_GLASS_TINT_ALPHA": {},
-      "CHROME_SCROLL_SLOP": {},
-      "CODE_TYPES": {},
-      "COPY_CONFIRMATION_MS": {},
-      "CameraCapabilities": {},
-      "CameraCapabilityModule": {},
-      "CameraCaptureReason": {},
-      "CameraCodesScannedEvent": {},
-      "CameraError": {},
-      "CameraErrorCode": {},
-      "CameraFacing": {},
-      "CameraFlash": {},
-      "CameraMode": {},
-      "CameraPermissionHook": {},
-      "CameraPhoto": {},
-      "CameraReason": {},
-      "CameraRecordReason": {},
-      "CameraRecordingStop": {},
-      "CameraSimulationOptions": {},
-      "CameraStatus": {},
-      "CameraStatusChangeEvent": {},
-      "CameraTapToFocusEvent": {},
-      "CameraVideo": {},
-      "CameraViewHandle": {},
-      "CameraViewProps": {},
-      "CameraZoomChangeEvent": {},
-      "CapabilitiesState": {},
-      "CapabilityLinkState": {},
-      "CapabilityName": {},
-      "CapabilityStatus": {},
-      "ChromeConfig": {},
-      "ChromeHeaderConfig": {},
-      "ChromeHeaderSearch": {},
-      "ChromeInsetReportOptions": {},
-      "ChromeInsetReportProvider": {},
-      "ChromeInsetReportProviderProps": {},
-      "ChromeInsetReporter": {},
-      "ChromeScroll": {},
-      "ChromeScrollAnchor": {},
-      "ChromeScrollAnchorContext": {},
-      "ChromeScrollBoundsProps": {},
-      "ChromeScrollDirection": {},
-      "ChromeScrollMeasurable": {},
-      "ChromeScrollProps": {},
-      "ChromeScrollProvider": {},
-      "ChromeScrollProviderProps": {},
-      "ChromeScrollSourceProps": {},
-      "ChromeScrollState": {},
-      "ChromeScrollViewport": {},
-      "ChromeTabBarConfig": {},
-      "Clipboard": {},
-      "ClipboardPattern": {},
-      "ClipboardReason": {},
-      "CodeDetectorOptions": {},
-      "CodePoint": {},
-      "CodeType": {},
-      "ColorScheme": {},
-      "ContractFeature": {},
-      "ControlPresentation": {},
-      "ControlledPressProps": {},
-      "ControlsCapabilityModule": {},
-      "CopyAction": {},
-      "CopyFailure": {},
-      "CopyStatus": {},
-      "CoreCapabilityModule": {},
-      "CornerRadii": {},
-      "CrashReport": {},
-      "CrashReportSource": {},
-      "CrashReportsClearResult": {},
-      "CrashReportsListResult": {},
-      "CrashTestKind": {},
-      "CreateHapticsOptions": {},
-      "CreatePkceResult": {},
-      "DATE_PICKER_CONTROLS": {},
-      "DEFAULT_ACCESSIBILITY_SETTINGS": {},
-      "DEFAULT_HOST_SERVICES": {},
-      "DEFAULT_NATIVE_PRESENTATION": {},
-      "DEFAULT_SYSTEM_SETTINGS": {},
-      "DIM_PRESS_OPACITY": {},
-      "DISMISS_CAP_MS": {},
-      "DISMISS_SETTLE_MS": {},
-      "DISPLAY_CORNER_RADIUS_DP": {},
-      "DRAG_AUTO_SCROLL_EDGE": {},
-      "DRAG_AUTO_SCROLL_MAX_STEP": {},
-      "DRAG_LIFT_DELAY_MS": {},
-      "DRAG_LIFT_SLOP": {},
-      "DRAG_SNAP_FREE": {},
-      "DRAG_SNAP_UNBOUNDED": {},
-      "DailyMetrics": {},
-      "DailyMetricsReason": {},
-      "DailyMetricsResult": {},
-      "DatePickerDialogWords": {},
-      "DatePickerReason": {},
-      "DatePickerViewHostProps": {},
-      "DecodeImageRequest": {},
-      "DecodeImageResult": {},
-      "DefaultOwnerView": {},
-      "DetectPatternsResult": {},
-      "DismissReason": {},
-      "DragEnd": {},
-      "DragEndInfo": {},
-      "DragOperation": {},
-      "DragOperationName": {},
-      "DragOwner": {},
-      "DragOwnerFrameProps": {},
-      "DragOwnerOptions": {},
-      "DragSnapAccessibilityOptions": {},
-      "DragSnapAccessibilityProps": {},
-      "DragSnapAxis": {},
-      "DragSnapEdges": {},
-      "DragSnapLockedAxis": {},
-      "DragSnapMetrics": {},
-      "DragSnapRelease": {},
-      "DragSnapState": {},
-      "DragSnapThresholdEvent": {},
-      "DrawnMenuLook": {},
-      "DropLocation": {},
-      "DropLocationInfo": {},
-      "DropOperation": {},
-      "DropPerform": {},
-      "DropPerformInfo": {},
-      "Edge": {},
-      "EdgeInsets": {},
-      "EdgeMode": {},
-      "Edges": {},
-      "ExportPhotosOptions": {},
-      "ExportPhotosResult": {},
-      "ExportedPhoto": {},
-      "FILE_PICKER_SOURCES": {},
-      "FLOATING_CONTROL_DP": {},
-      "FilePicker": {},
-      "FilePickerEvents": {},
-      "FilePickerMedia": {},
-      "FilePickerReason": {},
-      "FilePickerRequest": {},
-      "FilePickerSource": {},
-      "FloatingInsets": {},
-      "GestureClaimant": {},
-      "GestureDirection": {},
-      "GestureOwner": {},
-      "GestureOwnerBinding": {},
-      "GestureOwnerContext": {},
-      "GestureOwnerProvider": {},
-      "GestureOwnerRegistry": {},
-      "GestureOwnerView": {},
-      "GestureOwnerViewContext": {},
-      "GestureOwnerViewProps": {},
-      "GestureOwnerViewProvider": {},
-      "GestureOwns": {},
-      "GestureRootView": {},
-      "GestureTouchKey": {},
-      "GetStringResult": {},
-      "GlassContainerProps": {},
-      "GlassContainerView": {},
-      "GlassContainerViewProps": {},
-      "GlassGroup": {},
-      "GlassGroupProps": {},
-      "GlassOpaqueReason": {},
-      "GlassPaint": {},
-      "GlassPaintOptions": {},
-      "GlassPaintState": {},
-      "GlassShape": {},
-      "GlassSurface": {},
-      "GlassSurfaceProps": {},
-      "GlassViewProps": {},
-      "HAPTIC_KINDS": {},
-      "HAPTIC_MOMENTS": {},
-      "HapticEvent": {},
-      "HapticKind": {},
-      "HapticMoment": {},
-      "HapticOutcome": {},
-      "HapticRequest": {},
-      "Haptics": {},
-      "HiddenCache": {},
-      "HostAnalytics": {},
-      "HostAnalyticsParams": {},
-      "HostFlags": {},
-      "HostLinks": {},
-      "HostLogData": {},
-      "HostLogger": {},
-      "HostPerformance": {},
-      "HostServices": {},
-      "HostServicesInput": {},
-      "HostServicesProvider": {},
-      "HostServicesProviderProps": {},
-      "HostShare": {},
-      "HostShareContent": {},
-      "HostShareResult": {},
-      "INSPECT_BRIDGE_MODULE": {},
-      "INSPECT_BRIDGE_VERSION": {},
-      "INSPECT_HOST_GLOBAL": {},
-      "INSPECT_NO_HOST": {},
-      "IconSource": {},
-      "IconSourcePreference": {},
-      "IconsReason": {},
-      "ImageCode": {},
-      "ImageDecodeResult": {},
-      "ImageDecodeUnavailableReason": {},
-      "ImageMarkupFeature": {},
-      "ImageMarkupReason": {},
-      "ImageMarkupRequest": {},
-      "ImageMarkupResult": {},
-      "InsetEdge": {},
-      "Insets4": {},
-      "InsetsProvider": {},
-      "InsetsProviderProps": {},
-      "InspectBounds": {},
-      "InspectBridgeMessage": {},
-      "InspectHost": {},
-      "InspectPropValue": {},
-      "InspectProvider": {},
-      "InspectProviderProps": {},
-      "InspectRegistration": {},
-      "InspectRegistry": {},
-      "InspectSnapshotItem": {},
-      "InspectSuppress": {},
-      "InspectTarget": {},
-      "KEYBOARD_BACK_WINDOW_MS": {},
-      "KEYBOARD_FAMILY": {},
-      "KeyboardDockChange": {},
-      "KeyboardDockView": {},
-      "KeyboardDockViewProps": {},
-      "KeyboardFamily": {},
-      "KeyboardFrame": {},
-      "KeyboardOverlapMode": {},
-      "KeyboardOverlapModeProvider": {},
-      "KeyboardOverlapModeProviderProps": {},
-      "LONG_PRESS_MS": {},
-      "ListPhotosOptions": {},
-      "MATERIAL_MENU_METRICS": {},
-      "MATERIAL_TRANSLUCENT_ALPHA": {},
-      "MIN_TOUCH_TARGET": {},
-      "MarkedUpImage": {},
-      "MaterialBackdrop": {},
-      "MaterialBackdropProps": {},
-      "MaterialGroup": {},
-      "MaterialGroupProps": {},
-      "MaterialIntensity": {},
-      "MaterialSurface": {},
-      "MaterialSurfaceProps": {},
-      "MaterialVariant": {},
-      "MaterialView": {},
-      "MaterialViewProps": {},
-      "MeasureOptions": {},
-      "MediaCapabilityModule": {},
-      "MediaErrorReason": {},
-      "MediaNowPlaying": {},
-      "MediaPauseReason": {},
-      "MediaPlayer": {},
-      "MediaPlayerControls": {},
-      "MediaPlayerOptions": {},
-      "MediaQueue": {},
-      "MediaRepeatMode": {},
-      "MediaSource": {},
-      "MediaState": {},
-      "MediaStatus": {},
-      "Metrics": {},
-      "MicrophoneCapabilityModule": {},
-      "MicrophonePermissionHook": {},
-      "Motion": {},
-      "NATIVE_CONTROL_NAMES": {},
-      "NO_KEYBOARD": {},
-      "NO_OWNS": {},
-      "NativeButtonHostProps": {},
-      "NativeButtonProps": {},
-      "NativeColorScheme": {},
-      "NativeControlComponents": {},
-      "NativeControlName": {},
-      "NativeControlPropsMap": {},
-      "NativeControlStatus": {},
-      "NativeDatePickerProps": {},
-      "NativeDateRangePickerProps": {},
-      "NativeDateRangeValue": {},
-      "NativeDragDrop": {},
-      "NativeDragItemProps": {},
-      "NativeDragItemView": {},
-      "NativeDragItemViewProps": {},
-      "NativeDragSnapHandle": {},
-      "NativeDragSnapProps": {},
-      "NativeDropZoneProps": {},
-      "NativeDropZoneView": {},
-      "NativeDropZoneViewProps": {},
-      "NativeGestureOwnerProvider": {},
-      "NativeGesturePrimitive": {},
-      "NativeGlassShape": {},
-      "NativeGlassView": {},
-      "NativeGlassViewProps": {},
-      "NativeHostsProvider": {},
-      "NativeHostsProviderProps": {},
-      "NativeIconView": {},
-      "NativeIconViewProps": {},
-      "NativeKeyboardType": {},
-      "NativePickerFeedback": {},
-      "NativePickerFieldState": {},
-      "NativePickerMode": {},
-      "NativePickerShared": {},
-      "NativePickerStyle": {},
-      "NativePickerWords": {},
-      "NativePresentationPreference": {},
-      "NativePresentationProvider": {},
-      "NativePresentationState": {},
-      "NativeScrollEdgeView": {},
-      "NativeScrollEdgeViewProps": {},
-      "NativeSelectableTextView": {},
-      "NativeSelectableTextViewHandle": {},
-      "NativeSelectableTextViewProps": {},
-      "NativeSwipeRowHandle": {},
-      "NativeSwipeRowProps": {},
-      "NativeTextFieldHandle": {},
-      "NativeTextFieldProps": {},
-      "NativeTextInputHandle": {},
-      "NativeTextInputProps": {},
-      "NativeVectorView": {},
-      "NativeVectorViewProps": {},
-      "NativeVideoViewHandle": {},
-      "NativeVideoViewProps": {},
-      "NativeWebViewFailure": {},
-      "NativeWebViewHandle": {},
-      "NativeWebViewProps": {},
-      "NativeWebViewSource": {},
-      "NativeZoomPagerHandle": {},
-      "NativeZoomPagerProps": {},
-      "NavigationCapabilityModule": {},
-      "NetworkCapabilityModule": {},
-      "OpenAudioResult": {},
-      "OpenDateRangeRequest": {},
-      "OpenDateRangeResult": {},
-      "OpenDateRequest": {},
-      "OpenDateResult": {},
-      "OpenTimeRequest": {},
-      "OpenTimeResult": {},
-      "OwnerViewComponent": {},
-      "OwnerViewProps": {},
-      "PERMISSION_NAMES": {},
-      "PLATFORM_FEATURE_NAMES": {},
-      "PLATFORM_STATUS_NAMES": {},
-      "PLAYBACK_RATES": {},
-      "PRESS_CONTROLLED": {},
-      "PRESS_FLASH_MS": {},
-      "PRESS_ONSET_MS": {},
-      "PRESS_RELEASE_EASING": {},
-      "PRESS_RETENTION_OFFSET": {},
-      "PRESS_SCALE": {},
-      "PRESS_SLOP": {},
-      "PdfAbortSignal": {},
-      "PdfCapabilityModule": {},
-      "PdfDocumentReason": {},
-      "PdfFindNavigatorResult": {},
-      "PdfFindOptions": {},
-      "PdfFindReason": {},
-      "PdfFindResult": {},
-      "PdfFindState": {},
-      "PdfPageChangeEvent": {},
-      "PdfPagePicture": {},
-      "PdfRenderPageFailure": {},
-      "PdfRenderPageOptions": {},
-      "PdfRenderPageReason": {},
-      "PdfRenderPageResult": {},
-      "PdfSource": {},
-      "PdfViewErrorReason": {},
-      "PdfViewHandle": {},
-      "PdfViewProps": {},
-      "PdfViewReason": {},
-      "PerformanceMarksState": {},
-      "PermissionChange": {},
-      "PermissionHook": {},
-      "PermissionInfo": {},
-      "PermissionName": {},
-      "PermissionResult": {},
-      "PermissionStatus": {},
-      "PermissionsReason": {},
-      "PhotoAbortSignal": {},
-      "PhotoAccess": {},
-      "PhotoAccessResult": {},
-      "PhotoAccessState": {},
-      "PhotoAsset": {},
-      "PhotoExport": {},
-      "PhotoExportItemFailure": {},
-      "PhotoExportItemReason": {},
-      "PhotoExportProgressEvent": {},
-      "PhotoLibraryChangeEvent": {},
-      "PhotoLibraryReason": {},
-      "PhotoMediaType": {},
-      "PhotoPage": {},
-      "PhotoPageResult": {},
-      "PhotoThumbnailProps": {},
-      "PhotoThumbnailReason": {},
-      "PhotosCapabilityModule": {},
-      "PickFilesResult": {},
-      "PickedFile": {},
-      "PictureInPictureState": {},
-      "PlatformAppInfo": {},
-      "PlatformAppearance": {},
-      "PlatformAppearanceBridge": {},
-      "PlatformAppearanceProvider": {},
-      "PlatformAppearanceProviderProps": {},
-      "PlatformBundleMeasure": {},
-      "PlatformBundleSizeResult": {},
-      "PlatformFeature": {},
-      "PlatformFeatureName": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "PlatformInfo": {},
-      "PlatformInfoResult": {},
-      "PlatformLaunchInfo": {},
-      "PlatformMeasureReason": {},
-      "PlatformMemoryMeasure": {},
-      "PlatformMemoryResult": {},
-      "PlatformStatus": {},
-      "PlatformStatusName": {},
-      "PlatformSymbol": {},
-      "PlatformSymbolName": {},
-      "PlatformSymbolProps": {},
-      "PlayHapticOptions": {},
-      "PrefetchIconsRequest": {},
-      "PrefetchIconsResult": {},
-      "PresentationChoice": {},
-      "PresentationFallback": {},
-      "PresentationHost": {},
-      "PresentationHostContext": {},
-      "PresentationHostProps": {},
-      "PresentationHostProvider": {},
-      "PresentationHostView": {},
-      "PresentationKind": {},
-      "PresentationResolution": {},
-      "PressCancelReason": {},
-      "PressControl": {},
-      "PressFeedback": {},
-      "PressFeedbackShape": {},
-      "PressHandlers": {},
-      "PressHoldMember": {},
-      "PressHoldScope": {},
-      "PressHoldScopeContext": {},
-      "PressPhase": {},
-      "PressRect": {},
-      "PressScale": {},
-      "PressScaleOptions": {},
-      "PressTracker": {},
-      "PressTrackerCallbacks": {},
-      "Pressable": {},
-      "PressableProps": {},
-      "REVEAL_MARGIN": {},
-      "REVEAL_SETTLE_MS": {},
-      "RecordVideoOptions": {},
-      "RecordVideoResult": {},
-      "Rect": {},
-      "RedirectUriOptions": {},
-      "RedirectUriResult": {},
-      "ResolvePresentationOptions": {},
-      "ResolvedChromeConfig": {},
-      "ResolvedPresentation": {},
-      "RevealScroller": {},
-      "RevealScrollerOwner": {},
-      "RevealScrollerProvider": {},
-      "RowPressFeedback": {},
-      "RowPressableProps": {},
-      "SF_SYMBOL_DEFAULTS": {},
-      "STACK_AT_TEXT_SCALE": {},
-      "SWIPE_ROW_SNAP": {},
-      "SYMBOL_NAMES": {},
-      "SafeAreaFrameContext": {},
-      "SafeAreaInsetsContext": {},
-      "SafeAreaProvider": {},
-      "SafeAreaProviderProps": {},
-      "SafeAreaView": {},
-      "SafeAreaViewProps": {},
-      "ScanRegion": {},
-      "ScannedCode": {},
-      "ScreenCaptureFeature": {},
-      "ScreenFocusProvider": {},
-      "ScreenFocusProviderProps": {},
-      "ScrollEdge": {},
-      "ScrollEdgeEffect": {},
-      "ScrollEdgeProps": {},
-      "ScrollGestureOwner": {},
-      "SeamPresentation": {},
-      "SelectableTextBlock": {},
-      "SelectableTextBlockRole": {},
-      "SelectableTextContent": {},
-      "SelectableTextErrorReason": {},
-      "SelectableTextLinkInfo": {},
-      "SelectableTextRun": {},
-      "SelectableTextSelection": {},
-      "SelectedBlockRange": {},
-      "SetStringResult": {},
-      "SheetOptions": {},
-      "ShowActionSheetResult": {},
-      "SignInResult": {},
-      "SimulatedCode": {},
-      "StorageCapabilityModule": {},
-      "SurfaceMaterial": {},
-      "SurfacePaint": {},
-      "SwipeRowMetrics": {},
-      "SwipeRowSide": {},
-      "SwipeRowSnap": {},
-      "SymbolEffect": {},
-      "SymbolEffectKind": {},
-      "SymbolView": {},
-      "SymbolViewProps": {},
-      "SymbolWeight": {},
-      "SystemBarIcon": {},
-      "SystemBarItem": {},
-      "SystemBarMenu": {},
-      "SystemBarMenuRow": {},
-      "SystemBars": {},
-      "SystemBarsScreen": {},
-      "SystemMenuAction": {},
-      "SystemMenuContext": {},
-      "SystemMenuDescription": {},
-      "SystemMenuElement": {},
-      "SystemMenuGroup": {},
-      "SystemMenuHandle": {},
-      "SystemMenuHost": {},
-      "SystemMenuLoading": {},
-      "SystemMenuProps": {},
-      "SystemMenuProvider": {},
-      "SystemMenuView": {},
-      "SystemSettings": {},
-      "TakePhotoOptions": {},
-      "TakePhotoResult": {},
-      "TouchShieldView": {},
-      "TouchShieldViewProps": {},
-      "UIMENU_METRICS": {},
-      "UseChromeScrollOptions": {},
-      "UseComponentRevisionOptions": {},
-      "VECTOR_MAX_NESTING": {},
-      "VectorScene": {},
-      "VectorSceneGroup": {},
-      "VectorSceneNode": {},
-      "VectorScenePaint": {},
-      "VectorSceneShape": {},
-      "VectorSceneStop": {},
-      "VectorViewErrorReason": {},
-      "VideoPlayerControls": {},
-      "VideoViewBinding": {},
-      "WebCapabilityModule": {},
-      "WebContentError": {},
-      "WebContentErrorReason": {},
-      "WebContentHeightEvent": {},
-      "WebContentSource": {},
-      "WebEngineViewHandle": {},
-      "WebEngineViewProps": {},
-      "WebHtmlSource": {},
-      "WebLoadEvent": {},
-      "WebLoadStartEvent": {},
-      "WebMessageEvent": {},
-      "WebNavigationBlockedEvent": {},
-      "WebNavigationBlockedReason": {},
-      "WebOpenExternalEvent": {},
-      "WebProgressEvent": {},
-      "WebSessionCookie": {},
-      "WebSessionCreateOptions": {},
-      "WebSessionCreateResult": {},
-      "WebSessionOptions": {},
-      "WebSessionProp": {},
-      "WebSessionRemoveResult": {},
-      "WebSessionsReason": {},
-      "WebViewFeature": {},
-      "WindowInsetsProvider": {},
-      "WindowInsetsRestore": {},
-      "WindowInsetsSnapshot": {},
-      "ZERO_INSETS": {},
-      "ZOOM_DECELERATION_RATES": {},
-      "ZOOM_GLIDE_SPRING": {},
-      "ZOOM_GLIDE_STOP": {},
-      "ZOOM_PAGER_GLIDE_REVISION": {},
-      "ZoomDismissAxis": {},
-      "ZoomDismissDirections": {},
-      "ZoomGlideAxis": {},
-      "ZoomPagerMetrics": {},
-      "ZoomPoint": {},
-      "ZoomSize": {},
-      "ZoomState": {},
-      "anchorsToBottom": {},
-      "androidHapticChain": {},
-      "astryxSystemMenuHost": {},
-      "autoScrollStep": {},
-      "beginDismissal": {},
-      "canConsumeBack": {},
-      "carryInspect": {},
-      "chromeGlassTint": {},
-      "chromeScrollEvent": {},
-      "chromeScrollRegistrySize": {},
-      "chromeToSystemBars": {},
-      "codeBounds": {},
-      "codesFromEvent": {},
-      "concentricInset": {},
-      "concentricRadius": {},
-      "controlsPackage": {},
-      "cornerRadiiOf": {},
-      "countDirectBackHandlerListeners": {},
-      "createAstryxNativeRoot": {},
-      "createAstryxSystemMenuHost": {},
-      "createBottomAccessoryStore": {},
-      "createChromeScroll": {},
-      "createCodeDetector": {},
-      "createGestureOwnerRegistry": {},
-      "createHaptics": {},
-      "createInspectRegistry": {},
-      "createNativeActionSheet": {},
-      "createNativeSystemMenu": {},
-      "createPressHoldScope": {},
-      "createPressTracker": {},
-      "datePickerVersion": {},
-      "defineChrome": {},
-      "dismissAxisOf": {},
-      "dismissDragX": {},
-      "dismissDragY": {},
-      "dismissProgressOf": {},
-      "dismissRelease": {},
-      "dockedFrame": {},
-      "doubleTapZoom": {},
-      "dragDirection": {},
-      "dragSnapBand": {},
-      "dragSnapHandoff": {},
-      "dragSnapRelease": {},
-      "dragSnapRubber": {},
-      "drawnMenuLook": {},
-      "fail": {},
-      "floatingBarInset": {},
-      "formatPlaybackTime": {},
-      "hapticEvent": {},
-      "hapticKindFor": {},
-      "hideOnScroll": {},
-      "hitSlopFor": {},
-      "iconSetScale": {},
-      "iconSetUris": {},
-      "iconSourceFor": {},
-      "initialWindowMetrics": {},
-      "insertionIndex": {},
-      "inspectProps": {},
-      "inspectTag": {},
-      "isAndroid": {},
-      "isAnySystemMenuOpen": {},
-      "isCancelled": {},
-      "isDatePickerAvailable": {},
-      "isDismissing": {},
-      "isFailure": {},
-      "isGestureOwnerAvailable": {},
-      "isGestureRootAvailable": {},
-      "isGlassContainerViewAvailable": {},
-      "isHostHidden": {},
-      "isIOS": {},
-      "isIOSAtLeast": {},
-      "isInUnfocusedScreen": {},
-      "isKeyboardDockAvailable": {},
-      "isLiquidGlassAvailable": {},
-      "isMaterialViewAvailable": {},
-      "isNativeControlAvailable": {},
-      "isNativeDragItemViewAvailable": {},
-      "isNativeDropZoneViewAvailable": {},
-      "isNativeGestureAvailable": {},
-      "isNativeGestureOwnerAvailable": {},
-      "isNativeGestureRootAvailable": {},
-      "isNativeGlassViewAvailable": {},
-      "isNativeIconViewAvailable": {},
-      "isNativePresentationAvailable": {},
-      "isNativeScrollEdgeViewAvailable": {},
-      "isNativeSelectableTextViewAvailable": {},
-      "isNativeSystemMenuAvailable": {},
-      "isNativeTouchShieldAvailable": {},
-      "isNativeVectorViewAvailable": {},
-      "isOnScreen": {},
-      "isPad": {},
-      "isPlatformStatusEnabled": {},
-      "isPresentationHostAvailable": {},
-      "isPressControlled": {},
-      "isSafeAreaProviderAvailable": {},
-      "isSafeAreaViewAvailable": {},
-      "isSymbolViewAvailable": {},
-      "isSystemMenuAvailable": {},
-      "isTouchShieldAvailable": {},
-      "isZeroInsets": {},
-      "keyboardFrame": {},
-      "keyboardLayoutAnimation": {},
-      "keyboardOwnsBack": {},
-      "landingIndex": {},
-      "listTriggerRole": {},
-      "longPressDelay": {},
-      "markSheetOpen": {},
-      "markupImage": {},
-      "maxInsets": {},
-      "measureInspectables": {},
-      "measuredWindowInsets": {},
-      "mediaPackage": {},
-      "menuRowNativeRole": {},
-      "mergeHostServices": {},
-      "mergeNativePresentation": {},
-      "nativeActionSheet": {},
-      "nativeAudio": {},
-      "nativeAuthSession": {},
-      "nativeControl": {},
-      "nativeDragSnapView": {},
-      "nativePresentationHost": {},
-      "nativeSheetKeyboardOverlapMode": {},
-      "nativeSwipeRowView": {},
-      "nativeSystemMenu": {},
-      "nativeVideoView": {},
-      "nativeZoomPagerView": {},
-      "ok": {},
-      "ownsFrom": {},
-      "pagerDrag": {},
-      "pagerRelease": {},
-      "pagerStripAt": {},
-      "panPageTurn": {},
-      "parseAccept": {},
-      "parseInspectBridgeMessage": {},
-      "peekKeyedChromeScroll": {},
-      "pinchAnchor": {},
-      "pinchZoom": {},
-      "platformStatus": {},
-      "platformSymbolFor": {},
-      "platformSymbolName": {},
-      "prefetchIconSet": {},
-      "presentationMayWait": {},
-      "probePlatform": {},
-      "providerPresentation": {},
-      "resetChromeScrollWarnings": {},
-      "resetKeyboardFrameForTesting": {},
-      "resetMeasuredWindowInsetsForTesting": {},
-      "resetPresentationSettle": {},
-      "resetPresentationWarnings": {},
-      "resolveBackGesture": {},
-      "resolvePresentation": {},
-      "retainKeyboardFrame": {},
-      "revealShift": {},
-      "rootsChanged": {},
-      "sameInsets": {},
-      "scrollOwns": {},
-      "scrollTargetId": {},
-      "selectPresentation": {},
-      "setKeyboardFrameForTesting": {},
-      "settingQueries": {},
-      "shadowStyle": {},
-      "shrinkToFitProps": {},
-      "supportsMaterialVariant": {},
-      "supportsScrollEdgeEffects": {},
-      "systemBarItem": {},
-      "systemBarMenu": {},
-      "textPressProps": {},
-      "toAuthSessionResult": {},
-      "touchKey": {},
-      "translucentFill": {},
-      "useAccessibilityServiceEnabled": {},
-      "useAccessibilitySettings": {},
-      "useActionSheetHost": {},
-      "useAnimatedOwnerViewComponent": {},
-      "useAnySystemMenuOpen": {},
-      "useAssistiveTechnologyEnabled": {},
-      "useAudioPlayer": {},
-      "useAuthSession": {},
-      "useBackHandler": {},
-      "useBarsRegistry": {},
-      "useBottomAccessoryReport": {},
-      "useBottomAccessoryTop": {},
-      "useBottomAccessoryTopReport": {},
-      "useCameraPermission": {},
-      "useCapabilities": {},
-      "useCapabilityStatus": {},
-      "useChromeInsets": {},
-      "useChromeScroll": {},
-      "useChromeScrollSource": {},
-      "useChromeScrollState": {},
-      "useClipboard": {},
-      "useComponentRevision": {},
-      "useCopy": {},
-      "useCornerRadii": {},
-      "useDragOwner": {},
-      "useDragSnapAccessibility": {},
-      "useFilePicker": {},
-      "useFloatingInsets": {},
-      "useGestureOwner": {},
-      "useGestureOwnerRegistry": {},
-      "useGlassPaint": {},
-      "useHaptics": {},
-      "useHitSlop": {},
-      "useHitSlopLayout": {},
-      "useHostServices": {},
-      "useInsets": {},
-      "useInspectRegistry": {},
-      "useInspectable": {},
-      "useIsInspecting": {},
-      "useIsScreenFocused": {},
-      "useKeptWindowInsets": {},
-      "useKeyboardCurve": {},
-      "useKeyboardFrame": {},
-      "useKeyboardInset": {},
-      "useKeyboardOverlap": {},
-      "useKeyboardOverlapMode": {},
-      "useMediaPlayer": {},
-      "useMicrophonePermission": {},
-      "useMotion": {},
-      "useNativeAudio": {},
-      "useNativeControl": {},
-      "useNativeDragDrop": {},
-      "useNativeDragSnap": {},
-      "useNativePresentationStatus": {},
-      "useNativeSwipeRow": {},
-      "useNativeVideoView": {},
-      "useNativeWebView": {},
-      "useNativeZoomPager": {},
-      "useOwnerFrameComponent": {},
-      "useOwnerViewComponent": {},
-      "usePerformanceMarks": {},
-      "usePermission": {},
-      "usePlatformAppearance": {},
-      "usePlatformEnabled": {},
-      "usePlatformStatus": {},
-      "usePlatformSymbolName": {},
-      "usePresentation": {},
-      "usePresentationHost": {},
-      "usePressControl": {},
-      "usePressFeedback": {},
-      "usePressHoldScope": {},
-      "usePressScale": {},
-      "usePreventCapture": {},
-      "useProvidedChromeScroll": {},
-      "useReportChromeInset": {},
-      "useRevealScroller": {},
-      "useRevealScrollerContext": {},
-      "useRootTag": {},
-      "useRowPressFeedback": {},
-      "useSafeAreaFrame": {},
-      "useSafeAreaInsets": {},
-      "useScreenReaderEnabled": {},
-      "useScrollGestureOwner": {},
-      "useStableOwns": {},
-      "useStackAtLargeText": {},
-      "useSurfaceMaterial": {},
-      "useSurfaceRootTag": {},
-      "useSymbolViewProps": {},
-      "useSystemMenuHost": {},
-      "useSystemSettings": {},
-      "useVideoPlayer": {},
-      "useWarnUnfedChromeScroll": {},
-      "useWebViewSupports": {},
-      "useWindowInsetsSnapshot": {},
-      "useZoomPagerDismissRight": {},
-      "useZoomPagerDoubleTapCenters": {},
-      "useZoomPagerGlide": {},
-      "useZoomPagerTwoFingerPan": {},
-      "verticalRelease": {},
-      "videoViewAvailable": {},
-      "webViewAvailable": {},
-      "whenPresentationsSettle": {},
-      "withInspectRef": {},
-      "zoneAccepts": {},
-      "zoomBounds": {},
-      "zoomClamp": {},
-      "zoomGlideStart": {},
-      "zoomGlideStep": {},
-      "zoomPagerMode": {},
-      "zoomPan": {},
-      "zoomRubber": {},
-      "zoomSettle": {}
-    },
     "./shell": {
       "ShellFontFace": {},
       "ShellFontManifest": {},
@@ -4937,16 +3102,11 @@
       "CacheEntry": {},
       "DownloadOptions": {},
       "DownloadResult": {},
-      "ExportOptions": {},
-      "ExportResult": {},
       "FileHandoffOptions": {},
       "FilesReason": {},
-      "ListCacheResult": {},
       "ListResult": {},
       "ReadBundledAssetOptions": {},
-      "ReadCacheResult": {},
       "ReadResult": {},
-      "RemoveCacheResult": {},
       "RemoveResult": {},
       "SaveAsOptions": {},
       "SaveAsResult": {},
@@ -4964,10 +3124,8 @@
       "StorageKeysResult": {},
       "StoragePrefixOptions": {},
       "StorageReason": {},
-      "TrimCacheResult": {},
       "TrimOptions": {},
       "TrimResult": {},
-      "WriteCacheResult": {},
       "WriteResult": {},
       "readBundledAsset": {}
     },
@@ -5017,10 +3175,6 @@
       "ContractTestReport": {},
       "DATE_PICKER_VIEW_NAME": {},
       "DEFAULT_CASE_TIMEOUT_MS": {},
-      "DEFAULT_PHOTO_TIMEOUT_MS": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "DRAG_ITEM_COMPONENT_NAME": {},
       "DROP_ZONE_COMPONENT_NAME": {},
       "DatePickerModuleResult": {},
@@ -5028,10 +3182,6 @@
       "DatePickerViewNativeProps": {},
       "DeviceId": {},
       "EdgeInsets": {},
-      "FILE_PICKER_ENGINE_NAME": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "FakeRecording": {},
       "FrameRect": {},
       "FrameSample": {},
@@ -5039,19 +3189,7 @@
       "GESTURE_ROOT_VIEW_NAME": {},
       "GLASS_CONTAINER_VIEW_NAME": {},
       "GLASS_VIEW_NAME": {},
-      "GestureOwnerStrategyContext": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "GestureOwnerView": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "GestureOwnerViewProps": {},
-      "GestureRootView": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "HostBars": {},
       "HostStep": {},
       "HostWindow": {},
@@ -5074,10 +3212,6 @@
       "NATIVE_PASTE_CONTROL_NAME": {},
       "NATIVE_PINCH_SCALE_VIEW_NAME": {},
       "NATIVE_PRESENTATION_COMPONENT_NAME": {},
-      "NATIVE_PRESENTATION_KINDS": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "NATIVE_SEGMENTED_CONTROL_NAME": {},
       "NATIVE_SLIDER_NAME": {},
       "NATIVE_SWIPE_ROW_NAME": {},
@@ -5087,14 +3221,6 @@
       "NATIVE_ZOOM_PAGER_NAME": {},
       "NativeMenuJSON": {},
       "NativeMenuJSONElement": {},
-      "NativePresentationHost": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "NativeSystemMenu": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "NavigationHostsMock": {},
       "NavigationRefLike": {},
       "NetworkStateInput": {},
@@ -5109,10 +3235,6 @@
       "PlainVectorView": {},
       "PlatformMock": {},
       "PlatformMocks": {},
-      "PlatformNative": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "PresentationHostMock": {},
       "RecordFramesOptions": {},
       "RecordedWarning": {},
@@ -5159,17 +3281,9 @@
       "describeStorageContract": {},
       "describeUpdatesContract": {},
       "describeWebContract": {},
-      "emitAudioState": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "emitDownloadProgress": {},
       "emitMediaState": {},
       "emitMediaTracks": {},
-      "emitNetworkChange": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "emitNetworkState": {},
       "emitPermissionChange": {},
       "emitPhotoLibraryChange": {},
@@ -5178,10 +3292,6 @@
       "emitWebBundleRequest": {},
       "emitWebContentProcessEnded": {},
       "fakeModule": {},
-      "filePickerSources": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "hasModuleVersion": {},
       "imageMarkupRequests": {},
       "installPlainVectorViewForTesting": {},
@@ -5239,10 +3349,6 @@
       "mockWebSessions": {},
       "mockWebViewInfo": {},
       "moduleVersion": {},
-      "nativeHandles": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "nativeViewName": {},
       "pageSnapshotsState": {},
       "parseBehaviourHostURL": {},
@@ -5250,10 +3356,6 @@
       "pdfRenders": {},
       "pendingDownloads": {},
       "photoExports": {},
-      "pickFiles": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "playedHaptics": {},
       "record": {},
       "recordFrames": {},
@@ -5307,10 +3409,6 @@
       "setAudioRecorderModuleForTesting": {},
       "setAuthSessionModuleForTesting": {},
       "setBarcodeModuleForTesting": {},
-      "setCapabilityForTesting": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "setClientIdentityModuleForTesting": {},
       "setClipboardModuleForTesting": {},
       "setCrashReportsModuleForTesting": {},
@@ -5326,10 +3424,6 @@
       "setImageMarkupModuleForTesting": {},
       "setImagesModuleForTesting": {},
       "setMockCookieNames": {},
-      "setNativeForTesting": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "setNavigationHostViewsForTesting": {},
       "setNetworkModuleForTesting": {},
       "setPageSnapshotsModuleForTesting": {},
@@ -5354,24 +3448,8 @@
       "setWebDataModuleForTesting": {},
       "setWebSessionsModuleForTesting": {},
       "setWebViewInfoModuleForTesting": {},
-      "sfSymbolFor": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "simulatedScene": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "skipReason": {},
       "stagedAudioLevelsBytes": {},
-      "startingValue": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
-      "toNativeMenu": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "tokenReachWarnings": {},
       "untrustedFetches": {},
       "webBundlesState": {},
@@ -5662,500 +3740,14 @@
       "WebSessionCreateResult": {},
       "WebSessionRemoveResult": {},
       "WebSessionsReason": {},
-      "WebView": {
-        "deprecated": true,
-        "removedIn": "0.8.0"
-      },
       "WebViewFeature": {},
       "default": {},
-      "isNativeWebViewAvailable": {},
-      "isWebViewAvailable": {}
-    }
-  },
-  "removed": {
-    ".": {
-      "AREA_CHART_CONTRACT": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "AVATAR_RING_CONTRACT": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "AreaChart": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "AreaChartCoreProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "AreaChartProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "AvatarRing": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "AvatarRingCoreProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "AvatarRingProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "BAR_CHART_CONTRACT": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "BarChart": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "BarChartCoreProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "BarChartProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "ChartColor": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "ChartCurve": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "ChartSeries": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "ChartYBaseline": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "DONUT_CHART_CONTRACT": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "DRAGGABLE_CONTRACT": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "DROP_ZONE_CONTRACT": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "DonutChart": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "DonutChartCoreProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "DonutChartProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "DonutSegment": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "Draggable": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "DraggableCoreProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "DraggableDragEnd": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "DraggableMoveAction": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "DraggableProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "DropZone": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "DropZoneCoreProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "DropZoneDragEvent": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "DropZoneDropEvent": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "DropZoneProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "EXPANDABLE_TEXT_CONTRACT": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "ExpandableText": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "ExpandableTextCoreProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "ExpandableTextProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "FILE_EXTENSION_KINDS": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "FILE_KINDS": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "FILE_TYPE_ART_CONTRACT": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "FileKind": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "FileKindLook": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "FileTone": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "FileTypeArt": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "FileTypeArtCoreProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "FileTypeArtProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "INLINE_SHEET_CONTRACT": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "INLINE_SHEET_DRAG_SLOP": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "InlineSheet": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "InlineSheetCoreProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "InlineSheetHandle": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "InlineSheetProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "LINE_CHART_CONTRACT": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "LINK_PREVIEW_CONTRACT": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "LineChart": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "LineChartCoreProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "LineChartProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "LinkPreview": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "LinkPreviewCoreProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "LinkPreviewProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "MEDIA_SCRUBBER_CONTRACT": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "MediaScrubber": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "MediaScrubberCoreProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "MediaScrubberProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "PASTE_BUTTON_CONTRACT": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "PLACEHOLDER_ART_CONTRACT": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "PLAYBACK_RATE_MENU_CONTRACT": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "PasteButtonCoreProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "PlaceholderArt": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "PlaceholderArtCoreProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "PlaceholderArtProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "PlaybackRateMenu": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "PlaybackRateMenuCoreProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "PlaybackRateMenuProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "REORDERABLE_LIST_CONTRACT": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "RICH_TEXT_CONTRACT": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "ReorderableList": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "ReorderableListCoreProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "ReorderableListItem": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "ReorderableListItemState": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "ReorderableListMove": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "ReorderableListProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "RichText": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "RichTextCoreProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "RichTextEntity": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "RichTextProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "SPARKLINE_CONTRACT": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "SPLIT_VIEW_CONTRACT": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "STACKED_ACTION_CONTRACT": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "Sparkline": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "SparklineCoreProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "SparklineProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "SplitView": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "SplitViewCoreProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "SplitViewProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "StackedAction": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "StackedActionCoreProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "StackedActionProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "THREAD_CONNECTOR_CONTRACT": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "ThreadConnector": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "ThreadConnectorCoreProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "ThreadConnectorProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "VIDEO_VIEW_CONTRACT": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "VIEW_THAT_FITS_CONTRACT": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "VideoView": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "VideoViewCoreProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "VideoViewProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "ViewThatFits": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "ViewThatFitsCoreProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "ViewThatFitsProps": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "fileExtensionOf": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "fileKindOf": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "firstThatFits": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "inlineSheetBottomClearance": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "inlineSheetHeights": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "inlineSheetStopName": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "linkDomain": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "pasteValueFromText": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      },
-      "resetPasteButtonWarningsForTesting": {
-        "removedIn": "0.0.1",
-        "removedAt": "0.0.1-rc.57"
-      }
+      "isNativeWebViewAvailable": {}
     }
   },
   "skipped": {
-    "./shell/plural-data/*": "a pattern",
     "./coverage.json": "coverage.json is not a module",
-    "./internal/config-plugin": "an internal seam for host adapters of the same release, unsupported for apps (no deprecation rule)",
+    "./internal/config-plugin": "an internal seam for host adapters of the same release, unsupported for apps (outside the snapshot)",
     "./declarations": "index.json is not a module",
     "./declarations/*": "a pattern",
     "./contracts.json": "contracts.json is not a module",

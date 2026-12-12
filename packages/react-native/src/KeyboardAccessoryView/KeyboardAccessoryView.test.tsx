@@ -627,7 +627,7 @@ describe('KeyboardAccessoryView', () => {
           ),
         ),
       );
-      // No bottom inset under it: the keyboard covers the navigation bar (was `bar`: the composer sat a bar above the IME).
+      // No bottom inset under it: the keyboard covers the navigation bar (not `bar`, which would sit the composer a bar above the IME).
       expect(flattenedStyle(frame).paddingBottom).toBe(0);
       // A frame the keyboard does overlap (a screen's composer at the window's bottom) still pads by the overlap alone.
       placeFrame(frame, H);
@@ -657,8 +657,8 @@ describe('KeyboardAccessoryView', () => {
       // The dock era (AstryxKeyboardDock r3 registered): the sheet's body is on the measured path, so the dock follows the
       // IME and reports. Lifted to the IME's top, the dock's overlap with the shown IME is 0 (height H - imeTop); its
       // children must stand on the padding laid out (0), so the floor it is given must not be the navigation bar: the
-      // native translation (KeyboardDockMath, mirrored by dockTranslation) was -bar — the composer a bar above the IME
-      // (build 112: card bottom 1496 px vs IME top 1580 px, a 63 px band, gesture navigation).
+      // native translation (KeyboardDockMath, mirrored by dockTranslation) would be -bar — the composer a bar above the IME
+      // (card bottom 1496 px vs IME top 1580 px, a 63 px band, gesture navigation).
       // Registered through the registry's override seam (cleared by resetPlatformRegistryForTesting), not a
       // hasViewManagerConfig spy, whose implementation outlives this test (the later plain-View tests would get the dock).
       setViewRegisteredForTesting(KEYBOARD_DOCK_NAME, true);

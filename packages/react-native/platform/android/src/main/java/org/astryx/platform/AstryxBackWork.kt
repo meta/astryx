@@ -1,11 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxBack's work behind its native seam (the generated AstryxBackModule interface), with no engine
-// type: whether the runtime can consume a back press at the root now, applied to the current activity through the gate
-// it registered (AstryxRootBack). The last value is this instance's (one per runtime, never process-wide): applied on
-// every call, again when the engine reports its runtime resumed (`onHostResume`: an activity re-created after a
-// configuration change starts with its callback on), and withdrawn (null: the activity's callback on) when the runtime
-// goes away (`invalidate`). A runtime that is not the app's own changes nothing: the activity's back stays the app's.
+// Lab code: not a support claim. AstryxBack's work behind its native seam (the generated AstryxBackModule interface),
+// with no engine type: whether the runtime can consume a back press at the root now, applied to the current activity
+// through the gate it registered (AstryxRootBack). The last value is this instance's (one per runtime, never
+// process-wide): applied on every call, again when the engine reports its runtime resumed (`onHostResume`: an activity
+// re-created after a configuration change starts with its callback on), and withdrawn (null: the activity's callback
+// on) when the runtime goes away (`invalidate`). A runtime that is not the app's own changes nothing: the activity's
+// back stays the app's.
 package org.astryx.platform
 
 import org.astryx.platform.app.AstryxRootBack

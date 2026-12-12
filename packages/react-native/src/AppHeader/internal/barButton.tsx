@@ -44,7 +44,7 @@ import type {
   BarButtonCoreProps,
   BarButtonItemBase,
   BarButtonKind,
-} from '../../BarButton/BarButton.contract';
+} from '../../BarButton/internal/props';
 import {
   BAR_COMPACT,
   BAR_GLYPH,
@@ -74,7 +74,7 @@ export function barButtonBadgeWords(
   );
 }
 
-/** The bar button AppHeader draws for its bar items (the deprecated BarButton is this component under its old name). */
+/** The bar button AppHeader draws for its bar items. */
 export function BarButtonView(props: BarButtonProps): React.JSX.Element | null {
   const {
     type,

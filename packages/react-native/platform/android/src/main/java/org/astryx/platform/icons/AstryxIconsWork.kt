@@ -1,8 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxIcons' work behind its native seam (the generated AstryxIconsModule interface), with no engine
-// type: `prefetch({uris, scale})` loads a theme's remote (http/https) icon masks into AstryxIconCache so every icon view
-// of the set draws in its first frame. Misses only; resolves with the counts once the last one has landed or failed
+// Lab code: not a support claim. AstryxIcons' work behind its native seam (the generated AstryxIconsModule interface),
+// with no engine type: `prefetch({uris, scale})` loads a theme's remote (http/https) icon masks into AstryxIconCache so
+// every icon view of the set draws in its first frame. Misses only; resolves with the counts once the last one has
+// landed or failed
 // (status ok / partial / unavailable). A runtime that is not the app's own (its AstryxModuleHost) gets `not-allowed`
 // and nothing is fetched: the cache's client is the app's.
 package org.astryx.platform.icons

@@ -9,10 +9,10 @@ export const additions: RNAdditions = {
   slots: {children: 'content'},
   sameMeaning: {children: "the component's content, as on the web"},
   projections: {height: {hug: 'hug', capped: 'capped', tall: 'tall'}},
-  /** Removed here with BottomSheetSwitcher, following core's deprecation (core CHANGELOG 0.7.5; api-report `@deprecated`). */
+  /** Not offered, as BottomSheetSwitcher is not: core deprecates both (core CHANGELOG 0.7.5; core's API report marks both deprecated). */
   webOnly: {
     sheetId:
-      'not offered: deprecated in core with BottomSheetSwitcher (core CHANGELOG 0.7.5), which this library removed; give each step its own BottomSheet with isOpen',
+      'not offered: deprecated in core with BottomSheetSwitcher (core CHANGELOG 0.7.5), which this library does not offer; give each step its own BottomSheet with isOpen',
   },
   /** The portable arm of core's `ReadonlyArray<number | string>` (DECISIONS I2): viewport fractions; '<n>%' and '<n>px' strings are not offered. */
   typeOverrides: {snapPoints: 'ReadonlyArray<number>'},
@@ -27,8 +27,6 @@ export const additions: RNAdditions = {
       "Core's sheets pin their actions below the list in their own markup (TokenizerBottomSheet, PowerSearchBottomSheet); core BottomSheet has no footer slot",
     onDismissAttempt:
       "The native sheet host's blocked-dismissal report, on the drawn sheet too; core has no confirm-discard hook",
-    hasCloseButton:
-      'Core BottomSheet draws no Close; here a header-less info sheet draws one beside the grabber, and a sheet whose content ends in its own Cancel turns it off',
     closeButton:
       'A sheet whose header or content carries its own Close says so, and the library adds none (a screen reader heard two Close buttons)',
     onDismissed:
@@ -39,11 +37,6 @@ export const additions: RNAdditions = {
       type: {kind: 'enum', values: ['auto', 'hidden', 'own']},
       optional: true,
       doc: "The sheet's Close button: `auto` (default; the library's, drawn beside the grabber on a header-less `info` sheet, otherwise only for screen readers, per `purpose`), `hidden` (the content ends in its own dismiss such as a Cancel row: no drawn Close, the screen-reader one stays; was `hasCloseButton={false}`) or `own` (the sheet's header or content has its own Close: the library adds none, not even for screen readers, so a screen reader hears one Close). The escape gesture and Android back still dismiss as `purpose` allows. Replaces `hasCloseButton`.",
-    },
-    hasCloseButton: {
-      type: {kind: 'boolean'},
-      optional: true,
-      doc: 'Deprecated: use `closeButton` (`hasCloseButton={false}` is `closeButton="hidden"`; `closeButton` wins when both are given). Whether an `info` sheet without a `header` draws a Close button beside the grabber (default true): a visible way out besides the swipe and the scrim tap. Pass false when the content already ends in its own dismiss (a Cancel row, a confirm\'s Cancel); Close then stays only for screen readers. A sheet with a `header` owns its toolbar and draws no Close; `form` sheets show Close only while a screen reader runs, `required` sheets never.',
     },
     header: {
       type: {kind: 'content'},

@@ -420,7 +420,7 @@ describe('BottomSheet snap points', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
-  it('a sheet without snap points has no height control (a hidden grab bar, as before)', () => {
+  it('a sheet without snap points has no height control (a hidden grab bar)', () => {
     const {tree} = mount({snapPoints: []});
     expect(queryByTestID(tree.root, 's-height')).toBeNull();
     expect(handle(tree).props.importantForAccessibility).not.toBe(
@@ -884,7 +884,7 @@ describe('BottomSheet keyboard', () => {
     },
   );
 
-  it('Android: a back press while the keyboard is up hides only the keyboard (its release no longer also closes the sheet); a later one closes it', () => {
+  it('Android: a back press while the keyboard is up hides only the keyboard (its release does not also close the sheet); a later one closes it', () => {
     const os = jest.replaceProperty(Platform, 'OS', 'android');
     // The Android path (a Modal per sheet, not iOS's shared window): Platform.select answers for Android too.
     jest

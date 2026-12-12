@@ -872,7 +872,7 @@ typedef struct {
 {
   if (recognizer == _watcher || other == _watcher) return YES;
   // The large content viewer on a row inside (a fixed-size mini player at the accessibility text sizes) runs alongside
-  // the pan, as a tab bar's items keep their viewer and their drag: its hold no longer fails the pan, and a pan that
+  // the pan, as a tab bar's items keep their viewer and their drag: its hold does not fail the pan, and a pan that
   // begins ends the viewer (cancelLargeContentViewers); a hold that never moves past UIKit's pan threshold shows it.
   if (recognizer == _pan && [self isLargeContentViewer:other]) return YES;
   // Over the content's scroll view both run: each step goes to one of them (dragSnapHandoff). So do the pans of every

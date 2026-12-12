@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. A stack screen's own `appearance`: the pure rules (AstryxScreenAppearance.h).
+// Lab code: not a support claim. A stack screen's own `appearance`: the pure rules (AstryxScreenAppearance.h).
 
 #import "AstryxScreenAppearance.h"
 

@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The web view's navigation and client-certificate rules as pure functions (JVM-tested;
+// Lab code: not a support claim. The web view's navigation and client-certificate rules as pure functions (JVM-tested;
 // AstryxWebViewManager.kt applies them), in the order iOS's AstryxWebView.mm applies its own.
 package org.astryx.platform.web
 

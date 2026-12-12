@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The safe-area TurboModule: constants only (`initialWindowMetrics`). See AstryxSafeArea.mm.
+// Lab code: not a support claim. The safe-area TurboModule: constants only (`initialWindowMetrics`). See
+// AstryxSafeArea.mm.
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Anchored Badge — Badge's anchored mode (also drawn by the deprecated IconBadge): a count, dot or glyph anchored on a corner of an icon, avatar or tab glyph.
+ * Anchored Badge — Badge's anchored mode: a count, dot or glyph anchored on a corner of an icon, avatar or tab glyph.
  * @input children (the anchor), count, max, isDot, glyph, variant, placement, label, badgeLabel, onClick; id/isHidden
  * @output the anchor with a ringed badge on one corner: "3", "99+" above `max`, a dot or a glyph; nothing for a zero
  *   count; with `label` one element "{label}, {badge words}" (a button with onClick); without it the anchor keeps its
@@ -41,10 +41,10 @@ import {useAnchoredBadgeStyles} from './anchored.styles';
 import {pressHandler} from '../../internal/pressProps';
 import {withInspectRef} from '../../platform/inspect/registry';
 
-/** The anchored badge's props, plus the component name its press-target audit uses (Badge, or the deprecated IconBadge). */
+/** The anchored badge's props, plus the component name its press-target audit uses. */
 /**
- * Components other than Badge whose element is an anchored badge (the deprecated IconBadge adds itself when its module
- * loads), so code that reads a badge around an element (Header's bar buttons) recognises them without importing them.
+ * Components other than Badge whose element is an anchored badge (a component adds itself when its module loads), so
+ * code that reads a badge around an element (Header's bar buttons) recognises them without importing them.
  */
 export const anchoredBadgeTypes: Set<unknown> = new Set();
 

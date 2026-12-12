@@ -1,10 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. When a web view's (first) load may run: not before the view has a size. Fabric applies props — and
-// so would load the page — during preallocateView, before any layout; a page loaded into a 0×0 WebView keeps a 0
-// viewport-unit basis after the view grows (100vh / 100dvh stay 0 while innerHeight reads the real height), so content
-// sized by them is 0 px (Excalidraw canvases, SVG and HTML frames). Pure, JVM-tested (AstryxWebLoadRuleTest);
-// AstryxWebView.apply() asks `waitsForSize`, its onSizeChanged asks `sizeArrived`.
+// Lab code: not a support claim. When a web view's (first) load may run: not before the view has a size. Fabric applies
+// props — and so would load the page — during preallocateView, before any layout; a page loaded into a 0×0 WebView
+// keeps a 0 viewport-unit basis after the view grows (100vh / 100dvh stay 0 while innerHeight reads the real height),
+// so content sized by them is 0 px (Excalidraw canvases, SVG and HTML frames). Pure, JVM-tested
+// (AstryxWebLoadRuleTest); AstryxWebView.apply() asks `waitsForSize`, its onSizeChanged asks `sizeArrived`.
 package org.astryx.platform.web
 
 internal object AstryxWebLoadRule {

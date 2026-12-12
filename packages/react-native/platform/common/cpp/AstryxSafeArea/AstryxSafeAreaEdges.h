@@ -1,9 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The safe-area view's edge rule as a pure function, with no React Native or Yoga dependency, so
-// it is tested as a plain program (tests/AstryxSafeAreaEdgesTests.cpp, scripts/safe-area-test-native-cpp.sh) and mirrored
-// by the JavaScript fallback (src/safeArea/SafeAreaView.tsx, safeAreaEdgeStyle). AstryxSafeAreaViewShadowNode maps Yoga's
-// padding (or margin) edges onto `Slots`, calls `resolveSafeAreaEdges`, and writes back the slots it touches.
+// Lab code: not a support claim. The safe-area view's edge rule as a pure function, with no React Native or Yoga
+// dependency, so it is tested as a plain program (tests/AstryxSafeAreaEdgesTests.cpp,
+// scripts/safe-area-test-native-cpp.sh) and mirrored by the JavaScript fallback (src/safeArea/SafeAreaView.tsx,
+// safeAreaEdgeStyle). AstryxSafeAreaViewShadowNode maps Yoga's padding (or margin) edges onto `Slots`, calls
+// `resolveSafeAreaEdges`, and writes back the slots it touches.
 //
 // The rule, per physical edge whose mode is not `off`:
 // - the style's own value is what Yoga would resolve for that physical edge — top: Top, Vertical, All; left: Start (LTR)

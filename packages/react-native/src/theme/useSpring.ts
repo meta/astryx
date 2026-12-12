@@ -4,7 +4,7 @@
  * `useSpring(name)`: one of the motion springs (springs.ts) as the current theme tunes it (ThemeDefinition `springs`,
  * else the library's preset), converted for `Animated.spring` and the platform's spring views, with its perceptual
  * duration and settle time in ms and the Reduce Motion flag (a spring that moves something becomes immediate, or the
- * caller's cross-fade, under Reduce Motion: the library's policy since `useMotion`). LIBRARY ADDITION.
+ * caller's cross-fade, under Reduce Motion: the library's policy, as in `useMotion`). LIBRARY ADDITION.
  */
 import {useMemo} from 'react';
 import {useAstryxContextValue} from './internal/state';

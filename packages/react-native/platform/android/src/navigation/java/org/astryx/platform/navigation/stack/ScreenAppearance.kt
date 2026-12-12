@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. A stack screen's own `appearance` on Android: the pure rules. The
+// Lab code: not a support claim. A stack screen's own `appearance` on Android: the pure rules. The
 // screen's app bar is built in the screen's own Material context (AppBarColors.materialContext with the screen's scheme)
 // and rides its fragment, so the header is right in every frame of a push or pop. The window's chrome — the status and
 // navigation bar glyphs and the navigation bar's colour (StatusBarOwner), and a tabs host's bar — follows the incoming
@@ -36,7 +36,7 @@ internal object ScreenAppearance {
 
   /** When the window's chrome takes the incoming screen's. */
   enum class Moment {
-    /** Neither end has an appearance: when the stack settles, as before. */
+    /** Neither end has an appearance: when the stack settles, as usual. */
     SETTLE,
     /** A push, a pop or a replace: with the transition, frame by frame (ChromeTimeline: a push's bars at its first frame, a pop's with its motion). */
     WITH_TRANSITION,

@@ -165,12 +165,18 @@
 
 #pragma mark Public suffix list (AstryxPublicSuffixTest.kt)
 
-- (void)setUp
+/** The package's table, read from its resources (the pod's resource bundle is not in a logic-test bundle); nil when the package carries none. */
+static NSString *_Nullable AstryxPackageSuffixTable(void)
 {
-  // The bundled table, read from the package's resources (the pod's resource bundle is not in a logic-test bundle).
   NSString *here = [NSString stringWithUTF8String:__FILE__];
   NSString *file = [[[here stringByDeletingLastPathComponent] stringByAppendingPathComponent:@"../../resources/public-suffix.txt"] stringByStandardizingPath];
-  AstryxPublicSuffixUseTable([NSString stringWithContentsOfFile:file encoding:NSUTF8StringEncoding error:nil]);
+  return [NSString stringWithContentsOfFile:file encoding:NSUTF8StringEncoding error:nil];
+}
+
+- (void)setUp
+{
+  // The package's table, or none (an empty table: the fail-safe rules) for a package without it.
+  AstryxPublicSuffixUseTable(AstryxPackageSuffixTable() ?: @"");
 }
 
 - (void)tearDown
@@ -191,8 +197,27 @@
   XCTAssertEqualObjects(AstryxPublicSuffixListVersion(), @"");
 }
 
+- (void)testAPackageWithoutTheTableFailsSafe
+{
+  // A bundle without the resource (this test bundle carries no `AstryxPlatform_publicSuffix.bundle`): no text, no crash.
+  NSBundle *empty = [NSBundle bundleWithPath:NSTemporaryDirectory()];
+  XCTAssertNil(AstryxPublicSuffixBundledText(empty ?: [NSBundle bundleForClass:self.class]));
+  AstryxPublicSuffixUseTable(@"");
+  XCTAssertEqualObjects(AstryxPublicSuffixListVersion(), @"");
+  // getDomainInfo's answer (AstryxNetworkService): the host is its own public suffix, nothing registrable.
+  XCTAssertEqualObjects(AstryxPublicSuffixOf(@"www.example.com"), @"www.example.com");
+  XCTAssertNil(AstryxRegistrableDomain(@"www.example.com"));
+  XCTAssertNil(AstryxRegistrableDomain(@"someone.github.io"));
+  // No wildcard over any base: every base is a public suffix.
+  XCTAssertTrue(AstryxIsPublicSuffix(@"example.com"));
+  XCTAssertTrue(AstryxIsPublicSuffix(@"example.co.uk"));
+  // An invalid host is still no host.
+  XCTAssertNil(AstryxPublicSuffixOf(@"a..b"));
+}
+
 - (void)testRegistrableDomainsFollowTheListsAlgorithm
 {
+  XCTSkipIf(AstryxPackageSuffixTable() == nil, @"the package carries no Public Suffix List (testAPackageWithoutTheTableFailsSafe)");
   XCTAssertTrue(AstryxPublicSuffixListVersion().length > 0);
   XCTAssertEqualObjects(AstryxRegistrableDomain(@"www.example.com"), @"example.com");
   XCTAssertEqualObjects(AstryxRegistrableDomain(@"a.b.example.co.uk"), @"example.co.uk");
@@ -206,7 +231,7 @@
   XCTAssertTrue(AstryxIsPublicSuffix(@"anything.kawasaki.jp"));
   XCTAssertFalse(AstryxIsPublicSuffix(@"city.kawasaki.jp"));
   XCTAssertTrue(AstryxIsPublicSuffix(@""));
-  // The private section is bundled (as browsers and Android's WebView read it): github.io is a public suffix.
+  // The private section is in the table (as browsers and Android's WebView read it): github.io is a public suffix.
   XCTAssertTrue(AstryxIsPublicSuffix(@"github.io"));
   XCTAssertEqualObjects(AstryxRegistrableDomain(@"someone.github.io"), @"someone.github.io");
   XCTAssertEqualObjects(AstryxRegistrableDomain(@"a.someone.github.io"), @"someone.github.io");

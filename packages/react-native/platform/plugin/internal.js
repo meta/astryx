@@ -1,11 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. `./internal/config-plugin`: the integration seam a host adapter of the SAME release reads from this
-// package (a framework's config plugin, published beside this package as `<name>-<host>`). UNSUPPORTED FOR APPS: an
-// internal subpath, outside the public-exports snapshot and the 0.x deprecation rule; it may change in any release. An
-// adapter peers on this package with a version range, resolves this subpath from the copy the app installed (whatever
-// name it is installed under: the open name, the registry alias or an npm alias) and checks SURFACE, the seam's
-// revision: a change that breaks what an adapter reads bumps SURFACE; internal.test.cjs pins what adapters read.
+// Lab code: not a support claim. `./internal/config-plugin`: the integration seam a host adapter of the SAME release
+// reads from this package (a framework's config plugin, published beside this package as `<name>-<host>`). UNSUPPORTED
+// FOR APPS: an internal subpath, outside the public-exports snapshot and the 0.x one-minor notice rule; it may change in any
+// release. An adapter peers on this package with a version range, resolves this subpath from the copy the app installed
+// (whatever name it is installed under: the open name, the registry alias or an npm alias) and checks SURFACE, the
+// seam's revision: a change that breaks what an adapter reads bumps SURFACE; internal.test.cjs pins what adapters read.
 //
 // Nothing here imports an app framework: it hands over plain functions and data — the shell needs of the listed
 // capabilities (index.js), the Swift Package Manager linking (swiftpm.js), and the shell generator's own readers an

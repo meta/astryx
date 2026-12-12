@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The secure storage TurboModule (Keychain). See AstryxSecureStorage.mm.
+// Lab code: not a support claim. The secure storage TurboModule (Keychain). See AstryxSecureStorage.mm.
 #import <Foundation/Foundation.h>
 
 #import "AstryxSecureStorageModule.h"

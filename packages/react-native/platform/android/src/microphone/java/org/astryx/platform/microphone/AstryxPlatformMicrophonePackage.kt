@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The microphone package's ReactPackage: AstryxAudioRecorder (no views).
+// Lab code: not a support claim. The microphone package's ReactPackage: AstryxAudioRecorder (no views).
 package org.astryx.platform.microphone
 
 import com.facebook.react.BaseReactPackage

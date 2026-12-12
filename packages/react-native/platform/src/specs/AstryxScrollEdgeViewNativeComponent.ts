@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Codegen spec for the Astryx scroll-edge view (ios/material/AstryxScrollEdgeView.mm: UIKit). Exploration-only.
- * The view wraps an app-drawn bar (a header, a tab bar, a toolbar) that floats over a scroll view's edge. Its React
- * children render as usual. On iOS 26+ it sets that scroll view's edge effect for `edge` (`topEdgeEffect` /
+ * Codegen spec for the Astryx scroll-edge view (ios/material/AstryxScrollEdgeView.mm: UIKit). Lab code: not a support
+ * claim. The view wraps an app-drawn bar (a header, a tab bar, a toolbar) that floats over a scroll view's edge. Its
+ * React children render as usual. On iOS 26+ it sets that scroll view's edge effect for `edge` (`topEdgeEffect` /
  * `bottomEdgeEffect`: `UIScrollEdgeEffect.style` automatic, soft or hard, or `hidden`) and adds a
  * `UIScrollEdgeElementContainerInteraction` for that scroll view and edge to itself, so the effect follows the bar's
  * own elements (labels, glass, controls) as it does under a system bar. Below iOS 26 it is a plain container. iOS only:
@@ -20,7 +20,7 @@
  *   `nativeID` names a page's scroll view for every piece of chrome.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS. Since: 2026-11-10.
- * Stability: exploration.
+ * Stability: lab.
  * Version history: 1 — initial.
  */
 import {codegenNativeComponent} from 'react-native';

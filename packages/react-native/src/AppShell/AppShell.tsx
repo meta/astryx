@@ -251,7 +251,7 @@ export function AppShell({
     </OverMaterialContext.Provider>
   );
   // iOS: the library's window (the presentation host's over-full-screen presentation, internal/modalWindow), never React
-  // Native's Modal, whose window can outlive its owner. Android: React Native's Modal, as before.
+  // Native's Modal, whose window can outlive its owner. Android: React Native's Modal.
   const drawerAnimation = motion.reduced ? 'none' : 'fade';
   const drawer =
     hasMobileNav && !customDrawer ? (

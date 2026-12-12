@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The controls package's ReactPackage (autolinked from react-native.config.js).
+// Lab code: not a support claim. The controls package's ReactPackage (autolinked from react-native.config.js).
 package org.astryx.platform.controls
 
 import org.astryx.platform.ComponentRevision

@@ -4,10 +4,10 @@
  * The drag of a modal route in the drawn sheet (no native presentation host: Android, Jest) on the native
  * drag-and-snap view. The route's sheet is a `form` sheet (escape, back and a scrim tap ask the route), but its swipe
  * follows the route's `gestureEnabled` and `usePreventRemove`, as the native sheet's does (NativeModal: `canDismiss`
- * = not prevented and `gestureEnabled` not false). The drawn sheet used to take its swipe from its purpose alone, so
- * every route sheet was undismissable by swipe: the native view rubber-banded it below its smallest stop (it moved
- * ~0.48 → 0.40 of the finger on Android, Social › Composer) and a release past the line only reported an attempt.
- * A swipe-dismissible route now tracks the finger 1:1 below its smallest stop down to dismissal (Material's hideable
+ * = not prevented and `gestureEnabled` not false). A drawn sheet that took its swipe from its purpose alone would
+ * leave every route sheet undismissable by swipe: the native view would rubber-band it below its smallest stop (it
+ * moves ~0.48 → 0.40 of the finger on Android) and a release past the line would only report an attempt.
+ * A swipe-dismissible route tracks the finger 1:1 below its smallest stop down to dismissal (Material's hideable
  * sheet), and a route that keeps its swipe off still rubber-bands. Render-model facts with a recording host
  * (test/nativeGestures); the native view's own motion is device evidence.
  */

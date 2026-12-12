@@ -10,7 +10,7 @@
  * Android paints the translucent token fill.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS. Since: 2026-11-05. Stability:
- * exploration.
+ * lab.
  * Version history: 1 — initial.
  */
 import {codegenNativeComponent} from 'react-native';

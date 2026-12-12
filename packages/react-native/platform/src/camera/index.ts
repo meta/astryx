@@ -7,12 +7,7 @@
  * library reaches this package through `AstryxPlatform.capability('camera')`.
  */
 export {CameraView, isCameraViewAvailable} from './CameraView';
-export {
-  AstryxBarcode,
-  decodeImageCodes,
-  imageDecoderVersion,
-  isImageDecodingAvailable,
-} from './decodeImage';
+export {AstryxBarcode} from './decodeImage';
 export type {CameraCapabilityModule} from '../index';
 export type {
   CameraCapabilities,

@@ -374,7 +374,6 @@ export function CalendarView(props: CalendarViewProps): React.JSX.Element {
     dayMarks,
     hasSwipeNavigation = false,
     backGesture,
-    isBackSwipeAllowed,
     id,
     isHidden,
   } = props;
@@ -571,11 +570,7 @@ export function CalendarView(props: CalendarViewProps): React.JSX.Element {
   const owner = useDragOwner({
     owns: MONTH_SWIPE_OWNS,
     enabled: hasSwipeNavigation,
-    backGesture: resolveBackGesture(
-      'Calendar',
-      backGesture,
-      isBackSwipeAllowed,
-    ),
+    backGesture: resolveBackGesture('Calendar', backGesture),
     isRTL: a.isRTL,
   });
   const MonthsFrame = owner.Frame;

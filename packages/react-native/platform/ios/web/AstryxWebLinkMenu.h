@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The web view's link long-press menu (AstryxWebView revision 10): the `linkMenu` prop's JSON read
-// into a menu, and the rules that pick a long-pressed link's actions — the same rules, case for case, as
+// Lab code: not a support claim. The web view's link long-press menu (AstryxWebView revision 10): the `linkMenu` prop's
+// JSON read into a menu, and the rules that pick a long-pressed link's actions — the same rules, case for case, as
 // src/web/linkMenu.ts (its tests and ios/web/tests/AstryxWebLinkMenuTests.mm walk the same cases). See AstryxWebLinkMenu.mm.
 #import <Foundation/Foundation.h>
 

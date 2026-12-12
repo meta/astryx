@@ -159,7 +159,7 @@ export function ChatLayout({
   // composer and what it rests on cover, the keyboard included, frame by frame (`transcriptId`) — and the list pads its
   // content only by the gap the in-flow layout keeps above the dock (a value known at the first render: nothing lands
   // late for the list's own end-following). Without the dock (Android, the web, a binary without the platform's native
-  // code) the dock stays in flow and the layout moves the list, as before.
+  // code) the dock stays in flow and the layout moves the list.
   const overlays = isKeyboardDockAvailable();
   // Under the overlay the list's frame ends where the dock's content rests with the keyboard hidden — above the strip
   // the accessory pads at rest (the window's bottom inset and the chrome beyond it: a home indicator, a tab bar; the

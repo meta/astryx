@@ -35,8 +35,6 @@ export interface MaterialViewProps extends ViewProps {
    * mode JavaScript reads from the OS instead of following it natively.
    */
   readonly colorScheme?: ColorScheme;
-  /** @deprecated Use `colorScheme`. Removed in 0.8.0. */
-  readonly appearance?: 'light' | 'dark';
   /** A tint over the material (glass takes it as its tint colour). */
   readonly tint?: ColorValue;
   /** Glass that reacts to touch (iOS 26). */
@@ -57,10 +55,6 @@ function supportsVariant(_variant: MaterialVariant): boolean {
   return isMaterialViewAvailable();
 }
 
-/** @deprecated Use `MaterialView.supports(variant)`. Removed in 0.8.0. */
-export const supportsMaterialVariant: (variant: MaterialVariant) => boolean =
-  supportsVariant;
-
 /**
  * The material behind `children`. Where the view is absent (Android, the web, Jest, an app without the pod) the children
  * render in a plain `View` with the same layout props — never dropped (the absent-view contract, src/result.ts); the
@@ -71,17 +65,15 @@ export function MaterialView({
   variant = 'glass',
   intensity = 'regular',
   colorScheme,
-  appearance: deprecatedAppearance,
   interactive,
   cornerRadius,
   children,
   ...rest
 }: MaterialViewProps): React.JSX.Element {
   const Host = handles().MaterialView;
-  // `colorScheme` (else the deprecated `appearance`, else the provider's scheme) as the wire carries it: '' is `system`.
-  const wire = useNativeAppearance(
-    colorScheme ?? deprecatedAppearance,
-  ).colorScheme;
+  let scheme = colorScheme;
+  // `colorScheme` (else the provider's scheme) as the wire carries it: '' is `system`.
+  const wire = useNativeAppearance(scheme).colorScheme;
   // What an older binary (revision 1) reads: it can only pin a mode, so `system` pins the mode the OS reports now.
   const osScheme = useColorScheme();
   if (Host === null || !isMaterialViewAvailable()) {

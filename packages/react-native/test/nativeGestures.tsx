@@ -62,13 +62,13 @@ export function createRecordingGestures(): RecordingGestures {
     onLayout,
     onTouchStart,
     ref,
-    handleRef,
     children,
     ...props
   }: NativeSwipeRowProps): React.JSX.Element {
     // The handle takes `{index}` (D7) or, until 0.8.0, the bare index; both record the same snap.
+    let handle = ref;
     React.useImperativeHandle<NativeSwipeRowHandle, NativeSwipeRowHandle>(
-      ref ?? handleRef,
+      handle,
       () => ({
         snapTo: (
           indexOrOptions: SwipeRowSnap | {readonly index: SwipeRowSnap},
@@ -99,7 +99,6 @@ export function createRecordingGestures(): RecordingGestures {
     testID,
     onLayout,
     ref,
-    handleRef,
     children,
     accessibilityActions,
     onAccessibilityAction,
@@ -107,8 +106,9 @@ export function createRecordingGestures(): RecordingGestures {
     ...props
   }: NativeDragSnapProps): React.JSX.Element {
     // The commands take one options object (D7) or, until 0.8.0, the positional form; both record the same command.
+    let handle = ref;
     React.useImperativeHandle<NativeDragSnapHandle, NativeDragSnapHandle>(
-      ref ?? handleRef,
+      handle,
       () => ({
         snapTo: (
           indexOrOptions:
@@ -167,7 +167,6 @@ export function createRecordingGestures(): RecordingGestures {
     style,
     testID,
     ref,
-    handleRef,
     children,
     accessibilityLabel,
     accessibilityHint,
@@ -177,8 +176,9 @@ export function createRecordingGestures(): RecordingGestures {
     ...props
   }: NativeZoomPagerProps): React.JSX.Element {
     // Each command records its arguments as sent (the D7 options object, or the positional form until 0.8.0).
+    let handle = ref;
     React.useImperativeHandle<NativeZoomPagerHandle, NativeZoomPagerHandle>(
-      ref ?? handleRef,
+      handle,
       () => ({
         setIndex: (...args: unknown[]) => {
           pagerCommands.push({command: 'setIndex', args});

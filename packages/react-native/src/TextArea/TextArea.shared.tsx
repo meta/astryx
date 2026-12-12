@@ -123,7 +123,7 @@ export const TextAreaBody = React.forwardRef<InputHandle, TextAreaBodyProps>(
         : undefined;
     // Spoken as core words it: "N characters remaining" / "N characters over the limit" (strings catalog).
     const left = maxLength === undefined ? 0 : Math.abs(maxLength - count);
-    // Plural category from Intl.PluralRules (on Hermes, the polyfill src/i18n/pluralRules.ts installs).
+    // Plural category from the library's plural rules (src/i18n/internal/pluralSelection.ts).
     const isOne = pluralCategory(strings, left) === 'one';
     const counterTemplate = isOver
       ? isOne

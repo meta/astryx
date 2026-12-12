@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxAudio version 4's peak levels (AstryxAudioLevels.mm) as a plain program: generated tone files
+// Lab code: not a support claim. AstryxAudio version 4's peak levels (AstryxAudioLevels.mm) as a plain program:
+// generated tone files
 // (WAV, 16-bit PCM, written with AVAudioFile) → the expected peaks, the mono mix, chunks, cancel, a missing file, a file
 // with no audio, and a long file whose read keeps the process footprint flat. Run by scripts/media-test-native-ios.sh.
 #import "../AstryxAudioLevels.h"

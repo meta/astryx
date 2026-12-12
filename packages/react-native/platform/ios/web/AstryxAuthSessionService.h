@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxAuthSessionService: AstryxAuthSession's work (web sign-in through ASWebAuthenticationSession or
-// SFSafariViewController) behind its engine-neutral seam protocol, with no React Native dependency. React Native's Turbo
-// Native Module (AstryxAuthSession.mm) holds one per runtime and forwards to it; another engine links
-// AstryxAuthSessionService.mm and calls it directly.
+// Lab code: not a support claim. AstryxAuthSessionService: AstryxAuthSession's work (web sign-in through
+// ASWebAuthenticationSession or SFSafariViewController) behind its engine-neutral seam protocol, with no React Native
+// dependency. React Native's Turbo Native Module (AstryxAuthSession.mm) holds one per runtime and forwards to it;
+// another engine links AstryxAuthSessionService.mm and calls it directly.
 #import <UIKit/UIKit.h>
 #import "AstryxAuthSessionModule.h"
 

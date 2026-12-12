@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxWebDataService: AstryxWebData's work behind its engine-neutral seam protocol, with no React
-// Native dependency. React Native's Turbo Native Module (AstryxWebData.mm) holds one and forwards to it; another engine
-// links AstryxWebDataService.mm and calls it directly.
+// Lab code: not a support claim. AstryxWebDataService: AstryxWebData's work behind its engine-neutral seam protocol,
+// with no React Native dependency. React Native's Turbo Native Module (AstryxWebData.mm) holds one and forwards to it;
+// another engine links AstryxWebDataService.mm and calls it directly.
 #import <Foundation/Foundation.h>
 #import "AstryxWebDataModule.h"
 

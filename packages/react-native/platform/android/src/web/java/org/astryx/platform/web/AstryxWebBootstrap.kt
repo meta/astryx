@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The bootstrap script's Android copy (src/web/bootstrap.ts is the source; src/web/bootstrap.test.ts
-// compares the three copies between the BEGIN and END markers).
+// Lab code: not a support claim. The bootstrap script's Android copy (src/web/bootstrap.ts is the source;
+// src/web/bootstrap.test.ts compares the three copies between the BEGIN and END markers).
 package org.astryx.platform.web
 
 internal object AstryxWebBootstrap {

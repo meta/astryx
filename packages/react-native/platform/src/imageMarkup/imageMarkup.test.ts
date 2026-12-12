@@ -57,32 +57,6 @@ afterEach(() => {
   resetPlatformForTesting();
 });
 
-test('a saved flow resolves the new file, its pixel size and the source format', async () => {
-  on('ios');
-  const fake = fakeModule({
-    uri: 'file:///cache/markup-1.jpg',
-    width: 4032,
-    height: 3024,
-    contentType: 'image/jpeg',
-  });
-  setImageMarkupModuleForTesting(fake.spec);
-  expect(AstryxImageMarkup.isAvailable()).toBe(true);
-  expect(AstryxImageMarkup.version()).toBe(1);
-  expect(AstryxImageMarkup.supports('markup')).toBe(true);
-  const result = await AstryxImageMarkup.markupImage({
-    uri: 'file:///photos/a.jpg',
-    rootTag: 11,
-  });
-  expect(result).toEqual({
-    ok: true,
-    uri: 'file:///cache/markup-1.jpg',
-    width: 4032,
-    height: 3024,
-    contentType: 'image/jpeg',
-  });
-  expect(fake.asked).toEqual([{uri: 'file:///photos/a.jpg', rootTag: 11}]);
-});
-
 test('the request carries no rootTag key when the caller gives none', async () => {
   on('ios');
   const fake = fakeModule({
@@ -216,18 +190,6 @@ test('Android: not supported and `no-module` at once, even with a module handle 
     reason: 'no-module',
   });
   expect(fake.asked).toEqual([]);
-});
-
-test('an older binary without the module: not supported, version null, `no-module`', async () => {
-  on('ios');
-  setImageMarkupModuleForTesting(null);
-  expect(AstryxImageMarkup.isAvailable()).toBe(false);
-  expect(AstryxImageMarkup.version()).toBeNull();
-  expect(AstryxImageMarkup.supports('markup')).toBe(false);
-  expect(await markupImage({uri: 'file:///a.png'})).toEqual({
-    ok: false,
-    reason: 'no-module',
-  });
 });
 
 test('a module without `markup`, or one that says it is not supported: `unsupported`, nothing presented', async () => {

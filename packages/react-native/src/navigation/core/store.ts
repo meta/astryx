@@ -658,7 +658,7 @@ export class NavigationStore {
 /**
  * Whether two option values are the same: identical, or arrays / plain objects (no prototype other than Object's, not a
  * React element) whose entries are the same, recursively. Functions, elements and class instances compare by identity.
- * A cycle counts as different (the override is then stored and its navigator renders, as before).
+ * A cycle counts as different (the override is then stored and its navigator renders).
  */
 export function sameOptionValue(
   a: unknown,

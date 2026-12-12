@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxVectorInfo on iOS: React Native's Turbo Native Module over AstryxVectorInfoService
+// Lab code: not a support claim. AstryxVectorInfo on iOS: React Native's Turbo Native Module over
+// AstryxVectorInfoService
 // (AstryxVectorInfoService.mm, the module's behaviour behind its engine-neutral seam protocol). It converts each call
 // to the seam's records, forwards it to the work and answers with the same payload; another engine links
 // AstryxVectorInfoService without this file.

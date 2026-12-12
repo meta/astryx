@@ -6,8 +6,8 @@
 // as the platform keeps its other records (no user defaults, so no required-reason API), backed up as the app's container
 // is unless the app's `ios.backup` is `none` (AstryxBackup). The generated shell reads it before its window is shown
 // (AstryxAppearanceApplySaved from AstryxSceneDelegate), so the first frame, the window's background and the status bar
-// glyphs start in the saved style; with a choice opposite the system they used to start in the system's and cross-fade
-// once the JavaScript applied the choice. The launch storyboard cannot follow it: the system draws it from
+// glyphs start in the saved style; otherwise, with a choice opposite the system, they would start in the system's and
+// cross-fade once the JavaScript applied the choice. The launch storyboard cannot follow it: the system draws it from
 // the system's style before any app code runs.
 //
 // setOverride keeps the choice and applies it at once to the app's own windows of every connected scene (normal level; never
@@ -244,7 +244,7 @@ static NSArray<UIWindow *> *AstryxAppearanceSceneWindows(void)
   if (!AstryxAppearanceKnown(requested)) {
     return resolve([[AstryxAppearanceSeamOverrideResult alloc] initWithStatus:@"error" reason:@"invalid" message:[NSString stringWithFormat:@"Not an appearance override: %@", requested] override:saved]);
   }
-  // The `persist-false` feature: `persist: false` writes nothing (absent: saved, as before the feature).
+  // The `persist-false` feature: `persist: false` writes nothing (absent: saved).
   BOOL persist = request.persist != nil ? request.persist.boolValue : YES;
   if (!AstryxAppearanceKeepOverride(requested, persist, file)) {
     return resolve([[AstryxAppearanceSeamOverrideResult alloc] initWithStatus:@"error" reason:@"error" message:@"The choice could not be kept" override:saved]);

@@ -5,7 +5,7 @@
  * the device until the app clears them. The wrapper is `AstryxCrashReports` in src/crashReports/crashReports.ts.
  *
  * Owner: @astryxdesign/react-native (platform core). Platforms: iOS (Android has no native side yet: the wrapper answers
- * `no-module`). Since: 2026-11-10. Stability: exploration.
+ * `no-module`). Since: 2026-11-10. Stability: lab.
  *
  * Off unless the app declares `AstryxCrashReports` = YES (Bool) in its Info.plist: nothing is installed or written
  * otherwise. When on, three sources write one report each:

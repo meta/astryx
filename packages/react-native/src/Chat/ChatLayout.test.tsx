@@ -204,9 +204,9 @@ describe('ChatLayout', () => {
   });
 
   it('with the platform keyboard dock and no chrome bar: the body fill rides inside the native dock (behind the composer, down through the padding), and the dock view over the transcript stays clear', () => {
-    // The transcript band: the dock's own view painted the body colour over its whole padded frame and stood
-    // still at the keyboard-up place while the native dock carried the composer down an interactive dismissal, hiding up
-    // to ~110 pt of transcript above the composer. The fill is now the accessory's, inside the content the dock moves.
+    // The transcript band: a dock view that paints the body colour over its whole padded frame stands
+    // still at the keyboard-up place while the native dock carries the composer down an interactive dismissal, hiding up
+    // to ~110 pt of transcript above the composer. The fill is the accessory's, inside the content the dock moves.
     const unregisterDock = registerNativeDock();
     let tree: renderer.ReactTestRenderer | undefined;
     let theme: Astryx | undefined;
@@ -346,7 +346,7 @@ describe('ChatLayout', () => {
         'scrollToEnd',
       )
       .mockImplementation(() => undefined);
-    // The list is in document order (0.1.0-rc.5): the reader drags away from the end (a 1,000 pt content in a 500 pt
+    // The list is in document order: the reader drags away from the end (a 1,000 pt content in a 500 pt
     // frame: the end is y = 500); only the reader's own drag moves the "at the latest" state.
     const at = (y: number) => ({
       nativeEvent: {

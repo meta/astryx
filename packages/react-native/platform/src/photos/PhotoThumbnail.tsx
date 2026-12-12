@@ -4,7 +4,7 @@
  * `PhotoThumbnail`: one photo library asset's picture, decoded natively at the view's own size (iOS PhotoKit's caching
  * image manager, ios/photos/AstryxPhotoThumbnailView.mm; Android ContentResolver thumbnails,
  * android/…/photos/AstryxPhotoThumbnailView.kt), through one process-wide memory cache keyed by asset and size: a
- * grid cell per asset, and no picture crosses JavaScript. Exploration-only.
+ * grid cell per asset, and no picture crosses JavaScript. Lab code: not a support claim.
  *
  * `assetId` is an id `AstryxPhotoLibrary.listAssets` answered. `contentMode` `cover` (default) fills and crops,
  * `contain` fits. `onLoad({width, height})` reports the decoded pixels; `onError(failure)` an `AstryxFailure` with

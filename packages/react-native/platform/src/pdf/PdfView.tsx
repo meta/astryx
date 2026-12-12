@@ -2,7 +2,7 @@
 
 /**
  * `PdfView`: a local PDF in the platform's own viewer — iOS PDFKit's PDFView (ios/pdf/AstryxPdfDocumentView.mm), Android pages
- * drawn by PdfRenderer in a scrolling, zooming view (android/…/pdf/AstryxPdfView.kt). Exploration-only.
+ * drawn by PdfRenderer in a scrolling, zooming view (android/…/pdf/AstryxPdfView.kt). Lab code: not a support claim.
  *
  * `source` is a `file://` URL (Android also `content://`), as `{uri}` or the bare string: download a remote PDF first
  * (AstryxFiles' cache). Pinch and double tap zoom between the fitted scale (`fit`: the page's width, or the whole page)
@@ -10,7 +10,7 @@
  * sideways. Pages are 0-based (`initialPageIndex`). `colorScheme` is `light`, `dark` or `system` (default:
  * the appearance provider's scheme, else the OS's; the native view takes light or dark). The ref has
  * `goToPage({pageIndex, isAnimated})` and `resetZoom({isAnimated})`. Events: `onLoad({pageCount})`,
- * `onPageChange({pageIndex, pageCount})` (0-based; `page` is the deprecated twin), `onScaleChange({scale})` (a multiple
+ * `onPageChange({pageIndex, pageCount})` (0-based), `onScaleChange({scale})` (a multiple
  * of the fitted scale), `onError(failure)` — an `AstryxFailure` (src/result.ts) with `missing-file`, `unreadable`,
  * `locked`, a common reason as the native side reported it (`not-allowed`: a Preview project may not read the file;
  * `error`), or the absent view's: `not-linked` (the app did not opt the pdf capability in) or `no-native-view` (web, Jest)
@@ -137,8 +137,7 @@ export const PdfView = React.forwardRef<PdfViewHandle, PdfViewProps>(
   function AstryxPdfView(props, ref) {
     const {
       source,
-      initialPage,
-      initialPageIndex = initialPage ?? 0,
+      initialPageIndex: givenPageIndex,
       fit = 'width',
       displayMode = 'continuous',
       maxZoom = 4,
@@ -155,6 +154,8 @@ export const PdfView = React.forwardRef<PdfViewHandle, PdfViewProps>(
       testID,
       accessibilityLabel,
     } = props;
+    let initialPageIndex = givenPageIndex;
+    initialPageIndex ??= 0;
     const native = React.useRef<React.ElementRef<typeof NativePdfView>>(null);
     const hasView = isPdfViewAvailable();
     const uri = pdfSourceUri(source);
@@ -298,7 +299,7 @@ export const PdfView = React.forwardRef<PdfViewHandle, PdfViewProps>(
       }
 
       return {
-        // One options object; the positional form is the deprecated alias.
+        // One options object: `{pageIndex, isAnimated}`.
         goToPage(
           pageOrOptions:
             | number
@@ -406,7 +407,6 @@ export const PdfView = React.forwardRef<PdfViewHandle, PdfViewProps>(
           onPageChange?.({
             pageIndex: event.nativeEvent.page,
             pageCount: event.nativeEvent.pageCount,
-            page: event.nativeEvent.page,
           });
         }}
         onPdfFindResult={(event: NativeSyntheticEvent<PdfFindResultEvent>) => {

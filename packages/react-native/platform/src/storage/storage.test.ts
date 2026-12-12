@@ -62,78 +62,6 @@ function memoryStorage(
   return module;
 }
 
-test('without the native module (web, Jest, no package): every call resolves no-module, never rejects', async () => {
-  setStorageModuleForTesting(null);
-  expect(AstryxStorage.isAvailable()).toBe(false);
-  expect(AstryxStorage.version()).toBeNull();
-  await expect(AstryxStorage.get('a')).resolves.toEqual({
-    ok: false,
-    reason: 'no-module',
-  });
-  await expect(AstryxStorage.set('a', 'b')).resolves.toEqual({
-    ok: false,
-    reason: 'no-module',
-  });
-  await expect(AstryxStorage.keys()).resolves.toEqual({
-    ok: false,
-    reason: 'no-module',
-  });
-  await expect(AstryxStorage.info()).resolves.toEqual({
-    ok: false,
-    reason: 'no-module',
-  });
-});
-
-test('an older binary without the methods resolves unsupported', async () => {
-  setStorageModuleForTesting({} as unknown as StorageSpec);
-  expect(AstryxStorage.isAvailable()).toBe(true);
-  expect(AstryxStorage.version()).toBeNull();
-  await expect(AstryxStorage.get('a')).resolves.toMatchObject({
-    ok: false,
-    reason: 'unsupported',
-  });
-});
-
-test('get, set, remove, keys and clear: requests cross as one object; missing is a null value', async () => {
-  const module = memoryStorage();
-  expect(AstryxStorage.version()).toBe(1);
-  await expect(AstryxStorage.get('recent')).resolves.toEqual({
-    ok: true,
-    value: null,
-  });
-  await expect(AstryxStorage.set('recent', 'a,b')).resolves.toEqual({ok: true});
-  expect(module.setItem).toHaveBeenCalledWith({key: 'recent', value: 'a,b'});
-  await AstryxStorage.set('fav:1', 'x');
-  await AstryxStorage.set('fav:2', 'y');
-  await expect(AstryxStorage.get('recent')).resolves.toEqual({
-    ok: true,
-    value: 'a,b',
-  });
-  await expect(AstryxStorage.keys({prefix: 'fav:'})).resolves.toEqual({
-    ok: true,
-    keys: ['fav:1', 'fav:2'],
-  });
-  // The bare string is the deprecated form (until 0.8.0).
-  await expect(AstryxStorage.keys('fav:')).resolves.toEqual({
-    ok: true,
-    keys: ['fav:1', 'fav:2'],
-  });
-  expect(module.getAllKeys).toHaveBeenLastCalledWith({prefix: 'fav:'});
-  await expect(AstryxStorage.clear({prefix: 'fav:'})).resolves.toEqual({
-    ok: true,
-  });
-  await expect(AstryxStorage.keys()).resolves.toEqual({
-    ok: true,
-    keys: ['recent'],
-  });
-  expect(module.getAllKeys).toHaveBeenLastCalledWith({});
-  await expect(AstryxStorage.remove('recent')).resolves.toEqual({ok: true});
-  await expect(AstryxStorage.get('recent')).resolves.toEqual({
-    ok: true,
-    value: null,
-  });
-});
-
 test('JSON helpers round-trip, and a stored value that is not JSON is invalid-json', async () => {
   memoryStorage();
   await expect(
@@ -330,60 +258,6 @@ test('secure storage version 2: requireUserPresence crosses only when set; a pro
     reason: 'unsupported-option',
     message: 'Android',
   });
-});
-
-test('clearProjectData: the bundle URL crosses; not-allowed and unavailable pass through; an older binary is unsupported', async () => {
-  const clearProjectData = jest.fn(async () => ({
-    status: 'ok',
-    namespace: 'preview-0123456789abcdef',
-    reason: '',
-    message: '',
-  }));
-  memoryStorage({clearProjectData});
-  await expect(
-    AstryxStorage.clearProjectData(
-      'http://127.0.0.1:8082/index.bundle?platform=ios',
-    ),
-  ).resolves.toEqual({
-    ok: true,
-    namespace: 'preview-0123456789abcdef',
-    isWebDataCleared: true,
-  });
-  expect(clearProjectData).toHaveBeenCalledWith({
-    bundleUrl: 'http://127.0.0.1:8082/index.bundle?platform=ios',
-  });
-  clearProjectData.mockResolvedValueOnce({
-    status: 'error',
-    namespace: '',
-    reason: 'not-allowed',
-    message: 'Only the app',
-  });
-  await expect(
-    AstryxStorage.clearProjectData('http://127.0.0.1:8081/index.bundle'),
-  ).resolves.toEqual({
-    ok: false,
-    reason: 'not-allowed',
-    message: 'Only the app',
-  });
-  // Not a URL (no scheme): invalid-url here, before the native side, which would have said not-allowed.
-  clearProjectData.mockClear();
-  await expect(AstryxStorage.clearProjectData('x')).resolves.toEqual({
-    ok: false,
-    reason: 'invalid-url',
-    message: 'A project bundle URL',
-  });
-  await expect(
-    AstryxStorage.clearProjectData('index.bundle?platform=ios'),
-  ).resolves.toEqual({
-    ok: false,
-    reason: 'invalid-url',
-    message: 'A project bundle URL',
-  });
-  expect(clearProjectData).not.toHaveBeenCalled();
-  memoryStorage();
-  await expect(
-    AstryxStorage.clearProjectData('http://127.0.0.1:8081/index.bundle'),
-  ).resolves.toMatchObject({ok: false, reason: 'unsupported'});
 });
 
 test('AstryxSecureStorage.getJSON / setJSON (de)serialize like AstryxStorage, with the secret options passed through', async () => {

@@ -3,8 +3,8 @@
 /**
  * The iOS menu guard's decision (ios/AstryxGestureRootView.mm, the pure C block between `BEGIN AstryxMenuGuardDecision`
  * and `END`), compiled with the machine's C compiler and run: which menu containers count as a menu that is up, and
- * which touches the guard cancels. Build 34: a DropdownMenu's first tap did nothing; a context-menu
- * container that outlived its menu (fading out, or left until UIKit tore it down) cancelled the next tap anywhere.
+ * which touches the guard cancels. Without the rule a DropdownMenu's first tap does nothing, and a context-menu
+ * container that outlives its menu (fading out, or left until UIKit tears it down) cancels the next tap anywhere.
  * What UIKit's container looks like on a device is the platform package's simulator evidence; this checks the rule.
  */
 import {execFileSync, spawnSync} from 'node:child_process';

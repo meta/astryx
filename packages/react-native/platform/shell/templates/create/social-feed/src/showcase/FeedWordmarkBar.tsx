@@ -9,7 +9,7 @@
  * The bar's offset is a clamped diff of the scroll offset (`Animated.diffClamp`, native driver): it follows the finger
  * and never animates on its own, so Reduce Motion needs no other path. A body fill under the status bar keeps the
  * clock legible over the feed. With a screen reader on, the bar stays put: a bar scrolled away is still in the
- * accessibility tree, so VoiceOver would focus (and activate) buttons nobody can see. Exploration code, not a support claim.
+ * accessibility tree, so VoiceOver would focus (and activate) buttons nobody can see. Lab code, not a support claim.
  */
 import React, {useCallback, useMemo, useState} from 'react';
 import {Animated, View} from 'react-native';

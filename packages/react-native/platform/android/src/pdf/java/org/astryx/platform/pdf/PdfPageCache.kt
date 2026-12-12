@@ -1,11 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The PDF views' rendered pages, in one cache per process instead of one per view. Each view used
-// to hold an LruCache sized to an eighth of the heap, so two attached PDF screens could hold a quarter of it; now the
-// eighth is the ceiling for every PDF view together. Entries are keyed by (document, page, width): a document is one
-// load of one view (`AstryxPdfPageCache.newDocument`), the width is the bitmap's, so a page re-rendered at a new zoom
-// replaces its old bitmap (`put` drops the other widths of that page) and a view asks `latest` for whatever it has for
-// a page to draw scaled while the new render runs. A view drops its document's entries when it detaches, reloads or
+// Lab code: not a support claim. The PDF views' rendered pages, in one cache per process, not one per view: an
+// LruCache per view, each sized to an eighth of the heap, would let two attached PDF screens hold a quarter of it; one
+// eighth is the ceiling for every PDF view together. Entries are keyed by (document, page, width): a document
+// is one load of one view (`AstryxPdfPageCache.newDocument`), the width is the bitmap's, so a page re-rendered at a new
+// zoom replaces its old bitmap (`put` drops the other widths of that page) and a view asks `latest` for whatever it has
+// for a page to draw scaled while the new render runs. A view drops its document's entries when it detaches, reloads or
 // is dropped, so nothing of a gone view stays cached. Least recently used first, bounded by `maxSize` in the caller's
 // units (kilobytes here): a page is never refused, the cache evicts to make room. Plain Kotlin over LinkedHashMap
 // rather than android.util.LruCache so the JVM tests run it (the Android stubs answer defaults).

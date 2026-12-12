@@ -5,7 +5,7 @@
  * @input A pressable's `onPress` and `onClick`
  * @output The one handler the press runs (`pressHandler`), and the library prop every pressable's additions declare
  * @position Library pressables take React Native's `onPress` as a full equivalent of core's
- *   `onClick` (rn-library.md section 8.2). Both are first-class, neither is deprecated, neither warns. When both are given,
+ *   `onClick` (rn-library.md section 8.2). Both are first-class and neither warns. When both are given,
  *   `onPress` runs and `onClick` does not (one press, one handler).
  */
 import type {LibraryPropSpec} from '../contract/additions';
@@ -14,17 +14,13 @@ import type {LibraryPropSpec} from '../contract/additions';
 export const PRESSABLE_COMPONENTS = [
   'Avatar',
   'AvatarGroupOverflow',
-  'BarButton',
-  'BarTitleCapsule',
   'BottomAccessory',
   'BreadcrumbItem',
   'Button',
   'ChatLayoutScrollButton',
-  'Chip',
   'ClickableCard',
   'DropdownMenu',
   'DropdownMenuItem',
-  'IconBadge',
   'IconButton',
   'InputClearButton',
   'Item',
@@ -32,7 +28,6 @@ export const PRESSABLE_COMPONENTS = [
   'ListItem',
   'NavHeadingMenuItem',
   'PowerSearchToken',
-  'SearchBar',
   'SideNavItem',
   'TableRow',
   'Thumbnail',

@@ -44,7 +44,7 @@
  * Events are direct; distances dp; progress 0–1.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-07. Stability:
- * exploration.
+ * lab.
  * Version history: 1 — initial.
  */
 import type * as React from 'react';
@@ -180,7 +180,7 @@ export interface NativeProps extends ViewProps {
   linkMenu?: string;
   /**
    * Revision 13: whether the view loads the page again by itself when its content process ends (true, the default: iOS
-   * as before; Android in a fresh WebView). False: the view stays empty until the `reload` command or a remount. An older
+   * in the same view; Android in a fresh WebView). False: the view stays empty until the `reload` command or a remount. An older
    * binary ignores it.
    */
   reloadsOnContentProcessEnd?: CodegenTypes.WithDefault<boolean, true>;

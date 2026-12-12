@@ -126,7 +126,7 @@ describe('ItemGlyph', () => {
         flattenedStyle(findByTestID(each.tree.root, 'g')).backgroundColor,
       ).toEqual(expect.any(String));
     }
-    // No tone: the muted tile, as before.
+    // No tone: the muted tile.
     const plain = render(<ItemGlyph id="g" monogram="C" />);
     expect(
       flattenedStyle(findByTestID(plain.tree.root, 'g')).backgroundColor,

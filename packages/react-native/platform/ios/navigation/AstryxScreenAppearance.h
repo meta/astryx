@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. A stack screen's own `appearance` and the chrome that follows the
+// Lab code: not a support claim. A stack screen's own `appearance` and the chrome that follows the
 // top screen: the navigation bar, the status bar and a tabs host's tab bar.
 //
 // Measured with a plain UIKit app on the iOS 26.2 simulator, every frame at 60 fps (experiments/

@@ -500,7 +500,7 @@ static BOOL AstryxNoCommittedEntry(NSURL *directory)
   }), @"a completed request is in Cache.db (rows: %ld)", (long)AstryxCommittedEntries(directory));
 
   // In flight across the clear: the app gets the whole response; nothing of it lands in the cache.
-  XCTAssertEqual(fetch(@"/hold", YES).length, 30000u, @"the request completes for the app as before");
+  XCTAssertEqual(fetch(@"/hold", YES).length, 30000u, @"the request completes for the app as usual");
   XCTAssertTrue(AstryxNoCommittedEntry(directory), @"the clear emptied Cache.db (rows: %ld)", (long)AstryxCommittedEntries(directory));
   [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:1.0]];
   XCTAssertEqual(AstryxCommittedEntries(directory), 0, @"the in-flight response was never stored");

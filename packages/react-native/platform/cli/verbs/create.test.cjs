@@ -263,15 +263,15 @@ test('pnpm: the README names pnpm commands; pnpm-workspace.yaml exempts only thi
 });
 
 test('pnpm: a pack published under another scope adds that scope to the exclude list, and the registry npm ran create with lands in .npmrc', () => {
-  const own = {name: '@acme/astryx-react-native', version: '0.1.0-rc.1', registry: 'https://npm.acme.example/'};
+  const own = {name: '@acme/astryx-react-native', version: '0.1.0-beta.1', registry: 'https://npm.acme.example/'};
   const env = {npm_config_registry: 'https://mirror.acme.example/npm'};
-  const files = create.generateApp('starter', create.values({name: 'x', packageManager: 'pnpm', packageSpec: 'npm:@acme/astryx-react-native@0.1.0-rc.1', parent: tmp(), env, own}));
+  const files = create.generateApp('starter', create.values({name: 'x', packageManager: 'pnpm', packageSpec: 'npm:@acme/astryx-react-native@0.1.0-beta.1', parent: tmp(), env, own}));
   assert.match(files.get('pnpm-workspace.yaml'), /^minimumReleaseAgeExclude:\n  - '@astryxdesign\/\*'\n  - '@acme\/\*'\n$/m);
   const npmrc = files.get('.npmrc');
   assert.match(npmrc, /^registry=https:\/\/mirror\.acme\.example\/npm\/$/m);
   assert.match(npmrc, /^@acme:registry=https:\/\/npm\.acme\.example\/$/m, 'the scope route stays');
   // npm keeps reading its own config: the registry line is pnpm's only.
-  const npmFiles = create.generateApp('starter', create.values({name: 'x', packageManager: 'npm', packageSpec: 'npm:@acme/astryx-react-native@0.1.0-rc.1', parent: tmp(), env, own}));
+  const npmFiles = create.generateApp('starter', create.values({name: 'x', packageManager: 'npm', packageSpec: 'npm:@acme/astryx-react-native@0.1.0-beta.1', parent: tmp(), env, own}));
   assert.doesNotMatch(npmFiles.get('.npmrc'), /^registry=/m);
   assert.ok(!npmFiles.has('pnpm-workspace.yaml'));
 });
@@ -319,11 +319,11 @@ test('defaultPackageSpec: a release tarball beside the new folder, else this ver
   else assert.equal(create.defaultPackageSpec(parent, {env: {}}), PKG.version);
   fs.writeFileSync(path.join(parent, 'astryxdesign-react-native-0.0.1.tgz'), '');
   assert.equal(create.defaultPackageSpec(parent, {env: {}}), 'file:../astryxdesign-react-native-0.0.1.tgz');
-  fs.writeFileSync(path.join(parent, 'astryxdesign-react-native-0.0.1-rc.10.tgz'), '');
-  fs.writeFileSync(path.join(parent, 'astryxdesign-react-native-0.0.1-rc.2.tgz'), '');
+  fs.writeFileSync(path.join(parent, 'astryxdesign-react-native-0.0.1-beta.10.tgz'), '');
+  fs.writeFileSync(path.join(parent, 'astryxdesign-react-native-0.0.1-beta.2.tgz'), '');
   assert.equal(create.defaultPackageSpec(parent, {env: {}}), 'file:../astryxdesign-react-native-0.0.1.tgz', 'a release is newer than its pre-releases');
   fs.unlinkSync(path.join(parent, 'astryxdesign-react-native-0.0.1.tgz'));
-  assert.equal(create.defaultPackageSpec(parent, {env: {}}), 'file:../astryxdesign-react-native-0.0.1-rc.10.tgz', 'rc.10 is newer than rc.2 (not by name)');
+  assert.equal(create.defaultPackageSpec(parent, {env: {}}), 'file:../astryxdesign-react-native-0.0.1-beta.10.tgz', 'beta.10 is newer than beta.2 (not by name)');
   fs.writeFileSync(path.join(parent, `astryxdesign-react-native-${PKG.version}.tgz`), '');
   assert.equal(create.defaultPackageSpec(parent, {env: {}}), `file:../astryxdesign-react-native-${PKG.version}.tgz`, 'this version\'s tarball wins');
   fs.writeFileSync(path.join(parent, 'astryxdesign-react-native-notaversion.tgz'), '');
@@ -347,7 +347,7 @@ test('npx --package <tarball>: the tarball the verb ran from is the dependency w
   assert.equal(create.npxPackageTarball({}, cwd), null);
   // A registry spec: npx fetched this exact version from the registry, so the app depends on it by version (the `next`
   // tag path of a release candidate); paths, URLs and other packages are not that.
-  for (const spec of ['@astryxdesign/react-native@next', '@astryxdesign/react-native@0.1.0-rc.9', '@astryxdesign/react-native', 'npm:@astryxdesign/react-native@next']) assert.equal(create.npxRegistrySpec({npm_config_package: spec}), true, spec);
+  for (const spec of ['@astryxdesign/react-native@next', '@astryxdesign/react-native@0.1.0-beta.9', '@astryxdesign/react-native', 'npm:@astryxdesign/react-native@next']) assert.equal(create.npxRegistrySpec({npm_config_package: spec}), true, spec);
   for (const spec of ['./rc9.tgz', 'rc9.tgz', '/abs/x.tgz', 'file:../x.tgz', 'https://example.invalid/x.tgz', 'git+ssh://example.invalid/x.git', 'some-other-package@1']) assert.equal(create.npxRegistrySpec({npm_config_package: spec}), false, spec);
   assert.equal(create.npxRegistrySpec({}), false);
   assert.equal(create.defaultPackageSpec(parent, {env: {npm_config_package: '@astryxdesign/react-native@next'}, cwd, appDir: path.join(parent, 'my-app')}), PKG.version, 'a registry fetch depends on the exact version');
@@ -384,20 +384,20 @@ test('a package published under another name (a registry-renamed pack): the writ
   const cwd = tmp();
   const parent = path.join(cwd, 'apps');
   fs.mkdirSync(parent, {recursive: true});
-  const meta = {name: '@example-registry/astryx-react-native', version: '0.0.0-rc.9', registry: 'https://registry.example.com'};
-  const pub = {name: '@astryxdesign/react-native', version: '0.0.0-rc.9'};
+  const meta = {name: '@example-registry/astryx-react-native', version: '0.0.0-beta.9', registry: 'https://registry.example.com'};
+  const pub = {name: '@astryxdesign/react-native', version: '0.0.0-beta.9'};
   // The registry fetch under the company registry's name → the alias at the exact version; under the tag → the alias following the tag.
   assert.equal(create.npxRegistrySpec({npm_config_package: '@example-registry/astryx-react-native@next'}, meta.name), true);
   assert.equal(create.npxDistTag({npm_config_package: '@example-registry/astryx-react-native@next'}, meta.name), 'next');
-  assert.equal(create.npxDistTag({npm_config_package: '@example-registry/astryx-react-native@0.0.0-rc.9'}, meta.name), null, 'a version is not a tag');
+  assert.equal(create.npxDistTag({npm_config_package: '@example-registry/astryx-react-native@0.0.0-beta.9'}, meta.name), null, 'a version is not a tag');
   assert.equal(create.npxDistTag({npm_config_package: '@example-registry/astryx-react-native'}, meta.name), null);
-  assert.equal(create.registryDependencySpec(meta, {npm_config_package: '@example-registry/astryx-react-native@0.0.0-rc.9'}), 'npm:@example-registry/astryx-react-native@0.0.0-rc.9');
+  assert.equal(create.registryDependencySpec(meta, {npm_config_package: '@example-registry/astryx-react-native@0.0.0-beta.9'}), 'npm:@example-registry/astryx-react-native@0.0.0-beta.9');
   assert.equal(create.registryDependencySpec(meta, {npm_config_package: '@example-registry/astryx-react-native@next'}), 'npm:@example-registry/astryx-react-native@next');
-  assert.equal(create.registryDependencySpec(meta, {}), 'npm:@example-registry/astryx-react-native@0.0.0-rc.9');
-  assert.equal(create.registryDependencySpec(pub, {npm_config_package: '@astryxdesign/react-native@next'}), '0.0.0-rc.9', 'under the public name a tag would be a moving target: the version');
+  assert.equal(create.registryDependencySpec(meta, {}), 'npm:@example-registry/astryx-react-native@0.0.0-beta.9');
+  assert.equal(create.registryDependencySpec(pub, {npm_config_package: '@astryxdesign/react-native@next'}), '0.0.0-beta.9', 'under the public name a tag would be a moving target: the version');
   assert.equal(create.defaultPackageSpec(parent, {env: {npm_config_package: '@example-registry/astryx-react-native@next'}, cwd, appDir: path.join(parent, 'a'), own: meta}), 'npm:@example-registry/astryx-react-native@next');
-  assert.equal(create.defaultPackageSpec(parent, {env: {npm_config_package: '@example-registry/astryx-react-native@0.0.0-rc.9'}, cwd, appDir: path.join(parent, 'a'), own: meta}), 'npm:@example-registry/astryx-react-native@0.0.0-rc.9');
-  assert.equal(create.defaultPackageSpec(parent, {env: {npm_config_package: '@astryxdesign/react-native@next'}, cwd, appDir: path.join(parent, 'a'), own: pub}), '0.0.0-rc.9');
+  assert.equal(create.defaultPackageSpec(parent, {env: {npm_config_package: '@example-registry/astryx-react-native@0.0.0-beta.9'}, cwd, appDir: path.join(parent, 'a'), own: meta}), 'npm:@example-registry/astryx-react-native@0.0.0-beta.9');
+  assert.equal(create.defaultPackageSpec(parent, {env: {npm_config_package: '@astryxdesign/react-native@next'}, cwd, appDir: path.join(parent, 'a'), own: pub}), '0.0.0-beta.9');
   // A release under the other name with nothing from npx (a local install of the renamed pack): the alias to its version.
   assert.equal(create.defaultPackageSpec(parent, {env: {}, cwd, appDir: path.join(parent, 'a'), own: {name: meta.name, version: '0.1.0'}}), 'npm:@example-registry/astryx-react-native@0.1.0');
   // A tarball beside the folder or from npx still wins, whatever the name.
@@ -405,7 +405,7 @@ test('a package published under another name (a registry-renamed pack): the writ
   assert.equal(create.defaultPackageSpec(parent, {env: {npm_config_package: './x.tgz'}, cwd, appDir: path.join(parent, 'a'), own: meta}), 'file:../../x.tgz');
   // Through values(): the written dependency; an explicit --package 'npm:…' is written as given.
   assert.equal(create.values({name: 'a', parent, cwd, env: {npm_config_package: '@example-registry/astryx-react-native@next'}, own: meta}).packageSpec, 'npm:@example-registry/astryx-react-native@next');
-  assert.equal(create.values({name: 'a', parent, cwd, packageSpec: 'npm:@example-registry/astryx-react-native@0.0.0-rc.9', own: meta}).packageSpec, 'npm:@example-registry/astryx-react-native@0.0.0-rc.9');
+  assert.equal(create.values({name: 'a', parent, cwd, packageSpec: 'npm:@example-registry/astryx-react-native@0.0.0-beta.9', own: meta}).packageSpec, 'npm:@example-registry/astryx-react-native@0.0.0-beta.9');
   // This package as installed here is the public one: ownPackage reads it.
   assert.equal(create.ownPackage().name, PKG.name);
   assert.equal(create.ownPackage().version, PKG.version);
@@ -425,7 +425,7 @@ test('a package published under another name (a registry-renamed pack): the writ
   assert.equal(create.mergeNpmrc('legacy-peer-deps=true\n@example-registry:registry=https://registry.example.com/\n', line), 'legacy-peer-deps=true\n@example-registry:registry=https://registry.example.com/\n');
   assert.equal(create.mergeNpmrc('legacy-peer-deps=true\n@example-registry:registry=https://other.example/\n', line), 'legacy-peer-deps=true\n# @example-registry packages come from the registry that publishes this one (the dependency on it is an alias there).\n@example-registry:registry=https://registry.example.com\n');
   // The refusal names the package the person installed.
-  assert.throws(() => create.defaultPackageSpec(parent, {env: {}, cwd, appDir: path.join(parent, 'a'), own: meta}), /@example-registry\/astryx-react-native 0\.0\.0-rc\.9 is a prerelease.*--package 'npm:@example-registry\/astryx-react-native@0\.0\.0-rc\.9' if it is published/);
+  assert.throws(() => create.defaultPackageSpec(parent, {env: {}, cwd, appDir: path.join(parent, 'a'), own: meta}), /@example-registry\/astryx-react-native 0\.0\.0-beta\.9 is a prerelease.*--package 'npm:@example-registry\/astryx-react-native@0\.0\.0-beta\.9' if it is published/);
 });
 
 test('resolvePackageSpec / --package: a tarball path is read from the working directory and written relative to the new app; a version is written as given', async () => {
@@ -593,9 +593,12 @@ for (const template of SHOWCASE_TEMPLATES) {
   });
 }
 
-test('the tuned iOS Hermes engine: an optional dependency in the same form as the package (registry alias scope, tarball beside it), none otherwise; the pin is packages/hermes-engine-ios and React Native\'s Hermes', () => {
+// The engine package's source folder beside the library; a checkout that carries the library alone has none.
+const HERMES_ENGINE_MANIFEST = path.resolve(PACKAGE_ROOT, '../hermes-engine-ios/package.json');
+
+test('the tuned iOS Hermes engine pin is packages/hermes-engine-ios and React Native\'s Hermes', {skip: !fs.existsSync(HERMES_ENGINE_MANIFEST) && 'the engine package (packages/hermes-engine-ios) is not in this checkout'}, () => {
   const pin = create.VERSIONS.hermesEngineIos;
-  const engine = require(path.resolve(PACKAGE_ROOT, '../hermes-engine-ios/package.json'));
+  const engine = require(HERMES_ENGINE_MANIFEST);
   assert.equal(pin, engine.version, 'versions.json hermesEngineIos is the engine package version');
   assert.ok(pin.startsWith(`${engine.astryxHermes.hermesVersion}-`));
   const rnHermes = (() => {
@@ -607,9 +610,13 @@ test('the tuned iOS Hermes engine: an optional dependency in the same form as th
     }
   })();
   if (rnHermes) assert.equal(engine.astryxHermes.hermesVersion, rnHermes, 'the engine package carries the Hermes the template\'s React Native uses');
+});
+
+test('the tuned iOS Hermes engine: an optional dependency in the same form as the package (registry alias scope, tarball beside it), none otherwise', () => {
+  const pin = create.VERSIONS.hermesEngineIos;
   // A registry alias: the engine's alias in the same scope (that scope is already routed by the app's .npmrc).
-  const own = {name: '@acme/astryx-react-native', version: '0.1.0-rc.1', registry: 'https://npm.acme.example/'};
-  const aliased = create.generateApp('starter', create.values({name: 'x', packageSpec: 'npm:@acme/astryx-react-native@0.1.0-rc.1', parent: tmp(), env: {}, own}));
+  const own = {name: '@acme/astryx-react-native', version: '0.1.0-beta.1', registry: 'https://npm.acme.example/'};
+  const aliased = create.generateApp('starter', create.values({name: 'x', packageSpec: 'npm:@acme/astryx-react-native@0.1.0-beta.1', parent: tmp(), env: {}, own}));
   const aliasedPkg = JSON.parse(aliased.get('package.json'));
   assert.deepEqual(aliasedPkg.optionalDependencies, {[create.HERMES_ENGINE_PACKAGE]: `npm:@acme/astryx-hermes-engine-ios@${pin}`});
   assert.equal(aliasedPkg.dependencies[create.HERMES_ENGINE_PACKAGE], undefined, 'optional, never a hard dependency');

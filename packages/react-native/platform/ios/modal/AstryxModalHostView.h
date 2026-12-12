@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. React Native's Modal host, presenting from the top of the presentation stack so two windows can be
-// siblings. See AstryxModalHostView.mm.
+// Lab code: not a support claim. React Native's Modal host, presenting from the top of the presentation stack so two
+// windows can be siblings. See AstryxModalHostView.mm.
 #import <React/RCTModalHostViewComponentView.h>
 
 NS_ASSUME_NONNULL_BEGIN

@@ -50,8 +50,7 @@ export interface WebViewCoreProps extends AstryxSharedBaseProps {
    * An embedded page's session, the platform's `WebSessionProp`: `{sessionId}` from `AstryxWebSessions.create(…)` (web
    * view revision 4; the cookies never ride as props), or the options — `isEphemeral` (a store of the view's own that
    * keeps nothing on disk), `pin` (main-frame navigations, redirects included, stay under an origin and path prefix;
-   * others are cancelled and sent to onNavigationBlocked) and the deprecated `cookies` (set in the view's store before
-   * it loads; they require `isEphemeral`).
+   * others are cancelled and sent to onNavigationBlocked).
    */
   session?: WebSessionProp;
   /** Appended to the platform's user agent (`MyApp/1.2`); printable ASCII, else the default is kept and onError fires. */

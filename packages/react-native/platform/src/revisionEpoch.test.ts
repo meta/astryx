@@ -4,7 +4,7 @@
  * @file platform/src/revisionEpoch.test.ts
  * The revision epoch and named contract features: an epoch-1 binary (AstryxPlatformInfo version 1 with its components in
  * its constants) passes any present revision and answers features from its `contractFeatures` list; an earlier binary
- * keeps the earlier packages' numbers and the caller's frozen rule; a missing feature makes the library refuse
+ * keeps the epoch-0 numbers and the caller's frozen rule; a missing feature makes the library refuse
  * (`setOverride(…, {persist: false})` answers `unsupported` and saves nothing) and warns once.
  */
 import {AstryxAppearance} from './appearanceOverride/appearanceOverride';
@@ -57,7 +57,7 @@ test('meetsRevision: an epoch-1 binary passes any present revision; an earlier b
   expect(meetsRevision(1, 13)).toBe(true);
   expect(meetsRevision(null, 13)).toBe(false);
   expect(meetsRevision(0, 1)).toBe(false);
-  // Above 1 is an earlier binary's own count, compared as before.
+  // Above 1 is an earlier binary's own count, compared directly.
   expect(meetsRevision(12, 13)).toBe(false);
   expect(meetsRevision(13, 13)).toBe(true);
   setPlatformInfoModuleForTesting(info({version: 5, components: []}));

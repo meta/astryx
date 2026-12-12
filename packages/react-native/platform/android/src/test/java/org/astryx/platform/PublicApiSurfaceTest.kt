@@ -4,7 +4,7 @@
 // (one line per public declaration, with why it is public). The module compiles in explicit API mode, so every public
 // declaration carries the `public` keyword; this test lists those keywords, including in capability source sets the
 // current build does not compile, and compares. Growth of the surface is then a reviewed change to the allow-list:
-// under the package's 0.x rule a public symbol, once released, is deprecated for one minor before it can go.
+// under the package's 0.x rule a public symbol, once released, keeps working for one minor, with notice, before it can go.
 package org.astryx.platform
 
 import java.io.File
@@ -32,7 +32,7 @@ class PublicApiSurfaceTest {
         buildString {
           appendLine("The module's public API differs from api/public-api.txt.")
           if (added.isNotEmpty()) appendLine("Public in the sources, not in the allow-list (a deliberate addition: list it with why it is public):\n  " + added.sorted().joinToString("\n  "))
-          if (removed.isNotEmpty()) appendLine("In the allow-list, no longer public (an API removal: the 0.x rule wants a deprecation first):\n  " + removed.sorted().joinToString("\n  "))
+          if (removed.isNotEmpty()) appendLine("In the allow-list, no longer public (an API removal: the 0.x rule wants one minor's notice first):\n  " + removed.sorted().joinToString("\n  "))
           appendLine("Regenerate (keeps the reasons): ./gradlew :astryxdesign_react-native:testDebugUnitTest --tests '*PublicApiSurfaceTest*' -PastryxWritePublicApi=true")
         },
         added.isEmpty() && removed.isEmpty())

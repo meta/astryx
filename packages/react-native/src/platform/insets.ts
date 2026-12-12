@@ -7,7 +7,7 @@
  * platform's measured window safe area (`AstryxSafeArea.windowMetrics()`, a synchronous read: re-read when the window's
  * dimensions change and again on the next frame, after UIKit has applied the new safe area), and zero where the
  * platform's safe-area module is absent (Jest without the fake, an older binary, a host that does not serve it): a bare
- * tree (a NavigationRoot with no app root) no longer draws under the status bar. Known: a safe-area change with no size
+ * tree (a NavigationRoot with no app root) does not draw under the status bar. Known: a safe-area change with no size
  * change (the status bar hidden on a device without a notch, the call bar) is not followed by this default; an app root
  * (AstryxAppRoot, or an InsetsProvider fed from SafeAreaProvider) follows it live.
  *

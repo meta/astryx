@@ -24,7 +24,7 @@
 {
   XCTAssertEqual(AstryxPresentationStatusBarStyleSource(true, true), AstryxPresentationStatusBarSelf);
   XCTAssertEqual(AstryxPresentationStatusBarStyleSource(true, false), AstryxPresentationStatusBarSelf);
-  // The over-media viewer (build 57): no route style (the router no longer sends the theme's) → the viewer stack answers.
+  // The over-media viewer: no route style (the router does not send the theme's) → the viewer stack answers.
   XCTAssertEqual(AstryxPresentationStatusBarStyleSource(false, true), AstryxPresentationStatusBarChild);
   XCTAssertEqual(AstryxPresentationStatusBarStyleSource(false, false), AstryxPresentationStatusBarDefault);
 }

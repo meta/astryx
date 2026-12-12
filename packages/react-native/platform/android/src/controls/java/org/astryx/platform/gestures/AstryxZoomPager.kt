@@ -8,7 +8,7 @@
 //   current page's zoom (scale, x, y) and the dismiss drag (x, y), in dp, and hands them every frame as an event
 //   (`topPagerFrame`) straight to Android's NativeAnimatedNodesManager (DragFrameRoute: the call the Fabric event
 //   dispatcher makes for its listeners), so `Animated.attachNativeEvent` maps them and no frame crosses to JavaScript
-//   (C++ Animated on: dispatched as before). Milestones (dispatched): index, zoom, dismiss, tap, swipe-up.
+//   (C++ Animated on: dispatched as usual). Milestones (dispatched): index, zoom, dismiss, tap, swipe-up.
 // - Touch: the pager owns every drag in it (the viewer is full screen). Past the slop the first gesture is decided
 //   (zoomPagerMode): pan when zoomed, page when horizontal, dismiss or swipe-up when vertical (with dismissRight a drag
 //   toward the trailing side — right, left under RTL — at 1× is a dismiss too, its progress the larger distance); a second finger starts a
@@ -698,7 +698,7 @@ public class AstryxZoomPagerView(private val reactContext: ThemedReactContext) :
         val target = panTurnTarget()
         when {
           target != null -> goTo(target, true)
-          // A pinch handed on to this pan may have left the scale past its limits: that settles as before.
+          // A pinch handed on to this pan may have left the scale past its limits: that settles as usual.
           zs < 1.0 || zs > zoomMax -> settleZoom()
           else -> glide(vx, vy)
         }

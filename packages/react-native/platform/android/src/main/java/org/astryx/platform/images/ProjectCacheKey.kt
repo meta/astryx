@@ -1,11 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. A Fresco cache key scoped to a Preview project's namespace (AstryxImagePipeline.kt): equal only
-// to the same key of the same namespace and generation, so the app pipeline's memory caches, its disk cache (whose file
-// name hashes `uriString`) and its request multiplexing keep a project's images apart from the app's and from other
-// projects'. The generation changes when the project's data is removed (ProjectImageGenerations), so a reopened project
-// with the same namespace never reads its own old icons from the disk cache. `containsUri` answers for the image itself,
-// so evicting a URI from the cache (`ImagePipeline.evictFromCache`) also evicts the projects' copies.
+// Lab code: not a support claim. A Fresco cache key scoped to a Preview project's namespace (AstryxImagePipeline.kt):
+// equal only to the same key of the same namespace and generation, so the app pipeline's memory caches, its disk cache
+// (whose file name hashes `uriString`) and its request multiplexing keep a project's images apart from the app's and
+// from other projects'. The generation changes when the project's data is removed (ProjectImageGenerations), so a
+// reopened project with the same namespace never reads its own old icons from the disk cache. `containsUri` answers for
+// the image itself, so evicting a URI from the cache (`ImagePipeline.evictFromCache`) also evicts the projects' copies.
 package org.astryx.platform.images
 
 import android.net.Uri

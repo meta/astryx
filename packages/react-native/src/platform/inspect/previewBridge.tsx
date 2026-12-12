@@ -3,7 +3,7 @@
 /**
  * The inspector's Astryx Preview bridge, project side (docs/showcase/inspector.md § Preview projects). A preview project
  * runs in its own JavaScript runtime inside the doc site's app, so it records into its own copy of this library; the
- * doc site draws the overlay. Exploration-only prototype.
+ * doc site draws the overlay. Lab code: a prototype, not a support claim.
  *
  * Channel (the platform package's project host, `AstryxPreviewHostView.mm`):
  * - The host installs `globalThis.__astryxInspectHost(json)` in the project's runtime before the bundle runs. Its

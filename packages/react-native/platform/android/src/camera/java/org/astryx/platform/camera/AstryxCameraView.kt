@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The Android half of the Astryx camera view: a CameraX PreviewView with photo capture, as the
-// Fabric component `AstryxCameraView` (codegen spec src/specs/AstryxCameraViewNativeComponent.ts; manager
+// Lab code: not a support claim. The Android half of the Astryx camera view: a CameraX PreviewView with photo capture,
+// as the Fabric component `AstryxCameraView` (codegen spec src/specs/AstryxCameraViewNativeComponent.ts; manager
 // AstryxCameraViewManager.kt). Built for arm64 Release; code detection was checked on an emulator's virtual-scene camera
 // (a QR code on a poster in the scene).
 //

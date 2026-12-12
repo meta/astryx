@@ -7,7 +7,7 @@
 // React Native's root view dispatches the JavaScript touch itself (its interceptor sees every event before the views
 // inside), so the inspector's capture responder still gets the lift. The views inside get the touch as usual until it
 // ends; if it ended as a tap (no move past the touch slop, shorter than a long press), its lift reaches them as a
-// cancel, so no click, focus or toggle fires. A drag is never changed: a scroll view inside scrolls as before. A hold
+// cancel, so no click, focus or toggle fires. A drag is never changed: a scroll view inside scrolls as usual. A hold
 // past the long-press timeout is left alone (a hold is not a tap). Emulator evidence only.
 package org.astryx.platform.gestures
 

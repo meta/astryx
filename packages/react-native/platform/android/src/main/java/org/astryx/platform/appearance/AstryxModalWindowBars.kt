@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The system bars of the windows React Native opens beside the activity's: every Modal on Android
+// Lab code: not a support claim. The system bars of the windows React Native opens beside the activity's: every Modal
+// on Android
 // (the drawn sheets, router form sheets and full-screen modal routes, Dialog, Lightbox) is its own Dialog window, with
 // its own decor and its own insets controller. React Native sets that window's bars once, when it shows it
 // (ReactModalHostView, RN 0.88: updateProperties → enableEdgeToEdge, the navigation bar glyphs from the mode then;
@@ -21,7 +22,7 @@
 // What it writes:
 // - status bar glyphs: the app's mode (or a navigation host's explicit style on the activity), as React Native copies
 //   the activity's look, under the window's own asks
-//   (AstryxWindowStatusBars: a route's `statusBarStyle`, a stack host inside it), which win as before; visibility is
+//   (AstryxWindowStatusBars: a route's `statusBarStyle`, a stack host inside it), which win as usual; visibility is
 //   left to those asks and React Native's copy;
 // - navigation bar: React Native's own edge-to-edge rule for the mode (AstryxStatusBarAppearance.navigationBarPlan), on
 //   windows React Native made edge-to-edge (`navigationBarTranslucent`, which every Astryx window sets); a window that

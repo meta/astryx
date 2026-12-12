@@ -11,7 +11,7 @@
  *
  * The rules both platforms implement are this file's pure functions (dragSnapRelease, dragSnapHandoff, dragSnapBand):
  * the native views port them, and the tests hold them equal to the drawn components' own rules (BottomSheet's
- * sheetRelease, Toast's toastLeaves). Exploration code, not a stable API.
+ * sheetRelease, Toast's toastLeaves). Lab code, not a stable API.
  *
  *   const DragSnap = useNativeDragSnap();   // null: draw it (Jest, the web, an app without the controls package)
  *   <DragSnap axis="vertical" detents={[0, 300]} vertical={{...}} y={offset} metrics={…} ref={ref} …>{panel}</DragSnap>

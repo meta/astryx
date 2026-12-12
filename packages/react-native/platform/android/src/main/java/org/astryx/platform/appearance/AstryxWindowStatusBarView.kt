@@ -1,13 +1,14 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxWindowStatusBar (platform/src/specs/AstryxWindowStatusBarNativeComponent.ts), Android only: a
-// zero-size view whose `barStyle` (light | dark | auto) and `barVisibility` (hidden | shown | auto) are the status bar
-// ask of the window it is drawn in, when that window is a Dialog's (React Native's Modal: the drawn full-screen modal
-// route renders one with the route's own `statusBarStyle` / `statusBarHidden`). AstryxWindowStatusBars applies it on
-// that dialog window's own insets controller, under any stack host inside the same window; in the activity's own window
-// it does nothing (StatusBarOwner and the app's appearance own that one). It asks again when it attaches (React Native
-// builds a new dialog on some prop changes and moves the content into it) and once more on the next frame, after React
-// Native's copy of the activity's look into a dialog it has just shown; it lets go when it detaches (the route left).
+// Lab code: not a support claim. AstryxWindowStatusBar (platform/src/specs/AstryxWindowStatusBarNativeComponent.ts),
+// Android only: a zero-size view whose `barStyle` (light | dark | auto) and `barVisibility` (hidden | shown | auto) are
+// the status bar ask of the window it is drawn in, when that window is a Dialog's (React Native's Modal: the drawn
+// full-screen modal route renders one with the route's own `statusBarStyle` / `statusBarHidden`).
+// AstryxWindowStatusBars applies it on that dialog window's own insets controller, under any stack host inside the same
+// window; in the activity's own window it does nothing (StatusBarOwner and the app's appearance own that one). It asks
+// again when it attaches (React Native builds a new dialog on some prop changes and moves the content into it) and once
+// more on the next frame, after React Native's copy of the activity's look into a dialog it has just shown; it lets go
+// when it detaches (the route left).
 package org.astryx.platform.appearance
 
 import android.view.View

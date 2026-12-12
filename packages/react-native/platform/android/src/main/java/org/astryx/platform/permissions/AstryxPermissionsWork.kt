@@ -1,10 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxPermissions' work behind its native seam (the generated AstryxPermissionsModule interface), with
-// no engine type: the camera permission's state and its system prompt (shown through the engine's permission prompter,
-// AstryxModuleHost), behind the Preview boundary's `camera` capability. One prompt at a time (`busy`); no activity that
-// can ask → `no-activity`; an activity recreated while the prompt is up settles it with the state read on resume (the
-// engine calls `onHostResume`). Nothing runs at creation.
+// Lab code: not a support claim. AstryxPermissions' work behind its native seam (the generated AstryxPermissionsModule
+// interface), with no engine type: the camera permission's state and its system prompt (shown through the engine's
+// permission prompter, AstryxModuleHost), behind the Preview boundary's `camera` capability. One prompt at a time
+// (`busy`); no activity that can ask → `no-activity`; an activity recreated while the prompt is up settles it with the
+// state read on resume (the engine calls `onHostResume`). Nothing runs at creation.
 //
 // `microphone` (named feature `AstryxPermissions.microphone`): android.permission.RECORD_AUDIO with the same states
 // (its own "asked before" flag), `hasHardware` PackageManager.FEATURE_MICROPHONE, `not-declared` without the entry (the

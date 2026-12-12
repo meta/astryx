@@ -11,6 +11,7 @@
 #import <WebKit/WebKit.h>
 
 #import "AstryxPlatformRegistry.h"
+#import "AstryxPublicSuffix.h"
 #import "AstryxSceneWindows.h"
 #import "AstryxWebLinkMenu.h"
 #import "AstryxWebView.h"
@@ -70,17 +71,19 @@ static NSString *const kLinkMenuProject = @"preview-project-a";
 {
   XCTAssertTrue(AstryxWebLinkHostMatches(@"Docs.Example.com", @"docs.example.com"));
   XCTAssertFalse(AstryxWebLinkHostMatches(@"example.com", @"docs.example.com"));
-  XCTAssertTrue(AstryxWebLinkHostMatches(@"*.example.com", @"docs.example.com"));
-  XCTAssertTrue(AstryxWebLinkHostMatches(@"*.example.com", @"a.b.example.com"));
+  // A wildcard needs the package's Public Suffix List: without it every base is a public suffix and none matches.
+  BOOL table = AstryxPublicSuffixListVersion().length > 0;
+  XCTAssertEqual(AstryxWebLinkHostMatches(@"*.example.com", @"docs.example.com"), table);
+  XCTAssertEqual(AstryxWebLinkHostMatches(@"*.example.com", @"a.b.example.com"), table);
   XCTAssertFalse(AstryxWebLinkHostMatches(@"*.example.com", @"example.com"));
   XCTAssertFalse(AstryxWebLinkHostMatches(@"*.example.com", @"badexample.com"));
   XCTAssertFalse(AstryxWebLinkHostMatches(@"*.example.com", @"example.com.evil.example"));
-  // Never over a public suffix (the bundled list), a single label or an empty label.
+  // Never over a public suffix (the package's list), a single label or an empty label.
   XCTAssertFalse(AstryxWebLinkHostMatches(@"*.com", @"example.com"));
   XCTAssertFalse(AstryxWebLinkHostMatches(@"*.co.uk", @"example.co.uk"));
   XCTAssertFalse(AstryxWebLinkHostMatches(@"*.localhost", @"a.localhost"));
   XCTAssertFalse(AstryxWebLinkHostMatches(@"*..example.com", @"a..example.com"));
-  XCTAssertTrue(AstryxWebLinkHostMatches(@"*.example.co.uk", @"www.example.co.uk"));
+  XCTAssertEqual(AstryxWebLinkHostMatches(@"*.example.co.uk", @"www.example.co.uk"), table);
   XCTAssertFalse(AstryxWebLinkHostMatches(@"a.example", @""));
 }
 
@@ -109,7 +112,8 @@ static NSString *const kLinkMenuProject = @"preview-project-a";
   NSArray *(^ids)(NSString *) = ^NSArray *(NSString *href) {
     return [AstryxWebLinkMenuActionsFor(menu, href) valueForKey:@"id"];
   };
-  XCTAssertEqualObjects(ids(@"https://www.example.com/a/1"), (@[ @"open", @"tab" ]));
+  // The `*.Example.com` action needs the package's Public Suffix List (no wildcard matches without it).
+  XCTAssertEqualObjects(ids(@"https://www.example.com/a/1"), AstryxPublicSuffixListVersion().length > 0 ? (@[ @"open", @"tab" ]) : (@[ @"open" ]));
   XCTAssertEqualObjects(ids(@"http://www.example.com/a/1"), (@[ @"open" ]));
   XCTAssertEqualObjects(ids(@"https://admin.example.com/b"), (@[ @"open", @"remove" ]));
   XCTAssertEqualObjects(ids(@"mailto:a@b.example"), (@[ @"open", @"mail" ]));

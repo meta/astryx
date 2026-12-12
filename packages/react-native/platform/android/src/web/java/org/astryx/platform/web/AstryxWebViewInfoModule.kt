@@ -1,9 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The web view's feature report on Android (src/specs/NativeAstryxWebViewInfo.ts): a constant-only
-// TurboModule whose `version` is AstryxWebView's behaviour revision in this binary, plus `channelIsolation`: whether
-// this device's WebView runs the page channel over document-start scripts and WebMessageListener (the
-// `@JavascriptInterface` fallback cannot tell frames apart, so the feature is not claimed there), and `pageProfile`
+// Lab code: not a support claim. The web view's feature report on Android (src/specs/NativeAstryxWebViewInfo.ts): a
+// constant-only TurboModule whose `version` is AstryxWebView's behaviour revision in this binary, plus
+// `channelIsolation`: whether this device's WebView runs the page channel over document-start scripts and
+// WebMessageListener (the `@JavascriptInterface` fallback cannot tell frames apart, so the feature is not claimed
+// there), and `pageProfile`
 // (revision 9): whether the app's page views have a profile of their own (AstryxWebStoreRule.kt).
 package org.astryx.platform.web
 

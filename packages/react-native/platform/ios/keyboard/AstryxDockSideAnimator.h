@@ -1,10 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The keyboard dock's side-inset animation (AstryxKeyboardDock revision 4, `animatesSideInsets`): a
-// commit that changes the dock's own left/right padding lands in one frame in React's layout; this animates what that
-// one commit changed under the dock — every layer's position and size, and the paths and corner radius React Native's
-// view drawing derives from a size (background, border and box-shadow layers, shadow paths, masks) — from the geometry
-// captured just before the commit to the model after it, on the render server. See AstryxKeyboardDockView.mm.
+// Lab code: not a support claim. The keyboard dock's side-inset animation (AstryxKeyboardDock revision 4,
+// `animatesSideInsets`): a commit that changes the dock's own left/right padding lands in one frame in React's layout;
+// this animates what that one commit changed under the dock — every layer's position and size, and the paths and corner
+// radius React Native's view drawing derives from a size (background, border and box-shadow layers, shadow paths,
+// masks) — from the geometry captured just before the commit to the model after it, on the render server. See
+// AstryxKeyboardDockView.mm.
 #import <QuartzCore/QuartzCore.h>
 #import <UIKit/UIKit.h>
 

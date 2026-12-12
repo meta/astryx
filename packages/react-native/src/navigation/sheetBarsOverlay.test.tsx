@@ -108,7 +108,6 @@ function SheetRoute() {
           component={SheetHome}
           options={{
             title: 'Sheet',
-            headerLargeTitleEnabled: false,
             headerStyle: {backgroundColor: '#ffd60a'},
           }}
         />
@@ -501,8 +500,8 @@ describe('a page toast under a DRAWN modal BottomSheet (no presentation host: An
       );
     }
     // No NativePresentationProvider: the library's drawn sheet presents (its own Modal window hosting a LayerProvider).
-    // (The earlier version mounted under NativePresentationProvider with the stand-in host restored; there the sheet's
-    // content never mounted, so the toast had no sheet layer to go to. This one checks the drawn window mounts first.)
+    // (Under NativePresentationProvider with the stand-in host restored the sheet's content never mounts, so the toast
+    // would have no sheet layer to go to; this checks the drawn window mounts first.)
     let tree: ReactTestRenderer | undefined;
     act(() => {
       tree = renderer.create(

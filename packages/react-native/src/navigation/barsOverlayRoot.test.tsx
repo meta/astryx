@@ -217,7 +217,7 @@ describe('bars reported to the overlay root (iOS)', () => {
     expect(frame?.clear).toBeUndefined();
   });
 
-  it('Android: nothing reports; InsetsProvider chrome alone, as before', () => {
+  it('Android: nothing reports; InsetsProvider chrome alone', () => {
     setOS('android');
     mount(
       <InsetsProvider insets={WINDOW}>

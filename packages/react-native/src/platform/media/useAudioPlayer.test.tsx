@@ -15,14 +15,14 @@ import {fakeMedia, type FakeMedia} from '../../../test/fakeMedia';
 import {renderWithTheme} from '../../../test/render';
 import {AstryxCapabilitiesProvider} from '../capabilities/context';
 import type {
-  AudioPlayerOptions,
-  AudioSource,
   MediaPlayerControls,
+  MediaPlayerOptions,
+  MediaSource,
 } from './types';
 import {PLAYBACK_RATES} from './types';
 import {useAudioPlayer} from './useAudioPlayer';
 
-const SOURCE: AudioSource = {
+const SOURCE: MediaSource = {
   uri: 'file:///episode.m4a',
   title: 'Episode 12',
   artist: 'The Show',
@@ -36,21 +36,21 @@ afterEach(() => {
 
 function probe(
   initial: {
-    source?: AudioSource | null;
-    options?: AudioPlayerOptions;
+    source?: MediaSource | null;
+    options?: MediaPlayerOptions;
     isPlatformEnabled?: boolean;
   } = {},
 ) {
   const current: {
     player: MediaPlayerControls | null;
-    setOptions: (options: AudioPlayerOptions) => void;
-    setSource: (source: AudioSource | null) => void;
+    setOptions: (options: MediaPlayerOptions) => void;
+    setSource: (source: MediaSource | null) => void;
   } = {player: null, setOptions: () => undefined, setSource: () => undefined};
   function Probe() {
-    const [source, setSource] = React.useState<AudioSource | null>(
+    const [source, setSource] = React.useState<MediaSource | null>(
       initial.source === undefined ? SOURCE : initial.source,
     );
-    const [options, setOptions] = React.useState<AudioPlayerOptions>(
+    const [options, setOptions] = React.useState<MediaPlayerOptions>(
       initial.options ?? {},
     );
     current.setSource = setSource;
@@ -119,52 +119,6 @@ describe('useAudioPlayer', () => {
     });
     expect(media.players).toHaveLength(0);
     act(() => tree.unmount());
-  });
-
-  it('opens the source with the options, follows its state and frees it on unmount', () => {
-    media = fakeMedia();
-    const {players} = media;
-    const {current, tree} = probe({
-      options: {
-        allowsBackground: false,
-        showsNowPlaying: true,
-        skipIntervalSeconds: 30,
-      },
-    });
-    expect(players).toHaveLength(1);
-    expect(players[0]!.source).toEqual(SOURCE);
-    expect(players[0]!.options).toEqual({
-      allowsBackground: false,
-      showsNowPlaying: true,
-      skipIntervalSeconds: 30,
-    });
-    expect(current.player).toMatchObject({
-      status: 'loading',
-      isAvailable: true,
-    });
-    players[0]!.emit({status: 'playing', position: 5, duration: 60});
-    expect(current.player).toMatchObject({
-      status: 'playing',
-      isPlaying: true,
-      position: 5,
-      duration: 60,
-    });
-    act(() => tree.unmount());
-    expect(players[0]!.calls).toEqual(['release']);
-    // The first build's option names are read for one build (the new name wins when both are given).
-    probe({
-      options: {
-        background: true,
-        nowPlaying: false,
-        skipInterval: 10,
-        allowsBackground: false,
-      },
-    });
-    expect(players[1]!.options).toEqual({
-      allowsBackground: false,
-      showsNowPlaying: false,
-      skipIntervalSeconds: 10,
-    });
   });
 
   it('toggle, skip held inside the source, seekTo clamped; at the end toggle plays again from the start', () => {

@@ -153,13 +153,6 @@ test('apply refuses an app that generates its shell, an app without the astryx b
   assert.throws(() => apply.planApply(androidOnly, OPTIONS, ['ios']), /has no ios\/ or android\/ project/);
 });
 
-test('apply ignores a retired astryx.stage block and says once to delete it', async () => {
-  const root = bareApp({...OPTIONS, stage: {source: 'package'}});
-  const io = captureIo({cwd: () => root});
-  assert.equal(await apply.run([], io), 0);
-  assert.match(io.err, /^apply: astryx\.stage is no longer read .*delete the "stage" block/m);
-  assert.equal(parsePlist(read(root, 'ios/Bare/Info.plist')).NSCameraUsageDescription, 'Scan a document.');
-});
 
 test('apply is a verb of the command line: the contract, the dispatcher\'s routing, usage errors as exit 2 with the usage, --platform', async () => {
   assert.equal(apply.name, 'apply');

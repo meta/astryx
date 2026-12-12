@@ -270,7 +270,7 @@ export function coreVersion(): string {
 
 const fileCache = new Map<string, CoreStyleFile>();
 
-/** A vendored core main source the pinned package lacks (`upstream:<core src path>`, scripts/contracts/vendor.mjs --add). */
+/** A vendored core main source the pinned package lacks (`upstream:<core src path>`). */
 const UPSTREAM_PREFIX = 'upstream:';
 const UPSTREAM_CORE_SRC = path.resolve(__dirname, '../../upstream/core/src');
 

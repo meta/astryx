@@ -16,7 +16,7 @@
 // can finish detaching a page or form sheet a turn after the dismissal's completion): waited for on the next main-queue
 // turns, bounded; a survivor still attached at the bound is reported ended (never left "presented" with nothing on
 // screen). A re-presented sheet gets its detents, selected detent and grabber back. VoiceOver moves to the top survivor.
-// Every close is logged at info level (subsystem org.astryx.exploration.platform, category `modal`): the counts, the
+// Every close is logged at info level (subsystem org.astryx.platform, category `modal`): the counts, the
 // chain's classes and the hand-down's duration against the frame time.
 //
 // Interactive dismissals (a sheet's swipe, the VoiceOver escape) reach only the top window: UIKit routes touches and
@@ -176,7 +176,7 @@ static os_log_t AstryxHandDownLog(void)
   static os_log_t log;
   static dispatch_once_t once;
   dispatch_once(&once, ^{
-    log = os_log_create("org.astryx.exploration.platform", "modal");
+    log = os_log_create("org.astryx.platform", "modal");
   });
   return log;
 }

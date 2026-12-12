@@ -1,13 +1,14 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The stack screens' `statusBarStyle` / `statusBarHidden` on Android: one owner per PROCESS at a
-// time (not per window: a second window hosting stacks would need this keyed by window) — of the shown stack hosts whose
-// top screen asks for a non-default bar, the last to ask (StatusBarRequests keeps each one's last request, newest last).
-// The app's own appearance and visibility are saved when the first host takes the bar; when the owner lets go (its top
-// screen back to `auto`/shown, the host hidden or deleted) the next newest request is applied, and with none left the
-// app's own are restored. A Preview project's runtime must not share this slot with the app's (it serves no navigation
-// views yet; docs/navigation/android-status.md, open items). A host nobody can see (StatusBarVisibility: under a fully
-// transparent view, as an unfocused drawn tab is) neither asks nor keeps the bar, and asks again once it shows.
+// Lab code: not a support claim. The stack screens' `statusBarStyle` / `statusBarHidden` on Android: one owner per
+// PROCESS at a time (not per window: a second window hosting stacks would need this keyed by window) — of the shown
+// stack hosts whose top screen asks for a non-default bar, the last to ask (StatusBarRequests keeps each one's last
+// request, newest last). The app's own appearance and visibility are saved when the first host takes the bar; when the
+// owner lets go (its top screen back to `auto`/shown, the host hidden or deleted) the next newest request is applied,
+// and with none left the app's own are restored. A Preview project's runtime must not share this slot with the app's
+// (it serves no navigation views yet; docs/navigation/android-status.md, open items). A host nobody can see
+// (StatusBarVisibility: under a fully transparent view, as an unfocused drawn tab is) neither asks nor keeps the bar,
+// and asks again once it shows.
 package org.astryx.platform.navigation.stack
 
 import android.view.Window

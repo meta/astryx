@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The platform package's host-facing Android API (for app code, not JavaScript).
+// Lab code: not a support claim. The platform package's host-facing Android API (for app code, not JavaScript).
 package org.astryx.platform
 
 import com.facebook.react.bridge.ReactContext

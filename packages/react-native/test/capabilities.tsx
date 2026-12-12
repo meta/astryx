@@ -39,6 +39,7 @@ import {
 } from '../src/platform/capabilities/context';
 import {nativeChromeViews} from '../src/platform/capabilities/glassEngine';
 import type {HapticEvent} from '../src/platform/capabilities/types';
+import {setNativeForTesting} from '../platform/src/nativeHandles';
 
 export interface RecordingAvailability {
   haptics: boolean;
@@ -276,33 +277,34 @@ export function createRecordingPlatform(
       ...(views.scrollEdgeView === true ? {AstryxScrollEdgeView: true} : null),
     },
     vectorInfo: 'current',
-    native: {
-      haptics: {
-        getConstants: () => ({version: 1}),
-        isSupported: () => state.haptics,
-        play: () => undefined,
-        prepare: (kind: string) => {
-          prepared.push(kind);
-        },
+  });
+  // The recording doubles: the native handles the platform's objects and views read (the testing seam under `mockPlatform`).
+  setNativeForTesting({
+    haptics: {
+      getConstants: () => ({version: 1}),
+      isSupported: () => state.haptics,
+      play: () => undefined,
+      prepare: (kind: string) => {
+        prepared.push(kind);
       },
-      clipboard: {
-        // Clipboard 2: `write` answers; `setString` stays for a reading of the older path.
-        getConstants: () => ({version: 2}),
-        isSupported: () => state.clipboard,
-        write: (request: {text: string}) => {
-          copied.push(request.text);
-          return Promise.resolve({status: 'ok', reason: '', message: ''});
-        },
-        setString: (text: string) => {
-          copied.push(text);
-        },
-        getString: () => Promise.resolve(copied[copied.length - 1] ?? ''),
-      },
-      SymbolView: RecordedSymbolView,
-      MaterialView: RecordedMaterialView,
-      ...chromeHandles,
-      VectorView: recordedVector.View as never,
     },
+    clipboard: {
+      // Clipboard 2: `write` answers; `setString` stays for a reading of the older path.
+      getConstants: () => ({version: 2}),
+      isSupported: () => state.clipboard,
+      write: (request: {text: string}) => {
+        copied.push(request.text);
+        return Promise.resolve({status: 'ok', reason: '', message: ''});
+      },
+      setString: (text: string) => {
+        copied.push(text);
+      },
+      getString: () => Promise.resolve(copied[copied.length - 1] ?? ''),
+    },
+    SymbolView: RecordedSymbolView,
+    MaterialView: RecordedMaterialView,
+    ...chromeHandles,
+    VectorView: recordedVector.View as never,
   });
   const onHaptic = (event: HapticEvent) => {
     played.push(event);

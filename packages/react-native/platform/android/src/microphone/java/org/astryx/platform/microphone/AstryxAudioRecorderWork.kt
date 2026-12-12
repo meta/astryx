@@ -1,8 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxAudioRecorder's work behind its native seam (the generated AstryxAudioRecorderModule
-// interface), with no engine type: the microphone permission (prompted through the engine's permission prompter) and
-// recordings with MediaRecorder (AAC in .m4a) or, for `format: 'wav'`, AudioRecord writing 16-bit PCM into a .wav
+// Lab code: not a support claim. AstryxAudioRecorder's work behind its native seam (the generated
+// AstryxAudioRecorderModule interface), with no engine type: the microphone permission (prompted through the engine's
+// permission prompter) and recordings with MediaRecorder (AAC in .m4a) or, for `format: 'wav'`, AudioRecord writing
+// 16-bit PCM into a .wav
 // (WavRecorder, CaptureEngines.kt) into the runtime's AstryxFiles cache, one at a time, on a worker thread,
 // with level ticks, audio focus, silencing and route changes, and a stop when the app goes to the background. Level and
 // state events go to the engine's event sink. Only the app's own runtime (its AstryxModuleHost) may record. The engine

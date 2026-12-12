@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Material 3's date and time pickers for the library's native date presentation (the JS side is
-// src/datePicker/AndroidDatePicker.tsx): MaterialDatePicker (a single date and a date range, each with its own keyboard
-// entry mode) and MaterialTimePicker (the dial, with keyboard entry), shown as dialog fragments over the current
-// FragmentActivity (React Native's ReactActivity is an AppCompatActivity).
+// Lab code: not a support claim. Material 3's date and time pickers for the library's native date presentation (the JS
+// side is src/datePicker/AndroidDatePicker.tsx): MaterialDatePicker (a single date and a date range, each with its own
+// keyboard entry mode) and MaterialTimePicker (the dial, with keyboard entry), shown as dialog fragments over the
+// current FragmentActivity (React Native's ReactActivity is an AppCompatActivity).
 //
 // Values cross as ISO wall-clock strings. MaterialDatePicker selects UTC-midnight milliseconds, so a date is converted
 // with a UTC calendar both ways (never the device zone), and a date never shifts a day. Bounds become CalendarConstraints

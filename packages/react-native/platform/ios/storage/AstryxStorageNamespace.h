@@ -1,12 +1,25 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The storage namespace of the runtime a module serves (AstryxStorage, AstryxSecureStorage,
-// AstryxFiles' cache): `preview-<hash>` for a project run by Astryx Preview's host (a registration), `app` for every
-// other runtime.
+// Lab code: not a support claim. The storage namespace of the runtime a module serves (AstryxStorage,
+// AstryxSecureStorage, AstryxFiles' cache): `preview-<hash>` for a project run by Astryx Preview's host (a
+// registration), `app` for every other runtime.
 // See AstryxStorageNamespace.mm.
 #import <Foundation/Foundation.h>
 
 NS_ASSUME_NONNULL_BEGIN
+
+/**
+ * The one prefix of every persistent store identifier the platform names on iOS: Keychain services and key tags
+ * (secure storage, client identities), the cookie jars and the website data stores. Every such identifier is
+ * `AstryxStoreIdentifier(@"<domain>.<rest>")`, so a store keeps its data across releases while this prefix stays.
+ */
+static NSString *const AstryxStoreIdentifierPrefix = @"org.astryx.platform";
+
+/** `<prefix>.<suffix>`: the identifier of a store in one domain (`secure.<namespace>`, `identity.<namespace>`, …). */
+static inline NSString *AstryxStoreIdentifier(NSString *suffix)
+{
+  return [NSString stringWithFormat:@"%@.%@", AstryxStoreIdentifierPrefix, suffix];
+}
 
 /**
  * Called by the project host (ios/preview/AstryxPreviewHostView.mm) with a project's bundle URL before its runtime

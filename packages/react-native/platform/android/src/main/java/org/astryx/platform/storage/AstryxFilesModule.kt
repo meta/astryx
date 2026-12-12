@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxFiles on Android: files in the app's cache, and saving or sharing a file.
+// Lab code: not a support claim. AstryxFiles on Android: files in the app's cache, and saving or sharing a file.
 //
 // Cache: `<cacheDir>/AstryxFiles/<namespace>/<name>` (the calling runtime's namespace: `app` or a Preview project's, StorageNamespace.kt). Android may delete
 // cache files when space runs low.

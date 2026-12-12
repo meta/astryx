@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxDailyMetricsService: AstryxDailyMetrics's work behind its engine-neutral seam protocol, with
-// no React Native dependency. React Native's Turbo Native Module (AstryxDailyMetrics.mm) holds one and forwards to it;
-// another engine links AstryxDailyMetricsService.mm and calls it directly.
+// Lab code: not a support claim. AstryxDailyMetricsService: AstryxDailyMetrics's work behind its engine-neutral seam
+// protocol, with no React Native dependency. React Native's Turbo Native Module (AstryxDailyMetrics.mm) holds one and
+// forwards to it; another engine links AstryxDailyMetricsService.mm and calls it directly.
 #import <Foundation/Foundation.h>
 #import "AstryxDailyMetricsModule.h"
 

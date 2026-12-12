@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The app's own runtime (namespace `app`) presenting a client identity on Android — the twin of
-// ios/identity/AstryxAppRuntimeIdentity.mm. Off unless the app overrides the bool resource
+// Lab code: not a support claim. The app's own runtime (namespace `app`) presenting a client identity on Android — the
+// twin of ios/identity/AstryxAppRuntimeIdentity.mm. Off unless the app overrides the bool resource
 //
 //   <bool name="astryx_app_runtime_identity">true</bool>
 //
@@ -14,7 +14,7 @@
 // - Presenting: AstryxAppRuntimeIdentityInitializer (a manifest provider, created before Application.onCreate and
 //   before any React runtime) turns the identity on in React Native's one composite OkHttpClient factory
 //   (network/AstryxAppClientFactory.kt, shared with the plain-http rule): React Native's own client builder (its cache
-//   and cookie jar container, as before) with the `app` namespace's TLS client identities
+//   and cookie jar container, as usual) with the `app` namespace's TLS client identities
 //   (AstryxIdentityKeyManager: a certificate only to a host bound with bindToHosts). The app's NetworkingModule, and
 //   anything else that asks OkHttpClientProvider, uses it; Preview projects keep their own clients
 //   (AstryxProjectNetworking.client); a project WebSocket on a thread not recorded as the project's gets no identity. An

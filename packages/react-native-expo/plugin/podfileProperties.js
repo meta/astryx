@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The Podfile properties the plugin writes at prebuild (ios/Podfile.properties.json, which Expo's
-// Podfile reads before `use_expo_modules!`).
+// Lab code: not a support claim. The Podfile properties the plugin writes at prebuild (ios/Podfile.properties.json,
+// which Expo's Podfile reads before `use_expo_modules!`).
 //
 // `EXPO_USE_PRECOMPILED_MODULES` = "false" (what expo-build-properties' `ios.usePrecompiledModules: false` writes): the
 // library builds React Native's core from source by default (its Podfile helper sets RCT_USE_PREBUILT_RNCORE=0 inside

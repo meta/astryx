@@ -773,7 +773,7 @@ struct CameraAnimation {
 
 // A pan's end with no glide or bounce settles here; a glide's or a bounce's end in scrollViewDidEndDecelerating. The pinch
 // guard reads the pinch's state, not its touch count: a one-finger pan's touch is also tracked by the (possible, never
-// beginning) pinch recognizer, so `numberOfTouches` was 1 at every one-finger pan end and the settle was dropped.
+// beginning) pinch recognizer, so `numberOfTouches` is 1 at every one-finger pan end and a count guard drops the settle.
 - (void)scrollViewDidEndDragging:(UIScrollView *)scrollView willDecelerate:(BOOL)decelerate
 {
   if (decelerate || [self pinchIsActive] || _anim.active) return;

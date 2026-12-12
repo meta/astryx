@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The pdf package's ReactPackage (autolinked from react-native.config.js): the PDF view and AstryxPdfModule.
+// Lab code: not a support claim. The pdf package's ReactPackage (autolinked from react-native.config.js): the PDF view
+// and AstryxPdfModule.
 package org.astryx.platform.pdf
 
 import org.astryx.platform.ComponentRevision

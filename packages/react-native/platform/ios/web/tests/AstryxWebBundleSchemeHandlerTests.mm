@@ -960,7 +960,7 @@
  * table. Evidence is logged as `[viewer probe]`; the assertions are the platform's own promises (served files, a 404 for
  * an unknown extension), not the viewer's behaviour.
  */
-- (void)testTheArtifactsViewerFolderBootsAndItsWorkersAndFontsLoad
+- (void)testAViewerFolderBootsAndItsWorkersAndFontsLoad
 {
   NSString *folder = NSProcessInfo.processInfo.environment[@"ASTRYX_BUNDLE_PROBE_FOLDER"];
   if (folder.length == 0) {
@@ -1254,7 +1254,7 @@
   // host condition, not a finding about the bundle origin: the first attempt waits a load-tolerant 30 s, and a view whose
   // process terminated, whose navigation failed, or that stayed silent for the whole bound is torn down and the load
   // retried ONCE on a fresh WKWebView (same configuration, handler and files). What the test proves is unchanged: the
-  // asserts below run on whichever attempt's report arrived, and two silent attempts fail as before.
+  // asserts below run on whichever attempt's report arrived, and two silent attempts fail as usual.
   NSURL *pageURL = [NSURL URLWithString:@"astryx-bundle://viewer/index.html"];
   AstryxSmokeNavigationDelegate *navigation = nil;
   for (NSInteger attempt = 1; attempt <= 2 && message == nil; attempt++) {

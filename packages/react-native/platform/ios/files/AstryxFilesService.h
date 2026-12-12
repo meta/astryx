@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxFilesService: AstryxFiles' work behind the engine-neutral AstryxFilesModule (the runtime's file
-// cache, downloads into it, bundled assets, and saving or sharing a file). React Native's Turbo Native Module
+// Lab code: not a support claim. AstryxFilesService: AstryxFiles' work behind the engine-neutral AstryxFilesModule (the
+// runtime's file cache, downloads into it, bundled assets, and saving or sharing a file). React Native's Turbo Native
+// Module
 // (AstryxFiles.mm) holds one and forwards to it; another engine creates one and calls it directly. Plain Objective-C:
 // this header needs neither React Native nor C++. See AstryxFilesService.mm for the rules each method follows.
 #import <AstryxPlatform/AstryxFilesModule.h>

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Page dots — the page indicator Carousel draws with hasPageDots (also the deprecated PageDots): a row of dots with the current one drawn long, or a "2 / 5" readout (ported from core
+ * Page dots — the page indicator Carousel draws with hasPageDots: a row of dots with the current one drawn long, or a "2 / 5" readout (ported from core
  * Pagination's dots variant; the indicator without its previous/next buttons).
  * @input page, totalPages, onChange, size, isDisabled, label, variant; id/isHidden
  * @output dots (or the numeric pill); with onChange one adjustable element ("Page 2 of 5") whose increment/decrement
@@ -32,7 +32,7 @@ import {useHitSlop} from '../../platform/hitTarget';
 import {textRamp} from '../../theme/typography';
 import {useAstryx} from '../../theme/useAstryx';
 import {tapStep} from './tapStep';
-import type {PageDotsCoreProps} from '../../Pager/PageDots.contract';
+import type {PageDotsCoreProps} from './pageDotsProps';
 import {dotGrowDuration, dotWidths, usePageDotsStyles} from './pageDots.styles';
 import {withInspectRef} from '../../platform/inspect/registry';
 import {useInspectable} from '../../platform/inspect/InspectProvider';
@@ -253,8 +253,7 @@ export function PageDotsView({
 }
 
 /**
- * Carousel's page dots part: the indicator with the inspector's PageDots entry, the same tree the deprecated PageDots
- * component draws, so Carousel does not depend on that component, which leaves the SDK in 0.8.0.
+ * Carousel's page dots part: the indicator with the inspector's PageDots entry.
  */
 export function PageDotsPart(
   props: PageDotsCoreProps & RNBaseProps,

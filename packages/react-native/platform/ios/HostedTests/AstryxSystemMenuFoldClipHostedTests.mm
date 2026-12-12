@@ -78,7 +78,7 @@ static NSString *AstryxFoldMenuJSON(NSString *suffix)
 static NSString *const kFoldedRow = @"Hide Post";
 
 /**
- * The Social feed's More anchor, placed the way build 85 places it on a 402 × 874 pt screen ({362, 460}, 32 × 32: 40 pt
+ * The Social feed's More anchor, placed the way the Social feed places it on a 402 × 874 pt screen ({362, 460}, 32 × 32: 40 pt
  * from the right edge, its top at 460/874 of the height), scaled to the run's screen so the menu folds on any device.
  */
 static CGRect AstryxAnchorIn(CGRect bounds)
@@ -87,7 +87,7 @@ static CGRect AstryxAnchorIn(CGRect bounds)
 }
 
 /**
- * A tap on a pull-down lays the rows out top-down below the platter's top (build 85 and the stock probe: React first,
+ * A tap on a pull-down lays the rows out top-down below the platter's top (the Social feed and the stock probe: React first,
  * the fold at the bottom); performPrimaryAction (the only way a test opens one) lets UIKit's automatic order put the
  * rows nearest the anchor first, which folds at the TOP instead (measured). The order is pinned so the fold is
  * where a tap puts it.
@@ -278,7 +278,7 @@ static UICollectionView *AstryxMenuList(UICollectionViewCell *cell)
   return (UICollectionView *)list;
 }
 
-/** The platter: the list's container (the folded list's visible height; build 85: 250 × 520 at y 62). */
+/** The platter: the list's container (the folded list's visible height; on the Social feed: 250 × 520 at y 62). */
 static CGRect AstryxPlatterRect(UICollectionViewCell *cell)
 {
   UIView *list = AstryxMenuList(cell);

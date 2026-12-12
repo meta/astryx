@@ -25,7 +25,7 @@ import {
 import type {
   BarButtonDrawnSize,
   BarButtonItem,
-} from '../../BarButton/BarButton.contract';
+} from '../../BarButton/internal/props';
 import {baseTargetProps} from '../../internal/base';
 import {BarGroupLayoutContext} from '../../internal/barGroupLayout';
 import {
@@ -35,7 +35,7 @@ import {
 } from '../../platform/capabilities/GlassSurface';
 import {isIOS} from '../../platform/constants';
 import {useAstryx} from '../../theme/useAstryx';
-import type {BarButtonGroupCoreProps} from '../../BarButtonGroup/BarButtonGroup.contract';
+import type {BarButtonGroupCoreProps} from '../../BarButtonGroup/internal/props';
 import {useBarButtonGroupStyles} from '../../BarButtonGroup/BarButtonGroup.styles';
 
 export type BarButtonGroupProps = BarButtonGroupCoreProps & RNBaseProps;
@@ -88,7 +88,7 @@ export function renderBarButton(
   return <BarButtonView key={id} {...props} />;
 }
 
-/** The run of bar buttons AppHeader draws for one side of its bar (the deprecated BarButtonGroup is this component under its old name). */
+/** The run of bar buttons AppHeader draws for one side of its bar. */
 export function BarButtonGroupView({
   items,
   drawnSize,

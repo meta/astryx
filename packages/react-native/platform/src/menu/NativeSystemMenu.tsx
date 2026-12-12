@@ -95,9 +95,6 @@ function PreviewRoot({
   );
 }
 
-/** @deprecated Use `isSystemMenuAvailable()`. Removed in 0.8.0. */
-export const isNativeSystemMenuAvailable = isSystemMenuAvailable;
-
 type Symbols = Readonly<Record<string, string>> | undefined;
 
 /**
@@ -256,12 +253,14 @@ export function createNativeSystemMenu({
   const component = (props: SystemMenuProps) => (
     <SystemMenuView {...props} symbols={symbols} />
   );
-  return {isAvailable: isSystemMenuAvailable, version: () => null, component};
+  return {
+    isAvailable: isSystemMenuAvailable,
+    component,
+  };
 }
 
 /** The platform package's system menu host: `<SystemMenuProvider host={nativeSystemMenu}>` (a Fabric view: `version()` is null). */
 export const nativeSystemMenu: SystemMenuHost = {
   isAvailable: isSystemMenuAvailable,
-  version: () => null,
   component: NativeSystemMenu,
 };

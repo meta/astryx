@@ -397,7 +397,7 @@ describe('TabList', () => {
           }),
         );
       act(() => tree.update(themedElement(list({value: 'two'}, three))));
-      // Two spans 80–170 from the left: the strip moves just far enough, to reported 80 (was 70: measured from 0).
+      // Two spans 80–170 from the left: the strip moves just far enough, to reported 80 (not 70, which measuring from 0 would give).
       expect(scrollTo).toHaveBeenLastCalledWith({x: 80, animated: true});
       scrolled(80);
       act(() => tree.update(themedElement(list({value: 'one'}, three))));

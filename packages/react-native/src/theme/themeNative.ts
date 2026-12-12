@@ -31,7 +31,7 @@
  *   paints it (iOS 26+, no Reduce Transparency or Increase Contrast): a literal `fill` lighter than the glass sheet and a
  *   1 pt `rim` around the capsule, per mode, as Apple's own sheet search field (Maps, iOS 26.2) draws. Omitted (every
  *   Astryx theme): the translucent `overlayPressed` model (SearchField/internal/fill.ts). iOS only.
- * Exploration code, not a stable API.
+ * Lab code, not a stable API.
  */
 export type ThemePlatform = 'ios' | 'android';
 

@@ -32,7 +32,7 @@
  * horizontal, and always on Android). The insets are the truth of the room a bar takes.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-10. Stability:
- * exploration.
+ * lab.
  * Version history: 1 — initial.
  */
 import {codegenNativeComponent} from 'react-native';

@@ -250,7 +250,7 @@ export function MaterialSurface({
  * centred form sheet). Only the fill changes: on iOS 26 and later, with the platform on and its MaterialView linked, the
  * surface drops its opaque token fill and puts the platform's glass behind its content (`OverlayBackdrop`); anywhere else
  * (below iOS 26, Android, the web, Jest without the view, the platform off, Reduce Transparency, or an app's explicit
- * `surfaceMaterial="opaque"`) it paints exactly as before. Never a hand-made translucent fill: that would not follow
+ * `surfaceMaterial="opaque"`) it paints its opaque token fill. Never a hand-made translucent fill: that would not follow
  * the system's material or its transparency settings. Tooltip is deliberately not one of them (iPhone UIKit has no
  * tooltip, and glass would change its inverse colours, not only its fill).
  */

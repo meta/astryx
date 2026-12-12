@@ -195,8 +195,8 @@ static void AstryxWhenPresenterSettles(UIViewController *base, void (^go)(void))
   }
   // Closed while a window below hands it down, still attached (a replaced sheet's window closed a moment before its
   // replacer's, which the hand-down was about to present again): it is not presented again. Once the hand-down is over
-  // it is gone — or, if UIKit still holds it, dismissed then. Before, the hand-down presented it again after this close,
-  // an invisible window its engine no longer knew about, taking every tap.
+  // it is gone — or, if UIKit still holds it, dismissed then. Otherwise the hand-down would present it again after this
+  // close: an invisible window its engine no longer knows about, taking every tap.
   if (controller.presentingViewController != nil && AstryxModalIsHandingDown(controller)) {
     AstryxModalCancelHandDown(controller);
     __weak AstryxModalHostSurfaceView *weakSelf = self;

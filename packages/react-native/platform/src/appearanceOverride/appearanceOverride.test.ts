@@ -29,14 +29,6 @@ test('without the module: the choice reads system and setOverride answers no-mod
   expect(result).toMatchObject({ok: false, reason: 'no-module'});
 });
 
-test('the choice an earlier launch saved is read once from the constants', () => {
-  scriptAppearanceOverride('dark');
-  use({appearance: 'current'});
-  expect(AstryxAppearance.isAvailable()).toBe(true);
-  expect(AstryxAppearance.version()).toBe(1);
-  expect(AstryxAppearance.getOverride()).toBe('dark');
-});
-
 test('setOverride saves the choice, getOverride follows it, and system forgets it', async () => {
   use({appearance: 'current'});
   expect(AstryxAppearance.getOverride()).toBe('system');

@@ -18,7 +18,7 @@ import com.facebook.react.uimanager.events.Event
  * motion never wakes JavaScript per frame). iOS already posts its frames to the native driver only (AstryxDragEmitFrame,
  * AstryxSwipeEmitFrame, AstryxPanZoomEmitFrame, AstryxPagerEmitFrame). With the C++
  * Animated backend on (its listener sits behind the C++ event dispatcher) or no Java animated module, the frame is
- * dispatched as before.
+ * dispatched as usual.
  */
 internal object DragFrameRoute {
   enum class Route {

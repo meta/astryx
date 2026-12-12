@@ -16,7 +16,7 @@
  *   picker, menu or tooltip opened inside it (a Typeahead's results) floats over the sheet, not behind it
  * @position Anywhere; several open sheets stack (open order on top, one scrim, covered sheets recede and dim): a nested
  *   menu opens over its parent. A multi-step flow replaces one sheet with the next (internal/stack's replace handoff;
- *   no switcher: core deprecated it, and this library removed it); a sheet whose content switches
+ *   no switcher: core deprecates it, and this library does not offer it); a sheet whose content switches
  *   in place animates its height (hug: the drawn panel slides
  *   from its old top edge to the new one on the settle spring, the native host animates its detent).
  * RN/system control: UIKit's UISheetPresentationController through the host (on iOS the
@@ -318,7 +318,6 @@ function DrawnBottomSheet({
   onDetentChange,
   onDismissAttempt,
   onDismissed,
-  hasCloseButton,
   closeButton,
   id,
   isHidden,
@@ -331,7 +330,7 @@ function DrawnBottomSheet({
   const strings = useStrings();
   // The sheet's spring (theme/springs `smooth`, as the theme tunes it): a settle springs from the release speed; open and
   // close follow it as a timed curve (they start at rest). The open counts as entered when that motion ends (at rest),
-  // as before: `astryx.sheet.open` keeps its meaning across builds.
+  // so `astryx.sheet.open` keeps one meaning across builds.
   const sheetSpring = useSpring(SHEET_MOTION.spring);
   const springRef = React.useRef(sheetSpring);
   springRef.current = sheetSpring;
@@ -791,7 +790,7 @@ function DrawnBottomSheet({
   const sheetPaint = isLargeDetent ? 'opaque' : overlay;
   // A change of paint at settle cross-fades: the opaque surface fades in over the glass, or out to
   // show it, on the theme's medium duration; the glass itself never fades (a glass view at opacity 0 still samples).
-  // The glass stays mounted only while it shows or the fade runs, so a settled opaque sheet is exactly as before.
+  // The glass stays mounted only while it shows or the fade runs, so a settled opaque sheet draws no glass.
   // Reduce Motion swaps at once.
   const [glassMounted, setGlassMounted] = React.useState(
     sheetPaint !== 'opaque',
@@ -1522,19 +1521,14 @@ function DrawnBottomSheet({
   // `required` sheet never. Drawn for touch per internal/close (a header-less info sheet unless hasCloseButton={false});
   // elsewhere a 1 × 1 clipped element drawn only while a screen reader runs.
   // `closeButton="own"`: the header or content has its own Close; a second one would be read twice (rules R19).
-  const closeMode =
-    closeButton ?? (hasCloseButton === false ? 'hidden' : 'auto');
+  let closeMode = closeButton;
+  closeMode ??= 'auto';
   const hasClose =
     closeMode !== 'own' &&
     (purpose === 'info' || (purpose === 'form' && isScreenReader));
-  // `closeButton` wins whenever it is given: `hasCloseButton` (deprecated) counts only without it.
+  let drawsOwnClose: boolean | undefined = closeMode !== 'hidden';
   const isCloseDrawn =
-    isScreenReader ||
-    drawsCloseButton(
-      purpose,
-      header,
-      closeButton !== undefined ? closeMode !== 'hidden' : hasCloseButton,
-    );
+    isScreenReader || drawsCloseButton(purpose, header, drawsOwnClose);
   // Concentric with the panel's top corner (internal/closeButton), at least `space.s4` from its edges: iOS's measured
   // inset at the large detent, for a theme whose `radius.page` is smaller than UIKit's corner.
   const closeSize = useSheetCloseSize();
@@ -2140,7 +2134,7 @@ function LayerSheet({
 /**
  * The no-scrim sheet's place in the layer host (item 4: no drawn layer above a native bar): its bottom
  * edge at the sheet's rest (DrawnBottomSheet `restFor`: the keyboard while it is up, else the top of the app's bottom
- * bar on iOS, else the host's bottom edge under the safe area, as before), applied here to the LayerProvider's bars as
+ * bar on iOS, else the host's bottom edge under the safe area), applied here to the LayerProvider's bars as
  * they stand when the holder renders, so bars that change while the sheet is open move it in the same commit (the
  * provider re-renders its layers for the report). The sheet's height budget and padding are computed for the same
  * rest, so a tall sheet stays below the top bar and carries no home-indicator band while it rests on a bar.

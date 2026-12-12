@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The platform's process-start initializer (install hooks): what an app
+// Lab code: not a support claim. The platform's process-start initializer (install hooks): what an app
 // shell the platform did not write (a hand-made project, one a framework generates, no native code of the app's own)
 // cannot hold, run before Application.onCreate by the system (a ContentProvider, the androidx.startup pattern, as
 // AstryxAppRuntimeIdentityInitializer).
@@ -76,37 +76,8 @@ public class AstryxPlatformInitializer : ContentProvider() {
               }
               .getOrNull()
       @Suppress("DEPRECATION") val value = info?.metaData?.get(key)?.toString()
-      if (value != null) return value
-      // The keys before the package rename (0.1.0: `org.astryx.exploration.platform.*`), read for one minor with a warning
-      // once per key — an app that wrote them by hand renames them; the config plugin and the shell generator write the
-      // new names already.
-      val legacy = legacyMetaDataKey(key) ?: return null
-      @Suppress("DEPRECATION") val legacyValue = info?.metaData?.get(legacy)?.toString() ?: return null
-      if (warnedLegacyKeys.add(legacy)) Log.w(TAG, "meta-data $legacy is the name before the package rename: rename it to $key (read for one minor)")
-      return legacyValue
+      return value
     }
-
-    /**
-     * The pre-rename name of a platform meta-data key: `org.astryx.exploration.platform.<rest>` for a key under the
-     * package, and the three host declarations that never carried `.platform.` in their historical names (the identity
-     * allow-list, the project host's trusted origins); null for another key.
-     */
-    @JvmStatic
-    fun legacyMetaDataKey(key: String): String? =
-        LEGACY_NAMES[key] ?: if (key.startsWith("$PACKAGE.")) "org.astryx.exploration.platform.${key.removePrefix("$PACKAGE.")}" else null
-
-    private const val PACKAGE = "org.astryx.platform"
-
-    /** Historical names that were not under the package (0.1.0 betas). */
-    private val LEGACY_NAMES: Map<String, String> =
-        mapOf(
-            "$PACKAGE.identity.systemIdentityProjects" to "org.astryx.exploration.identity.systemIdentityProjects",
-            "$PACKAGE.preview.trustedOrigins" to "org.astryx.exploration.preview.trustedOrigins",
-            "$PACKAGE.preview.requireTrustedOrigin" to "org.astryx.exploration.preview.requireTrustedOrigin",
-        )
-
-    /** The legacy keys warned about (once per key per process). */
-    private val warnedLegacyKeys: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
   }
 
   override fun onCreate(): Boolean {

@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxHaptics' work behind its native seam (the generated AstryxHapticsModule interface), with no
-// engine type: plays the library's haptic moments with View.performHapticFeedback on the current activity's decor view
+// Lab code: not a support claim. AstryxHaptics' work behind its native seam (the generated AstryxHapticsModule
+// interface), with no engine type: plays the library's haptic moments with View.performHapticFeedback on the current
+// activity's decor view
 // (its AstryxModuleHost's). The caller passes HapticFeedbackConstants names, preferred first; this plays the first the
 // device's API level has and nothing when none does. performHapticFeedback honours the system touch-feedback setting
 // and needs no VIBRATE permission. Each play is logged at debug level (tag AstryxHaptics).

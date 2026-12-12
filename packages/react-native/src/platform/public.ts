@@ -2,9 +2,8 @@
 
 // Root-barrel exports of src/platform (rn-library.md section 3.4): what an app uses. The seams a host implements
 // (hosts, engines, gesture owners, inspector internals) are in ./seam, reached through the
-// `@astryxdesign/react-native/host` subpath (internal); the root barrel still re-exports the older ones, deprecated, for
-// one build. A seam name exported here too is public at the root (R7 lets it be imported there). Everything else is
-// library-internal (scripts/platform-entry-internal.json lists what the deprecated `./platform` entry still carries).
+// `@astryxdesign/react-native/host` subpath (internal). A seam name exported here too is public at the root (R7 lets it
+// be imported there). Everything else is library-internal.
 export {InsetsProvider, useChromeInsets, useInsets} from './insets';
 export type {Insets4, InsetsProviderProps} from './insets';
 export {MIN_TOUCH_TARGET, PRESS_SLOP} from './constants';
@@ -23,7 +22,6 @@ export type {FloatingInsets} from './floatingInsets';
 // the components call the platform layer's objects and views directly).
 export {
   AstryxCapabilitiesProvider,
-  CAPABILITY_NAMES,
   CHROME_GLASS_TINT_ALPHA,
   chromeGlassTint,
   COPY_CONFIRMATION_MS,
@@ -38,7 +36,6 @@ export {
   PlatformSymbol,
   SYMBOL_NAMES,
   useCapabilities,
-  useCapabilityStatus,
   useClipboard,
   useCopy,
   useAuthSession,
@@ -54,11 +51,7 @@ export type {
   AuthSession,
   AuthSessionPkce,
   AuthSessionRequest,
-  AuthSessionResult,
-  AuthSessionUnavailableReason,
   CapabilitiesState,
-  CapabilityName,
-  CapabilityStatus,
   Clipboard,
   CopyAction,
   CopyFailure,
@@ -89,9 +82,7 @@ export type {
   SurfaceMaterial,
   NativeWebViewFailure,
   NativeWebViewSource,
-  WebContentError,
   WebContentErrorReason,
-  WebContentSource,
   WebSessionCookie,
   WebSessionOptions,
   WebViewFeature,
@@ -113,8 +104,6 @@ export {
 } from './media';
 export type {
   MediaPauseReason,
-  AudioPlayerOptions,
-  AudioSource,
   MediaPlayerOptions,
   MediaSource,
   MediaState,
@@ -234,7 +223,6 @@ export type {
 // own names above win where both declare one (AstryxNativeProvider, VideoView, WebView: decision P20's fold list).
 export * from '../../platform/src/core';
 
-// Promoted from the deprecated `./platform` entry (0.1.x): what apps built on it used, now public at the root.
 // Pressing: the library's Pressable (React Native's, driven by the shared press controller), the controller for a custom
 // press target (Text), and the press fills the components draw.
 export {AnimatedPressable, Pressable} from './Pressable';

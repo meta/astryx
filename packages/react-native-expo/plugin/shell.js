@@ -1,10 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The `astryx.shell` takeover for an app whose ios/ and android/ folders Expo writes (`expo prebuild`)
-// instead of the platform's shell generator (platform/shell): the app's `astryx.shell` block (package.json) — and the
-// app's `shell/` folder beside it, the one the generator copies from — applied to Expo's project, so an app keeps ONE
-// description whichever shell builds it. Read by the generator's own rules (shell/manifest.js normalizeShell); no plugin
-// option turns it on: an app with no `astryx.shell` block gets nothing from here.
+// Lab code: not a support claim. The `astryx.shell` takeover for an app whose ios/ and android/ folders Expo writes
+// (`expo prebuild`) instead of the platform's shell generator (platform/shell): the app's `astryx.shell` block
+// (package.json) — and the app's `shell/` folder beside it, the one the generator copies from — applied to Expo's
+// project, so an app keeps ONE description whichever shell builds it. Read by the generator's own rules
+// (shell/manifest.js normalizeShell); no plugin option turns it on: an app with no `astryx.shell` block gets nothing
+// from here.
 //
 // The rule everywhere: merge, never replace. A value the app's own Expo config (app.json / app.config.js) sets explicitly
 // wins over the block; the block is the app's own declaration, so it wins over another plugin's or the template's

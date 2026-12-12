@@ -82,15 +82,9 @@ export const accepted: TabBarProps[] = [
     onLongPress: (_value: string) => undefined,
   },
   {
-    items,
-    selectedKey: 'a',
-    onSelect: (_key: string) => undefined,
     label: 'Tabs',
   },
   {
-    items,
-    selectedKey: 'a',
-    onSelect: () => undefined,
     label: 'Tabs',
     layout: 'system',
     minimize: 'onScrollDown',

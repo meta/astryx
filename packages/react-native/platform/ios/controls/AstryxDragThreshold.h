@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The drag-and-snap view's release target during a drag (onDragThreshold, AstryxDragSnap r2; the
-// Android twin is DragThreshold in AstryxDragSnap.kt). Header-only, no UIKit: ios/Tests/AstryxDragThresholdTests.mm
-// checks it.
+// Lab code: not a support claim. The drag-and-snap view's release target during a drag (onDragThreshold, AstryxDragSnap
+// r2; the Android twin is DragThreshold in AstryxDragSnap.kt). Header-only, no UIKit:
+// ios/Tests/AstryxDragThresholdTests.mm checks it.
 //
 // The target is the stop a release at the current position with no velocity would choose: the nearest detent, or
 // dismiss once past a dismiss line (when the view can be dismissed). With stepPerFling (`stepDirection` ±1, the drag's

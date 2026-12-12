@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * The library's media engine's audio side over the AstryxAudio TurboModule (the media work). Exploration-only.
+ * The library's media engine's audio side over the AstryxAudio TurboModule (the media work). Lab code: not a support
+ * claim.
  *
  * - iOS (ios/AstryxAudio.mm): one AVPlayer per player id; the shared AVAudioSession in the playback category
  *   (it plays with the silent switch on, as a media app does); interruptions (a call, another app) pause and, when the
@@ -15,10 +16,9 @@
  * - Elsewhere (web, Jest, an app without the module): `open` answers `no-module`.
  *
  * Never throws. State arrives through the module's `onState` event, routed to each player by id; a player keeps its last
- * `state` and delivers each change to its `subscribe` listeners (and to the deprecated three-argument `open`'s
- * `onState`). `open(source, options?)`: every option has a default (`allowsBackground`, `showsNowPlaying`, `rate` 1,
- * `skipIntervalSeconds` 15, `hasVideo` false, `volume` 1, `isMuted` false, `isLooping` false); the first release's option
- * names are read until 0.8.0.
+ * `state` and delivers each change to its `subscribe` listeners. `open(source, options?)`: every option has a default
+ * (`allowsBackground`, `showsNowPlaying`, `rate` 1, `skipIntervalSeconds` 15, `hasVideo` false, `volume` 1, `isMuted`
+ * false, `isLooping` false).
  *
  * Volume, mute and loop (round 3, H4; AstryxAudio version 3): `player.setVolume({volume})`, `setMuted({isMuted})` and
  * `setLooping({isLooping})` answer an `AstryxResult` at once — `ok` when the native side took the call (the new value
@@ -226,14 +226,14 @@ export function playerOptionsOf(options: MediaPlayerOptions = {}): {
   isMuted: boolean;
   isLooping: boolean;
 } {
+  let {allowsBackground, showsNowPlaying, skipIntervalSeconds, hasVideo} =
+    options;
   return {
-    allowsBackground:
-      (options.allowsBackground ?? options.background) !== false,
-    showsNowPlaying: (options.showsNowPlaying ?? options.nowPlaying) !== false,
+    allowsBackground: allowsBackground !== false,
+    showsNowPlaying: showsNowPlaying !== false,
     rate: options.rate ?? 1,
-    skipIntervalSeconds:
-      options.skipIntervalSeconds ?? options.skipInterval ?? 15,
-    hasVideo: (options.hasVideo ?? options.video) === true,
+    skipIntervalSeconds: skipIntervalSeconds ?? 15,
+    hasVideo: hasVideo === true,
     volume:
       typeof options.volume === 'number' && Number.isFinite(options.volume)
         ? clampVolume(options.volume)
@@ -249,8 +249,7 @@ export function openPlayerForId(id: string): MediaPlayer | null {
 }
 
 /**
- * Opens `source` on the native module; see the file comment. `onState` is the deprecated third argument (until 0.8.0):
- * one more subscriber of the player's state.
+ * Opens `source` on the native module; see the file comment.
  */
 /** Whether this binary's module has the `queue` feature. */
 export function hasQueue(audio: Spec | null = module()): boolean {
@@ -322,7 +321,7 @@ export function openAudio(
   const resolved = playerOptionsOf(options);
   // A version-2 host ignores the volume, mute and loop keys: its state reads what it plays (1, unmuted, once).
   const controls = hasMediaControls(audio);
-  // The player's subscribers (the deprecated `onState` among them) and its last delivered state.
+  // The player's subscribers and its last delivered state.
   const subscribers = new Set<(state: MediaState) => void>();
   if (onState) subscribers.add(onState);
   const opening: MediaState = {
@@ -1255,14 +1254,12 @@ export function setMediaCacheLimit(
 
 export const AstryxAudio: AstryxAudioApi = {
   isAvailable: () => isAudioAvailable(),
-  version: () => moduleVersion(module()),
   supports: feature =>
     feature === 'background'
       ? isBackgroundAudioAvailable()
       : feature === 'levels'
         ? isAudioAvailable() && hasLevels()
         : false,
-  supportsBackground: () => isBackgroundAudioAvailable(),
   open: (
     source: MediaSource | MediaQueue,
     options?: MediaPlayerOptions,

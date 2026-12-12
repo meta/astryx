@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxDailyMetrics on iOS: React Native's Turbo Native Module over AstryxDailyMetricsService
+// Lab code: not a support claim. AstryxDailyMetrics on iOS: React Native's Turbo Native Module over
+// AstryxDailyMetricsService
 // (AstryxDailyMetricsService.mm, the module's behaviour behind its engine-neutral seam protocol). It converts each call
 // to the seam's records, forwards it to the work and answers with the same payload; another engine links
 // AstryxDailyMetricsService without this file.

@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Alert Dialog actions-list styles (the action sheet presentation; also the deprecated ActionSheet's): the drawn sheet's column — the title and description centred in
+// Alert Dialog actions-list styles (the action sheet presentation): the drawn sheet's column — the title and description centred in
 // supporting text (`color.textSecondary`, the title semibold), then full-width Buttons `space.s2` apart, the Cancel
 // button separated by `space.s2` more (the system sheet's separate Cancel group).
 import type {TextStyle, ViewStyle} from 'react-native';

@@ -2,7 +2,7 @@
 
 /**
  * ModalWindow (internal/modalWindow): the modal drawn surfaces take the presentation host's over-full-screen container
- * where a host builds it, else an RN `Modal` as before; the window carries its own layer host. Render-model facts (what
+ * where a host builds it, else an RN `Modal`; the window carries its own layer host. Render-model facts (what
  * the views are given), not what UIKit draws; the presentation itself is the simulator capture's.
  */
 import React from 'react';
@@ -34,7 +34,6 @@ const host = (
   kinds: ReadonlyArray<PresentationKind> = ['sheet', 'overFullScreen'],
 ): PresentationHost => ({
   isAvailable: () => true,
-  version: () => null,
   supports: kind => kinds.includes(kind),
   component: MockHost,
 });
@@ -166,7 +165,7 @@ describe('the modal window: the presentation host where it builds overFullScreen
     expect(seen).toHaveLength(0);
   });
 
-  it('a host that does not build overFullScreen, or no host: an RN Modal, as before', () => {
+  it('a host that does not build overFullScreen, or no host: an RN Modal', () => {
     const sheetOnly = mount(
       <Dialog isOpen onOpenChange={() => undefined}>
         <Text>Body</Text>

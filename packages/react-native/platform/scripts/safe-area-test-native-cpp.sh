@@ -1,7 +1,8 @@
 #!/bin/sh
 # Copyright (c) Meta Platforms, Inc. and affiliates.
 
-# Exploration-only. Compiles and runs the plain-C++ tests under common/cpp as programs: the safe-area edge rule's
+# Lab code: not a support claim. Compiles and runs the plain-C++ tests under common/cpp as programs: the safe-area edge
+# rule's
 # (common/cpp/AstryxSafeArea/tests: AstryxSafeAreaEdges.h has no React Native or Yoga dependency), the shared spring
 # integrator's against its golden trajectories (common/cpp/AstryxMotion/tests: AstryxSpring.h) and the native swipe
 # row's gesture decisions and the zoom pager's release glide (common/cpp/AstryxControls/tests: AstryxSwipeRowRules.h, AstryxZoomGlide.h). Any C++20 compiler (clang++ on a Mac,

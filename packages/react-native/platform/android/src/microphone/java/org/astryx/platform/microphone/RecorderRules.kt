@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The audio recorder's pure rules (the microphone capability; AstryxAudioRecorderWork.kt drives them):
-// the start request's checks, the meter scale, the recorded time with pauses left out, and the file name. Plain Kotlin,
-// no Android types, so the JVM tests (src/microphone/test) hold them.
+// Lab code: not a support claim. The audio recorder's pure rules (the microphone capability; AstryxAudioRecorderWork.kt
+// drives them): the start request's checks, the meter scale, the recorded time with pauses left out, and the file name.
+// Plain Kotlin, no Android types, so the JVM tests (src/microphone/test) hold them.
 package org.astryx.platform.microphone
 
 import kotlin.math.log10

@@ -9,7 +9,7 @@
  * come from the `AstryxSafeAreaProvider` view's `onInsetsChange`.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-10.
- * Stability: exploration.
+ * Stability: lab.
  *
  * Version history: 1 — initial.
  */

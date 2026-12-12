@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // AstryxAudio: the audio TurboModule behind the library's media seam (`useAudioPlayer`,
-// `AudioPlayer`). Exploration-only. Spec: src/specs/NativeAstryxAudio.ts; JavaScript engine: src/media/audio.ts.
+// `AudioPlayer`). Lab code: not a support claim. Spec: src/specs/NativeAstryxAudio.ts; JavaScript engine:
+// src/media/audio.ts.
 //
 // - The work is AstryxAudioWork, which adopts the engine-neutral AstryxAudioModule (platform/seam/README.md); the Turbo
 //   Native Module (AstryxAudio.mm) converts React Native's requests to the seam's records, forwards them and

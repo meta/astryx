@@ -15,7 +15,7 @@ import kotlin.math.min
  * on every frame of WindowInsetsAnimationCompat, whatever React's padding is at that instant — before the padding of a
  * show arrives (the children rise with the IME from their rest), and after it (the padding is already the end overlap:
  * the dock is held down by what the IME has not yet risen). Once the IME has settled and React's padding matches, the
- * translation is 0: the laid-out position is the rest (keyboard hidden) or raised one (keyboard up), as before.
+ * translation is 0: the laid-out position is the rest (keyboard hidden) or raised one (keyboard up), as usual.
  */
 internal object KeyboardDockMath {
   /** How much of the dock's frame an IME whose bottom inset is [imeBottom] covers: its bottom against the IME's top. */

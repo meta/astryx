@@ -9,7 +9,7 @@
  * @position AppHeader's content-props path (`startContent` / `endContent` / `search` / `searchEndContent`): the search
  *   field keeps its capsule while the scroll moves it, and the buttons that take its place in the bar materialize there
  *   at the collapse crossing (timed, never scrubbed by the scroll), sharing the trailing edge's glass. Headers written
- *   with the deprecated props keep their scroll-linked capsule-to-circle collapse.
+ *   with the data props keep their scroll-linked capsule-to-circle collapse.
  */
 import React from 'react';
 import {Animated, Easing} from 'react-native';

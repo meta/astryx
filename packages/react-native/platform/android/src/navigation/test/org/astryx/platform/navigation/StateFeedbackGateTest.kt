@@ -67,7 +67,7 @@ class StateFeedbackGateTest {
     val keyboard = landscape.copy(insets = SafeAreaEdges(0f, 48f, 280f, 24f))
     assertTrue(gate.offer(keyboard))
     assertTrue(gate.offer(landscape))
-    // Top bar only (the event's field) counts as a change too, as before.
+    // Top bar only (the event's field) counts as a change too, as usual.
     assertTrue(gate.offer(landscape.copy(topBarBottom = 64f)))
   }
 

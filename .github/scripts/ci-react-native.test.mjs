@@ -115,6 +115,29 @@ describe('React Native routing', () => {
     }
   });
 
+  it('compiles natively when the codegen or autolinking configuration changes, and only for native inputs', () => {
+    const filter = leg => new RegExp(runner.steps.find(s => s.id === leg).with.paths);
+    const config = [
+      'packages/react-native/package.json',
+      'packages/react-native/react-native.config.js',
+    ];
+    for (const leg of ['ios', 'android']) {
+      for (const file of config) expect(filter(leg).test(file), `${leg} ${file}`).toBe(true);
+      for (const file of [
+        'packages/react-native/src/Button/Button.tsx',
+        'packages/react-native/package.json.orig',
+        'packages/react-native/docs/react-native.config.js',
+        'packages/react-native-expo/package.json',
+      ]) {
+        expect(filter(leg).test(file), `${leg} ${file}`).toBe(false);
+      }
+    }
+    expect(filter('ios').test('packages/react-native/platform/ios/AstryxPlatform.mm')).toBe(true);
+    expect(filter('ios').test('packages/react-native/AstryxPlatform.podspec')).toBe(true);
+    expect(filter('android').test('packages/react-native/platform/android/build.gradle')).toBe(true);
+    expect(filter('android').test('packages/react-native/platform/ios/AstryxPlatform.mm')).toBe(false);
+  });
+
   for (const [id, leg, runsOn] of LEGS) {
     const job = ci.jobs[id];
     const applies = `needs.react-native-runner.outputs.${leg} == 'true'`;

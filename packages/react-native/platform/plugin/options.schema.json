@@ -51,10 +51,6 @@
             "type": "string"
           }
         },
-        "claimsOpenURL": {
-          "description": "Deprecated, read for one minor: no Info.plist key turns the sign-in's URL claim on (the app's delegates make the call). With a framework's adapter package, false leaves its open-URL claim edits out of the app's delegates. Removed in 0.8.0.",
-          "type": "boolean"
-        },
         "projectCallbackHosts": {
           "description": "The project callback table (Info.plist AstryxAuthProjectCallbackHosts; the redirect activity's meta-data), merged by host with the app's entries; each host joins the redirect filter.",
           "type": "array",
@@ -94,10 +90,6 @@
         },
         "cleartextPolicy": {
           "description": "The plain-http rule for every React Native OkHttp client (core's install hook; on when the package is linked). `false` writes the `<application>` meta-data org.astryx.platform.cleartextPolicy = disabled, `true` writes on; unset leaves the app's own entry. `false` is warned about at prebuild: it widens every client to plain http.",
-          "type": "boolean"
-        },
-        "previewImagePipeline": {
-          "description": "Deprecated (one minor): the image pipeline's set-up moved to core — set `android.imagePipeline`. Still writes the old meta-data org.astryx.platform.preview.imagePipeline when the preview capability is listed; the runtime reads both keys. `false` is refused with the preview capability listed, as `imagePipeline: false` is.",
           "type": "boolean"
         },
         "imagePipeline": {

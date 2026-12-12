@@ -51,7 +51,6 @@ export function setWebDataModuleForTesting(
 
 export const AstryxWebData: AstryxWebDataApi = {
   isAvailable: () => module() !== null,
-  version: () => moduleVersion(module()),
   async clear() {
     const raw = await callNative(module(), 'clear', {});
     if (failed(raw)) return linkFailure('web', raw as AstryxFailure<never>);

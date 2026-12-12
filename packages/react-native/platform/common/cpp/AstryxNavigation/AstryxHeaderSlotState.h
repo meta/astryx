@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The header slot's shadow-node state (AstryxHeaderSlotShadowNode.h): where the native bar shows the slot's content, minus where the slot lays out, in the screen's
-// coordinates (points / dp). iOS updates it from Objective-C++ with the C++ type. The folly::dynamic form
+// Lab code: not a support claim. The header slot's shadow-node state (AstryxHeaderSlotShadowNode.h): where the native
+// bar shows the slot's content, minus where the slot lays out, in the screen's coordinates (points / dp). iOS updates
+// it from Objective-C++ with the C++ type. The folly::dynamic form
 // (RN_SERIALIZABLE_STATE: `{contentOffset: {x, y}}`) is for Android's StateWrapper; Android's stack host does not send it
 // yet (until it does, the offset stays zero there).
 #pragma once

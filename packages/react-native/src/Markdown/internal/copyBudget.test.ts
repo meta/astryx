@@ -68,8 +68,8 @@ describe('Markdown parser — copies under 3× its source (Hermes copies a slice
   });
 
   it('a 5,000-row table with escaped pipes', () => {
-    // The copy count sees slices only: the old cell builder grew each cell with `+=`, which it cannot see, so this guards
-    // against a slice-per-cell regression; the device scaling cases are the evidence for the old form.
+    // The copy count sees slices only: a cell builder that grows each cell with `+=` is invisible to it, so this guards
+    // against slice-per-cell copying; the device scaling cases are the evidence for the `+=` form.
     const source = `| a | b | c |\n|---|---|---|\n${Array.from({length: 5000}, (_, k) => `| cell ${k} | longer text ${k} | \\| escaped ${k} |`).join('\n')}`;
     expect(charactersCopied(() => parseMarkdown(source))).toBeLessThan(
       3 * source.length,

@@ -101,32 +101,14 @@ function Guarded({navigation}: ScreenProps) {
   return <Text>Guarded</Text>;
 }
 
-const keepCallback = () => undefined;
 function WithOptions({navigation}: ScreenProps) {
   useCounted('WithOptions', navigation);
   // A new object on every render, as written inline.
-  const options: StackOptions =
-    optionsMode === 'primitive'
-      ? {
-          title: 'Inline',
-          headerLargeTitleEnabled: true,
-          headerBackVisible: true,
-        }
-      : optionsMode === 'data'
-        ? {
-            title: 'Inline',
-            headerSearchBarOptions: {
-              placeholder: 'Find',
-              onChangeText: keepCallback,
-            },
-          }
-        : {
-            title: 'Inline',
-            headerSearchBarOptions: {
-              placeholder: 'Find',
-              onChangeText: () => undefined,
-            },
-          };
+  let options: StackOptions = {
+    title: 'Inline',
+    headerShown: true,
+    headerBackVisible: true,
+  };
   return (
     <ScreenView options={options}>
       <Text>WithOptions</Text>
@@ -289,32 +271,6 @@ describe('re-render scope: per-navigator changes', () => {
     expect(rendered('WithOptions')).toBe(1);
     expect(setOptions).not.toHaveBeenCalled();
     expect(navigatorRendered('stackA')).toBe(0);
-    expect(navigatorRendered('stackB')).toBe(0);
-    expect(navigatorRendered('tabs')).toBe(0);
-  });
-
-  it('ScreenView with inline option data (a new object of equal values) renders no navigator', () => {
-    optionsMode = 'data';
-    mount('drawn');
-    act(() => nav.A1!.push('WithOptions'));
-    reset();
-    act(() => bump.WithOptions!());
-    expect(rendered('WithOptions')).toBe(1);
-    expect(navigatorRendered('stackA')).toBe(0);
-    expect(navigatorRendered('stackB')).toBe(0);
-    expect(navigatorRendered('tabs')).toBe(0);
-  });
-
-  it('ScreenView with an inline callback renders only its own navigator, once, and no screen', () => {
-    optionsMode = 'callback';
-    mount('drawn');
-    act(() => nav.A1!.push('WithOptions'));
-    reset();
-    act(() => bump.WithOptions!());
-    expect(rendered('WithOptions')).toBe(1);
-    expect(rendered('A1')).toBe(0);
-    expect(rendered('B1')).toBe(0);
-    expect(navigatorRendered('stackA')).toBeGreaterThan(0);
     expect(navigatorRendered('stackB')).toBe(0);
     expect(navigatorRendered('tabs')).toBe(0);
   });

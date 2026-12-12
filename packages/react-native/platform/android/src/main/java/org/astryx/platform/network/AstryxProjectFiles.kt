@@ -1,10 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Which local files a Preview project's runtime may read on this device, with no engine type: its own
-// AstryxFiles cache, a camera capture in the app's cache folder, the app's packaged assets and resources, AstryxFiles'
-// own FileProvider URIs for those files, and `content://` URIs the system handed it this session (a picker's result, a
-// document it created). The app's own runtime reads anything. Network URIs are not local (their rules are
-// AstryxProjectNetworking's). Used by the modules' engine-neutral work and, through AstryxProjectNetworking, by the rest.
+// Lab code: not a support claim. Which local files a Preview project's runtime may read on this device, with no engine
+// type: its own AstryxFiles cache, a camera capture in the app's cache folder, the app's packaged assets and resources,
+// AstryxFiles' own FileProvider URIs for those files, and `content://` URIs the system handed it this session (a
+// picker's result, a document it created). The app's own runtime reads anything. Network URIs are not local (their
+// rules are AstryxProjectNetworking's). Used by the modules' engine-neutral work and, through AstryxProjectNetworking,
+// by the rest.
 package org.astryx.platform.network
 
 import android.content.Context

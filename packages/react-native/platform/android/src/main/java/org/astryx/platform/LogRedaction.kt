@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. What this package may write to logcat about a URL or a message that can hold one (the iOS twin is
-// ios/AstryxLogRedaction.mm).
+// Lab code: not a support claim. What this package may write to logcat about a URL or a message that can hold one (the
+// iOS twin is ios/AstryxLogRedaction.mm).
 //
 // A media or bundle URL can be signed (its query grants access: a token, a signature, an expiry), and an error message
 // or a project's JS error can quote such a URL in full. Logs are readable by anyone with the device (adb logcat, a bug

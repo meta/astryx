@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The hardening script every AstryxWebView frame gets at document start (WebRTC removed, DNS
-// prefetching off; src/web/hardening.ts explains it), and the WebKit settings that switch the same features off.
+// Lab code: not a support claim. The hardening script every AstryxWebView frame gets at document start (WebRTC removed,
+// DNS prefetching off; src/web/hardening.ts explains it), and the WebKit settings that switch the same features off.
 #import <WebKit/WebKit.h>
 
 NS_ASSUME_NONNULL_BEGIN

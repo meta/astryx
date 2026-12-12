@@ -1,11 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The photos capability's shared PhotoKit parts (AstryxPhotoAssets.mm): the access a module and the
-// thumbnail view read, the asset lookup by local identifier (with a small process-wide cache of PHAsset objects), and the
-// thumbnail loader the grid's views share — one PHCachingImageManager and one memory cache of decoded pictures keyed by
-// asset and pixel size, so a grid scrolled back and forth decodes each cell once, plus each asset's latest picture at any
-// size (the stand-in a cell draws while its picture at a new size decodes). The loader decodes the cells on screen
-// first: a few PhotoKit requests at a time, handed to the waiting cells closest to the screen, newest first.
+// Lab code: not a support claim. The photos capability's shared PhotoKit parts (AstryxPhotoAssets.mm): the access a
+// module and the thumbnail view read, the asset lookup by local identifier (with a small process-wide cache of PHAsset
+// objects), and the thumbnail loader the grid's views share — one PHCachingImageManager and one memory cache of decoded
+// pictures keyed by asset and pixel size, so a grid scrolled back and forth decodes each cell once, plus each asset's
+// latest picture at any size (the stand-in a cell draws while its picture at a new size decodes). The loader decodes
+// the cells on screen first: a few PhotoKit requests at a time, handed to the waiting cells closest to the screen,
+// newest first.
 #import <Foundation/Foundation.h>
 #import <Photos/Photos.h>
 #import <UIKit/UIKit.h>

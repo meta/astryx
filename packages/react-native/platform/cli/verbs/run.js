@@ -13,7 +13,7 @@
 // `build-android` under --no-launch), its output streamed as it comes; (6) iOS Simulator: the simulator booted
 // (`xcrun simctl boot`), the built app installed and launched (`simctl install`, `simctl launch`) — the CLI's own
 // `run-ios` launch opens the Simulator app through a URL that fails on some Xcode 27 setups, so the verb does the
-// launch itself from the CLI's build; an iOS device goes through `run-ios --device` as before. `--dry-run` prints the
+// launch itself from the CLI's build; an iOS device goes through `run-ios --device` as usual. `--dry-run` prints the
 // plan and runs nothing. The verb reads and writes the machine through `io` (../io.js) only, so its tests run against fakes.
 //
 // Exit codes: 0 the app is running (with Metro: when Metro ends); 1 refused — a check failed, the hint says what to

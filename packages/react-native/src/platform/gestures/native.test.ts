@@ -6,12 +6,12 @@
  * primitive's view and drops another's is seen as such. Guards the per-primitive probes.
  */
 import {UIManager} from 'react-native';
-import type {PlatformNative} from '../../../platform/src/testing/index';
+import type {PlatformNative} from '../../../platform/src/nativeTypes';
 import {
   resetPlatformForTesting,
   resetPlatformRegistryForTesting,
-  setNativeForTesting,
 } from '../../../platform/src/testing/index';
+import {setNativeForTesting} from '../../../platform/src/nativeHandles';
 import {
   isNativeGestureAvailable,
   nativeDragSnapView,

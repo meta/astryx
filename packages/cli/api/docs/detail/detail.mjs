@@ -27,6 +27,8 @@ import {
  * @param {boolean} [options.zh]
  * @param {boolean} [options.dense]
  * @param {string} [options.cwd]
+ * @param {boolean} [options.images] keep images, with site paths
+ * @param {boolean} [options.swatches] keep swatch tags as written
  * @returns {Promise<import('../docs.type.mjs').DocsDetailResponse>}
  */
 export async function detail(topic, options = {}) {
@@ -35,7 +37,10 @@ export async function detail(topic, options = {}) {
     node,
     referenceTargets(catalog, lang),
   );
-  const view = detailView(linked);
+  const view = detailView(linked, {
+    images: options.images === true,
+    swatches: options.swatches === true,
+  });
   const sectionPackage = sectionPackageOf(entry, node);
   return {
     type: 'docs.detail',

@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * Android 16 back (target SDK 36): `Activity.onBackPressed()` is no longer called and `KEYCODE_BACK` is no longer
+ * Android 16 back (target SDK 36): `Activity.onBackPressed()` is not called and `KEYCODE_BACK` is not
  * dispatched, so back reaches an app only through the OnBackPressedDispatcher. The platform's sources (every source
  * set) never override onBackPressed in an activity or dialog, never call super.onBackPressed(), and never listen for
  * the back key; dispatcher calls (`onBackPressedDispatcher.onBackPressed()`) and React Native's

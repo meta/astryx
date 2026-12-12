@@ -91,12 +91,6 @@ export interface AstryxSafeAreaApi extends AstryxCapability {
 
 export const AstryxSafeArea: AstryxSafeAreaApi = {
   isAvailable: () => module() !== null,
-  version: () => {
-    const spec = module();
-    return spec === null
-      ? null
-      : moduleVersion({getConstants: () => readConstants(spec)});
-  },
   windowMetrics: () => metricsFrom(module()),
 };
 

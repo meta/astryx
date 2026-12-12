@@ -2,9 +2,9 @@
 
 /**
  * The library's number helper (src/i18n/numbers.ts): grouped digits per locale, memoized formatters and plural
- * categories, under Node's full Intl and under Hermes's (no PluralRules: the polyfill, src/i18n/pluralRules.ts).
+ * categories, under Node's full Intl and under Hermes's (no PluralRules: @formatjs/intl-pluralrules, the optional
+ * peer, with the locale data loaded, else the one/other fallback).
  */
-import '../shell/plural-data/ru';
 import {describeWithHermesIntl} from '../../test/hermesIntl';
 import {englishRelative, formatRelativeTime} from './intlSupport';
 import {formatNumber, numberFormatter, pluralCategory} from './numbers';
@@ -152,14 +152,33 @@ describeWithHermesIntl('the number helper', () => {
     expect(formatNumber('de-DE', 1000)).toBe('1.000');
   });
 
-  it('plural categories come from the polyfill: CLDR rules for a locale with data, the default (en) for one without', () => {
+  it('plural categories come from @formatjs/intl-pluralrules for a locale whose data is loaded, else the one/other fallback', () => {
+    // The app's locale data registers through the global Intl.PluralRules (formatjs's polyfill on such an engine).
+    const {PluralRules} = require('@formatjs/intl-pluralrules') as {
+      PluralRules: unknown;
+    };
+    Object.defineProperty(Intl, 'PluralRules', {
+      value: PluralRules,
+      configurable: true,
+      writable: true,
+    });
+    jest.isolateModules(() => {
+      require('@formatjs/intl-pluralrules/locale-data/ru.js');
+    });
+    delete (Intl as {PluralRules?: unknown}).PluralRules;
     expect(pluralCategory('en', 1)).toBe('one');
     expect(pluralCategory('en', 2)).toBe('other');
     expect(pluralCategory('ru', 21)).toBe('one');
     expect(pluralCategory('ru', 22)).toBe('few');
     expect(pluralCategory('ru-RU', 5)).toBe('many');
-    // No `ar` data registered in this suite: the rules' default locale (en). The app shell's pre-entry adds declared ones.
-    expect(pluralCategory('ar', 0)).toBe('other');
+    // No `ar` data loaded: the fallback (with its one development warning). The app shell's pre-entry loads declared ones.
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      expect(pluralCategory('ar', 0)).toBe('other');
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      warn.mockRestore();
+    }
     expect(
       formatCountMessage(
         EN_US_STRINGS,

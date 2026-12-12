@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxClientIdentity's work on Android, behind its native seam (AstryxClientIdentityModule; the
-// contract is src/specs/NativeAstryxClientIdentity.ts), with no React Native type: React Native's module
+// Lab code: not a support claim. AstryxClientIdentity's work on Android, behind its native seam
+// (AstryxClientIdentityModule; the contract is src/specs/NativeAstryxClientIdentity.ts), with no React Native type:
+// React Native's module
 // (AstryxClientIdentityModule.kt) turns its values into these records and forwards; another engine calls it directly.
 //
 // - Key: an EC P-256 signing key in the Android Keystore, alias `astryx.identity.<namespace>.<label>`, in StrongBox
@@ -20,7 +21,7 @@
 // - The Preview boundary (W2b, O3): `client-identity`. `createKey` and `bindToHosts` ask the person first (once per
 //   project, remembered; through the engine's capability check, AstryxModuleHost); the other methods follow the decision
 //   without asking (they work on keys the project already made after a grant). A refused call rejects its seam promise
-//   with `not-allowed` (React Native's module answers `{status: 'error', reason: 'not-allowed', message}`, as before);
+//   with `not-allowed` (React Native's module answers `{status: 'error', reason: 'not-allowed', message}`, as usual);
 //   useSystemIdentity answers its own record. The app's runtime is never gated.
 // The namespace is the calling runtime's (the engine's AstryxModuleHost): `app` in the app's runtime, the project's in a
 // Preview project's, so each project's keys are its own. Every call runs on the storage thread.

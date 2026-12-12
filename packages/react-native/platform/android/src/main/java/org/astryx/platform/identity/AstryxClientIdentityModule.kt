@@ -1,8 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxClientIdentity on Android, React Native's Turbo Native Module (src/specs/NativeAstryxClientIdentity.ts
-// has the contract). The work lives in AstryxClientIdentityWork (AstryxClientIdentityWork.kt, behind the native seam, no
-// React Native type); this module turns React Native's maps into its records, forwards, and answers with the same maps.
+// Lab code: not a support claim. AstryxClientIdentity on Android, React Native's Turbo Native Module
+// (src/specs/NativeAstryxClientIdentity.ts has the contract). The work lives in AstryxClientIdentityWork
+// (AstryxClientIdentityWork.kt, behind the native seam, no React Native type); this module turns React Native's maps
+// into its records, forwards, and answers with the same maps.
 //
 // - Key: an EC P-256 signing key in the Android Keystore, alias `astryx.identity.<namespace>.<label>`, in StrongBox
 //   where the device has one (API 28+), else the TEE. `hardware` reports KeyInfo's security level; a key the platform

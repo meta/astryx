@@ -1,11 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxNetwork's work behind its native seam (the generated AstryxNetworkModule interface), with no
-// engine type: the default network's state and its changes (ConnectivityManager's default network callback, registered
-// on first use and unregistered by `stop` when the engine's runtime goes away; changes go to the engine's event sink),
-// the runtime's cookie store (the app's default CookieManager, or a Preview project's own web profile's; checks and
-// wire forms in AstryxCookieRules.kt), and the app runtime's identity-less HTTPS fetch (AstryxUntrustedFetch). The
-// runtime and its namespace are its AstryxModuleHost's.
+// Lab code: not a support claim. AstryxNetwork's work behind its native seam (the generated AstryxNetworkModule
+// interface), with no engine type: the default network's state and its changes (ConnectivityManager's default network
+// callback, registered on first use and unregistered by `stop` when the engine's runtime goes away; changes go to the
+// engine's event sink), the runtime's cookie store (the app's default CookieManager, or a Preview project's own web
+// profile's; checks and wire forms in AstryxCookieRules.kt), and the app runtime's identity-less HTTPS fetch
+// (AstryxUntrustedFetch). The runtime and its namespace are its AstryxModuleHost's.
 package org.astryx.platform.network
 
 import android.content.Context
@@ -161,20 +161,7 @@ internal class AstryxNetworkWork(private val host: AstryxModuleHost) : NetworkSe
   }
 
   override fun getDomainInfo(request: AstryxNetworkSeamDomainInfoRequest, promise: AstryxSeamPromise<AstryxNetworkSeamDomainInfoResult>) {
-    val host = request.host
-    val table = AstryxPublicSuffix.table()
-    val suffix = AstryxPublicSuffix.publicSuffix(host, table)
-    val registrable = if (suffix == null) null else AstryxPublicSuffix.registrableDomain(host, table)
-    promise.resolve(
-        AstryxNetworkSeamDomainInfoResult(
-            status = if (suffix == null) "error" else "ok",
-            publicSuffix = suffix.orEmpty(),
-            registrableDomain = registrable.orEmpty(),
-            isPublicSuffix = suffix != null && registrable == null,
-            listVersion = table.version,
-            reason = if (suffix == null) "invalid-host" else "",
-            message = if (suffix == null) "A host name with no empty label" else "",
-        ))
+    promise.resolve(domainInfo(request.host, AstryxPublicSuffix.table()))
   }
 
   private fun writeResult(status: String, removed: Int, reason: String = "", message: String = "") =
@@ -317,5 +304,20 @@ internal class AstryxNetworkWork(private val host: AstryxModuleHost) : NetworkSe
 
   internal companion object {
     const val MODULE_VERSION = 1
+
+    /** `getDomainInfo`'s answer for `host` under `table` (without a table: its own public suffix, nothing registrable, no version). */
+    fun domainInfo(host: String, table: AstryxPublicSuffix.Table): AstryxNetworkSeamDomainInfoResult {
+      val suffix = AstryxPublicSuffix.publicSuffix(host, table)
+      val registrable = if (suffix == null) null else AstryxPublicSuffix.registrableDomain(host, table)
+      return AstryxNetworkSeamDomainInfoResult(
+          status = if (suffix == null) "error" else "ok",
+          publicSuffix = suffix.orEmpty(),
+          registrableDomain = registrable.orEmpty(),
+          isPublicSuffix = suffix != null && registrable == null,
+          listVersion = table.version,
+          reason = if (suffix == null) "invalid-host" else "",
+          message = if (suffix == null) "A host name with no empty label" else "",
+      )
+    }
   }
 }

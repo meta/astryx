@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The audio mode's rules (AstryxAudio feature `audio-mode`; spec src/specs/media/NativeAstryxAudio.ts),
-// kept apart from the module so they run as plain JVM tests (test/…/AudioModeTest.kt):
+// Lab code: not a support claim. The audio mode's rules (AstryxAudio feature `audio-mode`; spec
+// src/specs/media/NativeAstryxAudio.ts), kept apart from the module so they run as plain JVM tests
+// (test/…/AudioModeTest.kt):
 //
 // - `doNotMix` (and no mode at all): ExoPlayer's own audio focus (AUDIOFOCUS_GAIN for media), today's behaviour.
 // - `duckOthers`: ExoPlayer leaves focus alone and the module asks for AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK while one of

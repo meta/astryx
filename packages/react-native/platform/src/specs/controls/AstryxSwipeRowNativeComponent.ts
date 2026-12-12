@@ -15,10 +15,10 @@
  *   `panel` takes it when the side has a panel (revision 1's rule); `none` never takes it, so the row's pan fails and an
  *   enclosing gesture (iOS 26's full-width back swipe, a scroll view) has it — `snapTo` still opens that side, and a row
  *   open on it still drags closed; `hold` takes it even without a panel and the row stays put, so no enclosing gesture
- *   begins. An open or moving row takes either direction as before. (The back direction uncovers the leading side.)
+ *   begins. An open or moving row takes either direction as usual. (The back direction uncovers the leading side.)
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-07. Stability:
- * exploration.
+ * lab.
  * Version history: 1 — initial.
  */
 import type * as React from 'react';

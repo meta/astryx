@@ -18,12 +18,11 @@ import {BottomSheet} from '../../BottomSheet/BottomSheet';
 import {AstryxProvider} from '../../theme/AstryxProvider';
 import {y2kTheme} from '../../theme/generated/y2kTheme';
 import {usePresentationHost} from '../presentationHost';
-import {AstryxNativeProvider} from './NativeHostsProvider';
 import {
   NATIVE_PRESENTATION_COMPONENT_NAME,
-  NativePresentationHost,
   resetPlatformRegistryForTesting,
 } from '../../../platform/src/testing/index';
+import {NativePresentationHost} from '../../../platform/src/presentation/NativePresentationHost';
 import {NativePresentationProvider} from './NativePresentationProvider';
 
 const mounted: renderer.ReactTestRenderer[] = [];
@@ -179,40 +178,6 @@ describe('NativePresentationHost', () => {
     expect(onStopChange).toHaveBeenCalledWith({index: 2});
   });
 
-  it('a covered sheet (another sheet stacked over it) tells the native view; uncovered by default', () => {
-    const [plain] = hosts(
-      mount(
-        <NativePresentationHost
-          {...props({
-            sheet: {
-              tallest: 'height',
-              heights: [500],
-              fitHeight: 0,
-              selectedIndex: 0,
-            },
-          })}
-        />,
-      ),
-    );
-    expect(plain?.props.sheetCovered).toBe(false);
-    const [covered] = hosts(
-      mount(
-        <NativePresentationHost
-          {...props({
-            sheet: {
-              tallest: 'height',
-              heights: [500],
-              fitHeight: 0,
-              selectedIndex: 0,
-              covered: true,
-            },
-          })}
-        />,
-      ),
-    );
-    expect(covered?.props.sheetCovered).toBe(true);
-  });
-
   it('a modal, dismissible sheet keeps the dimming and the swipe', () => {
     const [native] = hosts(mount(<NativePresentationHost {...props()} />));
     expect(native?.props).toMatchObject({
@@ -224,20 +189,6 @@ describe('NativePresentationHost', () => {
 });
 
 describe('NativePresentationProvider', () => {
-  it('AstryxNativeProvider hands the library both the presentation host and the gesture-owner frame', () => {
-    let seen: unknown = null;
-    function Probe() {
-      seen = usePresentationHost();
-      return null;
-    }
-    mount(
-      <AstryxNativeProvider>
-        <Probe />
-      </AstryxNativeProvider>,
-    );
-    expect(seen).toBe(nativePresentationHost);
-  });
-
   it('hands the library this host', () => {
     let seen: unknown = null;
     function Probe() {

@@ -1,10 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The stack host's `backPreview: 'shrink'` transition: the leaving top of a pop shrinks toward the
-// trailing side with rounded corners over the screen it reveals, then fades out (BackPreview's curves, JVM-tested). It is
-// a seekable Visibility (androidx.transition 1.5+), so FragmentManager's predictive back scrubs it with the gesture (the
-// fraction is the gesture's progress), a cancel returns it to rest and a commit plays the rest. A back without a gesture
-// plays it whole with Material's standard easing. Everything it changes on the view is put back at the end.
+// Lab code: not a support claim. The stack host's `backPreview: 'shrink'` transition: the leaving top of a pop shrinks
+// toward the trailing side with rounded corners over the screen it reveals, then fades out (BackPreview's curves,
+// JVM-tested). It is a seekable Visibility (androidx.transition 1.5+), so FragmentManager's predictive back scrubs it
+// with the gesture (the fraction is the gesture's progress), a cancel returns it to rest and a commit plays the rest. A
+// back without a gesture plays it whole with Material's standard easing. Everything it changes on the view is put back
+// at the end.
 package org.astryx.platform.navigation.stack
 
 import android.animation.Animator

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The files TurboModule: the app's cache, and saving or sharing a file. See AstryxFiles.mm; its work
-// is AstryxFilesService (AstryxFilesService.h, no React Native dependency).
+// Lab code: not a support claim. The files TurboModule: the app's cache, and saving or sharing a file. See
+// AstryxFiles.mm; its work is AstryxFilesService (AstryxFilesService.h, no React Native dependency).
 #import <Foundation/Foundation.h>
 
 #import "AstryxFilesTesting.h"

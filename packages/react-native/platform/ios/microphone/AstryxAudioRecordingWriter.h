@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The audio recorder's file writer (the microphone capability; ios/microphone/AstryxAudioRecorder.mm
-// drives it): PCM buffers in whatever format the input delivers, converted to the file's processing format and written
-// as AAC in an MPEG-4 container (.m4a) or as 16-bit linear PCM in a WAVE file (.wav), with the levels the module reports
-// and the recorded length. No length or size
+// Lab code: not a support claim. The audio recorder's file writer (the microphone capability;
+// ios/microphone/AstryxAudioRecorder.mm drives it): PCM buffers in whatever format the input delivers, converted to the
+// file's processing format and written as AAC in an MPEG-4 container (.m4a) or as 16-bit linear PCM in a WAVE file
+// (.wav), with the levels the module reports and the recorded length. No length or size
 // cap: it writes until finished, cancelled, or the disk refuses (the file is kept up to there).
 //
 // Thread-safety: `appendBuffer:` runs on the audio engine's tap thread; every other method on the module's queue. One

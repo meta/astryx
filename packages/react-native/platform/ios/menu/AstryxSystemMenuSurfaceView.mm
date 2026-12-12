@@ -58,7 +58,7 @@
 // menu's end animation completes — or at once when Fabric unmounts it, or when this view goes away while the menu is
 // open (the menu is dismissed then). The card's size and the container's origin are read when the menu opens: JS pins
 // the root's origin (left −10000, top 0), and a preview whose size changes while the menu is open keeps the opening's
-// card size (its content is clipped or padded). Without `hasPreview` nothing here applies and the area lifts as before.
+// card size (its content is clipped or padded). Without `hasPreview` nothing here applies and the area lifts as usual.
 // Only the app's own runtime gets the card (AstryxSystemMenuPreviewGate.h): in a Preview project's runtime this view
 // ignores `hasPreview` and lifts the project's own area (revision 1's behaviour), so a project cannot present a card of
 // its own drawing at scene level, above the host's chrome.
@@ -109,8 +109,8 @@ static NSString *const AstryxMenuCommitRecognizerSuffix = @"clickPresentationExc
  * above ends only at the next touch event, which for a resting finger is the release itself, so a hold released just
  * past UIKit's threshold (0.39–0.41 s on iOS 26.2) raced React Native's touch end and pressed the cell under the menu
  * UIKit then opened. The view's own public long-press recognizer, timed here, cancels React Native's touch at this hold
- * while the finger is still down. Swift's reference (MetaArtifacts' Library rows, iPhone 17 Pro, iOS 26.2) answered every
- * hold of 0.40–0.43 s with the menu and opened nothing (80 of 80); a tap or shorter hold keeps its instant press.
+ * while the finger is still down. Swift's reference (the SwiftUI reference app's Library rows, iPhone 17 Pro, iOS 26.2)
+ * answered every hold of 0.40–0.43 s with the menu and opened nothing (80 of 80); a tap or shorter hold keeps its instant press.
  */
 static const NSTimeInterval AstryxMenuHoldSuppressAfter = 0.40;
 /** The hold recognizer's slop: UIKit's long-press menu driver allows 10 pt before a moving touch stops being a hold. */
@@ -782,7 +782,7 @@ static os_log_t AstryxSystemMenuLog(void)
 
 - (nullable UIMenu *)buildMenu
 {
-  // The shared builder (menu/AstryxMenuBuilder.mm): the same UIMenu as before the navigation hosts reused it.
+  // The shared builder (menu/AstryxMenuBuilder.mm): the same UIMenu the navigation hosts build.
   __weak AstryxSystemMenuSurfaceView *weakSelf = self;
   return AstryxMenuFromJSON(_menuJSON, ^(NSString *identifier) {
     [weakSelf emitAction:identifier];

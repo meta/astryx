@@ -6,7 +6,7 @@
  * wrapper is `AstryxPermissions` in src/permissions/permissions.ts; mounting a view never asks.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-09.
- * Stability: exploration.
+ * Stability: lab.
  *
  * `name` is a permission of the closed set the wrapper documents (today `camera`); an unknown name answers
  * `status: 'error'` with `reason: 'unknown-permission'`. `status` (for `ok`) is one of:

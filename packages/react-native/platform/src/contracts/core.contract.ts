@@ -17,6 +17,7 @@ import {
   expectCommonFailure,
 } from './shared';
 import {meetsRevision} from '../revisionEpoch';
+import {capabilityRevision} from '../capabilityRevision';
 
 const PERMISSION_STATES = ['granted', 'undetermined', 'denied', 'blocked'];
 const PICKER_SOURCES = ['photos', 'camera', 'files'];
@@ -287,7 +288,7 @@ export function describeContract(
         runOnly.reason,
       );
       if (
-        !meetsRevision(AstryxAppearance.version(), 2) &&
+        !meetsRevision(capabilityRevision(AstryxAppearance), 2) &&
         AstryxAppearance.isAvailable() &&
         runOnly.reason !== 'not-allowed'
       )

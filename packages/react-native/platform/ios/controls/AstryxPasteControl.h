@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The system paste control (UIPasteControl, iOS 16+) for the library's PasteButton. See
+// Lab code: not a support claim. The system paste control (UIPasteControl, iOS 16+) for the library's PasteButton. See
 // AstryxPasteControl.mm.
 #import <React/RCTViewComponentView.h>
 #import <UIKit/UIKit.h>

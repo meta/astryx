@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The accessibility settings TurboModule (UIAccessibility and Accessibility framework settings). See
-// AstryxAccessibilitySettings.mm.
+// Lab code: not a support claim. The accessibility settings TurboModule (UIAccessibility and Accessibility framework
+// settings). See AstryxAccessibilitySettings.mm.
 #import <Foundation/Foundation.h>
 
 #import "AstryxAccessibilitySettingsModule.h"

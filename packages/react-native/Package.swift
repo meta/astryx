@@ -16,13 +16,12 @@
 // and <AstryxPlatformSpec/AstryxPlatformSpec.h>). Headers between targets: a capability imports Core's public headers as
 // <AstryxPlatform/…> from platform/include/AstryxPlatform/, one forwarder per header of the podspec's public list.
 //
-// The data block below is generated from platform/declarations/ and the folders by
-// `node scripts/check-platform-capabilities.mjs --write` (repository root); the check fails when it is stale (C18).
+// The data block below follows platform/declarations/ and the folders.
 
 import Foundation
 import PackageDescription
 
-// BEGIN GENERATED (node scripts/check-platform-capabilities.mjs --write, from platform/declarations/ and the folders; C18)
+// BEGIN GENERATED (from platform/declarations/ and the folders)
 /// The shipped capabilities (declarations/<capability>.json without `status: "reserved"`): a target and a product each.
 let capabilities: [String] = ["camera", "controls", "media", "microphone", "navigation", "pdf", "photos", "web"]
 /// Core's folders holding headers (platform/ios outside the capabilities' folders and the XCTest sources', platform/common/cpp): the
@@ -76,6 +75,8 @@ var products: [Product] = [
 ]
 /// Core's privacy manifest: a resource, so it leaves the source folders it sits in (`sources` claims every file under them).
 let corePrivacyManifest = "ios/PrivacyInfo.xcprivacy"
+/// The Public Suffix List: a core resource when the package carries it (without it every name is its own public suffix).
+let publicSuffixTable = "resources/public-suffix.txt"
 /// Only what exists under the package: the npm tarball ships no test folder (package.json `files`), the repository does,
 /// and SwiftPM warns on an exclude it cannot find and refuses a target whose path is missing. The one read of the file
 /// system in this manifest, over folders this package either ships or does not.
@@ -96,14 +97,15 @@ let coreSwiftTarget: Target? = coreSwiftSources.isEmpty ? nil
 
 var targets: [Target] = [
     // Core: platform/ios outside the capabilities' folders and the XCTest sources, platform/common/cpp (the C++ shared
-    // with Android) without its plain-program tests; its privacy manifest and the Public Suffix List as resources.
+    // with Android) without its plain-program tests; its privacy manifest (and the Public Suffix List when the package
+    // carries it) as resources.
     .target(
         name: "AstryxPlatform",
         dependencies: react,
         path: "platform",
         exclude: coreExclusions + coreSwiftSources,
         sources: ["ios", "common/cpp"],
-        resources: [.copy(corePrivacyManifest), .copy("resources/public-suffix.txt")],
+        resources: [.copy(corePrivacyManifest)] + existing([publicSuffixTable], under: "platform").map { .copy($0) },
         publicHeadersPath: "include",
         cSettings: coreHeaderSearchPaths.map { .headerSearchPath($0) },
         cxxSettings: configurationDefines + coreHeaderSearchPaths.map { .headerSearchPath($0) },

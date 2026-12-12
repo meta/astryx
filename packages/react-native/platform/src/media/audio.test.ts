@@ -78,93 +78,6 @@ function fakeModule(overrides: Partial<Spec> = {}) {
 afterEach(() => setAudioModuleForTesting(undefined));
 
 describe('audio engine', () => {
-  it('opens with every request key (Now Playing words, background, rate, skip interval) under a fresh player id', async () => {
-    const {module, calls} = fakeModule();
-    const result = openAudio(
-      {uri: 'file:///a.m4a', title: 'A', artist: 'B'},
-      {background: false, rate: 1.5},
-      () => undefined,
-      module,
-    );
-    expect(result.ok).toBe(true);
-    await Promise.resolve();
-    const [method, request] = calls[0]!;
-    expect(method).toBe('open');
-    expect(request).toEqual({
-      playerId: expect.stringMatching(/^audio-[a-z0-9]+-\d+$/),
-      uri: 'file:///a.m4a',
-      title: 'A',
-      artist: 'B',
-      album: '',
-      artworkUri: '',
-      background: false,
-      nowPlaying: true,
-      rate: 1.5,
-      skipInterval: 15,
-      ...PLAIN,
-    });
-  });
-
-  it("open(source) is the hello world: every option defaults (background, Now Playing, rate 1, 15 s skips, no video); the D8 names win over the first release's", async () => {
-    const {module, calls} = fakeModule();
-    expect(
-      openAudio({uri: 'file:///a.m4a'}, undefined, undefined, module).ok,
-    ).toBe(true);
-    openAudio(
-      {uri: 'file:///b.m4a'},
-      {
-        allowsBackground: false,
-        showsNowPlaying: false,
-        skipIntervalSeconds: 30,
-        hasVideo: true,
-        rate: 2,
-      },
-      undefined,
-      module,
-    );
-    // Both spellings given: the new name wins.
-    openAudio(
-      {uri: 'file:///c.m4a'},
-      {
-        allowsBackground: true,
-        background: false,
-        skipIntervalSeconds: 5,
-        skipInterval: 45,
-      },
-      undefined,
-      module,
-    );
-    await Promise.resolve();
-    expect(calls[0]![1]).toMatchObject({
-      background: true,
-      nowPlaying: true,
-      rate: 1,
-      skipInterval: 15,
-      ...PLAIN,
-    });
-    expect(calls[0]![1]).not.toHaveProperty('video');
-    expect(calls[1]![1]).toMatchObject({
-      background: false,
-      nowPlaying: false,
-      rate: 2,
-      skipInterval: 30,
-      video: true,
-    });
-    expect(calls[2]![1]).toMatchObject({background: true, skipInterval: 5});
-    expect(playerOptionsOf()).toEqual({
-      allowsBackground: true,
-      showsNowPlaying: true,
-      rate: 1,
-      skipIntervalSeconds: 15,
-      hasVideo: false,
-      ...PLAIN,
-    });
-    expect(playerOptionsOf({nowPlaying: false, video: true})).toMatchObject({
-      showsNowPlaying: false,
-      hasVideo: true,
-    });
-  });
-
   it('volume, mute and loop open with the player (round 3, H4): the request carries them, the opening state shows them, and the volume is held inside 0–1', async () => {
     const {module, calls} = fakeModule();
     const result = openAudio(
@@ -303,7 +216,7 @@ describe('audio engine', () => {
     expect(result.player.setVolume({volume: 1})).toEqual({ok: true});
   });
 
-  it('a player keeps its last state and delivers each change to its subscribers until they unsubscribe or it is released; the deprecated onState is one more subscriber', () => {
+  it('a player keeps its last state and delivers each change to its subscribers until they unsubscribe or it is released; an onState given to openAudio is one more subscriber', () => {
     const {module, emit} = fakeModule();
     const legacy = jest.fn();
     const result = openAudio(
@@ -375,19 +288,6 @@ describe('audio engine', () => {
     expect(late).not.toHaveBeenCalled();
   });
 
-  it('AstryxAudio.open takes the source alone, the source with options, or the deprecated three arguments', () => {
-    const {module} = fakeModule();
-    setAudioModuleForTesting(module);
-    expect(AstryxAudio.open({uri: 'file:///a.m4a'}).ok).toBe(true);
-    expect(
-      AstryxAudio.open({uri: 'file:///a.m4a'}, {showsNowPlaying: false}).ok,
-    ).toBe(true);
-    const onState = jest.fn();
-    const legacy = AstryxAudio.open({uri: 'file:///a.m4a'}, {}, onState);
-    expect(legacy.ok).toBe(true);
-    expect((module.open as jest.Mock).mock.calls).toHaveLength(3);
-  });
-
   it('routes one onState subscription to each player by id and maps the event to state', () => {
     const {module, emit, subscriptions} = fakeModule();
     const a = jest.fn();
@@ -457,24 +357,6 @@ describe('audio engine', () => {
     expect(onState).toHaveBeenCalledWith(
       expect.objectContaining({status: 'error', message: 'Not a URL: x'}),
     );
-  });
-
-  it('without the module (or a host built before media): no-module, and AstryxAudio reports unavailable', () => {
-    expect(
-      openAudio({uri: 'file:///a.m4a'}, {}, () => undefined, null),
-    ).toEqual({ok: false, reason: 'no-module'});
-    const older = {getConstants: () => ({version: 1})} as unknown as Spec;
-    expect(isAudioAvailable(older)).toBe(false);
-    expect(hasMediaControls(older)).toBe(false);
-    expect(hasMediaControls(null)).toBe(false);
-    setAudioModuleForTesting(null);
-    expect(AstryxAudio.isAvailable()).toBe(false);
-    expect(
-      AstryxAudio.open({uri: 'file:///a.m4a'}, {}, () => undefined),
-    ).toEqual({ok: false, reason: 'no-module'});
-    setAudioModuleForTesting(older);
-    expect(AstryxAudio.isAvailable()).toBe(false);
-    expect(AstryxAudio.version()).toBe(1);
   });
 
   it('audioStateOf: unknown statuses read idle, unknown reasons drop, bad numbers read 0 (rate 1); volume, mute and loop read from a version-3 event and default (1, unmuted, once) from a version-2 one', () => {
@@ -686,24 +568,6 @@ describe('audio engine', () => {
       ok: false,
       reason: 'unsupported',
     });
-  });
-
-  it('AstryxAudio: available with the module, background by its answer, open hands out a player', () => {
-    const {module} = fakeModule();
-    setAudioModuleForTesting(module);
-    expect(AstryxAudio.isAvailable()).toBe(true);
-    expect(AstryxAudio.supports('background')).toBe(true);
-    expect(AstryxAudio.supportsBackground()).toBe(true); // deprecated alias (until 0.8.0)
-    expect(AstryxAudio.version()).toBe(3);
-    expect(hasMediaControls()).toBe(true);
-    expect(isBackgroundAudioAvailable(module)).toBe(true);
-    const opened = AstryxAudio.open(
-      {uri: 'file:///a.m4a'},
-      {},
-      () => undefined,
-    );
-    expect(opened.ok).toBe(true);
-    if (opened.ok) opened.player.release();
   });
 });
 

@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The stack screen's shadow-node state (AstryxStackScreenShadowNode.h): the
+// Lab code: not a support claim. The stack screen's shadow-node state (AstryxStackScreenShadowNode.h): the
 // native screen's size and safe area. iOS updates it from Objective-C++ with the C++ type; Android sends
 // `{width, height, insets: {top, right, bottom, left}, contentOffset: {x, y}}` (dp) through the StateWrapper, which arrives
 // here as folly::dynamic (RN_SERIALIZABLE_STATE).

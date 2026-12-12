@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The Expo config plugin of @astryxdesign/react-native (opt-in native capabilities; design note
-// opt-in-capabilities-248.md §2 and §7), the library's Expo support as its own package. In app.json / app.config:
+// Lab code: not a support claim. The Expo config plugin of @astryxdesign/react-native (opt-in native capabilities;
+// design note opt-in-capabilities-248.md §2 and §7), the library's Expo support as its own package. In app.json /
+// app.config:
 //
 //   ["@astryxdesign/react-native-expo", {
 //     "capabilities": ["camera", "pdf"],
@@ -167,9 +168,9 @@ function withAstryxExpo(config, options) {
     });
   }
   // The library's app-lifecycle calls in Expo's AppDelegate (appDelegate.js): every app, whatever it lists.
-  // With the web capability (and web.claimsOpenURL not false, deprecated), the sign-in's URL claim in its open-URL
-  // method (openURL.js), after the lifecycle calls so the module import is written once.
-  const claimsOpenURL = checked.capabilities.includes('web') && checked.web.claimsOpenURL;
+  // With the web capability, the sign-in's URL claim in its open-URL method (openURL.js), after the lifecycle calls so the
+  // module import is written once.
+  let claimsOpenURL = checked.capabilities.includes('web');
   config = plugins.withAppDelegate(config, next => {
     const result = applyAppDelegate(next.modResults.contents, next.modResults.language);
     next.modResults.contents = result.contents;

@@ -8,7 +8,7 @@
  * interruption at touch-down, Reduce Motion and RTL. The row's offset reaches `offset` (an Animated.Value) through
  * Animated's native driver, so no frame crosses to JavaScript; only the gesture's milestones do (begin, threshold,
  * settle, commit). Without the view, components keep their drawn gesture (Item: internal/swipe, the responder system).
- * Exploration code, not a stable API.
+ * Lab code, not a stable API.
  *
  *   const SwipeRow = useNativeSwipeRow();   // null: draw it (Jest, the web, an app without the controls package)
  *   <SwipeRow leadingWidth={…} trailingWidth={…} behavior="reveal" offset={travel} metrics={…} ref={ref} …>

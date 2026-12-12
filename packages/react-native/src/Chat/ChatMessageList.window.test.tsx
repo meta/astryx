@@ -313,7 +313,7 @@ describe('ChatMessageList render window (VirtualizedList with real row heights)'
   );
 
   it('the first drag after opening moves with the finger: the list gives no scroll command while the finger is down', () => {
-    // Build 83 Android: in a freshly opened thread the first drag toward older messages did not move the list. The
+    // Android: in a freshly opened thread the first drag toward older messages must move the list. The
     // first drag is the one that widens the render window (rows render above the viewport, the content grows above
     // it); its first scroll event is still within the "at the latest" threshold (the touch slop eats most of the first
     // move), so the size reports of the rows filling in above pinned the list back to its end under the finger.

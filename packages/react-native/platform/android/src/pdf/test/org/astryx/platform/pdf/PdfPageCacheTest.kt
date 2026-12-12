@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// JVM unit tests of PdfPageCache: the one page cache every PDF view shares (Android health audit: each view used to
-// size its own cache at an eighth of the heap). Keyed by (document, page, width); least recently used first; a page
+// JVM unit tests of PdfPageCache: the one page cache every PDF view shares (one eighth of the heap for
+// every view together, never an eighth each). Keyed by (document, page, width); least recently used first; a page
 // at a new width replaces the old; a view's drop forgets its document only; a page is never refused. Sizes here are
 // plain integers (the Android Bitmap stub answers defaults on the JVM).
 package org.astryx.platform.pdf

@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Link and image labels parse on the inline parser's own stack of frames: 2,000 nested images used to throw a
- * RangeError from the recursion between `parseInline` and its label parse, which Markdown hit during render (a crash on
- * a device; Hermes's stack is smaller than Node's). No nesting depth reaches the call stack now, and nothing is capped:
+ * Link and image labels parse on the inline parser's own stack of frames: on the call stack, 2,000 nested images would
+ * throw a RangeError from the recursion between `parseInline` and its label parse during render (a crash on a device;
+ * Hermes's stack is smaller than Node's). No nesting depth reaches the call stack, and nothing is capped:
  * every level still parses. The results equal the recursive parser's (test/markdownInlineRecursive.ts, the parser as it
  * was) on every input that parser handles.
  */

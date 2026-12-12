@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The engine-neutral half of what the storage modules share on Android: where a namespace's data
-// lives, the key hash, the one background thread and the closed I/O reasons. No engine type: a module's work
+// Lab code: not a support claim. The engine-neutral half of what the storage modules share on Android: where a
+// namespace's data lives, the key hash, the one background thread and the closed I/O reasons. No engine type: a
+// module's work
 // (Astryx*Work) gets its runtime's namespace from its AstryxModuleHost and uses this object for the rest.
 //
 // Which runtime has which namespace is the engine's business. React Native's half is StorageNamespace.kt (the

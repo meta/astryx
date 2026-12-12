@@ -55,16 +55,4 @@ class AstryxPlatformInitializerTest {
     // The Preview package's AstryxPreviewInitializer (its image client needs the rule) declares 50: higher runs first.
     assertTrue("initOrder $order runs before the Preview initializer's 50", order != null && order > 50)
   }
-
-  @Test
-  fun aPlatformKeyHasItsPreRenameTwinAndAForeignKeyHasNone() {
-    assertEquals("org.astryx.exploration.platform.cleartextPolicy", AstryxPlatformInitializer.legacyMetaDataKey("org.astryx.platform.cleartextPolicy"))
-    assertEquals("org.astryx.exploration.platform.preview.imagePipeline", AstryxPlatformInitializer.legacyMetaDataKey("org.astryx.platform.preview.imagePipeline"))
-    // The three host declarations whose historical names were not under the package.
-    assertEquals("org.astryx.exploration.identity.systemIdentityProjects", AstryxPlatformInitializer.legacyMetaDataKey("org.astryx.platform.identity.systemIdentityProjects"))
-    assertEquals("org.astryx.exploration.preview.trustedOrigins", AstryxPlatformInitializer.legacyMetaDataKey("org.astryx.platform.preview.trustedOrigins"))
-    assertEquals("org.astryx.exploration.preview.requireTrustedOrigin", AstryxPlatformInitializer.legacyMetaDataKey("org.astryx.platform.preview.requireTrustedOrigin"))
-    assertEquals(null, AstryxPlatformInitializer.legacyMetaDataKey("com.example.other"))
-    assertEquals(null, AstryxPlatformInitializer.legacyMetaDataKey("org.astryx.platformx.key"))
-  }
 }

@@ -152,46 +152,6 @@ describe('toNativeMenu', () => {
     });
   });
 
-  it('the deprecated `destructive`/`disabled` keys (until 0.8.0) map like `isDestructive`/`isDisabled`', () => {
-    const json = toNativeMenu({
-      title: 'Old',
-      children: [
-        {
-          type: 'action',
-          id: 'd',
-          title: 'Delete',
-          destructive: true,
-          disabled: true,
-        },
-        {
-          type: 'menu',
-          id: 'm',
-          title: 'More',
-          inline: false,
-          disabled: true,
-          children: [],
-        },
-      ],
-    });
-    expect(json.children).toEqual([
-      {
-        t: 'action',
-        id: 'd',
-        title: 'Delete',
-        disabled: true,
-        destructive: true,
-      },
-      {
-        t: 'menu',
-        id: 'm',
-        title: 'More',
-        disabled: true,
-        inline: false,
-        children: [],
-      },
-    ]);
-  });
-
   it('an app symbol table maps namespaced icons', () => {
     const json = toNativeMenu(MENU, {'app:share': 'square.and.arrow.up'});
     expect(json.children[2]).toMatchObject({image: 'square.and.arrow.up'});
@@ -284,7 +244,7 @@ describe('toNativeMenu', () => {
       'if (image == nil) image = AstryxMenuGlyphImage(AstryxMenuString(node, @"glyph"));',
     );
     expect(source).toContain('UIImageRenderingModeAlwaysOriginal');
-    // The system tree's root (no `version`) is read as before: `children`, titled by `heading`.
+    // The system tree's root (no `version`) is read as usual: `children`, titled by `heading`.
     expect(source).toContain(
       'return [UIMenu menuWithTitle:AstryxMenuString(dictionary, @"heading") ?: @"" children:AstryxMenuElements(children, handler)];',
     );
@@ -509,7 +469,7 @@ describe('NativeSystemMenu', () => {
       });
     });
 
-    it('a revision-1 binary, a tap trigger or no preview sends nothing: the area lifts as before', () => {
+    it('a revision-1 binary, a tap trigger or no preview sends nothing: the area lifts as usual', () => {
       registerNative();
       setPlatformInfoModuleForTesting(info(1));
       expect(isSystemMenuPreviewAvailable()).toBe(false);

@@ -23,7 +23,7 @@ import {
 } from './linkMenu';
 import type {Spec as WebViewInfoSpec} from '../specs/web/NativeAstryxWebViewInfo';
 
-/** A stand-in for the Public Suffix List's answer (the native side reads its bundled list). */
+/** A stand-in for the Public Suffix List's answer (the native side reads the package's list). */
 const psl = (domain: string) =>
   ['com', 'co.uk', 'github.io', 'example'].includes(domain);
 

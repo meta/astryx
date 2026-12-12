@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxAppearanceService: AstryxAppearance's work behind its engine-neutral seam protocol, with no
-// React Native dependency. React Native's Turbo Native Module (AstryxAppearance.mm) holds one and forwards to it;
-// another engine links AstryxAppearanceService.mm and calls it directly.
+// Lab code: not a support claim. AstryxAppearanceService: AstryxAppearance's work behind its engine-neutral seam
+// protocol, with no React Native dependency. React Native's Turbo Native Module (AstryxAppearance.mm) holds one and
+// forwards to it; another engine links AstryxAppearanceService.mm and calls it directly.
 #import <UIKit/UIKit.h>
 #import "AstryxAppearanceModule.h"
 

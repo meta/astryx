@@ -1,10 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxWebData's work behind its native seam (the generated AstryxWebDataModule interface), with no
-// engine type: the web views' data of the runtime's namespace (its AstryxModuleHost) — `clear` empties the namespace's
-// web store (and, in the app's runtime, the runtime's network caches through the host), `setPolicy` turns on the
-// lifetime rule (clear when the last shared-store web view closes). The lifetime rule, the store with its mark files and
-// start sweep, and the app runtime's page profile are here too.
+// Lab code: not a support claim. AstryxWebData's work behind its native seam (the generated AstryxWebDataModule
+// interface), with no engine type: the web views' data of the runtime's namespace (its AstryxModuleHost) — `clear`
+// empties the namespace's web store (and, in the app's runtime, the runtime's network caches through the host),
+// `setPolicy` turns on the lifetime rule (clear when the last shared-store web view closes). The lifetime rule, the
+// store with its mark files and start sweep, and the app runtime's page profile are here too.
 package org.astryx.platform.web
 
 import android.content.Context

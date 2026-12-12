@@ -1,12 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The Preview boundary's trusted-origin matching, the same rules and vectors as iOS's
+// Lab code: not a support claim. The Preview boundary's trusted-origin matching, the same rules and vectors as iOS's
 // AstryxPreviewNormalizedOrigin / AstryxPreviewOriginInList:
 //  - an origin is http or https, the scheme and host lower-cased, the default port and a lone trailing `/` dropped;
 //    anything else (a path, query, fragment, userinfo, a host ending in `.`, another scheme) is no origin;
 //  - an exact entry trusts the one origin it normalises to (an entry with a path trusts nothing);
 //  - `*.<domain>` trusts https hosts strictly below the domain, on any port; the domain must contain a dot, must not end
-//    with `.`, and must not itself be a public suffix (the bundled list), else the entry trusts nothing.
+//    with `.`, and must not itself be a public suffix (the package's list; without one every name is a public suffix), else the entry trusts nothing.
 package org.astryx.platform
 
 import org.astryx.platform.network.AstryxPublicSuffix

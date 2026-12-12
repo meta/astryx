@@ -1,8 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxPdfView on Android: a local PDF drawn page by page with android.graphics.pdf.PdfRenderer in
-// a view that scrolls, flings and zooms (Fabric component AstryxPdfView; spec src/specs/AstryxPdfViewNativeComponent.ts).
-// Android has no system PDF view before androidx.pdf (a separate library, API 31+ and a Fragment), so the view is ours:
+// Lab code: not a support claim. AstryxPdfView on Android: a local PDF drawn page by page with
+// android.graphics.pdf.PdfRenderer in a view that scrolls, flings and zooms (Fabric component AstryxPdfView; spec
+// src/specs/AstryxPdfViewNativeComponent.ts). Android has no system PDF view before androidx.pdf (a separate library,
+// API 31+ and a Fragment), so the view is ours:
 //
 // - Layout: `continuous` stacks the pages vertically, each sized by `fit` (`width`: the view's width; `page`: the whole
 //   page inside the view) with `pageGap` between them; `single` lays them side by side, one viewport each, and a release

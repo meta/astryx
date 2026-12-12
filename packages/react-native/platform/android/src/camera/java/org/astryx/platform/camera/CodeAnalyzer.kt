@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. Code detection for AstryxCameraView: a CameraX ImageAnalysis analyzer that decodes the luma plane
-// with ZXing (com.google.zxing:core, Apache-2.0, pure Java: no Google Play services and no native library).
+// Lab code: not a support claim. Code detection for AstryxCameraView: a CameraX ImageAnalysis analyzer that decodes the
+// luma plane with ZXing (com.google.zxing:core, Apache-2.0, pure Java: no Google Play services and no native library).
 //
 // Per frame (KEEP_ONLY_LATEST, one background thread): copy the Y plane, crop it to the scan region (already mapped
 // into this buffer's pixels by AstryxCameraView), decode with the requested formats (HybridBinarizer); when a 1D

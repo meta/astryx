@@ -22,9 +22,6 @@
 // catalog manifest. It is registered apart, in `libraryAdditions` (never in `examples`, which consumers read as the
 // catalog), and coverage.json lists it under `additions`, outside the catalog counts, so the 202 catalog names and
 // their statuses stay exactly the manifest's.
-// A deprecated component (its `<Folder>/<Name>.tsx` declares the component under a `@deprecated` doc tag:
-// componentDeprecation) leaves the catalog: its examples file stays for its own tests, but it gets no registry entry and
-// no coverage row, so the doc site has no page for it (its page generator refuses one).
 import fs from 'node:fs';
 import path from 'node:path';
 import {createRequire} from 'node:module';
@@ -39,6 +36,8 @@ export const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
 /** The repository's doc app (its component manifest and demos), when the checkout has one. */
 export const APP_ROOT = docAppFolder(REPO_ROOT) ? path.join(REPO_ROOT, docAppFolder(REPO_ROOT)) : null;
 const ts = createRequire(path.join(PACKAGE_ROOT, 'package.json'))('typescript');
+/** The deprecation reading (scripts/deprecation), or null in a tree without the deprecated API (the open package's export). */
+const DEPRECATION = fs.existsSync(path.join(here, 'deprecation', 'index.mjs')) ? await import(new URL('./deprecation/index.mjs', import.meta.url)) : null;
 
 /**
  * The project host generators (scripts/preview-host), or null in a tree without the Preview runtime (the open package's
@@ -56,23 +55,12 @@ const COPYRIGHT_LINE = /^\/\/ Copyright \(c\) [^\n]*\n\n/;
 export const NON_CATALOG_FOLDERS = ['helpers', 'i18n', 'icons', 'platform', 'styles', 'theme', 'themes'];
 
 /** A notice a folder's generated index carries after the header (a deprecated entry says so where it is imported). */
-export const FOLDER_NOTICES = {
-  platform: [
-    '/**',
-    ' * @packageDocumentation',
-    ' * @deprecated The `@astryxdesign/react-native/platform` entry: the package root\'s platform names plus internal ones',
-    ' * (no compatibility promise; listed with their replacements in the CHANGELOG). Import from `@astryxdesign/react-native`;',
-    ' * host plumbing is on `@astryxdesign/react-native/host` (internal). Removed in 0.8.0.',
-    ' */',
-  ].join('\n'),
-};
+export const FOLDER_NOTICES = DEPRECATION?.FOLDER_NOTICES ?? {};
 /** A statement a folder's generated index ends with: a deprecated entry warns once in development where it is imported. */
-export const FOLDER_TRAILERS = {
-  platform: "if (__DEV__) console.warn('[astryx] @astryxdesign/react-native/platform is deprecated: import from @astryxdesign/react-native (host plumbing: @astryxdesign/react-native/host). Removed in 0.8.0.');",
-};
+export const FOLDER_TRAILERS = DEPRECATION?.FOLDER_TRAILERS ?? {};
 /**
  * Side-effect imports an entry runs before its exports (a bare `import './x'` stays eager under Metro's inline requires,
- * unlike re-exports): the plural-rules polyfill (src/i18n/pluralRules.ts) installs on the root and `./i18n` entries.
+ * unlike re-exports): src/i18n/pluralRules.ts resolves the optional plural-rules package on the root and `./i18n` entries.
  * Written only when the module exists (fixtures without it get none).
  */
 export const ENTRY_SIDE_EFFECTS = {root: ['i18n/pluralRules'], folders: {i18n: ['pluralRules']}};
@@ -87,13 +75,10 @@ function sideEffectImports(src, folder, modules) {
 
 /** Folders never re-exported from the root barrel. */
 export const PRIVATE_FOLDERS = ['contract', 'examples', 'internal'];
-/**
- * Folders whose seam module (host-implementer exports, reached through the `…/<folder>` subpath) the root barrel still
- * re-exports for one build, each name marked @deprecated so editors flag it (platform boundary v2).
- */
-export const DEPRECATED_SEAMS = {platform: 'seam'};
-/** The seam names that keep a deprecated root re-export (frozen when the seam moved); later seam names are subpath-only. */
-const SEAM_ROOT_LEGACY = new Set(JSON.parse(fs.readFileSync(new URL('./seam-root-legacy.json', import.meta.url), 'utf8')).names);
+/** Folders whose generated index is only a deprecated entry (`./platform`): the open package's export has none. */
+export const DEPRECATED_ENTRY_INDEXES = ['platform'];
+/** The internal-only folder of the deprecated API: its public.ts and one folder per deprecated component. */
+export const DEPRECATED_FOLDER = 'deprecated';
 /**
  * Subpath-only folders with a hand-written index.ts (reached as `…/<folder>` in the package exports): no generated
  * folder index and never re-exported from the root barrel, so importing the root never pulls their optional peers.
@@ -269,24 +254,13 @@ export function collectExports(file, seen = new Map()) {
  * re-exports the catalog. A name imported by default or namespace, or re-exported from a package, is owned by the
  * module that exports it (the deepest module this walk can name). Default exports are ignored, as in collectExports.
  */
-/** The words of a `@deprecated` JSDoc tag in a comment, on one line; null when it has none. */
-function deprecatedWords(comment) {
-  const match = /@deprecated\b([\s\S]*?)(?:\n\s*\*\s*@|\*\/)/.exec(comment);
-  return match ? match[1].replace(/\n\s*\*\s?/g, ' ').replace(/\s+/g, ' ').trim() : null;
-}
-
-/** The `@deprecated` words in the JSDoc right before a node, or null. */
+/** The deprecation words in the JSDoc right before a node, or null (always, in a tree without scripts/deprecation). */
 function leadingDeprecation(source, node) {
-  const text = source.getFullText();
-  for (const range of ts.getLeadingCommentRanges(text, node.getFullStart()) ?? []) {
-    const words = deprecatedWords(text.slice(range.pos, range.end));
-    if (words !== null) return words;
-  }
-  return null;
+  return DEPRECATION ? DEPRECATION.leadingDeprecation(ts, source, node) : null;
 }
 
 /**
- * A root name's deprecation: the `@deprecated` words on its export specifier in one of the folder's files (a public.ts
+ * A root name's deprecation: the deprecation words on its export specifier in one of the folder's files (a public.ts
  * re-export that says the name is deprecated). null when it says nothing. The root barrel repeats the words on the
  * name, so the public-exports snapshot records the deprecation and its removal version.
  */
@@ -307,7 +281,7 @@ export function deprecationOf(name, files) {
 }
 
 /**
- * A component's own deprecation: the `@deprecated` words on the exported declaration of `name` in `file` (its
+ * A component's own deprecation: the deprecation words on the exported declaration of `name` in `file` (its
  * `<Folder>/<Name>.tsx`: `export function Name`, `export const Name = …` or a class). null when the file is missing or
  * the declaration says nothing. A deprecated component keeps its export and its examples (its own tests read them) but
  * leaves the catalog: no examples registry entry, no coverage row, so no doc page.
@@ -551,9 +525,12 @@ export function computeOutputs(options) {
   const outputs = new Map();
   const errors = [];
   const folders = listDirectory(src).filter(entry => entry.isDirectory() && !entry.name.startsWith('.')).map(entry => entry.name);
+  // The deprecated components' folders (src/deprecated/<Folder>), after the current ones: barrelled like catalog folders.
+  folders.push(...listDirectory(path.join(src, DEPRECATED_FOLDER)).filter(entry => entry.isDirectory() && !entry.name.startsWith('.') && !['__tests__', 'internal'].includes(entry.name)).map(entry => `${DEPRECATED_FOLDER}/${entry.name}`));
   const folderModules = new Map();
   for (const folder of folders) {
     if (NO_FOLDER_INDEX.includes(folder)) continue;
+    const entryIndexOnly = DEPRECATED_ENTRY_INDEXES.includes(folder);
     const modules = listDirectory(path.join(src, folder))
       .filter(entry => entry.isFile() && isFolderModule(entry.name))
       .map(entry => entry.name.replace(/\.tsx?$/, ''));
@@ -562,7 +539,8 @@ export function computeOutputs(options) {
     const notice = FOLDER_NOTICES[folder] ? `${FOLDER_NOTICES[folder]}\n` : '';
     const trailer = FOLDER_TRAILERS[folder] ? `\n${FOLDER_TRAILERS[folder]}\n` : '';
     const effects = sideEffectImports(src, folder, ENTRY_SIDE_EFFECTS.folders[folder] ?? []);
-    outputs.set(path.join(src, folder, 'index.ts'), `${HEADER}\n${notice}${effects}${lines.join('\n')}\n${trailer}`);
+    // A folder whose index is only a deprecated entry gets none without the deprecated API (the open package's export).
+    if (!entryIndexOnly || DEPRECATION) outputs.set(path.join(src, folder, 'index.ts'), `${HEADER}\n${notice}${effects}${lines.join('\n')}\n${trailer}`);
   }
 
   // Root barrel: explicit names so contexts can be skipped and duplicates detected. `rootEntries` (name → kind + the
@@ -576,7 +554,7 @@ export function computeOutputs(options) {
     if (PRIVATE_FOLDERS.includes(folder) || SUBPATH_FOLDERS.includes(folder)) continue;
     let files;
     let from;
-    if (NON_CATALOG_FOLDERS.includes(folder)) {
+    if (NON_CATALOG_FOLDERS.includes(folder) || folder === DEPRECATED_FOLDER) {
       const publicFile = resolveRelative(path.join(src, folder, 'index.ts'), './public');
       if (!publicFile) continue;
       files = [publicFile];
@@ -613,23 +591,7 @@ export function computeOutputs(options) {
     const deprecated = kept.filter(([name]) => deprecations.get(name) !== null);
     if (current.length) rootLines.push(`export {${current.map(([name, kind]) => (kind === 'type' ? `type ${name}` : name)).join(', ')}} from '${from}';`);
     if (deprecated.length) {
-      rootLines.push(`export {\n${deprecated.map(([name, kind]) => `  /** @deprecated ${deprecations.get(name)} */\n  ${kind === 'type' ? `type ${name}` : name},`).join('\n')}\n} from '${from}';`);
-    }
-    const seamModule = DEPRECATED_SEAMS[folder];
-    const seamFile = seamModule ? resolveRelative(path.join(src, folder, 'index.ts'), `./${seamModule}`) : undefined;
-    if (seamFile) {
-      const seamNames = [...collectExports(seamFile)].filter(([name]) => !name.endsWith('Context') && !names.has(name) && SEAM_ROOT_LEGACY.has(name)).sort(([a], [b]) => byCode(a, b));
-      const note = `/** @deprecated Import from '@astryxdesign/react-native/host' (host implementers). Removed in 0.8.0. */`;
-      const seamOrigins = exportOrigins(seamFile, originsSeen);
-      for (const [name, kind] of seamNames) {
-        if (owners.has(name)) errors.push(`duplicate export "${name}" from src/${owners.get(name)} and src/${folder}/${seamModule}`);
-        else owners.set(name, folder);
-        rootNames.add(name);
-        rootEntries.set(name, {kind, origin: seamOrigins.get(name) ?? {file: seamFile, name}});
-      }
-      if (seamNames.length) {
-        rootLines.push(`export {\n${seamNames.map(([name, kind]) => `  ${note}\n  ${kind === 'type' ? `type ${name}` : name},`).join('\n')}\n} from './${folder}/${seamModule}';`);
-      }
+      rootLines.push(`export {\n${deprecated.map(([name, kind]) => DEPRECATION.deprecatedSpecifier(name, kind, deprecations.get(name))).join('\n')}\n} from '${from}';`);
     }
   }
   outputs.set(path.join(src, 'index.ts'), `${HEADER}\n${sideEffectImports(src, '', ENTRY_SIDE_EFFECTS.root)}${rootLines.length ? rootLines.join('\n') : 'export {};'}\n`);
@@ -667,7 +629,7 @@ export function computeOutputs(options) {
     if (deprecation !== null) {
       // A deprecated component leaves the catalog and the doc site (its examples file stays for its own tests). A catalog
       // name cannot: core documents it, so its page stays and the deprecation is a mistake to fix at the source.
-      if (data.catalog !== LIBRARY_ADDITION) errors.push(`src/${relative}: "${data.name}" is a catalog name but its component is @deprecated (${deprecation})`);
+      if (data.catalog !== LIBRARY_ADDITION) errors.push(`src/${relative}: "${data.name}" is a catalog name but its component is deprecated (${deprecation})`);
       deprecatedExamples.push(data.name);
       continue;
     }

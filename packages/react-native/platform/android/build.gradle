@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only Android module of @astryxdesign/react-native/native (one package, native capabilities
+// The lab Android module of @astryxdesign/react-native/native (one package, native capabilities
 // opted in per app). Core (src/main: haptics, clipboard, the file picker, storage, secure storage, files, network and
 // cookies, client identities, the gesture owner and touch shield, AstryxPlatformRegistry) is always built. Each
 // capability (camera, media, web, pdf, controls, preview) is a source set under src/<capability>/ that builds only when
@@ -22,7 +22,7 @@ if (!builtInKotlin) {
 }
 apply plugin: 'com.facebook.react'
 // This module is the library's platform/android, so the package.json the plugin looks for beside it (../) does
-// not exist; the codegen settings are the library's codegenConfig, restated here (check-platform-capabilities C15).
+// not exist; the codegen settings are the library's codegenConfig, restated here (the platform capability check keeps the two equal).
 react {
     libraryName = 'AstryxPlatformSpec'
     codegenJavaPackageName = 'org.astryx.platform'
@@ -40,10 +40,7 @@ def astryxDeclarationFiles = file('../declarations').listFiles().findAll { it.na
 // A declaration with `status: "reserved"` (a name held for a later release, no sources): the name is accepted and links nothing.
 def astryxReservedCapabilities = astryxDeclarationFiles.findAll { new groovy.json.JsonSlurper().parse(it).status == 'reserved' }.collect { it.name - '.json' }.sort()
 def astryxAllCapabilities = astryxDeclarationFiles.collect { it.name - '.json' }.sort() - astryxReservedCapabilities
-// `astryxPlatformCapabilities` is the name the canary shipped (renamed with the one package): read until 0.8.0.
-def astryxLegacyProperty = rootProject.findProperty('astryxPlatformCapabilities') ?: findProperty('astryxPlatformCapabilities')
-if (astryxLegacyProperty != null) logger.warn('[astryx] astryxPlatformCapabilities is deprecated: set astryxCapabilities. Removed in 0.8.0.')
-def astryxCapabilitiesRaw = (rootProject.findProperty('astryxCapabilities') ?: findProperty('astryxCapabilities') ?: astryxLegacyProperty ?: '').toString()
+def astryxCapabilitiesRaw = (rootProject.findProperty('astryxCapabilities') ?: findProperty('astryxCapabilities') ?: '').toString()
 def astryxListed = astryxCapabilitiesRaw.split(',').collect { it.trim().toLowerCase() }.findAll { !it.isEmpty() }.unique().sort()
 def astryxUnknown = astryxListed - astryxAllCapabilities - astryxReservedCapabilities
 if (!astryxUnknown.isEmpty()) {
@@ -84,7 +81,7 @@ def astryxStaleEntries = {
  * Writes the two generated files (only when their content changes) and removes anything else under the generated
  * directory (a stale file from an earlier build): the manifest the module builds with — core's
  * (src/main) plus each opted-in capability's fragment (src/<capability>/; AGP takes one manifest per source set;
- * fragments add components, queries and uses-feature and never a permission, scripts/check-platform-capabilities.mjs) —
+ * fragments add components, queries and uses-feature and never a permission, as the platform capability check holds) —
  * and AstryxCapabilityRegistrations.java. Run by the `generateAstryxCapabilities` task before every build (preBuild,
  * which an IDE sync's source generation runs too), never at configuration time: the configuration cache then keys on
  * the declarations and the capability list only, and `clean` followed by a build in one invocation regenerates them.
@@ -125,10 +122,9 @@ def astryxWriteGenerated = {
         def end = merged.lastIndexOf('</manifest>')
         merged = merged.substring(0, end) + top.toString().trim() + '\n    <application>' + application.toString() + '\n    </application>\n' + merged.substring(end)
     }
-    // Anything else under the generated directory is stale — an earlier build's output, such as the registrations under
-    // the package's name before the rename (org/astryx/exploration/platform/…) in a reused build directory — and javac
-    // would compile it beside the current file. Removed before writing; the two outputs themselves are still written only
-    // when their content changes.
+    // Anything else under the generated directory is stale — an earlier build's output in a reused build directory, such
+    // as registrations under another package — and javac would compile it beside the current file. Removed before
+    // writing; the two outputs themselves are written only when their content changes.
     def (staleEntries, directories) = astryxStaleEntries()
     staleEntries.each { it.delete() }
     directories.sort { -it.path.length() }.each { d -> if (d.list()?.length == 0) d.delete() }
@@ -228,7 +224,7 @@ android {
 // (the packages, the manifest components, the modules and view managers React Native creates, AstryxPlatform,
 // AstryxPlatformRegistry and its types, the install hooks); everything else is `internal`. The surface is listed in
 // api/public-api.txt and checked by src/test/…/PublicApiSurfaceTest.kt (a new public symbol is a reviewed line there;
-// under the package's 0.x rule a released one is deprecated for one minor before it goes). Tests are exempt.
+// under the package's 0.x rule a released one keeps working for one minor, with notice, before it goes). Tests are exempt.
 if (!builtInKotlin) {
     kotlin { explicitApi() }
 } else {

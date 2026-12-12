@@ -14,5 +14,3 @@ export {formatRelativeTime} from './intlSupport';
 export {formatNumber, pluralCategory} from './numbers';
 export type {NumberLocale, PluralCategory} from './numbers';
 export {formatCountMessage} from './strings';
-export {installPluralRulesPolyfill} from './pluralRules';
-export type {PluralRulesInstall} from './pluralRules';

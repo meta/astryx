@@ -28,8 +28,6 @@ export interface CopyAction {
   readonly status: CopyStatus;
   /** True while `status` is `copied` (the confirmation window). */
   readonly isCopied: boolean;
-  /** @deprecated Use `isCopied`. Removed in 0.8.0. */
-  readonly copied: boolean;
   /** The refused copy's failure while `status` is `failed`; null otherwise. */
   readonly failure: CopyFailure | null;
   /** Copies `text`; resolves the platform's result (also reported through `status`, `onCopied` and `onCopyFailed`). */
@@ -51,11 +49,6 @@ export function resetCopyWarning(): void {
 }
 
 export function useCopy(options?: UseCopyOptions): CopyAction;
-/** @deprecated Pass one options object: `useCopy({onCopied, onCopyFailed})`. Removed in 0.8.0. */
-export function useCopy(
-  onCopied?: () => void,
-  onCopyFailed?: (failure: CopyFailure) => void,
-): CopyAction;
 export function useCopy(
   optionsOrOnCopied?: UseCopyOptions | (() => void),
   positionalOnCopyFailed?: (failure: CopyFailure) => void,
@@ -112,7 +105,6 @@ export function useCopy(
     isAvailable: clipboard.isAvailable,
     status: outcome.status,
     isCopied,
-    copied: isCopied,
     failure: outcome.failure,
     copy,
   };

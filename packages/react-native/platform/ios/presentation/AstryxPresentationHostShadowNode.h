@@ -1,9 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The presentation host's shadow node: like React Native's ModalHostView, it is a root-kind node whose size
-// is state, so the React subtree lays out at the size of the presented sheet view rather than at a size in the page. Shared by every presentation kind.
-// The first layout uses the estimate JavaScript passes (estimatedWidth/estimatedHeight); AstryxPresentationHostView
-// then reports the presented view's bounds as new state, synchronously, so the first presented frame has the real size.
+// Lab code: not a support claim. The presentation host's shadow node: like React Native's ModalHostView, it is a
+// root-kind node whose size is state, so the React subtree lays out at the size of the presented sheet view rather than
+// at a size in the page. Shared by every presentation kind. The first layout uses the estimate JavaScript passes
+// (estimatedWidth/estimatedHeight); AstryxPresentationHostView then reports the presented view's bounds as new state,
+// synchronously, so the first presented frame has the real size.
 #pragma once
 
 #include <react/renderer/components/AstryxPlatformSpec/EventEmitters.h>

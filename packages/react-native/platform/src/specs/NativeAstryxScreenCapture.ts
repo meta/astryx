@@ -25,7 +25,7 @@
  * the last release. A Preview project's runtime is answered `not-allowed` (the host app's window is the app's, not a
  * project's; a project's web view keeps `preventsCapture`).
  *
- * Owner: @astryxdesign/react-native. Platforms: Android. Since: 2026-11-12. Stability: exploration.
+ * Owner: @astryxdesign/react-native. Platforms: Android. Since: 2026-11-12. Stability: lab.
  *
  * Version history: 1 — initial.
  */

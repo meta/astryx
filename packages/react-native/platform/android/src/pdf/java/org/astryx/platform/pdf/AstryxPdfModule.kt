@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. AstryxPdfModule on Android: a PDF page as a picture file (src/specs/pdf/NativeAstryxPdfModule.ts; the
-// iOS twin is ios/pdf/AstryxPdfModule.mm).
+// Lab code: not a support claim. AstryxPdfModule on Android: a PDF page as a picture file
+// (src/specs/pdf/NativeAstryxPdfModule.ts; the iOS twin is ios/pdf/AstryxPdfModule.mm).
 //
 // - `renderPage({requestId, uri, pageIndex, maxPixels})`: the calling runtime's document — a `file://` path or a
 //   `content://` descriptor; a Preview project only what it may read (AstryxProjectNetworking.isAllowedLocalUri on the
@@ -78,7 +78,7 @@ public class AstryxPdfModule(reactContext: ReactApplicationContext) : NativeAstr
         })
   }
 
-  /** A render's answer as React Native's result map: the same keys, in the same order, with whole numbers as before. */
+  /** A render's answer as React Native's result map: the same keys, in the same order, with whole numbers kept whole. */
   private fun renderMap(value: RenderResult): WritableMap =
       Arguments.createMap().apply {
         putString("status", value.status)

@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The action sheet TurboModule for the library's action sheet seam. See AstryxActionSheet.mm.
+// Lab code: not a support claim. The action sheet TurboModule for the library's action sheet seam. See
+// AstryxActionSheet.mm.
 #import <Foundation/Foundation.h>
 
 #import "AstryxActionSheetModule.h"

@@ -21,7 +21,7 @@
  *   view with it (a Fabric component without a C++ measure function has no intrinsic size of its own).
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-06. Stability:
- * exploration.
+ * lab.
  * Version history: 1 — initial.
  */
 import {codegenNativeComponent} from 'react-native';

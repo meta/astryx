@@ -58,8 +58,8 @@ export function CappedBody({
           cap !== undefined ? {maxHeight: cap, flexGrow: 0} : styles.uncapped
         }
         scrollEnabled={overflows}
-        // A tap on a control inside (Save, a second field) with the keyboard up acts at once, as before the scroll view
-        // wrapped every popover's body (the default would spend that tap dismissing the keyboard).
+        // A tap on a control inside (Save, a second field) with the keyboard up acts at once, as in a body without a scroll view
+        // (the default would spend that tap dismissing the keyboard).
         keyboardShouldPersistTaps="handled"
         bounces={false}
         showsVerticalScrollIndicator={overflows}

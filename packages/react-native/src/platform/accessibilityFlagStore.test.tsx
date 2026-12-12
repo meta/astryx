@@ -2,7 +2,7 @@
 
 /**
  * useScreenReaderEnabled / useAccessibilityServiceEnabled share one store per flag: one native read and one change
- * listener however many components read it (a long list of ContextMenu rows used to make one of each per row).
+ * listener however many components read it (a long list of ContextMenu rows does not make one of each per row).
  */
 import React from 'react';
 import {AccessibilityInfo, Text} from 'react-native';

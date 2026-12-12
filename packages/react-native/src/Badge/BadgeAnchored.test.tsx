@@ -1,9 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Badge's anchored mode (Badge with children). It draws exactly what the deprecated IconBadge drew: the trees are
- * compared node for node in both modes and on both platforms, so moving an app from IconBadge to Badge changes nothing
- * on screen. These tests check the view tree, not what a device draws.
+ * Badge's anchored mode (Badge with children), in both modes and on both platforms. These tests check the view tree,
+ * not what a device draws.
  */
 import React from 'react';
 import type {ReactTestRenderer} from 'react-test-renderer';
@@ -11,7 +10,6 @@ import {View} from 'react-native';
 import {renderWithTheme} from '../../test/render';
 import {selectingPlatform} from '../../test/platform';
 import {findByTestID, press} from '../../test/tree';
-import {IconBadge} from '../IconBadge/IconBadge';
 import {Badge, type BadgeAnchoredCoreProps} from './Badge';
 
 /** The rendered tree as text, each function by its name (two renders never share closures). */
@@ -37,35 +35,6 @@ const CASES: ReadonlyArray<[string, Case]> = [
 ];
 
 describe('Badge anchored mode', () => {
-  for (const os of ['ios', 'android'] as const) {
-    for (const mode of ['light', 'dark'] as const) {
-      it.each(CASES)(
-        `draws what IconBadge drew (%s, ${os}, ${mode})`,
-        (_name, props) => {
-          selectingPlatform(os, () => {
-            const old = shape(
-              renderWithTheme(
-                <IconBadge id="b" {...props}>
-                  <View testID="anchor" />
-                </IconBadge>,
-                {mode},
-              ),
-            );
-            const now = shape(
-              renderWithTheme(
-                <Badge id="b" {...props}>
-                  <View testID="anchor" />
-                </Badge>,
-                {mode},
-              ),
-            );
-            expect(now).toEqual(old);
-          });
-        },
-      );
-    }
-  }
-
   it('is one button with onClick (and onPress, which wins)', () => {
     const onClick = jest.fn();
     const onPress = jest.fn();

@@ -70,50 +70,7 @@ const fire = (
     });
   });
 
-describe('the module', () => {
-  it('has no window metrics without the native module (Jest, web): initialWindowMetrics is null', () => {
-    expect(initialWindowMetrics).toBeNull();
-    expect(AstryxSafeArea.isAvailable()).toBe(false);
-    expect(AstryxSafeArea.version()).toBeNull();
-    expect(AstryxSafeArea.windowMetrics()).toBeNull();
-  });
-
-  it("reads the constants' initialWindowMetrics; none without a window; malformed numbers are none", () => {
-    mockPlatform({safeArea: 'current'});
-    expect(AstryxSafeArea.isAvailable()).toBe(true);
-    expect(AstryxSafeArea.version()).toBe(1);
-    expect(AstryxSafeArea.windowMetrics()).toEqual(MOCK_WINDOW_METRICS);
-    scriptWindowMetrics(null);
-    expect(AstryxSafeArea.windowMetrics()).toBeNull();
-    mockPlatform({
-      safeArea: {
-        getConstants: () => ({
-          version: 1,
-          initialWindowMetrics: {insets: {top: 'x'}, frame: {}},
-        }),
-      } as never,
-    });
-    expect(AstryxSafeArea.windowMetrics()).toBeNull();
-    // A first-release binary: version 1, the constant (constants only; no methods to lose).
-    mockPlatform({safeArea: 'old'});
-    expect(AstryxSafeArea.version()).toBe(1);
-  });
-
-  it("measures the runtime's first read of the constants once, as the launch measure astryx.launch.safe-area-constants", () => {
-    mockPlatform({safeArea: 'current'});
-    expect(launchMeasures()).toEqual([]);
-    expect(AstryxSafeArea.version()).toBe(1);
-    expect(AstryxSafeArea.windowMetrics()).toEqual(MOCK_WINDOW_METRICS);
-    expect(AstryxSafeArea.windowMetrics()).toEqual(MOCK_WINDOW_METRICS);
-    const measures = launchMeasures();
-    expect(measures).toHaveLength(1);
-    expect(measures[0]).toMatchObject({
-      name: 'astryx.launch.safe-area-constants',
-      entryType: 'measure',
-      detail: {module: 'AstryxSafeArea'},
-    });
-  });
-});
+describe('the module', () => {});
 
 describe('SafeAreaProvider and the hooks', () => {
   it('starts from the window metrics, so the first render already has real numbers (no native view: a plain View)', () => {

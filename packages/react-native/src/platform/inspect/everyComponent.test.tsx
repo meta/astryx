@@ -15,7 +15,6 @@ import {examples, libraryAdditions} from '../../examples';
 import {ExampleRenderer} from '../../examples/ExampleRenderer';
 import type {AnyComponentExamples} from '../../examples/types';
 import {themedElement} from '../../../test/render';
-import {ActionSheet} from '../../ActionSheet/ActionSheet';
 import {BottomSheet} from '../../BottomSheet/BottomSheet';
 import {Drawer} from '../../Drawer/Drawer';
 import {Lightbox} from '../../Lightbox/Lightbox';
@@ -120,18 +119,6 @@ describe('every public component registers with the inspector', () => {
 
 describe('overlays register once open', () => {
   const cases: Array<[string, React.ReactElement, string[]]> = [
-    [
-      'ActionSheet',
-      <ActionSheet
-        isOpen
-        onOpenChange={() => {}}
-        title="Discard?"
-        actions={[
-          {label: 'Discard', variant: 'destructive', onClick: () => {}},
-        ]}
-      />,
-      ['ActionSheet'],
-    ],
     [
       'BottomSheet',
       <BottomSheet isOpen onOpenChange={() => {}} label="Sheet">

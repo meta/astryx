@@ -97,9 +97,6 @@ export type _AstryxCommonReason = Assert<
 export type _GetStringResult = Assert<
   Same<Root.GetStringResult, Platform.GetStringResult>
 >;
-export type _SetStringResult = Assert<
-  Same<Root.SetStringResult, Platform.SetStringResult>
->;
 export type _PickFilesResult = Assert<
   Same<Root.PickFilesResult, Platform.PickFilesResult>
 >;
@@ -145,9 +142,6 @@ export type _GestureOwnerViewProps = Assert<
 >;
 export type _PlatformInfo = Assert<
   Same<Root.PlatformInfo, Platform.PlatformInfo>
->;
-export type _PlatformFeatureName = Assert<
-  Same<Root.PlatformFeatureName, Platform.PlatformFeatureName>
 >;
 export type _CapabilityLinkState = Assert<
   Same<Root.CapabilityLinkState, Platform.CapabilityLinkState>

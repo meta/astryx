@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The warm-page pool of bundled web pages (AstryxWebBundles version 3, AstryxWebView revision 12;
-// src/specs/web/NativeAstryxWebBundles.ts, docs/architecture/web-bundled-origin.md "Warm pages"). See AstryxWebWarmPool.mm.
+// Lab code: not a support claim. The warm-page pool of bundled web pages (AstryxWebBundles version 3, AstryxWebView
+// revision 12; src/specs/web/NativeAstryxWebBundles.ts, docs/architecture/web-bundled-origin.md "Warm pages"). See
+// AstryxWebWarmPool.mm.
 #import <Foundation/Foundation.h>
 #import <WebKit/WebKit.h>
 

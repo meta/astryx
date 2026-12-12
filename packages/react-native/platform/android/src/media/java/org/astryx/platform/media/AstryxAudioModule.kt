@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Exploration-only. The audio TurboModule behind the library's media seam (spec
+// Lab code: not a support claim. The audio TurboModule behind the library's media seam (spec
 // src/specs/NativeAstryxAudio.ts, JavaScript engine src/media/audio.ts).
 //
 // - One Media3 ExoPlayer per player id, all on the main looper. State reaches JavaScript through the `onState` event on

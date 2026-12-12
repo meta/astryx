@@ -11,7 +11,7 @@
  * responder's release and `onTouchCancel` after its termination, to every view under the finger, whoever holds the
  * touch.
  * `frame` (a page-coordinate rectangle) is what `currentTarget.measure` reports, so Pressability measures its press
- * rect and sends its own leave / re-enter signals; without it the region is never measured, as before.
+ * rect and sends its own leave / re-enter signals; without it the region is never measured.
  * `scroll(view, event)` models a scroll view's user-driven scroll event during the touch: on iOS (Fabric) a scroll
  * event the finger drives carries `responderIgnoreScroll: false`, so it negotiates the responder too — capture from the
  * root down to the scroll view, then bubble from the scroll view up (a scroll view's descendants are never asked) — and
