@@ -10,6 +10,7 @@ import {useThemeMode} from '../../app/providers';
 import {AnchorHeading} from './AnchorHeading';
 import {
   ColorTokenTable,
+  DataColorTokenTable,
   SpacingTokenTable,
   SizeTokenTable,
   RadiusTokenTable,
@@ -40,6 +41,7 @@ const TOPIC_SECTION_OVERRIDES: Record<
 > = {
   tokens: {
     'Color Tokens': ColorTokenTable,
+    'Data Visualization Tokens': DataColorTokenTable,
     'Spacing Tokens': SpacingTokenTable,
     'Size Tokens': SizeTokenTable,
     'Border Tokens': BorderTokenTable,

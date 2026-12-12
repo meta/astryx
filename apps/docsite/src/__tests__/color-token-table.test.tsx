@@ -1,14 +1,16 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file The color token table shows the token first, then a Light mode and a
- * Dark mode column. Each mode cell is that mode's swatch and, on a wide
- * screen, its value as the theme writes it. The token column takes the width
- * the mode columns leave.
+ * @file The color token table shows the token first, then a column for each
+ * mode, named for where its values come from: the neutral theme, or Core's
+ * defaults. Each mode cell is that mode's swatch and, on a wide screen, its
+ * value with each hex color in capitals. The token column takes the width the
+ * mode columns leave. The All Tokens page draws its Data Visualization Tokens
+ * section with the same table and Core's defaults.
  *
  * Renders the way the static build does (server markup), inside the neutral
  * theme the token pages use. The values are the neutral theme's, written by
- * hand.
+ * hand; the data tokens are the ones the CLI's token doc lists.
  *
  * Run: pnpm -F @astryxdesign/docsite test
  */
@@ -19,6 +21,9 @@ import {Theme} from '@astryxdesign/core/theme';
 import type {UseThemeReturn} from '@astryxdesign/core/theme';
 import {neutralTheme} from '@astryxdesign/theme-neutral/built';
 import {ColorTokenTable} from '../components/tokens/ColorTokenTable';
+import {ColorValueText} from '../components/tokens/ColorSwatch';
+import {TokensDocView} from '../components/docs/TokensDocView';
+import {docTopics} from '../generated/docsRegistry';
 
 // The docsite's own StyleX is compiled by its Babel build, not by Vitest.
 vi.mock('@stylexjs/stylex', () => ({
@@ -95,13 +100,34 @@ function inlineWidth(cell: string): string | undefined {
 }
 
 describe('the color token table', () => {
-  it('shows Token, then Light mode, then Dark mode', () => {
+  it("shows Token, then the neutral theme's light and dark values", () => {
     const html = renderTable(false);
     expect(headerCells(html).map(visibleText)).toEqual([
       'Token',
-      'Light mode',
-      'Dark mode',
+      'Neutral theme (light)',
+      'Neutral theme (dark)',
     ]);
+  });
+
+  it("shows Core's defaults under Core default headers", () => {
+    screen.narrow = false;
+    const html = renderToStaticMarkup(
+      <Theme theme={neutralTheme} mode="light">
+        <ColorTokenTable
+          theme={{tokens: {}} as unknown as UseThemeReturn}
+          prefix="--color-accent"
+          source="core"
+        />
+      </Theme>,
+    );
+    expect(headerCells(html).map(visibleText)).toEqual([
+      'Token',
+      'Core default (light)',
+      'Core default (dark)',
+    ]);
+    const [, light, dark] = rowCells(html, '--color-accent');
+    expect(visibleText(light ?? '')).toBe('#0064E0');
+    expect(visibleText(dark ?? '')).toBe('#0171E3');
   });
 
   it("shows each mode's swatch and value in that mode's column", () => {
@@ -111,16 +137,33 @@ describe('the color token table', () => {
     expect(visibleText(light ?? '')).toBe('#000000');
     expect(swatchColors(light ?? '')).toEqual(['#000000']);
     expect(swatchSurfaces(light ?? '')).toEqual(['light #FFFFFF']);
-    expect(visibleText(dark ?? '')).toBe('#ffffff');
+    expect(visibleText(dark ?? '')).toBe('#FFFFFF');
     expect(swatchColors(dark ?? '')).toEqual(['#ffffff']);
     expect(swatchSurfaces(dark ?? '')).toEqual(['dark #1C1C1E']);
   });
 
-  it('shows a translucent value as the theme writes it', () => {
+  it('writes each hex value in capitals', () => {
     const html = renderTable(false);
-    const [, light, dark] = rowCells(html, '--color-overlay');
-    expect(visibleText(light ?? '')).toBe('#00000080');
-    expect(visibleText(dark ?? '')).toBe('#000000CC');
+    const [, light, dark] = rowCells(html, '--color-accent');
+    expect(visibleText(light ?? '')).toBe('#1B1B1B');
+    expect(visibleText(dark ?? '')).toBe('#F1F1F1');
+    const [, overlayLight, overlayDark] = rowCells(html, '--color-overlay');
+    expect(visibleText(overlayLight ?? '')).toBe('#00000080');
+    expect(visibleText(overlayDark ?? '')).toBe('#000000CC');
+  });
+
+  it('keeps function and token names as they are', () => {
+    const text = (value: string) =>
+      visibleText(
+        renderToStaticMarkup(<ColorValueText>{value}</ColorValueText>),
+      );
+    expect(text('color-mix(in srgb, #abcdef 25%, var(--color-accent))')).toBe(
+      'color-mix(in srgb, #ABCDEF 25%, var(--color-accent))',
+    );
+    expect(text('var(--color-data-categorical-blue)')).toBe(
+      'var(--color-data-categorical-blue)',
+    );
+    expect(text('transparent')).toBe('transparent');
   });
 
   it('gives the token column the width the mode columns leave', () => {
@@ -128,19 +171,77 @@ describe('the color token table', () => {
     expect(inlineWidth(token ?? '')).toBe('100%');
     expect(inlineWidth(light ?? '')).toMatch(/^\d+px$/);
     expect(inlineWidth(dark ?? '')).toBe(inlineWidth(light ?? ''));
+    const [, narrowLight] = headerCells(renderTable(true));
+    expect(parseInt(inlineWidth(narrowLight ?? '') ?? '', 10)).toBeLessThan(
+      parseInt(inlineWidth(light ?? '') ?? '', 10),
+    );
   });
 
   it('shows only the swatches on a narrow screen', () => {
     const html = renderTable(true);
     expect(headerCells(html).map(visibleText)).toEqual([
       'Token',
-      'Light mode',
-      'Dark mode',
+      'Neutral theme (light)',
+      'Neutral theme (dark)',
     ]);
     const [, light, dark] = rowCells(html, '--color-text-primary');
     expect(swatchColors(light ?? '')).toEqual(['#000000']);
     expect(swatchColors(dark ?? '')).toEqual(['#ffffff']);
     expect(visibleText(light ?? '')).toBe('');
     expect(visibleText(dark ?? '')).toBe('');
+  });
+});
+
+describe('the All Tokens page', () => {
+  const tokensTopic = docTopics.find(topic => topic.topic === 'tokens');
+  const dataSection = tokensTopic?.sections.find(
+    section => section.title === 'Data Visualization Tokens',
+  );
+  // The rows the CLI's token doc lists for the section: each token and its
+  // Core default in light and in dark mode.
+  const dataRows = (dataSection?.content ?? []).flatMap(block =>
+    block.type === 'table' ? (block.rows ?? []) : [],
+  );
+  const dataTokens = dataRows.map(row => row[0]);
+
+  function renderDataSection(): string {
+    screen.narrow = false;
+    return renderToStaticMarkup(
+      <TokensDocView
+        title="All Tokens"
+        description=""
+        sections={dataSection ? [dataSection] : []}
+        topic="tokens"
+      />,
+    );
+  }
+
+  it("draws the data visualization tokens with swatches and Core's defaults", () => {
+    const html = renderDataSection();
+    expect(headerCells(html).map(visibleText)).toEqual([
+      'Token',
+      'Core default (light)',
+      'Core default (dark)',
+    ]);
+    expect(dataRows).toHaveLength(56);
+    for (const [token, coreLight, coreDark] of dataRows) {
+      const [, light, dark] = rowCells(html, token);
+      expect(swatchColors(light ?? ''), token).toHaveLength(1);
+      expect(swatchColors(dark ?? ''), token).toHaveLength(1);
+      expect(visibleText(light ?? ''), token).toBe(coreLight);
+      expect(visibleText(dark ?? ''), token).toBe(coreDark);
+    }
+    const [, light, dark] = rowCells(html, '--color-data-categorical-blue');
+    expect(visibleText(light ?? '')).toBe('#0171E3');
+    expect(visibleText(dark ?? '')).toBe('#0171E3');
+  });
+
+  it('lists only the data visualization tokens in that section', () => {
+    const html = renderDataSection();
+    const tokens = [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)]
+      .map(row => /<td\b[^>]*>([\s\S]*?)<\/td>/.exec(row[1])?.[1])
+      .filter((cell): cell is string => cell != null)
+      .map(visibleText);
+    expect(tokens.sort()).toEqual([...dataTokens].sort());
   });
 });

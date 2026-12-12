@@ -130,6 +130,16 @@ export function themeTokenCss(
   return css(name, new Set([name]));
 }
 
+const coreTokens = {
+  light: buildTokenMap(null, 'light'),
+  dark: buildTokenMap(null, 'dark'),
+};
+
+/** A token's value in one mode in Core's defaults, with no theme over them. */
+export function coreTokenForMode(name: string, mode: 'light' | 'dark'): string {
+  return coreTokens[mode][name] ?? '';
+}
+
 export function hasDualMode(_theme: UseThemeReturn): boolean {
   return true;
 }
