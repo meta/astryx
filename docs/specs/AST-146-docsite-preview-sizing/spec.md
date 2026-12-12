@@ -8,7 +8,7 @@ archive_reason: null
 superseded_by: null
 approved_by: null
 approved_at: null
-phase: proposed
+phase: accepted
 owners: [marie-lucas]
 affects_architecture: []
 affects_families: []
@@ -162,7 +162,7 @@ Rejected: a `TemplateDoc` field — authoring API that this rule does not need.
 ### DEC-2 — Zero-size recovery, retained while the preview is mounted
 
 **Reference:** `spec:AST-146/DEC-2`
-**Decider:** marie-lucas, `<pending>`
+**Decider:** marie-lucas, 2026-12-11
 
 The Docsite rule is zero-size recovery (FR1–FR3). It reads a state the frame
 can observe, a loaded preview with no width and some height in a frame with
