@@ -13,7 +13,7 @@
  * - /packages/core/src/PowerSearch/index.ts
  */
 
-import React, {useState, useCallback, useEffect, useMemo, useRef} from 'react';
+import React, {useState, useCallback, useMemo, useRef} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {Button} from '../Button';
 import {Selector} from '../Selector';
@@ -683,25 +683,22 @@ function ValueEditorCell({
   isFullWidth = false,
   ...props
 }: PowerSearchValueEditorProps & {isFullWidth?: boolean}) {
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
+  // Runs once, when the cell's element mounts. Focus moves one frame later,
+  // after the value editor's controls are laid out.
+  const focusFirstControl = useCallback((container: HTMLDivElement) => {
     const frame = requestAnimationFrame(() => {
-      const container = ref.current;
-      if (!container) {
-        return;
-      }
-      const focusable = container.querySelector<HTMLElement>(
-        'input:not([disabled]), button:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      );
-      focusable?.focus();
+      container
+        .querySelector<HTMLElement>(
+          'input:not([disabled]), button:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        )
+        ?.focus();
     });
     return () => cancelAnimationFrame(frame);
   }, []);
 
   return (
     <div
-      ref={ref}
+      ref={focusFirstControl}
       {...stylex.props(
         styles.valueEditor,
         isFullWidth && styles.valueEditorFullWidth,
