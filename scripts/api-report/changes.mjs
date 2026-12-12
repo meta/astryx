@@ -10,7 +10,7 @@
  *         report embeds
  * @position scripts/api-report — evidence: nothing here fails a check. The
  *           rows decide no acceptance, except that changeset coverage fails a
- *           removed or narrowed released row with no `[breaking]` Changeset
+ *           removed or newly required released row with no `[breaking]` Changeset
  *           (architecture:public-component-api INV24, INV13)
  */
 
@@ -21,6 +21,7 @@
  * @property {string} item - `component Button`, `var --color-accent`, …
  * @property {string|null} member - `size`, `inherits`, … or null for the item row
  * @property {string} line - the row as the report writes it
+ * @property {string} [itemLine] - a member row's item line, with the item's tags
  */
 
 /**
@@ -34,6 +35,7 @@ export function parseReport(text) {
   let section = '';
   let fenced = false;
   let item = null;
+  let itemLine = null;
   for (const line of (text ?? '').split('\n')) {
     if (line.startsWith('```')) {
       fenced = !fenced;
@@ -60,6 +62,7 @@ export function parseReport(text) {
     if (!line.trim()) continue;
     if (!line.startsWith(' ')) {
       item = itemName(line);
+      itemLine = line;
       rows.set(uniqueKey(rows, `${entry}\0${section}\0${item}`), {
         entry,
         section,
@@ -75,6 +78,7 @@ export function parseReport(text) {
         item,
         member,
         line: line.trim(),
+        itemLine,
       });
     }
   }
@@ -110,7 +114,7 @@ function memberName(line) {
 /**
  * @param {string|null|undefined} base
  * @param {string} head
- * @returns {{added: Row[], changed: Array<Row & {before: string}>, removed: Row[]}}
+ * @returns {{added: Row[], changed: Array<Row & {before: string, beforeItemLine?: string}>, removed: Row[]}}
  */
 export function diffReports(base, head) {
   const a = parseReport(base);
@@ -121,7 +125,13 @@ export function diffReports(base, head) {
   for (const [k, row] of b) {
     if (!a.has(k)) added.push(row);
     else if (a.get(k).line !== row.line)
-      changed.push({...row, before: a.get(k).line});
+      changed.push({
+        ...row,
+        before: a.get(k).line,
+        ...(a.get(k).itemLine == null
+          ? {}
+          : {beforeItemLine: a.get(k).itemLine}),
+      });
   }
   for (const [k, row] of a) if (!b.has(k)) removed.push(row);
   // A wholly added or removed item reports once, not once per member.

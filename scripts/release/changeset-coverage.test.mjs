@@ -32,6 +32,7 @@ import {
   typedefFields,
 } from './changeset-coverage.mjs';
 import {validateChangeset} from '../check-changesets.mjs';
+import {computeChanges} from '../api-report/changes.mjs';
 
 const WORKSPACE = `packages:
   - 'apps/*'
@@ -1101,7 +1102,7 @@ describe('lint workflow', () => {
   });
 });
 
-describe('rule 4 — a public API delta that removes or narrows needs [breaking]', () => {
+describe('rule 4 — removed or newly required released API needs [breaking]', () => {
   const changeset = (category, pkg = '@astryxdesign/core', bump = 'patch') => ({
     file: '.changeset/change.md',
     text: `---\n'${pkg}': ${bump}\n---\n\n[${category}] Change the API\n@person\n`,
@@ -1177,7 +1178,7 @@ describe('rule 4 — a public API delta that removes or narrows needs [breaking]
   });
 
   it('leaves a narrowed type to review: it is not judged', () => {
-    // A narrowed type or union edit goes to review (spec:AST-017 FR8).
+    // A narrowed type or union edit goes to review (spec:AST-017 FR1).
     expect(judge([narrowedType], [changeset('fix')])).toEqual({
       incompatible: [],
       problems: [],
@@ -1395,6 +1396,70 @@ describe('rule 4 — a public API delta that removes or narrows needs [breaking]
       [],
     );
   });
+  it('exempts a member of an experimental item as the item is, read from the report itself', () => {
+    // The generator tags IconSetIcon, not its members (packages/cli/authoring/doctypes/icon-set).
+    const report = item =>
+      `## \`./authoring\`\n\n### Types\n\n\`\`\`text\n${item}\n  matches?: IconSetMatch[]\n  name: string\n\`\`\`\n`;
+    const delta = item => ({
+      version: 2,
+      baseRecord: 'main',
+      packages: computeChanges([
+        {
+          pkg: '@astryxdesign/cli',
+          base: report(item),
+          head: report(item).replace('  matches?: IconSetMatch[]\n', ''),
+        },
+      ]),
+    });
+    const judgeCli = item =>
+      checkApiDelta({
+        apiChanges: delta(item),
+        releasedChanges: delta(item),
+        changesets: [changeset('fix', '@astryxdesign/cli')],
+        changes: [],
+      });
+    expect(
+      judgeCli('interface IconSetIcon @experimental').incompatible,
+    ).toEqual([]);
+    expect(judgeCli('interface IconSetIcon').incompatible).toEqual([
+      {
+        pkg: '@astryxdesign/cli',
+        label: './authoring · Types · interface IconSetIcon · matches',
+        reason: 'removed',
+      },
+    ]);
+  });
+
+  it('reads experimental status from the latest release, so main cannot demote a released stable row', () => {
+    // Main tagged Chip.label experimental after the release; this change removes it.
+    const sinceBase = {
+      ...row(
+        'removed',
+        'component Chip',
+        'label',
+        'prop label?: string @experimental',
+      ),
+      itemLine: 'component Chip(props: ChipProps)',
+    };
+    const sinceRelease = {
+      ...row('removed', 'component Chip', 'label', 'prop label?: string'),
+      itemLine: 'component Chip(props: ChipProps)',
+    };
+    const result = judge([sinceBase], [changeset('fix')], [], [sinceRelease]);
+    expect(result.incompatible.map(r => r.label)).toEqual([
+      '. · Components · component Chip · label',
+    ]);
+    // Experimental at the release: exempt, whatever main says.
+    const experimentalAtRelease = {
+      ...sinceRelease,
+      line: 'prop label?: string @experimental',
+    };
+    expect(
+      judge([sinceRelease], [changeset('fix')], [], [experimentalAtRelease])
+        .incompatible,
+    ).toEqual([]);
+  });
+
   it('treats canonical experimental boundaries as experimental without a tag', () => {
     const cliExperimental = {
       ...row(

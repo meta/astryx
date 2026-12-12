@@ -268,11 +268,10 @@ one removal merged ahead of the decision to allow it.
   ship in a patch (FR22); reachable members tagged internal are public API
   (`architecture:public-component-api` INV12) and are judged. Whether any other
   signature change breaks callers, and whether a codemod applies (FR8), stays with
-  review. Not checked mechanically, and left to review under FR1: a narrowed type or
-  union edit, an item that loses more overloads than it gains, and a required
-  experimental prop. An untagged member of an experimental item is judged as
-  stable; tag the member `@experimental` to exempt it. Classify each published
-  package update in
+  review. Members of an experimental item are exempt as the item is. Not checked
+  mechanically, and left to review under FR1: a narrowed type or union edit, an
+  item that loses more overloads than it gains, and a required experimental prop.
+  Classify each published package update in
   multi-package work. A fixed-group version-only co-bump needs no Changeset entry by
   itself, but a generated dependency or peer-range edit is part of that package's
   update and must be classified and named. When primary tags differ, use separate
@@ -1771,10 +1770,9 @@ the change cannot land in a patch. Rows tagged experimental are exempt, because
 experimental changes ship in a patch (FR22); reachable members tagged internal are
 public API and are not. The delta decides only these mechanical cases; codemods stay
 with review under FR8, because whether a rewrite is mechanical cannot be checked by
-a machine. Not checked mechanically, and left to review under FR1: a narrowed type
-or union edit, an item that loses more overloads than it gains, and a required
-experimental prop. An untagged member of an experimental item is judged as stable;
-tag the member `@experimental` to exempt it.
+a machine. Members of an experimental item are exempt as the item is. Not checked
+mechanically, and left to review under FR1: a narrowed type or union edit, an item
+that loses more overloads than it gains, and a required experimental prop.
 
 ## Open questions
 

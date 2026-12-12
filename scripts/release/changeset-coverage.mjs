@@ -1021,14 +1021,19 @@ const INTERNAL_LIST = 'Reachable members tagged internal';
 /**
  * Whether a row is experimental (spec:AST-017 FR22: it ships in a patch). Its
  * tags come from the released side of the row (the line a removed row had, the
- * line before a change), so a stable row cannot leave the check by gaining the
- * tag. A canonical experimental boundary counts without a tag: a component's
- * optional `experimental` prop object (FR21), and the CLI's own experimental
- * entry points, whose marking the CLI's records own (FR54).
+ * line before a change) and from its item's line on that side, so a member of
+ * an experimental item is exempt as the item is, and a stable row cannot leave
+ * the check by gaining the tag. A canonical experimental boundary counts
+ * without a tag: a component's optional `experimental` prop object (FR21), and
+ * the CLI's own experimental entry points, whose marking the CLI's records own
+ * (FR54).
  */
 function experimentalRow(pkg, row) {
-  const released = row.change === 'changed' ? row.before : row.line;
-  if (untagged(released).tags.has('experimental')) return true;
+  const changed = row.change === 'changed';
+  const line = changed ? row.before : row.line;
+  const itemLine = changed ? row.beforeItemLine : row.itemLine;
+  if (untagged(line).tags.has('experimental')) return true;
+  if (itemLine && untagged(itemLine).tags.has('experimental')) return true;
   if (/^component /.test(row.item) && row.member === 'experimental')
     return true;
   return pkg === CLI_PACKAGE && /(^|\/)experimental(\/|$)/.test(row.entry);
@@ -1045,10 +1050,13 @@ const rowKey = (pkg, row) =>
  * changed signature for review, not a removal. A package with no comparison
  * yields no row. Not checked here, and left to review (spec:AST-017 FR1): a
  * narrowed type or union edit, an item that loses more overloads than it gains,
- * and a required experimental prop. An untagged member of an experimental item
- * is judged as stable.
+ * and a required experimental prop.
+ * @param {{packages: Array<object>}} apiChanges
+ * @param {{judgeExperimental?: boolean}} [options]  false: experimental rows
+ *   stay in (the merge-base delta; the released delta decides the exemption)
+ * @returns {Array<{pkg: string, key: string, label: string, reason: string}>}
  */
-function incompatibleRowsOf(apiChanges) {
+function incompatibleRowsOf(apiChanges, {judgeExperimental = true} = {}) {
   const rows = [];
   for (const entry of apiChanges?.packages ?? []) {
     if (entry.baseline || entry.baseUnknown) continue;
@@ -1060,7 +1068,7 @@ function incompatibleRowsOf(apiChanges) {
     );
     for (const row of all) {
       if (row.entry === INTERNAL_LIST) continue;
-      if (experimentalRow(entry.pkg, row)) continue;
+      if (judgeExperimental && experimentalRow(entry.pkg, row)) continue;
       const label = [row.entry, row.section, row.item, row.member]
         .filter(Boolean)
         .join(' · ');
@@ -1091,7 +1099,9 @@ function incompatibleRowsOf(apiChanges) {
  * the latest release ships: incompatible against the merge base (this change
  * did it, not an earlier one on main) and against the latest release's surface
  * (a release shipped it, so a caller can depend on it). A member main added
- * after the release and then changes is not a break.
+ * after the release and then changes is not a break. Experimental status is
+ * read from the latest release only, so a released stable row that main tags
+ * experimental is still judged.
  * @param {{baseRecord: string|null, packages: Array<object>}} apiChanges  merge base to head
  * @param {{baseRecord: string|null, packages: Array<object>}} releasedChanges  latest release to head
  * @returns {Array<{pkg: string, label: string, reason: string}>}
@@ -1099,7 +1109,7 @@ function incompatibleRowsOf(apiChanges) {
 export function incompatibleApiRows(apiChanges, releasedChanges) {
   if (!apiChanges?.baseRecord) return [];
   const released = new Set(incompatibleRowsOf(releasedChanges).map(r => r.key));
-  return incompatibleRowsOf(apiChanges)
+  return incompatibleRowsOf(apiChanges, {judgeExperimental: false})
     .filter(r => released.has(r.key))
     .map(({pkg, label, reason}) => ({pkg, label, reason}));
 }
@@ -1160,7 +1170,7 @@ export function apiDeltaInput({
     base: 'merge base',
   });
   if (head.unavailable) return head;
-  if (incompatibleRowsOf(head.delta).length === 0)
+  if (incompatibleRowsOf(head.delta, {judgeExperimental: false}).length === 0)
     return {apiChanges: head.delta, releasedChanges: {packages: []}};
   const released = readDelta({
     outcome: releasedOutcome,
