@@ -49,8 +49,18 @@ import {HoverCard} from './HoverCard';
 import {useHoverCard} from './useHoverCard';
 import {useFocusTrap} from '../hooks/useFocusTrap';
 import {__resetInteractionModalityForTest} from '../utils/interactionModality';
+import {subscribeInput} from '../utils/inputStream';
 
 // Store original matches to restore later
+// A tap leaves the shared input stream's last pointer as touch; the next
+// case's mouse events must not read as a tap's compatibility events.
+afterEach(() => {
+  __resetInteractionModalityForTest();
+  const release = subscribeInput(window, 'pointerover', () => {});
+  fireEvent.pointerOver(document.body, {pointerType: 'mouse'});
+  release();
+});
+
 const originalMatches = HTMLElement.prototype.matches;
 
 // Track popover open state per element
@@ -1674,6 +1684,466 @@ describe('HoverCard', () => {
       fireEvent.mouseEnter(element);
       fireEvent.click(element);
     };
+
+    it('opens nothing when a tap elsewhere leaves the trigger under the finger', async () => {
+      const onOpenChange = vi.fn();
+      render(
+        <>
+          <HoverCard
+            content={<span>Card content</span>}
+            onOpenChange={onOpenChange}
+            touchTrigger="none"
+            delay={0}>
+            Ruby Cheung
+          </HoverCard>
+          <button type="button">Composer pill</button>
+        </>,
+      );
+
+      // The finger presses another control, and the layout then puts the
+      // trigger where the finger lifted.
+      const pill = screen.getByRole('button', {name: 'Composer pill'});
+      fireEvent.pointerOver(pill, {pointerType: 'touch'});
+      fireEvent.pointerDown(pill, {pointerType: 'touch'});
+      fireEvent.pointerUp(pill, {pointerType: 'touch'});
+      // iOS then sends compatibility mouse events there, and no pointer
+      // events to the trigger.
+      const trigger = screen.getByText('Ruby Cheung');
+      fireEvent.mouseOver(trigger);
+      fireEvent.mouseEnter(trigger);
+      fireEvent.mouseMove(trigger);
+      // Chromium also focuses a tapped button; that focus is the tap's too.
+      fireEvent.focusIn(trigger);
+      await new Promise(resolve => setTimeout(resolve, 50));
+      expect(onOpenChange).not.toHaveBeenCalled();
+
+      // A mouse that arrives later still hovers.
+      fireEvent.mouseLeave(trigger);
+      fireEvent.pointerOver(trigger, {pointerType: 'mouse'});
+      fireEvent.mouseEnter(trigger);
+      await waitFor(() => {
+        expect(onOpenChange).toHaveBeenCalledWith(true);
+      });
+    });
+
+    it('opens on focus that script moves after a tap elsewhere', async () => {
+      const onOpenChange = vi.fn();
+      render(
+        <>
+          <HoverCard
+            content={<span>Card content</span>}
+            onOpenChange={onOpenChange}
+            touchTrigger="none"
+            delay={0}>
+            Ruby Cheung
+          </HoverCard>
+          <button type="button">Composer pill</button>
+        </>,
+      );
+      const pill = screen.getByRole('button', {name: 'Composer pill'});
+      fireEvent.pointerOver(pill, {pointerType: 'touch'});
+      fireEvent.pointerDown(pill, {pointerType: 'touch'});
+      fireEvent.pointerUp(pill, {pointerType: 'touch'});
+
+      // The tap's handler moves focus to the trigger; no finger reached it.
+      fireEvent.focusIn(screen.getByText('Ruby Cheung'));
+      await waitFor(() => {
+        expect(onOpenChange).toHaveBeenCalledWith(true);
+      });
+    });
+
+    describe('after a tap leaves the trigger under the finger', () => {
+      const nextTask = async () =>
+        new Promise(resolve => setTimeout(resolve, 0));
+      const windows: {
+        name: string;
+        act: (trigger: HTMLElement, pill: HTMLElement) => Promise<void>;
+      }[] = [
+        {
+          name: "focus that script moves after the tap's click",
+          act: async trigger => {
+            // The browser's click for a press has a click count.
+            fireEvent.click(trigger, {detail: 1});
+            await nextTask();
+            fireEvent.focusIn(trigger);
+          },
+        },
+        {
+          name: 'focus that script moves later, when no click came',
+          act: async trigger => {
+            await new Promise(resolve => setTimeout(resolve, 1100));
+            fireEvent.focusIn(trigger);
+          },
+        },
+        {
+          name: 'focus that the next tap moves in its pointerdown',
+          act: async (trigger, pill) => {
+            fireEvent.pointerDown(pill, {pointerType: 'touch'});
+            fireEvent.focusIn(trigger);
+          },
+        },
+      ];
+
+      it.each(windows)('$name opens the card', async ({act}) => {
+        const onOpenChange = vi.fn();
+        render(
+          <>
+            <HoverCard
+              content={<span>Card content</span>}
+              onOpenChange={onOpenChange}
+              touchTrigger="none"
+              delay={0}>
+              Ruby Cheung
+            </HoverCard>
+            <button type="button">Composer pill</button>
+          </>,
+        );
+        const pill = screen.getByRole('button', {name: 'Composer pill'});
+        const trigger = screen.getByText('Ruby Cheung');
+        fireEvent.pointerOver(pill, {pointerType: 'touch'});
+        fireEvent.pointerDown(pill, {pointerType: 'touch'});
+        fireEvent.pointerUp(pill, {pointerType: 'touch'});
+        fireEvent.mouseOver(trigger);
+        fireEvent.mouseEnter(trigger);
+
+        await act(trigger, pill);
+        await waitFor(() => {
+          expect(onOpenChange).toHaveBeenCalledWith(true);
+        });
+      });
+    });
+
+    it('opens on keyboard focus after a tap elsewhere left the trigger under the finger', async () => {
+      const onOpenChange = vi.fn();
+      render(
+        <>
+          <HoverCard
+            content={<span>Card content</span>}
+            onOpenChange={onOpenChange}
+            touchTrigger="none"
+            delay={0}>
+            Ruby Cheung
+          </HoverCard>
+          <button type="button">Composer pill</button>
+        </>,
+      );
+      const pill = screen.getByRole('button', {name: 'Composer pill'});
+      fireEvent.pointerOver(pill, {pointerType: 'touch'});
+      fireEvent.pointerDown(pill, {pointerType: 'touch'});
+      fireEvent.pointerUp(pill, {pointerType: 'touch'});
+      // The tap's compatibility mouse events reach the trigger it moved under
+      // the finger.
+      const trigger = screen.getByText('Ruby Cheung');
+      fireEvent.mouseOver(trigger);
+      fireEvent.mouseEnter(trigger);
+
+      // A navigation key since the tap makes the next focus a keyboard one.
+      fireEvent.keyDown(document.body, {key: 'Tab'});
+      fireEvent.focusIn(trigger);
+      await waitFor(() => {
+        expect(onOpenChange).toHaveBeenCalledWith(true);
+      });
+    });
+
+    it('closes a mouse-opened card on the compatibility mouseleave of a tap elsewhere', async () => {
+      const onOpenChange = vi.fn();
+      render(
+        <>
+          <HoverCard
+            content={<span>Card content</span>}
+            onOpenChange={onOpenChange}
+            delay={0}
+            hideDelay={0}>
+            Ruby Cheung
+          </HoverCard>
+          <button type="button">Elsewhere</button>
+        </>,
+      );
+      const trigger = screen.getByText('Ruby Cheung');
+      fireEvent.pointerOver(trigger, {pointerType: 'mouse'});
+      fireEvent.mouseEnter(trigger);
+      await waitFor(() => {
+        expect(onOpenChange).toHaveBeenCalledWith(true);
+      });
+
+      const elsewhere = screen.getByRole('button', {name: 'Elsewhere'});
+      fireEvent.pointerOver(elsewhere, {pointerType: 'touch'});
+      fireEvent.pointerDown(elsewhere, {pointerType: 'touch'});
+      fireEvent.pointerUp(elsewhere, {pointerType: 'touch'});
+      fireEvent.mouseLeave(trigger);
+      await waitFor(() => {
+        expect(onOpenChange).toHaveBeenLastCalledWith(false);
+      });
+    });
+
+    it('opens nothing on the focus a tap gives a trigger it mounted under the finger on a page that already hears pointers', async () => {
+      // The page's input stream heard the tap (a Core Link or ClickableCard
+      // keeps it listening), but the modality store starts with the first
+      // HoverCard, which this tap mounts.
+      const frame = document.createElement('iframe');
+      document.body.append(frame);
+      const frameWindow = frame.contentWindow!;
+      const releaseStream = subscribeInput(
+        frameWindow,
+        'pointerover',
+        () => {},
+      );
+      const onOpenChange = vi.fn();
+      try {
+        fireEvent.pointerOver(frameWindow.document.body, {
+          pointerType: 'touch',
+        });
+        fireEvent.pointerDown(frameWindow.document.body, {
+          pointerType: 'touch',
+        });
+        const view = render(
+          <HoverCard
+            content={<span>Card content</span>}
+            onOpenChange={onOpenChange}
+            touchTrigger="none"
+            delay={0}>
+            Ruby Cheung
+          </HoverCard>,
+          {container: frameWindow.document.body},
+        );
+        const trigger = view.getByText('Ruby Cheung');
+        // The tap's compatibility mouse events, and the focus that Chromium's
+        // compatibility mousedown gives the trigger.
+        fireEvent.mouseOver(trigger);
+        fireEvent.mouseEnter(trigger);
+        fireEvent.focusIn(trigger);
+        await new Promise(resolve => setTimeout(resolve, 50));
+        expect(onOpenChange).not.toHaveBeenCalled();
+
+        // A navigation key since the tap makes the next focus a keyboard one.
+        fireEvent.focusOut(trigger);
+        fireEvent.keyDown(frameWindow.document.body, {key: 'Tab'});
+        fireEvent.focusIn(trigger);
+        await waitFor(() => {
+          expect(onOpenChange).toHaveBeenCalledWith(true);
+        });
+        view.unmount();
+      } finally {
+        releaseStream();
+        frame.remove();
+      }
+    });
+
+    it('opens nothing on a finger tap on a device with no pointer that can hover, when the type heard last is an older mouse', async () => {
+      // The page heard a mouse (since detached) while something outside Core
+      // listened. No Core listener hears the finger tap that mounts the
+      // page's first HoverCard under the finger.
+      const frame = document.createElement('iframe');
+      document.body.append(frame);
+      const frameWindow = frame.contentWindow!;
+      Object.defineProperty(frameWindow, 'matchMedia', {
+        configurable: true,
+        value: (query: string) => ({
+          matches: query === '(any-hover: none)',
+          media: query,
+          onchange: null,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          addListener: () => {},
+          removeListener: () => {},
+          dispatchEvent: () => false,
+        }),
+      });
+      const releaseStream = subscribeInput(
+        frameWindow,
+        'pointerover',
+        () => {},
+      );
+      fireEvent.pointerOver(frameWindow.document.body, {pointerType: 'mouse'});
+      releaseStream();
+      const onOpenChange = vi.fn();
+      const view = render(
+        <HoverCard
+          content={<span>Card content</span>}
+          onOpenChange={onOpenChange}
+          touchTrigger="none"
+          delay={0}>
+          Ruby Cheung
+        </HoverCard>,
+        {container: frameWindow.document.body},
+      );
+      try {
+        const trigger = view.getByText('Ruby Cheung');
+        fireEvent.mouseOver(trigger);
+        fireEvent.mouseEnter(trigger);
+        fireEvent.mouseMove(trigger);
+        await new Promise(resolve => setTimeout(resolve, 50));
+        expect(onOpenChange).not.toHaveBeenCalled();
+      } finally {
+        view.unmount();
+        frame.remove();
+      }
+    });
+
+    it('opens on script focus after the click of a tap that adds the first trigger in a frame, after an earlier gesture clicked', async () => {
+      // An earlier tap in the page clicked, so its gesture has clicked. The
+      // gesture counter does not count the frame's document yet, so it does
+      // not count the tap that adds the frame's first trigger.
+      fireEvent.pointerDown(document.body, {pointerType: 'touch'});
+      fireEvent.click(document.body, {detail: 1});
+      const frame = document.createElement('iframe');
+      document.body.append(frame);
+      const frameWindow = frame.contentWindow!;
+      const onOpenChange = vi.fn();
+      const view = render(
+        <HoverCard
+          content={<span>Card content</span>}
+          onOpenChange={onOpenChange}
+          touchTrigger="none"
+          delay={0}>
+          Ruby Cheung
+        </HoverCard>,
+        {container: frameWindow.document.body},
+      );
+      try {
+        const trigger = view.getByText('Ruby Cheung');
+        fireEvent.pointerOver(frameWindow.document.body, {
+          pointerType: 'touch',
+        });
+        // The tap's compatibility mouse events, then its click.
+        fireEvent.mouseOver(trigger);
+        fireEvent.mouseEnter(trigger);
+        fireEvent.click(frameWindow.document.body, {detail: 1});
+        await new Promise(resolve => setTimeout(resolve, 0));
+        // Script focus once the tap's click has run.
+        fireEvent.focusIn(trigger);
+        await waitFor(() => {
+          expect(onOpenChange).toHaveBeenCalledWith(true);
+        });
+      } finally {
+        view.unmount();
+        frame.remove();
+      }
+    });
+
+    it('opens nothing on the focus a tap gives a trigger it mounted under the finger on a page that heard no pointer', async () => {
+      // A window whose input stream and modality store heard no pointer: a
+      // phone's tap on a control outside Core mounted the page's first
+      // HoverCard under the finger.
+      const frame = document.createElement('iframe');
+      document.body.append(frame);
+      const frameWindow = frame.contentWindow!;
+      Object.defineProperty(frameWindow, 'matchMedia', {
+        configurable: true,
+        value: (query: string) => ({
+          matches: query === '(any-hover: none)',
+          media: query,
+          onchange: null,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          addListener: () => {},
+          removeListener: () => {},
+          dispatchEvent: () => false,
+        }),
+      });
+      const onOpenChange = vi.fn();
+      const view = render(
+        <HoverCard
+          content={<span>Card content</span>}
+          onOpenChange={onOpenChange}
+          touchTrigger="none"
+          delay={0}>
+          Ruby Cheung
+        </HoverCard>,
+        {container: frameWindow.document.body},
+      );
+      try {
+        const trigger = view.getByText('Ruby Cheung');
+        // The tap's compatibility mouse events, and the focus that Chromium's
+        // compatibility mousedown gives the trigger.
+        fireEvent.mouseOver(trigger);
+        fireEvent.mouseEnter(trigger);
+        fireEvent.focusIn(trigger);
+        await new Promise(resolve => setTimeout(resolve, 50));
+        expect(onOpenChange).not.toHaveBeenCalled();
+
+        // A navigation key since the tap makes the next focus a keyboard one.
+        fireEvent.focusOut(trigger);
+        fireEvent.keyDown(frameWindow.document.body, {key: 'Tab'});
+        fireEvent.focusIn(trigger);
+        await waitFor(() => {
+          expect(onOpenChange).toHaveBeenCalledWith(true);
+        });
+      } finally {
+        view.unmount();
+        frame.remove();
+      }
+    });
+
+    it('opens nothing on a mouse arrival when the device has no pointer that can hover', async () => {
+      const noHover = (query: string) => ({
+        matches: query === '(any-hover: none)',
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      });
+      // A window whose input stream has heard no pointer yet: a phone's tap
+      // that mounted the trigger under the finger before anything listened.
+      const frame = document.createElement('iframe');
+      document.body.append(frame);
+      const frameWindow = frame.contentWindow!;
+      Object.defineProperty(frameWindow, 'matchMedia', {
+        configurable: true,
+        value: noHover,
+      });
+      const onOpenChange = vi.fn();
+      const view = render(
+        <HoverCard
+          content={<span>Card content</span>}
+          onOpenChange={onOpenChange}
+          touchTrigger="none"
+          delay={0}>
+          Ruby Cheung
+        </HoverCard>,
+        {container: frameWindow.document.body},
+      );
+      fireEvent.mouseEnter(view.getByText('Ruby Cheung'));
+      await new Promise(resolve => setTimeout(resolve, 50));
+      expect(onOpenChange).not.toHaveBeenCalled();
+      view.unmount();
+      frame.remove();
+
+      // Once a mouse announces itself, it hovers, whatever the media query
+      // says (Chromium reports no hover pointer under touch emulation).
+      const original = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        value: noHover,
+      });
+      try {
+        const onMouseOpen = vi.fn();
+        render(
+          <HoverCard
+            content={<span>Card content</span>}
+            onOpenChange={onMouseOpen}
+            touchTrigger="none"
+            delay={0}>
+            Ruby Cheung
+          </HoverCard>,
+        );
+        const trigger = screen.getByText('Ruby Cheung');
+        fireEvent.pointerOver(trigger, {pointerType: 'mouse'});
+        fireEvent.mouseEnter(trigger);
+        await waitFor(() => {
+          expect(onMouseOpen).toHaveBeenCalledWith(true);
+        });
+      } finally {
+        if (original == null) {
+          Reflect.deleteProperty(window, 'matchMedia');
+        } else {
+          Object.defineProperty(window, 'matchMedia', original);
+        }
+      }
+    });
 
     it('opens on a tap when the trigger performs no action', async () => {
       const onOpenChange = vi.fn();

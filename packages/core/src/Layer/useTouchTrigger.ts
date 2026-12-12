@@ -53,7 +53,14 @@ import {
   type RefObject,
 } from 'react';
 import {useCommittedRef} from '../hooks/useCommittedRef';
-import {TOUCH_POINTER_TYPES, useTapRecognizer} from './gestureCounter';
+import {
+  TOUCH_POINTER_TYPES,
+  afterGestureClick,
+  currentGesture,
+  currentGestureHasClicked,
+  listenForGestures,
+  useTapRecognizer,
+} from './gestureCounter';
 import {noteOutsideDismissal} from './outsidePress';
 import {
   innermostInteractive,
@@ -66,6 +73,7 @@ import {
   isTextEntrySincePointer,
   useInteractionModalityTrackingFor,
 } from '../utils/interactionModality';
+import {getLastPointerType, subscribeInput} from '../utils/inputStream';
 
 /**
  * How a hover layer behaves on a touch pointer.
@@ -299,6 +307,30 @@ export interface UseTouchTriggerInternalReturn extends UseTouchTriggerReturn {
    * rules as a tap it sees, and arms the outside dismissal when it opens.
    */
   answerTap: (tapEvent: Event | null) => void;
+  /**
+   * Whether a mouse arrival on the trigger comes from a finger. The
+   * trigger's own finger counts, and so does a last document pointer that
+   * was a finger. Until the stream hears a pointer after this trigger
+   * attaches, a device with no pointer that can hover counts. Gate
+   * hover-opening on it. A leave keeps
+   * the trigger's own check, so a mouse-opened layer still closes.
+   */
+  isTouchHover: () => boolean;
+  /**
+   * Call on the trigger's mouse arrival; returns `isTouchHover()`. A finger's
+   * arrival on a trigger with no pointer of its own makes the focus that tap
+   * gives it touch in `isTouchInteraction()`.
+   */
+  handleMouseArrival: () => boolean;
+  /** Call on the trigger's mouse departure: the tap that arrived has ended. */
+  handleMouseDeparture: () => void;
+  /**
+   * Call from the trigger's ref callback each time it sets or clears the
+   * trigger. It holds the input stream's pointer events for
+   * `isTouchHover()` while a trigger is attached, and releases them when
+   * none is.
+   */
+  syncPointerStream: () => void;
 }
 
 /**
@@ -329,6 +361,62 @@ export function useTouchTrigger(
     handlePointerDown: touch.handlePointerDown,
     clearTapOpen: touch.clearTapOpen,
   };
+}
+
+function windowOf(trigger: Element | null): Window | null {
+  return (
+    trigger?.ownerDocument.defaultView ??
+    (typeof window === 'undefined' ? null : window)
+  );
+}
+
+/**
+ * The last pointer type the shared input stream heard in the trigger's
+ * window. A mouse or pen sends `pointerover` before its `mouseover`. A tap's
+ * compatibility mouse events have no pointer of their own.
+ */
+function lastPointerTypeAt(trigger: Element | null): string | null {
+  const view = windowOf(trigger);
+  return view == null ? null : getLastPointerType(view);
+}
+
+/**
+ * Calls `callback` once, in the task after the next browser click in `view`.
+ * A tap the gesture counter did not count (one that adds a frame's first
+ * trigger) still ends there. Returns the cancel.
+ */
+function afterNextClickIn(view: Window, callback: () => void): () => void {
+  let timer: number | null = null;
+  const onClick = (event: MouseEvent) => {
+    if (event.detail === 0) {
+      return;
+    }
+    view.removeEventListener('click', onClick, true);
+    timer = view.setTimeout(callback, 0);
+  };
+  view.addEventListener('click', onClick, true);
+  return () => {
+    view.removeEventListener('click', onClick, true);
+    if (timer != null) {
+      view.clearTimeout(timer);
+    }
+  };
+}
+
+/**
+ * How long a finger's arrival lasts when no click ends its tap. iOS WebKit
+ * can wait for page changes after a tap's compatibility mouseover before it
+ * sends the rest of the tap's mouse events.
+ */
+const FINGER_ARRIVAL_MS = 1000;
+
+/**
+ * Whether the trigger's device has no pointer that can hover, as on a phone:
+ * every mouse event there is a tap's compatibility event.
+ */
+function hasNoHoverPointer(trigger: Element | null): boolean {
+  const view = trigger?.ownerDocument.defaultView;
+  return view?.matchMedia?.('(any-hover: none)').matches === true;
 }
 
 /**
@@ -459,19 +547,118 @@ export function useTouchTriggerInternal(
 
   // Releases the outside-dismiss listener on unmount.
   useEffect(() => disarmOutsideDismiss, [disarmOutsideDismiss]);
+
+  // A finger's compatibility arrival on a trigger that saw no pointer of its
+  // own: a tap moved the trigger under the finger. It lasts for that tap's
+  // gesture: until one task after the tap's click, or FINGER_ARRIVAL_MS
+  // without a click. A new gesture (a press or a key), the trigger's own
+  // pointer and its mouse departure end it sooner.
+  const fingerArrivalRef = useRef<{
+    gesture: number;
+    view: Window;
+    timer: number;
+    cancelClick: () => void;
+  } | null>(null);
+  const endFingerArrival = useCallback(() => {
+    const arrival = fingerArrivalRef.current;
+    fingerArrivalRef.current = null;
+    if (arrival != null) {
+      arrival.view.clearTimeout(arrival.timer);
+      arrival.cancelClick();
+    }
+  }, []);
+
+  // While a hover trigger is attached, the shared input stream hears
+  // `pointerover` in the trigger's window, so it knows the last pointer's type.
+  // The gesture counter also counts that window's presses and keys. A trigger
+  // that moves to another window subscribes there.
+  const pointerStreamRef = useRef<{
+    view: Window;
+    release: () => void;
+  } | null>(null);
+  // Whether the stream heard a pointer since this trigger subscribed. A type
+  // heard before that can be stale: a stylus put down, or a mouse since
+  // detached.
+  const hasHeardPointerRef = useRef(false);
+  const syncPointerStream = useCallback(() => {
+    const trigger = triggerRef.current;
+    const view = trigger == null ? null : windowOf(trigger);
+    const held = pointerStreamRef.current;
+    if (held?.view === view) {
+      return;
+    }
+    held?.release();
+    pointerStreamRef.current = null;
+    hasHeardPointerRef.current = false;
+    endFingerArrival();
+    if (view == null) {
+      return;
+    }
+    listenForGestures(trigger?.ownerDocument);
+    pointerStreamRef.current = {
+      view,
+      release: subscribeInput(view, 'pointerover', () => {
+        hasHeardPointerRef.current = true;
+      }),
+    };
+  }, [triggerRef, endFingerArrival]);
+
+  // Whether the trigger's focus comes from a finger. A finger's arrival
+  // decides alone while it lasts, because the modality store can miss the
+  // press of a tap that mounts the trigger. Otherwise the trigger's own last
+  // pointer decides. A navigation key ends that until the next pointer press.
   const isTouchInteraction = useCallback(
     () =>
-      isTouchPointerRef.current && isTextEntrySincePointer(triggerRef.current),
+      fingerArrivalRef.current?.gesture === currentGesture() ||
+      (isTouchPointerRef.current &&
+        isTextEntrySincePointer(triggerRef.current)),
     [triggerRef],
   );
 
-  const handlePointerEnter = useCallback((event: PointerEvent) => {
-    // Only a finger is hoverless on arrival. A pen in detection range hovers
-    // like a mouse, and treating its arrival as touch would bail out of the
-    // hover path and leave a stylus user with no tooltip at all. A pen that
-    // presses is a tap, and `handlePointerDown` still reads it as one.
-    isTouchPointerRef.current = event.pointerType === 'touch';
-  }, []);
+  const isTouchHover = useCallback(() => {
+    if (isTouchPointerRef.current) {
+      return true;
+    }
+    const trigger = triggerRef.current;
+    // A pointer heard since this trigger subscribed decides. Until then, a
+    // device with no pointer that can hover sends only a tap's compatibility
+    // events, whatever type the page heard before.
+    return (
+      lastPointerTypeAt(trigger) === 'touch' ||
+      (!hasHeardPointerRef.current && hasNoHoverPointer(trigger))
+    );
+  }, [triggerRef]);
+
+  const handleMouseArrival = useCallback(() => {
+    const isFinger = isTouchHover();
+    const view = windowOf(triggerRef.current);
+    endFingerArrival();
+    if (isFinger && !isTouchPointerRef.current && view != null) {
+      fingerArrivalRef.current = {
+        gesture: currentGesture(),
+        view,
+        timer: view.setTimeout(endFingerArrival, FINGER_ARRIVAL_MS),
+        cancelClick: currentGestureHasClicked()
+          ? afterNextClickIn(view, endFingerArrival)
+          : afterGestureClick(endFingerArrival),
+      };
+    }
+    return isFinger;
+  }, [isTouchHover, triggerRef, endFingerArrival]);
+
+  const handleMouseDeparture = endFingerArrival;
+
+  const handlePointerEnter = useCallback(
+    (event: PointerEvent) => {
+      // Only a finger is hoverless on arrival. A pen in detection range hovers
+      // like a mouse, and treating its arrival as touch would bail out of the
+      // hover path and leave a stylus user with no tooltip at all. A pen that
+      // presses is a tap, and `handlePointerDown` still reads it as one.
+      isTouchPointerRef.current = event.pointerType === 'touch';
+      endFingerArrival();
+    },
+    [endFingerArrival],
+  );
 
   // A tap's `click` runs this after a commit. It reads that commit's props
   // through `answerTapRef`.
@@ -525,6 +712,7 @@ export function useTouchTriggerInternal(
     (event: PointerEvent): boolean => {
       const isTouch = TOUCH_POINTER_TYPES.has(event.pointerType);
       isTouchPointerRef.current = isTouch;
+      endFingerArrival();
       if (!isTouch || isControlled) {
         tapRecognizer.forget();
         return false;
@@ -538,7 +726,7 @@ export function useTouchTriggerInternal(
       );
       return true;
     },
-    [isControlled, triggerRef, tapRecognizer, answerTapRef],
+    [isControlled, triggerRef, tapRecognizer, answerTapRef, endFingerArrival],
   );
 
   // A layer closed by any other path (Escape, a consumer, the browser) leaves
@@ -567,5 +755,9 @@ export function useTouchTriggerInternal(
     clearTapOpen: disarmOutsideDismiss,
     armOutsideDismiss,
     answerTap,
+    isTouchHover,
+    handleMouseArrival,
+    handleMouseDeparture,
+    syncPointerStream,
   };
 }

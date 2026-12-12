@@ -516,6 +516,9 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     clearTapOpen,
     armOutsideDismiss,
     answerTap,
+    handleMouseArrival,
+    handleMouseDeparture,
+    syncPointerStream,
   } = useTouchTriggerInternal(
     {
       touchTrigger,
@@ -636,11 +639,11 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     // A tap synthesizes mouseenter. On touch the tap path owns the decision,
     // so hover must not also fire — including the tap that just opened the
     // tooltip, which would otherwise be double-handled.
-    if (isTouchPointerRef.current) {
+    if (handleMouseArrival()) {
       return;
     }
     scheduleShow();
-  }, [isTouchPointerRef, scheduleShow]);
+  }, [handleMouseArrival, scheduleShow]);
 
   // Set from a mouse or pen's arrival on the trigger until it first moves
   // there. A browser also sends the arrival when the trigger appears or
@@ -676,6 +679,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       // On touch the synthesized mouseleave arrives with the next tap elsewhere,
       // which the outside-tap dismissal already handles — and handling it here
       // too would close the tooltip behind the tap-open bookkeeping's back.
+      handleMouseDeparture();
       if (isTouchPointerRef.current) {
         return;
       }
@@ -691,7 +695,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       }
       scheduleHide();
     },
-    [isTouchPointerRef, layerId, scheduleHide],
+    [handleMouseDeparture, isTouchPointerRef, layerId, scheduleHide],
   );
 
   // Under `auto`, whether focus counts is decided when it arrives, and a
@@ -979,6 +983,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       el.addEventListener('focusout', onHeldFocusOut);
       triggerRef.current = el;
       syncMouseMoveHold();
+      syncPointerStream();
 
       // A trigger that attaches again after its wiring was removed
       // (DropdownMenu's Button as its menu closes) missed the focus that
@@ -1048,6 +1053,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
           // same commit. The release waits for that, so the window keeps the
           // mouse's last point.
           queueMicrotask(syncMouseMoveHold);
+          queueMicrotask(syncPointerStream);
         }
         // This cleanup runs before the commit's insertion Effects write the
         // flags, so the detach settles once they are written.
@@ -1057,7 +1063,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       detachTriggerRef.current = detach;
       return detach;
     },
-    [handlersRef, settleDetach, syncMouseMoveHold],
+    [handlersRef, settleDetach, syncMouseMoveHold, syncPointerStream],
   );
 
   // Combined ref - shorthand for calling both positionRef and interactionRef
