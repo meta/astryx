@@ -4,19 +4,22 @@
  * @file useSegmentedTouchTracking.test.ts
  * @input useSegmentedTouchTracking.ts's segment resolution
  * @output Proof of which segment a finger counts for, the rule the
- *   action-group tracker resolves the highlight and the commit with
+ *   action-group tracker resolves the highlight and the commit with, and when
+ *   a cancelled press reveals its segment
  * @position Testing for /packages/core/src/SegmentedControl/useSegmentedTouchTracking.ts
  */
 
-import {describe, expect, it} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import {createActionGroupTracker} from '../hooks/actionGroupTracker';
 import {HIT_INSET_PROPERTIES} from '../utils/hitArea';
 import {SEGMENT_SELECTOR} from './useSegmentedSelectionMotion';
 import {
+  cancelRevealsFocus,
   createSegmentLiftTarget,
   liftTargetAt,
   measureLiftArea,
   measureSegments,
+  revealFocusedIn,
   segmentTargetAt,
   type SegmentSpan,
 } from './useSegmentedTouchTracking';
@@ -224,5 +227,57 @@ describe('a lift through the tracker, when a caller wraps the segments', () => {
     expect(liftAt(wrappedTrack(rows), 160, 40)).toBe('b');
     expect(liftAt(wrappedTrack(rows), 160, 80)).toBe('e');
     expect(liftAt(wrappedTrack(rows), 60, 120)).toBe('g');
+  });
+});
+
+describe('a cancelled press on a scrolling track', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('reveals its focused segment for a mouse, or for any pointer once the window has lost focus', () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    expect(cancelRevealsFocus('mouse', document)).toBe(true);
+    // The browser took the touch or the pen to scroll: the track stays.
+    expect(cancelRevealsFocus('touch', document)).toBe(false);
+    expect(cancelRevealsFocus('pen', document)).toBe(false);
+    // A window blur ended the press.
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    expect(cancelRevealsFocus('pen', document)).toBe(true);
+    expect(cancelRevealsFocus('touch', document)).toBe(true);
+  });
+});
+
+describe('a press that commits nothing on a scrolling track', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("reveals the focused segment of a control in another window's document", () => {
+    // An app can render the control into a same-origin iframe or a popup.
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const frameDocument = frame.contentDocument;
+    if (frameDocument == null) {
+      throw new Error('The frame has no document.');
+    }
+    const track = frameDocument.createElement('div');
+    const segment = frameDocument.createElement('button');
+    segment.setAttribute('role', 'radio');
+    track.append(segment);
+    frameDocument.body.append(track);
+    const box = (left: number, right: number) => () =>
+      DOMRect.fromRect({x: left, y: 0, width: right - left, height: 32});
+    track.getBoundingClientRect = box(0, 100);
+    // Cut off past the track's end.
+    segment.getBoundingClientRect = box(120, 180);
+    const scrollBy = vi.fn();
+    track.scrollBy = scrollBy;
+    segment.focus();
+
+    revealFocusedIn(track, false);
+
+    expect(scrollBy).toHaveBeenCalledWith({left: 80, behavior: 'instant'});
+    frame.remove();
   });
 });

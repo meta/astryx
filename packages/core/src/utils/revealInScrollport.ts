@@ -5,7 +5,8 @@
  * @input A horizontal scroller and an element inside it
  * @output revealInScrollport, which scrolls only that scroller so the element
  *   shows inside the scroller's inline scroll padding
- * @position Shared by TabList's tab reveal and DateRangeInput's preset chips
+ * @position Shared by TabList's tab reveal, DateRangeInput's preset chips and
+ *   SegmentedControl's scrolling track
  */
 
 import {isRtlElement} from '../hooks/isRtlElement';
