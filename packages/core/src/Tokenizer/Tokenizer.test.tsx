@@ -3370,6 +3370,49 @@ describe('Tokenizer', () => {
       expect(screen.queryByText('Local error')).not.toBeInTheDocument();
     });
 
+    it('marks the input invalid from the group error, not the status the group drops', () => {
+      render(
+        <InputGroup label="Recipients" status={{type: 'error', message: 'Bad'}}>
+          <InputGroupText>To</InputGroupText>
+          <Tokenizer
+            label="People"
+            isLabelHidden
+            status={{type: 'success', message: 'Fine'}}
+            searchSource={userSource}
+            value={[]}
+            onChange={() => {}}
+          />
+        </InputGroup>,
+      );
+
+      expect(
+        screen.getByRole('combobox', {name: 'Recipients People'}),
+      ).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    it('leaves the bottom-sheet trigger button unmarked under a group error', () => {
+      const {container} = render(
+        <InputGroup label="Recipients" status={{type: 'error', message: 'Bad'}}>
+          <InputGroupText>To</InputGroupText>
+          <Tokenizer
+            label="People"
+            isLabelHidden
+            presentation="bottom-sheet"
+            searchSource={userSource}
+            value={[]}
+            onChange={() => {}}
+          />
+        </InputGroup>,
+      );
+
+      // WAI-ARIA 1.2 gives a button no aria-invalid, so only the inline
+      // combobox carries the group's error (spec InputGroup FR7).
+      const trigger = container.querySelector('button[aria-haspopup="dialog"]');
+      expect(trigger).not.toBeNull();
+      expect(trigger).not.toHaveAttribute('aria-invalid');
+      expect(screen.queryByRole('combobox')).toBeNull();
+    });
+
     it('forwards the ref and DOM props to the combobox input in a group', () => {
       const ref = vi.fn();
       const renderGrouped = () => (
