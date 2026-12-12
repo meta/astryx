@@ -134,7 +134,7 @@ describe('PowerSearchFilterEditor', () => {
     expect(valueInput()).toHaveValue('open');
   });
 
-  it('moves focus to the value control when it opens and when a new field remounts it', async () => {
+  it('moves focus to the value control when it opens, and when the filter prop names another field', async () => {
     const {rerender} = render(
       <PowerSearchFilterEditor
         config={config}
@@ -147,7 +147,6 @@ describe('PowerSearchFilterEditor', () => {
     await waitFor(() => expect(valueInput()).toHaveFocus());
     expect(valueInput()).toHaveValue('open');
 
-    selectorTriggers()[0].focus();
     rerender(
       <PowerSearchFilterEditor
         config={config}
@@ -158,6 +157,29 @@ describe('PowerSearchFilterEditor', () => {
       />,
     );
     await waitFor(() => expect(valueInput()).toHaveValue('high'));
+    await waitFor(() => expect(valueInput()).toHaveFocus());
+  });
+
+  it('moves focus to the new value control when a field is chosen in the editor', async () => {
+    render(
+      <PowerSearchFilterEditor
+        config={config}
+        filter={statusFilter}
+        mode="edit"
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(valueInput()).toHaveFocus());
+    const firstValue = valueInput();
+
+    fireEvent.click(screen.getByRole('combobox', {name: 'Field'}));
+    fireEvent.click(
+      screen.getByRole('option', {name: 'Priority', hidden: true}),
+    );
+
+    await waitFor(() => expect(valueInput()).not.toBe(firstValue));
+    expect(valueInput()).toHaveValue('');
     await waitFor(() => expect(valueInput()).toHaveFocus());
   });
 

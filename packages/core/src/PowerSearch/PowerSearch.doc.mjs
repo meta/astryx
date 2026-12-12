@@ -330,15 +330,15 @@ const [filters, setFilters] = useState<readonly PowerSearchFilter[]>([]);
       name: "PowerSearchFilterEditor",
       displayName: "PowerSearch Filter Editor",
       description:
-        "The built-in filter editor: field, operator and value controls with save and cancel. Render it from a custom `components.Editor` override to keep the default editor.",
+        "The built-in filter editor's controls: field, operator and value controls with save and cancel. Render it from a custom `components.Editor` override to reuse them. PowerSearch's `maxOperatorMenuItems` and a typed opening query do not reach it.",
       props: [
         {name: "config", type: "PowerSearchConfig", description: "The search configuration.", required: true},
         {name: "filter", type: "PartialFilter", description: "The filter being created or edited.", required: true},
-        {name: "mode", type: "'create' | 'edit'", description: "Whether the editor creates a filter or edits one. Only edit offers Delete.", required: true},
+        {name: "mode", type: "'create' | 'edit'", description: "Whether the editor creates a filter or edits one. Only edit offers Delete, and not when read-only.", required: true},
         {name: "onSave", type: "(filter: PowerSearchFilter | null) => void", description: "Called with the saved filter, or with null when Delete removes it.", required: true},
         {name: "onCancel", type: "() => void", description: "Called when Cancel or Escape leaves the editor without saving.", required: true},
         {name: "saveButtonLabel", type: "string", description: "Label of the save button.", default: "'Apply' (localized)"},
-        {name: "isReadOnly", type: "boolean", description: "Disables the field, operator and value controls and hides Delete.", default: "false"},
+        {name: "isReadOnly", type: "boolean", description: "Whether the filter is read-only: the field, operator and value controls are disabled and Delete does not show.", default: "false"},
         {name: "timezoneID", type: "string", description: "The zone the field reads date values in."},
       ],
     },
@@ -717,11 +717,11 @@ export const docsZh = {
       name: 'PowerSearchFilterEditor',
       displayName: 'PowerSearch Filter Editor',
       description:
-        '内置的筛选编辑器：字段、运算符和值控件，以及保存和取消。在自定义 `components.Editor` 覆盖中渲染它，可保留默认编辑器。',
+        '内置筛选编辑器的控件：字段、运算符和值控件，以及保存和取消。在自定义 `components.Editor` 覆盖中渲染它可复用这些控件。PowerSearch 的 `maxOperatorMenuItems` 和输入的初始查询不会传给它。',
       props: [
         {name: 'config', type: 'PowerSearchConfig', description: '搜索配置。', required: true},
         {name: 'filter', type: 'PartialFilter', description: '正在创建或编辑的筛选条件。', required: true},
-        {name: 'mode', type: "'create' | 'edit'", description: '编辑器是创建筛选条件还是编辑已有条件。只有 edit 提供删除。', required: true},
+        {name: 'mode', type: "'create' | 'edit'", description: '编辑器是创建筛选条件还是编辑已有条件。只有 edit 提供删除，只读时除外。', required: true},
         {name: 'onSave', type: '(filter: PowerSearchFilter | null) => void', description: '以保存的筛选条件调用；删除时以 null 调用。', required: true},
         {name: 'onCancel', type: '() => void', description: '通过取消或 Escape 不保存而离开编辑器时调用。', required: true},
         {name: 'saveButtonLabel', type: 'string', description: '保存按钮的标签。', default: "'Apply'（本地化）"},
@@ -871,11 +871,11 @@ export const docsDense = {
     {
       name: 'PowerSearchFilterEditor',
       description:
-        'built-in filter editor (field, operator, value controls + save/cancel); render it from a custom components.Editor override to keep the default',
+        'built-in filter editor controls (field, operator, value + save/cancel); render from a custom components.Editor override to reuse them; maxOperatorMenuItems and the typed opening query do not reach it',
       propDescriptions: {
         config: 'the search config',
         filter: 'the filter being created or edited',
-        mode: 'create or edit; only edit offers Delete',
+        mode: 'create or edit; only edit offers Delete, unless read-only',
         onSave: 'called with the saved filter, or null on Delete',
         onCancel: 'Cancel or Escape left without saving',
         saveButtonLabel: "save button label; default localized 'Apply'",

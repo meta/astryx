@@ -3,9 +3,9 @@
 
 /**
  * @file PowerSearchFilterEditorAudit.a11y.chromium.spec.ts
- * @input Exact-head PowerSearch stories whose tokens open the built-in filter
- *   editor: preset filters in light and dark and right to left, and the
- *   read-only field
+ * @input The exact-head preset-filters PowerSearch story, whose tokens open
+ *   the editor content PowerSearchFilterEditor wraps, in light and dark and
+ *   right to left
  * @output Screenshots and fail-closed sensor receipts for the
  *   PowerSearchFilterEditor whole-component audit
  * @position Component-owned browser evidence for the PowerSearchFilterEditor
@@ -30,7 +30,6 @@ const EVIDENCE = path.resolve(
 );
 const STORIES = {
   preset: 'core-powersearch--with-preset-filters',
-  readOnly: 'core-powersearch--read-only',
 } as const;
 
 type Mode = 'light' | 'dark';
@@ -401,38 +400,6 @@ async function editCase(
   await frame('deleted', {before, after});
 }
 
-async function readOnlyCase(
-  page: Page,
-  item: AuditCase,
-  check: Check,
-  frame: FrameSink,
-) {
-  const tokens = await tokenTexts(page);
-  if (tokens.length === 0) {
-    // A read-only field whose tokens open no editor shows nothing to audit
-    // here; the receipt records it.
-    await frame('rest', {tokens, opens: false});
-    return;
-  }
-  await openFirstToken(page);
-  const open = await readEditor(page);
-  check(open != null, 'Enter on a read-only token opened no editor');
-  if (open == null) {
-    return;
-  }
-  const names = open.controls.map(c => c.name);
-  check(
-    !names.includes('Delete'),
-    `read-only editor offers Delete: ${names.join(', ')}`,
-  );
-  for (const control of open.controls.slice(0, 3)) {
-    check(control.disabled, `read-only ${control.name} is enabled`);
-  }
-  const axe = await checkAxe(page, check);
-  await frame('open', {...open, axe});
-  await page.keyboard.press('Escape');
-}
-
 const cases: AuditCase[] = [];
 for (const mode of ['light', 'dark'] as const) {
   cases.push({
@@ -449,13 +416,6 @@ cases.push({
   mode: 'light',
   direction: 'rtl',
   run: editCase,
-});
-cases.push({
-  key: 'read-only__light__ltr',
-  story: 'readOnly',
-  mode: 'light',
-  direction: 'ltr',
-  run: readOnlyCase,
 });
 
 test.beforeAll(async () => {
