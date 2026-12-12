@@ -20,7 +20,10 @@ import {declaredColorModes} from './color-modes.mjs';
 import {inspectPackageExport} from './package-exports.mjs';
 import {themeImportPackage} from './theme-discovery.mjs';
 import {isLocalThemeOwner, projectPath} from '../config/theme-state.mjs';
-import {formatCliCommand} from '../env/package-manager.mjs';
+import {
+  formatCliCommand,
+  quoteCommandArgument,
+} from '../env/package-manager.mjs';
 import {addMatchingCore, listedPackageInstall} from '../release/notices.mjs';
 
 export class ThemeImportError extends Error {
@@ -159,12 +162,18 @@ export function themePackageDir(theme, cwd) {
  * @param {import('./theme-discovery.mjs').DiscoveredTheme} theme
  * @param {string} cwd
  * @param {number} ownerThemeCount
+ * @param {boolean} sharedSlug
  */
-function resolvePackageTheme(theme, cwd, ownerThemeCount) {
+function resolvePackageTheme(theme, cwd, ownerThemeCount, sharedSlug) {
   const importPackage = themeImportPackage(theme);
   const packageDir = themePackageDir(theme, cwd);
   if (!packageDir) {
-    const add = formatCliCommand(`theme add ${theme.slug}`, cwd);
+    // A bare add of a slug another theme shares picks the local theme, or
+    // refuses between packages, so the add names this package.
+    const add = formatCliCommand(
+      `theme add ${theme.slug}${sharedSlug ? ` --package ${quoteCommandArgument(importPackage)}` : ''}`,
+      cwd,
+    );
     // A package the app lists but has not installed, as in a fresh clone,
     // comes from installing the app's dependencies, at the version it lists.
     const listed = listedPackageInstall(cwd, importPackage);
@@ -282,7 +291,7 @@ export function builtColorMode(moduleFile, exportName) {
 /**
  * Resolve a discovered theme to app imports.
  * @param {import('./theme-discovery.mjs').DiscoveredTheme} theme
- * @param {{cwd?: string, ownerThemeCount?: number}} [options]
+ * @param {{cwd?: string, ownerThemeCount?: number, sharedSlug?: boolean}} [options]
  * @returns {import('../config/theme-state.mjs').ResolvedAppTheme}
  */
 export function resolveThemeImports(theme, options = {}) {
@@ -293,5 +302,10 @@ export function resolveThemeImports(theme, options = {}) {
   ) {
     return resolveLocalTheme(theme, cwd);
   }
-  return resolvePackageTheme(theme, cwd, options.ownerThemeCount ?? 1);
+  return resolvePackageTheme(
+    theme,
+    cwd,
+    options.ownerThemeCount ?? 1,
+    options.sharedSlug ?? false,
+  );
 }

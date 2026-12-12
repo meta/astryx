@@ -1485,6 +1485,10 @@ export async function checkAppThemes(cwd) {
         resolvedTheme = resolveDoctorThemeImports(theme, {
           cwd: state.projectDir,
           ownerThemeCount: ownerCounts.get(owner) ?? 1,
+          sharedSlug: available.some(
+            candidate =>
+              candidate.slug === slug && themeRecordOwner(candidate) !== owner,
+          ),
         });
       } catch (error) {
         resolutionProblems.push({

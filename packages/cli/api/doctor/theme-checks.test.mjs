@@ -1117,6 +1117,17 @@ describe('app-theme doctor checks', () => {
     expect(steps).toHaveLength(3);
   });
 
+  it('check 1 names the package to add a theme from when a local fork shares its slug', async () => {
+    const dir = await freshCloneWithThemes(['@astryxdesign/theme-neutral']);
+    await themeEject('stone', {cwd: dir});
+
+    const owners = check(await checkAppThemes(dir), 'theme-owners');
+    expect(owners.status).toBe('fail');
+    expect(owners.message).toMatch(
+      / theme add stone --package @astryxdesign\/theme-stone`\.$/,
+    );
+  });
+
   it('check 1 names the package to add a theme from when a bundled theme shares its slug', async () => {
     // The app adds stone from @acme/themes, which it no longer lists or
     // installs. The CLI carries a stone theme of its own.
