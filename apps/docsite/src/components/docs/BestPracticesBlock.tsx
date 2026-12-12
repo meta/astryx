@@ -72,21 +72,23 @@ export function BestPracticesBlock({
           {
             key: 'description',
             header: 'Practices',
-            renderCell: (item: Record<string, unknown>) =>
-              item.image == null ? (
+            renderCell: (item: Record<string, unknown>) => {
+              const description = (
                 <MarkdownText
                   type="body"
                   inlinePlugins={swatches ? docsSwatchPlugins : undefined}>
                   {item.description as string}
                 </MarkdownText>
+              );
+              return item.image == null ? (
+                description
               ) : (
                 <VStack gap={3}>
-                  <MarkdownText type="body">
-                    {item.description as string}
-                  </MarkdownText>
+                  {description}
                   <DocImage image={item.image as DocImageSource} />
                 </VStack>
-              ),
+              );
+            },
           },
         ]}
         density="spacious"

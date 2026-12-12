@@ -6,6 +6,9 @@
  * with one `@` fewer and a tag in a code span shown as written. A component
  * page's guidance keeps a tag as written.
  *
+ * An image block's caption and the text of an item with a picture draw
+ * tags too.
+ *
  * Renders the way the static build does (server markup). A drawn tag is the
  * decorative swatch, then the value as text; the values are the neutral
  * theme's, written by hand.
@@ -16,6 +19,7 @@
 import {renderToStaticMarkup} from 'react-dom/server';
 import {describe, expect, it, vi} from 'vitest';
 import {BestPracticesBlock} from '../components/docs/BestPracticesBlock';
+import {ContentBlockRenderer} from '../components/docs/ContentBlockRenderer';
 import {ReferenceDocView} from '../components/docs/ReferenceDocView';
 import {renderInlineMarkdown} from '../components/docs/inlineMarkdown';
 import type {DocSection} from '../generated/docsRegistry';
@@ -31,6 +35,13 @@ vi.mock('@stylexjs/stylex', () => ({
   keyframes: () => 'keyframes',
   when: {ancestor: () => ':hover', descendant: () => ':hover'},
 }));
+
+vi.mock('../generated/docsRegistry', async importOriginal => ({
+  ...(await importOriginal<object>()),
+  docsImageSizes: {'/docs-images/pics/do.png': {width: 180, height: 90}},
+}));
+
+const IMAGE = {src: '/docs-images/pics/do.png', alt: 'A chart.'};
 
 const LIGHT = '{@swatch --color-text-primary light}';
 const DARK = '{@swatch --color-text-primary dark}';
@@ -114,10 +125,10 @@ describe("a Do or Don't row on a doc page", () => {
   });
 });
 
-describe('a doc page', () => {
-  const section = (title: string, content: unknown[]) =>
-    ({title, content}) as unknown as DocSection;
+const section = (title: string, content: unknown[]) =>
+  ({title, content}) as unknown as DocSection;
 
+describe('a doc page', () => {
   it('draws the tags in guidance sections and in guidance beside prose', () => {
     const html = renderToStaticMarkup(
       <ReferenceDocView
@@ -139,6 +150,82 @@ describe('a doc page', () => {
     expect(drawnValues(html)).toEqual([
       '#000000',
       '#FFFFFF',
+      '#FFFFFF',
+      '#000000',
+      '#FFFFFF',
+    ]);
+    expect(visibleText(html)).not.toContain('{@swatch');
+  });
+});
+
+describe('a picture on a doc page', () => {
+  it("draws each tag in an image block's caption", () => {
+    const html = renderToStaticMarkup(
+      <ContentBlockRenderer
+        block={{
+          type: 'image',
+          ...IMAGE,
+          caption: `Fill ${DARK}, written {@@swatch --color-border dark}.`,
+        }}
+      />,
+    );
+    const caption = /<figcaption>(.*)<\/figcaption>/.exec(html)?.[1] ?? '';
+    expect(drawnValues(caption)).toEqual(['#FFFFFF']);
+    expect(visibleText(caption)).toBe(
+      'Fill #FFFFFF, written {@swatch --color-border dark}.',
+    );
+  });
+
+  it("draws each tag in the text of a Do or Don't item with a picture", () => {
+    const html = renderToStaticMarkup(
+      <BestPracticesBlock
+        items={[
+          {guidance: true, description: `Use ${LIGHT}.`, image: IMAGE},
+          {
+            guidance: false,
+            description: 'Write {@@swatch --color-border dark}.',
+            image: IMAGE,
+          },
+        ]}
+        swatches
+      />,
+    );
+    expect(drawnValues(html)).toEqual(['#000000']);
+    expect(visibleText(html)).toContain('Write {@swatch --color-border dark}.');
+    expect(html).toContain('alt="A chart."');
+  });
+
+  it('draws the tags in items with pictures and captions on a page', () => {
+    const html = renderToStaticMarkup(
+      <ReferenceDocView
+        title="Colors"
+        description="Fixture"
+        sections={[
+          section('Best practices', [
+            {
+              type: 'list',
+              style: 'do',
+              items: [{text: `Use ${LIGHT}.`, image: IMAGE}],
+            },
+          ]),
+          section('Pictures', [
+            {type: 'image', ...IMAGE, caption: `Fill ${DARK}.`},
+            {
+              type: 'list',
+              style: 'unordered',
+              items: [{text: `Item ${LIGHT}.`, image: IMAGE}],
+            },
+            {
+              type: 'list',
+              style: 'dont',
+              items: [{text: `Avoid ${DARK}.`, image: IMAGE}],
+            },
+          ]),
+        ]}
+      />,
+    );
+    expect(drawnValues(html)).toEqual([
+      '#000000',
       '#FFFFFF',
       '#000000',
       '#FFFFFF',
