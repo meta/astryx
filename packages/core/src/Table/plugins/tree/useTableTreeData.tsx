@@ -86,6 +86,16 @@ export interface TableTreeRowMeta {
   hasChildren: boolean;
   /** Whether the row is currently expanded. */
   isExpanded: boolean;
+  /**
+   * 1-based position of the row in its complete sibling group.
+   * `useTableTreeState` supplies it.
+   */
+  posInSet?: number;
+  /**
+   * Number of rows in the row's complete sibling group.
+   * `useTableTreeState` counts the siblings in its `data`.
+   */
+  setSize?: number;
 }
 
 /**

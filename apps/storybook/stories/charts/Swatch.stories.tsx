@@ -20,6 +20,9 @@ const meta: Meta<typeof ChartSwatch> = {
 };
 export default meta;
 
+/** Interactive single swatch. */
+export const Playground: StoryObj = {};
+
 const COLORS = [
   '#3b82f6',
   '#eb6e00',
@@ -31,6 +34,7 @@ const COLORS = [
 
 /** The color swatch primitive — `square` for bar series, `line` for others. */
 export const Gallery: StoryObj = {
+  parameters: {controls: {disable: true}},
   render: () => (
     <div style={{display: 'flex', flexDirection: 'column', gap: 12}}>
       <div style={{display: 'flex', gap: 12, alignItems: 'center'}}>
@@ -46,6 +50,3 @@ export const Gallery: StoryObj = {
     </div>
   ),
 };
-
-/** Interactive single swatch. */
-export const Playground: StoryObj = {};

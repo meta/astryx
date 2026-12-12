@@ -30,6 +30,7 @@ verified_by:
     packages/core/src/CheckboxList/__tests__/CheckboxListPress.a11y.chromium.spec.ts,
     packages/core/src/CheckboxInput/__tests__/Checkbox.a11y.test.tsx,
     packages/core/src/CheckboxInput/__tests__/Checkbox.a11y.chromium.spec.ts,
+    packages/core/src/CheckboxInput/__tests__/Checkbox.inventory.a11y.chromium.spec.ts,
     apps/storybook/rtl-audit/targets.json,
     scripts/check-knowledge.mjs,
   ]

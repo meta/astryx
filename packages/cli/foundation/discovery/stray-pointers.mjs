@@ -12,6 +12,7 @@
  * @position foundation/discovery, called through api/integration/_adapter.mjs
  */
 
+import {itemText} from './doc-images.mjs';
 import fs from 'node:fs';
 
 import {textFields} from '../doc-compiler/links.mjs';
@@ -107,11 +108,16 @@ export function linkableStrings(doc) {
           add(block.text);
           break;
         case 'list':
-          (block.items ?? []).forEach(add);
+          (block.items ?? []).forEach((/** @type {unknown} */ item) =>
+            add(itemText(item)),
+          );
           break;
         case 'table':
           (block.headers ?? []).forEach(add);
           for (const row of block.rows ?? []) row.forEach(add);
+          break;
+        case 'image':
+          add(block.caption);
           break;
         default:
           walk(block, title);

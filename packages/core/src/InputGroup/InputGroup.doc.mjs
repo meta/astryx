@@ -71,8 +71,8 @@ export const docs = {
     {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
-      description: 'Default size for inputs in the group.',
-      default: "'md'",
+      description: 'Default size for inputs in the group. When omitted, the group takes the size of the nearest size context, such as a parent that sets size, and otherwise md.',
+      default: "Contextual; otherwise 'md'",
     },
     {
       name: 'status',

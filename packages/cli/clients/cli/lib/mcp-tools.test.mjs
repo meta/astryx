@@ -201,6 +201,12 @@ describe('a docs-only server', () => {
     expect(mcpInstructions(manifest)).toContain(`and ${CWD_INPUT},`);
   });
 
+  it('says which inputs its tools leave out, which the tool descriptions still name', () => {
+    const text = mcpInstructions(manifest, {docsOnly: true});
+    expect(text).toContain(`(${DOCS_ONLY_OMITTED_INPUTS.join(', ')})`);
+    expect(mcpInstructions(manifest)).not.toContain('leave out the inputs');
+  });
+
   it('names exactly the root options its tools take, in both modes', () => {
     for (const docsOnly of [false, true]) {
       const text = mcpInstructions(manifest, {docsOnly});
