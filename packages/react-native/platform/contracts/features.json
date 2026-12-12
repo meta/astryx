@@ -1,0 +1,284 @@
+{
+  "description": "Named contract features: behaviours a contract gained after the revision-1 baseline (platform/contracts/baseline.json), asked for by name because contract revisions stay at 1. `features` names each feature of a contract (`platforms`: where a binary has it; default the contract's) \u2014 an epoch-1 binary lists the ones it has as `<Contract>.<feature>` in AstryxPlatformInfo's `contractFeatures` constant (core's in its own table, a capability's through the registry), and the JavaScript asks with hasContractFeature (platform/src/revisionEpoch.ts). `changes` records every hash a contract has had since the baseline, each with the features it `adds` or `noBehaviourChange` (why the change has none); scripts/generate-contracts.mjs fails when a contract's current hashes differ from the baseline without such an entry, when a feature named here is missing from a platform's native table, and when a native table names a feature not here.",
+  "contracts": {
+    "module:AstryxAppearance": {
+      "features": {
+        "persist-false": {
+          "what": "setOverride's persist: false applies an appearance for this run only, saving nothing"
+        },
+        "run-override": {
+          "what": "getRunOverride(): this run's own override, synchronously"
+        },
+        "launch-link": {
+          "what": "the opt-in launch link's appearance applied natively before the first frame (cold) or on arrival (warm), run-only"
+        }
+      },
+      "changes": [
+        {
+          "specHash": "sha256:3abff9dcbd820521e5da1f04366b6ab8e20c2509dfab87619d4f754632d6b93b",
+          "typesHash": "sha256:d64546bb2e0926463c924b851bd21f0eb83ed07f07a39a21e0d1f3951e85738d",
+          "adds": [
+            "run-override",
+            "launch-link"
+          ]
+        }
+      ]
+    },
+    "view:AstryxStackHost": {
+      "features": {
+        "pop-start": {
+          "what": "onPopStart: a native pop's start, on the leaving screen, before its transition"
+        }
+      },
+      "changes": [
+        {
+          "specHash": "sha256:52bab1d82574435378383d6d8d297013299f5d3b026c5b792ebc87ff2c3cbb75",
+          "typesHash": "sha256:d7d0aeac8f37bbadff40c6daccf283ee6dfcee1d972a12cbf0fd20ec5fc72b78",
+          "adds": [
+            "pop-start"
+          ]
+        }
+      ]
+    },
+    "module:AstryxPlatformInfo": {
+      "features": {},
+      "changes": [
+        {
+          "specHash": "sha256:5e9e7c7fbfeaa3e1bf3d739b7fa440df7d23a25830e0ff9943a841d7fe3595c4",
+          "typesHash": "sha256:01f7a565839c67120259ce8fa4256a9adee83f2553576eb57f5aac675444d14e",
+          "noBehaviourChange": "the contractFeatures constant: the list of named features itself"
+        }
+      ]
+    },
+    "view:AstryxStackScreen": {
+      "features": {
+        "screen-appearance": {
+          "what": "appearance: the screen's own light/dark; while it is on top its navigation bar, status (Android: and navigation) bar glyphs, background and presented surfaces are in it, switched inside the push/pop transition's own frames; on an interactive back the bars switch only once it commits, and the iOS status bar glyphs hand over during the gesture as UIKit's own do"
+        }
+      },
+      "changes": [
+        {
+          "specHash": "sha256:68fee6d1e8d0e0f7602202c5d651e70d2c3a394fb84b4425219cb21603bd976d",
+          "typesHash": "sha256:8d89e575b2f3d014c9e45265855e333625ff08c8e8debdccb8ca694a3c102420",
+          "adds": [
+            "screen-appearance"
+          ]
+        }
+      ]
+    },
+    "view:AstryxTabsHost": {
+      "features": {
+        "screen-appearance": {
+          "what": "the tab bar follows the selected stack's top screen's appearance (AstryxStackScreen screen-appearance) instead of colorScheme while that screen sets one; no prop, so the spec's hashes are the baseline's"
+        }
+      },
+      "changes": [
+        {
+          "specHash": "sha256:36722e439204640683ed2002b4d400f4f23044cc8d4f22cb3001f56e577426b0",
+          "typesHash": "sha256:92f445428c502ec9d03e21bc795684fc6e8fa3c6b10ac16b1a811dddd30e7369",
+          "adds": [
+            "screen-appearance"
+          ]
+        }
+      ]
+    },
+    "view:AstryxVideoView": {
+      "features": {
+        "linear-playback": {
+          "what": "requiresLinearPlayback: the system controls offer no seeking or skipping"
+        },
+        "fullscreen-request": {
+          "what": "onFullscreenRequest: the system controls' fullscreen button asks the app to present or leave its fullscreen; isFullscreen marks the view that is the fullscreen one",
+          "platforms": [
+            "android"
+          ]
+        }
+      },
+      "changes": [
+        {
+          "specHash": "sha256:de5e65f5f19f4d25b88481803b65b32ebe3d09a73afbd7364925c93933ee3cca",
+          "typesHash": "sha256:91d60da44bb4e859454186cf9ee2fb1e6d2c6df7a3ba9c18e59c9f14f4b6eadb",
+          "adds": [
+            "linear-playback",
+            "fullscreen-request"
+          ]
+        }
+      ]
+    },
+    "module:AstryxPermissions": {
+      "features": {
+        "microphone": {
+          "what": "the `microphone` permission: get and request with the camera's states (iOS AVCaptureDevice audio authorization, Android RECORD_AUDIO), not-declared without the app's microphone declaration, not-allowed in a Preview project's runtime"
+        }
+      }
+    },
+    "view:AstryxCameraView": {
+      "features": {
+        "gestures": {
+          "what": "isPinchToZoomEnabled: a native pinch zooms the preview on the UI thread and onZoomChange reports the settled zoom; isTapToFocusEnabled: a tap on the preview focuses and exposes there and onTapToFocus reports the point"
+        },
+        "video": {
+          "what": "mode 'video', isMuted, startRecording/stopRecording and onRecording: a movie recorded to a temporary file, with audio only when the microphone permission is granted (else microphone-required)"
+        },
+        "record-options": {
+          "what": "startRecordingWithOptions(requestId, maxDurationMs, maxFileSizeBytes, isMuted): the mute choice travels with the record command instead of the isMuted prop (a command can run before its commit's prop mount); iOS waits for the session to add the microphone"
+        }
+      },
+      "changes": [
+        {
+          "specHash": "sha256:81f4dd0ced0f8d515587b5a15cf0e561bd31a7e4f4e537f63425b9767628b490",
+          "typesHash": "sha256:724b50d7e5704f98e0a32fe2afc8c46a9510eff173bcf51cb704e19da9f03413",
+          "adds": [
+            "gestures",
+            "video"
+          ]
+        },
+        {
+          "specHash": "sha256:43406b070f779593fc60605f47691cd55d2c4875e9ae243abeca4177454b327d",
+          "typesHash": "sha256:724b50d7e5704f98e0a32fe2afc8c46a9510eff173bcf51cb704e19da9f03413",
+          "adds": [
+            "record-options"
+          ]
+        }
+      ]
+    },
+    "view:AstryxImageView": {
+      "features": {
+        "hash-placeholder": {
+          "what": "blurhash / thumbhash: a placeholder decoded natively that the picture cross-fades over"
+        }
+      },
+      "changes": [
+        {
+          "specHash": "sha256:9c8369e3ee0d072c761eb375640e2f4598a719e42438db8bf92d66827a0f57f4",
+          "typesHash": "sha256:03a7ea9ac6eadb2a71d85278dc0a52726e43b029f4d1522575353e9ba2884c88",
+          "adds": [
+            "hash-placeholder"
+          ]
+        }
+      ]
+    },
+    "module:AstryxAudio": {
+      "features": {
+        "audio-mode": {
+          "what": "setAudioMode (interruption mode doNotMix / duckOthers / mixWithOthers, plays in silent mode, allows recording, routes through the earpiece), getOutput, onSession (interruption began/ended with shouldResume, route changes with the new output, iOS media-services reset with every player rebuilt paused where it was) and the open request's resumesAfterInterruption"
+        },
+        "queue": {
+          "what": "a player holds an ordered queue (open's queue / startIndex, setQueue, skipTo, next, previous with the 3 s restart rule, setRepeatMode off / one / all), setNowPlaying updates the current item's card, the state carries index / queueLength / repeatMode, and remoteControls (iOS) picks \u00b1 skip or previous / next on the lock screen"
+        },
+        "stream-type": {
+          "what": "open's contentType: auto / progressive / hls (an HLS playlist whose URI does not say so); HLS plays on iOS (AVPlayer) and Android (Media3 HLS module)"
+        },
+        "tracks": {
+          "what": "onTracks lists each player's caption and audio tracks (id, label, language, selected) once known and after each selection; selectTrack picks one ('' turns captions off); until then captions follow the system's captions setting"
+        },
+        "max-bitrate": {
+          "what": "open's maxBitrate and setMaxBitrate cap the bitrate adaptive video may pick (iOS preferredPeakBitRate, Android the track selector's max video bitrate)"
+        },
+        "drm": {
+          "what": "open's drmType / drmLicenseUri / drmCertificateUri / drmContentId / drmHeaders: FairPlay Streaming on iOS (AVContentKeySession), Widevine and ClearKey on Android (Media3's DRM session manager); a type the platform lacks fails the open with bad-source"
+        },
+        "cache": {
+          "what": "open's cache keeps the source's bytes in the app's media cache (iOS: progressive http(s) through a resource loader that fetches each byte once; Android: SimpleCache for progressive and HLS), preload fills it without a player, cacheInfo / clearCache / setCacheLimit (LRU, default 1 GiB); ignored in a Preview project"
+        },
+        "forward-buffer": {
+          "what": "open's forwardBuffer: seconds buffered ahead (iOS preferredForwardBufferDuration, Android the load control's maximum buffer)"
+        }
+      },
+      "changes": [
+        {
+          "specHash": "sha256:83cf36be53b1472225d279d6cbb85f0bab73986016186ded7e3f5fa51374a1e1",
+          "typesHash": "sha256:9e31ffe1eda5c037b89f89934759c6d9736a56db15cac7fafb0c9d1118eb3b8e",
+          "adds": [
+            "audio-mode"
+          ]
+        },
+        {
+          "specHash": "sha256:5f212978f704787f527e5be617382f6ef53f9119ac801688bd90e4273aad04b8",
+          "typesHash": "sha256:79abca30d9039b495944319e1c99e164837e5256356e64a973c4c02a7ed3bef9",
+          "adds": [
+            "queue"
+          ]
+        },
+        {
+          "specHash": "sha256:81aaef3efe5164ff600d39720b304b92c59e76125a1e06382d6b65a209ade54e",
+          "typesHash": "sha256:29cbce80b5d7be83cc87738c3834471e7f21802c6ff1af79656726f65cf8843d",
+          "adds": [
+            "stream-type",
+            "tracks",
+            "max-bitrate"
+          ]
+        },
+        {
+          "specHash": "sha256:f08cd5a65ed3e4bcff69635001e9886f086fc8b7d347be22c478ca2f552df0e6",
+          "typesHash": "sha256:dc637476b209e8c8fe77952d4d171962ff3f082114b7614fffa18f1655bbebbd",
+          "adds": [
+            "drm",
+            "cache",
+            "forward-buffer"
+          ]
+        }
+      ]
+    },
+    "module:AstryxAudioRecorder": {
+      "features": {
+        "wav": {
+          "what": "start's format 'wav': 16-bit little-endian linear PCM in a WAVE file (audio/wav, .wav) at the asked rate and channels, bitRate not read; levels, pause/resume, interruptions and the background finish as for aac"
+        }
+      },
+      "changes": []
+    },
+    "module:AstryxPhotoLibrary": {
+      "features": {
+        "albums": {
+          "what": "listAlbums: the albums the app can see (iOS smart and the person's albums, Android buckets) with their counts; listAssets({albumId}): one album's items"
+        },
+        "asset-info": {
+          "what": "getAssetInfo: one asset's stored file name, media type and size"
+        }
+      },
+      "changes": [
+        {
+          "specHash": "sha256:6804fadee77722724822bda81c162910fe0950922b6572a0ef6c943f85132844",
+          "typesHash": "sha256:b70acb2dec965f87388802bb39743b3d62e9f797c8aaa8324ec26e9b04cf9857",
+          "adds": [
+            "albums",
+            "asset-info"
+          ]
+        }
+      ]
+    },
+    "module:AstryxFilePicker": {
+      "features": {
+        "media-details": {
+          "what": "picked photos and videos carry width, height, duration and creationDate; iOS writes a photo as an upright JPEG without location or camera metadata and a video without location metadata, in the order picked"
+        }
+      },
+      "changes": [
+        {
+          "specHash": "sha256:90966738b75cdaf9b72b6d7e7c497a3ab29203519b2c814b9fb2c7387190e9c9",
+          "typesHash": "sha256:1b7ce04f797542fc3a74008d3b76cccd801a62ea86ff21182658128d78c2a75d",
+          "adds": [
+            "media-details"
+          ]
+        }
+      ]
+    },
+    "view:AstryxNativeTextField": {
+      "features": {
+        "search-field": {
+          "what": "search: the system search field (iOS UISearchTextField; Android Material's filled search box), for SearchInput presentation native"
+        }
+      },
+      "changes": [
+        {
+          "specHash": "sha256:d15335caa6e17d9e7dc0e553d597e59807f36f183b0ad59068f82e0af46d1bf6",
+          "typesHash": "sha256:97b88b49f412e179fa50cede3652147bdc1818158abdb294c403dfbb7ac416fa",
+          "adds": [
+            "search-field"
+          ]
+        }
+      ]
+    }
+  }
+}

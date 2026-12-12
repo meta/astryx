@@ -1,0 +1,316 @@
+{
+  "description": "The contracts' revision-1 baseline (revision epoch 1): each contract's specHash and typesHash when every revision was set to 1. A contract whose hashes differ from these changed after the baseline, and platform/contracts/features.json must say how (the named features it added, or that the change has no behaviour). A contract absent here is new since the baseline (its presence is its feature). Frozen: never edited.",
+  "contracts": {
+    "module:AstryxAccessibilitySettings": {
+      "specHash": "sha256:9d601859320541d2af8199da1b167d971c0d33b396fef634f7a6e38be22960c2",
+      "typesHash": "sha256:10e89c29a33470e7b92ea214e9276a886b3b1ac637a989cfb1271cd8c7361146"
+    },
+    "module:AstryxActionSheet": {
+      "specHash": "sha256:b78475e6d4e830679e35339786ad444e24c74d866407cbe3d00f776665ab2e03",
+      "typesHash": "sha256:4fa59a957622949d2d59b2fb2e4cea6180a0067875c3caaa0a4cd0c571577621"
+    },
+    "module:AstryxAppearance": {
+      "specHash": "sha256:68e4df8e4e90cadcd5c13e545533e9ed1a7014dfd565b5b992a0cb70563c8eb9",
+      "typesHash": "sha256:01d5372653e2879bcf52978dec8d05873aa8c42c62277cd1ccf84805c31a4fdf"
+    },
+    "module:AstryxAudio": {
+      "specHash": "sha256:4f49b077c3d2dece959ab6e3a0a15bb812a67e91fab918f7f2c247c534afdf15",
+      "typesHash": "sha256:76985eac15aa6993d7da195070fe01d658a6638e66bf1809adad4c8abdf401b7"
+    },
+    "module:AstryxAudioRecorder": {
+      "specHash": "sha256:d82ed5ffd4b78f00714c39fdf7bc74cc3244f80236819bb9e0739c6a96e2bd29",
+      "typesHash": "sha256:38a8d18ea6988d590d04157192c5202e1311d4f31e2b8947dc42c1e6b7d40a7a"
+    },
+    "module:AstryxAuthSession": {
+      "specHash": "sha256:56c595509c5bf39575556fdff55bf6353d899bc7430b7241121d7a0dfe03c959",
+      "typesHash": "sha256:659f59d64e9e8e91c4d92876de7ed22da95cc39995b18133cdbbe0c70af2567f"
+    },
+    "module:AstryxBack": {
+      "specHash": "sha256:5aa41062f8e7cfd2f4d35a223e30963a13808069a5fa00a37dd6ec9f5194090d",
+      "typesHash": "sha256:b07088ae0370140c5f010b28756cb58e5826c4f63711bcc6d9406c96bcb12356"
+    },
+    "module:AstryxBarcode": {
+      "specHash": "sha256:61a79d90a6b6443c778ea69e5f3e8f6fd04226f238814c8314f9e15e763eb21d",
+      "typesHash": "sha256:559707920a938843887d90ef90a0aabc27caaabb6b9e6f7068a9caef5353406d"
+    },
+    "module:AstryxClientIdentity": {
+      "specHash": "sha256:2da186eb3078d5c35e336f285db3f3ea5dcded22e4f0c08fa01e0383bd58ab59",
+      "typesHash": "sha256:4f87a0442d9a058b333f217cf42c564f730c8b2b029cf39f947cbcce2a4dea44"
+    },
+    "module:AstryxClipboard": {
+      "specHash": "sha256:8d8db7193c485a3bdba3533eac1dd1e66d5c8c05b916f2f7a1be2cc7f0533073",
+      "typesHash": "sha256:2cebbfd4ce4b36b317d8a312e8264b455173772759fb849a235ff5a7e327aa20"
+    },
+    "module:AstryxCrashReports": {
+      "specHash": "sha256:92a6cd5191f6247b4c4e4d46df8fca756545118b343231ae3098ec9d311cd122",
+      "typesHash": "sha256:6190c8bf76732dc4e00614bf8c6ba15a9c7243f9aeef7f57ed7a4c72786b2835"
+    },
+    "module:AstryxCrypto": {
+      "specHash": "sha256:1f6ab4942f2a0f6f78d168d84cdae5d1d2266ef44880426b265c3979a0df7edc",
+      "typesHash": "sha256:daf80652c95d8ffde0bec64ea03ea382d5c1e1ffab8a5a676b373dd102c76d65"
+    },
+    "module:AstryxDailyMetrics": {
+      "specHash": "sha256:3230d274a51ee8f1bc825a5ee02dd62d8ed36ff4ae42a8b989880f1a7620643d",
+      "typesHash": "sha256:37c89032c4513453a36738b7309acc580bad56a53ae6c70c1aeaf34e0fe819f2"
+    },
+    "module:AstryxDatePicker": {
+      "specHash": "sha256:be8bcc715f95e903d772cd706137902f633070a7620b05888e6421b40abda97d",
+      "typesHash": "sha256:582fad8271d085a7567fa9b359e16109c22b6d58b5705020378a9f9a9378811e"
+    },
+    "module:AstryxFilePicker": {
+      "specHash": "sha256:3ba485c0badcdffc8594cd0161f0cc2379750a011662635c1db447c122ae4046",
+      "typesHash": "sha256:c92f5ee1645038ea89a0ae370feead01bd4011b7b594ee698f5f410e7ef4bc6e"
+    },
+    "module:AstryxFiles": {
+      "specHash": "sha256:4550d08dde9b90c5a17fe66c82c0656b10d4d44ba9d9cecb34a7a5faeacc6be9",
+      "typesHash": "sha256:53b67f9afbd401b1be5689048de3a7303d9a0a6fe018954bf9402adfa1ca1427"
+    },
+    "module:AstryxFrameRecorder": {
+      "specHash": "sha256:660e90befe4c8611738145485fd975db9bb71b78855c97f62a86e3aff5672873",
+      "typesHash": "sha256:9e6e9f26d8a200ff6e0f296f2266da46737e87690501fd7d7040e01eb27c8d27"
+    },
+    "module:AstryxHaptics": {
+      "specHash": "sha256:0cbd4a7245c459961957905af7caf7096e2ba42e36692959788302bbf777e2f1",
+      "typesHash": "sha256:c93267d99ffa04624c62b71458148090efd37ebcd7d45fc2ecab5fe43aad1bde"
+    },
+    "module:AstryxIcons": {
+      "specHash": "sha256:045d972e3751aeb7ded5a521a3c4649ef3bde1dba218e69f11a52829e4b835c1",
+      "typesHash": "sha256:7b9e19e406950505ba958086ac226478ea5cf73659b14ab8fa64d8d92557b978"
+    },
+    "module:AstryxImageMarkup": {
+      "specHash": "sha256:eb3472cc762e884f23726841f6e2e51e860f6e6479b30f2f863b8b4e0191954c",
+      "typesHash": "sha256:067437ade1f4835125617792094b898129af16f2bf627aa55c0184baf6e13bdb"
+    },
+    "module:AstryxNetwork": {
+      "specHash": "sha256:61c3ef24cbf9021107b36522b76905a6f151bebe90ab50e574fae5d562333d28",
+      "typesHash": "sha256:1754b4189c28690803b90a066728f1c41d472e37f0b2dd22d9afbd1c3a84fe85"
+    },
+    "module:AstryxPageSnapshots": {
+      "specHash": "sha256:d9563932cd43b14e8bd6d569abfb6e2fb8c8f555950f906dd6cc1dae87168efe",
+      "typesHash": "sha256:5c1a62419beb27018f7a305b75d42406b0040d7909f2f266f982b759210c4a07"
+    },
+    "module:AstryxPdfModule": {
+      "specHash": "sha256:843f470fad2d2207bd5e783c12d91349ec8b043e20599d9f1d68ae67c48c28a2",
+      "typesHash": "sha256:050bbc544b047d8d8269299618288578c97a262cf571c4516746b9487e38a8d9"
+    },
+    "module:AstryxPermissions": {
+      "specHash": "sha256:44a980b4af45f573a5a235b05a059984e419461a56762df573af5aa174b5a26d",
+      "typesHash": "sha256:d3315ae3a82105dfbb79140d496d374fd766ae61008b40d4ac4e239e39971a22"
+    },
+    "module:AstryxPhotoLibrary": {
+      "specHash": "sha256:06947c5a33c7e4e5af0dcd2a35e9040197fc3139ab0ec9dd19c74edbc784e435",
+      "typesHash": "sha256:058a4d7e4aed187358ff469954a56589cec1e70fac623b2ff73261b3559c7a66"
+    },
+    "module:AstryxPlatformInfo": {
+      "specHash": "sha256:e0ad710cc4f7bf859b1a99379ceef6bd08b0f1c11de4da52e1556c8ce17ae2e9",
+      "typesHash": "sha256:605a24635318184bd9f1f96b72bb69053d6a4acca57ab16924065446cdc9cc87"
+    },
+    "module:AstryxSafeArea": {
+      "specHash": "sha256:95c6ed1d4ca9ccc9b58cd48a7074214e9439a8b0e99c7e1e0db41ccb794f55c5",
+      "typesHash": "sha256:a60023183a8ba9da00cbf8b1b2457e2274d89376121f7d3655bf83afab4509b9"
+    },
+    "module:AstryxScreenCapture": {
+      "specHash": "sha256:a8cd6fafec0c22541b1862a979c4c83f19c41f3e062aa5639de0db0753d119c1",
+      "typesHash": "sha256:e0d9b4b8fa5e6560eaf87409d7b30aab5c191862e06db23d524e85660c5bb362"
+    },
+    "module:AstryxSecureStorage": {
+      "specHash": "sha256:7064adf4f5f0c29c80a7b1954c87b26e02c3fe9844c822d75394d978da04f4a9",
+      "typesHash": "sha256:5b3d943c29a6fca90d0254498a6fca1eb2c66363dfc182af16445f379586a616"
+    },
+    "module:AstryxStorage": {
+      "specHash": "sha256:5bf04d18cc54590dbb4af4bd50b030200fb6c4a8aa89b2cd918e9d31a948cb10",
+      "typesHash": "sha256:2497a70f996f39ff1cde0512ac22c2cf46e02ff10a15ae5063de2f05b853732e"
+    },
+    "module:AstryxVectorInfo": {
+      "specHash": "sha256:dcea0f582b864e993d1136161ed02f88174cacdca48d7c4154bed54def47ded7",
+      "typesHash": "sha256:1d9b319905743c89f5783b6492b0ded30ae5ac286b8a9482bdeb9624a77aebde"
+    },
+    "module:AstryxWebBundles": {
+      "specHash": "sha256:5c1e5d86db067f4dd6812a78a94218d78f9a2632183ff99939df4658a646d45b",
+      "typesHash": "sha256:4eee2452e71f9f5e82bad5163fe9702619b0a8a869b01950a341d4907ca9ac73"
+    },
+    "module:AstryxWebData": {
+      "specHash": "sha256:862aced5a0f7165e49bc655c9c95284156b83c658e6bb8f676172066a1673f18",
+      "typesHash": "sha256:d4c33a51d321e40f4d3e3c4281ecae760fcb3f7be3ef520e577d0bf7d7ec9db5"
+    },
+    "module:AstryxWebSessions": {
+      "specHash": "sha256:00d168d1b7c3c1bf5a900123f47c8f60f8408fec4fe53c70f4007690e3c76372",
+      "typesHash": "sha256:8a7fd7ca3c3e23ae38b5780086ed66811a5373ede2718119c47d376d79e0b4d0"
+    },
+    "module:AstryxWebViewInfo": {
+      "specHash": "sha256:467d9b25b2a394e05996bb94af50b6a5c0392d31e9dc5017a262744724fee10d",
+      "typesHash": "sha256:38df01d02932d4a1d1e6bb20c29f82f6e840c45df9d42cf47286ae76614b5ee3"
+    },
+    "protocol:AstryxRouter": {
+      "specHash": "sha256:e0fbc1938234af311c3d8297b6a1c292a3bdbf1c45d202c53807459dc7d8bd54",
+      "typesHash": "sha256:1c1ffdd7958199fc102ecb8e9a8107597d3825b473c629bf79627331b9ef91ef"
+    },
+    "runtime:Intl": {
+      "specHash": "sha256:a928c96195436eba5075624a046377d3b366b3086c5ba87e8e79159fda4c9efe"
+    },
+    "view:AstryxCameraView": {
+      "specHash": "sha256:0f4ec1133f576c0aac1220d80f8ccb1e9005f47b922e8ffaac9030fdd7410deb",
+      "typesHash": "sha256:8f4e0c4b3766664b8e14cff61374ca0d6ab6746a8dab20e8850f17122bf07ddd"
+    },
+    "view:AstryxDatePicker": {
+      "specHash": "sha256:c720af2bada065d224237752118e66305bd5707c5646cb24d9baa1a7d34f4509",
+      "typesHash": "sha256:515c08f2b0d263b53bcd1a9a00f50004a3319a5ac2d12d7e2c5f22c256fa9461"
+    },
+    "view:AstryxDragItem": {
+      "specHash": "sha256:8819f7dab0c401fabf256017626c22f2c59c2575909f2d37e4f853ff8a380f08",
+      "typesHash": "sha256:85309d1eb9fe754e99e5378d2e54294064359fbb5ffb4e3ff4b5b81c5421fcac"
+    },
+    "view:AstryxDragSnap": {
+      "specHash": "sha256:853a8561a20bde3111711d1b6c886dafe6b356c0fa6276065d6e495f131cdeb9",
+      "typesHash": "sha256:02cea5f3dc6966db20837ced66ac1760ab283ac832b04a8afc2cd95675aa7263"
+    },
+    "view:AstryxDropZone": {
+      "specHash": "sha256:ce5fe57b1f4c4423691f8928677610cb89e6ad54a389d56d5f124960a6df3f06",
+      "typesHash": "sha256:9b15f83721c4424fca0dc9ddc1063d56ea8b113d08c075a34e7296c4bd7e6dcb"
+    },
+    "view:AstryxGestureOwnerView": {
+      "specHash": "sha256:e4cf367c4ce8f63f07055fcee6c746643717239f51d4f41fd60d0aadc2303758",
+      "typesHash": "sha256:e03d4cb346b665df8fb6ce25bc7a9a2a120f3e50337b13b16d4947b3333434a0"
+    },
+    "view:AstryxGestureRootView": {
+      "specHash": "sha256:106bdae26793e3da0faba07bf8eff65b1f48cca37eacfbaa764138798c813c15",
+      "typesHash": "sha256:fb04ca8b10f93c0cd2c2cc1d09ea53b02edcc581f9e32283c2559c776901151a"
+    },
+    "view:AstryxGlassContainerView": {
+      "specHash": "sha256:c1ece7469b35f68b56f6dc69ead555b6250369c0c2a8e01a1784ef72639c7427",
+      "typesHash": "sha256:5bbc5ec187d91d1f168df1c23548a393f0c931be504091169e535cb5a1fb44bc"
+    },
+    "view:AstryxGlassView": {
+      "specHash": "sha256:61b18de264feb7b1fc059463181169196e146fe80dfd4113c9ea8a842b8e9d46",
+      "typesHash": "sha256:a04d5a7c136e92af91d1e465324b042d1ad129efa994d737212ec29407be2179"
+    },
+    "view:AstryxHeaderSlot": {
+      "specHash": "sha256:2a826973093c34243d2b61e8102ad296e2ce702f5592c894e4fa01d2cc974dc6",
+      "typesHash": "sha256:07cdf060f24a073fe8128cfa77fdf279fdb24b80fd01adfcf8b3d914bc692bd3"
+    },
+    "view:AstryxIconView": {
+      "specHash": "sha256:9fb3d75e29f3fd3a0ced6c1c0cace397f015cd2d72dfb935c3e550ef66027f2d",
+      "typesHash": "sha256:776c03915dba63a70ccf1b15525b74c76dc7387c62be15c6ecb52b0662692a69"
+    },
+    "view:AstryxKeyboardDock": {
+      "specHash": "sha256:f495aa70ec9ed65a60749749448548a45ec13b3984d5ec9e53e0f24e0d97cf6d",
+      "typesHash": "sha256:86ef0654aa1033227f7ff0e08d7d9be20e444e19804e9b0094b5c49300d1bfa0"
+    },
+    "view:AstryxMaterialView": {
+      "specHash": "sha256:9628d9778ffa1edb2b2fae62e41a7ae809e19903310f320237e025eeb392f85d",
+      "typesHash": "sha256:f7263f73b31edad5be82efd1bfd20d9994f99354b4ee3b19cb6bf7fd92199e7e"
+    },
+    "view:AstryxModalHost": {
+      "specHash": "sha256:d37134c3c079def49df8568b20bb21d199494c1ccd4522ddc742264e7aa5a2a2",
+      "typesHash": "sha256:8c02b54837c66a676852526b617d0856daff67723eab8afec37530923ad81bff"
+    },
+    "view:AstryxNativeButton": {
+      "specHash": "sha256:ab493b336678aa4a00758c846874ac34b620ac76e959365d34a1543a9f181f9d",
+      "typesHash": "sha256:2cc248d87cf0257a83a871e3f4b45cbb37dba32e93950ac7e2900cfa3f439c7c"
+    },
+    "view:AstryxNativeSlider": {
+      "specHash": "sha256:3ad5721ee50a30d2602aae2b8a1c11b52428048b757d4364c920825c72564459",
+      "typesHash": "sha256:f84149b2d7e02117856384313a3b9d17c03628a4487d223d29e80e0a29e79c4d"
+    },
+    "view:AstryxNativeTextField": {
+      "specHash": "sha256:e4d3fbf54f6b73b19199cc49884359d602ef3d95a4598b256c3f913c6db7b0d4",
+      "typesHash": "sha256:a0464e4077b83f8bffce1df0d41e260785ccc0f90f6c94e42b72f37257027d9a"
+    },
+    "view:AstryxPanZoomView": {
+      "specHash": "sha256:d2b91ae0ea72a650f1e8629a491c56ab019de746ad72330021eb970e72202096",
+      "typesHash": "sha256:104f8574c77530177865a0767aeef627e9022f55b2db970844c5921f1a19ffb7"
+    },
+    "view:AstryxPasteControl": {
+      "specHash": "sha256:a21143d402c1ad6345655f7a25a0d4a4b3337232d5bb6b6becec5134d967be18",
+      "typesHash": "sha256:57de03699a86f42e71dc62304b679d56fffde8c38fb0234f9939f7f97405ec7d"
+    },
+    "view:AstryxPdfView": {
+      "specHash": "sha256:7c5847d8bd42303de2798cb22362f80e6384f6a0d2076eb8fb4abad5afd3d853",
+      "typesHash": "sha256:d88a90c89c1ba32ffbbb453b1fecf5bebe1ef6cea10ea9b5544280eba3522f39"
+    },
+    "view:AstryxPhotoThumbnailView": {
+      "specHash": "sha256:359670b3012b1d49ba29e6760b7d5b3286d195b6ca2a4d64c3ed9644903166e0",
+      "typesHash": "sha256:c68978574081cd015f655bdadb0e0c94bf28a5ffc81e92c498c0a3bee3cc1558"
+    },
+    "view:AstryxPresentationHost": {
+      "specHash": "sha256:9548dc6bc00e80f3f99f29438e696dd716c0dd20ea7380aa775e36ba09e43278",
+      "typesHash": "sha256:34da14dc509cff45294f20167f49463f6de65a946dc8d5781c69a53cf96b8b69"
+    },
+    "view:AstryxSafeAreaProvider": {
+      "specHash": "sha256:4192e8c2f637989ece751a78af30e6f634fc4af3271ec7575cfe4bcf03bc05e7",
+      "typesHash": "sha256:34bdd76ec588a57adf7a74ce266737a0f82a6e6ab194cefdfb5144124dfe4e45"
+    },
+    "view:AstryxSafeAreaView": {
+      "specHash": "sha256:eab0f9d95af988714c20266d98a4ba173f919500ac898b8c435812ee58edf364",
+      "typesHash": "sha256:e0d26e5b4cdae3ca832a991e8aab91448f271179bc29d867b37fc732ba096cd2"
+    },
+    "view:AstryxScrollEdgeView": {
+      "specHash": "sha256:cffd94eaeaa9f97be9e6a63413b91b23c453ba0eedac38828a4268cd66cb4253",
+      "typesHash": "sha256:ef184374b87aecd3e4de78e9ce8523f1422f1a5bb139b352da21cf097e018fba"
+    },
+    "view:AstryxSegmentedControl": {
+      "specHash": "sha256:93a5b1d15e78a4a31d7f7a38f5b89335cfbd01daa6b02b00658ee82432c260ed",
+      "typesHash": "sha256:6d1ab0ca477e790a84ea6fb118c351f365630dbba569a1d20c49a81d4a1f4404"
+    },
+    "view:AstryxSelectableText": {
+      "specHash": "sha256:56bec4c6e9093b7c0e72a5b573da6899253f6087290e20ef5ed845cc5866ac74",
+      "typesHash": "sha256:25ecc260102a2e1b9050fb9e222418c33a43606746bf09bd48b125ebf258faea"
+    },
+    "view:AstryxStackHost": {
+      "specHash": "sha256:0eb459d4a8882e57bf0ebdf941fcf3d7c77b4439ddc58314677aef973b1fa3ae",
+      "typesHash": "sha256:f0a20783aeb60a22334f530125c8a1ab911e70dd6651a29dde8d800bb8d34310"
+    },
+    "view:AstryxStackScreen": {
+      "specHash": "sha256:638e8855cabd2c1bc71958a3f07c884826ea750f499f05ef9adf2c24e2716e23",
+      "typesHash": "sha256:0901c6b1c4b736cfd7623610649c5e2ee64520197de0af3e2c9e690fd1664307"
+    },
+    "view:AstryxSwipeRow": {
+      "specHash": "sha256:be28f83ed581c2fbfa320492da0af16aa3bf782afe562ed88bf65c4f05531463",
+      "typesHash": "sha256:0fccadda0309e0c815717c21f8f0885a451d26a77eaa80479934ab2f27b79991"
+    },
+    "view:AstryxSymbolView": {
+      "specHash": "sha256:0c35444bde4a29651d6cd3371404161fb4485a6ddcc9ab06389dcadbd75514bb",
+      "typesHash": "sha256:4c36320d8a0960d9c82e017c22c37b392c1833b3b67e47177a4767dc9e49f281"
+    },
+    "view:AstryxSystemMenu": {
+      "specHash": "sha256:ff0ca3240a8262ebb97529b4757acf3cb8a56301e18667310a3502075b37308e",
+      "typesHash": "sha256:8e6e5d2f836a3e35540ed4d12ffb7358c8967f21fa4f6e3c0e6c735aad149ab7"
+    },
+    "view:AstryxTabAccessory": {
+      "specHash": "sha256:42637e3a3bbb5bb1ed5fdb748d6dbbd66c4c70f507493f5f7928c81a677ad8b1",
+      "typesHash": "sha256:7ebf6ba31f2fc7c466721f3811f3fa36fb7fa0c2c6015d874ebba3d808c03843"
+    },
+    "view:AstryxTabScreen": {
+      "specHash": "sha256:256f7e160f95f149b67bec3496253ace3dae3f5fc1afeea937cb774754e60f81",
+      "typesHash": "sha256:7c744ddf000eca60c2dd1ca9f9417939785484b94c706e22e2c46dfde51868a3"
+    },
+    "view:AstryxTabsHost": {
+      "specHash": "sha256:36722e439204640683ed2002b4d400f4f23044cc8d4f22cb3001f56e577426b0",
+      "typesHash": "sha256:92f445428c502ec9d03e21bc795684fc6e8fa3c6b10ac16b1a811dddd30e7369"
+    },
+    "view:AstryxTouchShieldView": {
+      "specHash": "sha256:29364f47a9d388421dc9d16dd007b0d4aa8c5bcd202b6ba5d5ec87e805aebbab",
+      "typesHash": "sha256:4d3d907279ff8fae2e9f42bf96cf71848005db3ec2b6b4959d035e0c70120ca0"
+    },
+    "view:AstryxVectorView": {
+      "specHash": "sha256:f7459a4f273bec05e97ee6a2c834c8e9c4168d4462627c9c7df517226a4c44dc",
+      "typesHash": "sha256:bbf2b97da9c1defb579ae2100c4ecf8c35713936b022f9c2edc14af53970e41a"
+    },
+    "view:AstryxVideoView": {
+      "specHash": "sha256:a98e06258661c3602aee1959be89d6bf52abed3ef8d80cae3fadc651aacd17e2",
+      "typesHash": "sha256:fa98340d48279b021720a966f0878d1dd7bd9fdcea3c4748f32b755a0492dbcc"
+    },
+    "view:AstryxWebView": {
+      "specHash": "sha256:4714dfefbc748887baa824b76b1b06c616e1724137eea685228077eb4a1628c1",
+      "typesHash": "sha256:2288a2f21db9110be85bdd3962b8db6c883f80976a398128e45dac9e12b3148d"
+    },
+    "view:AstryxWindowStatusBar": {
+      "specHash": "sha256:407f15b8d2f394ab1936b94adc5c1fb5b2f9a3dab7296958a57db26a2c0270bb",
+      "typesHash": "sha256:a47c653cce5b39d4de8a1dba974f021b54e7cc4281845a126c0082193878da68"
+    },
+    "view:AstryxZoomPager": {
+      "specHash": "sha256:e1efc38692b464fb1facf33ae25cf10030de00f5a59006d8b581195370fa30d3",
+      "typesHash": "sha256:b9388e8f1e5bb0f3dd710d1bcd31bca4c2bcc26cbc1b262441792b5ea3c8d05a"
+    }
+  }
+}

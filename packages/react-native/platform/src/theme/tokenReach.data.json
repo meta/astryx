@@ -1,0 +1,401 @@
+{
+  "version": 1,
+  "about": "Which theme tokens reach each native view the platform ships, per platform: the one source of truth for the README's table (platform/scripts/generate-readme-api.mjs), the controls' JavaScript seam (a control forwards exactly the tokens listed here) and the development warning for an app override a system control cannot take (src/theme/tokenReach.ts).",
+  "legend": {
+    "token": "A theme token path as the library's `useAstryx().tokens` spells it (`color.accent`, `radius.element`, `space.s2`), a group (`font.*`), or `mode`: the Astryx colour mode (light / dark) the appearance carries, which is not a token but decides a system control's light or dark chrome.",
+    "label": "A group row's views for the table (`SwipeRowView, DragSnapView, ZoomPagerView`); `name` is its id.",
+    "via": "The prop or appearance field the token crosses the bridge in.",
+    "drives": "The native property it sets.",
+    "applied": "false when the spec declares the prop and the JavaScript sends it but this binary's native side does not read it yet (a gap, named in the README); such a token does not count as reachable.",
+    "unreachable": "Token groups (and single tokens) the control cannot take on that platform, and why: the system control's own metrics, fonts, motion and focus chrome; `components.<Target>` are the theme's component override rules, which never reach a system control.",
+    "status": "`not-built`: the platform has no native view for it (the library draws its own); `plain-view`: the view mounts but draws nothing of its own there."
+  },
+  "controls": [
+    {
+      "name": "NativeButton",
+      "entry": "/controls",
+      "component": "AstryxNativeButton",
+      "libraryComponents": ["Button"],
+      "platforms": {
+        "ios": {
+          "reaches": [
+            {"token": "mode", "via": "appearance.colorScheme", "drives": "overrideUserInterfaceStyle (UIKit's light or dark chrome)"},
+            {"token": "color.accent", "via": "appearance.accent (tint)", "drives": "UIButton tintColor: the filled background, the tinted and plain foreground"},
+            {"token": "color.onAccent", "via": "tintForeground", "drives": "baseForegroundColor of a primary button's label"},
+            {"token": "radius.element", "via": "appearance.radius (cornerStyle `theme`; a theme with `native.buttonShape: 'system'` — iOS Default — sends 0)", "drives": "a fixed corner style at that radius on standard buttons (glass keeps UIKit's capsule; 0 keeps UIKit's dynamic corners)"}
+          ],
+          "unreachable": [
+            {"token": "color.error", "why": "the destructive variant is UIKit's systemRed with UIButtonRoleDestructive"},
+            {"token": "font.*", "why": "UIButton.Configuration's small / medium / large text styles under Dynamic Type"},
+            {"token": "space.*, size.*", "why": "UIButton.Configuration's content insets and heights per buttonSize"},
+            {"token": "shadow.*, motion.*, focus.*", "why": "UIKit's highlight, glass and focus chrome"},
+            {"token": "components.Button", "why": "theme component overrides are not carried to a system control"}
+          ]
+        },
+        "android": {
+          "reaches": [
+            {"token": "mode", "via": "appearance.colorScheme", "drives": "the light or dark surface and on-surface colours the tonal containers and disabled states blend over"},
+            {"token": "color.accent", "via": "appearance.accent (tint)", "drives": "the filled container; the tonal container's blend and label; the text button's label"},
+            {"token": "color.onAccent", "via": "tintForeground", "drives": "the filled (primary) button's label"},
+            {"token": "color.error", "via": "destructiveTint", "drives": "the destructive variant's container (Material has no destructive role)"},
+            {"token": "radius.element", "via": "appearance.radius (cornerStyle `theme`; a theme with `native.buttonShape: 'system'` sends 0)", "drives": "MaterialButton cornerRadius on standard buttons, capped at half the height (0 keeps Material's shape; elevated keeps it too)"}
+          ],
+          "unreachable": [
+            {"token": "font.*", "why": "Material's label sizes 12 / 14 / 16 sp per size"},
+            {"token": "space.*, size.*", "why": "Material's 32 / 40 / 48 dp heights and paddings"},
+            {"token": "shadow.*, motion.*, focus.*", "why": "Material's elevation, ripple and focus chrome"},
+            {"token": "components.Button", "why": "theme component overrides are not carried to a system control"}
+          ]
+        }
+      }
+    },
+    {
+      "name": "NativeTextField",
+      "entry": "/controls",
+      "component": "AstryxNativeTextField",
+      "libraryComponents": ["TextInput"],
+      "platforms": {
+        "ios": {
+          "reaches": [
+            {"token": "mode", "via": "appearance.colorScheme", "drives": "overrideUserInterfaceStyle"},
+            {"token": "color.accent", "via": "appearance.accent (tint)", "drives": "the caret and selection; the filled box's border while editing"},
+            {"token": "color.error, color.warning, color.success", "via": "statusTint", "drives": "the 1 pt status border; the error caret"},
+            {"token": "color.neutral", "via": "fill (a theme's `native.textField: 'filled'`; none sent under `textFieldFill: 'system'`)", "drives": "the filled box's background (UIKit's tertiarySystemFill when none is sent)"},
+            {"token": "radius.element", "via": "appearance.radius (cornerRadius for an older binary)", "drives": "the filled box's continuous corner radius"},
+            {"token": "space.s2", "via": "insetX", "drives": "the filled box's text, icon and clear-button insets"}
+          ],
+          "unreachable": [
+            {"token": "font.*", "why": "UIKit's subheadline / body / title3 text styles per size, under Dynamic Type"},
+            {"token": "size.*", "why": "the line height plus 7 pt above and below"},
+            {"token": "shadow.*, motion.*, focus.*", "why": "UIKit's own chrome"},
+            {"token": "components.TextInput", "why": "theme component overrides are not carried to a system control"}
+          ]
+        },
+        "android": {
+          "reaches": [
+            {"token": "mode", "via": "appearance.colorScheme", "drives": "the light or dark surface and on-surface colours of the outline, hint and icons"},
+            {"token": "color.accent", "via": "appearance.accent (tint)", "drives": "the focused outline, the cursor and the loading indicator"},
+            {"token": "color.error, color.warning, color.success", "via": "statusTint", "drives": "the outline in every state while a status is set"}
+          ],
+          "unreachable": [
+            {"token": "color.neutral, radius.element, space.s2", "why": "Material's outlined field draws its own box: the filled style is iOS-only and its props are not sent here"},
+            {"token": "font.*", "why": "Material's 14 / 16 / 18 sp text per size"},
+            {"token": "size.*", "why": "Material's 40 / 48 / 56 dp boxes"},
+            {"token": "shadow.*, motion.*, focus.*", "why": "Material's own chrome"},
+            {"token": "components.TextInput", "why": "theme component overrides are not carried to a system control"}
+          ]
+        }
+      }
+    },
+    {
+      "name": "DatePickerView",
+      "entry": "/controls",
+      "component": "AstryxDatePicker",
+      "libraryComponents": ["DateInput", "TimeInput", "DateTimeInput", "DateRangeInput"],
+      "platforms": {
+        "ios": {
+          "reaches": [
+            {"token": "mode", "via": "appearance.colorScheme (colorScheme for an older binary)", "drives": "overrideUserInterfaceStyle of the picker and its popover"},
+            {"token": "color.accent", "via": "appearance.accent (pickerTint for an older binary)", "drives": "UIDatePicker tintColor: the selected day, the pills' text, the wheels' highlight"}
+          ],
+          "unreachable": [
+            {"token": "radius.*", "why": "the compact pill and the popover are UIKit's own shapes"},
+            {"token": "font.*", "why": "UIKit's body text style under Dynamic Type (the pill, the calendar, the wheels)"},
+            {"token": "space.*, size.*", "why": "UIDatePicker's own metrics (the view reports its fitting size)"},
+            {"token": "shadow.*, motion.*, focus.*", "why": "UIKit's own chrome"},
+            {"token": "components.DateInput, components.TimeInput", "why": "theme component overrides are not carried to a system control"}
+          ]
+        },
+        "android": {"status": "not-built", "note": "the date family opens the Material dialogs (`AstryxDatePicker`) on Android"}
+      }
+    },
+    {
+      "name": "AstryxDatePicker",
+      "entry": "/controls",
+      "component": "AstryxDatePicker (module: Material date, range and time dialogs)",
+      "libraryComponents": ["DateInput", "TimeInput", "DateTimeInput", "DateRangeInput"],
+      "platforms": {
+        "ios": {"status": "not-built", "note": "iOS draws the picker view"},
+        "android": {
+          "reaches": [],
+          "unreachable": [
+            {"token": "mode", "why": "day / night follows the app configuration (resource qualifiers), not the Astryx mode"},
+            {"token": "color.*", "why": "the dialogs' colour roles are the package's resources (the default theme's accent, light and night); a theme switched at run time does not reach them"},
+            {"token": "radius.*, font.*, space.*, size.*, shadow.*, motion.*, focus.*", "why": "Material's dialog theme"},
+            {"token": "components.DateInput, components.TimeInput", "why": "theme component overrides are not carried to a system dialog"}
+          ]
+        }
+      }
+    },
+    {
+      "name": "GestureViews",
+      "label": "SwipeRowView, DragSnapView, ZoomPagerView",
+      "entry": "/controls",
+      "component": "AstryxSwipeRow, AstryxDragSnap, AstryxZoomPager",
+      "libraryComponents": ["Item swipe actions", "BottomSheet (drawn)", "Toast", "the gallery pager"],
+      "platforms": {
+        "ios": {"reaches": [], "unreachable": [{"token": "*", "why": "gesture hosts draw nothing of their own: the children are React-drawn with the theme, and `metrics` are the library's gesture numbers, not tokens"}]},
+        "android": {"reaches": [], "unreachable": [{"token": "*", "why": "as iOS"}]}
+      }
+    },
+    {
+      "name": "SymbolView",
+      "entry": ".",
+      "component": "AstryxSymbolView",
+      "libraryComponents": ["Icon (iconSource `platform`)"],
+      "platforms": {
+        "ios": {
+          "reaches": [
+            {"token": "color.icon*", "via": "color", "drives": "the glyph's tint"},
+            {"token": "size.element* (the icon side the caller passes)", "via": "size", "drives": "the symbol configuration's point size"}
+          ],
+          "unreachable": [
+            {"token": "font.*", "why": "SF Symbols draw in the system symbol font at `weight` (a symbol weight, stepped up under Bold Text)"},
+            {"token": "radius.*, space.*, shadow.*, motion.*, focus.*", "why": "a glyph has none; `effect` is the symbol's own animation"}
+          ]
+        },
+        "android": {"status": "not-built", "note": "the library draws its vector glyphs (`NativeVectorView`)"}
+      }
+    },
+    {
+      "name": "NativeIconView",
+      "entry": ".",
+      "component": "AstryxIconView",
+      "libraryComponents": ["Icon (app-registered image icons)"],
+      "platforms": {
+        "ios": {"reaches": [{"token": "color.icon*", "via": "tint", "drives": "the template image's tint"}], "unreachable": [{"token": "*", "why": "a mask has one colour; its size is the view's layout"}]},
+        "android": {"reaches": [{"token": "color.icon*", "via": "tint", "drives": "the image view's SRC_IN tint"}], "unreachable": [{"token": "*", "why": "as iOS"}]}
+      }
+    },
+    {
+      "name": "MaterialView",
+      "entry": ".",
+      "component": "AstryxMaterialView",
+      "libraryComponents": ["MaterialBackdrop", "MaterialSurface"],
+      "platforms": {
+        "ios": {
+          "reaches": [
+            {"token": "mode", "via": "colorScheme", "drives": "the effect view's user-interface style (`system` follows the trait collection)"},
+            {"token": "color.* (a tint)", "via": "tint", "drives": "UIGlassEffect tintColor (iOS 26+)"},
+            {"token": "radius.*", "via": "cornerRadius", "drives": "the clipped continuous corners (at most a capsule)"}
+          ],
+          "unreachable": [{"token": "font.*, space.*, size.*, shadow.*, motion.*, focus.*", "why": "a material has none; `variant` and `intensity` pick the system material"}]
+        },
+        "android": {"status": "not-built", "note": "the library draws its translucent token fill"}
+      }
+    },
+    {
+      "name": "GlassContainerView",
+      "entry": ".",
+      "component": "AstryxGlassContainerView",
+      "libraryComponents": ["MaterialGroup"],
+      "platforms": {
+        "ios": {"reaches": [{"token": "space.*", "via": "spacing", "drives": "UIGlassContainerEffect spacing (how close two glass shapes come before they blend)"}], "unreachable": [{"token": "*", "why": "the container draws nothing itself"}]},
+        "android": {"status": "plain-view", "note": "the children render in a plain View"}
+      }
+    },
+    {
+      "name": "NativeGlassView",
+      "entry": ".",
+      "component": "AstryxGlassView",
+      "libraryComponents": ["FloatingHeader", "TabBar", "Header (floating)", "bar buttons"],
+      "platforms": {
+        "ios": {
+          "reaches": [
+            {"token": "mode", "via": "colorScheme", "drives": "overrideUserInterfaceStyle of the glass (default: the appearance provider's scheme, else the trait collection)"},
+            {"token": "color.* (a tint)", "via": "tint", "drives": "UIGlassEffect tintColor"},
+            {"token": "radius.*", "via": "cornerRadius (or `capsule`)", "drives": "the glass's corner configuration; `morphFrom`/`morphTo` carry a radius per end of a morph"}
+          ],
+          "unreachable": [{"token": "font.*, space.*, size.*, shadow.*, motion.*, focus.*", "why": "the glass has none of its own; `animatesLayout` springs with UIKit's timing (Reduce Motion: no spring)"}]
+        },
+        "android": {"status": "plain-view", "note": "a plain view around the children (the library's tonal fill); every glass prop is ignored"}
+      }
+    },
+    {
+      "name": "NativeScrollEdgeView",
+      "entry": ".",
+      "component": "AstryxScrollEdgeView",
+      "libraryComponents": ["drawn bars over a scroll view"],
+      "platforms": {
+        "ios": {"reaches": [], "unreachable": [{"token": "*", "why": "the edge effect is UIKit's own; `effect` picks its style"}]},
+        "android": {"status": "plain-view", "note": "Android has no scroll-edge effect"}
+      }
+    },
+    {
+      "name": "NativeSelectableTextView",
+      "entry": ".",
+      "component": "AstryxSelectableText",
+      "libraryComponents": ["Markdown (isSelectable)"],
+      "platforms": {
+        "ios": {
+          "reaches": [
+            {"token": "mode", "via": "colorScheme", "drives": "the interface style of the edit menu and the selection handles"},
+            {"token": "color.accent", "via": "selectionColor", "drives": "the text view's tint (selection and handles)"},
+            {"token": "color.text*", "via": "blocks[].runs[].color", "drives": "each run's foreground colour"},
+            {"token": "font.*", "via": "blocks[].runs[] font family, size and weight (through RCTFont)", "drives": "each run's UIFont, scaled by the block's dynamicTypeRamp"},
+            {"token": "space.* (block spacing, indent)", "via": "blocks[] spacing and indent", "drives": "paragraph spacing and head indent"}
+          ],
+          "unreachable": [{"token": "radius.*, size.*, shadow.*, motion.*, focus.*", "why": "a text view has none; the edit menu is the system's"}]
+        },
+        "android": {
+          "reaches": [
+            {"token": "color.accent", "via": "selectionColor", "drives": "the highlight colour"},
+            {"token": "color.text*", "via": "blocks[].runs[].color", "drives": "each run's span colour"},
+            {"token": "font.*", "via": "blocks[].runs[] font family, size and weight (through ReactFontManager)", "drives": "each run's typeface and size in sp"},
+            {"token": "space.* (block spacing, indent)", "via": "blocks[] spacing and indent", "drives": "paragraph spacing and leading margin"}
+          ],
+          "unreachable": [
+            {"token": "mode", "why": "the action mode follows the activity's theme (`colorScheme` has no effect)"},
+            {"token": "radius.*, size.*, shadow.*, motion.*, focus.*", "why": "a text view has none; the action mode is the system's"}
+          ]
+        }
+      }
+    },
+    {
+      "name": "NativeVectorView",
+      "entry": ".",
+      "component": "AstryxVectorView",
+      "libraryComponents": ["Vector", "LineChart", "AreaChart", "BarChart", "Sparkline", "DonutChart"],
+      "platforms": {
+        "ios": {
+          "reaches": [
+            {"token": "color.* (fills, strokes, gradient stops)", "via": "scene shapes' fill and stroke", "drives": "CoreGraphics fills, strokes and gradients"},
+            {"token": "size.borderWidth (stroke widths)", "via": "scene shapes' strokeWidth", "drives": "the stroke width, scaled by the viewBox mapping unless nonScalingStroke"}
+          ],
+          "unreachable": [{"token": "font.*, radius.*, space.*, shadow.*, motion.*, focus.*", "why": "the scene has no text, shadows or animation (not built)"}]
+        },
+        "android": {
+          "reaches": [
+            {"token": "color.* (fills, strokes, gradient stops)", "via": "scene shapes' fill and stroke", "drives": "Canvas paints and shaders"},
+            {"token": "size.borderWidth (stroke widths)", "via": "scene shapes' strokeWidth", "drives": "the stroke width, as iOS"}
+          ],
+          "unreachable": [{"token": "font.*, radius.*, space.*, shadow.*, motion.*, focus.*", "why": "as iOS"}]
+        }
+      }
+    },
+    {
+      "name": "DragDropViews",
+      "label": "NativeDragItemView, NativeDropZoneView",
+      "entry": ".",
+      "component": "AstryxDragItem, AstryxDropZone",
+      "libraryComponents": ["Draggable", "DropZone", "ReorderableList"],
+      "platforms": {
+        "ios": {"reaches": [{"token": "radius.*", "via": "previewCornerRadius", "drives": "the lift preview's clipping radius"}], "unreachable": [{"token": "*", "why": "the lift animation, haptics and the copy badge are the system's; the item itself is React-drawn"}]},
+        "android": {"reaches": [{"token": "radius.*", "via": "previewCornerRadius", "drives": "the drag shadow's clipping radius"}], "unreachable": [{"token": "*", "why": "as iOS"}]}
+      }
+    },
+    {
+      "name": "PresentationHostView",
+      "entry": ".",
+      "component": "AstryxPresentationHost",
+      "libraryComponents": ["BottomSheet (native)", "Dialog", "Popover", "modal routes"],
+      "platforms": {
+        "ios": {
+          "reaches": [
+            {"token": "mode", "via": "appearance.colorScheme (colorScheme for an older binary)", "drives": "the presented controller's overrideUserInterfaceStyle (the system material follows it)"},
+            {"token": "radius.* (a route's `sheetCornerRadius`)", "via": "sheet.cornerRadius", "drives": "UISheetPresentationController preferredCornerRadius (omitted: the system radius)"}
+          ],
+          "unreachable": [
+            {"token": "color.*", "why": "the sheet's container material, grabber and dimming are the system's (the presented content is React-drawn with the theme)"},
+            {"token": "font.*, space.*, size.*, shadow.*, motion.*, focus.*", "why": "UIKit's sheet spring, detents and chrome"}
+          ]
+        },
+        "android": {"status": "not-built", "note": "the library's drawn sheet"}
+      }
+    },
+    {
+      "name": "SystemMenuView",
+      "entry": ".",
+      "component": "AstryxSystemMenu",
+      "libraryComponents": ["DropdownMenu (native)", "ContextMenu"],
+      "platforms": {
+        "ios": {
+          "reaches": [],
+          "unreachable": [
+            {"token": "color.*, font.*, radius.*, space.*, size.*, shadow.*, motion.*, focus.*", "why": "UIMenu is system chrome: labelColor words in the system font, the system material and timing; the icons are the theme's masks or SF Symbols as images (the icon source, not a token)"}
+          ]
+        },
+        "android": {"status": "not-built", "note": "the library draws its menus"}
+      }
+    },
+    {
+      "name": "nativeActionSheet",
+      "entry": ".",
+      "component": "AstryxActionSheet (module)",
+      "libraryComponents": ["ActionSheet (native)"],
+      "platforms": {
+        "ios": {"reaches": [], "unreachable": [{"token": "*", "why": "UIAlertController's own chrome"}]},
+        "android": {"status": "not-built", "note": "the library draws its action sheet"}
+      }
+    },
+    {
+      "name": "StackHostBars",
+      "label": "Stack host bars",
+      "entry": "navigation (internal)",
+      "component": "AstryxStackHost, AstryxStackScreen",
+      "libraryComponents": ["the Astryx router's stack (system render)"],
+      "platforms": {
+        "ios": {
+          "reaches": [
+            {"token": "color.accent", "via": "headerTintColor (the library's stack options)", "drives": "the bar items' tintColor and the shared UINavigationBar tintColor while the screen is on top, restored after (ios/navigation/AstryxStackScreenChrome.mm)"},
+            {"token": "color.textPrimary", "via": "headerTitleStyle.color, headerLargeTitleStyle.color", "drives": "the title and large-title text colour in the item's standard, compact, scroll-edge and compact-scroll-edge appearances (AstryxStackScreenChrome.mm)"},
+            {"token": "font.label, font.heading* (the large title's type)", "via": "headerTitleStyle, headerLargeTitleStyle (fontFamily, fontSize, fontWeight)", "drives": "the title attributes' UIFont through RCTFont, the large title scaled by UIFontMetrics (AstryxStackScreenChrome.mm)"},
+            {"token": "color.backgroundBody (status bar)", "via": "statusBarStyle (derived from the page fill and the mode)", "drives": "the controller's preferred status bar style"},
+            {"token": "mode (a screen's own)", "via": "appearance", "drives": "while that screen is on top: its controller's overrideUserInterfaceStyle (content, status bar), the navigation controller's and its bar's (screens without one pinned to the host's style), and a tabs host's tab bar controller's, switched inside the push/pop's own animation, an interactive back's bars only once it commits, its status bar as UIKit hands it over (ios/navigation/AstryxScreenAppearance.mm)"}
+          ],
+          "unreachable": [
+            {"token": "color.backgroundBody (content)", "why": "`contentStyle` is the library's own screen view, not the bar"},
+            {"token": "radius.*, space.*, size.*, shadow.*, motion.*, focus.*", "why": "UINavigationBar's own metrics, material and push timing"}
+          ]
+        },
+        "android": {
+          "reaches": [
+            {"token": "mode", "via": "colorScheme (the chrome appearance the page fill and the mode imply); appearance (a screen's own)", "drives": "the Material context the app bar is built in: its light or dark on-surface colours and menus (AstryxScreenContainer); a screen's own appearance: that screen's app bar context and background, and while it is on top the status and navigation bar glyphs (StatusBarOwner) and a tabs host's bar, taken on the transition's first drawn frame, a predictive back only when it commits (ScreenAppearance)"},
+            {"token": "color.accent", "via": "headerTintColor (the library's stack options)", "drives": "the navigation icon, the overflow and menu icons and the text buttons (AstryxScreenAppBar applyTint)"},
+            {"token": "color.textPrimary", "via": "headerTitleStyle.color, headerLargeTitleStyle.color", "drives": "the small bar's title and the medium bar's expanded and collapsed titles (AstryxScreenAppBar)"},
+            {"token": "font.label, font.heading* (the large title's type)", "via": "headerTitleStyle, headerLargeTitleStyle (fontFamily, fontSize, fontWeight)", "drives": "the titles' typeface and size in sp (AstryxScreenAppBar)"},
+            {"token": "color.backgroundBody", "via": "headerStyle.backgroundColor; statusBarStyle (derived from the page fill and the mode)", "drives": "the app bar at rest, the status-bar band included; the status bar's light or dark glyphs (StatusBarOwner)"},
+            {"token": "color.backgroundSurface", "via": "headerStyle.scrolledBackgroundColor (StackScreen revision 18)", "drives": "the bar once content scrolls under it: the small bar lifted, the medium bar collapsed"},
+            {"token": "color.border", "via": "headerStyle.scrolledBorderColor (revision 18; sent only when the surface equals the page colour)", "drives": "a one-pixel hairline at the bar's bottom edge while content is under it"}
+          ],
+          "unreachable": [{"token": "radius.*, space.*, size.*, shadow.*, motion.*, focus.*", "why": "Material 3's top app bar metrics, lift elevation and push transitions"}]
+        }
+      }
+    },
+    {
+      "name": "TabsHostBar",
+      "label": "Tabs host bar",
+      "entry": "navigation (internal)",
+      "component": "AstryxTabsHost",
+      "libraryComponents": ["the Astryx router's tabs (system render)"],
+      "platforms": {
+        "ios": {
+          "reaches": [
+            {"token": "color.accent", "via": "tabBarActiveTintColor (the library's tab options)", "drives": "UITabBar tintColor"},
+            {"token": "color.textSecondary", "via": "tabBarInactiveTintColor", "drives": "UITabBar unselectedItemTintColor below iOS 26; iOS 26's glass bar draws unselected items in the label colour whatever it says (a stock UITabBar does the same)"}
+          ],
+          "unreachable": [{"token": "font.*, radius.*, space.*, size.*, shadow.*, motion.*, focus.*", "why": "UITabBar's own metrics, material, labels and minimize behaviour"}]
+        },
+        "android": {
+          "reaches": [
+            {"token": "mode", "via": "colorScheme (the chrome appearance the page fill and the mode imply)", "drives": "the Material context the bar, the rail and the More list are built in: light or dark surfaces"},
+            {"token": "color.accent", "via": "tabBarActiveTintColor (the library's tab options)", "drives": "the selected destination's icon and label"},
+            {"token": "color.textSecondary", "via": "tabBarInactiveTintColor", "drives": "the other destinations' icons and labels"},
+            {"token": "color.backgroundSurface", "via": "tabBarBackgroundColor (TabsHost revision 5)", "drives": "the bar's or rail's surface, a tint over Material's own background"},
+            {"token": "color.overlayPressed", "via": "tabBarActiveIndicatorColor (TabsHost revision 5)", "drives": "the selected destination's indicator pill"},
+            {"token": "color.error, color.onError", "via": "tabBarBadgeColor, tabBarBadgeTextColor (when the tab sets none)", "drives": "a badge's fill and words"}
+          ],
+          "unreachable": [{"token": "font.*, radius.*, space.*, size.*, shadow.*, motion.*, focus.*", "why": "Material 3's navigation bar and rail metrics, label type, ripple and motion"}]
+        }
+      }
+    }
+  ],
+  "noNativeHost": {
+    "controls": ["Switch", "Slider", "SegmentedControl", "Stepper"],
+    "note": "In the library's presentation seam but with no platform view: the library draws them (Switch is React Native's own system switch, tinted from tokens by the library), so every token reaches as the library draws it and `native` falls back to the default with one development warning."
+  },
+  "contentViews": {
+    "views": ["CameraView", "PdfView", "NativeVideoView", "NativeWebView", "PreviewHostView"],
+    "note": "Content views carry no theme chrome of their own (a camera feed, pages, a player, a page, a project): not in this table."
+  }
+}

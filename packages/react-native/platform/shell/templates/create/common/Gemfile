@@ -1,0 +1,15 @@
+source 'https://rubygems.org'
+ruby '>= 3.1.0'
+
+# CocoaPods for the iOS shell. The React Native CLI installs the pods itself on `npm run ios` (`bundle install`, then
+# `bundle exec pod install` when the Podfile or the dependencies changed) — and only when this Gemfile is here: without
+# it the CLI skips the pods and xcodebuild fails to find Pods-<App>.debug.xcconfig. The gems install under vendor/bundle
+# (.bundle/config), not the machine's global gem dir. A direct `pod install` in ios/ works too.
+gem 'cocoapods', '1.17.0'
+
+# Libraries separated from newer Ruby standard libraries.
+gem 'bigdecimal'
+gem 'logger'
+gem 'benchmark'
+gem 'mutex_m'
+gem 'nkf'

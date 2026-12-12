@@ -1,0 +1,48 @@
+{
+  "name": "{{name}}",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.js",
+  "astryx": {
+    "capabilities": [
+      "navigation",
+      "controls",
+      "camera",
+      "microphone"
+    ],
+    "shell": {
+      "name": "{{shellName}}",
+      "displayName": "{{displayName}}",
+      "entry": "index",
+      "version": "1.0",
+      "build": 1,
+      "icon": "assets/icon.png",
+      "localizations": [
+        "en"
+      ],
+      "ios": {
+        "bundleIdentifier": "{{appId}}"
+      },
+      "android": {
+        "applicationId": "{{appId}}"
+      }
+    }
+  },
+  "scripts": {
+    "start": "react-native start",
+    "ios": "react-native run-ios",
+    "android": "react-native run-android",
+    "shell": "astryx-react-native shell",
+    "test": "jest",
+    "check": "tsc --noEmit && astryx-react-native shell --check --if-present"
+  },
+  "dependencies": {
+    "@astryxdesign/react-native": "{{packageSpec}}",
+    "react": "{{react}}",
+    "react-native": "{{reactNative}}"
+  },
+  "devDependencies": {},
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

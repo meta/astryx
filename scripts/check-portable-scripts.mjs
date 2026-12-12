@@ -105,6 +105,7 @@ export function findOffences(scripts = {}, deps = {}) {
 /** Every tracked package.json, excluding installed ones. */
 export function trackedPackageJsonFiles() {
   return execFileSync('git', ['ls-files', '--', '*package.json'], {
+    maxBuffer: 1 << 28,
     cwd: ROOT,
     encoding: 'utf-8',
   })

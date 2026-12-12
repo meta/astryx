@@ -66,6 +66,7 @@ describe('the Firefox hover specs', () => {
     const folders =
       /^packages\/core\/src\/(?:DropdownMenu|HoverCard|InfoTip|NavMenu|Tooltip)\//;
     const moving = execFileSync('git', ['ls-files', 'packages/core/src'], {
+      maxBuffer: 1 << 28,
       cwd: ROOT,
       encoding: 'utf8',
     })

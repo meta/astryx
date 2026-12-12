@@ -1,0 +1,39 @@
+{
+  "$schema": "./schema.json",
+  "schemaVersion": 1,
+  "capability": "navigation",
+  "summary": "Native stack (UINavigationController on iOS; fragments on a FragmentManager back stack with a Material 3 app bar on Android) and tabs (UITabBarController on iOS; a Material 3 navigation bar or rail on Android): the hosts the Astryx router's navigators render through. The safe-area views are core.",
+  "testing": {
+    "interface": {
+      "entry": "./host",
+      "name": "NavigationHostsApi"
+    },
+    "double": {
+      "entry": "./testing",
+      "name": "mockNavigationCapability"
+    },
+    "contract": {
+      "entry": "./testing",
+      "name": "describeNavigationContract"
+    }
+  },
+  "ios": {
+    "frameworks": [],
+    "usageStrings": [],
+    "backgroundModes": [],
+    "infoPlist": [],
+    "privacy": {
+      "accessedApiTypes": []
+    }
+  },
+  "android": {
+    "libraries": [
+      "com.google.android.material:material",
+      "androidx.fragment:fragment-ktx",
+      "androidx.transition:transition"
+    ],
+    "permissions": [],
+    "components": [],
+    "features": []
+  }
+}

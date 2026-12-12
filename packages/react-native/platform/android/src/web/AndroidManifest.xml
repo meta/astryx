@@ -1,0 +1,29 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Web sign-in (AstryxAuthSessionModule.kt): see the browsers and the Custom Tabs service (package visibility,
+         Android 11+). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+    </queries>
+    <application>
+        <!-- Process start: ephemeral web profiles an earlier process could not delete are swept (AstryxWebStartup.kt). -->
+        <provider
+            android:name="org.astryx.platform.web.AstryxWebStartup"
+            android:authorities="${applicationId}.astryx-web-startup"
+            android:exported="false" />
+        <!-- Web sign-in's redirect landing (AstryxAuthRedirectActivity.kt). No intent filter here: an app that uses
+             web sign-in adds one for its own callback scheme (README "Web sign-in"), which also makes it exported. -->
+        <activity
+            android:name="org.astryx.platform.web.AstryxAuthRedirectActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+    </application>
+</manifest>

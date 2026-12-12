@@ -1,0 +1,282 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * Notifications: the native large title with a More menu (Mark All as Read, Notification Settings…), the library's
+ * filter ChipGroup (All · Unread), then New and Earlier as library Items — the person's avatar with the library's
+ * IconBadge carrying what happened (a reaction, a comment, a request…), the words, how long ago, unread rows
+ * highlighted, and a per-row More menu (Mark as Read, Remove Notification, Turn Off Notifications Like This). A tap
+ * reads the row and opens what it is about (the post's sheet, the group, Friends, the profile). Visiting the tab clears
+ * its badge; rows stay highlighted until read.
+ */
+import React, {useEffect, useLayoutEffect, useMemo, useState} from 'react';
+import {Platform, ScrollView, View} from 'react-native';
+import {
+  Avatar,
+  Chip,
+  ChipGroup,
+  IconBadge,
+  Item,
+  MoreMenu,
+  Text,
+} from '@astryxdesign/react-native';
+import type {IconName} from '@astryxdesign/react-native';
+import {formatMessage} from '@astryxdesign/react-native/i18n';
+import {useNotify} from '../chrome';
+import {group, NOTIFICATIONS, person} from '../data';
+import type {Notification, NotificationKind} from '../data';
+import {useSocialNav} from '../routes';
+import {useSocialStore} from '../store';
+import {STRINGS} from '../strings';
+import {shortAgo, useScreenStyles} from '../styles';
+import {
+  useIsFocused,
+  useNavigation,
+  useScreenScrollProps,
+} from '../../../../nav';
+
+type BadgeVariant = 'neutral' | 'info' | 'success' | 'warning' | 'error';
+
+export const NOTIFICATION_GLYPHS: Readonly<
+  Record<NotificationKind, {glyph: IconName; variant: BadgeVariant}>
+> = {
+  reaction: {glyph: 'social:thumbsUpFill', variant: 'info'},
+  comment: {glyph: 'comment', variant: 'success'},
+  mention: {glyph: 'tag', variant: 'info'},
+  friendRequest: {glyph: 'social:addFriend', variant: 'info'},
+  groupPost: {glyph: 'social:groups', variant: 'info'},
+  birthday: {glyph: 'calendar', variant: 'error'},
+  memory: {glyph: 'social:memories', variant: 'warning'},
+};
+
+export function notificationText(item: Notification): string {
+  const name = person(item.personId).name;
+  switch (item.kind) {
+    case 'reaction':
+      return formatMessage(STRINGS.nReaction, {name});
+    case 'comment':
+      return formatMessage(STRINGS.nComment, {name});
+    case 'mention':
+      return formatMessage(STRINGS.nMention, {name});
+    case 'friendRequest':
+      return formatMessage(STRINGS.nFriendRequest, {name});
+    case 'groupPost':
+      return formatMessage(STRINGS.nGroupPost, {
+        name,
+        group: group(item.groupId ?? '').name,
+      });
+    case 'birthday':
+      return formatMessage(STRINGS.nBirthday, {name});
+    case 'memory':
+      return formatMessage(STRINGS.nMemory, {name});
+  }
+}
+
+export type NotificationFilter = 'all' | 'unread';
+
+export function NotificationsMenu(): React.JSX.Element {
+  const {dispatch} = useSocialStore();
+  const notify = useNotify();
+  return (
+    <MoreMenu
+      label={STRINGS.notificationsMore}
+      variant="ghost"
+      items={[
+        {
+          label: STRINGS.notificationsMarkAll,
+          icon: 'checkDouble',
+          onClick: () => dispatch({type: 'readAll'}),
+        },
+        {
+          label: STRINGS.notificationsSettings,
+          icon: 'social:settings',
+          onClick: () => notify(STRINGS.notInDemo),
+        },
+      ]}
+      id="social-notifications-more"
+    />
+  );
+}
+
+/**
+ * Android's More menu as the drawn header's bar item (the library's drawn header takes data, not views); iOS shows
+ * NotificationsMenu in the system bar.
+ */
+function useNotificationsHeaderItems(): void {
+  const navigation = useNavigation();
+  const {dispatch} = useSocialStore();
+  const notify = useNotify();
+  useLayoutEffect(() => {
+    if (Platform.OS === 'ios') return;
+    navigation.setOptions({
+      headerRightItems: [
+        {
+          type: 'menu',
+          id: 'social-notifications-more',
+          icon: {glyph: 'moreVertical'},
+          accessibilityLabel: STRINGS.notificationsMore,
+          menu: {
+            items: [
+              {
+                id: 'readAll',
+                title: STRINGS.notificationsMarkAll,
+                icon: {glyph: 'checkDouble'},
+              },
+              {
+                id: 'settings',
+                title: STRINGS.notificationsSettings,
+                icon: {glyph: 'social:settings'},
+              },
+            ],
+            onSelect: (id: string) =>
+              id === 'readAll'
+                ? dispatch({type: 'readAll'})
+                : notify(STRINGS.notInDemo),
+          },
+        },
+      ],
+    });
+  }, [navigation, dispatch, notify]);
+}
+
+function NotificationRow({item}: {item: Notification}): React.JSX.Element {
+  const nav = useSocialNav();
+  const notify = useNotify();
+  const {state, dispatch, findPost} = useSocialStore();
+  const who = person(item.personId);
+  const isUnread = item.isUnread && !state.read[item.id];
+  const badge = NOTIFICATION_GLYPHS[item.kind];
+  const id = `social-notification-${item.id}`;
+  const open = () => {
+    dispatch({type: 'read', id: item.id});
+    if (item.postId && findPost(item.postId))
+      nav.openComments(item.postId, {showPost: true});
+    else if (item.kind === 'friendRequest') nav.openFriends();
+    else if (item.groupId) nav.openGroup(item.groupId);
+    else nav.openProfile(who.id);
+  };
+  return (
+    <Item
+      label={notificationText(item)}
+      labelLines={3}
+      description={shortAgo(item.minutesAgo)}
+      stateLabel={isUnread ? STRINGS.notificationUnread : undefined}
+      startContent={
+        <IconBadge
+          glyph={badge.glyph}
+          variant={badge.variant}
+          placement="bottom-end">
+          <Avatar name={who.name} size={48} tooltip={false} />
+        </IconBadge>
+      }
+      endContent={
+        <MoreMenu
+          label={STRINGS.notificationOptions}
+          variant="ghost"
+          size="sm"
+          items={[
+            ...(isUnread
+              ? [
+                  {
+                    label: STRINGS.notificationMarkRead,
+                    icon: 'check' as const,
+                    onClick: () => dispatch({type: 'read', id: item.id}),
+                  },
+                ]
+              : []),
+            {
+              label: STRINGS.notificationRemove,
+              icon: 'close',
+              onClick: () =>
+                dispatch({type: 'removeNotification', id: item.id}),
+            },
+            {
+              label: STRINGS.notificationTurnOff,
+              icon: 'eyeSlash',
+              onClick: () => notify(STRINGS.notificationTurnedOff),
+            },
+          ]}
+          id={`${id}-more`}
+        />
+      }
+      isHighlighted={isUnread}
+      onClick={open}
+      id={id}
+    />
+  );
+}
+
+export function NotificationsScreen(): React.JSX.Element {
+  useNotificationsHeaderItems();
+  const s = useScreenStyles();
+  const scroll = useScreenScrollProps();
+  const isFocused = useIsFocused();
+  const {state, dispatch} = useSocialStore();
+  const [filter, setFilter] = useState<NotificationFilter>('all');
+  useEffect(() => {
+    if (isFocused) dispatch({type: 'seeNotifications'});
+  }, [isFocused, dispatch]);
+  const groups = useMemo(() => {
+    const visible = NOTIFICATIONS.filter(item => !state.removed[item.id]);
+    const unread = visible.filter(
+      item => item.isUnread && !state.read[item.id],
+    );
+    if (filter === 'unread')
+      return [{label: STRINGS.notificationsNew, items: unread}];
+    return [
+      {label: STRINGS.notificationsNew, items: unread},
+      {
+        label: STRINGS.notificationsEarlier,
+        items: visible.filter(item => !unread.includes(item)),
+      },
+    ];
+  }, [state.removed, state.read, filter]);
+  const isEmpty = groups.every(item => item.items.length === 0);
+  return (
+    <View style={s.screen} testID="social-notifications" collapsable={false}>
+      <ScrollView {...scroll}>
+        <View style={[s.padded, s.chips]}>
+          <ChipGroup
+            label={STRINGS.notificationsFilter}
+            type="single"
+            value={[filter]}
+            onChange={value =>
+              setFilter((value[0] as NotificationFilter | undefined) ?? 'all')
+            }
+            layout="scroll"
+            id="social-notifications-filter">
+            <Chip
+              label={STRINGS.notificationsAll}
+              value="all"
+              variant="filter"
+            />
+            <Chip
+              label={STRINGS.notificationsUnread}
+              value="unread"
+              variant="filter"
+            />
+          </ChipGroup>
+        </View>
+        {isEmpty ? (
+          <View style={s.section} testID="social-notifications-empty">
+            <Text weight="semibold">{STRINGS.noUnread}</Text>
+            <Text color="secondary">{STRINGS.noUnreadBody}</Text>
+          </View>
+        ) : null}
+        {groups.map(section =>
+          section.items.length ? (
+            <View key={section.label}>
+              <View style={s.section}>
+                <Text type="label" weight="semibold">
+                  {section.label}
+                </Text>
+              </View>
+              {section.items.map(item => (
+                <NotificationRow key={item.id} item={item} />
+              ))}
+            </View>
+          ) : null,
+        )}
+      </ScrollView>
+    </View>
+  );
+}

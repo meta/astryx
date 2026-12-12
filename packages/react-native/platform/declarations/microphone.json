@@ -1,0 +1,52 @@
+{
+  "$schema": "./schema.json",
+  "schemaVersion": 1,
+  "capability": "microphone",
+  "summary": "AstryxAudioRecorder (the microphone recorded to an AAC file, with live levels, pause and resume) and the microphone permission's host entries.",
+  "testing": {
+    "interface": {
+      "entry": "./microphone",
+      "name": "MicrophoneCapabilityModule"
+    },
+    "double": {
+      "entry": "./testing",
+      "name": "mockMicrophoneCapability"
+    },
+    "contract": {
+      "entry": "./testing",
+      "name": "describeMicrophoneContract"
+    }
+  },
+  "ios": {
+    "frameworks": [
+      "AVFoundation"
+    ],
+    "usageStrings": [
+      {
+        "key": "NSMicrophoneUsageDescription",
+        "option": "microphone",
+        "default": "Allow $(PRODUCT_NAME) to use the microphone to record audio.",
+        "owner": "plugin"
+      }
+    ],
+    "backgroundModes": [],
+    "infoPlist": [],
+    "privacy": {
+      "accessedApiTypes": []
+    }
+  },
+  "android": {
+    "libraries": [],
+    "permissions": [
+      {
+        "name": "android.permission.RECORD_AUDIO",
+        "owner": "plugin",
+        "note": "Asked when the app calls AstryxAudioRecorder.requestPermission(); start() never asks."
+      }
+    ],
+    "components": [],
+    "features": [
+      "android.hardware.microphone (required=false)"
+    ]
+  }
+}

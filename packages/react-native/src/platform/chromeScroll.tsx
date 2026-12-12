@@ -1,0 +1,763 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * The chrome scroll source: one per screen, router-free. A screen's scroll view feeds it; its
+ * header (collapse, scroll edge) and tab bar (minimize, hide on scroll) read it. Any ScrollView, FlatList or SectionList
+ * can feed one, with any router or none:
+ *
+ *   const scroll = useChromeScroll();
+ *   <ChromeScrollProvider source={scroll}>
+ *     <Animated.FlatList {...scroll.scrollProps} … />     // or <FlatList ref={scroll.scrollViewRef} … /> (any scroll view)
+ *     <AppHeader … />                                         // reads the same source from the provider
+ *   </ChromeScrollProvider>
+ *
+ * `scrollY` follows the content offset on the native driver (no JavaScript per frame). Two ways to feed it, one per
+ * scroll view:
+ *   - an Animated scroll view (Animated.ScrollView / FlatList): spread `scrollProps` (its `onScroll` is an Animated
+ *     native event, which a plain ScrollView cannot take);
+ *   - any scroll view (a plain ScrollView, FlatList, SectionList): `ref={scroll.scrollViewRef}` maps its native scroll
+ *     event onto the value (Animated.attachNativeEvent), plus `{...scroll.boundsProps}` for its size.
+ * One scroll view feeds a source at a time: a second one attached replaces the first (a development warning says so) and
+ * the offset starts again from 0. The direction ('up' / 'down', past a slop) and whether the list is at its top are
+ * JavaScript state, only while something subscribes (`useChromeScrollState`), and change only at a turn; a bounce past
+ * the bottom of the content (its size from `boundsProps`) is not a turn.
+ *
+ * Keys: chrome a router draws outside the screen's tree (a navigator's header and tab bar) finds the screen's source
+ * by the route's key, `useChromeScroll({key: route.key})`, the same key the screen's scroll view uses. The library
+ * imports no router; a router passes its route key (the navigation package's ScreenScroll does).
+ */
+import React from 'react';
+import {Animated, findNodeHandle} from 'react-native';
+import type {
+  LayoutChangeEvent,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+} from 'react-native';
+import {USE_NATIVE_DRIVER, keepAlive} from '../internal/nativeDriver';
+
+export type ChromeScrollDirection = 'up' | 'down';
+
+export interface ChromeScrollState {
+  /** The last direction the content moved past the slop; `up` before any scroll. */
+  readonly direction: ChromeScrollDirection;
+  /** The list is at (or pulled past) its top. */
+  readonly isAtTop: boolean;
+}
+
+/** The scroll view's size reports, for the direction's bottom bound (they fire on layout and content changes only). */
+export interface ChromeScrollBoundsProps {
+  readonly onLayout: (event: LayoutChangeEvent) => void;
+  readonly onContentSizeChange: (width: number, height: number) => void;
+}
+
+/** Props for an Animated scroll view (`onScroll` is an Animated native event: not for a plain ScrollView). */
+export interface ChromeScrollProps extends ChromeScrollBoundsProps {
+  readonly onScroll: (...args: unknown[]) => void;
+  readonly scrollEventThrottle: number;
+  readonly nativeID: string;
+  /** Records the scroll view (for `scrollToTop`); it maps no event (the Animated `onScroll` does). */
+  readonly ref: (node: unknown) => void;
+}
+
+/** The scroll view's viewport: its content offset (pt), its own height and its content's height (0 until reported). */
+export interface ChromeScrollViewport {
+  readonly offset: number;
+  readonly height: number;
+  readonly contentHeight: number;
+}
+
+export interface ChromeScroll {
+  /** The route key this source is registered under, or null for a provider's or a component's own. */
+  readonly key: string | null;
+  /** The content's vertical offset (pt), on the native driver. */
+  readonly scrollY: Animated.Value;
+  /** Props for an Animated scroll view: the native-driver scroll event, a 16 ms throttle, the `nativeID`, the size reports. */
+  readonly scrollProps: ChromeScrollProps;
+  /** The Animated native scroll event (also in `scrollProps`): for an Animated scroll view only. */
+  readonly onScroll: (...args: unknown[]) => void;
+  /** The scroll view's `nativeID` (the shared AstryxScrollTarget id: a ScrollEdgeView and the native hosts find it by it). */
+  readonly nativeID: string;
+  /** A ref for any scroll view: maps its native scroll event onto `scrollY`; null detaches. */
+  readonly scrollViewRef: (node: unknown) => void;
+  /** The scroll view's size reports (in `scrollProps`; spread them on a scroll view fed through `scrollViewRef`). */
+  readonly boundsProps: ChromeScrollBoundsProps;
+  /**
+   * Scrolls the feeding scroll view to its top (a collapsed header's search circle). `offset` is the content offset of
+   * the top (default 0; under iOS's automatic inset adjustment the top rests at minus the adjusted inset, which the
+   * router's chrome knows). False when none is known.
+   */
+  scrollToTop(animated?: boolean, offset?: number): boolean;
+  /** Current direction and top state (JavaScript; tracked only while subscribed). */
+  getState(): ChromeScrollState;
+  /** Called on each change of direction or top state; returns the unsubscribe. */
+  subscribe(listener: (state: ChromeScrollState) => void): () => void;
+  /**
+   * The viewport as last reported: the offset (the value's last JavaScript reading, exact while a viewport listener is
+   * subscribed), the scroll view's height and its content's height (from `boundsProps`; 0 before their first report).
+   */
+  getViewport(): ChromeScrollViewport;
+  /**
+   * Called on each scroll offset and size change, with the viewport; returns the unsubscribe. A JavaScript listener on
+   * the value, so the offset reaches JavaScript each frame while someone listens (content that windows itself to the
+   * viewport: Markdown); nothing while nobody does.
+   */
+  subscribeViewport(
+    listener: (viewport: ChromeScrollViewport) => void,
+  ): () => void;
+  /** Scrolls the feeding scroll view to a content offset; false when none is known. */
+  scrollTo(offset: number, animated?: boolean): boolean;
+  /**
+   * A view's frame in the feeding scroll view's content coordinates (its layout relative to the scroll view, which the
+   * scroll offset does not move), through `measureLayout`; `callback` is not called when there is no scroll view or the
+   * measure fails. For content that places itself in the viewport (Markdown's windowing).
+   */
+  measureInContent(
+    node: ChromeScrollMeasurable,
+    callback: (frame: {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    }) => void,
+  ): void;
+  /**
+   * Reads the scroll offset from where things are on screen: a view at content y `contentY` whose window position is
+   * `measureInWindow` away from the scroll view's tells the offset (`contentY − (viewY − scrollViewY)`), however the
+   * scroll view got there. The value's JavaScript reading lags a native-driven scroll until a listener is attached, so
+   * content mounting into an already-scrolled screen seeds the viewport this way; the reading is kept as the offset and
+   * viewport listeners are told. Nothing happens without a scroll view or a measure.
+   */
+  measureOffsetFrom(
+    node: ChromeScrollMeasurable,
+    contentY: number,
+    callback?: (offset: number) => void,
+  ): void;
+  /** Whether a scroll view feeds this source now (gave its ref through `scrollViewRef` or `scrollProps`). */
+  isFed(): boolean;
+  /** Called when a scroll view joins or leaves the source; returns the unsubscribe. */
+  subscribeFed(listener: (isFed: boolean) => void): () => void;
+}
+
+/** What `measureInContent` and `measureOffsetFrom` take: a host view (a View's ref) with React Native's measures. */
+export interface ChromeScrollMeasurable {
+  measureLayout(
+    relativeToNativeNode: unknown,
+    onSuccess: (
+      left: number,
+      top: number,
+      width: number,
+      height: number,
+    ) => void,
+    onFail?: () => void,
+  ): void;
+  measureInWindow?(
+    callback: (x: number, y: number, width: number, height: number) => void,
+  ): void;
+}
+
+/** The content travel (pt) past which the direction turns. */
+export const CHROME_SCROLL_SLOP = 8;
+
+let nextID = 0;
+
+/**
+ * Under Jest (whose scroll views and test doubles have no host view); false where `process` does not exist. Read from
+ * `globalThis`, not the `process` global, so an app's TypeScript (React Native's template: no Node types) checks it.
+ */
+function isJest(): boolean {
+  const host = globalThis as {process?: {env?: {NODE_ENV?: string}}};
+  return host.process?.env?.NODE_ENV === 'test';
+}
+
+const warnedNoHost = new Set<string>();
+
+/** One development warning per source: its scroll view gave no host view, so its offset stays at 0. */
+function warnNoHost(nativeID: string): void {
+  if (warnedNoHost.has(nativeID)) return;
+  warnedNoHost.add(nativeID);
+  console.warn(
+    `Astryx: the scroll view given to the chrome scroll source ${nativeID} has no native scroll view (no getNativeScrollRef), so the offset stays at 0. Spread the source's scrollProps on an Animated scroll view instead.`,
+  );
+}
+
+/** A scroll view's host instance (the native view), or null when the node gives none. */
+function scrollHostOf(node: unknown): object | null {
+  const n = node as {
+    getNativeScrollRef?: () => unknown;
+    getScrollResponder?: () =>
+      {getNativeScrollRef?: () => unknown} | null | undefined;
+  };
+  const ref =
+    n.getNativeScrollRef?.() ??
+    n.getScrollResponder?.()?.getNativeScrollRef?.();
+  if (ref === undefined || ref === null)
+    return isHostInstance(node) ? node : null;
+  // A native scroll ref without a tag field we know (a renderer change): still the host; attach resolves its tag.
+  return typeof ref === 'object' ? ref : null;
+}
+
+/**
+ * A native view's instance, not a component instance: Fabric's public instance (ReactNativeElement /
+ * ReactFabricHostComponent: `__nativeTag`) or the legacy renderer's host component (`_nativeTag`).
+ */
+function isHostInstance(value: unknown): value is object {
+  return nativeTagOf(value) !== null;
+}
+
+/**
+ * The host view's native tag (Fabric's `__nativeTag`, the legacy renderer's `_nativeTag`): React Native's private fields,
+ * re-check on every React Native upgrade (without them attach falls back to findNodeHandle, which only adds its
+ * StrictMode log). It is what attachNativeEvent
+ * maps the event onto: given the number, it never resolves an instance through findNodeHandle (which logs React's
+ * StrictMode deprecation, e.g. under the test renderer).
+ */
+function nativeTagOf(value: unknown): number | null {
+  if (value === null || typeof value !== 'object') return null;
+  const v = value as Record<string, unknown>;
+  if (typeof v.__nativeTag === 'number') return v.__nativeTag;
+  return typeof v._nativeTag === 'number' ? v._nativeTag : null;
+}
+
+/**
+ * The scroll view id for a key (a route's key): `astryx-scroll-<key>`. The one function the library and a router share:
+ * a keyed chrome scroll source gives its scroll view this `nativeID`, and the router's stack and tab hosts name the same
+ * id as their scroll target (`scrollViewNativeID`), so the native bars find the screen's scroll view.
+ */
+export function scrollTargetId(key: string): string {
+  return `astryx-scroll-${key}`;
+}
+
+/**
+ * A new chrome scroll source (most code wants `useChromeScroll()`). Keyed: its scroll view's `nativeID` is
+ * `scrollTargetId(key)`; unkeyed: `astryx-chrome-scroll-<n>`, unique per source.
+ */
+export function createChromeScroll(key: string | null = null): ChromeScroll {
+  let nativeID: string;
+  if (key !== null) nativeID = scrollTargetId(key);
+  else {
+    nextID += 1;
+    nativeID = `astryx-chrome-scroll-${nextID}`;
+  }
+  const scrollY = new Animated.Value(0);
+  const onScroll = Animated.event(
+    [{nativeEvent: {contentOffset: {y: scrollY}}}],
+    {useNativeDriver: USE_NATIVE_DRIVER},
+  ) as (...args: unknown[]) => void;
+  const listeners = new Set<(state: ChromeScrollState) => void>();
+  let state: ChromeScrollState = {direction: 'up', isAtTop: true};
+  let turn = 0;
+  let valueListener: string | null = null;
+  // The largest offset (content less the viewport); past it the list is bouncing at its bottom.
+  let viewport = 0;
+  let content = 0;
+  // The viewport as JavaScript last saw it (the offset exact while a viewport listener reads the value each frame).
+  let offset = 0;
+  // Whether `offset` came from a measure (measureOffsetFrom) since the scroll view attached: then it beats the value's
+  // JavaScript reading for a reader that has not subscribed.
+  let seeded = false;
+  const viewportListeners = new Set<(viewport: ChromeScrollViewport) => void>();
+  const fedListeners = new Set<(isFed: boolean) => void>();
+  let viewportValueListener: string | null = null;
+  // The value's JavaScript reading (the last offset JavaScript saw), for a reader that has not subscribed yet.
+  const readOffset = (): number => {
+    const value = (
+      scrollY as unknown as {__getValue?: () => number}
+    ).__getValue?.();
+    return typeof value === 'number' && Number.isFinite(value) ? value : offset;
+  };
+  const getViewport = (): ChromeScrollViewport => ({
+    offset: viewportValueListener === null && !seeded ? readOffset() : offset,
+    height: viewport,
+    contentHeight: content,
+  });
+  const notifyViewport = () => {
+    if (viewportListeners.size === 0) return;
+    const snapshot = getViewport();
+    viewportListeners.forEach(listener => listener(snapshot));
+  };
+  const maxOffset = () =>
+    viewport > 0 && content > 0 ? Math.max(0, content - viewport) : Infinity;
+  const update = (y: number) => {
+    // A bounce past the bottom (the rubber band coming back up) is not a turn.
+    if (y > maxOffset()) return;
+    const isAtTop = y <= 0;
+    let direction = state.direction;
+    if (isAtTop) {
+      direction = 'up';
+      turn = 0;
+    } else if (direction === 'down') {
+      if (y > turn) turn = y;
+      else if (turn - y > CHROME_SCROLL_SLOP) {
+        direction = 'up';
+        turn = y;
+      }
+    } else if (y < turn) turn = y;
+    else if (y - turn > CHROME_SCROLL_SLOP) {
+      direction = 'down';
+      turn = y;
+    }
+    if (direction === state.direction && isAtTop === state.isAtTop) return;
+    state = {direction, isAtTop};
+    listeners.forEach(listener => listener(state));
+  };
+  // What feeds the value: the scroll view given to scrollViewRef and the host (native) scroll view the mapping is on.
+  let attached: {node: unknown; host: unknown; detach: () => void} | null =
+    null;
+  // The feeding scroll view, however it was given (scrollViewRef, or scrollProps' ref).
+  let current: unknown = null;
+  // The native mapping (attachNativeEvent here, or scrollProps' Animated.event on an Animated scroll view) writes the
+  // offset into the value's NATIVE node, by its tag. React Native drops that node when the value's last consumer
+  // detaches (AnimatedWithChildren: no children left → __detach → dropAnimatedNode) and makes a new one, under a new tag,
+  // for the next consumer: a header that unmounts and comes back (the Library's search, then Cancel) would leave the
+  // mapping writing to the dropped node, and chrome would stop following the scroll with the same scroll view and the
+  // same host. While a scroll view feeds the source, by either path (both record their node here), the source holds a
+  // child on the value, so its node (and its listeners) outlive any one consumer; the hold goes with the scroll view.
+  let hold: {release: () => void} | null = null;
+  const recordRef = (node: unknown) => {
+    const wasFed = current !== null;
+    current = node ?? null;
+    if (current === null) {
+      hold?.release();
+      hold = null;
+    } else if (hold === null && USE_NATIVE_DRIVER) {
+      hold = keepAlive(scrollY);
+    }
+    const isFed = current !== null;
+    if (isFed !== wasFed) fedListeners.forEach(listener => listener(isFed));
+  };
+  const scrollTo = (to: number, animated = true): boolean => {
+    const node = current as {
+      scrollTo?: (to: {x?: number; y: number; animated?: boolean}) => void;
+      scrollToOffset?: (to: {offset: number; animated?: boolean}) => void;
+    } | null;
+    if (node === null) return false;
+    try {
+      if (typeof node.scrollToOffset === 'function')
+        node.scrollToOffset({offset: to, animated});
+      else if (typeof node.scrollTo === 'function')
+        node.scrollTo({x: 0, y: to, animated});
+      else return false;
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const scrollToTop = (animated = true, top = 0): boolean =>
+    scrollTo(top, animated);
+  const measureInContent: ChromeScroll['measureInContent'] = (
+    node,
+    callback,
+  ) => {
+    if (current === null || typeof node?.measureLayout !== 'function') return;
+    // The scroll view's host, or the component instance itself (the legacy renderer resolves either).
+    const relativeTo = scrollHostOf(current) ?? current;
+    try {
+      node.measureLayout(
+        relativeTo,
+        (x, y, width, height) => callback({x, y, width, height}),
+        () => undefined,
+      );
+    } catch {
+      // No measure: the caller keeps what it had.
+    }
+  };
+  const measureOffsetFrom: ChromeScroll['measureOffsetFrom'] = (
+    node,
+    contentY,
+    callback,
+  ) => {
+    if (current === null || typeof node?.measureInWindow !== 'function') return;
+    const host = (scrollHostOf(current) ?? current) as {
+      measureInWindow?: (
+        cb: (x: number, y: number, width: number, height: number) => void,
+      ) => void;
+    };
+    if (typeof host.measureInWindow !== 'function') return;
+    try {
+      node.measureInWindow((_x, nodeY) => {
+        host.measureInWindow?.((_hx, hostY) => {
+          const reading = contentY - (nodeY - hostY);
+          if (!Number.isFinite(reading)) return;
+          seeded = true;
+          if (reading !== offset) {
+            offset = reading;
+            notifyViewport();
+          }
+          callback?.(reading);
+        });
+      });
+    } catch {
+      // No measure: the caller keeps what it had.
+    }
+  };
+  // Maps the host scroll view's native scroll event onto the value (or records the node without a mapping).
+  const attach = (node: unknown) => {
+    // A new scroll view starts at its top.
+    scrollY.setValue(0);
+    offset = 0;
+    seeded = false;
+    if (!USE_NATIVE_DRIVER) {
+      attached = {node, host: null, detach: () => undefined};
+      return;
+    }
+    // The host scroll view (a FlatList / SectionList / ScrollView instance's native ref). Only its native tag is passed
+    // on (attachNativeEvent would otherwise resolve the view with findNodeHandle, which logs React's StrictMode
+    // deprecation); a node that gives no host (a test double) is recorded without the native mapping.
+    const host = scrollHostOf(node);
+    if (host === null) {
+      // A scroll component that gives no host view (no getNativeScrollRef) would leave the offset at 0: say so (not under
+      // Jest, whose scroll views and test doubles have no host).
+      if (__DEV__ && !isJest()) warnNoHost(nativeID);
+      attached = {node, host: null, detach: () => undefined};
+      return;
+    }
+    try {
+      const tag =
+        nativeTagOf(host) ??
+        findNodeHandle(host as Parameters<typeof findNodeHandle>[0]);
+      if (tag === null || tag === undefined) {
+        attached = {node, host, detach: () => undefined};
+        return;
+      }
+      const event = Animated.attachNativeEvent(
+        tag,
+        'onScroll',
+        [{nativeEvent: {contentOffset: {y: scrollY}}}],
+        undefined,
+      );
+      attached = {node, host, detach: () => event.detach()};
+    } catch {
+      attached = {node, host, detach: () => undefined};
+    }
+  };
+  // The same scroll component can replace its native scroll view (a FlatList re-keyed inside, or its ScrollView
+  // remounted after a search's Cancel): the mapping follows the host, so a new host under the same instance is attached
+  // again (the old one's mapping removed). Checked when the instance is given again and when the scroll view lays out.
+  const followHost = () => {
+    if (attached === null || !USE_NATIVE_DRIVER) return;
+    const host = scrollHostOf(attached.node);
+    if (host === attached.host) return;
+    const node = attached.node;
+    attached.detach();
+    attached = null;
+    attach(node);
+  };
+  const scrollViewRef = (node: unknown) => {
+    recordRef(node);
+    if (node === null || node === undefined) {
+      attached?.detach();
+      attached = null;
+      return;
+    }
+    if (attached !== null && attached.node !== node) {
+      if (__DEV__)
+        console.warn(
+          `Astryx: a second scroll view attached to the chrome scroll source ${nativeID}; it replaces the first (one scroll view feeds a source; give the other its own source or key).`,
+        );
+      attached.detach();
+      attached = null;
+    }
+    if (attached !== null) {
+      followHost();
+      return;
+    }
+    attach(node);
+  };
+  const boundsProps: ChromeScrollBoundsProps = {
+    onLayout: event => {
+      viewport = event.nativeEvent.layout.height;
+      followHost();
+      notifyViewport();
+    },
+    onContentSizeChange: (_width, height) => {
+      content = height;
+      notifyViewport();
+    },
+  };
+  return {
+    key,
+    scrollY,
+    onScroll,
+    nativeID,
+    scrollViewRef,
+    boundsProps,
+    scrollToTop,
+    scrollTo,
+    measureInContent,
+    measureOffsetFrom,
+    isFed: () => current !== null,
+    subscribeFed: listener => {
+      fedListeners.add(listener);
+      return () => {
+        fedListeners.delete(listener);
+      };
+    },
+    getViewport,
+    subscribeViewport: listener => {
+      viewportListeners.add(listener);
+      if (viewportValueListener === null) {
+        viewportValueListener = scrollY.addListener(({value}) => {
+          if (value === offset) return;
+          offset = value;
+          notifyViewport();
+        });
+      }
+      return () => {
+        viewportListeners.delete(listener);
+        if (viewportListeners.size === 0 && viewportValueListener !== null) {
+          scrollY.removeListener(viewportValueListener);
+          viewportValueListener = null;
+        }
+      };
+    },
+    scrollProps: {
+      onScroll,
+      scrollEventThrottle: 16,
+      nativeID,
+      ref: recordRef,
+      ...boundsProps,
+    },
+    getState: () => state,
+    subscribe: listener => {
+      listeners.add(listener);
+      if (valueListener === null)
+        valueListener = scrollY.addListener(({value}) => update(value));
+      return () => {
+        listeners.delete(listener);
+        if (listeners.size === 0 && valueListener !== null) {
+          scrollY.removeListener(valueListener);
+          valueListener = null;
+        }
+      };
+    },
+  };
+}
+
+/**
+ * Route-keyed sources: the screen's scroll view and the chrome a router draws outside it share one. A source is made on
+ * the first render that names its key and held by every mounted user; an entry nobody came to hold (a render that never
+ * committed) is swept after a second, so the map does not grow with abandoned renders.
+ */
+const registry = new Map<
+  string,
+  {source: ChromeScroll; holders: number; madeAt: number}
+>();
+const UNHELD_MS = 1000;
+
+function sweep(now: number): void {
+  for (const [key, entry] of registry)
+    if (entry.holders <= 0 && now - entry.madeAt > UNHELD_MS)
+      registry.delete(key);
+}
+
+function keyed(key: string): ChromeScroll {
+  const now = Date.now();
+  sweep(now);
+  const entry = registry.get(key);
+  if (entry !== undefined) return entry.source;
+  const source = createChromeScroll(key);
+  registry.set(key, {source, holders: 0, madeAt: now});
+  return source;
+}
+
+/** Test seam: how many keyed sources exist. */
+export function chromeScrollRegistrySize(): number {
+  return registry.size;
+}
+
+/** Test seam: the keyed source as a render would get it, without holding it (a render that never commits). */
+export function peekKeyedChromeScroll(key: string): ChromeScroll {
+  return keyed(key);
+}
+
+function retain(source: ChromeScroll): () => void {
+  const key = source.key;
+  if (key === null) return () => undefined;
+  const entry = registry.get(key) ?? {source, holders: 0, madeAt: Date.now()};
+  entry.holders += 1;
+  registry.set(key, entry);
+  return () => {
+    entry.holders -= 1;
+    if (entry.holders <= 0 && registry.get(key) === entry) registry.delete(key);
+  };
+}
+
+const ChromeScrollContext = React.createContext<ChromeScroll | null>(null);
+ChromeScrollContext.displayName = 'AstryxChromeScrollContext';
+
+/**
+ * Windowed content that anchors its own part while it lies wholly above the visible rows (Markdown's groups): it moves
+ * the offset for any height change inside it, so an inner windower (CodeBlock's lines) must not compensate the same
+ * change again. Library-internal (not in public.ts).
+ */
+export interface ChromeScrollAnchor {
+  /**
+   * True while the enclosing part lies wholly above the visible rows (by the heights before any pending report) and the
+   * scroll view is not at its top: the part's owner will move the offset for a height change inside it.
+   */
+  isAnchoring(): boolean;
+}
+export const ChromeScrollAnchorContext =
+  React.createContext<ChromeScrollAnchor | null>(null);
+ChromeScrollAnchorContext.displayName = 'AstryxChromeScrollAnchor';
+
+export interface UseChromeScrollOptions {
+  /** A route's key: the source registered under it (shared with every user of that key). */
+  readonly key?: string;
+}
+
+/**
+ * The chrome scroll source here: the keyed one when `key` is given, else the nearest ChromeScrollProvider's, else one
+ * this component owns (stable for its life).
+ */
+export function useChromeScroll({
+  key,
+}: UseChromeScrollOptions = {}): ChromeScroll {
+  const provided = React.useContext(ChromeScrollContext);
+  const own = React.useRef<ChromeScroll | null>(null);
+  let source: ChromeScroll;
+  if (key !== undefined) source = keyed(key);
+  else if (provided !== null) source = provided;
+  else {
+    own.current ??= createChromeScroll();
+    source = own.current;
+  }
+  React.useEffect(() => retain(source), [source]);
+  return source;
+}
+
+/** The nearest ChromeScrollProvider's source, or null (a scroll view that feeds chrome only when there is some). */
+export function useProvidedChromeScroll(): ChromeScroll | null {
+  return React.useContext(ChromeScrollContext);
+}
+
+/** Props for any scroll view (ScrollView, FlatList, SectionList) that feeds a source through its ref: the ref and the size reports. */
+export interface ChromeScrollSourceProps extends ChromeScrollBoundsProps {
+  readonly ref: (node: unknown) => void;
+}
+
+/**
+ * A scroll source of this component's own for a scroll view that is not the screen's (an app's own list under a
+ * screen, a sheet's body): spread `scrollProps` on the scroll view and wrap what it scrolls in
+ * `<ChromeScrollProvider source={source}>`, and the content inside that windows itself to a viewport (Markdown's
+ * `isWindowed`, CodeBlock's rows) follows this scroll view. `scrollProps` take the ref path, which fits any scroll
+ * view; an Animated scroll view may spread `source.scrollProps` instead. Stable for the component's life; inside a
+ * ChromeScrollProvider it is still its own (that is the point: a nested scroller).
+ */
+export function useChromeScrollSource(): {
+  source: ChromeScroll;
+  scrollProps: ChromeScrollSourceProps;
+} {
+  const own = React.useRef<ChromeScroll | null>(null);
+  own.current ??= createChromeScroll();
+  const source = own.current;
+  return React.useMemo(
+    () => ({
+      source,
+      scrollProps: {ref: source.scrollViewRef, ...source.boundsProps},
+    }),
+    [source],
+  );
+}
+
+/** The source's direction and top state, re-rendering only when either changes. */
+export function useChromeScrollState(
+  source: ChromeScroll | null,
+): ChromeScrollState {
+  const [state, setState] = React.useState<ChromeScrollState>(
+    () => source?.getState() ?? {direction: 'up', isAtTop: true},
+  );
+  React.useEffect(() => {
+    if (source === null) return undefined;
+    setState(source.getState());
+    return source.subscribe(setState);
+  }, [source]);
+  return state;
+}
+
+export interface ChromeScrollProviderProps {
+  /** The source to provide (a `useChromeScroll()` result); else the keyed one for `scrollKey`, else a new one. */
+  readonly source?: ChromeScroll;
+  /** A route's key: provide the source registered under it. */
+  readonly scrollKey?: string;
+  readonly children?: React.ReactNode;
+}
+
+/**
+ * Provides a screen's chrome scroll source to the scroll view and the chrome inside it (a new one unless given one or a
+ * key). Inside a router screen it wins over the route key: the screen's ScreenScroll feeds this source, so a header or
+ * tab bar the navigator draws outside the screen (reading by the route's key) does not see it. For those, give the
+ * provider the route's key (`scrollKey`), or leave the provider out.
+ */
+export function ChromeScrollProvider({
+  source,
+  scrollKey,
+  children,
+}: ChromeScrollProviderProps): React.JSX.Element {
+  const keyedSource =
+    source === undefined && scrollKey !== undefined ? keyed(scrollKey) : null;
+  // Its own source only when given neither (made once, never when a source is given).
+  const own = React.useRef<ChromeScroll | null>(null);
+  if (source === undefined && keyedSource === null)
+    own.current ??= createChromeScroll();
+  const value = source ?? keyedSource ?? own.current!;
+  React.useEffect(() => retain(value), [value]);
+  return (
+    <ChromeScrollContext.Provider value={value}>
+      {children}
+    </ChromeScrollContext.Provider>
+  );
+}
+
+const warned = new Set<string>();
+
+/**
+ * A development warning, once per component, for chrome that follows the screen's scroll but has nothing feeding it:
+ * no offset or source of its own and no ChromeScrollProvider around it (it would never collapse or minimize).
+ */
+export function useWarnUnfedChromeScroll(
+  component: string,
+  isFed: boolean,
+): void {
+  const provided = React.useContext(ChromeScrollContext);
+  if (!__DEV__ || isFed || provided !== null || warned.has(component)) return;
+  warned.add(component);
+  console.warn(
+    `Astryx: ${component} follows the screen's scroll, but has no scroll offset or source and no ChromeScrollProvider around it, so it never moves. Wrap the screen in a ChromeScrollProvider (its scroll view spreads the source's scrollProps), or pass ${component === 'FloatingHeader' ? 'scrollY' : 'scrollSource'}.`,
+  );
+}
+
+/** Test seam: let the unfed warning speak again. */
+export function resetChromeScrollWarnings(): void {
+  warned.clear();
+}
+
+/**
+ * A value for hide-on-scroll chrome, on the native driver: 0 shown → 1 hidden over `distance` pt of downward travel,
+ * back to 0 over the same upward travel from anywhere in the list (Animated.diffClamp of the offset).
+ */
+export function hideOnScroll(
+  scrollY: Animated.Value,
+  distance: number,
+): Animated.AnimatedInterpolation<number> {
+  const d = Math.max(1, distance);
+  // Pulling past the top (a negative offset) stays shown: diffClamp keeps the value at 0 there.
+  const clamped = Animated.diffClamp(scrollY, 0, d);
+  return clamped.interpolate({
+    inputRange: [0, d],
+    outputRange: [0, 1],
+    extrapolate: 'clamp',
+  });
+}
+
+/** Composes a scroll view's own scroll handler with the source's JavaScript-side event (an Animated event's listener). */
+export function chromeScrollEvent(
+  source: ChromeScroll,
+  own?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void,
+): (...args: unknown[]) => void {
+  if (own === undefined) return source.onScroll;
+  return Animated.event([{nativeEvent: {contentOffset: {y: source.scrollY}}}], {
+    useNativeDriver: USE_NATIVE_DRIVER,
+    listener: own as (event: unknown) => void,
+  }) as (...args: unknown[]) => void;
+}

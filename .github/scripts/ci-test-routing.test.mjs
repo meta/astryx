@@ -278,7 +278,7 @@ describe.each(Object.entries(WORKFLOWS))(
       // The core benchmark is not a Lab test (spec:AST-030 FR26).
       expect(isolated.if).toBe(
         share.if
-          ? `matrix.shard == 1 && ${share.if} && steps.scope.outputs.lab_only != 'true'`
+          ? `matrix.shard == 1 && ${share.if} && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'`
           : 'matrix.shard == 1',
       );
     });

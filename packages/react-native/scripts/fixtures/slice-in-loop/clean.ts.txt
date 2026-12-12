@@ -1,0 +1,96 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+// check-slice-in-loop fixtures: nothing here is a finding.
+// Scanner input, not code: the .txt extension keeps a formatter from moving the lines the markers name.
+
+const WORD = /\w+/y;
+
+/** Sticky regex at an index: the CodeBlock lexer's fix. */
+export function lexAtIndex(code: string): string[] {
+  const out: string[] = [];
+  let i = 0;
+  while (i < code.length) {
+    WORD.lastIndex = i;
+    const m = WORD.exec(code);
+    const end = m ? WORD.lastIndex : i + 1;
+    out.push(code.slice(i, end));
+    i = end;
+  }
+  return out;
+}
+
+/** Literal starts and two-ended ranges copy a constant or the token itself. */
+export function constants(lines: readonly string[], text: string): string[] {
+  const out: string[] = [];
+  for (let k = 0; k < lines.length; k += 1) {
+    const line = lines[k] ?? '';
+    out.push(line.slice(2), line.slice(-1), text.slice(k, k + 3), text.slice(1));
+  }
+  return out;
+}
+
+/** A string declared in the loop is fresh each pass: copying its rest is one copy of it. */
+export function freshPerIteration(rows: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const row of rows) {
+    let start = 0;
+    while (row[start] === ' ') start += 1;
+    out.push(row.slice(start));
+  }
+  for (let k = 0; k < rows.length; k += 1) {
+    const cell = rows[k] ?? '';
+    out.push(cell.substring(k));
+  }
+  return out;
+}
+
+/** A copy the loop leaves right after (break, return, throw) runs once. */
+export function leaves(text: string, marks: readonly string[]): string[] {
+  const parts: string[] = [];
+  let position = 0;
+  while (position < text.length) {
+    const at = text.indexOf(marks[0] ?? '|', position);
+    if (at === -1) {
+      parts.push(text.slice(position));
+      break;
+    }
+    parts.push(text.slice(position, at));
+    position = at + 1;
+  }
+  for (let i = 0; i < text.length; i += 1) {
+    if (text[i] === '#') return [...parts, text.slice(i)];
+    if (text[i] === '!') throw new Error(text.slice(i));
+  }
+  return parts;
+}
+
+/** A start the loop does not change copies the same thing each pass (not a remainder walk). */
+export function invariant(text: string, prefix: string, rounds: number): number {
+  let total = 0;
+  for (let k = 0; k < rounds; k += 1) total += text.slice(prefix.length).length;
+  return total;
+}
+
+/** A callback inside a loop is its own function: its copy is checked against its own loops. */
+export function callbacks(rows: readonly string[], text: string): string[][] {
+  const out: string[][] = [];
+  for (let k = 0; k < rows.length; k += 1) out.push(rows.map(row => row.slice(k)));
+  return [...out, [text]];
+}
+
+/** Recursion that copies its rest once, at the leaf, not into the recursive call. */
+export function wildcard(raw: readonly string[], i = 0): string {
+  if (i >= raw.length || raw[i] === '*') return raw.slice(i).join('/');
+  return wildcard(raw, i + 1);
+}
+
+/** The escape, with its reason, on the line or the line above. */
+export function escaped(text: string): number {
+  let n = 0;
+  for (let p = 0; p < text.length; p += 1) {
+    n += text.slice(p).length; // slice-ok: fixture for the escape on the same line
+    // slice-ok: fixture for the escape on the line above
+    n += text.substring(p).length;
+  }
+  return n;
+}

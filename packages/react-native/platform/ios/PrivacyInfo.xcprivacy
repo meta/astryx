@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The AstryxPlatform pod's own privacy manifest (bundled as AstryxPlatform_privacy.bundle by the podspec), so an app
+  that links the package does not have to declare the package's required-reason API use itself.
+  - File timestamp (C617.1, files inside the app's container): the file picker reads a picked file's size with
+    FileManager.attributesOfItem (ios/filePicker/AstryxFilePickerPresenter.swift, `describe`), only on the copy it made
+    inside the container; AstryxFiles marks a cache file used by setting NSFileModificationDate and reads
+    NSURLContentModificationDateKey to list and evict the cache (ios/files/AstryxFiles.mm), on files in the app's own
+    cache directory.
+  - Disk space (E174.1): AstryxStorage's getInfo reads the volume's available capacity for important usage
+    (ios/storage/AstryxStorage.mm), so an app can tell whether a value will fit before it writes it.
+  No tracking, no collected data. Nothing else in core calls a required-reason API (no user defaults, system boot
+  time or active keyboards); platform/scripts/check-privacy-manifest.mjs (P8, `npm run platform:check:privacy`) scans
+  ios/ and common/ for the families and holds this manifest, the `ios.privacy` block of declarations/core.json (the
+  same lines, merged into a generated app's own manifest by the shell generator) and the podspec's / Package.swift's
+  shipping to what the sources call. A capability calling a family ships its own ios/<capability>/PrivacyInfo.xcprivacy
+  (preview does); the others ship none.
+-->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>C617.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryDiskSpace</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>E174.1</string>
+			</array>
+		</dict>
+	</array>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+</dict>
+</plist>

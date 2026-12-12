@@ -1,0 +1,75 @@
+{
+  "extends": "@react-native/typescript-config",
+  "compilerOptions": {
+    "types": [
+      "react",
+      "jest",
+      "node"
+    ],
+    "paths": {
+      "@astryxdesign/react-native/host": [
+        "../src/host/index.ts"
+      ],
+      "@astryxdesign/react-native/testing": [
+        "../platform/src/testing/index.ts"
+      ],
+      "@astryxdesign/react-native/testing/jest-setup": [
+        "../platform/src/testing/jest-setup.ts"
+      ],
+      "@astryxdesign/react-native/simulation": [
+        "../platform/src/simulation/index.ts"
+      ],
+      "@astryxdesign/react-native/storage": [
+        "../platform/src/storage/index.ts"
+      ],
+      "@astryxdesign/react-native/network": [
+        "../platform/src/network/index.ts"
+      ],
+      "@astryxdesign/react-native/camera": [
+        "../platform/src/camera/index.ts"
+      ],
+      "@astryxdesign/react-native/controls": [
+        "../platform/src/controls/index.ts"
+      ],
+      "@astryxdesign/react-native/media": [
+        "../platform/src/media/index.ts"
+      ],
+      "@astryxdesign/react-native/pdf": [
+        "../platform/src/pdf/index.ts"
+      ],
+      "@astryxdesign/react-native/photos": [
+        "../platform/src/photos/index.ts"
+      ],
+      "@astryxdesign/react-native/web": [
+        "../platform/src/web/index.ts"
+      ],
+      "@astryxdesign/react-native/preview": [
+        "../src/preview/index.ts"
+      ],
+      "@astryxdesign/react-native/preview/host": [
+        "../platform/src/preview/index.ts"
+      ],
+      "react-native": [
+        "../node_modules/react-native/types_generated/index.d.ts"
+      ],
+      "*": [
+        "../node_modules/@types/*",
+        "../node_modules/*"
+      ]
+    },
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "moduleSuffixes": [
+      ".ios",
+      ".native",
+      ""
+    ]
+  },
+  "include": [
+    "src/**/*"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
+}

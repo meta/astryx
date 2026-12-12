@@ -1,0 +1,686 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "A declaration of @astryxdesign/react-native: one platform capability (format 1) or one platform extension (format 2)",
+  "description": "Two document kinds, told apart by `schemaVersion`: format 1 declares what an app's native shell needs for one capability of this package (`declarations/<capability>.json`); format 2 is a platform extension's own declaration, the contract a third-party package declares to the platform. Both are read by the config plugin (app.plugin.js) and checked by the repository's checks; the shared validation is platform/plugin/declarations.js.",
+  "type": "object",
+  "oneOf": [
+    {
+      "$ref": "#/definitions/capabilityDeclaration"
+    },
+    {
+      "$ref": "#/definitions/extensionDeclaration"
+    }
+  ],
+  "definitions": {
+    "contractReference": {
+      "type": "object",
+      "required": [
+        "entry",
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "entry": {
+          "type": "string",
+          "description": "The package subpath that exports it: an `exports` key of the package the declaration belongs to (`.`, `./camera`, `./testing`; `./host` for the navigation hosts)."
+        },
+        "name": {
+          "type": "string",
+          "description": "The exported name."
+        }
+      }
+    },
+    "testingContract": {
+      "type": "object",
+      "required": [
+        "interface",
+        "double",
+        "contract"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "interface": {
+          "$ref": "#/definitions/contractReference",
+          "description": "The entry's typed interface: its public objects, views and probes by export name (`CameraCapabilityModule`); each object has its own `Astryx<Noun>Api` beneath it."
+        },
+        "double": {
+          "$ref": "#/definitions/contractReference",
+          "description": "The entry's test double on `./testing`: `(overrides?: Partial<Interface>) => Interface`, the entry over in-memory fakes at the current spec version."
+        },
+        "contract": {
+          "$ref": "#/definitions/contractReference",
+          "description": "The entry's contract suite on `./testing`: `describeContract(api: Interface, harness?)`, run against the double in Jest and against the real modules on a device."
+        }
+      }
+    },
+    "testing": {
+      "description": "The entry's typed interface, test double and contract suite (spec rule R16): one object, or an array where a declaration covers several entries (core: `.`, `./storage`, `./network`). Required unless the capability is internal or reserved.",
+      "oneOf": [
+        {
+          "$ref": "#/definitions/testingContract"
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/testingContract"
+          }
+        }
+      ]
+    },
+    "capabilityDeclaration": {
+      "title": "Host declarations of one platform capability",
+      "description": "What an app's native shell must declare for one capability of @astryxdesign/react-native: read by the config plugin (app.plugin.js), the README's host-declarations and footprint tables, and the repository's layout check, which validates every declarations/<capability>.json against this kind (no key outside it). `owner` is who writes a key: `plugin` (the plugin writes it when the capability is listed; an app value wins for scalars, arrays merge) or `app`. An `option` names the plugin option (plugin/options.schema.json) that sets the key.",
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "capability",
+        "ios",
+        "android"
+      ],
+      "properties": {
+        "$schema": {
+          "type": "string",
+          "description": "This file, for editors: \"./schema.json\"."
+        },
+        "schemaVersion": {
+          "const": 1,
+          "description": "The declarations format: a consumer refuses another version."
+        },
+        "capability": {
+          "type": "string",
+          "enum": [
+            "core",
+            "camera",
+            "controls",
+            "media",
+            "microphone",
+            "navigation",
+            "pdf",
+            "photos",
+            "preview",
+            "web"
+          ]
+        },
+        "status": {
+          "enum": [
+            "shipped",
+            "reserved"
+          ],
+          "description": "`shipped` (default): the capability has native sources, a podspec subspec, a Gradle source set and an entry. `reserved`: the name is taken for a later release \u2014 the declaration declares nothing, the plugin, the Podfile helper and the Gradle module accept the name and link nothing, the package exports an empty entry, and the Preview tables list its component names so a project runtime cannot claim them."
+        },
+        "reserved": {
+          "type": "object",
+          "description": "What a name holds for a later release: for a reserved capability, everything it will ship; for a shipped one, the component names a later release will add (still listed as reserved Preview rows). `codegenLibrary` is the library its specs use (`AstryxPlatformSpec`: one codegen library).",
+          "properties": {
+            "codegenLibrary": {
+              "type": "string",
+              "description": "The codegen library name its specs will use."
+            },
+            "components": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The native component names reserved for it (listed in the Preview served-components tables as reserved rows)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "summary": {
+          "type": "string"
+        },
+        "ios": {
+          "type": "object",
+          "properties": {
+            "frameworks": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "usageStrings": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "key",
+                  "option",
+                  "default"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "option": {
+                    "type": "string",
+                    "description": "The plugin option under `permissions` that overrides the default."
+                  },
+                  "default": {
+                    "type": "string"
+                  },
+                  "owner": {
+                    "enum": [
+                      "plugin",
+                      "app",
+                      "shell"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "backgroundModes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "infoPlist": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "key",
+                  "value"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "value": {},
+                  "option": {
+                    "type": "string"
+                  },
+                  "owner": {
+                    "enum": [
+                      "plugin",
+                      "app",
+                      "shell"
+                    ]
+                  },
+                  "profileOnly": {
+                    "type": "boolean",
+                    "description": "The key may be set only in a shell profile (`astryx.shell.profiles.<name>.ios.infoPlist`), never in the base manifest: a test build's key that a shipped shell cannot carry."
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "urlScheme": {
+              "type": "object",
+              "properties": {
+                "option": {
+                  "type": "string"
+                },
+                "default": {
+                  "type": "string"
+                },
+                "urlName": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "option",
+                "urlName"
+              ]
+            },
+            "privacy": {
+              "type": "object",
+              "description": "The capability's privacy manifest lines (Apple's required-reason APIs its iOS native code calls, with the reason codes): what its PrivacyInfo.xcprivacy declares (core's `ios/PrivacyInfo.xcprivacy`, a capability's `ios/<capability>/PrivacyInfo.xcprivacy`; a capability with none ships no manifest) and what the shell generator merges into a generated app's own manifest, since App Store tooling does not read every manifest inside a static pod. `accessedApiTypes` is `[]` for a capability calling none. The platform tracks nothing and collects no data type: every manifest carries NSPrivacyTracking false and NSPrivacyCollectedDataTypes empty, so the block has no key for them. platform/scripts/check-privacy-manifest.mjs holds the block, the manifest and the sources to each other.",
+              "required": [
+                "accessedApiTypes"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "accessedApiTypes": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "category",
+                      "reasons"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "category": {
+                        "enum": [
+                          "NSPrivacyAccessedAPICategoryFileTimestamp",
+                          "NSPrivacyAccessedAPICategorySystemBootTime",
+                          "NSPrivacyAccessedAPICategoryDiskSpace",
+                          "NSPrivacyAccessedAPICategoryActiveKeyboards",
+                          "NSPrivacyAccessedAPICategoryUserDefaults"
+                        ],
+                        "description": "Apple's NSPrivacyAccessedAPIType value."
+                      },
+                      "reasons": {
+                        "type": "array",
+                        "minItems": 1,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[0-9A-F]{4}\\.[0-9]$"
+                        },
+                        "description": "Apple's NSPrivacyAccessedAPITypeReasons codes for the category (C617.1, E174.1, …), each one Apple lists for it."
+                      },
+                      "note": {
+                        "type": "string",
+                        "description": "Which source calls it and why the reason applies."
+                      },
+                      "appReasons": {
+                        "type": "array",
+                        "uniqueItems": true,
+                        "description": "Reason codes an *app* needs for this family on top of the platform's own, because of what the app does with a value the platform hands it (showing storage's `availableBytes` to the person is 85F4.1; the platform's own E174.1 covers only its write-space check). Each names the plugin option (`privacy.<option>`, plugin/options.schema.json) an app sets to true to have the shell generator merge the code into its manifest. Never part of the platform's own manifest (the check refuses it there).",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "reason",
+                            "option",
+                            "note"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "reason": {
+                              "type": "string",
+                              "pattern": "^[0-9A-F]{4}\\.[0-9]$",
+                              "description": "Apple's reason code for the family, one the platform's own use does not need."
+                            },
+                            "option": {
+                              "type": "string",
+                              "pattern": "^[a-z][A-Za-z0-9]*$",
+                              "description": "The plugin option under `privacy` (`privacy.<option>: true`) that adds the code to the app's manifest."
+                            },
+                            "note": {
+                              "type": "string",
+                              "description": "What the app does that needs the code, and what both codes forbid (sending the value off the device)."
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "required": [
+            "privacy"
+          ],
+          "additionalProperties": false
+        },
+        "android": {
+          "type": "object",
+          "properties": {
+            "libraries": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "permissions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "maxSdkVersion": {
+                    "type": "integer"
+                  },
+                  "owner": {
+                    "enum": [
+                      "plugin",
+                      "app",
+                      "shell"
+                    ]
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "components": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Declared by the capability's manifest fragment (merged by the Gradle module), never by the plugin."
+            },
+            "features": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "mainActivityConfigChanges": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "redirectActivity": {
+              "description": "The sign-in redirect activity the plugin writes a host-limited intent filter on (never on MainActivity): `activity` is its class, `schemeOption` / `hostsOption` the plugin options naming the scheme and the app's hosts, `defaultHosts` the hosts always in the filter.",
+              "type": "object",
+              "required": [
+                "activity",
+                "schemeOption",
+                "hostsOption",
+                "defaultHosts"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "activity": {
+                  "type": "string"
+                },
+                "schemeOption": {
+                  "type": "string"
+                },
+                "hostsOption": {
+                  "type": "string"
+                },
+                "defaultHosts": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "note": {
+                  "type": "string"
+                }
+              }
+            },
+            "cleartextNetworkConfig": {
+              "type": "boolean"
+            },
+            "manifestEntries": {
+              "description": "Other AndroidManifest/resource entries the host declarations table lists (documentation: the plugin writes only the ones its code owns).",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "name",
+                  "value"
+                ],
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "meta-data",
+                      "resource",
+                      "configChanges"
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "on": {
+                    "type": "string"
+                  },
+                  "value": {},
+                  "option": {
+                    "type": "string"
+                  },
+                  "owner": {
+                    "enum": [
+                      "plugin",
+                      "app",
+                      "shell"
+                    ]
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "internal": {
+          "description": "An internal capability (no compatibility promise): the app identifiers it is meant for; the plugin warns when any other app lists it.",
+          "type": "object",
+          "properties": {
+            "note": {
+              "type": "string"
+            },
+            "apps": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "apps"
+          ],
+          "additionalProperties": false
+        },
+        "testing": {
+          "$ref": "#/definitions/testing"
+        }
+      },
+      "additionalProperties": false
+    },
+    "extensionDeclaration": {
+      "title": "The declaration of one platform extension (format 2)",
+      "description": "`astryx-extension.json` at an extension package's root, named by its package.json `astryxExtension`. An extension is a React Native library that plugs its own native modules and views into the platform's capability system; this file is the contract it declares: its name, version and platform range, its native names (the reserved `AstryxExt` prefix), the typed interface its entry satisfies and the test double it ships (`testing`), and the permissions it needs (`ios.usageStrings`, `android.permissions`). The config plugin reads it for each package the app lists under `extensions`, validates it and writes the permissions exactly as it writes a capability's (an app value wins for a scalar, `permissions.<option>` overrides a usage string); it writes nothing else for an extension (React Native autolinking links its code), and names the keys it wrote. A Preview project is never served an extension and can never use its permissions (the app's shell holds them for the app runtime; a project's calls stop at the module boundary): the file has no Preview slot, and a key the format does not list is refused.",
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "extension",
+        "version",
+        "platform",
+        "modules",
+        "views",
+        "testing",
+        "ios",
+        "android"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "$schema": {
+          "type": "string"
+        },
+        "schemaVersion": {
+          "const": 2,
+          "description": "The declarations format of an extension: a consumer refuses another version (capability declarations are format 1)."
+        },
+        "extension": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+          "description": "The extension's name: lower-case letters, digits and hyphens, 2 to 32 characters, starting with a letter and ending with a letter or digit; unique among the extensions an app lists."
+        },
+        "version": {
+          "type": "string",
+          "description": "The extension package's version, equal to its package.json `version`."
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The semver range of @astryxdesign/react-native the extension was written against, in one of the accepted forms: a caret, tilde, comparator or exact version (`^0.2`, `~0.1.0`, `>=0.1.0`, `0.1.0`), a space-separated conjunction (`>=0.1.0 <0.3.0`), an `x` range (`0.1.x`) or `*`; no hyphen ranges or `||`. Satisfaction is checked at registration."
+        },
+        "summary": {
+          "type": "string"
+        },
+        "modules": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^AstryxExt[A-Z][A-Za-z0-9]*$"
+          },
+          "description": "The names of its native modules (what its specs pass to `TurboModuleRegistry.get`), each starting with the reserved `AstryxExt` prefix: a project runtime refuses the prefix before any table, so an extension can never reach a Preview project."
+        },
+        "views": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^AstryxExt[A-Z][A-Za-z0-9]*$"
+          },
+          "description": "The names of its native components (what its specs pass to `codegenNativeComponent`), each starting with the reserved `AstryxExt` prefix."
+        },
+        "testing": {
+          "type": "object",
+          "required": [
+            "interface",
+            "double"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "interface": {
+              "$ref": "#/definitions/contractReference",
+              "description": "The typed interface the extension's entry satisfies, exported from the extension's own package (`entry` is one of its `exports` keys)."
+            },
+            "double": {
+              "$ref": "#/definitions/contractReference",
+              "description": "The in-memory test double the extension ships: `(overrides?: Partial<Interface>) => Interface`, answering every method of its current version; exported from its own package."
+            },
+            "contract": {
+              "$ref": "#/definitions/contractReference",
+              "description": "Its contract suite, `describeContract(api: Interface, harness?)`, when it ships one."
+            }
+          },
+          "description": "The contract the extension's JavaScript declares: exactly one object (an extension has one entry). The interface and the double are required; the contract suite is optional."
+        },
+        "ios": {
+          "type": "object",
+          "required": [
+            "usageStrings"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "frameworks": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The system frameworks its podspec links (documentation; the plugin writes nothing for them)."
+            },
+            "usageStrings": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "key",
+                  "option"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "pattern": "^NS[A-Za-z0-9]+UsageDescription$",
+                    "description": "A usage-description key, and only such a key (`NSMotionUsageDescription`): the plugin writes it when the app lists the extension; an app value wins."
+                  },
+                  "option": {
+                    "type": "string",
+                    "pattern": "^[a-z][A-Za-z0-9]*$",
+                    "description": "The plugin option under `permissions` that overrides the default. One option names one key across the capabilities and the extensions an app lists; a key already declared by a capability keeps that capability's option."
+                  },
+                  "default": {
+                    "type": "string",
+                    "description": "The purpose string written when the app sets neither its own value nor `permissions.<option>`; allowed for hardware-class keys only (the list below). A consent-grade key (location, microphone, contacts, health, \u2026) carries no default: prebuild fails until the app passes `permissions.<option>`."
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                },
+                "if": {
+                  "properties": {
+                    "key": {
+                      "enum": [
+                        "NSBluetoothAlwaysUsageDescription",
+                        "NSBluetoothPeripheralUsageDescription",
+                        "NSCameraUsageDescription",
+                        "NSLocalNetworkUsageDescription",
+                        "NSMotionUsageDescription",
+                        "NSNFCReaderUsageDescription"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ]
+                },
+                "else": {
+                  "not": {
+                    "required": [
+                      "default"
+                    ]
+                  }
+                }
+              },
+              "description": "The iOS permissions: the usage-description keys the extension needs. Required, `[]` when it needs none."
+            }
+          }
+        },
+        "android": {
+          "type": "object",
+          "required": [
+            "permissions"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "libraries": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The Android libraries its Gradle module depends on (documentation)."
+            },
+            "permissions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_.]*$",
+                    "description": "The `uses-permission` name (`android.permission.HIGH_SAMPLING_RATE_SENSORS`): the plugin adds it when the app lists the extension; an app's own declaration stays."
+                  },
+                  "maxSdkVersion": {
+                    "type": "integer"
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              },
+              "description": "The Android permissions: the `uses-permission` entries the extension needs. Required, `[]` when it needs none."
+            },
+            "components": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The manifest components its own manifest fragment declares (documentation; never written by the plugin)."
+            },
+            "features": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The `uses-feature` entries its own manifest declares (documentation)."
+            }
+          }
+        }
+      }
+    }
+  }
+}

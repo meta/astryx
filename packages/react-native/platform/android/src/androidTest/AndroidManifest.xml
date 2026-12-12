@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The photo library's reads (ModuleResultsParityTest grants them and lists a picture it inserts). Test APK only. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- The instrumentation tests' own host activity (a window for a WebView to lay out in). Test APK only. -->
+    <application>
+        <activity android:name="org.astryx.platform.web.AstryxWebTestActivity" android:exported="false" android:theme="@style/Theme.AppCompat.Light.NoActionBar" />
+    </application>
+</manifest>

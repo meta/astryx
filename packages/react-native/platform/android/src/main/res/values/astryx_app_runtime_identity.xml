@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app runtime's client identity (identity/AstryxAppRuntimeIdentity.kt): off. An app opts in by overriding this
+     bool to true in its own res/values (the config plugin writes it); only then is the provider created. -->
+<resources>
+    <bool name="astryx_app_runtime_identity">false</bool>
+</resources>

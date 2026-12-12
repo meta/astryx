@@ -1,0 +1,45 @@
+{
+  "$schema": "./schema.json",
+  "schemaVersion": 1,
+  "capability": "pdf",
+  "summary": "PdfView (PDFKit on iOS, PdfRenderer on Android) and AstryxPdfModule (a page as a picture file in the AstryxFiles cache).",
+  "testing": {
+    "interface": {
+      "entry": "./pdf",
+      "name": "PdfCapabilityModule"
+    },
+    "double": {
+      "entry": "./testing",
+      "name": "mockPdfCapability"
+    },
+    "contract": {
+      "entry": "./testing",
+      "name": "describePdfContract"
+    }
+  },
+  "ios": {
+    "frameworks": [
+      "PDFKit"
+    ],
+    "usageStrings": [],
+    "backgroundModes": [],
+    "infoPlist": [],
+    "privacy": {
+      "accessedApiTypes": [
+        {
+          "category": "NSPrivacyAccessedAPICategoryFileTimestamp",
+          "reasons": [
+            "C617.1"
+          ],
+          "note": "AstryxPdfModule renderPage reads the document's size and modification date with FileManager.attributesOfItem (ios/pdf/AstryxPdfPageRenderer.mm) to name its picture, on the app's own files (its AstryxFiles cache, a picked file's copy); only their hash leaves the call, as a cache file name."
+        }
+      ]
+    }
+  },
+  "android": {
+    "libraries": [],
+    "permissions": [],
+    "components": [],
+    "features": []
+  }
+}

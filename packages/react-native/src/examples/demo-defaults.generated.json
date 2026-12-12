@@ -1,0 +1,1498 @@
+{
+  "components": {
+    "AlertDialog": {
+      "isOpen": true,
+      "isInline": true,
+      "title": "Delete item?",
+      "description": "This action cannot be undone. The item and all its data will be permanently removed.",
+      "actionLabel": "Delete"
+    },
+    "AppShell": {
+      "variant": "surface",
+      "contentPadding": 4,
+      "topNav": {
+        "__element": "TopNav",
+        "props": {
+          "label": "Navigation",
+          "heading": {
+            "__element": "TopNavHeading",
+            "props": {
+              "heading": "My App"
+            }
+          }
+        }
+      },
+      "sideNav": {
+        "__element": "SideNav",
+        "props": {},
+        "children": [
+          {
+            "__element": "SideNavItem",
+            "props": {
+              "label": "Dashboard",
+              "isSelected": true
+            }
+          },
+          {
+            "__element": "SideNavItem",
+            "props": {
+              "label": "Settings"
+            }
+          },
+          {
+            "__element": "SideNavItem",
+            "props": {
+              "label": "Help"
+            }
+          }
+        ]
+      },
+      "children": {
+        "__element": "VStack",
+        "props": {
+          "gap": 3
+        },
+        "children": [
+          {
+            "__element": "Heading",
+            "props": {
+              "level": 2
+            },
+            "children": "Dashboard"
+          },
+          {
+            "__element": "Text",
+            "props": {
+              "type": "body",
+              "color": "secondary"
+            },
+            "children": "Welcome back. Here is an overview of your workspace."
+          }
+        ]
+      }
+    },
+    "AspectRatio": {
+      "ratio": 1.7777777777777777,
+      "children": {
+        "__element": "Center",
+        "props": {
+          "height": "100%"
+        },
+        "children": {
+          "__element": "Text",
+          "props": {
+            "color": "secondary"
+          },
+          "children": "16:9"
+        }
+      }
+    },
+    "Avatar": {},
+    "AvatarGroup": {},
+    "AvatarGroupOverflow": {
+      "count": 2,
+      "children": "+2"
+    },
+    "AvatarStatusDot": {},
+    "Badge": {
+      "label": "Badge",
+      "variant": "neutral"
+    },
+    "Banner": {
+      "title": "System maintenance scheduled",
+      "description": "The platform will be briefly unavailable on Sunday from 2–4 AM PST.",
+      "status": "info"
+    },
+    "BaseTypeahead": {},
+    "Blockquote": {
+      "children": "Design is not just what it looks like and feels like. Design is how it works.",
+      "cite": "Steve Jobs"
+    },
+    "BottomSheet": {
+      "isOpen": false,
+      "label": "Filters",
+      "height": "hug",
+      "children": {
+        "__element": "Section",
+        "props": {
+          "padding": 4
+        },
+        "children": {
+          "__element": "VStack",
+          "props": {
+            "gap": 2
+          },
+          "children": [
+            {
+              "__element": "Heading",
+              "props": {
+                "level": 3
+              },
+              "children": "Filters"
+            },
+            {
+              "__element": "Text",
+              "props": {
+                "type": "body"
+              },
+              "children": "Adjust the properties below, then open the preview."
+            }
+          ]
+        }
+      }
+    },
+    "BreadcrumbItem": {},
+    "BreadcrumbMenuCheckboxItem": {},
+    "BreadcrumbMenuDivider": {},
+    "BreadcrumbMenuGroup": {},
+    "BreadcrumbMenuItem": {},
+    "BreadcrumbMenuRadioGroup": {},
+    "BreadcrumbMenuRadioItem": {},
+    "BreadcrumbMenuSubMenu": {},
+    "Breadcrumbs": {},
+    "Button": {
+      "label": "Click me",
+      "variant": "primary"
+    },
+    "ButtonGroup": {
+      "label": "Actions"
+    },
+    "Calendar": {},
+    "Card": {
+      "children": {
+        "__element": "VStack",
+        "props": {
+          "gap": 2
+        },
+        "children": [
+          {
+            "__element": "Heading",
+            "props": {
+              "level": 3
+            },
+            "children": "Card Title"
+          },
+          {
+            "__element": "Text",
+            "props": {
+              "type": "body"
+            },
+            "children": "Card content goes here. This is a standard card with a heading and body text."
+          }
+        ]
+      }
+    },
+    "Carousel": {
+      "children": [
+        {
+          "__element": "Card",
+          "props": {
+            "padding": 4
+          },
+          "children": "Slide 1"
+        },
+        {
+          "__element": "Card",
+          "props": {
+            "padding": 4
+          },
+          "children": "Slide 2"
+        },
+        {
+          "__element": "Card",
+          "props": {
+            "padding": 4
+          },
+          "children": "Slide 3"
+        }
+      ]
+    },
+    "Center": {
+      "width": 240,
+      "height": 120,
+      "children": {
+        "__element": "Text",
+        "props": {
+          "type": "body"
+        },
+        "children": "Centered content"
+      }
+    },
+    "ChatComposer": {},
+    "ChatComposerDrawer": {
+      "count": 3,
+      "label": "Attachments",
+      "children": [
+        {
+          "__element": "Token",
+          "props": {
+            "label": "design-spec.pdf"
+          }
+        },
+        {
+          "__element": "Token",
+          "props": {
+            "label": "api-schema.json"
+          }
+        },
+        {
+          "__element": "Token",
+          "props": {
+            "label": "screenshot.png"
+          }
+        }
+      ]
+    },
+    "ChatComposerInput": {},
+    "ChatComposerTokenElement": {},
+    "ChatDictationButton": {},
+    "ChatLayout": {},
+    "ChatLayoutScrollButton": {},
+    "ChatMessage": {
+      "sender": "assistant",
+      "children": {
+        "__element": "ChatMessageBubble",
+        "children": "Here is the summary you asked for."
+      },
+      "avatar": {
+        "__element": "Avatar",
+        "props": {
+          "name": "Astra",
+          "size": "sm"
+        }
+      }
+    },
+    "ChatMessageBubble": {},
+    "ChatMessageList": {
+      "children": [
+        {
+          "__element": "ChatMessage",
+          "props": {
+            "sender": "user"
+          },
+          "children": {
+            "__element": "ChatMessageBubble",
+            "children": "Can you summarize this report?"
+          }
+        },
+        {
+          "__element": "ChatMessage",
+          "props": {
+            "sender": "assistant"
+          },
+          "children": {
+            "__element": "ChatMessageBubble",
+            "children": "Sure. Revenue is up 12% and churn is flat quarter over quarter."
+          }
+        }
+      ]
+    },
+    "ChatMessageMetadata": {},
+    "ChatSendButton": {},
+    "ChatSystemMessage": {},
+    "ChatTokenizedText": {},
+    "ChatToolCalls": {
+      "calls": [
+        {
+          "name": "read_file",
+          "status": "complete",
+          "target": "Button.tsx",
+          "duration": "120ms"
+        },
+        {
+          "name": "run_tests",
+          "status": "complete",
+          "target": "yarn test",
+          "duration": "1.2s",
+          "additions": 12,
+          "deletions": 3
+        }
+      ]
+    },
+    "CheckIndicator": {},
+    "CheckboxIndicator": {},
+    "CheckboxInput": {},
+    "CheckboxList": {},
+    "CheckboxListItem": {},
+    "Citation": {
+      "source": {
+        "title": "Astryx Design",
+        "url": "https://example.com"
+      },
+      "number": 1
+    },
+    "ClickableCard": {
+      "label": "View product details",
+      "href": "#",
+      "padding": 4,
+      "children": {
+        "__element": "XDSVStack",
+        "props": {
+          "gap": 1
+        },
+        "children": [
+          {
+            "__element": "XDSHeading",
+            "props": {
+              "level": 3
+            },
+            "children": "Wireless Headphones"
+          },
+          {
+            "__element": "XDSText",
+            "props": {
+              "type": "body"
+            },
+            "children": "Noise-cancelling over-ear headphones with 30-hour battery life."
+          }
+        ]
+      }
+    },
+    "Code": {
+      "children": "const count = 0"
+    },
+    "CodeBlock": {
+      "code": "import {Button} from '@astryxdesign/core/Button';\n\nexport function App() {\n  return <Button label=\"Hello\" variant=\"primary\" />;\n}",
+      "language": "tsx",
+      "hasCopyButton": true
+    },
+    "Collapsible": {
+      "trigger": "Click to expand",
+      "children": {
+        "__element": "Text",
+        "props": {
+          "type": "body"
+        },
+        "children": "This content is revealed when the collapsible is expanded. It can contain any components."
+      }
+    },
+    "CollapsibleGroup": {},
+    "CommandPalette": {
+      "isOpen": true,
+      "isInline": true
+    },
+    "CommandPaletteEmpty": {
+      "children": "No results found. Try a different search."
+    },
+    "CommandPaletteFooter": {},
+    "CommandPaletteGroup": {
+      "heading": "Navigation",
+      "children": [
+        {
+          "__element": "CommandPaletteItem",
+          "props": {
+            "value": "home"
+          },
+          "children": "Go Home"
+        },
+        {
+          "__element": "CommandPaletteItem",
+          "props": {
+            "value": "settings"
+          },
+          "children": "Open Settings"
+        },
+        {
+          "__element": "CommandPaletteItem",
+          "props": {
+            "value": "profile"
+          },
+          "children": "View Profile"
+        }
+      ]
+    },
+    "CommandPaletteInput": {
+      "placeholder": "Search commands, files, or actions...",
+      "hasAutoFocus": false
+    },
+    "CommandPaletteItem": {
+      "value": "go-home",
+      "children": "Go to Dashboard"
+    },
+    "CommandPaletteList": {
+      "children": [
+        {
+          "__element": "CommandPaletteItem",
+          "props": {
+            "value": "home"
+          },
+          "children": "Go Home"
+        },
+        {
+          "__element": "CommandPaletteItem",
+          "props": {
+            "value": "settings"
+          },
+          "children": "Open Settings"
+        },
+        {
+          "__element": "CommandPaletteItem",
+          "props": {
+            "value": "profile"
+          },
+          "children": "View Profile"
+        }
+      ]
+    },
+    "ComplexSelector": {},
+    "ContextMenu": {
+      "children": {
+        "__element": "Card",
+        "props": {
+          "padding": 6
+        },
+        "children": {
+          "__element": "Text",
+          "props": {
+            "color": "secondary"
+          },
+          "children": "Right-click this area"
+        }
+      },
+      "items": [
+        {
+          "label": "Edit"
+        },
+        {
+          "label": "Duplicate"
+        },
+        {
+          "type": "divider"
+        },
+        {
+          "label": "Delete"
+        }
+      ]
+    },
+    "ContextMenuCheckboxItem": {},
+    "ContextMenuDivider": {},
+    "ContextMenuGroup": {},
+    "ContextMenuItem": {},
+    "ContextMenuRadioGroup": {},
+    "ContextMenuRadioItem": {},
+    "ContextMenuSubMenu": {},
+    "DateInput": {},
+    "DateRangeInput": {},
+    "DateTimeInput": {},
+    "Dialog": {
+      "isOpen": true,
+      "isInline": true,
+      "width": 400,
+      "children": {
+        "__element": "VStack",
+        "props": {
+          "gap": 2
+        },
+        "children": [
+          {
+            "__element": "Heading",
+            "props": {
+              "level": 3
+            },
+            "children": "Dialog Title"
+          },
+          {
+            "__element": "Text",
+            "props": {
+              "type": "body"
+            },
+            "children": "Are you sure you want to proceed? This action can be undone later from settings."
+          }
+        ]
+      }
+    },
+    "DialogHeader": {
+      "title": "Delete file?",
+      "subtitle": "This action cannot be undone.",
+      "hasDivider": true
+    },
+    "Divider": {},
+    "Drawer": {
+      "isOpen": false,
+      "label": "Details",
+      "children": {
+        "__element": "Section",
+        "props": {
+          "padding": 4
+        },
+        "children": {
+          "__element": "VStack",
+          "props": {
+            "gap": 2
+          },
+          "children": [
+            {
+              "__element": "Heading",
+              "props": {
+                "level": 3
+              },
+              "children": "Details"
+            },
+            {
+              "__element": "Text",
+              "props": {
+                "type": "body"
+              },
+              "children": "Adjust the properties below, then open the preview."
+            }
+          ]
+        }
+      }
+    },
+    "DrawerHeader": {
+      "title": "Host details",
+      "subtitle": "web-prod-04",
+      "hasDivider": true
+    },
+    "DropdownMenu": {
+      "button": {
+        "label": "Actions"
+      },
+      "presentation": "popover",
+      "items": [
+        {
+          "label": "Edit project",
+          "icon": "wrench"
+        },
+        {
+          "label": "Duplicate project",
+          "icon": "copy"
+        },
+        {
+          "label": "Share project",
+          "icon": "externalLink"
+        },
+        {
+          "label": "Archive project",
+          "icon": "stop"
+        }
+      ]
+    },
+    "DropdownMenuCheckboxItem": {},
+    "DropdownMenuDivider": {},
+    "DropdownMenuGroup": {
+      "title": "Version history"
+    },
+    "DropdownMenuItem": {
+      "label": "Edit",
+      "description": "Modify this item"
+    },
+    "DropdownMenuRadioGroup": {
+      "value": "newest",
+      "label": "Sort by",
+      "children": [
+        {
+          "__element": "DropdownMenuRadioItem",
+          "props": {
+            "value": "newest",
+            "label": "Newest"
+          }
+        },
+        {
+          "__element": "DropdownMenuRadioItem",
+          "props": {
+            "value": "oldest",
+            "label": "Oldest"
+          }
+        }
+      ]
+    },
+    "DropdownMenuRadioItem": {
+      "value": "option-1",
+      "label": "Option 1"
+    },
+    "DropdownMenuSubMenu": {
+      "label": "Move to"
+    },
+    "EmptyState": {
+      "title": "No results found",
+      "description": "Try adjusting your search or filter criteria.",
+      "actions": {
+        "__element": "Button",
+        "props": {
+          "label": "Clear filters",
+          "variant": "secondary"
+        }
+      }
+    },
+    "Field": {
+      "label": "Email address",
+      "inputID": "email-input",
+      "description": "Use Field for controls that do not already provide field under the hood.",
+      "descriptionID": "email-help",
+      "children": {
+        "__element": "input",
+        "props": {
+          "id": "email-input",
+          "aria-describedby": "email-help",
+          "placeholder": "you@example.com",
+          "type": "email"
+        }
+      }
+    },
+    "FieldLabel": {},
+    "FieldStatus": {},
+    "FileInput": {},
+    "FormLayout": {},
+    "Grid": {
+      "columns": 3,
+      "gap": 2,
+      "children": [
+        {
+          "__element": "Card",
+          "props": {
+            "padding": 4
+          },
+          "children": "Item 1"
+        },
+        {
+          "__element": "Card",
+          "props": {
+            "padding": 4
+          },
+          "children": "Item 2"
+        },
+        {
+          "__element": "Card",
+          "props": {
+            "padding": 4
+          },
+          "children": "Item 3"
+        }
+      ]
+    },
+    "GridSpan": {
+      "columns": 2,
+      "children": "Spans 2 columns"
+    },
+    "HStack": {},
+    "Heading": {},
+    "HoverCard": {
+      "content": {
+        "__element": "Text",
+        "props": {
+          "type": "body"
+        },
+        "children": "Additional details shown on hover."
+      },
+      "children": {
+        "__element": "Link",
+        "props": {
+          "href": "#"
+        },
+        "children": "Hover for details"
+      }
+    },
+    "Icon": {
+      "icon": "search"
+    },
+    "IconButton": {},
+    "InputClearButton": {},
+    "InputGroup": {},
+    "InputGroupText": {},
+    "InternationalizationProvider": {},
+    "Item": {
+      "label": "Item label",
+      "description": "Supporting text"
+    },
+    "Kbd": {},
+    "LayerProvider": {},
+    "Layout": {
+      "header": {
+        "__element": "LayoutHeader",
+        "props": {},
+        "children": {
+          "__element": "Heading",
+          "props": {
+            "level": 3
+          },
+          "children": "Page Title"
+        }
+      },
+      "content": {
+        "__element": "LayoutContent",
+        "props": {},
+        "children": {
+          "__element": "Text",
+          "props": {
+            "type": "body",
+            "color": "secondary"
+          },
+          "children": "Main content area. This is the scrollable center section of the layout."
+        }
+      },
+      "footer": {
+        "__element": "LayoutFooter",
+        "props": {},
+        "children": {
+          "__element": "Text",
+          "props": {
+            "type": "supporting",
+            "color": "secondary"
+          },
+          "children": "Footer: status bar or actions"
+        }
+      }
+    },
+    "LayoutContent": {},
+    "LayoutFooter": {
+      "children": "Footer content: status bar or actions",
+      "hasDivider": true
+    },
+    "LayoutHeader": {
+      "children": "Page Title",
+      "hasDivider": true
+    },
+    "LayoutPanel": {
+      "children": "Panel Content",
+      "hasDivider": true,
+      "width": 200
+    },
+    "Lightbox": {
+      "isOpen": false,
+      "media": {
+        "src": "/template-assets/light-scene-horizontal-1.png",
+        "alt": "Coastal shoreline with ocean waves",
+        "caption": "A scenic coastline with waves rolling onto a sandy beach beneath a clear sky."
+      }
+    },
+    "Link": {
+      "href": "#",
+      "children": "Learn more"
+    },
+    "LinkProvider": {},
+    "List": {},
+    "ListItem": {},
+    "Markdown": {
+      "children": "## Getting Started\n\nInstall the package:\n\n```bash\nnpm install @astryxdesign/core\n```\n\nThen import and use any component:\n\n```tsx\nimport {Button} from '@astryxdesign/core/Button';\n```\n\n**Bold**, *italic*, and `inline code` all work."
+    },
+    "MediaTheme": {
+      "mode": "auto",
+      "children": {
+        "__element": "Section",
+        "props": {
+          "variant": "transparent",
+          "padding": 4,
+          "style": {
+            "maxWidth": 360,
+            "backgroundColor": "var(--color-background-inverted)",
+            "borderRadius": "var(--radius-container)"
+          }
+        },
+        "children": {
+          "__element": "VStack",
+          "props": {
+            "gap": 2
+          },
+          "children": [
+            {
+              "__element": "Text",
+              "props": {
+                "type": "body",
+                "weight": "bold"
+              },
+              "children": "Media overlay"
+            },
+            {
+              "__element": "Text",
+              "props": {
+                "type": "supporting",
+                "color": "secondary"
+              },
+              "children": "Text and actions adapt to the dark media surface."
+            },
+            {
+              "__element": "Button",
+              "props": {
+                "label": "Watch now",
+                "variant": "secondary",
+                "size": "sm"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "MetadataList": {},
+    "MetadataListItem": {
+      "label": "Status",
+      "children": "Active"
+    },
+    "MobileNav": {},
+    "MobileNavToggle": {},
+    "MoreMenu": {
+      "items": [
+        {
+          "label": "Edit",
+          "value": "edit"
+        },
+        {
+          "label": "Duplicate",
+          "value": "duplicate"
+        },
+        {
+          "label": "Delete",
+          "value": "delete"
+        }
+      ]
+    },
+    "MultiSelector": {
+      "label": "Fruit",
+      "options": [
+        {
+          "value": "apple",
+          "label": "Apple"
+        },
+        {
+          "value": "orange",
+          "label": "Orange"
+        },
+        {
+          "value": "banana",
+          "label": "Banana"
+        }
+      ],
+      "value": []
+    },
+    "NavHeadingMenu": {},
+    "NavHeadingMenuItem": {},
+    "NavIcon": {},
+    "NumberInput": {},
+    "Outline": {
+      "items": [
+        {
+          "id": "overview",
+          "label": "Overview",
+          "level": 2
+        },
+        {
+          "id": "installation",
+          "label": "Installation",
+          "level": 2
+        },
+        {
+          "id": "configuration",
+          "label": "Configuration",
+          "level": 3
+        },
+        {
+          "id": "api-reference",
+          "label": "API reference",
+          "level": 2
+        }
+      ]
+    },
+    "OverflowList": {
+      "behavior": "observeParent",
+      "children": [
+        {
+          "__element": "Button",
+          "props": {
+            "label": "Overview",
+            "variant": "secondary"
+          }
+        },
+        {
+          "__element": "Button",
+          "props": {
+            "label": "Activity",
+            "variant": "secondary"
+          }
+        },
+        {
+          "__element": "Button",
+          "props": {
+            "label": "Settings",
+            "variant": "secondary"
+          }
+        },
+        {
+          "__element": "Button",
+          "props": {
+            "label": "Members",
+            "variant": "secondary"
+          }
+        },
+        {
+          "__element": "Button",
+          "props": {
+            "label": "Billing",
+            "variant": "secondary"
+          }
+        }
+      ]
+    },
+    "Overlay": {
+      "content": {
+        "__element": "Button",
+        "props": {
+          "label": "Quick view",
+          "variant": "secondary",
+          "size": "sm"
+        }
+      },
+      "children": [
+        {
+          "__element": "AspectRatio",
+          "props": {
+            "ratio": 1.7777777777777777,
+            "style": {
+              "width": 320,
+              "borderRadius": 12,
+              "overflow": "clip"
+            }
+          },
+          "children": {
+            "__element": "div",
+            "props": {
+              "style": {
+                "width": "100%",
+                "height": "100%",
+                "background": "linear-gradient(135deg, #172554 0%, #2563eb 55%, #67e8f9 100%)",
+                "display": "flex",
+                "alignItems": "center",
+                "justifyContent": "center",
+                "color": "white",
+                "fontWeight": 600
+              }
+            },
+            "children": "Media preview"
+          }
+        }
+      ]
+    },
+    "Pagination": {
+      "page": 1,
+      "totalItems": 100,
+      "pageSize": 10,
+      "variant": "pages"
+    },
+    "Popover": {
+      "content": {
+        "__element": "Text",
+        "props": {
+          "type": "body"
+        },
+        "children": "Popover content goes here."
+      },
+      "children": {
+        "__element": "Button",
+        "props": {
+          "label": "Open popover",
+          "variant": "secondary"
+        }
+      }
+    },
+    "PowerSearch": {
+      "config": {
+        "name": "IssueSearch",
+        "fields": [
+          {
+            "key": "status",
+            "label": "Status",
+            "defaultOperator": "is",
+            "operators": [
+              {
+                "key": "is",
+                "label": "is",
+                "value": {
+                  "type": "enum",
+                  "values": [
+                    {
+                      "value": "open",
+                      "label": "Open"
+                    },
+                    {
+                      "value": "closed",
+                      "label": "Closed"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "key": "title",
+            "label": "Title",
+            "defaultOperator": "contains",
+            "operators": [
+              {
+                "key": "contains",
+                "label": "contains",
+                "value": {
+                  "type": "string"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "filters": [
+        {
+          "field": "status",
+          "operator": "is",
+          "value": {
+            "type": "enum",
+            "value": "open"
+          }
+        }
+      ]
+    },
+    "PowerSearchFilterEditor": {},
+    "PowerSearchToken": {},
+    "ProgressBar": {},
+    "RadioIndicator": {},
+    "RadioList": {},
+    "RadioListItem": {
+      "value": "option-1",
+      "label": "Option"
+    },
+    "ResizeHandle": {},
+    "ScrollableArea": {
+      "axis": "block",
+      "label": "Scrollable example",
+      "children": "Add enough content to exceed a constrained viewport."
+    },
+    "Section": {},
+    "SegmentedControl": {
+      "value": "option-1"
+    },
+    "SegmentedControlItem": {
+      "value": "item-1",
+      "label": "Item"
+    },
+    "SelectableCard": {
+      "label": "Pro plan",
+      "isSelected": true,
+      "padding": 4,
+      "children": {
+        "__element": "XDSVStack",
+        "props": {
+          "gap": 1
+        },
+        "children": [
+          {
+            "__element": "XDSHeading",
+            "props": {
+              "level": 3
+            },
+            "children": "Pro plan"
+          },
+          {
+            "__element": "XDSText",
+            "props": {
+              "type": "body"
+            },
+            "children": "$29/month, unlimited projects and priority support."
+          }
+        ]
+      }
+    },
+    "Selector": {
+      "label": "Fruit",
+      "options": [
+        {
+          "value": "apple",
+          "label": "Apple"
+        },
+        {
+          "value": "orange",
+          "label": "Orange"
+        },
+        {
+          "value": "banana",
+          "label": "Banana"
+        }
+      ]
+    },
+    "SelectorOption": {},
+    "SideNav": {
+      "children": [
+        {
+          "__element": "SideNavItem",
+          "props": {
+            "label": "Dashboard",
+            "isSelected": true
+          }
+        },
+        {
+          "__element": "SideNavItem",
+          "props": {
+            "label": "Projects"
+          }
+        },
+        {
+          "__element": "SideNavItem",
+          "props": {
+            "label": "Settings"
+          }
+        }
+      ]
+    },
+    "SideNavCollapseButton": {
+      "collapsible": {
+        "isCollapsed": false
+      }
+    },
+    "SideNavHeading": {
+      "heading": "Acme Console",
+      "subheading": "Production"
+    },
+    "SideNavItem": {
+      "label": "Dashboard",
+      "icon": "viewColumns",
+      "isSelected": true
+    },
+    "SideNavSection": {
+      "title": "Workspace",
+      "children": [
+        {
+          "__element": "SideNavItem",
+          "props": {
+            "label": "Dashboard",
+            "isSelected": true
+          }
+        },
+        {
+          "__element": "SideNavItem",
+          "props": {
+            "label": "Projects"
+          }
+        },
+        {
+          "__element": "SideNavItem",
+          "props": {
+            "label": "Settings"
+          }
+        }
+      ]
+    },
+    "SizeProvider": {},
+    "Skeleton": {
+      "width": 320,
+      "height": 80
+    },
+    "Slider": {
+      "label": "Volume",
+      "value": 50,
+      "width": 300
+    },
+    "Spinner": {},
+    "Stack": {},
+    "StackItem": {},
+    "StatusDot": {},
+    "Step": {
+      "step": 1,
+      "label": "Billing address",
+      "description": "Used for invoices and tax"
+    },
+    "Stepper": {
+      "activeStep": 1,
+      "children": [
+        {
+          "__element": "Step",
+          "props": {
+            "step": 0,
+            "label": "Cart"
+          }
+        },
+        {
+          "__element": "Step",
+          "props": {
+            "step": 1,
+            "label": "Shipping"
+          }
+        },
+        {
+          "__element": "Step",
+          "props": {
+            "step": 2,
+            "label": "Payment"
+          }
+        }
+      ]
+    },
+    "Switch": {},
+    "SyntaxTheme": {},
+    "Tab": {
+      "value": "tab-1",
+      "label": "Tab"
+    },
+    "TabList": {
+      "value": "tab-1"
+    },
+    "TabMenu": {
+      "label": "More",
+      "options": [
+        {
+          "value": "settings",
+          "label": "Settings"
+        },
+        {
+          "value": "integrations",
+          "label": "Integrations"
+        },
+        {
+          "value": "billing",
+          "label": "Billing"
+        }
+      ]
+    },
+    "Table": {
+      "data": [
+        {
+          "name": "Alice Chen",
+          "role": "Engineer",
+          "status": "Active"
+        },
+        {
+          "name": "Bob Smith",
+          "role": "Designer",
+          "status": "Active"
+        },
+        {
+          "name": "Carol Wu",
+          "role": "PM",
+          "status": "Away"
+        }
+      ],
+      "columns": [
+        {
+          "key": "name",
+          "header": "Name"
+        },
+        {
+          "key": "role",
+          "header": "Role"
+        },
+        {
+          "key": "status",
+          "header": "Status"
+        }
+      ]
+    },
+    "TableBody": {},
+    "TableCell": {},
+    "TableFooter": {},
+    "TableHeader": {},
+    "TableHeaderCell": {},
+    "TableRow": {},
+    "TableSelectionToolbar": {},
+    "Text": {
+      "children": "The quick brown fox jumps over the lazy dog.",
+      "type": "body"
+    },
+    "TextArea": {},
+    "TextInput": {},
+    "Theme": {
+      "theme": "@astryxdesign/theme-matcha",
+      "mode": "light",
+      "children": {
+        "__element": "Card",
+        "props": {
+          "padding": 4,
+          "style": {
+            "maxWidth": 360
+          }
+        },
+        "children": {
+          "__element": "VStack",
+          "props": {
+            "gap": 3
+          },
+          "children": [
+            {
+              "__element": "Heading",
+              "props": {
+                "level": 4
+              },
+              "children": "Theme preview"
+            },
+            {
+              "__element": "Text",
+              "props": {
+                "type": "body",
+                "color": "secondary"
+              },
+              "children": "Cards, text, and buttons inherit tokens from the selected theme."
+            },
+            {
+              "__element": "Button",
+              "props": {
+                "label": "Primary action"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "Thumbnail": {},
+    "TimeInput": {},
+    "Timer": {},
+    "Timestamp": {
+      "value": "2026-02-19T17:00:00Z"
+    },
+    "Toast": {
+      "body": "Changes saved"
+    },
+    "ToggleButton": {
+      "value": "option-1",
+      "label": "Toggle Group"
+    },
+    "ToggleButtonGroup": {},
+    "Token": {},
+    "Tokenizer": {
+      "label": "Tags",
+      "placeholder": "Search...",
+      "value": [
+        {
+          "id": "1",
+          "label": "Design"
+        },
+        {
+          "id": "2",
+          "label": "Engineering"
+        }
+      ]
+    },
+    "Toolbar": {
+      "label": "Table actions",
+      "size": "sm",
+      "dividers": [
+        "bottom"
+      ],
+      "startContent": {
+        "__element": "TabList",
+        "props": {
+          "value": "overview"
+        },
+        "children": [
+          {
+            "__element": "Tab",
+            "props": {
+              "label": "Overview",
+              "value": "overview"
+            }
+          },
+          {
+            "__element": "Tab",
+            "props": {
+              "label": "Activity",
+              "value": "activity"
+            }
+          }
+        ]
+      },
+      "endContent": [
+        {
+          "__element": "Selector",
+          "props": {
+            "label": "Status",
+            "isLabelHidden": true,
+            "placeholder": "Status",
+            "size": "sm",
+            "options": [
+              "Open",
+              "In progress",
+              "Done"
+            ]
+          }
+        },
+        {
+          "__element": "Button",
+          "props": {
+            "label": "New item",
+            "variant": "primary",
+            "size": "sm"
+          }
+        }
+      ]
+    },
+    "Tooltip": {
+      "content": "Helpful tooltip text",
+      "children": {
+        "__element": "Button",
+        "props": {
+          "label": "Hover me",
+          "variant": "secondary"
+        }
+      }
+    },
+    "TopNav": {
+      "label": "Navigation",
+      "heading": {
+        "__element": "TopNavHeading",
+        "props": {
+          "heading": "My App"
+        }
+      }
+    },
+    "TopNavHeading": {
+      "superheading": "Acme Suite",
+      "heading": "Acme Console"
+    },
+    "TopNavItem": {
+      "label": "Projects",
+      "href": "#",
+      "isSelected": true
+    },
+    "TopNavMegaMenu": {},
+    "TopNavMegaMenuFeaturedCard": {},
+    "TopNavMegaMenuItem": {},
+    "TopNavMenu": {
+      "label": "Products",
+      "items": [
+        {
+          "title": "Analytics",
+          "description": "Usage metrics and trends",
+          "href": "#"
+        },
+        {
+          "title": "Automation",
+          "description": "Workflows and rules",
+          "href": "#"
+        },
+        {
+          "title": "Billing",
+          "href": "#"
+        }
+      ]
+    },
+    "TreeList": {
+      "items": [
+        {
+          "id": "1",
+          "label": "Documents",
+          "children": [
+            {
+              "id": "1a",
+              "label": "Report.pdf"
+            },
+            {
+              "id": "1b",
+              "label": "Notes.md"
+            }
+          ]
+        },
+        {
+          "id": "2",
+          "label": "Images",
+          "children": [
+            {
+              "id": "2a",
+              "label": "Photo.jpg"
+            }
+          ]
+        },
+        {
+          "id": "3",
+          "label": "README.md"
+        }
+      ]
+    },
+    "Typeahead": {},
+    "TypeaheadItem": {},
+    "VStack": {},
+    "VisuallyHidden": {}
+  }
+}

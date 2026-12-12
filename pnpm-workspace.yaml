@@ -66,6 +66,9 @@ catalog:
 
 # Compatibility pins and security floors that must not float independently.
 overrides:
+  # eslint-plugin-react-hooks 7 loads zod-validation-error's `v4` entry, which
+  # only 4.x has, while its range also admits 3.x. Drop when its range does.
+  'eslint-plugin-react-hooks>zod-validation-error': ^4.0.0
   # Receipt JavaScript bytes mirror shadcn 4.19.0's transform. Keep its floating
   # parser/printer aligned with the exact runtime pins in packages/cli.
   'shadcn@4.19.0>@babel/core': 7.29.7

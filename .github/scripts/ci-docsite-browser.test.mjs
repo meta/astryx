@@ -30,7 +30,7 @@ const step = (job, name) =>
   job.steps.find(candidate => candidate.name === name);
 // A Lab-only change skips the docsite work too (spec:AST-030 FR26).
 const ACTIVE =
-  "steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true'";
+  "steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'";
 const BROWSER_PATHS = new RegExp(
   build.steps.find(s => s.id === 'scope').with.paths,
 );

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Meta Platforms, Inc. and affiliates. -->
+<!-- The navigation capability's view ids. astryx_stack_container: the stack host fragment's container of
+     screen fragments. A fixed id, so the FragmentManager finds it again when it re-creates the fragments from saved
+     state (the host fragment then removes itself, StackRestore); FragmentManager looks it up inside the host fragment's
+     own view only, so several stacks never collide. -->
+<resources>
+    <item name="astryx_stack_container" type="id" />
+</resources>

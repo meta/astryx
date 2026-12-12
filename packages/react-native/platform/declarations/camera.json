@@ -1,0 +1,60 @@
+{
+  "$schema": "./schema.json",
+  "schemaVersion": 1,
+  "capability": "camera",
+  "summary": "CameraView (live preview, photos, QR and barcode detection) and AstryxBarcode (codes in a still image).",
+  "testing": {
+    "interface": {
+      "entry": "./camera",
+      "name": "CameraCapabilityModule"
+    },
+    "double": {
+      "entry": "./testing",
+      "name": "mockCameraCapability"
+    },
+    "contract": {
+      "entry": "./testing",
+      "name": "describeCameraContract"
+    }
+  },
+  "ios": {
+    "frameworks": [
+      "AVFoundation",
+      "ImageIO",
+      "Vision"
+    ],
+    "usageStrings": [
+      {
+        "key": "NSCameraUsageDescription",
+        "option": "camera",
+        "default": "Allow $(PRODUCT_NAME) to use the camera to take photos and scan codes.",
+        "owner": "plugin"
+      }
+    ],
+    "backgroundModes": [],
+    "infoPlist": [],
+    "privacy": {
+      "accessedApiTypes": []
+    }
+  },
+  "android": {
+    "libraries": [
+      "androidx.camera:camera-camera2",
+      "androidx.camera:camera-lifecycle",
+      "androidx.camera:camera-view",
+      "androidx.camera:camera-video",
+      "com.google.zxing:core"
+    ],
+    "permissions": [
+      {
+        "name": "android.permission.CAMERA",
+        "owner": "plugin",
+        "note": "Asked when the app calls AstryxPermissions.request('camera'); CameraView itself never asks."
+      }
+    ],
+    "components": [],
+    "features": [
+      "android.hardware.camera.any (required=false)"
+    ]
+  }
+}

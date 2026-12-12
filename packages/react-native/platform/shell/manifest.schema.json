@@ -1,0 +1,466 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "astryx.shell",
+  "description": "The `astryx.shell` block of an app's package.json: what `astryx-react-native shell` generates the ios/ and android/ folders from (shell/README.md).",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "The Xcode project, scheme and target; the Gradle root project; the default AppRegistry module. Letters and digits."
+    },
+    "displayName": {
+      "type": "string",
+      "description": "`CFBundleDisplayName` and Android `app_name`; left out, `name`."
+    },
+    "entry": {
+      "type": "string",
+      "description": "The Metro bundle root without its extension (`index`, `index.app`); left out, `index`."
+    },
+    "launchModule": {
+      "type": "string",
+      "description": "The AppRegistry module the app runs; left out, `name`."
+    },
+    "launchModules": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The modules a launch argument or intent extra may pick instead (a testing profile's); left out, none: the argument is ignored."
+    },
+    "launchArgumentAliases": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Other names the launch argument / intent extra goes by (an app's earlier name, kept for a release); the platform's own is always read."
+    },
+    "version": {
+      "type": "string",
+      "description": "`MARKETING_VERSION` / `versionName`, such as `\"1.0\"`; left out, `1.0`."
+    },
+    "build": {
+      "type": "number",
+      "description": "`CURRENT_PROJECT_VERSION` / `versionCode`; left out, 1. A build overrides it."
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/ShellLink"
+      },
+      "description": "Deep links the app opens."
+    },
+    "icon": {
+      "type": "string",
+      "description": "The app icon as one app-relative 1024×1024 opaque PNG (`\"assets/icon.png\"`): the iOS icon set (`ios.icon`, a single-size universal image) and the Android launcher bitmaps at every density are derived from it. Left out, the app's own `shell/ios/<set>.appiconset` and `shell/android/res/mipmap-*` (or the template's) are used; both at once fail."
+    },
+    "fonts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "App-relative globs of font files, placed on both platforms; a `!` prefix removes matches."
+    },
+    "resources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/ShellResource"
+      },
+      "description": "Folders of the app copied whole into the app bundle (a bundled web app, a model), found by name on both platforms."
+    },
+    "localizations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "`CFBundleLocalizations` (language tags); left out, the template's."
+    },
+    "orientation": {
+      "$ref": "#/definitions/ShellOrientations"
+    },
+    "ios": {
+      "$ref": "#/definitions/ShellIos"
+    },
+    "android": {
+      "$ref": "#/definitions/ShellAndroid"
+    },
+    "profiles": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/ShellProfile"
+      },
+      "description": "Named overrides a build picks with `--profile`; several compose in order."
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "ios",
+    "android"
+  ],
+  "definitions": {
+    "ShellLink": {
+      "type": "object",
+      "properties": {
+        "scheme": {
+          "type": "string",
+          "description": "A lower-case URL scheme (letters, digits, `+ . -`; no `://`)."
+        },
+        "hosts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The hosts this scheme opens; left out, every host."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "scheme"
+      ]
+    },
+    "ShellResource": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "An app-relative folder path such as `\"assets/viewer\"` (no `..`, `.` or hidden segments; not under node_modules, ios or android)."
+        },
+        "ios": {
+          "const": "folderReference",
+          "description": "How iOS bundles it; `folderReference` (the default and only kind): the folder is copied whole, its name kept, dotfiles included (Android skips hidden entries)."
+        },
+        "android": {
+          "$ref": "#/definitions/ShellResourceAndroid",
+          "description": "How Android bundles it."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path"
+      ],
+      "description": "A folder of the app bundled whole: iOS a folder reference, Android `assets/<basename>/`."
+    },
+    "ShellResourceAndroid": {
+      "type": "object",
+      "properties": {
+        "assets": {
+          "type": "boolean",
+          "description": "Copy the folder to `app/src/main/assets/<basename>/`; default true."
+        },
+        "noCompress": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "File extensions (no dot) the APK stores uncompressed, so they read by offset; left out, every extension found in the folder (derived by extension). APK-wide, matched as a path suffix (`js` also matches `.mjs`): a folder nothing range-reads names the few it needs, or `[]` to keep everything compressed."
+        }
+      },
+      "additionalProperties": false
+    },
+    "ShellOrientations": {
+      "type": "object",
+      "properties": {
+        "phone": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShellOrientation"
+          }
+        },
+        "tablet": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShellOrientation"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "description": "Orientations per device family; a family left out keeps its default (phone: portrait; tablet: all four)."
+    },
+    "ShellOrientation": {
+      "type": "string",
+      "enum": [
+        "portrait",
+        "portrait-upside-down",
+        "landscape-left",
+        "landscape-right"
+      ],
+      "description": "A phone or tablet orientation."
+    },
+    "ShellIos": {
+      "type": "object",
+      "properties": {
+        "bundleIdentifier": {
+          "type": "string",
+          "description": "The bundle identifier (reverse DNS). A store export may rewrite it at build time."
+        },
+        "minimumOsVersion": {
+          "type": "string",
+          "description": "`IPHONEOS_DEPLOYMENT_TARGET` (such as `\"15.1\"`); left out, React Native's floor."
+        },
+        "devices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShellDevice"
+          },
+          "description": "`TARGETED_DEVICE_FAMILY`; left out, phone and tablet."
+        },
+        "icon": {
+          "type": "string",
+          "description": "The app icon set: `shell/ios/<icon>.appiconset`; left out, `AppIcon`."
+        },
+        "infoPlist": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/PlistValue"
+          },
+          "description": "Further Info.plist keys: Apple's own key families and the keys the platform declares as the app's to set. Keys the generator or the config plugin writes are refused."
+        },
+        "backup": {
+          "$ref": "#/definitions/ShellBackup",
+          "description": "What iOS may back up of the app's data. `system` (the default): the system's defaults, nothing written. `none`: Info.plist `AstryxBackup` = `none`, and the platform's start pass excludes Documents and Library from backup (Caches never is; Keychain items are this-device-only either way)."
+        },
+        "httpCache": {
+          "$ref": "#/definitions/ShellHttpCache",
+          "description": "Where the app's HTTP responses may be cached (docs/architecture/http-cache-policy.md). `disk` (the default): iOS's shared URL cache as iOS makes it, on disk under Caches. `memory`: Info.plist `AstryxHTTPCache` = `memory`: from process start the shared cache (React Native's fetch, XMLHttpRequest and image downloads, AstryxFiles' downloads) keeps responses in memory only, as ephemeral URL sessions do, and an earlier launch's disk cache is emptied."
+        },
+        "launchScreen": {
+          "$ref": "#/definitions/ShellLaunchScreen",
+          "description": "The launch screen as Info.plist `UILaunchScreen` instead of the storyboard: `color` names a colour set the app keeps (`shell/ios/<color>.colorset` → `UIColorName`), `image` an image set drawn over it (`shell/ios/<image>.imageset` → `UIImageName`). Apple's route for an exact launch colour: iOS's launch renderer draws a storyboard's system colours but not an asset-catalog colour, so a storyboard view coloured with a colour set falls back to white/black. Left out, the storyboard (`UILaunchStoryboardName`: the app's `shell/ios/LaunchScreen.storyboard`, else the plain one)."
+        },
+        "entitlements": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/PlistValue"
+          },
+          "description": "An entitlements file (`<Name>.entitlements`, `CODE_SIGN_ENTITLEMENTS`); left out, none."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "bundleIdentifier"
+      ],
+      "description": "The iOS half of the manifest."
+    },
+    "ShellDevice": {
+      "type": "string",
+      "enum": [
+        "phone",
+        "tablet"
+      ],
+      "description": "Which device families the iOS app installs on."
+    },
+    "PlistValue": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PlistValue"
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/PlistValue"
+          }
+        }
+      ],
+      "description": "A plist value: a string, number, boolean, or an array or object of the same (no null)."
+    },
+    "ShellBackup": {
+      "type": "string",
+      "enum": [
+        "none",
+        "system"
+      ],
+      "description": "What Android may copy of the app's data: nothing, or the system's defaults."
+    },
+    "ShellHttpCache": {
+      "type": "string",
+      "enum": [
+        "disk",
+        "memory"
+      ],
+      "description": "Where the app's HTTP cache lives: on disk (the default) or in memory only."
+    },
+    "ShellLaunchScreen": {
+      "type": "object",
+      "properties": {
+        "color": {
+          "type": "string",
+          "description": "A colour set the app keeps, `shell/ios/<color>.colorset` (→ `UIColorName`): the whole launch screen's colour."
+        },
+        "image": {
+          "type": "string",
+          "description": "An image set the app keeps, `shell/ios/<image>.imageset` (→ `UIImageName`), drawn centred; left out, colour only."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "color"
+      ],
+      "description": "Info.plist `UILaunchScreen`: the launch colour set, and an image set drawn centred over it."
+    },
+    "ShellAndroid": {
+      "type": "object",
+      "properties": {
+        "applicationId": {
+          "type": "string",
+          "description": "The application id (lower-case segments). A store export may pass another with `-PastryxApplicationId`."
+        },
+        "namespace": {
+          "type": "string",
+          "description": "The Kotlin package of the generated shell; left out, the application id."
+        },
+        "minSdkVersion": {
+          "type": "number",
+          "description": "`minSdkVersion`, at least 24; left out, React Native's default."
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "description": "`gradle.properties` entries, merged over the template's (`astryxCapabilities` is written from `capabilities`)."
+        },
+        "metaData": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "`<application>` meta-data the platform reads (its process-start hooks' opt-outs)."
+        },
+        "backup": {
+          "$ref": "#/definitions/ShellBackup",
+          "description": "Backup parity with iPhone. `none` (the default): `allowBackup=\"false\"` plus data-extraction rules that exclude every domain from cloud backup and device-to-device transfer (Android 12+ transfers an `allowBackup=\"false\"` app's data unless the rules say otherwise). `system`: `allowBackup=\"true\"`, the system's defaults."
+        },
+        "predictiveBack": {
+          "type": "boolean",
+          "description": "The system's predictive back animations on Android 13–15 (API 33–35): `true` writes `android:enableOnBackInvokedCallback=\"true\"` on `<application>`; left out, `false` (off there). On Android 16 at target SDK 36 the OS turns them on whatever this says. The shell activity's back callback is enabled only while JavaScript can consume back either way, so at the root the system's back-to-home animation plays."
+        },
+        "httpCache": {
+          "$ref": "#/definitions/ShellHttpCache",
+          "description": "Where the app's HTTP responses and images may be cached (docs/architecture/http-cache-policy.md). `disk` (the default): React Native's OkHttp cache (`<cacheDir>/http-cache`) and Fresco's disk caches. `memory`: `<application>` meta-data `org.astryx.platform.httpCache` = `memory`: the app's OkHttp clients get no cache, the platform's image pipeline runs with Fresco's disk caches off (its memory caches stay), and what an earlier launch left in both is deleted at process start."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "applicationId"
+      ],
+      "description": "The Android half of the manifest."
+    },
+    "ShellProfile": {
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "type": "string"
+        },
+        "entry": {
+          "type": "string"
+        },
+        "launchModule": {
+          "type": "string"
+        },
+        "launchModules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "launchArgumentAliases": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "version": {
+          "type": "string"
+        },
+        "build": {
+          "type": "number"
+        },
+        "icon": {
+          "type": "string",
+          "description": "A profile's own app icon (a testing build's badge): the same one-PNG derivation."
+        },
+        "orientation": {
+          "$ref": "#/definitions/ShellOrientations"
+        },
+        "ios": {
+          "type": "object",
+          "properties": {
+            "icon": {
+              "type": "string",
+              "description": "The app icon set: `shell/ios/<icon>.appiconset`; left out, `AppIcon`."
+            },
+            "infoPlist": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/definitions/PlistValue"
+              },
+              "description": "Further Info.plist keys: Apple's own key families and the keys the platform declares as the app's to set. Keys the generator or the config plugin writes are refused."
+            },
+            "entitlements": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/definitions/PlistValue"
+              },
+              "description": "An entitlements file (`<Name>.entitlements`, `CODE_SIGN_ENTITLEMENTS`); left out, none."
+            }
+          },
+          "additionalProperties": false
+        },
+        "android": {
+          "type": "object",
+          "properties": {
+            "properties": {
+              "type": "object",
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  }
+                ]
+              },
+              "description": "`gradle.properties` entries, merged over the template's (`astryxCapabilities` is written from `capabilities`)."
+            },
+            "metaData": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "`<application>` meta-data the platform reads (its process-start hooks' opt-outs)."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false,
+      "description": "What a profile (`--profile <name>`) may change: a build's identity and entry, never the project's name or ids."
+    }
+  }
+}
