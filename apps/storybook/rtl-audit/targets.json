@@ -1006,6 +1006,11 @@
     }
   },
   {
+    "component": "TextInput",
+    "storyId": "core-textinput--clearable",
+    "dims": []
+  },
+  {
     "component": "Thumbnail",
     "storyId": "core-thumbnail--with-remove",
     "dims": ["D4"],

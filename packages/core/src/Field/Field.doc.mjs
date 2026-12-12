@@ -167,7 +167,7 @@ export const docs = {
       description:
         "The clear button the built-in inputs use, for a custom input that needs the same themed clear action. It shows the localized \"Clear\" tooltip and takes its accessible name from label.",
       props: [
-        {name: "label", type: "string", description: "Accessible name, such as \"Clear search\". It contains the word the tooltip shows; the tooltip always reads \"Clear\".", required: true},
+        {name: "label", type: "string", description: "Accessible name, such as \"Clear search\". The tooltip shows the localized generic \"Clear\". Put that word in the label, so the tooltip does not also describe the button.", required: true},
         {name: "onClick", type: "(e: React.MouseEvent<HTMLButtonElement>) => void", description: "Called with the click event when a pointer press, Enter, or Space activates the button.", required: true},
         {name: "xstyle", type: "StyleXStyles", description: "StyleX styles for the button. Must be a stylex.create() value, not an inline style object."},
         {name: "iconClassName", type: "string", description: "Extra class names on the clear glyph."},

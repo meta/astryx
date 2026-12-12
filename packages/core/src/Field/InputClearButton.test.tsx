@@ -9,7 +9,8 @@
  * @position Testing; validates InputClearButton.tsx — the single home for the
  *   clearable input family's clear (✕) affordance and its theme target. Covers
  *   the accessible name, the generic tooltip on hover and keyboard focus,
- *   keyboard and pointer activation, decorative registry glyph, both theme targets, touch hit area, and xstyle forwarding.
+ *   keyboard and pointer activation, decorative registry glyph, both theme
+ *   targets, touch hit area, and xstyle forwarding.
  *
  * SYNC: When InputClearButton.tsx changes, update tests to match new behavior.
  */
@@ -111,6 +112,7 @@ describe('InputClearButton', () => {
     vi.spyOn(button, 'matches').mockImplementation((selector: string) =>
       selector === ':focus-visible' ? true : matches(selector),
     );
+    fireEvent.keyDown(document, {key: 'Tab'});
     fireEvent.focusIn(button);
 
     const tooltips = screen.getAllByRole('tooltip', {hidden: true});

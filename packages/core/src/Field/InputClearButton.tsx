@@ -208,7 +208,7 @@ function renderInputClearButton({
 /**
  * The clear button the built-in inputs use, for a custom input that needs the
  * same themed clear action. It shows the localized "Clear" tooltip and takes
- * its accessible name from `label`, which contains that word.
+ * its accessible name from `label`.
  *
  * @example
  * ```

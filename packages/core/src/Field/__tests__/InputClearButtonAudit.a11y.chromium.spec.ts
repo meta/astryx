@@ -4,7 +4,8 @@
 /**
  * @file InputClearButtonAudit.a11y.chromium.spec.ts
  * @input Exact-head clearable TextInput, Selector and DateInput stories, in
- *   light and dark, both directions, forced colors and a coarse pointer
+ *   light and dark; TextInput also right to left and under forced colors, and
+ *   TextInput and Selector under a coarse pointer
  * @output Screenshots and fail-closed sensor receipts for the
  *   InputClearButton whole-component audit
  * @position Component-owned browser evidence for the InputClearButton audit;
@@ -93,6 +94,9 @@ async function pageSensors(page: Page) {
       '#storybook-root .astryx-input-clear-button',
     );
     return {
+      theme: document
+        .querySelector('[data-astryx-theme]')
+        ?.getAttribute('data-astryx-theme'),
       mode:
         document.documentElement.getAttribute('data-theme') ??
         document.documentElement.style.getPropertyValue('color-scheme'),
@@ -127,7 +131,19 @@ async function checkAxe(page: Page, check: Check) {
  */
 async function readButton(page: Page) {
   return page.evaluate(() => {
-    const parse = (color: string) => (color.match(/[\d.]+/g) ?? []).map(Number);
+    // Only rgb() and rgba() are read; any other form leaves the surface
+    // unread, and the contrast check fails on it.
+    const parse = (color: string): number[] | null => {
+      const match = /^rgba?\(([^)]+)\)$/.exec(color.trim());
+      if (match == null) {
+        return null;
+      }
+      const values = match[1]
+        .split(/[\s,/]+/)
+        .filter(Boolean)
+        .map(Number);
+      return values.length === 3 ? [...values, 1] : values;
+    };
     const resolve = (host: Element, value: string) => {
       const span = document.createElement('span');
       span.style.color = value;
@@ -136,18 +152,35 @@ async function readButton(page: Page) {
       span.remove();
       return resolved;
     };
-    const surface = (element: Element) => {
+    // Composites every translucent ancestor background over the first opaque
+    // one, so the surface is the color the glyph is drawn on.
+    const surface = (element: Element): string => {
+      const layers: number[][] = [];
+      let base: number[] | null = null;
       for (let node = element.parentElement; node; node = node.parentElement) {
-        const color = getComputedStyle(node).backgroundColor;
-        const channels = parse(color);
-        if (
-          channels.length === 3 ||
-          (channels.length === 4 && channels[3] > 0)
-        ) {
-          return color;
+        const color = parse(getComputedStyle(node).backgroundColor);
+        if (color == null) {
+          return 'unreadable';
+        }
+        if (color[3] >= 1) {
+          base = color;
+          break;
+        }
+        if (color[3] > 0) {
+          layers.push(color);
         }
       }
-      return resolve(element, 'Canvas');
+      base ??= parse(resolve(element, 'Canvas'));
+      if (base == null) {
+        return 'unreadable';
+      }
+      let [r, g, b] = base;
+      for (const [lr, lg, lb, la] of layers.reverse()) {
+        r = lr * la + r * (1 - la);
+        g = lg * la + g * (1 - la);
+        b = lb * la + b * (1 - la);
+      }
+      return `rgb(${r}, ${g}, ${b})`;
     };
     const buttons = Array.from(
       document.querySelectorAll<HTMLButtonElement>(
@@ -208,14 +241,31 @@ async function readButton(page: Page) {
   });
 }
 
-function channels(color: string) {
-  return (color.match(/[\d.]+/g) ?? []).map(Number);
+/** The channels of an `rgb()` or `rgba()` color, or null for any other form. */
+function channels(color: string): number[] | null {
+  const match = /^rgba?\(([^)]+)\)$/.exec(color.trim());
+  if (match == null) {
+    return null;
+  }
+  const values = match[1]
+    .split(/[\s,/]+/)
+    .filter(Boolean)
+    .map(Number);
+  return values.length === 3 ? [...values, 1] : values;
 }
 
-/** WCAG contrast of `foreground` composited over the opaque `backdrop`. */
+/**
+ * WCAG contrast of `foreground` composited over the opaque `backdrop`; 0 when
+ * either color cannot be read, so the check fails.
+ */
 function contrast(foreground: string, backdrop: string) {
-  const [br, bg, bb] = channels(backdrop);
-  const [fr, fg, fb, fa = 1] = channels(foreground);
+  const back = channels(backdrop);
+  const fore = channels(foreground);
+  if (back == null || fore == null) {
+    return 0;
+  }
+  const [br, bg, bb] = back;
+  const [fr, fg, fb, fa] = fore;
   const mix = (f: number, b: number) => f * fa + b * (1 - fa);
   const luminance = (r: number, g: number, b: number) => {
     const linear = (value: number) => {
@@ -331,6 +381,12 @@ async function interact(
     .poll(async () => (await readButton(page)).tooltips, {timeout: 5_000})
     .toEqual([])
     .catch(() => {});
+  // A tooltip still open from the hover would pass the focus check below.
+  const closed = (await readButton(page)).tooltips;
+  check(
+    closed.length === 0,
+    `hover tooltip did not close: ${closed.join(', ')}`,
+  );
 
   await focusBeforeButton(page);
   await page.keyboard.press('Tab');
@@ -365,7 +421,10 @@ async function interact(
   });
 
   await page.keyboard.press('Enter');
-  await page.waitForTimeout(200);
+  await page
+    .locator('#storybook-root .astryx-input-clear-button')
+    .waitFor({state: 'detached', timeout: 5_000})
+    .catch(() => {});
   const after = await page.evaluate(() => ({
     clearShown:
       document.querySelector('#storybook-root .astryx-input-clear-button') !=
@@ -448,21 +507,36 @@ for (const [mode, systemScheme] of [
     },
   });
 }
-cases.push({
-  key: 'textinput__light__coarse-390',
-  story: 'textinput',
-  mode: 'light',
-  direction: 'ltr',
-  width: 390,
-  forcedColors: false,
-  coarse: true,
-  run: async (page, item, check, frame) => {
-    const rest = await readButton(page);
-    const result = checkRest(item, rest, check);
-    const band = await page
-      .locator('#storybook-root .astryx-input-clear-button')
-      .first()
-      .evaluate(element => {
+for (const story of ['textinput', 'selector'] as const) {
+  cases.push({
+    key: `${story}__light__coarse-390`,
+    story,
+    mode: 'light',
+    direction: 'ltr',
+    width: 390,
+    forcedColors: false,
+    coarse: true,
+    run: async (page, item, check, frame) => {
+      const rest = await readButton(page);
+      const result = checkRest(item, rest, check);
+      const button = page
+        .locator('#storybook-root .astryx-input-clear-button')
+        .first();
+      // Button writes the touch band's insets from script after layout; the
+      // scan waits for them, and a missing band then fails the size check.
+      await expect
+        .poll(
+          async () =>
+            button.evaluate(element =>
+              (element as HTMLElement).style.getPropertyValue(
+                '--astryx-hit-inset-top',
+              ),
+            ),
+          {timeout: 5_000},
+        )
+        .not.toBe('')
+        .catch(() => {});
+      const band = await button.evaluate(element => {
         const box = element.getBoundingClientRect();
         const hits = (x: number, y: number) => {
           const hit = document.elementFromPoint(x, y);
@@ -483,19 +557,26 @@ cases.push({
           height: span(offsets, d => [box.left + box.width / 2, box.top + d]),
         };
       });
-    check(
-      band.width >= MIN_TARGET && band.height >= MIN_TARGET,
-      `coarse target ${band.width}x${band.height}`,
-    );
-    await frame('rest', {...rest, ...result, band});
-  },
-});
+      check(
+        band.width >= MIN_TARGET && band.height >= MIN_TARGET,
+        `coarse target ${band.width}x${band.height}`,
+      );
+      await frame('rest', {...rest, ...result, band});
+    },
+  });
+}
 
 test.beforeAll(async () => {
   OUTPUT = resetAuditEvidence(EVIDENCE, test.info());
-  checkoutSha =
-    process.env.ASTRYX_HEAD_SHA ??
-    execFileSync('git', ['rev-parse', 'HEAD'], {encoding: 'utf8'}).trim();
+  checkoutSha = execFileSync('git', ['rev-parse', 'HEAD'], {
+    encoding: 'utf8',
+  }).trim();
+  const expected = process.env.ASTRYX_HEAD_SHA;
+  if (expected && expected !== checkoutSha) {
+    throw new Error(
+      `checkout ${checkoutSha} does not match expected head ${expected}`,
+    );
+  }
   server = await serveStorybook(
     process.env.ASTRYX_STORYBOOK_DIR ?? DEFAULT_STORYBOOK_DIR,
   );
@@ -568,7 +649,7 @@ async function runCase(page: Page, item: AuditCase) {
   let sensors: Awaited<ReturnType<typeof pageSensors>> | null = null;
   try {
     await page.goto(
-      `${server.origin}/iframe.html?id=${story}&viewMode=story&globals=colorMode:${item.mode};direction:${item.direction}`,
+      `${server.origin}/iframe.html?id=${story}&viewMode=story&globals=colorMode:${item.mode};astryxTheme:neutral;direction:${item.direction}`,
       {waitUntil: 'load'},
     );
     await page
@@ -584,6 +665,7 @@ async function runCase(page: Page, item: AuditCase) {
     sensors = await pageSensors(page);
     check(!sensors.storybookError, 'storybook error display');
     check(sensors.mode === item.mode, `mode ${sensors.mode}`);
+    check(sensors.theme === 'neutral', `theme ${sensors.theme}`);
     check(
       sensors.direction === item.direction,
       `direction ${sensors.direction}`,
