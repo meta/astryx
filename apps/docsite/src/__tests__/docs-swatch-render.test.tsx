@@ -176,6 +176,20 @@ describe('a picture on a doc page', () => {
     );
   });
 
+  it("draws each tag in a Do or Don't list with a picture outside a guidance section", () => {
+    const html = renderToStaticMarkup(
+      <ContentBlockRenderer
+        block={{
+          type: 'list',
+          style: 'do',
+          items: [{text: `Use ${LIGHT}.`, image: IMAGE}],
+        }}
+      />,
+    );
+    expect(drawnValues(html)).toEqual(['#000000']);
+    expect(visibleText(html)).not.toContain('{@swatch');
+  });
+
   it("draws each tag in the text of a Do or Don't item with a picture", () => {
     const html = renderToStaticMarkup(
       <BestPracticesBlock
