@@ -52,7 +52,7 @@ export const doc = {
   examples: [
     {
       label: 'Read examples as Doctor does',
-      code: "import {integrationExampleScope} from '@astryxdesign/cli/api';\nimport {previewableExample} from '@astryxdesign/cli/authoring';\n\nconst {data} = await integrationExampleScope('@acme/widgets');\nconst read = previewableExample(example, data.scope);",
+      code: "import {integrationExampleScope} from '@astryxdesign/cli/api';\nimport {previewableExample} from '@astryxdesign/cli/authoring';\n\nconst {data} = await integrationExampleScope('@acme/widgets');\n// scope is null when the package was not found.\nconst read = data.scope && previewableExample(example, data.scope);",
     },
   ],
   related: ['validateIntegration'],

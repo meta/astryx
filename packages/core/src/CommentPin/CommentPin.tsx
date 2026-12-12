@@ -30,6 +30,7 @@ import {StatusDot} from '../StatusDot/StatusDot';
 import {
   borderVars,
   colorVars,
+  focusVars,
   fontWeightVars,
   shadowVars,
   sizeVars,
@@ -192,6 +193,18 @@ const styles = stylex.create({
     color: {
       default: colorVars['--color-text-secondary'],
       '@media (forced-colors: active)': 'HighlightText',
+    },
+    // The opt-out above also keeps the theme focus color, which can match
+    // the forced canvas. In forced colors the browser gives an unhighlighted
+    // pin's focus outline Highlight, so this one uses Highlight too. StyleX
+    // replaces the whole property, so the default repeats the shared focus
+    // color.
+    outlineColor: {
+      default: null,
+      ':focus-visible': {
+        default: focusVars['--focus-outline-color'],
+        '@media (forced-colors: active)': 'Highlight',
+      },
     },
   },
   disabled: {

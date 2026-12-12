@@ -206,38 +206,23 @@ export default nextConfig;
 ## Vite Setup
 
 ```ts
-import {astryxStylex} from '@astryxdesign/build/vite';
+import {defineConfig} from 'vite';
 import react from '@vitejs/plugin-react';
+import {astryxStylex} from '@astryxdesign/build/vite';
 
 export default defineConfig({
-  plugins: [
-    ...astryxStylex({
-      stylexOptions: {
-        dev: process.env.NODE_ENV === 'development',
-        runtimeInjection: false,
-        propertyValidationMode: 'throw',
-        treeshakeCompensation: true,
-        unstable_moduleResolution: {
-          type: 'commonJS',
-          rootDir: __dirname,
-        },
-      },
-    }),
-    react(),
-  ],
-  resolve: {
-    alias: {
-      '@astryxdesign/core': path.resolve(
-        __dirname,
-        'node_modules/@astryxdesign/core/src',
-      ),
-    },
-  },
-  optimizeDeps: {
-    exclude: ['@astryxdesign/core', '@astryxdesign/theme-neutral'],
-  },
+  plugins: [...astryxStylex(), react()],
 });
 ```
+
+`astryxStylex()` sets the StyleX options, the CSS layer order
+(`reset < astryx-base < astryx-theme < product`), the `resolve.alias` for
+`@astryxdesign/core` source and `optimizeDeps.exclude`, so the config needs
+nothing else. Pass `stylexOverrides` to change a StyleX option, and `rootDir`,
+`dev`, `layers` or `stylexPrefix` for the rest.
+
+> The legacy form, `astryxStylex({stylexOptions: {...}})`, still works for
+> backward compatibility. New configs use the zero-config form above.
 
 ---
 

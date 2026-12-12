@@ -31,7 +31,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Use `resolveThemeTokens()` or `resolveThemeToken()` when code outside React needs token values for a known theme and mode. Use `useTheme()` inside client components when the values should come from the nearest Theme and active mode.',
+          text: 'Use `resolveThemeTokens()` or `resolveThemeToken()` when code outside React needs token values for a known theme and mode. Use `useTheme()` inside client components when the values should come from the nearest `Theme` and active mode.',
         },
         {
           type: 'code',

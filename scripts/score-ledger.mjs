@@ -35,6 +35,11 @@ import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
+import {
+  currentUid,
+  isPrivateDir,
+} from '../packages/cli/foundation/env/private-dir.mjs';
+import {userCacheDir} from '../packages/cli/foundation/env/user-dirs.mjs';
 
 const require = createRequire(import.meta.url);
 const {
@@ -932,10 +937,17 @@ Only record what you actually measured.`;
 // ---------------------------------------------------------------------------
 
 /** The reused shallow clone. One per user, not one per run. */
-export const WIKI_CACHE_DIR = path.join(
-  os.tmpdir(),
-  'astryx-score-ledger-wiki',
-);
+export const WIKI_CACHE_DIR = path.join(userCacheDir(), 'score-ledger-wiki');
+
+function pathExists(target) {
+  try {
+    fs.lstatSync(target);
+    return true;
+  } catch (e) {
+    if (e && e.code === 'ENOENT') return false;
+    throw e;
+  }
+}
 
 function git(cwd, ...argv) {
   return execFileSync('git', argv, {
@@ -954,30 +966,68 @@ function tryGit(cwd, ...argv) {
   }
 }
 
+function cloneWikiFresh(dir, remote, gitDir) {
+  fs.mkdirSync(dir, {recursive: true, mode: 0o700});
+  if (currentUid() != null && !isPrivateDir(dir)) {
+    throw new Error(
+      `refusing to use unsafe wiki cache directory (must be a private mode-0700 directory owned by current user): ${dir}`,
+    );
+  }
+  git(
+    path.dirname(dir),
+    'clone',
+    '--depth',
+    '1',
+    '--branch',
+    WIKI_BRANCH,
+    remote,
+    dir,
+  );
+  if (currentUid() != null) {
+    fs.chmodSync(gitDir, 0o700);
+    if (!isPrivateDir(gitDir)) {
+      throw new Error(
+        `refusing to use unsafe wiki cache .git directory: ${gitDir}`,
+      );
+    }
+  }
+}
+
 /**
- * A shallow clone of the wiki, cached between runs so recording a score is not
- * a fresh clone every time.
+ * A shallow clone of the wiki, cached between runs when ownership can be
+ * verified so recording a score is not a fresh clone every time.
  *
  * It is hard-reset to the remote tip before it is handed back. A working copy
  * left dirty by a crashed run must never ride along on the next agent's commit
  * — the cache is an optimisation, never a state carrier.
  */
 export function ensureWikiClone(dir = WIKI_CACHE_DIR, remote = WIKI_REMOTE) {
-  if (fs.existsSync(path.join(dir, '.git'))) {
-    git(dir, 'remote', 'set-url', 'origin', remote);
-    git(dir, 'fetch', '--depth', '1', 'origin', WIKI_BRANCH);
+  const gitDir = path.join(dir, '.git');
+  if (pathExists(dir)) {
+    const st = fs.lstatSync(dir);
+    if (st.isSymbolicLink() || !st.isDirectory()) {
+      throw new Error(
+        `refusing to use unsafe wiki cache path (symlink or non-directory): ${dir}`,
+      );
+    }
+    if (isPrivateDir(dir)) {
+      if (isPrivateDir(gitDir)) {
+        git(dir, 'remote', 'set-url', 'origin', remote);
+        git(dir, 'fetch', '--depth', '1', 'origin', WIKI_BRANCH);
+      } else {
+        fs.rmSync(dir, {recursive: true, force: true});
+        cloneWikiFresh(dir, remote, gitDir);
+      }
+    } else if (currentUid() != null) {
+      throw new Error(
+        `refusing to use unsafe wiki cache directory (must be a private mode-0700 directory owned by current user): ${dir}`,
+      );
+    } else {
+      fs.rmSync(dir, {recursive: true, force: true});
+      cloneWikiFresh(dir, remote, gitDir);
+    }
   } else {
-    fs.rmSync(dir, {recursive: true, force: true});
-    git(
-      os.tmpdir(),
-      'clone',
-      '--depth',
-      '1',
-      '--branch',
-      WIKI_BRANCH,
-      remote,
-      dir,
-    );
+    cloneWikiFresh(dir, remote, gitDir);
   }
   git(dir, 'checkout', '-B', WIKI_BRANCH, `origin/${WIKI_BRANCH}`);
   git(dir, 'reset', '--hard', `origin/${WIKI_BRANCH}`);
@@ -1200,7 +1250,11 @@ export function isEvidenceItem(item) {
 export function isBlocksShape(blocks) {
   if (!blocks || typeof blocks !== 'object' || Array.isArray(blocks))
     return false;
-  return typeof blocks.count === 'number' && Array.isArray(blocks.open);
+  return (
+    Number.isInteger(blocks.count) &&
+    blocks.count >= 0 &&
+    Array.isArray(blocks.open)
+  );
 }
 
 /**
@@ -1234,6 +1288,21 @@ export function applyScorecard(existing, scorecard, {component, pkg}) {
   };
   if (!next.package)
     throw new Error(`${component}: no package — pass --package`);
+  // A count that is not a whole number gets its own message: the shape
+  // message below would send the author looking for an array.
+  const blocks = next.blocks;
+  if (
+    blocks &&
+    typeof blocks === 'object' &&
+    !Array.isArray(blocks) &&
+    Array.isArray(blocks.open) &&
+    typeof blocks.count === 'number' &&
+    !(Number.isInteger(blocks.count) && blocks.count >= 0)
+  ) {
+    throw new Error(
+      `${component}: blocks.count must be a whole number of 0 or more, got ${blocks.count}`,
+    );
+  }
   // Checked before the grade, because a bare array (the shape a scorecard
   // naturally takes if you think of blocks as a list) reads as zero open
   // BLOCKs to `openBlockCount`. Left unchecked it does three things at once:
@@ -1252,8 +1321,15 @@ export function applyScorecard(existing, scorecard, {component, pkg}) {
         'simply has no row. Remove the entry instead.',
     );
   }
-  if (typeof next.score !== 'number') {
-    throw new Error(`${component}: an audited entry needs a numeric score`);
+  if (
+    typeof next.score !== 'number' ||
+    !Number.isFinite(next.score) ||
+    next.score < 0 ||
+    next.score > 100
+  ) {
+    throw new Error(
+      `${component}: an audited entry needs a numeric score between 0 and 100`,
+    );
   }
   const expected = gradeFor(next.score, openBlockCount(next));
   // `grade` is derived from `score`, so it must never be inherited across a
@@ -1298,10 +1374,10 @@ export function applyScorecard(existing, scorecard, {component, pkg}) {
     if (
       b.issue !== undefined &&
       b.issue !== null &&
-      !Number.isInteger(b.issue)
+      (!Number.isInteger(b.issue) || b.issue <= 0)
     ) {
       throw new Error(
-        `${component}: BLOCK ${b.id} issue must be an integer or null`,
+        `${component}: BLOCK ${b.id} issue must be a positive integer or null`,
       );
     }
     if (b.issue === undefined) b.issue = null;
@@ -1941,6 +2017,13 @@ async function cmdFileIssues(args) {
     );
     return 1;
   }
+  const repo = flagValue(args.repo) || DEFAULT_REPO;
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
+    console.error(
+      `score-ledger --file-issues: invalid --repo "${repo}" (expected owner/name).`,
+    );
+    return 1;
+  }
   const push = Boolean(args.push);
   let ledgerPath = flagValue(args.ledger);
   let repoDir = null;
@@ -1986,7 +2069,6 @@ async function cmdFileIssues(args) {
     return 1;
   }
 
-  const repo = flagValue(args.repo) || DEFAULT_REPO;
   const {ledger, error} = await loadLedger(ledgerPath);
   if (!ledger) {
     console.error(`score-ledger: ${error}`);
@@ -2020,6 +2102,20 @@ async function cmdFileIssues(args) {
     return 1;
   }
 
+  const blocks = blockList(entry);
+  for (const block of blocks) {
+    if (
+      block.issue !== undefined &&
+      block.issue !== null &&
+      (!Number.isInteger(block.issue) || block.issue <= 0)
+    ) {
+      console.error(
+        `score-ledger --file-issues: invalid issue number on ${block.id}: ${String(block.issue)}`,
+      );
+      return 1;
+    }
+  }
+
   const gh = (...argv) =>
     execFileSync('gh', argv, {
       encoding: 'utf8',
@@ -2027,8 +2123,8 @@ async function cmdFileIssues(args) {
     }).trim();
 
   const filed = [];
-  for (const block of blockList(entry)) {
-    if (block.issue) {
+  for (const block of blocks) {
+    if (block.issue !== undefined && block.issue !== null) {
       // Idempotent: never re-file. Reopen if the issue was closed while the
       // BLOCK is still on the row.
       if (args['dry-run']) {
@@ -2089,7 +2185,7 @@ async function cmdFileIssues(args) {
       body,
     );
     const number = Number(url.split('/').pop());
-    if (!Number.isInteger(number)) {
+    if (!Number.isInteger(number) || number <= 0) {
       console.error(
         `score-ledger: could not parse an issue number out of "${url}"`,
       );

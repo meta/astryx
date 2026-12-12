@@ -86,6 +86,23 @@ function chartsSample(React, mod, Pkg, slot) {
   });
 }
 
+// A mark factory's copy draws one Chart from the package, with the mark's
+// series and any package marks it needs beside it.
+function markSample(React, Pkg, series, props) {
+  const data = [
+    {month: 'Jan', day: 'Mon', revenue: 3, lo: 2, hi: 4, open: 3, close: 4},
+    {month: 'Feb', day: 'Tue', revenue: 5, lo: 4, hi: 6, open: 4, close: 3},
+    {month: 'Mar', day: 'Wed', revenue: 4, lo: 3, hi: 5, open: 3, close: 5},
+  ];
+  return React.createElement(Pkg.Chart, {
+    data,
+    xKey: 'month',
+    series,
+    title: 'Revenue',
+    ...props,
+  });
+}
+
 function labChart(React, mod, Pkg, props, child) {
   const h = React.createElement;
   const Chart = mod.Chart ?? Pkg.Chart;
@@ -137,6 +154,58 @@ function threeD(React, mod, Pkg, child) {
     'div',
     {style: {width: 600, height: 400}},
     h(ThreeDChart, xyz, child),
+  );
+}
+
+const pie = {
+  data: [
+    {region: 'North', v: 40},
+    {region: 'South', v: 25},
+    {region: 'West', v: 35},
+  ],
+  valueKey: 'v',
+  labelKey: 'region',
+};
+const spider = {
+  data: [
+    {model: 'A', speed: 8, handling: 6, comfort: 7},
+    {model: 'B', speed: 6, handling: 8, comfort: 5},
+  ],
+  axes: ['speed', 'handling', 'comfort'],
+};
+
+function radial(React, mod, Pkg, props, child) {
+  const h = React.createElement;
+  const RadialChart = mod.RadialChart ?? Pkg.RadialChart;
+  return h(
+    'div',
+    {style: {width: 400, height: 400}},
+    h(RadialChart, props, child),
+  );
+}
+
+function sankey(React, mod, Pkg, child) {
+  const h = React.createElement;
+  const SankeyChart = mod.SankeyChart ?? Pkg.SankeyChart;
+  return h(
+    'div',
+    {style: {width: 480, height: 320}},
+    h(
+      SankeyChart,
+      {
+        nodes: [
+          {id: 'a', label: 'A', value: 10},
+          {id: 'b', label: 'B', value: 10},
+          {id: 'c', label: 'C', value: 10},
+        ],
+        links: [
+          {source: 'a', target: 'b', value: 5},
+          {source: 'b', target: 'c', value: 5},
+        ],
+        columns: [{ids: ['a'], label: 'Start'}, ['b'], ['c']],
+      },
+      child,
+    ),
   );
 }
 
@@ -295,6 +364,56 @@ export const samples = {
     chartsSample(React, mod, Pkg, {legend: React.createElement(C)}),
   charts__ChartTooltip: ({C, React, mod, Pkg}) =>
     chartsSample(React, mod, Pkg, {tooltip: React.createElement(C)}),
+  charts__bar: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [C('revenue', {label: 'Revenue'})]),
+  charts__line: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [C('revenue', {label: 'Revenue'})]),
+  charts__dot: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [C('revenue', {label: 'Revenue'})]),
+  charts__area: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [C('revenue', {label: 'Revenue'})]),
+  charts__band: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [
+      C({upper: 'hi', lower: 'lo'}),
+      Pkg.line('revenue', {label: 'Revenue'}),
+    ]),
+  charts__candlestick: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [
+      C({open: 'open', high: 'hi', low: 'lo', close: 'close'}),
+    ]),
+  charts__errorBar: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [
+      Pkg.bar('revenue', {label: 'Revenue'}),
+      C({high: 'hi', low: 'lo'}),
+    ]),
+  charts__referenceLine: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [
+      Pkg.line('revenue', {label: 'Revenue'}),
+      C({y: 4, label: 'Target'}),
+    ]),
+  charts__trendLine: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [
+      Pkg.bar('revenue', {label: 'Revenue'}),
+      C('revenue', {label: 'Trend'}),
+    ]),
+  charts__dotGL: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [C('revenue', {color: '#2563eb'})]),
+  charts__dotGLInteractive: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [C('revenue', {color: '#2563eb'})]),
+  charts__heatmapGL: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [
+      C({
+        xKey: 'month',
+        yKey: 'day',
+        valueKey: 'revenue',
+        colorRange: ['#f0f9ff', '#1e40af'],
+      }),
+    ]),
+  charts__streamGL: ({C, React, Pkg}) =>
+    markSample(React, Pkg, [C({color: '#2563eb'})], {
+      xDomain: [0, 10],
+      yDomain: [0, 10],
+    }),
   lab__ChartArea: ({C, React, mod, Pkg}) =>
     labChart(
       React,
@@ -342,6 +461,14 @@ export const samples = {
         close: 'close',
       }),
     ),
+  lab__ChartErrorBar: ({C, React, mod, Pkg}) =>
+    labChart(
+      React,
+      mod,
+      Pkg,
+      monthly,
+      React.createElement(C, {yUpper: 'upper', yLower: 'lower'}),
+    ),
   lab__ChartHeatmapGL: ({C, React, mod, Pkg}) =>
     labChart(
       React,
@@ -372,20 +499,6 @@ export const samples = {
       {data: [], xKey: 't', yKeys: ['v'], xDomain: [0, 10], yDomain: [0, 1]},
       React.createElement(C, {color: '#0064E0'}),
     ),
-  lab__WeightedSVGIcon: ({C, React}) =>
-    React.createElement(C, {
-      icon: {
-        name: 'swizzle-proof-dot',
-        layers: [
-          {
-            from: 300,
-            to: 700,
-            paths: [{d: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16z'}],
-          },
-        ],
-      },
-      'aria-label': 'Dot',
-    }),
   lab__ChatVirtualizer: ({C, React}) =>
     // A fixed-height frame, so the browser step windows real rows.
     React.createElement(
@@ -488,6 +601,40 @@ export const samples = {
         },
       ],
     }),
+  lab__RadialArea: ({C, React, mod, Pkg}) =>
+    radial(
+      React,
+      mod,
+      Pkg,
+      spider,
+      React.createElement(C, {dataKey: 'A', color: '#0064E0'}),
+    ),
+  lab__RadialAxis: ({C, React, mod, Pkg}) =>
+    radial(React, mod, Pkg, spider, React.createElement(C)),
+  lab__RadialChart: ({C, React, mod, Pkg}) =>
+    React.createElement(
+      'div',
+      {style: {width: 400, height: 400}},
+      React.createElement(
+        C,
+        pie,
+        React.createElement(mod.RadialSlice ?? Pkg.RadialSlice, {
+          colors: ['#0064E0', '#00aa00', '#F5A524'],
+        }),
+      ),
+    ),
+  lab__RadialGrid: ({C, React, mod, Pkg}) =>
+    radial(React, mod, Pkg, spider, React.createElement(C)),
+  lab__RadialSlice: ({C, React, mod, Pkg}) =>
+    radial(
+      React,
+      mod,
+      Pkg,
+      pie,
+      React.createElement(C, {colors: ['#0064E0', '#00aa00', '#F5A524']}),
+    ),
+  lab__RadialTooltip: ({C, React, mod, Pkg}) =>
+    radial(React, mod, Pkg, pie, React.createElement(C)),
   lab__SankeyChart: ({C, React, mod, Pkg}) =>
     React.createElement(
       'div',
@@ -508,6 +655,14 @@ export const samples = {
         React.createElement(mod.SankeyNode ?? Pkg.SankeyNode),
       ),
     ),
+  lab__SankeyGrid: ({C, React, mod, Pkg}) =>
+    sankey(React, mod, Pkg, React.createElement(C)),
+  lab__SankeyLabel: ({C, React, mod, Pkg}) =>
+    sankey(React, mod, Pkg, React.createElement(C)),
+  lab__SankeyLink: ({C, React, mod, Pkg}) =>
+    sankey(React, mod, Pkg, React.createElement(C)),
+  lab__SankeyNode: ({C, React, mod, Pkg}) =>
+    sankey(React, mod, Pkg, React.createElement(C)),
   lab__Schedule: ({C, React, mod, Pkg}) => {
     const view = (
       mod.createScheduleMonthlyView ?? Pkg.createScheduleMonthlyView
@@ -520,8 +675,12 @@ export const samples = {
       timezoneID: 'UTC',
     });
   },
+  lab__ThreeDAxis: ({C, React, mod, Pkg}) =>
+    threeD(React, mod, Pkg, React.createElement(C)),
   lab__ThreeDBar: ({C, React, mod, Pkg}) =>
     threeD(React, mod, Pkg, React.createElement(C, {color: '#00aa00'})),
+  lab__ThreeDGrid: ({C, React, mod, Pkg}) =>
+    threeD(React, mod, Pkg, React.createElement(C)),
   lab__ThreeDScatter: ({C, React, mod, Pkg}) =>
     threeD(React, mod, Pkg, React.createElement(C, {color: '#00aa00'})),
   lab__ThreeDScatterGL: ({C, React, mod, Pkg}) =>
@@ -584,11 +743,6 @@ export const samples = {
           'Pick ' + value,
         ),
     ),
-  lab__SVGIcon: ({C, React, mod, Pkg}) =>
-    React.createElement(C, {
-      icon: mod.bellIcon ?? Pkg.bellIcon,
-      'aria-label': 'Notifications',
-    }),
   richtext__RichTextEditorToolbar: ({C, React, mod, Pkg}) => {
     const Editor = mod.RichTextEditor ?? Pkg.RichTextEditor;
     return React.createElement(Editor, {
@@ -651,6 +805,19 @@ export const samples = {
         React.createElement('div', null, 'One'),
         React.createElement('div', null, 'Two'),
       );
+    }
+    return React.createElement(Sample);
+  },
+  // The hook returns a Table plugin, so the sample renders a Table with it.
+  lab__useTablePrefetch: ({React, mod, Core}) => {
+    function Sample() {
+      const prefetch = mod.useTablePrefetch({onPrefetch: noop});
+      return React.createElement(Core.Table, {
+        data: [{id: 'a', name: 'Ana'}],
+        columns: [{key: 'name', header: 'Name'}],
+        idKey: 'id',
+        plugins: {prefetch},
+      });
     }
     return React.createElement(Sample);
   },
@@ -821,6 +988,11 @@ export const samples = {
       media: React.createElement('div', {style: {height: 120}}),
     }),
   lab__EmojiPicker: ({C, React}) => React.createElement(C, {onSelect: noop}),
+  lab__IconNext: ({C, React, mod, Pkg}) =>
+    React.createElement(C, {
+      icon: (mod.topoiconStarterGlyphs ?? Pkg.topoiconStarterGlyphs).bell,
+      label: 'Notifications',
+    }),
   lab__LineClamp: ({C, React}) =>
     React.createElement(
       C,

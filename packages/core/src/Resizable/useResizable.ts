@@ -85,7 +85,11 @@ export interface ResizableRegionSizing {
    * @default 40
    */
   collapsedSize?: number;
-  /** Pixel values to snap to during resize. */
+  /**
+   * Pixel sizes the region rests at. `defaultSize`, a restored size, a drag's
+   * release, a key step and `resize()` settle on the nearest snap; a snap
+   * beyond `minSize` or `maxSize` counts as that bound.
+   */
   snaps?: number[];
   /** Cascade priority — lower number shrinks first. */
   shrinkOrder?: number;

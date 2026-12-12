@@ -529,12 +529,32 @@ async function warnOnThemeIntegrationIssues(json) {
 }
 
 /**
+ * What an empty `theme list` or `theme add --list` says. With `--package`, the
+ * filter matched nothing, so it names the filter and the same list without it
+ * instead of saying the project has no themes.
+ * @param {string[]} unfiltered the command's words after the group, without `--package`
+ * @param {ThemeCommandWords} words
+ * @param {string} [packageFilter]
+ */
+function emptyThemeListBlocks(unfiltered, words, packageFilter) {
+  if (packageFilter == null) {
+    return [text('No themes are available in this project.')];
+  }
+  const [sub, ...args] = unfiltered;
+  return [
+    text(`No themes match --package "${packageFilter}".`),
+    text(`Without the filter: ${themeCommand(words, sub, args).name}`),
+  ];
+}
+
+/**
  * Print cleanup-stage `theme add --list`. Its JSON stays the released
  * `theme.list`; its text names the cleanup commands (AST-050 FR12).
  * @param {import('../../../api/theme/theme.type.mjs').ThemeListEntry[]} themes
  * @param {ThemeCommandWords} [words]
+ * @param {string} [packageFilter]
  */
-function printThemeAddList(themes, words = THEME_WORDS) {
+function printThemeAddList(themes, words = THEME_WORDS, packageFilter) {
   const run = getCliInvocation();
   // `theme list` shows what this project can add now. Themes in packages it
   // has not installed are `discover`'s.
@@ -542,7 +562,10 @@ function printThemeAddList(themes, words = THEME_WORDS) {
     `More themes in packages you could add: ${run} discover theme`,
   );
   if (themes.length === 0) {
-    emit(text('No themes are available in this project.'), more);
+    emit(
+      ...emptyThemeListBlocks(['add', '--list'], words, packageFilter),
+      more,
+    );
     return;
   }
   emit(
@@ -593,19 +616,21 @@ function wiredByLine(theme) {
  * @param {import('../../../api/theme/theme.type.mjs').ThemeUnmigratedCopy[]} [unmigratedCopies]
  * @param {ThemeCommandWords} [words]
  * @param {Array<{slug: string, path: string, reason: string}>} [skippedThemes]
+ * @param {string} [packageFilter]
  */
 function printThemeList(
   themes,
   unmigratedCopies = [],
   words = THEME_WORDS,
   skippedThemes = [],
+  packageFilter,
 ) {
   const run = getCliInvocation();
   const more = text(
     `More themes in packages you could add: ${run} discover theme`,
   );
   if (themes.length === 0) {
-    emit(text('No themes are available in this project.'), more);
+    emit(...emptyThemeListBlocks(['list'], words, packageFilter), more);
   } else {
     emit(
       section('Themes', `${themes.length} available`),
@@ -1182,8 +1207,7 @@ function registerThemeCommands(theme, program, docs, words) {
     // `--detail full`, which prints the install example and the font
     // guidance: once for one theme, as it always has, and once for the whole
     // batch rather than per theme.
-    const detailChosen = program.getOptionValueSource('detail') !== 'default';
-    const detail = detailChosen ? program.opts().detail : undefined;
+    const detail = program.opts().detail;
     const compact = detail !== 'full';
     const entries = files.map(file => ({
       file,
@@ -1618,7 +1642,7 @@ function registerThemeCommands(theme, program, docs, words) {
       }
     } else {
       if (report && compact) {
-        printCompactTrailer(trailers, {hint: !detailChosen});
+        printCompactTrailer(trailers, {hint: detail == null});
       } else if (report) {
         printBatchTrailer(trailers);
       }
@@ -1686,6 +1710,7 @@ function registerThemeCommands(theme, program, docs, words) {
         result.meta?.unmigratedCopies,
         words,
         result.meta?.skippedThemes,
+        options.package,
       );
       return answered;
     },
@@ -1731,7 +1756,7 @@ function registerThemeCommands(theme, program, docs, words) {
         return answered;
       }
       if (result.type === 'theme.list') {
-        printThemeAddList(result.data, words);
+        printThemeAddList(result.data, words, options.package);
         return answered;
       }
       printThemeApp(result);
