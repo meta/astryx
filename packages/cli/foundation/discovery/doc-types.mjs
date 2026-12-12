@@ -25,7 +25,8 @@
  *   is a `TemplateCategory` value, for Core's own templates);
  * - docs root: the type the doc's `type` names (`ReferenceDoc` when it names
  *   none), and a `<topic>.doc.<lang>.mjs` overlay against
- *   `ReferenceTranslationDoc`;
+ *   `ReferenceTranslationDoc`; a doc the CLI ships checks against
+ *   `CliReferenceDoc` and `CliReferenceTranslationDoc`, which add images;
  * - themes root: `ThemeDoc`;
  * - iconSets root: `IconSetDoc`, and a set's own definition (stamped
  *   `type: 'icon-definition'`) `IconDefinitionDoc`.
@@ -47,6 +48,7 @@ import {
   unusableTypeScriptReason,
 } from './project-typescript.mjs';
 import {keepSourceFiles} from './source-file-cache.mjs';
+import {isCliDocFile} from './name-roots.mjs';
 import {compareText} from '../text/compare-text.mjs';
 
 /**
@@ -115,6 +117,21 @@ const AUTHORING_TYPES = path.resolve(
   'index.d.ts',
 );
 
+/**
+ * The CLI-internal doc types: the reference doc types with images, which only
+ * the docs the CLI ships author (authoring/doctypes/reference/cli-doc.ts).
+ */
+const CLI_DOC_TYPES_MODULE = '@astryx-cli-internal/cli-doc';
+const CLI_DOC_TYPES = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+  '..',
+  'authoring',
+  'doctypes',
+  'reference',
+  'cli-doc.ts',
+);
+
 const TRANSLATIONS = ['docsZh', 'docsDense'];
 
 /** How each root's module names its doc, in the readers' precedence order. */
@@ -168,6 +185,11 @@ const RELEVANT = new Set([
  * @param {string} name
  */
 const authoring = name => `import('${AUTHORING}').${name}`;
+
+/**
+ * @param {string} name
+ */
+const cliDocType = name => `import('${CLI_DOC_TYPES_MODULE}').${name}`;
 
 /**
  * The top-level property names and `type` stamp of an object literal, or null
@@ -263,10 +285,21 @@ function componentType(shape) {
  * @param {string} exportName
  * @param {any} node
  * @param {boolean} [core] the docs are Core's own
+ * @param {boolean} [cli] the file is a doc the CLI ships, so a reference doc
+ *   and its translation are checked against the types with images
  * @returns {{typeExpr: string, typeName: string}}
  */
-function expectedType(ts, root, exportName, node, core = false) {
+function expectedType(ts, root, exportName, node, core = false, cli = false) {
   const shape = shapeOf(ts, node);
+  const referenceTranslation = cli
+    ? {
+        typeExpr: cliDocType('CliReferenceTranslationDoc'),
+        typeName: 'CliReferenceTranslationDoc',
+      }
+    : {
+        typeExpr: authoring('ReferenceTranslationDoc'),
+        typeName: 'ReferenceTranslationDoc',
+      };
   const translation = TRANSLATIONS.includes(exportName);
   if (root === 'components') {
     if (
@@ -312,12 +345,7 @@ function expectedType(ts, root, exportName, node, core = false) {
     const typeName = core ? 'TemplateDoc' : 'IntegrationTemplateDoc';
     return {typeExpr: authoring(typeName), typeName};
   }
-  if (root === 'docs-overlay') {
-    return {
-      typeExpr: authoring('ReferenceTranslationDoc'),
-      typeName: 'ReferenceTranslationDoc',
-    };
-  }
+  if (root === 'docs-overlay') return referenceTranslation;
   if (root === 'themes') {
     return {typeExpr: authoring('ThemeDoc'), typeName: 'ThemeDoc'};
   }
@@ -330,12 +358,7 @@ function expectedType(ts, root, exportName, node, core = false) {
         }
       : {typeExpr: authoring('IconSetDoc'), typeName: 'IconSetDoc'};
   }
-  if (translation) {
-    return {
-      typeExpr: authoring('ReferenceTranslationDoc'),
-      typeName: 'ReferenceTranslationDoc',
-    };
-  }
+  if (translation) return referenceTranslation;
   const named =
     shape?.stamp != null
       ? /** @type {Record<string, string>} */ (DOCS_ROOT_TYPES)[shape.stamp]
@@ -345,6 +368,12 @@ function expectedType(ts, root, exportName, node, core = false) {
     core && named === 'IntegrationTemplateDoc'
       ? 'TemplateDoc'
       : (named ?? 'ReferenceDoc');
+  if (cli && typeName === 'ReferenceDoc') {
+    return {
+      typeExpr: cliDocType('CliReferenceDoc'),
+      typeName: 'CliReferenceDoc',
+    };
+  }
   return {typeExpr: authoring(typeName), typeName};
 }
 
@@ -435,9 +464,10 @@ function unwrap(ts, expression) {
  * @param {any} sf
  * @param {DocRoot} root
  * @param {boolean} [core] the docs are Core's own
+ * @param {boolean} [cli] the file is a doc the CLI ships
  * @returns {Target[]}
  */
-function targetsOf(ts, sf, root, core = false) {
+function targetsOf(ts, sf, root, core = false, cli = false) {
   const exported = moduleExports(ts, sf);
   /** @type {string[]} */
   const names = [];
@@ -485,7 +515,7 @@ function targetsOf(ts, sf, root, core = false) {
     targets.push({
       exportName,
       node,
-      ...expectedType(ts, root, exportName, node, core),
+      ...expectedType(ts, root, exportName, node, core, cli),
       blank: [entry.statement, ...wrappers],
       blankRanges,
     });
@@ -1017,7 +1047,14 @@ export async function checkDocTypes(files, options) {
       true,
       isTs ? ts.ScriptKind.TS : ts.ScriptKind.JS,
     );
-    const targets = targetsOf(ts, sf, file.root, core);
+    const targets = targetsOf(
+      ts,
+      sf,
+      file.root,
+      core,
+      (file.root === 'docs' || file.root === 'docs-overlay') &&
+        isCliDocFile(file.path),
+    );
     if (targets.length === 0) {
       const names = MAIN_EXPORTS[file.root];
       const from = reexportSource(ts, sf, [...names, ...TRANSLATIONS]);
@@ -1060,7 +1097,10 @@ export async function checkDocTypes(files, options) {
     esModuleInterop: true,
     allowImportingTsExtensions: true,
     types: [],
-    paths: {[AUTHORING]: [AUTHORING_TYPES]},
+    paths: {
+      [AUTHORING]: [AUTHORING_TYPES],
+      [CLI_DOC_TYPES_MODULE]: [CLI_DOC_TYPES],
+    },
   };
   const host = ts.createCompilerHost(options_);
   // Every other file is parsed once, so a later pass reuses it; and once per

@@ -25,6 +25,7 @@ import {loadCliSelfDocs} from '../discovery/cli-self-docs.mjs';
 import {astryxIconDefinitions} from '../discovery/icon-definition-discovery.mjs';
 import {routeSegment} from '../discovery/docs-section-key.mjs';
 import {rootNamespaceName} from '../discovery/name-roots.mjs';
+import {docImageProblems} from '../discovery/doc-images.mjs';
 import {diagnostic, sortDiagnostics} from './diagnostics.mjs';
 import {readDocView} from './read.mjs';
 import {packageSource} from './source.mjs';
@@ -836,6 +837,18 @@ export async function loadTreeInputs({
           ...at,
           field: 'name',
           message: `${path.basename(file)} declares name "${doc?.name}"; a docs tree file is named after its doc (${doc?.name}.doc.mjs).`,
+        }),
+      );
+      continue;
+    }
+    // A guide's images are checked here, as its other fields were by the
+    // parse, so a guide with a broken image leaves the tree with its reason.
+    const imageProblems = doc.type === 'generic' ? docImageProblems(doc) : [];
+    if (imageProblems.length > 0) {
+      diagnostics.push(
+        diagnostic('invalid_doc', {
+          ...at,
+          message: `${path.basename(file)} is invalid: ${imageProblems.join('; ')}`,
         }),
       );
       continue;

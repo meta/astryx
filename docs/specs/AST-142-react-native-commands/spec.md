@@ -203,8 +203,7 @@ own bin, `astryx-react-native`, runs these commands (FR1).
     command line, run in an app through the package manager's runner, such
     as `npx astryx-react-native <command>`. It runs `create`, `shell`,
     `apply`, `run`, and `doctor`, `--help` lists them, and
-    `astryx docs react-native` names the bin. The release in which
-    `astryx rn` runs these commands through the CLI drops the bin.
+    `astryx docs react-native` names the bin.
 
   FR1 gap: the CLI has no command extension point, so `astryx rn` does not
   exist. The bin takes options and exit codes of its own rather than FR1's:
