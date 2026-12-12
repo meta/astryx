@@ -4,14 +4,22 @@
  * @file TruncationTooltip.test.tsx
  * @input useTruncationTooltipInterest with a measure, and mouse moves
  * @output Proof that a hover measures the text once, on its first move, and
- *   again only after the pointer leaves and a new hover starts
+ *   again only after the pointer leaves and a new hover starts; and that the
+ *   Tooltip module loads on the first hover over cut text, not at mount
  * @position Unit tests for Text/TruncationTooltip.tsx.
  */
 
 import type {PointerEvent} from 'react';
-import {act, renderHook} from '@testing-library/react';
+import {act, renderHook, waitFor} from '@testing-library/react';
 import {describe, expect, it, vi} from 'vitest';
 import {useTruncationTooltipInterest} from './TruncationTooltip';
+
+const imports = vi.hoisted(() => ({count: 0}));
+
+vi.mock('../Tooltip/Tooltip', async importOriginal => {
+  imports.count += 1;
+  return importOriginal();
+});
 
 function mouseMove(): PointerEvent<HTMLElement> {
   return {
@@ -40,5 +48,28 @@ describe('useTruncationTooltipInterest: hover', () => {
       result.current.onPointerMove(mouseMove());
     });
     expect(measure).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('useTruncationTooltipInterest: load', () => {
+  it('loads the Tooltip module on the first hover over cut text, not at mount', async () => {
+    const measure = vi.fn(() => true);
+    const {result} = renderHook(() =>
+      useTruncationTooltipInterest(false, measure),
+    );
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 50));
+    });
+    expect(imports.count).toBe(0);
+    expect(result.current.tooltip).toBeNull();
+    act(() => {
+      result.current.onPointerMove(mouseMove());
+    });
+    // The real Tooltip module loads here; under load that takes a while.
+    await waitFor(() => expect(result.current.tooltip).not.toBeNull(), {
+      timeout: 15000,
+    });
+    expect(imports.count).toBe(1);
+    expect(result.current.isWanted).toBe(true);
   });
 });
