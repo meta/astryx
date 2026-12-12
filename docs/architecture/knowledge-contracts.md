@@ -1289,8 +1289,9 @@ supplies it.
   request for changes on the current spec content holds the gate until that
   owner approves again. Reactions are not approvals.
   Eligibility follows the owner groups above. An ENGOWNER author may approve
-  their own pull request with `/approve-spec`; an approving review by the
-  author never counts. Design owners listed in `.github/DESIGNOWNERS` approve
+  their own pull request with `/approve-spec`, and that approval is complete
+  (DEC-27); an approving review by the author never counts. Design owners
+  listed in `.github/DESIGNOWNERS` approve
   design and theme records (design rules and decisions: the visual and
   interaction look), including on their own pull requests with
   `/approve-spec`. Public API, behavior rules, accessibility requirements and
@@ -1508,6 +1509,30 @@ removes a package's canary-only metadata takes it out of React Native lab,
 removes its folder from the review gate's list, and follows the normal owner
 rules.
 
+### DEC-27 — An engineering owner's own approval settles their spec
+
+**Reference:** `architecture:knowledge-contracts/DEC-27`
+**Decider:** `cixzhang`, `2026-12-11` (11:50:24 PT): "engowners should be able to self approve their specs"; (13:55 PT): "I don't think those need my approval, mostly the owner needs to be aware of the constraints like it can only go in next breaking version (minors while in v0) and need codemods"
+
+An author listed in `.github/ENGOWNERS` approves the spec content of their own
+pull request with `/approve-spec <full head SHA>` (DEC-14). That approval is
+complete. It needs no second approver and no other owner decision for the
+decisions the author makes in it, a new decision whose Decider line names the
+author included.
+
+The approval does not change another decider's lines. A record that `cixzhang`
+owns keeps her Decider lines and her `approved_by` value: a pull request that
+changes or removes a Decider line or an `approved_by` value naming another
+account still needs that account's approval at the exact head (INV31,
+DEC-18).
+
+The approval also covers a deprecation in the author's own spec; it needs no
+decision by `cixzhang`. Removing a deprecated API is a `[breaking]` change
+(`spec:AST-017` FR7; while Astryx is on `0.x`, the incompatible tier is minor).
+It is admitted only when `main` declares that version (`spec:AST-017` FR46,
+FR48), and `scripts/check-changesets.mjs` enforces this. Its migration and
+codemod follow `spec:AST-017` FR8 and `spec:AST-040`.
+
 ## Verification
 
 | Invariant                         | Evidence                                                                                                                                                                                                                 | Failure signal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -1528,6 +1553,7 @@ rules.
 | DEC-14 (design owner's own PR)    | `.github/scripts/spec-owner-reconcile.test.mjs` "accepts a DESIGNOWNER author's own /approve-spec on a design record"; the accessibility-requirement and deprecation limit has no gate check (the Current gap in DEC-14) | A DESIGNOWNER author's own `/approve-spec` does not approve a current design record on their own pull request; the accessibility-requirement and deprecation limit has no failure signal because the gate does not check it (Current gap)                                                                                                                                                                                                                                                                                                                                                                                           |
 | DEC-11                            | `.github/scripts/review-signal-decision.test.mjs`, `.github/scripts/review-clear-workflow.test.mjs`, and `.github/scripts/review-signal-workflow.test.mjs`                                                               | An app approval clears a read-only or fork author or an earlier head; a later app request for changes or dismissal leaves the gate clear; an app approval overrides an ENGOWNER request for changes; or an unset app or unreadable permission clears the gate                                                                                                                                                                                                                                                                                                                                                                       |
 | DEC-25                            | `.github/scripts/review-signal-decision.test.mjs`, `review-signal-workflow.test.mjs`, `review-clear-workflow.test.mjs` and `ci-review-pass.test.mjs`; review of owner, mixed-path and non-owner cases                    | The review app clears a non-owner's pull request in React Native lab (a write-access author's, a mixed-path one, or one whose file list cannot be read) or starts a write-access non-owner's heavy suites there, a non-owner's change in React Native lab (a design owner's low-risk one or a bot's included) is not code-gated, an engineering owner's approval does not clear it, or a reviewer asks for an owner decision on an engineering owner's lab-only pull request there or skips it on a mixed one                                                                                                                       |
+| DEC-27                            | `.github/scripts/spec-owner-reconcile.test.mjs` "keeps an ENGOWNER-authored spec PR pending until /approve-spec <head>"; no case has an author other than `cixzhang` approve their own record                            | An ENGOWNER author's own exact-head `/approve-spec` leaves `review-required` pending, or a rewrite of another decider's Decider or `approved_by` line passes without that decider's approval                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 | Invariant            | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Failure signal                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
