@@ -9,7 +9,10 @@
  * @position Read by ci.yml build-storybook to find the release whose API
  *   surface breaking-changeset judges against. A tag's creation order decides
  *   nothing, so a backport tag or a re-tag of an older release never wins, and
- *   a prerelease or canary tag (any suffix) is not a release.
+ *   a prerelease or canary tag (any suffix) is not a release. A stable tag that
+ *   was pushed but never published still counts: its surface is at least the
+ *   released one, so it can only add a refusal, and the required check makes
+ *   no network call to a package registry.
  */
 
 'use strict';
