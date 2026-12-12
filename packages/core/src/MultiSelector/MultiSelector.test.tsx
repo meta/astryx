@@ -4246,6 +4246,49 @@ describe('MultiSelector built-in trigger focus on close', () => {
 describe('MultiSelector light dismiss focus', () => {
   const OPTIONS = ['Apple', 'Banana', 'Cherry'];
 
+  function closeByLightDismiss() {
+    const popover = document.querySelector('[popover]') as HTMLElement;
+    act(() => {
+      popover.dispatchEvent(
+        Object.assign(new Event('toggle'), {
+          oldState: 'open',
+          newState: 'closed',
+        }),
+      );
+    });
+  }
+
+  it('returns focus to the trigger when a tap on a focusable container moves focus after the list closed', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={-1} data-testid="container">
+        <MultiSelector
+          label="Fruits"
+          options={OPTIONS}
+          value={[]}
+          onChange={() => {}}
+        />
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    const container = screen.getByTestId('container');
+    // A busy device: the tap's lift closes the list, and the close's focus
+    // check runs, before the tap's compat mousedown moves focus.
+    fireEvent.pointerDown(container, {pointerType: 'touch', pointerId: 9});
+    fireEvent.pointerUp(container, {pointerType: 'touch', pointerId: 9});
+    closeByLightDismiss();
+    act(() => {
+      container.focus();
+    });
+    fireEvent.click(container, {detail: 1});
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
+    expect(trigger).toHaveFocus();
+  });
+
   it('returns focus to the trigger after a press on a focusable container around the list', async () => {
     const user = userEvent.setup();
     render(

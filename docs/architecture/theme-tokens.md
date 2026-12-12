@@ -22,6 +22,7 @@ applies_to:
 verified_by:
   [
     packages/core/src/theme/tokens.test.ts,
+    packages/core/src/theme/contrast.test.ts,
     packages/core/src/theme/defineTheme.test.ts,
     scripts/check-theme-template.test.mjs,
     scripts/generate-token-docs.mjs,
@@ -219,15 +220,17 @@ then have contradictory winners.
 
 - **INV12 — The stock accent pair meets 4.5:1.** `--color-on-accent` on
   `--color-accent` meets 4.5:1 in light and dark mode in Core's defaults.
-- **INV13 — A form control's edge meets 3:1.** `--color-border-control` is the
-  edge of a field shell and of a checkbox or radio box, the edge that is the
-  only cue to where the control is. It meets 3:1 against the default surface
-  and the page body in light and dark mode in Core's defaults, and every
-  Astryx theme template sets a value that does. A theme built from a colour
-  scale gets a generated `--color-border-control` held at 3:1 or more against
-  its own surface and body
-  (`spec:AST-020` FR1; WCAG 2.2 SC 1.4.11). Other borders keep their own
-  lighter roles (`--color-border` or `--color-border-emphasized`) (DEC-2).
+- **INV13 — The control-edge fallback stays contrasting.**
+  `--color-border-control` provides the fallback edge for field shells and
+  checkbox or radio boxes. Core's defaults, first-party CLI theme templates,
+  and colour-scale generation keep this token at 3:1 or more against their
+  surface, page-body, and card backgrounds in light and dark mode.
+  Component-specific resting treatments may differ from the fallback.
+  `design:non-text-contrast` owns whether a rendered boundary is necessary,
+  any independent-cue exemption, and the required presentation evidence.
+  The token role does not make every control boundary necessary. Other borders
+  keep their lighter roles (`--color-border` or `--color-border-emphasized`)
+  (DEC-2).
 - **INV14 — Secondary text reads on the stock palette tints.** In Core's
   defaults and in every theme built from a colour scale, `--color-text-secondary`
   meets 4.5:1 on each default `--color-background-<hue>` tint, painted over
@@ -334,18 +337,21 @@ decision).
 
 > "New control-border role" — Owner decision, 2026-11-13 (Cindy)
 
-A field's edge is often the only cue to where it is, so form controls take a
-border role of their own, `--color-border-control`, held at 3:1 (INV13). Field
-shells and checkbox and radio boxes use it. Cards, dividers and every other surface keep their own lighter edge
-(`--color-border` or `--color-border-emphasized`), so in Core's
-defaults and the theme templates only the controls darken. A theme built from
-a colour scale gets a generated control edge held at 3:1 against its surface
-and body.
+A field shell and a checkbox or radio box use their own border role,
+`--color-border-control`. Core's defaults, every first-party CLI theme template,
+and colour-scale generation keep this fallback token at 3:1 or more against
+their surface, page-body, and card backgrounds in both modes. A component's
+rendered resting edge may differ from the fallback; its necessity and any
+independent-cue exemption follow `design:non-text-contrast`. The token role
+does not declare that an edge is always necessary. Cards, dividers and other
+surfaces keep their lighter roles (`--color-border` or
+`--color-border-emphasized`).
 
 Rejected: raising `--color-border-emphasized` to 3:1, because about twenty other
 surfaces would darken with it.
-Rejected: pointing fields at `--color-border-gray`, because it fails 3:1 in some
-themes and ties fields to badge theming.
+Rejected: pointing fields at `--color-border-gray`, because it ties fields to
+badge theming and does not reliably provide the contrasting control-edge
+fallback.
 
 ## Verification
 
@@ -359,7 +365,7 @@ themes and ties fields to badge theming.
 | INV10                        | `tokens.test.ts` name check over Astryx's own `colorDefaults` and `domainTokenDefaults` only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | A colour token Astryx defines fits none of the five shapes                                                                                                                                                                                                                     |
 | INV11                        | `scripts/check-muted-status-contrast.test.mjs` (resolves global and Banner pale-surface role pairs), `scripts/check-badge-contrast.test.mjs` (resolves Core Badge defaults plus theme overrides), `scripts/check-status-text-contrast.test.mjs` (resolves `--color-on-<status>` on each strong fill, and `--color-text-<status>`, `--color-icon-<status>`, and `--color-border-<status>` against the surface and card tokens and checks that each status fill and text colour is chromatic in every first-party theme), `neutralTheme.test.ts` (pins reviewed role values and pairings), `tailwind-theme.test.ts` (pins the status utilities, including the released base ones), forced-colors assertions in the Badge, StatusDot, and Banner tests, and theme alias-generation tests | A status role is missing, mispaired, grey, routed to the wrong public utility, or falls below its contrast threshold in light or dark mode, a status fill loses its border in forced-colors mode, or a released status fill or utility changes value without a recorded reason |
 | INV12                        | `packages/core/src/theme/contrast.test.ts` "the stock accent pair meets 4.5:1 in the light/dark theme" (current values: light `#0064E0`, dark `#0171E3`, label `#FFFFFF`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | The stock `--color-on-accent` on `--color-accent` falls below 4.5:1 in light or dark mode                                                                                                                                                                                      |
-| INV13                        | `packages/core/src/theme/contrast.test.ts` resolves `--color-border-control` against the surface and the page body in light and dark for Core's defaults, each theme template and a colour-scale theme                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | `--color-border-control` falls below 3:1 against the surface or the page body in either mode, for any of them, or a colour-scale theme emits no `--color-border-control`                                                                                                       |
+| INV13                        | `packages/core/src/theme/contrast.test.ts` resolves the fallback `--color-border-control` token in Core, every first-party CLI template, and colour-scale generation against the surface, page body, and card in both modes; theme-specific rendered treatments are assessed separately under `design:non-text-contrast`                                                                                                                                                                                                                                                                                                                                                                                                                                                              | The fallback token falls below 3:1 against a tested stock surface, body, or card in either mode, or colour-scale generation supplies no fallback token; a rendered treatment is not declared conformant from this token test alone                                             |
 | INV14                        | `packages/core/src/theme/contrast.test.ts` resolves `--color-text-secondary` on each default palette tint over the surface and the page body for Core's defaults; `expandColorScale.test.ts` does the same over the generated surface and body for each representative colour-scale config                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `--color-text-secondary` falls below 4.5:1 on a default palette tint over the surface or the page body in either mode                                                                                                                                                          |
 | Syntax token regions         | `syntax/tokens.test.ts` (selector and every token), `Theme.test.tsx` "marks only a wrapper whose theme sets Core color tokens, for the syntax token rule", and `ThemeNestedSyntaxValues.a11y.chromium.spec.ts` with the CodeTheme "Nested Themes" story, as shipped and lowered                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Code in a nested Theme that sets Core color tokens shows the page's syntax colors, or a components-only nested theme, a SyntaxTheme inside a Theme, or a SyntaxTheme around one loses its syntax colors                                                                        |
 | Released token compatibility | Type checking plus representative package/source builds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | A released CSS variable or typed token name disappears without an explicit migration decision                                                                                                                                                                                  |

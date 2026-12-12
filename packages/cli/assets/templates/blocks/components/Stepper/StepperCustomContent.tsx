@@ -13,6 +13,8 @@ import {Banner} from '@astryxdesign/core/Banner';
 
 export default function StepperCustomContent() {
   const [active, setActive] = useState(0);
+  const [projectName, setProjectName] = useState('');
+  const [repositoryURL, setRepositoryURL] = useState('');
   // The content slot takes any node, not just form fields — a panel, a summary,
   // a notice. Gating it on `active` is what makes the flow expand a step at a
   // time.
@@ -34,7 +36,8 @@ export default function StepperCustomContent() {
                   <TextInput
                     label="Project name"
                     placeholder="My awesome project"
-                    value=""
+                    value={projectName}
+                    onChange={setProjectName}
                     width="100%"
                   />
                 </div>
@@ -42,7 +45,8 @@ export default function StepperCustomContent() {
                   <TextInput
                     label="Repository URL"
                     placeholder="https://github.com/..."
-                    value=""
+                    value={repositoryURL}
+                    onChange={setRepositoryURL}
                     width="100%"
                   />
                 </div>

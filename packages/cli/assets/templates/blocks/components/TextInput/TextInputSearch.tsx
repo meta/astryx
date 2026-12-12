@@ -15,7 +15,8 @@ export default function TextInputSearch() {
     <div style={{width: 300}}>
       <Stack direction="vertical" gap={3}>
         <TextInput
-          label="Search field"
+          label="Search projects"
+          isLabelHidden
           value={query}
           onChange={setQuery}
           placeholder="Search projects…"
@@ -23,7 +24,8 @@ export default function TextInputSearch() {
           hasClear
         />
         <TextInput
-          label="Search field with value"
+          label="Filter projects"
+          isLabelHidden
           value={filter}
           onChange={setFilter}
           placeholder="Filter…"

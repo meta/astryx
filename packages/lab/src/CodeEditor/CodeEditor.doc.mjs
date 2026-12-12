@@ -12,6 +12,29 @@ export const docs = {
   usage: {
     description:
       'Editable code component with real-time syntax highlighting using the CSS Custom Highlight API. Supports line numbers, read-only state, placeholder text, and custom tokenizers.',
+    accessibility: [
+      {
+        name: 'Indentation keys',
+        description:
+          'Tab inserts two spaces and Shift+Tab removes up to two leading spaces from the current line; neither moves focus. Enter starts the new line with the indentation of the current line. A read-only editor handles none of these keys, so Tab moves focus as usual.',
+      },
+      {
+        name: 'Leaving the editor',
+        description:
+          'Press Escape, then Tab or Shift+Tab, to move focus out of the editor. Escape arms this for the next key only: any other key except Shift, Control, Alt, Meta and Caps Lock returns Tab to indenting. The editor describes this with a visually hidden hint (escapeHint); translate the hint for your app.',
+      },
+      {
+        name: 'Auto-close',
+        description:
+          'Typing ( [ { " \' or ` with no text selected also inserts the closing character after the caret.',
+      },
+    ],
+  },
+
+  theming: {
+    targets: [
+      {className: 'astryx-codeeditor', visualProps: ['size', 'language']},
+    ],
   },
 
   props: [
@@ -55,6 +78,13 @@ export const docs = {
       name: 'placeholder',
       type: 'string',
       description: 'Placeholder text displayed when value is empty.',
+    },
+    {
+      name: 'escapeHint',
+      type: 'string',
+      description:
+        'Visually hidden hint that tells keyboard users how to leave the editor; it describes the editable region (aria-describedby). The default is English: pass a translated string to localize it. Not rendered while isReadOnly.',
+      default: "'Press Escape then Tab to move focus out of the editor.'",
     },
     {
       name: 'maxHeight',

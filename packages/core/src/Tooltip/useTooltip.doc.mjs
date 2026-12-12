@@ -32,7 +32,7 @@ export const docs = {
       name: 'hideDelay',
       type: 'number',
       description:
-        'Delay before hiding after mouse or focus leaves, in milliseconds.',
+        'Delay before hiding after mouse or focus leaves, in milliseconds. At 0 the tooltip still waits 100 ms so the pointer can move onto the tooltip; a larger value replaces that wait.',
       default: '0',
     },
     {
@@ -117,7 +117,7 @@ export const docs = {
       name: 'show',
       type: '() => void',
       description:
-        'Opens the tooltip now and keeps it open until hide(), Escape, a press outside, or focus leaving its trigger. Its text is announced once, and onShow fires. Under a controlled isOpen it only calls onShow. Does nothing while isEnabled is false.',
+        'Opens the tooltip now and keeps it open until hide(), Escape, a press or touch scroll outside, or focus leaving its trigger. When show() runs during a press on the trigger, the hold also ends if that press ends off the trigger. Its text is announced once, and onShow fires. Under a controlled isOpen it only calls onShow. Does nothing while isEnabled is false.',
     },
     {
       name: 'hide',
@@ -168,7 +168,7 @@ export const docsDense = {
     alignment:
       "alignment along placement axis. logical: start/end follow the popover's inherited direction (RTL mirrors).",
     delay: 'show delay in ms, from the first pointer move over the trigger.',
-    hideDelay: 'hide delay after mouse/focus leave in ms.',
+    hideDelay: 'hide delay after mouse/focus leave in ms. 0 still waits 100 ms so the pointer can reach the tooltip; larger replaces it.',
     focusTrigger:
       'when focus opens tooltip; auto = focus on the trigger, or inside a trigger focusable when focus arrives.',
     touchTrigger:
@@ -188,7 +188,7 @@ export const docsDense = {
     describedBy:
       "ID for aria-describedby: the tooltip's text description (a hidden copy until the first show, then its content), not the tooltip element.",
     renderTooltip: 'renders anchor-positioned tooltip content.',
-    show: 'opens + holds until hide()/Escape/outside press/focus leave; announces once; onShow. Controlled: onShow only. No-op when disabled.',
+    show: 'opens + holds until hide()/Escape/outside press or touch scroll/focus leave (called during a trigger press: also that press ending off the trigger); announces once; onShow. Controlled: onShow only. No-op when disabled.',
     hide: 'closes; onHide. Controlled: onHide only.',
   },
   usage: {
