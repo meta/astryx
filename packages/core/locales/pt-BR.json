@@ -624,7 +624,7 @@
     "description": "Accessible label on a List row's reorder handle when the row has no text label to name it after. `{position}` is the row's 1-based place in the list (e.g. \"Reorder item 3\")."
   },
   "@astryx.list.reorderHint": {
-    "defaultMessage": "Arraste para mover este item ou pressione Espaço ou Enter e depois as setas para movê-lo uma posição por vez. Pressione Esc ao terminar.",
+    "defaultMessage": "Arraste para mover este item. Pelo teclado, pressione Espaço ou Enter e use as setas para movê-lo uma posição por vez. Pressione Esc para concluir.",
     "description": "Description read after the label of every reorder handle in a List: how to move a row by dragging, or in reorder mode, which the handle's Space or Enter turns on and Escape ends."
   },
   "@astryx.list.reorderPlace": {
@@ -668,7 +668,7 @@
     "description": "Screen-reader announcement when a drag picks up a row of a List to reorder it. `{position}` is the row's 1-based place, `{total}` the number of rows."
   },
   "@astryx.list.reorderDropped": {
-    "defaultMessage": "Solto, posição {position, number} de {total, number}",
+    "defaultMessage": "Item solto, posição {position, number} de {total, number}",
     "description": "Screen-reader announcement when a row being reordered in a List is dropped. `{position}` is its new 1-based place, `{total}` the number of rows."
   },
   "@astryx.list.reorderCancelled": {
