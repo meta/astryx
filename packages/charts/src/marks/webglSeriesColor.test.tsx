@@ -12,6 +12,7 @@
 
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
 import {render, act, fireEvent} from '@testing-library/react';
+import {Theme, defineTheme} from '@astryxdesign/core';
 import {Chart} from '../Chart';
 import {useChart} from '../ChartContext';
 import type {ChartContext, SeriesDef} from '../types';
@@ -63,9 +64,12 @@ describe('dotGL static color', () => {
 });
 
 describe.each(FACTORIES.slice(1))('%s static color', (_, make) => {
-  it('takes #3b82f6 as its static color', () => {
-    expect(make('#3b82f6').color).toBe('#3b82f6');
-  });
+  it.each(['#3b82f6', '#3B82F6', '#abc', '#ABC'])(
+    'takes %s as its static color',
+    color => {
+      expect(make(color).color).toBe(color);
+    },
+  );
 
   it('has no static color for a hex color without #', () => {
     expect(make('3b82f6').color).toBeUndefined();
@@ -296,21 +300,57 @@ describe('the legend and palette slots', () => {
     expect(legendColors(series)).toEqual(['#3b82f6', slot1, slot2]);
   });
 
-  it('keeps every other kind of series in its place', () => {
-    const [slot1, slot2] = paletteSlots(2);
-    const series = [
-      dot('a', {color: '#111111'}),
-      dotGL('v', {color: '#3b82f6'}),
-      line('b'),
-      dot('c', {color: () => '#222222'}),
-      referenceLine({y: 50}),
-    ];
-    renderChart(series);
-    // The static dot and the WebGL series take no slot; the line takes the
-    // first and the accessor-colored dot the second; the reference line has
-    // no legend item.
-    expect(legendColors(series)).toEqual(['#111111', '#3b82f6', slot1, slot2]);
-  });
+  it.each(FACTORIES)(
+    '%s keeps every other kind of series in its place',
+    (_, make) => {
+      const [slot1, slot2] = paletteSlots(2);
+      const series = [
+        dot('a', {color: '#111111'}),
+        make('#3b82f6'),
+        line('b'),
+        dot('c', {color: () => '#222222'}),
+        referenceLine({y: 50}),
+      ];
+      renderChart(series);
+      // The static dot and the WebGL series take no slot; the line takes the
+      // first and the accessor-colored dot the second; the reference line has
+      // no legend item.
+      expect(legendColors(series)).toEqual([
+        '#111111',
+        '#3b82f6',
+        slot1,
+        slot2,
+      ]);
+    },
+  );
+
+  it.each(['light', 'dark'] as const)(
+    'keeps the static color in %s mode while the palette follows the mode',
+    mode => {
+      const theme = defineTheme({
+        name: 'webgl-series-color-test',
+        tokens: {
+          '--color-data-categorical-blue': 'light-dark(#111111, #222222)',
+        },
+      });
+      const series = [dotGL('v', {color: '#3b82f6'}), line('w')];
+      const {container} = render(
+        <Theme theme={theme} mode={mode}>
+          <Chart
+            data={DATA}
+            xKey="x"
+            xDomain={[0, 4]}
+            yDomain={[0, 100]}
+            series={series}
+            legend
+          />
+        </Theme>,
+      );
+      measure();
+      const palette = mode === 'light' ? '#111111' : '#222222';
+      expect(swatchColors(container)).toEqual(['#3b82f6', palette]);
+    },
+  );
 
   it('gives the last line before the wrap its own slot, not the first', () => {
     const slots = paletteSlots(16);
