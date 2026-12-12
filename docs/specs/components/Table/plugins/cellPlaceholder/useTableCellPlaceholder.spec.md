@@ -10,7 +10,11 @@ approved_by: humbertovirtudes
 approved_at: 2026-11-29
 owners: [cixzhang]
 review_triggers: [public-api, behavior, accessibility, react-runtime]
-verified_by: [scripts/check-knowledge.mjs]
+verified_by:
+  [
+    packages/core/src/Table/plugins/cellPlaceholder/useTableCellPlaceholder.test.tsx,
+    scripts/check-knowledge.mjs,
+  ]
 parent_component: component:Table
 references:
   [
