@@ -1727,6 +1727,10 @@
     "defaultMessage": "Left arrow",
     "description": "Spoken name of the left arrow key in a keyboard shortcut's accessible name."
   },
+  "@astryx.kbd.key.option": {
+    "defaultMessage": "Option",
+    "description": "Spoken name of the Option modifier key, used for the alt key on Apple platforms, in a keyboard shortcut's accessible name."
+  },
   "@astryx.kbd.key.plus": {
     "defaultMessage": "Plus",
     "description": "Spoken name of the literal plus key in a keyboard shortcut's accessible name, distinct from the separator between keys."
