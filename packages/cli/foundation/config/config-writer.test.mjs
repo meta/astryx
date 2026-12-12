@@ -165,7 +165,7 @@ describe('setConfigValues', () => {
 });
 
 describe('protected config', () => {
-  it('refuses a config .gitignore excludes without 'protected by excluded by', and leaves it unchanged', () => {
+  it('refuses a config .gitignore excludes without "protected by excluded by", and leaves it unchanged', () => {
     fs.writeFileSync(path.join(dir, '.gitignore'), 'astryx.config.mjs\n');
     const before = 'export default {};\n';
     writeConfig(before);
