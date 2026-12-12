@@ -213,7 +213,8 @@ own bin, `astryx-react-native`, runs these commands (FR1).
   `ASTRYX_MAX_WORKERS`, and `ASTRYX_WATCHMAN` as settings. Its `doctor` is its
   own check rather than the shared `astryx doctor`. The package exports the
   bin's dispatcher as `./cli` rather than a `./commands` entry, and declares
-  no peer dependency on `@astryxdesign/cli`.
+  no peer dependency on `@astryxdesign/cli`. Its integration manifest
+  declares no `base`, so no run reads the package as its base.
 
 ### Platform support
 
