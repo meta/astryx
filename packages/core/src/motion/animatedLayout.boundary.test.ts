@@ -178,6 +178,7 @@ describe('architecture:react-component-runtime INV12 source boundary', () => {
       'AppShell/AppShell.tsx',
       'Collapsible/Collapsible.tsx',
       'List/List.tsx',
+      'List/listLayoutTracker.ts',
       'List/listLayoutUpdates.ts',
       'Resizable/resizablePane.ts',
       'SideNav/railMotion.ts',

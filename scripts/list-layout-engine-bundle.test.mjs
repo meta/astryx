@@ -7,7 +7,10 @@
  * @output Pins that a List given no `animatedLayout` handle loads no layout
  *   engine: an import of List or CheckboxList carries no
  *   `motion/animatedLayout`, and an app that creates a handle with
- *   `useAnimatedLayout` carries it
+ *   `useAnimatedLayout` carries it. Also pins that the handle carries no List
+ *   code: an app that gives one to a TreeList or a Collapsible loads no List
+ *   row tracker. A Table row expansion is left out: its menu's bottom sheet,
+ *   loaded on demand, renders a List
  * @position Node test over source, so it needs no build
  */
 
@@ -22,6 +25,7 @@ const require = createRequire(path.join(REPO, 'package.json'));
 const esbuild = require('esbuild');
 
 const ENGINE = 'packages/core/src/motion/animatedLayout.ts';
+const TRACKER = 'packages/core/src/List/listLayoutTracker.ts';
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-list-engine-'));
 afterAll(() => {
@@ -130,4 +134,24 @@ describe('a List given no animatedLayout handle', () => {
     );
     expect(eager[ENGINE] ?? 0).toBeGreaterThan(0);
   });
+});
+
+describe('the animatedLayout handle', () => {
+  it.each([
+    ['TreeList', 'packages/core/src/TreeList/TreeList.tsx'],
+    ['Collapsible', 'packages/core/src/Collapsible/Collapsible.tsx'],
+  ])(
+    'an app that gives a handle to a %s, and renders no List, carries no List row tracker',
+    (name, entry) => {
+      const {eager, onDemand} = importOf(
+        [
+          [name, entry],
+          ['useAnimatedLayout', 'packages/core/src/hooks/useAnimatedLayout.ts'],
+        ],
+        `${name}WithHandle`,
+      );
+      expect(eager[TRACKER] ?? 0).toBe(0);
+      expect(onDemand[TRACKER] ?? 0).toBe(0);
+    },
+  );
 });

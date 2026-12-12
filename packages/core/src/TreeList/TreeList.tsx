@@ -47,9 +47,9 @@ import {
 import {useInteractionModalityTracking} from '../utils/interactionModality';
 import {useFocusLeavingChange} from '../utils/useFocusLeavingChange';
 import {useMergedRefs} from '../hooks/useMergedRefs';
-import {useAnimatedLayout} from '../hooks/useAnimatedLayout';
 import {
   applyLayoutChangeTransition,
+  createAnimatedLayout,
   holdLayoutExit,
   playLayoutChange,
   releaseLayoutExit,
@@ -328,8 +328,12 @@ export function TreeList({
   // Under a finger, a tree with no handle animates inside itself. The rows
   // after a toggled row glide while its group fades on the same timing.
   // Content after the tree takes its place at once, because only an app's own
-  // handle moves it.
-  const ownLayout = useAnimatedLayout({containerRef: treeElementRef});
+  // handle moves it. The tree renders no List, so its own handle carries no
+  // List calls.
+  const ownLayout = useMemo(
+    () => createAnimatedLayout(() => treeElementRef.current),
+    [],
+  );
   const animatedLayout =
     animatedLayoutProp ?? (isTouch ? ownLayout : undefined);
   // The rows expanded now, whatever expanded them (a click, the keyboard, or
