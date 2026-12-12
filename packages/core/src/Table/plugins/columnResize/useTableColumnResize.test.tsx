@@ -1268,3 +1268,203 @@ describe('a flexible column the app does not save', () => {
     expect(reportHeader('Report').style.width).toBe(declared);
   });
 });
+
+// A flexible column declared last has no handle. Column settings can show any
+// column last, or show the declared-last column between others.
+const flexLastColumns: TableColumn<ReportItem>[] = [
+  {key: 'name', header: 'Name', width: pixel(200)},
+  {key: 'role', header: 'Role', width: pixel(150)},
+  {key: 'report', header: 'Report', width: proportional(3, {minWidth: 200})},
+];
+
+function SettingsTable({
+  declared,
+  shown,
+  answer = 'save-pixel-columns',
+  onAnswer,
+}: {
+  declared: TableColumn<ReportItem>[];
+  shown: TableColumn<ReportItem>[];
+  answer?: 'save-pixel-columns' | 'keep-same-object';
+  onAnswer?: () => void;
+}) {
+  const [columnWidths, setColumnWidths] =
+    useState<Record<string, number>>(SAVED_WIDTHS);
+  const resize = useTableColumnResize<ReportItem>({
+    columnWidths,
+    onColumnResizeEnd: updates => {
+      onAnswer?.();
+      setColumnWidths(prev => {
+        if (answer === 'keep-same-object') {
+          return prev;
+        }
+        const next = {...prev};
+        for (const [key, width] of Object.entries(updates)) {
+          if (PIXEL_KEYS.has(key)) {
+            next[key] = width;
+          }
+        }
+        return next;
+      });
+    },
+    columns: declared as TableColumn<Record<string, unknown>>[],
+  });
+  return (
+    <Table data={reportData} columns={shown} idKey="id" plugins={{resize}} />
+  );
+}
+
+function sizesOf(name: string) {
+  const {width, minWidth, maxWidth} = reportHeader(name).style;
+  return [width, minWidth, maxWidth];
+}
+
+function pressArrowRightOnName() {
+  act(() => {
+    fireEvent.keyDown(within(reportHeader('Name')).getByRole('separator'), {
+      key: 'ArrowRight',
+    });
+  });
+}
+
+describe('a flexible column the app does not save, wherever it sits', () => {
+  it('keeps its declared sizing when it is declared last and shown last', () => {
+    render(
+      <SettingsTable declared={flexLastColumns} shown={flexLastColumns} />,
+    );
+    const declared = sizesOf('Report');
+    expect(within(reportHeader('Report')).queryByRole('separator')).toBeNull();
+    pressArrowRightOnName();
+    expect(reportHeader('Name').style.width).toBe('210px');
+    expect(sizesOf('Report')).toEqual(declared);
+  });
+
+  it('keeps its declared sizing when it is declared last and shown in the middle', () => {
+    const shown = [flexLastColumns[0], flexLastColumns[2], flexLastColumns[1]];
+    render(<SettingsTable declared={flexLastColumns} shown={shown} />);
+    const declared = sizesOf('Report');
+    pressArrowRightOnName();
+    expect(reportHeader('Name').style.width).toBe('210px');
+    expect(sizesOf('Report')).toEqual(declared);
+  });
+
+  it('keeps its declared sizing when it has a handle and is shown last', () => {
+    const declaredOrder = reportColumns;
+    const shown = [reportColumns[0], reportColumns[2], reportColumns[1]];
+    render(<SettingsTable declared={declaredOrder} shown={shown} />);
+    const declared = sizesOf('Report');
+    pressArrowRightOnName();
+    expect(reportHeader('Name').style.width).toBe('210px');
+    expect(sizesOf('Report')).toEqual(declared);
+  });
+
+  it('keeps its declared sizing when the app answers with the same widths object', () => {
+    let answered = 0;
+    render(
+      <SettingsTable
+        declared={reportColumns}
+        shown={reportColumns}
+        answer="keep-same-object"
+        onAnswer={() => {
+          answered += 1;
+        }}
+      />,
+    );
+    const declared = sizesOf('Report');
+    const name = sizesOf('Name');
+    pressArrowRightOnName();
+    expect(answered).toBe(1);
+    expect(sizesOf('Report')).toEqual(declared);
+    // Not saved, so Name keeps the width the app last gave it.
+    expect(sizesOf('Name')).toEqual(name);
+  });
+
+  it('takes the new declared sizing when the answering commit changes it', () => {
+    function ChangingTable() {
+      const [columns, setColumns] = useState(reportColumns);
+      const [columnWidths, setColumnWidths] =
+        useState<Record<string, number>>(SAVED_WIDTHS);
+      const resize = useTableColumnResize<ReportItem>({
+        columnWidths,
+        onColumnResizeEnd: updates => {
+          setColumnWidths(prev => ({...prev, name: updates.name ?? prev.name}));
+          setColumns([
+            reportColumns[0],
+            {...reportColumns[1], width: proportional(1, {minWidth: 240})},
+            reportColumns[2],
+          ]);
+        },
+        columns: columns as TableColumn<Record<string, unknown>>[],
+      });
+      return (
+        <Table
+          data={reportData}
+          columns={columns}
+          idKey="id"
+          plugins={{resize}}
+        />
+      );
+    }
+    render(<ChangingTable />);
+    const before = sizesOf('Report');
+    pressArrowRightOnName();
+    const after = sizesOf('Report');
+    expect(after[1]).toBe('240px');
+    expect(after).not.toEqual(before);
+    expect(after[2]).toBe('');
+  });
+});
+
+describe('a cancelled drag', () => {
+  it('gives every header cell back its sizes, so the next resize keeps the declared floor', () => {
+    render(<SettingsTable declared={reportColumns} shown={reportColumns} />);
+    const declared = sizesOf('Report');
+    const name = sizesOf('Name');
+    const handle = within(reportHeader('Name')).getByRole('separator');
+
+    fireEvent.pointerDown(handle, {clientX: 200, pointerId: 1});
+    window.dispatchEvent(
+      new PointerEvent('pointermove', {clientX: 260, pointerId: 1}),
+    );
+    act(() => {
+      window.dispatchEvent(new PointerEvent('pointercancel', {pointerId: 1}));
+    });
+
+    expect(sizesOf('Report')).toEqual(declared);
+    expect(sizesOf('Name')).toEqual(name);
+
+    pressArrowRightOnName();
+    expect(reportHeader('Name').style.width).toBe('210px');
+    expect(sizesOf('Report')).toEqual(declared);
+  });
+
+  it('in an uncontrolled table, keeps the widths an earlier resize left', () => {
+    function Uncontrolled() {
+      const resize = useTableColumnResize<ReportItem>({
+        columns: reportColumns as TableColumn<Record<string, unknown>>[],
+      });
+      return (
+        <Table
+          data={reportData}
+          columns={reportColumns}
+          idKey="id"
+          plugins={{resize}}
+        />
+      );
+    }
+    render(<Uncontrolled />);
+    pressArrowRightOnName();
+    const earlier = sizesOf('Name');
+    const handle = within(reportHeader('Name')).getByRole('separator');
+
+    fireEvent.pointerDown(handle, {clientX: 200, pointerId: 1});
+    window.dispatchEvent(
+      new PointerEvent('pointermove', {clientX: 300, pointerId: 1}),
+    );
+    act(() => {
+      window.dispatchEvent(new PointerEvent('pointercancel', {pointerId: 1}));
+    });
+
+    expect(sizesOf('Name')).toEqual(earlier);
+  });
+});

@@ -23,7 +23,6 @@ import {
   type ReactNode,
 } from 'react';
 import {useIsomorphicLayoutEffect} from '../../../hooks/useIsomorphicLayoutEffect';
-import {useMergedRefs} from '../../../hooks/useMergedRefs';
 import * as stylex from '@stylexjs/stylex';
 import {colorVars} from '../../../theme/tokens.stylex';
 import type {
@@ -38,10 +37,7 @@ import {
   DEFAULT_FLEXIBLE_COLUMN_MIN_WIDTH,
   DEFAULT_MIN_COLUMN_WIDTH,
 } from '../../columnUtils';
-import {
-  observeResize,
-  observeResizeAfterLayout,
-} from '../../../utils/sharedResizeObserver';
+import {observeResize} from '../../../utils/sharedResizeObserver';
 import {
   readNoWindowWidth,
   readWindowWidth,
@@ -363,17 +359,6 @@ const headerCellRelative = stylex.create({
 
 type InlineSizes = readonly [width: string, minWidth: string, maxWidth: string];
 
-/**
- * The inline sizes a resize wrote on a header cell, and the sizes they
- * replaced. React does not see these writes. In a controlled table, a column
- * the app does not save gets no width from React, so its header keeps the
- * written sizes until its handle gives back the replaced ones.
- */
-const writtenSizes = new WeakMap<
-  HTMLTableCellElement,
-  {replaced: InlineSizes; written: InlineSizes}
->();
-
 function readInlineSizes(th: HTMLTableCellElement): InlineSizes {
   return [th.style.width, th.style.minWidth, th.style.maxWidth];
 }
@@ -384,21 +369,22 @@ function setInlineSizes(th: HTMLTableCellElement, sizes: InlineSizes) {
   th.style.maxWidth = sizes[2];
 }
 
-/** Sets a header cell to `px` and keeps the sizes the first write replaced. */
-function writeResizeWidth(th: HTMLTableCellElement, px: string) {
-  const replaced = writtenSizes.get(th)?.replaced ?? readInlineSizes(th);
-  setInlineSizes(th, [px, px, px]);
-  writtenSizes.set(th, {replaced, written: readInlineSizes(th)});
-}
-
 /**
- * Ends a resize. The last resizable column keeps the written sizes. It is not
- * part of the update the app receives.
+ * Ends a resize. In a controlled table, each header cell gets back the sizes
+ * it had when the resize began, which are the sizes React last wrote. The
+ * app's answer then commits through React. A saved column takes its new
+ * width, and a column the app does not save keeps its declared sizing. An
+ * uncontrolled table keeps the written sizes, which are its result.
  */
-function finishResizeWrites(snapshots: ReadonlyArray<ColumnSnapshot>) {
-  const last = snapshots[snapshots.length - 1];
-  if (last != null) {
-    writtenSizes.delete(last.th);
+function settleResize(
+  snapshots: ReadonlyArray<ColumnSnapshot>,
+  isControlled: boolean,
+) {
+  if (!isControlled) {
+    return;
+  }
+  for (const s of snapshots) {
+    setInlineSizes(s.th, s.inlineSizes);
   }
 }
 
@@ -408,6 +394,8 @@ interface ColumnSnapshot {
   initialWidth: number;
   minWidth: number;
   maxWidth: number;
+  /** The cell's inline sizes before the resize wrote any. */
+  inlineSizes: InlineSizes;
 }
 
 interface DragState {
@@ -453,8 +441,6 @@ interface ResizeHandleProps {
   dragStateRef: React.RefObject<DragState | null>;
   isDraggingRef: React.RefObject<boolean>;
   tableRef: React.RefObject<HTMLTableElement | null>;
-  /** The app's saved widths; `undefined` when the table is uncontrolled. */
-  columnWidths: Record<string, number> | undefined;
 }
 
 function ResizeHandle({
@@ -468,63 +454,26 @@ function ResizeHandle({
   dragStateRef,
   isDraggingRef,
   tableRef,
-  columnWidths,
 }: ResizeHandleProps) {
   const t = useComponentTranslator();
   // The column's rendered width, which the handle announces. The shared
   // resize observer reports it after layout, so render never reads layout.
   // The handle's ref observes its header cell while the handle is attached.
-  // A controlled table re-attaches the handle on each new `columnWidths`.
-  // The registration must read no layout between that commit's size writes.
-  // Without ResizeObserver, the handle measures the cell at each attach.
   const [renderedWidth, setRenderedWidth] = useState<number | null>(null);
   const observeColumn = useCallback((handle: HTMLDivElement | null) => {
     const th = handle?.closest('th');
     if (th == null) {
       return undefined;
     }
-    const unobserve = observeResizeAfterLayout(th, entry => {
-      const width = entry?.borderBoxSize?.[0]?.inlineSize;
-      if (width != null && width > 0) {
-        setRenderedWidth(Math.round(width));
-      }
-    });
-    if (unobserve == null) {
-      const width = th.getBoundingClientRect().width;
+    return observeResize(th, entry => {
+      const width =
+        entry.borderBoxSize?.[0]?.inlineSize ??
+        th.getBoundingClientRect().width;
       if (width > 0) {
         setRenderedWidth(Math.round(width));
       }
-      return undefined;
-    }
-    return unobserve;
+    });
   }, []);
-  // A controlled table answers a resize with new `columnWidths`. In that
-  // commit, a column the app did not save gets back the sizes it had when the
-  // resize began. A saved column takes the width React writes.
-  // An uncontrolled table keeps the written sizes: they are its result.
-  const releaseWrittenSizes = useCallback(
-    (handle: HTMLDivElement | null) => {
-      const th = handle?.closest('th');
-      const sizes = th == null ? undefined : writtenSizes.get(th);
-      if (
-        th == null ||
-        sizes == null ||
-        columnWidths === undefined ||
-        isDraggingRef.current
-      ) {
-        return;
-      }
-      writtenSizes.delete(th);
-      const untouched = readInlineSizes(th).every(
-        (size, i) => size === sizes.written[i],
-      );
-      if (currentWidth == null && untouched) {
-        setInlineSizes(th, sizes.replaced);
-      }
-    },
-    [columnWidths, currentWidth, isDraggingRef],
-  );
-  const handleRef = useMergedRefs(observeColumn, releaseWrittenSizes);
   const setTableDragging = useCallback(
     (dragging: boolean) => {
       const table = tableRef.current;
@@ -589,6 +538,7 @@ function ResizeHandle({
           key,
           th: cell,
           initialWidth: override ?? (rendered > 0 ? rendered : 0),
+          inlineSizes: readInlineSizes(cell),
           minWidth: col
             ? resolveColumnMinWidth(col.width, configRef.current.minWidth)
             : minWidth,
@@ -623,7 +573,10 @@ function ResizeHandle({
       // Apply initial snapshot widths to ALL columns (freezes layout)
       const initialWidths = computeColumnWidths(drag, 0);
       snapshots.forEach((s, i) => {
-        writeResizeWidth(s.th, `${initialWidths[i]}px`);
+        const px = `${initialWidths[i]}px`;
+        s.th.style.width = px;
+        s.th.style.minWidth = px;
+        s.th.style.maxWidth = px;
       });
       setTableDragging(true);
 
@@ -641,7 +594,10 @@ function ResizeHandle({
         const widths = computeColumnWidths(d, rawDelta);
 
         d.snapshots.forEach((s, i) => {
-          writeResizeWidth(s.th, `${widths[i]}px`);
+          const px = `${widths[i]}px`;
+          s.th.style.width = px;
+          s.th.style.minWidth = px;
+          s.th.style.maxWidth = px;
         });
       }
 
@@ -664,8 +620,6 @@ function ResizeHandle({
           getRTLMultiplier(d.snapshots[d.resizeIndex].th);
         const widths = computeColumnWidths(d, rawDelta);
 
-        finishResizeWrites(d.snapshots);
-
         // Build updates map — all columns except the last
         const updates: Record<string, number> = {};
         const lastIndex = d.snapshots.length - 1;
@@ -676,11 +630,9 @@ function ResizeHandle({
           updates[s.key] = widths[i];
         });
 
-        // Don't clear inline styles — leave them in place so there's no flash
-        // between clearing and React re-rendering with the new columnWidths.
-        // A saved column gets the same pixel values from transformHeaderCell
-        // on the next render. A column the app does not save gets its
-        // replaced sizes back from its handle in that commit.
+        // An app that answers in this event commits before the next paint, so
+        // no frame shows the restored sizes.
+        settleResize(d.snapshots, configRef.current.columnWidths !== undefined);
 
         if (Object.keys(updates).length > 0) {
           configRef.current.onColumnResizeEnd?.(updates);
@@ -701,13 +653,10 @@ function ResizeHandle({
         dragStateRef.current = null;
         setTableDragging(false);
 
-        // Restore to pre-drag state by clearing all inline styles
-        d.snapshots.forEach(s => {
-          writtenSizes.delete(s.th);
-          s.th.style.width = '';
-          s.th.style.minWidth = '';
-          s.th.style.maxWidth = '';
-        });
+        // Each header cell gets back the sizes it had when the drag began.
+        for (const s of d.snapshots) {
+          setInlineSizes(s.th, s.inlineSizes);
+        }
       }
 
       function cleanup() {
@@ -771,6 +720,7 @@ function ResizeHandle({
           key,
           th: cell,
           initialWidth: override ?? (rendered > 0 ? rendered : 0),
+          inlineSizes: readInlineSizes(cell),
           minWidth: col
             ? resolveColumnMinWidth(col.width, configRef.current.minWidth)
             : minWidth,
@@ -800,9 +750,11 @@ function ResizeHandle({
 
       // Apply computed widths to DOM
       snapshots.forEach((s, i) => {
-        writeResizeWidth(s.th, `${widths[i]}px`);
+        const px = `${widths[i]}px`;
+        s.th.style.width = px;
+        s.th.style.minWidth = px;
+        s.th.style.maxWidth = px;
       });
-      finishResizeWrites(snapshots);
 
       // Build updates — all columns except the last (which flexes)
       const updates: Record<string, number> = {};
@@ -813,6 +765,8 @@ function ResizeHandle({
         }
         updates[s.key] = widths[i];
       });
+
+      settleResize(snapshots, configRef.current.columnWidths !== undefined);
 
       if (Object.keys(updates).length > 0) {
         configRef.current.onColumnResizeEnd?.(updates);
@@ -908,7 +862,7 @@ function ResizeHandle({
 
   return (
     <div
-      ref={handleRef}
+      ref={observeColumn}
       role="separator"
       aria-orientation="vertical"
       aria-valuenow={valueNow}
@@ -1210,7 +1164,6 @@ export function useTableColumnResize<T extends Record<string, unknown>>(
             dragStateRef={dragStateRef}
             isDraggingRef={isDraggingRef}
             tableRef={tableRef}
-            columnWidths={columnWidths}
           />
         );
 
