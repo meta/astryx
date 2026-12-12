@@ -30,7 +30,7 @@ import {nameWords, orderByAffinity} from '../text/suggest-order.mjs';
 import {compareText} from '../text/compare-text.mjs';
 import {
   resolveProjectTypeScript,
-  TYPESCRIPT_FIX,
+  typescriptFix,
   unusableTypeScriptReason,
 } from './project-typescript.mjs';
 
@@ -50,7 +50,7 @@ export function projectTypeScript(dirs) {
   const compiler = resolveProjectTypeScript(dirs);
   if (compiler === null) {
     return {
-      skipped: `TypeScript is not installed in this project, so the props were not checked. ${TYPESCRIPT_FIX}`,
+      skipped: `TypeScript is not installed in this project, so the props were not checked. ${typescriptFix(dirs[0])}`,
       reason:
         'TypeScript is not installed here, so the props were not checked.',
     };
@@ -60,6 +60,7 @@ export function projectTypeScript(dirs) {
       skipped: unusableTypeScriptReason(
         compiler.version,
         'the props were not checked',
+        {dir: dirs[0]},
       ),
       reason: unusableTypeScriptReason(
         compiler.version,

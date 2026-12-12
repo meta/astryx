@@ -15,6 +15,7 @@
  */
 
 import * as path from 'node:path';
+import {addDevCommand} from './project-typescript.mjs';
 import {propsTypeTakes} from './prop-drift.mjs';
 
 /** The module TypeScript reads Core's types from, as the app imports them. */
@@ -205,7 +206,7 @@ export function readCorePropTypes({ts, projectDir, configDir, options: configOpt
       takes,
       attributes,
       unread: "TypeScript could not read React's types from this project",
-      unreadFix: "Install React's types (`npm install -D @types/react`).",
+      unreadFix: `Install React's types (\`${addDevCommand(projectDir)} @types/react\`).`,
     };
   }
   // Core's types are unread only when its main module does not load; a
