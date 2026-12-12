@@ -24,9 +24,11 @@
  *    squash title plus a fresh structural replay against that immutable tag is
  *    exempt. A title mismatch fails closed; it never broadens trust.
  * 4. Public API delta (`api-delta` mode): a pull request whose API changes
- *    (CI's `api-changes.json`) remove a public row, narrow a type, make an
- *    optional member required, or add a required component prop needs a
- *    `[breaking]` Changeset naming that package. Rows tagged experimental are
+ *    remove a public row, narrow a type, make an optional member required, or
+ *    add a required component prop, both against its merge base
+ *    (`api-changes.json`) and against the latest release
+ *    (`api-changes-released.json`), needs a `[breaking]` Changeset naming that
+ *    package. Rows tagged experimental are
  *    not judged. A missing codemod is a note for review.
  *
  * @input  git revisions: a pull request's base and head, or a release range
@@ -1029,32 +1031,60 @@ export function narrowingOf(row) {
   return `no longer accepts ${lost.join(', ')}`;
 }
 
+const INTERNAL_LIST = 'Reachable members tagged internal';
+
 /**
- * Rule 4. The public API rows a change removes or makes incompatible, from the
- * merge base to the head (CI's `api-changes.json`, written by
- * scripts/api-report/cli.mjs). Rows tagged experimental ship in a patch and
- * are not judged; reachable internal members are public API and are. A
- * package new at the head has nothing to remove.
- * @param {{baseRecord: string|null, packages: Array<object>}} apiChanges
- * @returns {Array<{pkg: string, label: string, reason: string}>}
+ * Whether a row is experimental (spec:AST-017 FR22: it ships in a patch). Its
+ * tags come from the released side of the row (the line a removed row had, the
+ * line before a change), so a stable row cannot leave the check by gaining the
+ * tag. A canonical experimental boundary counts without a tag: a component's
+ * optional `experimental` prop object (FR21), and the CLI's own experimental
+ * entry points, whose marking the CLI's records own (FR54).
  */
-export function incompatibleApiRows(apiChanges) {
-  if (!apiChanges?.baseRecord) return [];
+function experimentalRow(pkg, row) {
+  const released = row.change === 'changed' ? row.before : row.line;
+  if (untagged(released).tags.has('experimental')) return true;
+  if (/^component /.test(row.item) && row.member === 'experimental')
+    return true;
+  return pkg === CLI_PACKAGE && /(^|\/)experimental(\/|$)/.test(row.entry);
+}
+
+const rowKey = (pkg, row) =>
+  [pkg, row.entry, row.section, row.item, row.member ?? ''].join('\0');
+
+/**
+ * Rule 4. The public API rows one API delta removes or makes incompatible.
+ * Experimental rows are not judged, and neither are the internal list's own
+ * rows: each repeats a member whose own row is judged. An overload's identity
+ * is its signature, so an item that loses one overload and gains another is a
+ * changed signature for review, not a removal. A package with no comparison
+ * yields no row.
+ * @param {{packages: Array<object>}} apiChanges
+ * @returns {Array<{pkg: string, key: string, label: string, reason: string}>}
+ */
+function incompatibleRowsOf(apiChanges) {
   const rows = [];
-  for (const entry of apiChanges.packages ?? []) {
+  for (const entry of apiChanges?.packages ?? []) {
     if (entry.baseline || entry.baseUnknown) continue;
-    for (const row of entry.rows ?? []) {
-      const tags = new Set([
-        ...untagged(row.line).tags,
-        ...untagged(row.before).tags,
-      ]);
-      if (tags.has('experimental')) continue;
+    const all = entry.rows ?? [];
+    const gainsOverload = new Set(
+      all
+        .filter(r => r.change === 'added' && r.member?.startsWith('overload '))
+        .map(r => `${r.entry}\0${r.section}\0${r.item}`),
+    );
+    for (const row of all) {
+      if (row.entry === INTERNAL_LIST) continue;
+      if (experimentalRow(entry.pkg, row)) continue;
       const label = [row.entry, row.section, row.item, row.member]
         .filter(Boolean)
         .join(' · ');
       let reason = null;
-      if (row.change === 'removed') reason = 'removed';
-      else if (row.change === 'changed') reason = narrowingOf(row);
+      if (row.change === 'removed') {
+        const swapped =
+          row.member?.startsWith('overload ') &&
+          gainsOverload.has(`${row.entry}\0${row.section}\0${row.item}`);
+        reason = swapped ? null : 'removed';
+      } else if (row.change === 'changed') reason = narrowingOf(row);
       else if (
         row.change === 'added' &&
         row.member &&
@@ -1063,71 +1093,131 @@ export function incompatibleApiRows(apiChanges) {
         !/^(?:inherits|overload )/.test(row.member)
       )
         reason = 'is a new required prop';
-      if (reason) rows.push({pkg: entry.pkg, label, reason});
+      if (reason)
+        rows.push({pkg: entry.pkg, key: rowKey(entry.pkg, row), label, reason});
     }
   }
   return rows;
 }
 
 /**
- * Rule 4. Whether this run has a public API delta to judge. The check fails
- * closed: no merge base, an API report step that did not succeed, or a missing,
- * unparseable or uncompared `api-changes.json` leaves the delta unavailable,
- * so a removal can never pass because the report did not run. A package that
- * is new at the head has nothing to remove and is judged as having no delta.
- * @param {{base: string|undefined, reportOutcome: string|undefined, text: string|null}} input
- * @returns {{apiChanges: object} | {unavailable: string}}
+ * Rule 4. The rows this change removes or makes incompatible in the public API
+ * the latest release ships: incompatible against the merge base (this change
+ * did it, not an earlier one on main) and against the latest release's surface
+ * (a release shipped it, so a caller can depend on it). A member main added
+ * after the release and then changes is not a break.
+ * @param {{baseRecord: string|null, packages: Array<object>}} apiChanges  merge base to head
+ * @param {{baseRecord: string|null, packages: Array<object>}} releasedChanges  latest release to head
+ * @returns {Array<{pkg: string, label: string, reason: string}>}
  */
-export function apiDeltaInput({base, reportOutcome, text}) {
-  if (!base) return {unavailable: 'this pull request has no merge base'};
-  if (reportOutcome != null && reportOutcome !== 'success')
-    return {unavailable: `the API report step ended with "${reportOutcome}"`};
-  if (text == null) return {unavailable: 'api-changes.json is missing'};
-  let apiChanges;
+export function incompatibleApiRows(apiChanges, releasedChanges) {
+  if (!apiChanges?.baseRecord) return [];
+  const released = new Set(incompatibleRowsOf(releasedChanges).map(r => r.key));
+  return incompatibleRowsOf(apiChanges)
+    .filter(r => released.has(r.key))
+    .map(({pkg, label, reason}) => ({pkg, label, reason}));
+}
+
+/** One API delta file: parsed and compared, or why it cannot be judged. */
+function readDelta({outcome, text, file, base}) {
+  if (outcome != null && outcome !== 'success')
+    return {
+      unavailable: `the step that writes ${file} ended with "${outcome}"`,
+    };
+  if (text == null) return {unavailable: `${file} is missing`};
+  let delta;
   try {
-    apiChanges = JSON.parse(text);
+    delta = JSON.parse(text);
   } catch {
-    return {unavailable: 'api-changes.json is not valid JSON'};
+    return {unavailable: `${file} is not valid JSON`};
   }
-  if (!apiChanges || !Array.isArray(apiChanges.packages))
-    return {unavailable: 'api-changes.json has no package list'};
-  if (apiChanges.packages.length === 0) return {apiChanges};
-  if (!apiChanges.baseRecord)
-    return {unavailable: "the merge base's API surface was not found"};
-  const unknown = apiChanges.packages
+  if (!delta || !Array.isArray(delta.packages))
+    return {unavailable: `${file} has no package list`};
+  if (delta.packages.length === 0) return {delta};
+  if (!delta.baseRecord)
+    return {unavailable: `the ${base}'s API surface was not found`};
+  const unknown = delta.packages
     .filter(entry => entry.baseUnknown)
     .map(entry => entry.pkg);
   if (unknown.length)
     return {
-      unavailable: `the merge base's API surface is unknown for ${unknown.join(', ')}`,
+      unavailable: `the ${base}'s API surface is unknown for ${unknown.join(', ')}`,
     };
-  return {apiChanges};
+  return {delta};
+}
+
+/**
+ * Rule 4. Whether this run has the two API deltas to judge: the merge base to
+ * the head (`api-changes.json`) and the latest release to the head
+ * (`api-changes-released.json`). The check fails closed: no merge base, a
+ * report step that did not succeed, or a missing, unparseable or uncompared
+ * file leaves the delta unavailable, so a removal can never pass because a
+ * report did not run. A pull request whose report lists no package has nothing
+ * to judge, and a package new at the head has nothing to remove.
+ * @param {{base: string|undefined, reportOutcome: string|undefined, text: string|null,
+ *   releasedOutcome: string|undefined, releasedText: string|null}} input
+ * @returns {{apiChanges: object, releasedChanges: object} | {unavailable: string}}
+ */
+export function apiDeltaInput({
+  base,
+  reportOutcome,
+  text,
+  releasedOutcome,
+  releasedText,
+}) {
+  if (!base) return {unavailable: 'this pull request has no merge base'};
+  const head = readDelta({
+    outcome: reportOutcome,
+    text,
+    file: 'api-changes.json',
+    base: 'merge base',
+  });
+  if (head.unavailable) return head;
+  if (head.delta.packages.length === 0)
+    return {apiChanges: head.delta, releasedChanges: {packages: []}};
+  const released = readDelta({
+    outcome: releasedOutcome,
+    text: releasedText,
+    file: 'api-changes-released.json',
+    base: 'latest release',
+  });
+  if (released.unavailable)
+    return {
+      unavailable: `released surface unavailable: ${released.unavailable}`,
+    };
+  return {apiChanges: head.delta, releasedChanges: released.delta};
 }
 
 /** The failure line for an unavailable API delta, with how to recover. */
 export function unavailableMessage(reason) {
   return (
     `✗ API delta unavailable; cannot judge breaking changes: ${reason}. ` +
-    "Re-run CI; if the merge base's surface still can't be built, ask CI & Release."
+    "Re-run CI; if the merge base's or the latest release's surface still can't be built, ask CI & Release."
   );
 }
 
 const CODEMOD_PATH = /^packages\/cli\/assets\/codemods\/transforms\//;
 
 /**
- * Rule 4. A package whose public API this change removes or narrows needs a
+ * Rule 4. A package whose released public API this change removes or narrows needs a
  * `[breaking]` Changeset, added or edited by the change, naming it; while 0.x
  * check:changesets then admits that Changeset only when main declares the next
  * minor. Whether a codemod can rewrite callers is a review call, so a missing
  * codemod is a note, not a problem.
  * @param {object} input
- * @param {{baseRecord: string|null, packages: Array<object>}} input.apiChanges
+ * @param {{baseRecord: string|null, packages: Array<object>}} input.apiChanges  merge base to head
+ * @param {{baseRecord: string|null, packages: Array<object>}} input.releasedChanges  latest release to head
  * @param {Array<{file: string, text: string}>} input.changesets  Changesets this change adds or edits
  * @param {ReturnType<typeof parseNameStatus>} input.changes
  * @returns {{incompatible: ReturnType<typeof incompatibleApiRows>, problems: string[], notes: string[]}}
  */
-export function checkApiDelta({apiChanges, changesets, changes}) {
-  const incompatible = incompatibleApiRows(apiChanges);
+export function checkApiDelta({
+  apiChanges,
+  releasedChanges,
+  changesets,
+  changes,
+}) {
+  const incompatible = incompatibleApiRows(apiChanges, releasedChanges);
   const breaking = new Set();
   for (const {text} of changesets) {
     const fm = parseFrontmatter(text);
@@ -1162,6 +1252,9 @@ export function checkApiDelta({apiChanges, changesets, changes}) {
     );
   return {incompatible, problems, notes};
 }
+
+const readIfPresent = file =>
+  file && fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
 
 function diffChanges(root, from, to) {
   return parseNameStatus(git(root, ['diff', '--name-status', '-M', from, to]));
@@ -1231,6 +1324,8 @@ function main(argv) {
       changes: {type: 'string'},
       'report-outcome': {type: 'string'},
       'merge-base': {type: 'string'},
+      'released-changes': {type: 'string'},
+      'released-outcome': {type: 'string'},
     },
   });
   const [mode] = positionals;
@@ -1240,16 +1335,15 @@ function main(argv) {
     const input = apiDeltaInput({
       base: values['merge-base'] ?? values.base,
       reportOutcome: values['report-outcome'],
-      text:
-        values.changes && fs.existsSync(values.changes)
-          ? fs.readFileSync(values.changes, 'utf8')
-          : null,
+      text: readIfPresent(values.changes),
+      releasedOutcome: values['released-outcome'],
+      releasedText: readIfPresent(values['released-changes']),
     });
     if (input.unavailable) {
       console.error(unavailableMessage(input.unavailable));
       return 1;
     }
-    const {apiChanges} = input;
+    const {apiChanges, releasedChanges} = input;
     const mergeBase = git(root, [
       'merge-base',
       values.base,
@@ -1258,6 +1352,7 @@ function main(argv) {
     const changes = diffChanges(root, mergeBase, values.head);
     const result = checkApiDelta({
       apiChanges,
+      releasedChanges,
       changesets: changedChangesets(changes, gitTree(root, values.head)),
       changes,
     });
@@ -1376,7 +1471,8 @@ function main(argv) {
   console.error(
     'usage: changeset-coverage.mjs pr --base <ref> [--head <ref>] [--released <ref>] [--explain]\n' +
       '       changeset-coverage.mjs release [--since <tag>] [--until <ref>] [--released <ref>] [--explain]\n' +
-      '       changeset-coverage.mjs api-delta --base <ref> [--head <ref>] --changes <api-changes.json> [--merge-base <sha>] [--report-outcome <outcome>]',
+      '       changeset-coverage.mjs api-delta --base <ref> [--head <ref>] --changes <api-changes.json> --released-changes <api-changes-released.json>\n' +
+      '         [--merge-base <sha>] [--report-outcome <outcome>] [--released-outcome <outcome>]',
   );
   return 2;
 }

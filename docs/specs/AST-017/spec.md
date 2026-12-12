@@ -260,8 +260,11 @@ one removal merged ahead of the decision to allow it.
   request's generated public API delta (`architecture:public-component-api` INV24):
   a removed public row, a type that loses a union member, an optional member that
   becomes required, or a new required component prop needs a `[breaking]` Changeset
-  naming that package, so the change ships only in the next breaking version
-  (DEC-36). Rows tagged experimental are not judged, because experimental changes
+  naming that package when the row is incompatible both against the merge base and
+  against the latest release's surface, so the change ships only in the next
+  breaking version (DEC-36). A member main added after the latest release is not
+  released surface, and changing it again is not a break (FR2). Rows tagged
+  experimental are not judged, because experimental changes
   ship in a patch (FR22); reachable members tagged internal are public API
   (`architecture:public-component-api` INV12) and are judged. Whether any other
   signature change breaks callers, and whether a codemod applies (FR8), stays with
@@ -1755,8 +1758,8 @@ gives one component two import paths.
 **Decider:** `cixzhang`, `2026-12-11`, stating "For example, we should block landing
 breaking changes unless the next targetted version is a breaking version" (13:55:38 PT)
 
-A pull request whose generated public API delta removes or narrows public API carries
-a `[breaking]` Changeset naming the package (FR7). `pnpm check:changesets` admits
+A pull request whose generated public API delta removes or narrows public API that
+the latest release ships carries a `[breaking]` Changeset naming the package (FR7). `pnpm check:changesets` admits
 that Changeset only when main declares the next minor while `0.x` (FR46, FR48), so
 the change cannot land in a patch. Rows tagged experimental are exempt, because
 experimental changes ship in a patch (FR22); reachable members tagged internal are

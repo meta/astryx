@@ -2900,8 +2900,11 @@ jobs:
       # No package or docsite code changed: the required join says it is not
       # affected. This job runs in every attempt, a re-run included.
       docs_only: ${{ steps.scope.outputs.docs_only }}
-      # The API report's outcome and its merge base, for breaking-changeset.
+      # The API reports' outcomes, their merge base and scope, for
+      # breaking-changeset.
       api_report_outcome: ${{ steps.api-report.outcome }}
+      api_released_outcome: ${{ steps.api-released.outcome }}
+      api_scope: ${{ steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' }}
       merge_base: ${{ steps.merge-base.outputs.sha }}
       interaction_check_base: ${{ env.INTERACTION_CHECK_BASE }}
     env:
@@ -3096,6 +3099,58 @@ jobs:
           run-id: ${{ steps.size-records.outputs.api_run_id }}
           github-token: ${{ github.token }}
           path: .api-surface-base
+
+      # The latest release's API surface, for breaking-changeset: a removed or
+      # narrowed row counts only when a release shipped it (spec:AST-017 FR2).
+      # Main keeps the surface of each commit (deploy.yml); this reads the one
+      # of the main commit the latest release was cut from. Repairs on a
+      # release branch are test-only (spec:AST-017 DEC-32), so that surface is
+      # the released one.
+      - name: Find the latest release's API surface
+        id: released-surface
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && github.event_name == 'pull_request' && env.INTERACTION_CHECK_BASE != 'true'
+        continue-on-error: true
+        uses: actions/github-script@v9
+        with:
+          retries: 3
+          script: |
+            const {mainArtifactRunId} = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/lib/main-artifact.cjs`);
+            const tags = await github.paginate(github.rest.repos.listTags, {...context.repo, per_page: 100});
+            const version = name => name.slice(1).split('.').map(Number);
+            const stable = tags
+              .filter(tag => /^v\d+\.\d+\.\d+$/.test(tag.name))
+              .sort((a, b) => {
+                const [x, y] = [version(a.name), version(b.name)];
+                return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+              });
+            const latest = stable.at(-1);
+            if (!latest) {
+              core.setFailed('No vX.Y.Z release tag was found.');
+              return;
+            }
+            const {data} = await github.rest.repos.compareCommitsWithBasehead({
+              ...context.repo,
+              basehead: `${latest.name}...main`,
+            });
+            const cut = data.merge_base_commit.sha;
+            const name = `api-surface-main-${cut}`;
+            const runId = await mainArtifactRunId({github, ...context.repo, name, sha: cut});
+            core.setOutput('tag', latest.name);
+            core.setOutput('tag_sha', latest.commit.sha);
+            core.setOutput('cut', cut);
+            core.setOutput('run_id', runId ?? '');
+            core.info(runId ? `Using ${name} from run ${runId} for ${latest.name}.` : `No ${name}; ${latest.name} is built here instead.`);
+
+      - name: Download main's API surface for the latest release
+        id: released-download
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && github.event_name == 'pull_request' && env.INTERACTION_CHECK_BASE != 'true' && steps.released-surface.outputs.run_id != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: api-surface-main-${{ steps.released-surface.outputs.cut }}
+          run-id: ${{ steps.released-surface.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: .api-surface-released
 
       # No component record of this merge base was read (Main kept none, or
       # its download failed): build the base beside the Storybook build and
@@ -3379,7 +3434,9 @@ jobs:
           }
           EOF
 
-      # Advisory API changes (architecture:public-component-api INV24): each
+      # API changes (architecture:public-component-api INV24), evidence for
+      # review; breaking-changeset fails a removed or narrowed row that has no
+      # [breaking] Changeset (spec:AST-017 FR7). Each
       # published package's report from this build, compared with the merge
       # base's surface (Main's record of it, else the base built above). A
       # package the surface lists but has no report for is reported as
@@ -3421,6 +3478,60 @@ jobs:
           fi
           node scripts/api-report/cli.mjs --changes --base "$BASE_SHA" "${SURFACE[@]}"
 
+      # Main kept no surface of the latest release's cut commit, or its
+      # download failed: build the release tag and record its surface. It runs
+      # only then, so its minutes show up only when it is needed.
+      - name: Note a head that predates cli.mjs, for the released surface build
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && github.event_name == 'pull_request' && env.INTERACTION_CHECK_BASE != 'true' && steps.released-surface.outputs.tag != '' && steps.released-download.outcome != 'success') && hashFiles('scripts/api-report/cli.mjs') == ''
+        run: echo "::notice::This pull request's head has no cli.mjs, so the latest release's API surface is not built and breaking-changeset fails closed; merging main runs it."
+
+      - name: Build the latest release's API surface without main's copy
+        id: released-build
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && github.event_name == 'pull_request' && env.INTERACTION_CHECK_BASE != 'true' && steps.released-surface.outputs.tag != '' && steps.released-download.outcome != 'success' && hashFiles('scripts/api-report/cli.mjs') != ''
+        continue-on-error: true
+        timeout-minutes: 20
+        env:
+          TAG: ${{ steps.released-surface.outputs.tag }}
+        run: |
+          git fetch -q --no-tags --depth=1 origin "+refs/tags/${TAG}:refs/tags/${TAG}"
+          git worktree add --detach .released-base "$TAG"
+          (cd .released-base && pnpm install --frozen-lockfile && pnpm build)
+          node scripts/api-report/cli.mjs --surface .api-surface-released --root .released-base
+
+      # The same API changes against the latest release, which
+      # breaking-changeset reads beside the merge base's. With no released
+      # surface this step fails, and breaking-changeset fails closed on it.
+      - name: Note a head that predates cli.mjs, for the latest release's API changes
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && github.event_name == 'pull_request' && env.INTERACTION_CHECK_BASE != 'true') && hashFiles('scripts/api-report/cli.mjs') == ''
+        run: echo "::notice::This pull request's head has no cli.mjs, so its API changes against the latest release are not written and breaking-changeset fails closed; merging main runs it."
+
+      - name: Report API changes against the latest release
+        id: api-released
+        if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && github.event_name == 'pull_request' && env.INTERACTION_CHECK_BASE != 'true' && hashFiles('scripts/api-report/cli.mjs') != ''
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          TAG: ${{ steps.released-surface.outputs.tag }}
+          TAG_SHA: ${{ steps.released-surface.outputs.tag_sha }}
+          CUT: ${{ steps.released-surface.outputs.cut }}
+          DOWNLOADED: ${{ steps.released-download.outcome }}
+        run: |
+          if [ ! -f .api-surface-released/surface.json ]; then
+            echo "::error title=Released surface unavailable::No API surface of the latest release (${TAG:-no tag found}): main kept none for its cut commit and building it failed."
+            exit 1
+          fi
+          if [ "$DOWNLOADED" = success ]; then
+            echo "released surface: main artifact ${CUT}"
+            record=main
+          else
+            echo "released surface: built from ${TAG}"
+            record=build
+          fi
+          git cat-file -e "${TAG_SHA}^{commit}" 2>/dev/null || git fetch -q --no-tags --depth=1 origin "$TAG_SHA"
+          node scripts/api-report/cli.mjs --changes --base "$TAG_SHA" \
+            --base-surface .api-surface-released --base-record "$record" --out .api-released
+          cp .api-released/api-changes.json api-changes-released.json
+
       - name: Upload analysis artifact
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && (github.event_name == 'pull_request' || inputs.operation == 'release-check')
         uses: actions/upload-artifact@v7
@@ -3431,6 +3542,7 @@ jobs:
             pr-meta.json
             package-size.json
             api-changes.json
+            api-changes-released.json
             api-changes.md
           # merge-guard reads this run's api-changes.json up to a day after the
           # run, so the artifact outlives that.
@@ -3688,14 +3800,16 @@ jobs:
   # A pull request that removes or narrows public API needs a [breaking]
   # Changeset naming the package (scripts/release/changeset-coverage.mjs
   # rule 4); check:changesets admits it only once main declares the next
-  # breaking version. It judges build-storybook's API report and fails closed
-  # when that report did not succeed or wrote no comparison. It is its own job,
+  # breaking version. It judges build-storybook's two API reports, against
+  # the merge base and against the latest release, and fails closed when
+  # either did not succeed or wrote no comparison. It is its own job,
   # so its failure holds neither the analysis artifact nor the build join. An
-  # interaction check compares no API, so it skips.
+  # interaction check, and a documentation, records or tooling-only change,
+  # compare no API, so it skips.
   breaking-changeset:
     name: Breaking Changeset for removed or narrowed API
     needs: [admission, build-storybook]
-    if: github.event_name == 'pull_request' && !cancelled() && needs.admission.result == 'success' && needs.build-storybook.result == 'success' && needs.build-storybook.outputs.interaction_check_base != 'true' && needs.build-storybook.outputs.api_report_outcome != '' && needs.build-storybook.outputs.api_report_outcome != 'skipped'
+    if: github.event_name == 'pull_request' && !cancelled() && needs.admission.result == 'success' && needs.build-storybook.result == 'success' && needs.build-storybook.outputs.api_scope == 'true' && needs.build-storybook.outputs.interaction_check_base != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
@@ -3744,10 +3858,12 @@ jobs:
         env:
           MERGE_BASE: ${{ needs.build-storybook.outputs.merge_base }}
           REPORT_OUTCOME: ${{ needs.build-storybook.outputs.api_report_outcome }}
+          RELEASED_OUTCOME: ${{ needs.build-storybook.outputs.api_released_outcome }}
         run: |
           node scripts/release/changeset-coverage.mjs api-delta \
             --merge-base "$MERGE_BASE" --base HEAD^1 --head HEAD \
-            --changes api-changes.json --report-outcome "$REPORT_OUTCOME"
+            --changes api-changes.json --report-outcome "$REPORT_OUTCOME" \
+            --released-changes api-changes-released.json --released-outcome "$RELEASED_OUTCOME"
 
   # CI keeps Storybook's static artifact for visual, accessibility, and RTL
   # checks. Vercel independently hosts both human Storybook and Sandbox

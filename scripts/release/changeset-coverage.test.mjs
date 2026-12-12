@@ -1152,8 +1152,13 @@ describe('rule 4 — a public API delta that removes or narrows needs [breaking]
     'loading',
     'prop loading?: boolean',
   );
-  const judge = (rows, changesets, changes = []) =>
-    checkApiDelta({apiChanges: apiChanges(rows), changesets, changes});
+  const judge = (rows, changesets, changes = [], releasedRows = rows) =>
+    checkApiDelta({
+      apiChanges: apiChanges(rows),
+      releasedChanges: apiChanges(releasedRows),
+      changesets,
+      changes,
+    });
 
   it('fails a removed export with only a [fix] Changeset, and names the removed item', () => {
     const result = judge([removedExport], [changeset('fix')]);
@@ -1220,6 +1225,7 @@ describe('rule 4 — a public API delta that removes or narrows needs [breaking]
     expect(
       checkApiDelta({
         apiChanges: {version: 2, baseRecord: null, packages: []},
+        releasedChanges: {version: 2, baseRecord: null, packages: []},
         changesets: [],
         changes: [],
       }),
@@ -1292,7 +1298,7 @@ describe('rule 4 — a public API delta that removes or narrows needs [breaking]
     ).toEqual([]);
   });
 
-  it('judges reachable internal members as public API', () => {
+  it('judges a reachable internal member by its own row, not the internal list', () => {
     const internal = row(
       'removed',
       'function resetChips',
@@ -1309,9 +1315,8 @@ describe('rule 4 — a public API delta that removes or narrows needs [breaking]
       entry: 'Reachable members tagged internal',
     };
     const result = judge([internal, listed], [changeset('fix')]);
-    expect(result.incompatible.map(r => r.reason)).toEqual([
-      'removed',
-      'removed',
+    expect(result.incompatible.map(r => r.label)).toEqual([
+      '. · Types · function resetChips',
     ]);
     expect(result.problems).toHaveLength(1);
   });
@@ -1391,6 +1396,133 @@ describe('rule 4 — a public API delta that removes or narrows needs [breaking]
     expect(withCodemod.notes).toEqual([]);
   });
 
+  it('does not count a prop main added after the release and then renamed', () => {
+    const renamedFrom = row(
+      'removed',
+      'component Button',
+      'label',
+      'prop label?: string',
+    );
+    const renamedTo = row(
+      'added',
+      'component Button',
+      'text',
+      'prop text?: string',
+    );
+    // The latest release had neither: against it, only the new name is added.
+    const result = judge(
+      [renamedFrom, renamedTo],
+      [changeset('feat')],
+      [],
+      [renamedTo],
+    );
+    expect(result).toEqual({incompatible: [], problems: [], notes: []});
+  });
+
+  it('passes a narrowing that does not narrow the released type', () => {
+    // Main widened ChipSize after the release; this change takes the widening back.
+    const sinceBase = row(
+      'changed',
+      'type ChipSize',
+      null,
+      "type ChipSize = 'sm' | 'md'",
+      "type ChipSize = 'sm' | 'md' | 'lg'",
+    );
+    expect(judge([sinceBase], [changeset('fix')], [], []).incompatible).toEqual(
+      [],
+    );
+  });
+
+  it('still fails a removal from the released surface', () => {
+    const result = judge([removedProp], [changeset('feat')], [], [removedProp]);
+    expect(result.problems).toHaveLength(1);
+    expect(result.problems[0]).toContain('component Button · tone: removed');
+  });
+
+  it('reads a row as experimental from its released side, so a stable row cannot be demoted out', () => {
+    const demoted = row(
+      'changed',
+      'type ChipTone',
+      null,
+      "type ChipTone @experimental = 'neutral'",
+      "type ChipTone = 'neutral' | 'accent'",
+    );
+    expect(
+      judge([demoted], [changeset('fix')]).incompatible.map(r => r.reason),
+    ).toEqual(["no longer accepts 'accent'"]);
+    const wasExperimental = row(
+      'changed',
+      'type ChipGlow',
+      null,
+      "type ChipGlow = 'soft'",
+      "type ChipGlow @experimental = 'soft' | 'hard'",
+    );
+    expect(judge([wasExperimental], [changeset('fix')]).incompatible).toEqual(
+      [],
+    );
+  });
+
+  it('treats canonical experimental boundaries as experimental without a tag', () => {
+    const cliExperimental = {
+      ...row(
+        'removed',
+        'interface RenderWarning',
+        null,
+        'interface RenderWarning',
+      ),
+      entry: './api/experimental',
+    };
+    const experimentalProp = row(
+      'changed',
+      'component Badge',
+      'experimental',
+      'prop experimental?: { glow?: boolean }',
+      "prop experimental?: { glow?: boolean; tone?: 'soft' | 'hard' }",
+    );
+    const checkApi = (rows, pkg) =>
+      checkApiDelta({
+        apiChanges: {
+          ...apiChanges(rows),
+          packages: [{pkg, baseline: false, baseSource: 'build', rows}],
+        },
+        releasedChanges: {
+          ...apiChanges(rows),
+          packages: [{pkg, baseline: false, baseSource: 'build', rows}],
+        },
+        changesets: [changeset('fix', pkg)],
+        changes: [],
+      });
+    expect(
+      checkApi([cliExperimental], '@astryxdesign/cli').incompatible,
+    ).toEqual([]);
+    expect(
+      checkApi([experimentalProp], '@astryxdesign/core').incompatible,
+    ).toEqual([]);
+    // A path names no experimental boundary for Core.
+    expect(
+      checkApi([cliExperimental], '@astryxdesign/core').incompatible,
+    ).toHaveLength(1);
+  });
+
+  it('leaves an overload swapped for another to review, and fails one only removed', () => {
+    const gone = row(
+      'removed',
+      'component Badge',
+      'overload (props: BadgeProps & { color: string }) => ReactNode',
+      'overload (props: BadgeProps & { color: string }) => ReactNode',
+    );
+    const added = row(
+      'added',
+      'component Badge',
+      'overload (props: BadgeProps & { hue: string }) => ReactNode',
+      'overload (props: BadgeProps & { hue: string }) => ReactNode',
+    );
+    expect(judge([gone, added], [changeset('fix')]).incompatible).toEqual([]);
+    expect(
+      judge([gone], [changeset('fix')]).incompatible.map(r => r.reason),
+    ).toEqual(['removed']);
+  });
+
   it('runs in the CI workflow after the API changes are written', () => {
     const workflow = fs.readFileSync(
       new URL('../../.github/workflows/ci.yml', import.meta.url),
@@ -1410,12 +1542,18 @@ describe('rule 4 — a public API delta that removes or narrows needs [breaking]
 describe('rule 4 — the API delta fails closed when it is unavailable', () => {
   const file = (packages, baseRecord = 'main') =>
     JSON.stringify({version: 2, baseRecord, packages});
-  const unavailable = input => apiDeltaInput(input).unavailable;
+  // The released delta defaults to the same file, written by a step that succeeded.
+  const withReleased = input => ({
+    releasedOutcome: 'success',
+    releasedText: input.text,
+    ...input,
+  });
+  const unavailable = input => apiDeltaInput(withReleased(input)).unavailable;
 
   it('fails when the API report step did not succeed', () => {
     expect(
       unavailable({base: 'abc', reportOutcome: 'failure', text: file([])}),
-    ).toBe('the API report step ended with "failure"');
+    ).toBe('the step that writes api-changes.json ended with "failure"');
     expect(
       unavailable({base: 'abc', reportOutcome: 'skipped', text: null}),
     ).toMatch(/ended with "skipped"/);
@@ -1437,7 +1575,7 @@ describe('rule 4 — the API delta fails closed when it is unavailable', () => {
   it('says how to recover when the delta is unavailable', () => {
     expect(unavailableMessage('api-changes.json is missing')).toBe(
       '✗ API delta unavailable; cannot judge breaking changes: api-changes.json is missing. ' +
-        "Re-run CI; if the merge base's surface still can't be built, ask CI & Release.",
+        "Re-run CI; if the merge base's or the latest release's surface still can't be built, ask CI & Release.",
     );
   });
 
@@ -1483,11 +1621,14 @@ describe('rule 4 — the API delta fails closed when it is unavailable', () => {
 
   it('passes a pull request whose API report lists no package, compared or not', () => {
     for (const baseRecord of ['main', null]) {
-      const input = apiDeltaInput({
-        base: 'abc',
-        reportOutcome: 'success',
-        text: file([], baseRecord),
-      });
+      const input = apiDeltaInput(
+        withReleased({
+          base: 'abc',
+          reportOutcome: 'success',
+          text: file([], baseRecord),
+          releasedText: null,
+        }),
+      );
       expect(input.unavailable).toBeUndefined();
     }
   });
@@ -1499,16 +1640,57 @@ describe('rule 4 — the API delta fails closed when it is unavailable', () => {
       baseSource: 'build',
       rows: [],
     };
-    const input = apiDeltaInput({
-      base: 'abc',
-      reportOutcome: 'success',
-      text: file([added]),
-    });
+    const input = apiDeltaInput(
+      withReleased({
+        base: 'abc',
+        reportOutcome: 'success',
+        text: file([added]),
+      }),
+    );
     expect(input.unavailable).toBeUndefined();
     expect(
-      checkApiDelta({apiChanges: input.apiChanges, changesets: [], changes: []})
-        .problems,
+      checkApiDelta({
+        apiChanges: input.apiChanges,
+        releasedChanges: input.releasedChanges,
+        changesets: [],
+        changes: [],
+      }).problems,
     ).toEqual([]);
+  });
+
+  it('fails when the released surface is unavailable', () => {
+    const core = file([
+      {
+        pkg: '@astryxdesign/core',
+        baseline: false,
+        baseSource: 'build',
+        rows: [],
+      },
+    ]);
+    const base = {base: 'abc', reportOutcome: 'success', text: core};
+    expect(
+      unavailable({...base, releasedOutcome: 'success', releasedText: null}),
+    ).toBe(
+      'released surface unavailable: api-changes-released.json is missing',
+    );
+    expect(
+      unavailable({...base, releasedOutcome: 'failure', releasedText: core}),
+    ).toBe(
+      'released surface unavailable: the step that writes api-changes-released.json ended with "failure"',
+    );
+    expect(
+      unavailable({
+        ...base,
+        releasedOutcome: 'success',
+        releasedText: JSON.stringify({
+          version: 2,
+          baseRecord: null,
+          packages: JSON.parse(core).packages,
+        }),
+      }),
+    ).toBe(
+      "released surface unavailable: the latest release's API surface was not found",
+    );
   });
 
   it('runs as its own job after build-storybook, on the report outcome, with no silent pass', () => {
@@ -1542,6 +1724,83 @@ describe('rule 4 — the API delta fails closed when it is unavailable', () => {
     expect(job).toContain('--report-outcome "$REPORT_OUTCOME"');
     expect(job).toContain('name: pr-analysis');
     expect(job).not.toMatch(/exit 0/);
+  });
+});
+
+describe('rule 4 — CI reads the latest release surface', () => {
+  const ci = parseYaml(
+    fs.readFileSync(
+      new URL('../../.github/workflows/ci.yml', import.meta.url),
+      'utf8',
+    ),
+  );
+  const storybook = ci.jobs['build-storybook'];
+  const byId = id => storybook.steps.find(step => step.id === id);
+
+  it("uses main's artifact for the release cut commit, and builds the tag only when it is missing", () => {
+    const find = byId('released-surface');
+    expect(find.uses).toMatch(/^actions\/github-script@/);
+    expect(find.with.script).toContain('mainArtifactRunId');
+    expect(find.with.script).toContain('api-surface-main-${cut}');
+    expect(find.with.script).toContain('...main');
+    expect(byId('released-download').if).toContain(
+      "steps.released-surface.outputs.run_id != ''",
+    );
+    const build = byId('released-build');
+    expect(build.if).toContain("steps.released-download.outcome != 'success'");
+    expect(build.run).toContain(
+      'git worktree add --detach .released-base "$TAG"',
+    );
+    expect(build.run).toContain(
+      '--surface .api-surface-released --root .released-base',
+    );
+  });
+
+  it('logs which source it used, and fails when there is no released surface', () => {
+    const report = byId('api-released');
+    expect(report.run).toContain('released surface: main artifact ${CUT}');
+    expect(report.run).toContain('released surface: built from ${TAG}');
+    expect(report.run).toMatch(
+      /if \[ ! -f \.api-surface-released\/surface\.json \]; then[\s\S]*?exit 1/,
+    );
+    expect(report.run).toContain(
+      'cp .api-released/api-changes.json api-changes-released.json',
+    );
+    const upload = storybook.steps.find(
+      step => step.name === 'Upload analysis artifact',
+    );
+    expect(upload.with.path).toContain('api-changes-released.json');
+    expect(storybook.outputs.api_released_outcome).toBe(
+      '${{ steps.api-released.outcome }}',
+    );
+  });
+
+  it('passes the released delta to the gate, which skips only for an out-of-scope change or an interaction check', () => {
+    const gate = ci.jobs['breaking-changeset'];
+    const step = gate.steps.at(-1);
+    expect(step.env.RELEASED_OUTCOME).toBe(
+      '${{ needs.build-storybook.outputs.api_released_outcome }}',
+    );
+    expect(step.run).toContain(
+      '--released-changes api-changes-released.json --released-outcome "$RELEASED_OUTCOME"',
+    );
+    expect(gate.if).toContain(
+      "needs.build-storybook.outputs.api_scope == 'true'",
+    );
+    expect(gate.if).toContain(
+      "needs.build-storybook.outputs.interaction_check_base != 'true'",
+    );
+    expect(gate.if).not.toContain('api_report_outcome');
+  });
+
+  it("keeps main's API surface for 90 days", () => {
+    const deploy = fs.readFileSync(
+      new URL('../../.github/workflows/deploy.yml', import.meta.url),
+      'utf8',
+    );
+    expect(deploy).toMatch(
+      /name: api-surface-main-\$\{\{ needs\.main-commit\.outputs\.sha \}\}\n\s+path: api-surface\/\n\s+retention-days: 90/,
+    );
   });
 });
 

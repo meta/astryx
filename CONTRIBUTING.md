@@ -774,7 +774,9 @@ slugs and docs routes, are data and may change.
 CI also reads the pull request's API changes after it builds the packages. When
 they remove a public export, prop or type member, narrow a type (a union loses a
 member, or an optional member becomes required), or add a required component prop,
-the pull request needs a `[breaking]` Changeset naming that package. While `0.x`,
+and the latest release ships what changes, the pull request needs a `[breaking]`
+Changeset naming that package. API that main added after the latest release is not
+judged: changing it again breaks no released caller. While `0.x`,
 that Changeset merges only once main declares the next minor. Members marked
 experimental are not judged, since experimental changes ship in a patch; members
 marked internal that an entry point reaches are public API and are judged. If

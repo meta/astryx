@@ -712,7 +712,8 @@ describe('Node-tooling CI routing', () => {
     expect(keep.with).toMatchObject({
       name: 'api-surface-main-${{ needs.main-commit.outputs.sha }}',
       path: 'api-surface/',
-      'retention-days': 14,
+      // breaking-changeset reads the latest release's cut commit too.
+      'retention-days': 90,
     });
     const mainNames = main.jobs.typecheck.steps.map(entry => entry.name);
     expect(

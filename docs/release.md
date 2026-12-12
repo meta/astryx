@@ -104,8 +104,9 @@ not choose the release version. While packages are `0.x`, `[breaking]` work is
 admissible only when main already declares the next minor; a patch declaration
 refuses it. A PR that lowers a minor plan to a patch is itself refused while a
 `[breaking]` Changeset is pending. A PR whose generated API changes remove a public
-export, prop or type member, narrow a type, or add a required prop needs a
-`[breaking]` Changeset naming that package; CI fails it otherwise. Members marked
+export, prop or type member that the latest release ships, narrow a released type,
+or add a required prop needs a `[breaking]` Changeset naming that package; CI fails
+it otherwise. API that main added after the latest release is not judged. Members marked
 experimental are exempt, since experimental changes ship in a patch; reachable
 members marked internal are public API and are not.
 

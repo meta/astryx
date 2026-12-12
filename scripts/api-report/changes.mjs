@@ -6,10 +6,12 @@
  * @input  the merge base's reports, from its built API surface, and the
  *         reports generated from the head's build, per package
  * @output added, changed, and removed rows per package, each with its
- *         signature and a usage example; and the advisory Markdown the pull
- *         request report embeds
- * @position scripts/api-report — evidence only: nothing here fails a check or
- *           decides acceptance (architecture:public-component-api INV24, INV13)
+ *         signature and a usage example; and the Markdown the pull request
+ *         report embeds
+ * @position scripts/api-report — evidence: nothing here fails a check. The
+ *           rows decide no acceptance, except that changeset coverage fails a
+ *           removed or narrowed released row with no `[breaking]` Changeset
+ *           (architecture:public-component-api INV24, INV13)
  */
 
 /**
@@ -244,7 +246,7 @@ const where = r =>
 const short = pkg => code(String(pkg ?? '').replace(/^@astryxdesign\//, ''));
 
 /**
- * The advisory API changes for the pull request report: one visible summary
+ * The API changes for the pull request report: one visible summary
  * line, with every row inside a closed disclosure. Fields other than
  * `baseline`, `baseUnknown`, `counts`, and `rows`, such as those an older
  * head wrote, are ignored.
@@ -293,7 +295,7 @@ function rowTable(packages) {
   if (rows.length) {
     L.push(
       '',
-      `<details><summary>${rows.length} API change${rows.length === 1 ? '' : 's'} (advisory)</summary>`,
+      `<details><summary>${rows.length} API change${rows.length === 1 ? '' : 's'}</summary>`,
       '',
       '| | Package | Where | Signature | Usage |',
       '| --- | --- | --- | --- | --- |',
