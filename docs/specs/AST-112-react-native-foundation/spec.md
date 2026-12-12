@@ -3,12 +3,12 @@ schema_version: 4
 template_version: 2
 kind: system-spec
 id: spec:AST-112
-authority: draft
+authority: current
 archive_reason: null
 superseded_by: null
-approved_by: null
-approved_at: null
-phase: proposed
+approved_by: imdreamrunner
+approved_at: 2026-12-11
+phase: accepted
 owners: [imdreamrunner]
 affects_architecture: []
 affects_families: []
@@ -212,8 +212,8 @@ shared icon names under FR17.
 
 - **FR5 — The public surface is deliberate.** Each package declares its entries
   in its `exports` map, and an import outside the map is unsupported. While the
-  package is canary-only, its public entries, `./testing` included, may change
-  in any canary (`spec:AST-140/FR5`, FR14).
+  package is in lab (FR14), its public entries, `./testing` included, may
+  change in any canary (`spec:AST-140/FR5`).
   - How native modules and native components are exposed to JavaScript is
     `spec:AST-140/FR1`'s; this requirement owns the package's entries.
   - `.` is the app API: the library layer's components, themes, and hooks,
@@ -249,9 +249,10 @@ shared icon names under FR17.
     `spec:AST-140/FR7`), and a Jest setup file
     (`./testing/jest-setup`), the package's only module with side effects. It
     is public and documented.
-  - The package has three API tiers. Public entries carry the compatibility
-    promise (FR14). One `./unstable/*` namespace holds names that may change
-    in any release; each carries `@experimental` in its declaration and
+  - The package has three API tiers, in lab and out of it. Public entries carry
+    the compatibility promise once the package leaves lab (FR14); while it is in
+    lab, no entry carries one. One `./unstable/*` namespace holds names that may
+    change in any release; each carries `@experimental` in its declaration and
     `stability: 'experimental'` in its documentation (`spec:AST-017` FR21,
     FR22), since the path alone conveys no status. Everything else is
     package-internal: it is not exported, or it is exported only through an
@@ -285,22 +286,8 @@ shared icon names under FR17.
   - `@astryxdesign/react-native-expo` exports its configuration plugin as
     `./app.plugin.js`, so an Expo app names that package in its plugin list.
     `@astryxdesign/react-native` exports no `./app.plugin.js`.
-  - `./navigation-legacy`, with its `./navigation-legacy/core` subpath, is a
-    deprecated entry until 0.2.0 (DEC-22). Each of its names is the Astryx
-    router's equivalent (`./navigation`) or a thin shim, and it imports no
-    third-party navigation library.
-  - A name or entry that the package renames or drops stays in the package
-    for one minor as a deprecated alias, and 0.2.0 removes it (DEC-22). Its
-    declaration's `@deprecated` tag says `Removed in 0.2.0.` By kind, the
-    deprecation set holds renamed names, such as `Header`, now `AppHeader`;
-    components whose role another component now covers, such as the floating
-    chrome components, whose looks `AppHeader`'s floating variant and
-    `TabBar` now draw; components that leave the package; root
-    providers that render only their children; props, options, and fields
-    the package no longer reads; and names and entries that moved to another
-    entry, `./navigation-legacy` and `./platform` among them.
-  - Each release's changelog lists every renamed or removed name or entry
-    (FR14).
+  - While in lab, the packages carry no deprecated aliases: a canary renames
+    or drops a name outright (FR14).
 
   FR5 gap: number formatting builds `Intl.NumberFormat` with no fallback, and
   on a runtime without `Intl.PluralRules` the package installs one as a
@@ -308,13 +295,6 @@ shared icon names under FR17.
 
   FR5 gap: without `Intl.Segmenter`, Avatar's initials fall back to code
   points, which splits a grapheme cluster.
-
-  FR5 gap: `./navigation-legacy/core` is marked for removal no earlier than
-  the minor after Android's native stack host ships, not in 0.2.0.
-
-  FR5 gap: the shell manifest's one deprecated configuration block, its
-  types, and its reader carry `@deprecated` with no removal release, and the
-  deprecation check does not read the shell manifest.
 
 - **FR7 — One capability shape.**
   - Every capability object has `isAvailable(): boolean` (synchronous, cheap,
@@ -336,9 +316,9 @@ shared icon names under FR17.
     `on<Event>(event)` with one object argument, `is` and `has` booleans, and
     string unions for closed sets. A call takes its subject first and one
     options object, with defaults for every option.
-  - While the package is canary-only, this shape is an internal convention
-    that may change in any canary; the public promise is decided when the
-    package leaves the canary channel (FR14). It follows the web's current
+  - While the package is in lab, this shape is an internal convention that
+    may change in any canary; the public promise is decided when it leaves
+    lab (FR14). It follows the web's current
     conventions (`architecture:public-component-api`) and changes when they
     change.
 
@@ -395,16 +375,20 @@ shared icon names under FR17.
 
   FR11 gap: the package logs no warning on an unsupported platform.
 
-- **FR14 — The React Native packages are in lab status and publish only as
+- **FR14 — The React Native packages are in lab and publish only as
   canaries.** `@astryxdesign/react-native` (`packages/react-native`) and
-  `@astryxdesign/react-native-expo` (`packages/react-native-expo`) are in lab
-  status.
-  - Lab status comes from each package's metadata, as for `@astryxdesign/lab`
-    and `@astryxdesign/native`: its `package.json` sets `"private": true` and
-    `"astryx": {"canaryOnly": true}`. The canary-only metadata owns the
-    package's release channel (`spec:AST-033/FR4`).
-  - A lab package may change in any canary without notice: its entries (FR5),
-    its capability shape (FR7), and its contracts (DEC-14).
+  `@astryxdesign/react-native-expo` (`packages/react-native-expo`) are in lab.
+  - A package is in lab while its `package.json` marks it canary-only,
+    `"astryx": {"canaryOnly": true}`, beside `"private": true`, as for
+    `@astryxdesign/lab` and `@astryxdesign/native`. It leaves lab when it
+    drops the canary-only metadata, and that change drops `private` with it
+    (`architecture:knowledge-contracts` DEC-25). The canary-only metadata
+    owns the package's release channel (`spec:AST-033/FR4`).
+  - While in lab, the packages offer no stability guarantee: any canary may
+    break their API, their entries (FR5), capability shape (FR7), and
+    contracts (DEC-14) included. They carry no deprecated aliases, and no
+    deprecation period, codemod, Changeset, or migration note is required
+    (`spec:AST-017` FR7, FR26).
   - Only canaries publish. The repository's canary publication, at most once
     an hour from main's tip or on demand from main (`spec:AST-017` FR46),
     stamps both packages with core's declared version, the version of main's
@@ -421,12 +405,24 @@ shared icon names under FR17.
     not exist. Before a package's first canary, the npm organization's owner
     claims its name and registers the repository's release workflow as its
     trusted publisher.
-  - A package leaves lab status when a platform is supported
+  - Leaving lab: a package leaves lab when a platform is supported
     (`spec:AST-082/FR15`, DEC-8). In a planned minor it drops `private` and
     the canary-only metadata and joins the fixed package group
-    (`spec:AST-017` FR46). From then on it releases with that group: each
-    release's changelog comes from its release branch (`spec:AST-017` FR47),
-    and every removal names its migration (`spec:AST-017` FR8).
+    (`spec:AST-017` FR46), and it releases with that group from then on. The
+    following start then, with their details decided as part of leaving lab;
+    none of them applies while the package is in lab:
+    - Public entries carry the compatibility promise (FR5); `./unstable/*`
+      names stay experimental and internal entries such as `./internal`
+      carry none, as in lab.
+    - A renamed or dropped public name follows `spec:AST-017` FR28 and FR31,
+      as for every published package.
+    - Each release's changelog comes from its release branch
+      (`spec:AST-017` FR47) and lists renamed or removed names, and every
+      removal names its migration (`spec:AST-017` FR8).
+    - Contract interface checks run from each contract's baseline
+      (`spec:AST-140/FR5`).
+    - Changesets and codemods follow `spec:AST-017` as for every published
+      package.
 - **FR15 — Evidence matches the claim.**
   - Evidence for native behavior comes from the iOS Simulator, the Android
     emulator, and devices. The Simulator and the emulator are the source of
@@ -495,8 +491,8 @@ shared icon names under FR17.
   exported only under `./unstable/*` (FR5), and moves to `./navigation` when
   web's `NavigationStack` leaves Lab (DEC-20). It follows the web's Lab-to-Core
   lifecycle (`spec:AST-017` FR27), as amended in Current-state impact. A pull
-  request that changes the lab folder runs CI as any mixed pull request does
-  (`spec:AST-030` FR13).
+  request that changes the lab folder is routed as any other change to the
+  package (`spec:AST-030` FR33).
 
 ### Platform support
 
@@ -566,7 +562,7 @@ shared icon names under FR17.
 | FR2      | Package-boundary, source, and dependency check                                                                                                                                                                                                                                                                                                                                                     | the platform's source and tests; the library and platform layers; the core and each capability; the package's dependencies; `@astryxdesign/react-native-expo`                                                                                        | An import from the library in the platform, a capability import in the core outside its loader, an import between capabilities, a third-party native or navigation dependency in `@astryxdesign/react-native`, a third-party dependency of `@astryxdesign/react-native-expo` other than `expo`, a peer dependency outside Astryx other than React, React Native and, for `@astryxdesign/react-native-expo`, `expo`, or an import of Expo or of `@astryxdesign/react-native-expo` in `@astryxdesign/react-native`                                                                                                                                                |
 | FR3      | Built app with the core only, compared with one per opted-in capability: binary symbols and the merged manifest; unit tests of each capability's `isAvailable()` and a call's reason                                                                                                                                                                                                               | the native half of each library component; a capability's native module, frameworks, dependencies, permissions; an opted-out capability; a missing module of an opted-in one; a binary that records no list                                          | A core-only app that lacks a library component's native half, an app that did not opt a capability in links any of its native code or declarations, `isAvailable()` answers true for it, a call resolves a reason other than `not-linked`, or a missing module of an opted-in capability, or one on a binary that records no list, resolves a reason other than `no-module`                                                                                                                                                                                                                                                                                     |
 | FR4      | `npm pack` file list; a sample app's projects generated by `astryx rn shell` and by Expo's prebuild from configuration with a capability list; an existing app's own projects after `astryx rn apply` with the same list; the contracts drift check; a dependency check of every published package; a web page's bundle size; a source check of the core for framework-specific names and branches | the package's files; the sample's iOS and Android projects from each generator; an app's own projects before and after `astryx rn apply`; a default and an overridden usage description; the committed Swift and Kotlin against `packages/contracts` | Native code outside the platform layer, the package manifests declare a permission, the sample needs a manual native edit, `astryx rn shell`, Expo's prebuild, and `astryx rn apply` write different declarations or opt-ins, `astryx rn apply` writes Astryx native code into the app, the generated project lacks the core's declarations, it writes a usage description other than the default or the app's override, committed Swift or Kotlin that differs from what the contracts generate, a published package that depends on `packages/contracts`, a web page that gains bytes from it, or an Expo-named symbol or an Expo-specific branch in the core |
-| FR5      | `exports` map and public-entry name check; package-boundary check of `./unstable/*` imports; source check of global reads; deprecation check of the `@deprecated` tags under `src/`, `platform/src/`, and `platform/plugin/`                                                                                                                                                                       | `.`, `./storage`, `./theme`, `./styles`, `./i18n`, each capability entry, `./testing`, `./testing/jest-setup`, `./unstable/*`, `./declarations/*`, the Expo package's `./app.plugin.js`, `./internal`, `./contract`, a deprecated alias              | A private name on `.`, a deep import resolving, an entry outside the three tiers, an `./unstable/*` name without `@experimental` in its declaration or `stability: 'experimental'` in its docs, a public addition without review, a router or optional capability exported from `.`, a deprecated name left in at 0.2.0, a `./app.plugin.js` in `@astryxdesign/react-native`, a module with side effects other than the Jest setup, an import other than the Jest setup that installs a global, package code that reads the global `crypto`, package code that depends on `fetch`'s redirect modes, or an entry that changes `fetch`                            |
+| FR5      | `exports` map and public-entry name check; package-boundary check of `./unstable/*` imports; source check of global reads                                                                                                                                                                                                                                                                          | `.`, `./storage`, `./theme`, `./styles`, `./i18n`, each capability entry, `./testing`, `./testing/jest-setup`, `./unstable/*`, `./declarations/*`, the Expo package's `./app.plugin.js`, `./internal`, `./contract`                                  | A private name on `.`, a deep import resolving, an entry outside the three tiers, an `./unstable/*` name without `@experimental` in its declaration or `stability: 'experimental'` in its docs, a public addition without review, a router or optional capability exported from `.`, a deprecated alias of the package's own while it is in lab, a `./app.plugin.js` in `@astryxdesign/react-native`, a module with side effects other than the Jest setup, an import other than the Jest setup that installs a global, package code that reads the global `crypto`, package code that depends on `fetch`'s redirect modes, or an entry that changes `fetch`    |
 | FR7      | Unit tests of each capability's probes, permissions, and hook cleanup                                                                                                                                                                                                                                                                                                                              | an older binary; a view mounted without permission; unmount                                                                                                                                                                                          | A silent no-op, a prompt on mount, or work that outlives its component                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | FR9      | Source check of platform public types; library tests of the mappings and the default hosts                                                                                                                                                                                                                                                                                                         | an icon name; a feedback moment; a theme change                                                                                                                                                                                                      | Astryx vocabulary in a generic capability type, or the app root without hosts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | FR10     | Token comparison between the library and core's theme; a name check of each component against core; a type check of the native controls against the contracts' generated Swift and Kotlin; review of each component's record against its core contract                                                                                                                                             | every token; each component; each native control                                                                                                                                                                                                     | A token value that differs from core's, a component name that differs from core's, a native control whose types differ from the contracts', or a component that differs from its core contract with no gap line in its record                                                                                                                                                                                                                                                                                                                                                                                                                                   |
@@ -629,7 +625,7 @@ only one.
 Every failure is data in one shape with a closed reason, so a caller handles it
 with a type-checked branch, and a cancel is told apart from an error. A test
 step is the exception: `./testing`'s `recordFrames` throws, so a failed test
-stops at the step (`spec:AST-140/FR7`). While the package is canary-only, the
+stops at the step (`spec:AST-140/FR7`). While the package is in lab, the
 result shape is an internal convention that may change in any canary
 (`spec:AST-140/DEC-5`).
 
@@ -665,20 +661,6 @@ handle them with no rule of their own. Every canary carries core's
 declared version, so an app installs one matching set of Astryx packages from
 one canary, and the packages join the fixed package group when a platform is
 supported (FR14).
-
-### DEC-22 — Renamed and dropped names stay one minor as deprecated aliases
-
-**Reference:** `spec:AST-112/DEC-22`
-**Decider:** imdreamrunner, 2026-12-07 and 2026-12-08
-
-A name or entry that the package renames or drops is deprecated, not removed.
-It stays for one minor as an alias, so an app moves to each replacement within
-that minor while its editor flags every use, and 0.2.0 removes the whole set
-at once. `Header` becomes `AppHeader`, with `Header` its deprecated alias, and
-the floating chrome components become deprecated aliases while `AppHeader` and
-`TabBar` draw their looks (FR5).
-
-Rejected: removing a renamed or dropped name at once.
 
 ### DEC-23 — iOS Default mirrors iOS's secondary label
 
@@ -766,11 +748,11 @@ source falls back to the system photo picker, which needs no permission.
 **Decider:** imdreamrunner, 2026-11-17
 
 A contract's baseline is its shape in the first release that carries it after
-the package leaves the canary channel. Behavior added after that baseline is a named
+the package leaves lab. Behavior added after that baseline is a named
 feature. A named feature says which behavior a binary has, so JavaScript asks
 for the behavior it is about to use and an older binary answers with a fallback
 or a loud refusal. A canary release is not
-a baseline: while the package is canary-only, a contract is not a frozen shape
+a baseline: while the package is in lab, a contract is not a frozen shape
 and may change in any canary (`spec:AST-140/FR5`, FR14).
 
 ### DEC-16 — The package covers Astryx's own needs

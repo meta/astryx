@@ -6,7 +6,11 @@ import {VStack} from '@astryxdesign/core/Layout';
 import {AnchorHeading} from './AnchorHeading';
 import {AnchorRedirect} from './AnchorRedirect';
 import {ContentBlockRenderer} from './ContentBlockRenderer';
-import {BestPracticesBlock} from './BestPracticesBlock';
+import {
+  BestPracticesBlock,
+  guidanceRow,
+  type BestPracticesItem,
+} from './BestPracticesBlock';
 import {DocPageLayout} from './DocPageLayout';
 import {
   buildOutline,
@@ -32,7 +36,7 @@ function BestPracticesSection({
   id: string;
   showHeading: boolean;
 }) {
-  const items: {guidance: boolean; description: string}[] = [];
+  const items: BestPracticesItem[] = [];
   for (const block of section.content) {
     if (
       block.type === 'list' &&
@@ -40,7 +44,7 @@ function BestPracticesSection({
     ) {
       const isDo = block.style === 'do';
       for (const item of block.items ?? []) {
-        items.push({guidance: isDo, description: item});
+        items.push(guidanceRow(isDo, item));
       }
     }
   }
@@ -53,7 +57,7 @@ function BestPracticesSection({
       ) : (
         <span id={id} />
       )}
-      <BestPracticesBlock items={items} />
+      <BestPracticesBlock items={items} swatches />
     </VStack>
   );
 }
@@ -123,22 +127,22 @@ export function ReferenceDocView({
                     if (isGuidanceList(section.content[blockIndex - 1])) {
                       return null;
                     }
-                    const items: {guidance: boolean; description: string}[] =
-                      [];
+                    const items: BestPracticesItem[] = [];
                     for (let j = blockIndex; j < section.content.length; j++) {
                       const run = section.content[j];
                       if (!isGuidanceList(run)) {
                         break;
                       }
                       for (const item of run.items ?? []) {
-                        items.push({
-                          guidance: run.style === 'do',
-                          description: item,
-                        });
+                        items.push(guidanceRow(run.style === 'do', item));
                       }
                     }
                     return (
-                      <BestPracticesBlock key={blockIndex} items={items} />
+                      <BestPracticesBlock
+                        key={blockIndex}
+                        items={items}
+                        swatches
+                      />
                     );
                   }
                   return (

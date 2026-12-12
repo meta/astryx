@@ -432,6 +432,62 @@ describe('ChartTooltip card', () => {
     expect(layerHost().style.left).toBe('306px');
   });
 
+  describe('grouped auto placement at the right viewport edge', () => {
+    // hoverAt(1) puts the hovered x at svgLeft(0) + margin.left(48) +
+    // px(250) = 298, so a card on the right starts at 306.
+    function placeAt(
+      innerWidth: number,
+      cardWidth: number,
+      placement?: React.ComponentProps<typeof ChartTooltip>['placement'],
+    ) {
+      vi.stubGlobal('innerWidth', innerWidth);
+      const widthSpy = vi
+        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return this.hasAttribute('popover') ? cardWidth : 0;
+        });
+      const heightSpy = vi
+        .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return this.hasAttribute('popover') ? 40 : 0;
+        });
+      try {
+        const harness = makeHarness();
+        renderTooltip(harness, placement ? {placement} : {});
+        harness.dispatch(hoverAt(1));
+        return layerHost().style.left;
+      } finally {
+        widthSpy.mockRestore();
+        heightSpy.mockRestore();
+        vi.unstubAllGlobals();
+      }
+    }
+
+    it('flips left when the card would end inside the 8 px viewport margin', () => {
+      // 306 + 120 ends 4 px from the edge; on the left: 298 - 120 - 8.
+      expect(placeAt(306 + 120 + 4, 120)).toBe('170px');
+    });
+
+    it('keeps the card on the right when it ends exactly at the margin', () => {
+      expect(placeAt(306 + 120 + 8, 120)).toBe('306px');
+    });
+
+    it('holds a flipped card at the margin when the left side lacks room too', () => {
+      // Neither side fits a 290 px card: the left would start at 0.
+      expect(298 - 290 - 8).toBeLessThan(8);
+      expect(placeAt(600, 290)).toBe('8px');
+    });
+
+    it('starts a card wider than the viewport less both margins at the margin', () => {
+      expect(placeAt(120 + 8 + 8 - 6, 120)).toBe('8px');
+    });
+
+    it('clamps an explicit right side at the margin, into its gap', () => {
+      // 430 - 120 - 8: the clamp moves it 4 px into its gap.
+      expect(placeAt(306 + 120 + 4, 120, 'right')).toBe('302px');
+    });
+  });
+
   it('does not open the card when the hovered index no longer exists in data', () => {
     const showSpy = vi.spyOn(HTMLElement.prototype, 'showPopover');
     const hideSpy = vi.spyOn(HTMLElement.prototype, 'hidePopover');

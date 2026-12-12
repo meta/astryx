@@ -292,7 +292,18 @@ export function withCliCommands(sections, show, stem) {
         case 'code':
           return {...block, code: show(block.code ?? '', block.lang ?? '')};
         case 'list':
-          return {...block, items: (block.items ?? []).map(item => show(item))};
+          return {
+            ...block,
+            items: (block.items ?? []).map(item =>
+              typeof item === 'string'
+                ? show(item)
+                : {...item, text: show(item.text ?? '')},
+            ),
+          };
+        case 'image':
+          return block.caption == null
+            ? block
+            : {...block, caption: show(block.caption)};
         case 'table':
           return {...block, rows: (block.rows ?? []).map(row => row.map(cell))};
         default:
@@ -338,7 +349,13 @@ export async function namespacePage(readDocs, route, options = {}) {
   const {slug = route, title, except = [], aliases = []} = options;
   const excluded = child =>
     except.some(skip => child === skip || child.startsWith(`${skip}/`));
-  const read = await readDocs(route, undefined, {depth: 'all', detail: 'full'});
+  // `images` keeps each guide's pictures (image blocks and do/don't item
+  // images), with the paths this site serves them at.
+  const read = await readDocs(route, undefined, {
+    depth: 'all',
+    detail: 'full',
+    images: true,
+  });
   if (read?.type !== 'docs.node' || read.data.kind !== 'namespace') return null;
   const node = read.data;
   const sections = [];
