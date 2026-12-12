@@ -352,14 +352,18 @@ describe('the legend and palette slots', () => {
     },
   );
 
-  it('gives the last line before the wrap its own slot, not the first', () => {
+  it('gives later lines their slots across the palette wrap', () => {
     const slots = paletteSlots(16);
     const wrap = slots.indexOf(slots[0], 1);
     expect(wrap).toBeGreaterThan(1);
-    const lines = Array.from({length: wrap}, (_, i) => line(`s${i}`));
+    // One line past the wrap: it takes the first slot again.
+    const lines = Array.from({length: wrap + 1}, (_, i) => line(`s${i}`));
     const series = [dotGL('v', {color: '#3b82f6'}), ...lines];
     renderChart(series);
-    expect(legendColors(series)).toEqual(['#3b82f6', ...slots.slice(0, wrap)]);
+    expect(legendColors(series)).toEqual([
+      '#3b82f6',
+      ...slots.slice(0, wrap + 1),
+    ]);
   });
 
   it('keeps the rendered swatch color after a re-render', () => {
@@ -465,22 +469,25 @@ describe('the tooltip', () => {
     expect(rows[0].value).toBe(40);
   });
 
-  it('keeps a custom tooltip render, whose rows carry the static color', () => {
-    const calls = hoverWithCustomRender([
-      dotGL('v', {color: '#3b82f6'}),
-      line('w'),
-    ]);
-    const rows = calls.at(-1)!;
-    expect(rows.map(r => [r.key, r.color])).toEqual([
-      ['v', '#3b82f6'],
-      ['w', expect.any(String)],
-    ]);
-    expect(rows[1].color).not.toBe('#3b82f6');
-    const card = document.querySelector('[role="tooltip"]');
-    expect(card?.querySelector('[data-testid="custom-card"]')).not.toBeNull();
-    // The custom content replaces the default body: no swatch is added.
-    expect(card?.innerHTML).not.toContain('#3b82f6');
-  });
+  it.each([
+    ['dotGL', () => dotGL('v', {color: '#3b82f6'})],
+    ['dotGLInteractive', () => dotGLInteractive('v', {color: '#3b82f6'})],
+  ])(
+    'keeps a custom tooltip render, whose %s row carries the static color',
+    (_, make) => {
+      const calls = hoverWithCustomRender([make(), line('w')]);
+      const rows = calls.at(-1)!;
+      expect(rows.map(r => [r.key, r.color])).toEqual([
+        ['v', '#3b82f6'],
+        ['w', expect.any(String)],
+      ]);
+      expect(rows[1].color).not.toBe('#3b82f6');
+      const card = document.querySelector('[role="tooltip"]');
+      expect(card?.querySelector('[data-testid="custom-card"]')).not.toBeNull();
+      // The custom content replaces the default body: no swatch is added.
+      expect(card?.innerHTML).not.toContain('#3b82f6');
+    },
+  );
 });
 
 describe('the color passed to WebGL', () => {
