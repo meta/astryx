@@ -433,6 +433,12 @@
     }
   },
   {
+    "component": "InputClearButton",
+    "storyId": "core-textinput--clearable",
+    "dims": ["D2"],
+    "selectors": {"prev": "input", "next": ".astryx-input-clear-button"}
+  },
+  {
     "component": "InputGroup",
     "storyId": "core-inputgroup--with-prefix",
     "dims": []
