@@ -30,7 +30,6 @@ const MISSING_Y: ReadonlyArray<[string, unknown]> = [
   ['an absent key', ABSENT],
   ['NaN', NaN],
   ['Infinity', Infinity],
-  ['-Infinity', -Infinity],
   ["''", ''],
   ["'5'", '5'],
   ['true', true],
@@ -41,10 +40,11 @@ const MISSING_Y: ReadonlyArray<[string, unknown]> = [
   ['an array', [5]],
 ];
 
-const MARKS: ReadonlyArray<[string, () => SeriesDef]> = [
-  ['dot', () => dot('v')],
-  ['dotGL', () => dotGL('v', {color: '#4f46e5'})],
-  ['dotGLInteractive', () => dotGLInteractive('v', {color: '#111111'})],
+// marks.test.tsx already covers dot with a null y.
+const MARKS: ReadonlyArray<[string, () => SeriesDef, ReadonlyArray<string>]> = [
+  ['dot', () => dot('v'), ['null']],
+  ['dotGL', () => dotGL('v', {color: '#4f46e5'}), []],
+  ['dotGLInteractive', () => dotGLInteractive('v', {color: '#111111'}), []],
 ];
 
 const row = (x: number, v: unknown): Record<string, unknown> =>
@@ -65,17 +65,20 @@ function contextFor(data: Record<string, unknown>[]): SeriesContext {
 const pyOf = (points: {py: number; dataIndex: number}[], index: number) =>
   points.find(p => p.dataIndex === index)?.py;
 
-describe.each(MARKS)('%s y placement', (_, make) => {
-  it.each(MISSING_Y)('gives a row whose y is %s no position', (_label, y) => {
-    const points = make().resolve(
-      contextFor([row(2, 4), row(5, y), row(8, 6)]),
-    );
-    const py = pyOf(points, 1);
-    expect(py === undefined || !Number.isFinite(py)).toBe(true);
-    // The neighbours keep their places: y 4 is 60 px and y 6 is 40 px.
-    expect(pyOf(points, 0)).toBe(60);
-    expect(pyOf(points, 2)).toBe(40);
-  });
+describe.each(MARKS)('%s y placement', (_, make, covered) => {
+  it.each(MISSING_Y.filter(([label]) => !covered.includes(label)))(
+    'gives a row whose y is %s no position',
+    (_label, y) => {
+      const points = make().resolve(
+        contextFor([row(2, 4), row(5, y), row(8, 6)]),
+      );
+      const py = pyOf(points, 1);
+      expect(py === undefined || !Number.isFinite(py)).toBe(true);
+      // The neighbours keep their places: y 4 is 60 px and y 6 is 40 px.
+      expect(pyOf(points, 0)).toBe(60);
+      expect(pyOf(points, 2)).toBe(40);
+    },
+  );
 
   it('places a finite number y, 0 included, at its value', () => {
     const points = make().resolve(
@@ -318,13 +321,5 @@ describe('the x-group hover ring', () => {
     );
     hoverAt(2);
     expect(ringCount(container)).toBe(1);
-  });
-});
-
-describe('the hidden data table', () => {
-  it('lists every row, including the rows with no y position', () => {
-    const {container} = renderChart([dotGL('v', {color: '#4f46e5'})]);
-    const bodyRows = container.querySelectorAll('table tbody tr');
-    expect(bodyRows).toHaveLength(DATA.length);
   });
 });

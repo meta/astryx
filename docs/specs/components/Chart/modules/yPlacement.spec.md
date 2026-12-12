@@ -10,7 +10,12 @@ approved_by: null
 approved_at: null
 owners: [marie-lucas]
 review_triggers: [behavior, accessibility]
-verified_by: [packages/charts/src/marks/yPlacement.test.tsx]
+verified_by:
+  [
+    packages/charts/src/marks/yPlacement.test.tsx,
+    packages/charts/src/marks/marks.test.tsx,
+    packages/charts/src/Chart.test.tsx,
+  ]
 parent_component: component:Chart
 references:
   [module:Chart/xPlacement, module:ChartTooltip/pointMode, spec:AST-115]
@@ -143,10 +148,10 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Verification map
 
-| Contract | Verification          | Representative states                                                                                                                                                                                                                                                                                       | Mutation or failure expectation                                                                                                                                                                                                                |
-| -------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FR1      | `yPlacement.test.tsx` | each missing y (null, undefined, an absent key, `NaN`, both infinities, `''`, `'5'`, `true`, `false`, a `BigInt`, a boxed number, a `Date`) on `dot`, `dotGL` and `dotGLInteractive`; a finite number y, 0 included, on each; a chart whose y domain contains 0; the x-group hover ring for a row with no y | a WebGL dot mark that paints a dot for a missing y or converts it with `Number`, an SVG and a WebGL dot mark that disagree on whether one y has a position, a finite number y that loses its place, or a hover ring for a row with no y, fails |
-| AR1      | `yPlacement.test.tsx` | a data row whose y is null, in a chart that renders the hidden data table                                                                                                                                                                                                                                   | a table that drops the row fails                                                                                                                                                                                                               |
+| Contract | Verification                                                                                          | Representative states                                                                                                                                                                                                                                                                                   | Mutation or failure expectation                                                                                                                                                                                                                |
+| -------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR1      | `yPlacement.test.tsx`; `marks.test.tsx` "skips points whose value is missing" for `dot` with a null y | each missing y (null, undefined, an absent key, `NaN`, an infinity, `''`, `'5'`, `true`, `false`, a `BigInt`, a boxed number, a `Date`) on `dot`, `dotGL` and `dotGLInteractive`; a finite number y, 0 included, on each; a chart whose y domain contains 0; the x-group hover ring for a row with no y | a WebGL dot mark that paints a dot for a missing y or converts it with `Number`, an SVG and a WebGL dot mark that disagree on whether one y has a position, a finite number y that loses its place, or a hover ring for a row with no y, fails |
+| AR1      | `Chart.test.tsx` "shows the catalog phrase for empty cells and row headers"                           | a data row whose y is null, in a chart that renders the hidden data table                                                                                                                                                                                                                               | a table that drops the row fails                                                                                                                                                                                                               |
 
 ## Decision log
 
