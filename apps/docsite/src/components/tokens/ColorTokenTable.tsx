@@ -5,7 +5,6 @@
 import * as stylex from '@stylexjs/stylex';
 import {HStack} from '@astryxdesign/core/Layout';
 import {Table, pixel, proportional} from '@astryxdesign/core/Table';
-import type {TablePlugin} from '@astryxdesign/core/Table';
 import type {TokenTableProps} from './types';
 import {
   coreTokenForMode,
@@ -14,6 +13,12 @@ import {
   getTokensByPrefix,
 } from './helpers';
 import {ColorValueText, ContextSwatch, Swatch} from './ColorSwatch';
+import {
+  ModeHeader,
+  PHONE_HEADERS,
+  PHONE_MODE_COLUMN,
+  modeColumnWidths,
+} from './modeColumns';
 
 const MODES = ['light', 'dark'] as const;
 
@@ -41,49 +46,12 @@ const styles = stylex.create({
   value: {
     display: {default: null, '@media (max-width: 768px)': 'none'},
   },
-  // A phone shows the short header. The full one, which names the values'
-  // source, stays for assistive technology, hidden as VisuallyHidden hides.
-  fullHeader: {
-    position: {default: null, '@media (max-width: 768px)': 'absolute'},
-    width: {default: null, '@media (max-width: 768px)': 1},
-    height: {default: null, '@media (max-width: 768px)': 1},
-    margin: {default: null, '@media (max-width: 768px)': -1},
-    padding: {default: null, '@media (max-width: 768px)': 0},
-    overflow: {default: null, '@media (max-width: 768px)': 'hidden'},
-    clip: {default: null, '@media (max-width: 768px)': 'rect(0, 0, 0, 0)'},
-    whiteSpace: {default: null, '@media (max-width: 768px)': 'nowrap'},
-    borderStyle: {default: null, '@media (max-width: 768px)': 'none'},
-    insetBlockStart: {default: null, '@media (max-width: 768px)': 0},
-    insetInlineStart: {default: null, '@media (max-width: 768px)': 0},
-  },
-  phoneHeader: {
-    display: {default: 'none', '@media (max-width: 768px)': 'inline'},
-  },
 });
 
-/** The narrowest mode column, which sets the table's minimum width. */
-const PHONE_MODE_COLUMN = 68;
-
-const modeColumnWidths: TablePlugin<Record<string, unknown>> = {
-  transformTable: props => ({
-    ...props,
-    xstyle: [...props.xstyle, styles.modeColumns],
-  }),
-  transformHeaderCell: (props, column) =>
-    column.key === 'light' || column.key === 'dark'
-      ? {
-          ...props,
-          htmlProps: {
-            ...props.htmlProps,
-            style: {
-              ...props.htmlProps.style,
-              width: 'var(--docs-color-mode-column)',
-              minWidth: 'var(--docs-color-mode-column)',
-            },
-          },
-        }
-      : props,
-};
+const modeColumnWidthsPlugin = modeColumnWidths<Record<string, unknown>>(
+  key => key === 'light' || key === 'dark',
+  styles.modeColumns,
+);
 
 /**
  * Where a table's values come from, and the mode column headers that say so.
@@ -93,24 +61,6 @@ const SOURCE_HEADERS = {
   theme: {light: 'Neutral theme (light)', dark: 'Neutral theme (dark)'},
   core: {light: 'Core default (light)', dark: 'Core default (dark)'},
 } as const;
-
-/** The mode column headers a phone shows. */
-const PHONE_HEADERS = {light: 'Light', dark: 'Dark'} as const;
-
-/**
- * A mode column's header: the full header, and on a phone a short one that
- * fits the swatch-only column. Assistive technology reads the full header.
- */
-function ModeHeader({full, short}: {full: string; short: string}) {
-  return (
-    <>
-      <span {...stylex.props(styles.fullHeader)}>{full}</span>
-      <span aria-hidden="true" {...stylex.props(styles.phoneHeader)}>
-        {short}
-      </span>
-    </>
-  );
-}
 
 function ModeValue({value, mode}: {value: string; mode: 'light' | 'dark'}) {
   return (
@@ -141,7 +91,7 @@ export function ColorTokenTable({
     return (
       <Table
         data={data as Record<string, unknown>[]}
-        plugins={{modeColumnWidths}}
+        plugins={{modeColumnWidths: modeColumnWidthsPlugin}}
         columns={[
           {
             key: 'tokenName',

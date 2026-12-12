@@ -24,6 +24,7 @@
 import * as stylex from '@stylexjs/stylex';
 import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {neutralTheme} from '@astryxdesign/theme-neutral/built';
+import type {StyleXStyles} from '@stylexjs/stylex';
 import type {CSSProperties} from 'react';
 import {ColorValueText, ContextSwatch} from '../tokens/ColorSwatch';
 import {themeTokenCss, themeTokenForMode} from '../tokens/helpers';
@@ -70,9 +71,12 @@ const styles = stylex.create({
 export function InlineSwatch({
   token,
   mode,
+  xstyle,
 }: {
   token: string;
   mode: 'light' | 'dark';
+  /** Styles a caller adds to the tag, such as letting its value wrap. */
+  xstyle?: StyleXStyles;
 }) {
   const side = mode === 'dark' ? 1 : 0;
   const color = swatchColors[token]?.[side];
@@ -82,7 +86,7 @@ export function InlineSwatch({
     return <>{`{@swatch ${token} ${mode}}`}</>;
   }
   return (
-    <span style={TABLE_TOKENS} {...stylex.props(styles.tag)}>
+    <span style={TABLE_TOKENS} {...stylex.props(styles.tag, xstyle)}>
       <ContextSwatch
         value={color}
         surface={mode}
