@@ -195,11 +195,11 @@ inset meets the viewport edge, so that content taller than either side stays
 inside the viewport (`spec:AST-059` FR4). For example, a DropdownMenu or a
 MoreMenu in a scrolled list can open far above its trigger or off screen, and
 a submenu flyout aligned to its row's top takes the same pair of insets.
-Separately, a tall Tooltip fitted to the room above its trigger on a phone
-takes the wrong size and position. A layer above its trigger at its own size,
-and a menu flipped to its other side, land beside their trigger. Chromium and
-WebKit resolve every inset against the scrolled anchor. As with the INV5 gap,
-Firefox is in the full-support tier.
+Separately, after such a scroll, a tall Tooltip fitted to the room above its
+trigger on a phone takes the wrong size and position. A layer above its
+trigger at its own size, and a menu flipped to its other side, land beside
+their trigger. Chromium and WebKit resolve every inset against the scrolled
+anchor. As with the INV5 gap, Firefox is in the full-support tier.
 
 INV21 gap: in Chromium, a trigger inside SVG `<foreignObject>` cannot be a
 CSS anchor, so an anchored surface for it opens at the viewport corner.
@@ -358,9 +358,9 @@ In the full-support tier, Firefox has two placement gaps that this record
 names under INV5 and INV21: a layer whose direction differs from the document
 root's can land at the far inline edge; and a layer that its own option places
 from its anchor at its block-start edge, with a block-end inset that is not
-`auto`, ignores a scroll of the page or of a container around its trigger, and
-a tall Tooltip fitted to the room above its trigger on a phone takes the wrong
-size and position.
+`auto`, ignores a scroll of the page or of a container around its trigger,
+and, after such a scroll, a tall Tooltip fitted to the room above its trigger
+on a phone takes the wrong size and position.
 
 ### Current Popover lifecycle and light dismissal
 
