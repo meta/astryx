@@ -19,14 +19,7 @@
  * - /packages/cli/assets/templates/blocks/components/Timestamp/ (showcase blocks)
  */
 
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {Text} from '../Text';
 import type {TextType, TextSize, TextColor, TextWeight} from '../theme/types';
@@ -36,6 +29,8 @@ import {useLocale} from '../i18n/useLocale';
 import {useCalendarSystem} from '../i18n/useCalendarSystem';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
+import {lazySurface, LazySurfaceBoundary} from '../utils/lazySurface';
+import {composeEventHandlers} from '../utils/composeEventHandlers';
 import {
   LINK_TRIGGER,
   ROLELESS_TRIGGER,
@@ -65,7 +60,9 @@ registerEnglishFallback(english);
 // Load the overlay lazily so a card-less Timestamp — the default — never
 // bundles HoverCard or the copy affordance's Icon/IconButton. Mirrors the code
 // split the read-only Tooltip path used before it.
-const LazyTimestampHoverCard = lazy(async () => import('./TimestampHoverCard'));
+const LazyTimestampHoverCard = lazySurface(
+  async () => import('./TimestampHoverCard'),
+);
 
 // =============================================================================
 // Types
@@ -407,6 +404,9 @@ export function Timestamp({
   );
   // The open card's id, which the card reports as it shows and hides.
   const [openCardId, setOpenCardId] = useState<string | null>(null);
+  // The card did not download. The next hover or focus asks for it again.
+  const [isCardUnavailable, setIsCardUnavailable] = useState(false);
+  const retryCard = () => setIsCardUnavailable(false);
   // A new trigger needs a new card. The old card unmounts without reporting
   // its hide, so forget its id. Without a link, the link component does not
   // matter.
@@ -637,6 +637,15 @@ export function Timestamp({
             {controls: rest['aria-controls']},
             {id: openCardId, isOpen: openCardId != null},
           )
+        : null)}
+      {...(isCardUnavailable
+        ? {
+            onPointerEnter: composeEventHandlers(
+              rest.onPointerEnter,
+              retryCard,
+            ),
+            onFocus: composeEventHandlers(rest.onFocus, retryCard),
+          }
         : null)}>
       {displayText}
     </time>
@@ -649,6 +658,7 @@ export function Timestamp({
       href={href}
       {...computeTargetAndRel(target, rel)}
       {...focusOutlineProps.focusVisible(styles.link)}
+      {...(isCardUnavailable ? {onFocus: retryCard} : null)}
       {...(showTooltip
         ? labelledTriggerAttributes(
             LINK_TRIGGER,
@@ -676,7 +686,9 @@ export function Timestamp({
         {content}
       </Text>
       {showTooltip && (
-        <Suspense fallback={null}>
+        <LazySurfaceBoundary
+          resetKey={!isCardUnavailable}
+          onLoadFailure={() => setIsCardUnavailable(true)}>
           <LazyTimestampHoverCard
             key={trigger.count}
             getLines={getLines}
@@ -684,7 +696,7 @@ export function Timestamp({
             triggerRef={isLinked ? linkRef : timeRef}
             onCardOpenChange={setOpenCardId}
           />
-        </Suspense>
+        </LazySurfaceBoundary>
       )}
     </>
   );

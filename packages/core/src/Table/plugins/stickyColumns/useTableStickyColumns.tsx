@@ -332,7 +332,10 @@ const stickyStyles = stylex.create({
       backgroundOrigin: 'border-box',
       backgroundClip: 'border-box',
       transitionProperty: 'background-color',
-      transitionDuration: durationVars['--duration-fast'],
+      transitionDuration: {
+        default: durationVars['--duration-fast'],
+        '@media (prefers-reduced-motion: reduce)': '0s',
+      },
       transitionTimingFunction: easeVars['--ease-standard'],
     },
     // padding-box keeps the base off the cell's collapsed divider border.
@@ -375,7 +378,14 @@ const shadowStyles = stylex.create({
         ':is([dir="rtl"] *)': 'translateX(-100%)',
       },
       pointerEvents: 'none',
-      transition: 'opacity 150ms ease',
+      transitionProperty: 'opacity',
+      // On a coarse pointer the shadow keeps its short cross-fade.
+      transitionDuration: {
+        default: '150ms',
+        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+          '0s',
+      },
+      transitionTimingFunction: 'ease',
       opacity: `var(${SHADOW_VAR_START}, 0)`,
       backgroundImage: {
         default: `linear-gradient(to right, ${SHADOW_TINT}, transparent)`,
@@ -401,7 +411,14 @@ const shadowStyles = stylex.create({
         ':is([dir="rtl"] *)': 'translateX(100%)',
       },
       pointerEvents: 'none',
-      transition: 'opacity 150ms ease',
+      transitionProperty: 'opacity',
+      // On a coarse pointer the shadow keeps its short cross-fade.
+      transitionDuration: {
+        default: '150ms',
+        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+          '0s',
+      },
+      transitionTimingFunction: 'ease',
       opacity: `var(${SHADOW_VAR_END}, 0)`,
       backgroundImage: {
         default: `linear-gradient(to left, ${SHADOW_TINT}, transparent)`,

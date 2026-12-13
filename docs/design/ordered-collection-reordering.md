@@ -25,7 +25,7 @@ deciding_specs: [spec:AST-103]
 ```json
 {
   "paths": [
-    "packages/lab/src/ListInput/**",
+    "packages/core/src/ListInput/**",
     "packages/core/src/TransferList/**"
   ]
 }
