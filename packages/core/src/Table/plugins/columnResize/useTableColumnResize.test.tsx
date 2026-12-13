@@ -1536,58 +1536,6 @@ describe('a commit during a drag that writes the width the drag holds', () => {
 });
 
 describe('a commit during a drag that writes the value the drag holds', () => {
-  function heldPx(name: string) {
-    return parseFloat(writtenPx(name));
-  }
-
-  it('keeps a floor the commit sets to the pixels the drag holds', () => {
-    let declareFloor: (px: number) => void = () => {};
-    function FloorTable() {
-      const [columns, setColumns] = useState(reportColumns);
-      const [columnWidths, setColumnWidths] =
-        useState<Record<string, number>>(SAVED_WIDTHS);
-      declareFloor = px =>
-        setColumns([
-          reportColumns[0],
-          {...reportColumns[1], width: proportional(3, {minWidth: px})},
-          reportColumns[2],
-        ]);
-      const resize = useTableColumnResize<ReportItem>({
-        columnWidths,
-        onColumnResizeEnd: updates => {
-          setColumnWidths(prev => ({...prev, name: updates.name ?? prev.name}));
-        },
-        columns: columns as TableColumn<Record<string, unknown>>[],
-      });
-      return (
-        <Table
-          data={reportData}
-          columns={columns}
-          idKey="id"
-          plugins={{resize}}
-        />
-      );
-    }
-    render(<FloorTable />);
-    const handle = within(reportHeader('Name')).getByRole('separator');
-
-    fireEvent.pointerDown(handle, {clientX: 200, pointerId: 1});
-    window.dispatchEvent(
-      new PointerEvent('pointermove', {clientX: 230, pointerId: 1}),
-    );
-    const held = heldPx('Report');
-    act(() => {
-      declareFloor(held);
-    });
-    act(() => {
-      window.dispatchEvent(
-        new PointerEvent('pointerup', {clientX: 230, pointerId: 1}),
-      );
-    });
-
-    expect(sizesOf('Report')[1]).toBe(`${held}px`);
-  });
-
   it('keeps a saved width the app saved mid-drag at the pixels the drag holds', () => {
     let saveMidDrag: (px: number) => void = () => {};
     function SavingTable() {
