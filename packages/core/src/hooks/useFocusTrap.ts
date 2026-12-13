@@ -461,9 +461,9 @@ export function useFocusRegionContainment(
         const last = stops[stops.length - 1];
         const wrapTab = (target: HTMLElement) => {
           if (wrapFocus(event, target)) {
-            // The press is cancelled, so focus stays in the region. A target
-            // that already has focus gets no focus event to clear the flag,
-            // and a later click outside must not pull focus back in.
+            // The wrap cancels the press, so focus stays in the region. A target
+            // that already has focus gets no focus event. Clear the flag here, or
+            // a later click outside pulls focus back in.
             isKeyboardNavigationRef.current = false;
           }
         };
