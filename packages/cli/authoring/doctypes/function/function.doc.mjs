@@ -28,7 +28,7 @@ export const doc = {
     {
       name: 'name',
       type: 'string',
-      description: "Export name, e.g. 'search' | 'useMediaQuery'.",
+      description: 'Export name, e.g. `search` or `useMediaQuery`.',
       required: true,
     },
     {

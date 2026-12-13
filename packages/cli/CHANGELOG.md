@@ -1,5 +1,115 @@
 # @astryxdesign/cli
 
+# 0.7.24
+
+#### New Features
+
+- Docs the CLI ships can show pictures: an `image` block in a section, and a picture on a do or don't item (`{text, image}`). `astryx docs`, `--json` and `docs()` print each picture as its text alternative (an `Image: <alt>` line, or an item's text then `(Image: <alt>)`), so their response types and the `ReferenceContentBlock` union are unchanged. `docs(topic, section, {images: true})` returns the pictures themselves, with docsite paths, through its own `…WithImages` response types. An integration's own docs author no images: `astryx doctor integration docs` and `astryx integration check` report `image_in_integration_doc`.
+- Docs can write a swatch tag, `{@swatch <token> <mode>}`, for a color token's value in light or dark mode. `astryx docs`, `docs()` in text and `--json`, and search show the tag as the color in the neutral theme, such as `#000000`, or `#00000014` when it is translucent. `docs()` with `{swatches: true}` keeps each tag as written, for a surface that draws a swatch. Doctor warns on a tag that names no color token or mode, and `integration verify` warns when an integration that writes tags admits a CLI that shows them as written.
+- Three new `CommandPalette` blocks: Filter Chips turns typed `key:value` filters into removable chips, Drill In opens a result's actions or preview inside the palette, and Ask answers a question in the palette with a streamed reply (#14779)
+
+#### Fixes
+
+- `astryx template <name> --skeleton` reads the page's layout from its parsed JSX instead of text lines, so it no longer finds the page by the first `return (`, ends a tag at the first `>`, puts a slot element's props on its parent, or skips a stack for setting no spacing. (#14726)
+- `astryx build` with no query now refuses an unknown `--type` or a `--limit` that is not a positive integer, as it does with a query and as its exit codes say. Before, `astryx build --type componet` or `astryx build --limit 0` printed the playbook and exited 0, so the typo went unnoticed. The `build()` function does the same: with no query it now throws `ERR_INVALID_ARGUMENT` for those options instead of returning the playbook. A known `--type` and a positive integer `--limit` still give the playbook, which they do not filter.
+- Config errors from `astryx init` and `astryx experimental icon use`, and upgrade codemod warnings, now show an ignored file as `protected (excluded by .gitignore)` instead of `protected by excluded by .gitignore`. Other protection reasons, such as a symbolic link or a path outside the operation root, read the same way.
+- The default `astryx component <Name>` answer (`--detail compact`) for a component documented inside another component's doc takes its Usage section from that component's own examples. Before, the scoped doc it read held no examples, so that answer built a line from required props, or printed no Usage section when the component has none. `--detail brief`, `--detail full` and `--json` are unchanged.
+- The `CodeBlock` tokenizer migration generates calls to a value import of `createCodeLanguage` that is visible at the rewritten blocks, even when the file has a type-only import or a shadowed alias.
+- `astryx component --list --detail compact` names the commands in a component's description with the project's command, as a read of that component already does. Before, the list printed a bare `astryx …` command, for example `` `astryx hook useCollapsible` `` in `Collapsible`'s description, which does not run in a project without a global `astryx`. Under `--json` the `description` field keeps the bare command, as before.
+- A component read with `--zh`, `--dense` or `--lang zh|dense` now keeps the requested language or format in the follow-up commands it prints, when it prints them: the `--props` and `--detail full` commands, and the commands that read the component's pieces, in the default short answer and at `--detail full`. The short answer of a hook documented with props (`hook <name> --zh --detail compact`) does the same. Before, those commands left the option out, so running one as printed gave the default doc.
+- When run from a subdirectory, `astryx discover` omits catalog packages declared by name in the nearest `package.json` from its available list.
+- `astryx docs` text names the commands in a doc's description with the project's command, as it already did in the doc's body and in namespace summaries: in a topic read, its `--index`, the rows of `astryx docs`, and the suggestions after an unknown topic. Before, these printed a bare `astryx …` command, for example `` `astryx init --to` `` in `docs cli/skill-places`, which does not run in a project without a global `astryx`. Under `--json`, `description` fields and an error's `suggestions` keep the bare command, as before. A skill's text, in `astryx docs skills/<name>` and in the body of each `SKILL.md` that `astryx` writes, now names a command in its doc's description with the project's command, as the body already did. The skill's own `description` keeps the bare command in the `SKILL.md` front matter, the `astryx docs skills` rows and `--json`; in text, the suggestions after an unknown skill name its commands with the project's command.
+- `astryx integration add` names the flag you passed, such as `--type`, when it refuses an option another contribution kind takes, instead of its internal name `templateType`.
+- `astryx search <query> --type hook`, `--type template`, `--type doc` or `--type theme` that finds nothing now points to that domain's listing (`astryx hook --list`, `astryx template`, `astryx docs` or `astryx theme list`). Before, a no-match search with any `--type` said `Try a broader term, or browse: astryx component --list`. An open search and `--type component` still point to `astryx component --list`, and an open search without `@astryxdesign/core` still points to `astryx docs`.
+- `astryx template <name>` with `--type page`, `--type block` or `--package` now says when the filter, not the name, left out a template that name selects. Before, `astryx template dashboard --type block` failed with `Unknown template "dashboard"` and suggested `dashboard` itself. It now says `No block template "dashboard"` and lists the templates of that name the filters left out, with their kind and package: `dashboard (page template in @astryxdesign/core)`. When an integration template replaces that Core id, the list can name the replacement the bare id selects, for example `acme-dashboard (page template in @acme/widgets that replaces dashboard)`. The list follows the shared not-found rule. A component or hook hint (`astryx component …` or `astryx hook …`) goes after the last template suggestion that matches the typed name at least as well under that rule, or first if none does. If the hint would come last, the list stays unchanged; otherwise the last template suggestion drops. So with `acme-table` replacing `table`, `astryx template table --type block` suggests `astryx component Table` instead of `acme-table`. A template whose own id is the typed name keeps its place. A name that no template has, filtered or not, keeps the `Unknown template` message and its suggestions. The error code stays `ERR_UNKNOWN_TEMPLATE`.
+- `astryx template <name>` with a `--type` other than `page` or `block` now refuses the type, as `--list` does, instead of calling an existing template unknown. An empty `--type` is now refused too, where main ignored it: `astryx template dashboard --type ""` printed the template and `astryx template --list --type ""` listed every template, both with exit 0.
+- The `classic-gallery`, `library`, `dashboard-comparison` and `dashboard-progress` page templates build their frames from `AspectRatio` and `VStack` instead of raw `<div>`s, so they follow the agent docs’ “No `<div>`” rule; each renders pixel-identically. (#14756)
+- `astryx theme list --package <package>` and `astryx theme add --list --package <package>` no longer say "No themes are available in this project." when the filter matches no theme. The text says no themes match the `--package` value and names the list command to run without the filter. The JSON stays `data: []` and the exit code stays 0.
+- `upgrade --list --from` names a migration command that runs as given: it keeps `--path`, `--force`, `--codemod`, `--skip-codemod` and `--integration`, and is left out when `--from` is not a version.
+
+#### Documentation
+
+- In the English docs topics, the prose, lists and tables write the component and hook names they refer to as code, such as `Heading` and `useMediaQuery`, so `astryx docs` shows them as code and the docsite links each one to its page. Section titles, headings and code labels, and the `--dense` and `--zh` versions of a topic, are unchanged.
+
+#### Other Changes
+
+- Internal: the prop-drift comparison takes a `callbacks` option that Astryx's own repository test sets. `astryx doctor integration components` and `astryx integration check` do not set it, and the `PropDriftFinding` and `PropDriftReport` types `@astryxdesign/cli/api` exports are unchanged.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @dante01yoon
+- @ernestt
+- @imdreamrunner
+- @jonxsong
+- @marie-lucas
+- @nynexman4464
+
+---
+
+# 0.7.23
+
+#### New Features
+
+- `astryx upgrade` renames the deprecated `isFullBleed` on `TabList` (DEP-0019) to `edge="bleed"`, removes `isFullBleed={false}`, and drops `isFullBleed` beside an `edge` that is a fixed string. It keeps `isFullBleed` with a `TODO(astryx upgrade)` comment where it can't prove the result: where `edge` is computed (it may be undefined, and then `isFullBleed` still applies), on a dynamic `isFullBleed` value, and where the `TabList` also spreads props, which may set `edge`. The deprecated prop keeps working there. `ScrollableArea`'s and `Divider`'s own `isFullBleed` are not changed.
+
+#### Fixes
+
+- A bare `astryx template` marks a template whose doc sets `isReady: false` with `(not ready)` in its grouped list, as `--list` does. (#14747)
+- A family doc whose name is not an export (Chat, Indicator, Layer, Resizable) now imports the members it lists, a compact read of a name typed in another case imports the export's own spelling, and the derived-property theming hint quotes the component key. (#14652)
+- A --limit that does not read as a number, such as `abc` or `5abc`, is refused with the value given (Invalid limit "abc") instead of "NaN", for build, search, discover and experimental icon; a blank --limit is still refused as "0". (#14660)
+- The docs() reference and `astryx docs cli/commands/docs` say that part of a title more than one section of a topic has returns the first of them, as the command does, and neither they nor `astryx docs --help` list that query as an ERR_UNKNOWN_SECTION or exit-1 case any more. A namespace section read that more than one guide matches still fails, and help says so. (#14658)
+- astryx help and astryx manifest --json no longer name full as the --detail default; each read keeps its own default (compact for a component, brief for lists). (#14659)
+  Compatibility: `manifest.data.globalOptions[].default` is no longer present for `--detail`, the only global option that declared one. A consumer of v0.7.22 keeps working: every read still uses the default it used before, and the value it read, `full`, was the default of only some reads (hook, docs and discover component reads), not of component reads (compact), lists (brief) or `theme build` (one line per theme).
+- `astryx integration add <kind>` says "Declared <kind> root … in <manifest>." when it wrote the root, for every kind that declares one, and keeps "Declare" for a `--dry-run` plan; the integration guides show the new line. (#14748)
+- A command without subcommands refuses an extra argument with ERR_INVALID_ARGUMENT instead of dropping it, as the error-codes table says, outside `astryx help` and runs with `--help`, `-h`, `--version` or `-V`, which keep their answer. A command group keeps its words and handles them as before. (#14657)
+  Compatibility: any other run of a command without subcommands that passed extra words and relied on them being ignored now exits 1 with ERR_INVALID_ARGUMENT. Quote a multi-word query, as in `astryx build "analytics dashboard"`, or drop the extra words.
+- Template copy and theme eject name an Astryx package other than Core in their install command when the copied source imports it and the project lacks it, such as `@astryxdesign/theme-neutral` for the `canvas-editor` and `settings-dialog` templates, at the range the CLI declares for it. (#14724)
+- When the answer to an unknown option lists what a command takes, it also says where the global options (--detail, --lang, --zh, --dense, --base) are listed. (#14662)
+- The docs-only MCP server's instructions name the inputs its tools leave out, so a client knows the template tool writes nothing and a @version selector that names another release is an error there. (#14661)
+- The upgrade summary prints a command for each skipped optional Core codemod that runs as printed: the CLI invocation, this run's `--from`, the codemod and the scanned folder. A run whose `--skip-codemod` excludes every selected codemod names them instead of reporting that the codemod was not found. (#14727)
+- Theme docs: the theme READMEs, Core's Quick Start and `astryx docs use-a-theme` now say that the module `astryx theme add` generates already imports the theme's `theme.css` and `fonts.css`. Import them in your own stylesheet only when you wire the theme by hand, or when your toolchain cannot import CSS from a JavaScript module. An app that did both registered each font face twice.
+- Translated component reads keep the props of family members, a dense read no longer shows one member's text under another, component --blocks lists the Core blocks that name the component in alsoExampleFor or alsoShowcaseFor, and --blocks and --showcase use a Core block that names it in alsoShowcaseFor as its showcase. (#14667)
+- `upgrade` prints "No changes needed — your code is already up to date!" only at the end of a run whose codemods, copied compositions and post-codemod hooks wrote no file, that read its source folder, left no copied composition unresolved or with an update or receipt refresh, and whose Core and integration codemods found nothing; never before integration codemods change a file or before the run aborts. (#14734)
+
+#### Documentation
+
+- The plain-slug examples of `astryx theme --help`, `theme add`, `theme use`, `theme eject` and `theme remove` use `stone`, a theme that ships, and the theme template says most of its values are examples that change the theme (only `radius` and four tokens repeat the built-in defaults). (#14746)
+- Chat, ComplexSelector and date input example blocks now behave as their descriptions say (#14650)
+- The `detail-page` template spells its full-bleed tabs `edge="bleed"` instead of the deprecated `isFullBleed`. The page renders the same. The TabList search card lists `edge` instead of `isFullBleed`.
+- Example block descriptions for AppShell, Avatar, Card, CheckboxInput, Code, Pagination and SideNav now match what each block renders, and the Code across text sizes block passes size="inherit" as its description says (#14647)
+- Guides: samples that type-check and prose that matches current behavior (theme wrapper and fonts in the styling paths, the components that need anchor positioning, CLI peer floors, global-mode command lists, and more). (#14643)
+- Hook, theme API, Resizable and Swipe docs now match their TypeScript signatures. 23 public hooks and components that had no doc get one: 18 hooks, such as `useAvatarGroup`, `useTabListContext` and `useIndicator`, get their own `astryx hook` page, and 5 components get an entry in their owning component doc. The theme authoring guide adds a reference table for 18 theme functions and constants. (#14655)
+- Correct ToggleButton's `onPressedChange` event type and Icon Swap block, and match the Token, Tokenizer, Toolbar, Tooltip, TopNav, TransferList, TreeList, Typeahead and VisuallyHidden docs and example blocks to what the components do. (#14646)
+- Spinner through Toast docs, overlays and examples now say what the components do. (#14656)
+- Table and TabList docs and blocks now match the code: hook types and callbacks, sub-component props, and the TabList anatomy. (#14670)
+- Ten page template descriptions say what each page renders (`dashboard`, `settings`, `file-explorer`, `detail-page`, `form-two-column`, `mixed-gallery`, `classic-gallery`, `dashboard-composition`, `library`, `centered-hero`), and the CDN starter page says to build a theme template before importing it. (#14743)
+- The bundled Gothic, Neutral and Y2K theme templates carry the corrected theme descriptions. (#14653)
+- The CLI README, API JSDoc, response-type docs, themeBuild docs and --dense help now match the CLI's real output and fields. (#14649)
+- The Dialog position codemod no longer calls itself optional or says the physical left/right still work, and the Switch labelSpacing codemod no longer says "default" keeps working: Core 0.3.0 removed both. (#14732)
+- The `discover()`, `init()` and `integrationExampleScope()` examples and the font-setup, RTL and responsive guide examples compile in a TypeScript app with `strict: true`. (#14751)
+- The `gapReport()`, `render()`, `iconAdd()`, `iconMap()`, `iconUse()` and `integrationAddCodemod()` docs mark the parameters their signatures require (including the `options` object of `iconAdd()` and `integrationAddCodemod()`), say when to pass `undefined`, and name `iconUse()`'s parameter `selector`. (#14752)
+- The i18n guides and the Drawer through Link example blocks now match the code. (#14654)
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @imdreamrunner
+- @kentonquatman
+
+---
+
+# 0.7.22
+
+---
+
+# 0.7.21
+
+---
+
 # 0.7.20
 
 #### Experimental APIs
@@ -227,6 +337,8 @@ Thanks to everyone who contributed to this release:
 ---
 
 # 0.7.17
+
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### Experimental APIs
 
@@ -3882,6 +3994,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.7.0
 
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 #### Breaking Changes
 
 - `theme add` now imports built themes; use `theme eject` to copy theme source. (#7138)
@@ -5053,6 +5167,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.5.0
 
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 #### Breaking Changes
 
 - Banner: the collapse axis moves onto one `collapsible` prop, and content can opt out of collapsing (#5255)
@@ -5263,6 +5379,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.4.0
 
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 #### Breaking Changes
 
 - DropdownMenu's two item modes are peers again. Compound mode gains a `DropdownMenuDivider` component (aliased as `ContextMenuDivider` and `BreadcrumbMenuDivider`), which the data path also renders, so `{type: 'divider'}` and `<DropdownMenuDivider />` produce identical DOM, spacing, and theme target. Data mode gains `endContent` and `description`, so an `items` row can carry a shortcut hint or secondary text without dropping to compound mode. Its `label` widens from `string` to `ReactNode`, matching compound mode: the narrowing existed only because rows were keyed by label, and they no longer are (#4953).
@@ -5331,6 +5449,8 @@ Thanks to everyone who contributed to this release:
 ---
 
 # 0.3.0
+
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### Breaking Changes
 
@@ -5509,6 +5629,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.1.8
 
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 #### Breaking Changes
 
 - Avatar and AvatarGroup adopt Icon's abbreviated size scale — `size` now takes `xsm`/`sm`/`md`/`lg`/`xl` instead of `tiny`/`xsmall`/`small`/`medium`/`large`. Pixel values are unchanged (20/24/36/48/128px) and the default is now `md` (still 36px, formerly `small`). Avatar's tiers stay larger than Icon's because avatars align with media rather than glyphs. Run `astryx upgrade` to migrate call sites. (#2672)
@@ -5548,6 +5670,8 @@ Thanks to everyone who contributed to this release:
 ---
 
 # 0.1.7
+
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### New Features
 
@@ -5720,6 +5844,8 @@ Thanks to everyone who contributed to this release:
 ---
 
 # 0.1.2
+
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### Breaking Changes
 
@@ -5926,6 +6052,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.0.15
 
+> **Correction:** `astryx upgrade` requires `--from`, and it has no `--codemod-only` flag. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`. `drop-xds-prefix-imports` is registered under 0.1.0, so it runs only when 0.1.0 or later is installed. `migrate-theme-selectors-to-data-attrs` is optional; run it with `npx @astryxdesign/cli upgrade --from <your previous version> --codemod migrate-theme-selectors-to-data-attrs --apply`.
+
 #### Breaking Changes
 
 - **New `astryx upgrade` codemods** — This release ships codemods for the DatePicker→Input rename (`rename-date-picker-to-input`), Stack `element`→`as` (`rename-stack-element-to-as`), Chat `isStreaming`→`isStopShown` (`rename-isStreaming-to-isStopShown`), imperative `ref`→`handleRef` (`rename-imperative-ref-to-handleRef`), the menu/selector `children`→`endContent` move (`migrate-item-children-to-endcontent`), and the selector function-children→`renderOption` move (`migrate-selector-children-to-render-option`). The bare-name migration (`drop-xds-prefix-imports`) and the theme `migrate-theme-selectors-to-data-attrs` codemod ship as optional, run them explicitly. (#2879, #2957)
@@ -6005,6 +6133,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.0.13
 
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 #### Codemods
 
 - `toolbar-density-to-size` — Migrate Toolbar `density` prop to `size` (#1448)
@@ -6039,6 +6169,8 @@ npx astryx upgrade --apply --to 0.0.13
 
 # 0.0.12
 
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`. `add-is-icon-only` is optional, so name it: `npx @astryxdesign/cli upgrade --from <your previous version> --codemod add-is-icon-only --apply`.
+
 #### Codemods
 
 - `add-is-icon-only` — Add `isIconOnly` to icon-only Button and ToggleButton usages (#1257)
@@ -6053,6 +6185,8 @@ npx astryx upgrade --apply --to 0.0.12
 
 # 0.0.10
 
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 #### Codemods
 
 - `remove-size-props` — Remove `size` prop from StatusDot and ProgressBar (#966)
@@ -6066,6 +6200,8 @@ npx astryx upgrade --apply --to 0.0.10
 ---
 
 # 0.0.8
+
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### New Features
 
@@ -6087,6 +6223,8 @@ npx astryx upgrade --apply --to 0.0.8
 
 # 0.0.7
 
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 #### Codemods
 
 - `rename-banner-variant-to-container` — Banner `variant` → `container` (#814)
@@ -6100,6 +6238,8 @@ npx astryx upgrade --apply --to 0.0.7
 ---
 
 # 0.0.6
+
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### Codemods
 
@@ -6119,6 +6259,8 @@ npx astryx upgrade --apply --to 0.0.6
 ---
 
 # 0.0.5
+
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install 0.0.6 or later, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### New Features
 
@@ -6154,6 +6296,8 @@ npx astryx upgrade --apply --to 0.0.6
 ---
 
 # 0.0.2
+
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### New Features
 

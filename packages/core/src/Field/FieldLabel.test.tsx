@@ -21,13 +21,13 @@ import {themeProps} from '../utils/themeProps';
 import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 
 describe('FieldLabel', () => {
-  it('sets the label in the semibold weight', () => {
+  it('sets the label in the medium weight', () => {
     // A 500 weight resolves to the regular face in fonts with no 500 face.
     render(<FieldLabel label="Email" inputID="email-input" />);
     const label = screen.getByText('Email').closest('label');
     expect(label).not.toBeNull();
     expect(declaredValue(label as Element, 'font-weight')).toBe(
-      'var(--font-weight-semibold)',
+      'var(--font-weight-medium)',
     );
   });
 

@@ -39,10 +39,25 @@ integration's, and `spec:AST-047` turns the edges into moves a reader can
 follow.
 
 This record owns how a doc gets its one home in the tree, how a route is formed,
-how `astryx docs` reads the tree, and what `astryx doctor` checks. It places the
+how `astryx docs` reads the tree, what `astryx doctor` checks, how a
+section shows an image on each surface, and how a doc shows a color token's
+value. It places the
 CLI's own docs and the namespace docs and guides each integration ships, and
 gives every other doc a home in a generated level named for its category,
 Guides or Foundations.
+
+A section of a doc the CLI ships may show an image, such as a chart or an
+annotated screenshot, where a picture explains faster than prose. A person on
+the docsite sees the picture; an agent or a person in a terminal reads the
+same section and gets its description, so no reader loses what the picture
+says (FR16).
+
+A doc that tells readers which color token to use, such as a table of the
+tokens each chart part uses, can show the token's color where it names the
+token. A person on the docsite sees a swatch and the color's value, read from
+the theme the docsite's token pages show, so the page changes when the token's
+value changes and never shows a stale color. An agent or a person in a
+terminal reads the same value as text (FR17).
 
 A long flat topic can become a namespace of short guides, so a reader loads only
 the guide that answers. The split keeps the unambiguous reads a released
@@ -55,12 +70,15 @@ and references from other packages are an open question (OQ2).
 ## Non-goals
 
 - How a docsite page looks, and how the docsite shows flat topics. FR14 states
-  which page holds a namespace's content and where each of its addresses leads;
-  the page design is the docsite's.
-- A top-level browse of every provider. It is a later phase.
+  which page holds a namespace's content and where each of its addresses leads,
+  FR16 states how a page shows an image, and FR17 states how a swatch tag
+  shows; the rest of the page design is the docsite's.
+- A top-level browse of every provider.
 - Aliases and audiences. `aliases` and `audience` stay reserved fields that a
   doc may not set.
 - Rendering `collection` blocks. A topic that uses one fails to load.
+- Zoom, lightboxes, galleries, video, and animated images. A doc's image is a
+  still picture in the flow of its section.
 - Equivalent internal implementations remain valid when they satisfy this
   contract. The compiler's modules, the docsite's build scripts, and the files
   a split creates are implementation.
@@ -265,9 +283,11 @@ and references from other packages are an open question (OQ2).
   or placed guide whose text writes a doc token (`{@command …}`, `{@pm …}`,
   `{@pm-only …}`; an escaped `{@@…}` is not one) needs the range from the
   first CLI that renders tokens, since an older one shows them as written;
-  `integration verify` warns without it (`doc_tokens_need_cli`). Component
-  docs, template docs and `agentDocs.append` lines are not yet covered by
-  that warning.
+  `integration verify` warns without it (`doc_tokens_need_cli`). A swatch tag
+  (FR17) needs the range from the first CLI that renders swatch tags, a later
+  release, and `integration verify` reports that floor under the same code, so
+  a package that writes both needs the later floor. Component
+  docs, template docs and `agentDocs.append` lines get no such warning.
 - **FR12 — Every doc has a named home.** Every flat topic, the CLI's and
   each integration's, MUST sit in the generated level for its category, in the
   order the topic list reads: `foundations` (Foundations) for a foundations
@@ -314,7 +334,10 @@ and references from other packages are an open question (OQ2).
   read the tree through the CLI's public docs API. A root namespace with a
   guide below it MUST be one page at the namespace's slug: the namespace's own
   content, then every guide below it in tree order, as the read
-  `astryx docs <namespace> --depth all --detail full` returns it. A nested
+  `astryx docs <namespace> --depth all --detail full` returns it, except that
+  each image shows as FR16 states and each swatch tag as FR17 states,
+  because the docsite makes that read through `docs()` with `images: true`
+  and `swatches: true`. A nested
   namespace's own content opens its guides on that page, and typed docs below
   the namespace open only in `astryx docs`. A topic that becomes a namespace (FR13) therefore keeps its
   address, its sidebar group, and its text. The slug of each guide and nested
@@ -363,13 +386,223 @@ skill `<name>`: <description> Read it with `astryx docs skills/<name>`.``,
   stale, kept and leftover integration skill files and skills left out, in a
   project that keeps only the block too; and `discover` lists each package's
   `skills`.
+- **FR16 — A section may show an image, and every read keeps what it says.**
+  A section of a flat topic or placed guide that the CLI ships MAY show a
+  picture in two ways, and in no other: an `image` block, which stands on
+  its own in the section, and an item image, which belongs to one item of a
+  `do` or `dont` list.
+  - **Shape.** An image block is
+    `{type: 'image', src, alt, caption?, darkSrc?}`. An item image is a `do`
+    or `dont` list item written
+    `{text, image: {src, alt, darkSrc?}}` in place of a string; the item's
+    `text` is what the item says, as a string item does, and serves as the
+    picture's caption, so an item image has none of its own. An image that
+    adds nothing a reader needs beyond the text around it sets
+    `decorative: true` in place of `alt`. `alt` is the picture's text
+    alternative: what it shows that the reader needs, in one or two
+    sentences, as plain text that every surface shows as written. `caption`
+    is a line shown with the picture and holds the inline text prose holds:
+    links, `{@link}` targets, and doc tokens, which resolve as they do in
+    prose. `src` and `darkSrc` each name a file by its path below the
+    docsite's docs image folder, `apps/docsite/public/docs-images/`, and the
+    path's first segment is the `name` of the doc that holds the image, so a
+    doc's images move and go with it. An image carries no size; the docsite
+    reads it from the file.
+  - **Files.** Each file is a still PNG, JPEG, or WebP image. A file whose
+    name ends in `@2x` before its extension, or before an optional `.dark`
+    marker and its extension (`chart@2x.dark.png`), holds two pixels per CSS
+    pixel and has even pixel dimensions; any other file holds one. An
+    image's size is its file's pixel size divided by that density. `darkSrc`
+    MUST carry the same density marker and pixel size as `src`, so a mode
+    change moves nothing.
+  - **Validation.** The doc MUST fail to load, as a doc with any other
+    invalid block does, with a diagnostic that names the section, the field,
+    and the fix, when an image has no non-empty `alt` and no
+    `decorative: true`, has both, has an `alt` holding a `{@link}` target or
+    a doc token, has a `src` or `darkSrc` that is absolute, a URL, holds
+    `..`, has a first segment that is not its doc's name, or ends in another extension,
+    or sets any other field; when an item image sets `caption`; and when an
+    item of an `ordered` or `unordered` list is anything but a string. The
+    docsite build MUST fail when `src` or `darkSrc` names no file, when it
+    cannot read a file's pixel size, when a file is animated, when an `@2x`
+    file has an odd dimension, when `src` and `darkSrc` differ in density
+    marker or pixel size, and when a file in the docs image folder is one no
+    image names. That last check passes over a file whose name is exactly one
+    the repository's root `.gitignore` lists, such as `.DS_Store`; every other
+    file in the folder, dotfiles included, is checked.
+  - **Where.** Only `sections[].content` holds an image block, and only an
+    item of a `do` or `dont` list in it holds an item image. A table cell, a
+    caption, a typed doc's `notes`, a component doc, and a namespace doc's
+    `blocks` hold neither. A picture of one do or one don't is that item's
+    image; a picture that shows several items at once is an image block
+    placed before their lists.
+  - **Included content.** A token reference includes every block of the
+    section it names, so an image in that section, block or item, comes
+    with it. The including read shows an included image as it shows its
+    own: as text by default and as the image with `{images: true}`, its
+    paths still naming the folder of the doc that holds it. The other
+    blocks it includes read as they read in their own section. A `reference`
+    block includes a typed doc, or another doc's title and summary, and
+    neither holds an image.
+  - **Authoring boundary.** The authoring types `@astryxdesign/cli/authoring`
+    publishes, `ReferenceDoc`, `ReferenceSection`, and
+    `ReferenceTranslationDoc`, and the field reference that projects them,
+    hold neither form: a published list item stays a string. INV34's type
+    check and INV35's `integration check` therefore hold an integration's
+    docs to types without images. The loader accepts an image only in a doc
+    the CLI ships, typed by a doc type internal to the CLI. An integration's
+    doc MUST NOT author either form, and `astryx doctor integration docs`
+    MUST fail on one it authors; an image its token reference includes from
+    a CLI doc is the CLI's, and shows as included content does. FR16 limit:
+    an integration's docs author no images.
+  - **Languages.** A translation (`docsZh`, `docsDense`) MAY give an image
+    block's index `{type: 'image', alt?, caption?}`, which replaces that
+    text in that language's read. In a translation's `list` entry over a
+    list that holds an item image, each item, by index, MAY be a string,
+    which replaces the item's `text`, `{text, alt?}`, which also replaces
+    its image's `alt`, or `null`; an item the entry leaves out or sets to
+    `null` keeps the base item. `src`, `darkSrc`, and `decorative` always
+    come from the base doc. The load MUST fail when a translation gives
+    `alt` to a decorative image or to an item without an image, and it
+    checks each image as the translated read shows it, so a translated
+    `alt` that is blank or holds a `{@link}` target or a doc token fails
+    as the base doc's would. An entry of another type at an image block's
+    index changes nothing, as a mismatched entry at any block does. A read
+    in a language without such an entry prints the base doc's text.
+  - **Text and JSON reads.** A read MUST print an image block as its text: a
+    line `Image: <alt>`, then its caption as its own line when it has one; a
+    decorative image block prints only its caption, or nothing. It MUST
+    print an item with an image as one string item: its `text`, then
+    `(Image: <alt>)`, or its `text` alone when the image is decorative.
+    `--json` and `docs()` MUST return image blocks as those lines in
+    `prose` blocks, one per line, and items as those strings, and keep
+    their published response types. `docs()` with `{images: true}` MUST
+    return image blocks and item images instead, with `src` and `darkSrc`
+    as site paths (`/docs-images/<doc name>/<file>`). Its published types
+    MUST choose the response by overloads on the option: without it, or
+    with `images: false`, the released response types; with `images: true`,
+    that read's own response types, the topic, section, and docs-tree node
+    responses whose sections, at any depth, may hold the image block and
+    `do` and `dont` lists whose items may hold an image; and with a
+    `boolean`, or a value that may be `undefined`, known only when the
+    program runs, the union of the two. A
+    program that does not ask for images sees no new member. The released
+    signature is also the last overload, so `typeof docs`, and the
+    `ReturnType` and `Parameters` read from it, keep the released types. A depth read (FR14) MUST pass the option to
+    every guide below the node it reads, so a root or nested namespace page
+    carries its guides' images. No CLI option asks for images. Search MUST
+    index each `alt` and `caption` as the section's text, and FR8's size
+    budget counts the text a read prints.
+  - **Markdown images.** A Markdown image (`![alt](src)`) in a doc's text is
+    not an image: CLI text reads, `--json`, and a `docs()` read print it as
+    written, with no file and no check behind it, and the docsite's
+    Markdown rendering of that text can show it. The CLI's own docs MUST
+    hold none, and a test MUST fail on one.
+  - **Docsite.** The docsite MUST read with `{images: true}` and show each
+    image as an `<img>` with its `alt` (an empty `alt` for a decorative
+    image), with `width` and `height` set to the image's size,
+    `loading="lazy"`, and `decoding="async"`. It MUST show the image at that
+    size, or at the width of the space that holds it when that is narrower,
+    keeping its aspect ratio, and never larger. An image block with a
+    caption MUST be a `<figure>` whose `<figcaption>` holds the caption. An
+    item image MUST show below its item's text, in the same row of the
+    guidance table as its Do or Don't label, so each picture stays with the
+    item it shows. With `darkSrc`, the docsite MUST show `darkSrc` while the
+    page is dark, by the site's resolved mode, a manual choice included over
+    the system's, and `src` otherwise. Without `darkSrc`, both modes show
+    the same pixels. FR16 limit: an image's pixels do not follow the theme;
+    only `darkSrc` changes them with the mode.
+  - **What an image may carry.** No fact a reader needs lives only in an
+    image's pixels. Text a picture shows, such as code, a token name, a
+    value, or a chart's numbers, that the reader needs to act on is also in
+    the section as prose, an item's text, a code block, or a table, or in
+    `alt`. FR16 limit: no check can tell whether `alt` describes its picture
+    or whether a picture holds text that nothing else repeats; review
+    decides both.
+
+- **FR17 — A swatch tag shows a color token's value from the theme.** The
+  text of a flat topic or placed guide MAY write a swatch tag,
+  `{@swatch <token> <mode>}`, which stands for that token's color in that
+  mode.
+  - **Grammar.** A tag is `{@swatch`, one or more spaces, a token name, one
+    or more spaces, a mode, optional spaces, and `}`. The token name is a
+    custom property name that starts with `--color-` and holds only
+    lowercase letters, digits, and hyphens after it. The mode is `light` or
+    `dark`. Text that starts with `{@swatch` and is not a tag, because an
+    argument is missing, an extra argument follows the mode, or no `}`
+    closes it, is a malformed tag. `{@@swatch …}` shows as `{@swatch …}`,
+    as `{@@…}` does for every doc token, and is not a tag.
+  - **Where.** A tag MAY sit in the text of a `prose` block, a list item
+    (the `text` of an item with an image included), a table cell, or an
+    image block's caption, alone or beside other text, and one text MAY hold
+    several tags. In a code span or a code block, and in a title, a
+    description, a summary, or a heading, a tag is literal text: every read
+    shows it as written, and no check reads it. An `alt` that holds a tag
+    fails to load, as FR16 states for every doc token. A translation
+    (`docsZh`, `docsDense`) MAY write tags where its base doc may, and they
+    render as in the base doc.
+  - **Value.** A tag's value is the token's color in that mode in the theme
+    the docsite's token pages show: the neutral theme, or Core's default
+    where the neutral theme sets none. `light-dark()` takes its side for the
+    mode, a `var()` reference resolves through the same theme in the same
+    mode, and `color-mix()` mixes as CSS Color Level 5 defines. The result is
+    converted to sRGB; a channel outside the sRGB gamut is clipped to it,
+    and each channel and the alpha are rounded to the nearest of 256 steps,
+    halves up. The value is written in capitals as `#RRGGBB` when the
+    rounded alpha is opaque, and as `#RRGGBBAA` otherwise. The doc holds no
+    color value.
+  - **Problem tags.** A tag is a problem tag when it is malformed, names a
+    token the theme does not define, names a token that is not a color,
+    names a mode other than `light` or `dark`, or names a token whose value
+    in that mode does not resolve to one color: a `var()` reference to an
+    undefined token, a cycle of references, `currentColor`, or a system
+    color. Every read shows a problem tag as written.
+  - **Severity.** For a doc the CLI ships, the repository's docs tests MUST
+    fail on a problem tag, and the docsite build MUST fail on one. In a
+    project, `astryx doctor` MUST warn on one, as FR8's doc checks warn. For
+    an integration, `astryx doctor integration docs` MUST warn on one, as
+    FR11's link check warns, and `integration check` reports it as a
+    `doc_token` note, which fails strict runs on the schedule
+    `architecture:cli-surface` DEC-12 sets for doc-syntax notes.
+  - **Reads.** `astryx docs`, `docs()` in text and in `--json`, every
+    language and every depth of a topic, a section, or a root or nested
+    namespace, a token reference that includes the section, and search show
+    each tag as its value, as they show every other rendered doc token.
+    Search indexes the value, so a query for it finds the section.
+    `docs()` with `{swatches: true}` returns each tag as written, for a
+    surface that draws it, and passes the option to every guide and every
+    included section a depth read or a token reference reaches. The option
+    changes no response type, and `{images: true, swatches: true}` applies
+    both. No CLI option asks for swatches.
+  - **Docsite.** The docsite MUST read with `{swatches: true}` and show each
+    tag as a swatch followed by its value as text, in the tag's mode whatever
+    mode the reader views the page in, a manual choice included. The swatch
+    is decorative and hidden from assistive technology; the value text
+    carries the color, so it is the independent cue `design:non-text-contrast`
+    DR3 names and MUST meet WCAG 2.2 1.4.3 against the background behind it
+    in each mode. The swatch shows the color over the backdrop the docsite's
+    color token tables draw their swatches on in the tag's mode, a fixed
+    white in light and a near-black in dark, inside a 1px outline in
+    `--color-border-gray` of the neutral theme in that mode, the border those
+    tables draw around their swatches, so a swatch tag and a color token
+    table show a token the same way, a translucent token included.
+    In a forced-colors mode the swatch may not show; the value text stays.
+  - **Integrations.** An integration's doc MAY write a tag. A topic or placed
+    guide that writes one needs the CLI peer range FR11 states, since an
+    older CLI shows the tag as written and its doctor reports it as an
+    unknown token.
+  - FR17 limit: a read shows a tag's value without naming its mode.
 
 ### Platform support
 
 - Supported feature/engine floor: every supported CLI runtime.
-- Unsupported behavior: none.
-- Browser evidence: none beyond the docsite's page and redirect tests (FR14);
-  the record makes no browser-specific claim.
+- Unsupported behavior: an integration's docs author no images (FR16 limit),
+  and a read shows a swatch tag's value without naming its mode (FR17 limit).
+- Browser evidence: the docsite's page and redirect tests (FR14), a
+  real-browser check that each image block loads and keeps its text
+  alternative in both modes (FR16), and a real-browser check of swatch tags
+  of both modes on a page viewed in light, in dark, by manual choice, and in
+  forced colors (FR17); the record makes no other browser-specific claim.
 
 ## Current-state impact
 
@@ -400,39 +633,45 @@ This record changes these surfaces:
   and its guides' slugs redirect into it (FR14); the `cli` namespace's guides
   keep their own pages, and `/docs/cli-integrations`, every
   `/docs/cli-integrations-…` guide slug, and `/docs/cli-writing-docs` redirect
-  into `/docs/authoring`.
+  into `/docs/authoring`;
+- a section of a doc the CLI ships can show images, as an image block or as
+  the image of a do or don't item, which the docsite shows from
+  `public/docs-images/` and every other read prints as text (FR16);
+- a doc's text can write `{@swatch <token> <mode>}`: every read shows the
+  token's value in that mode as text, and the docsite shows a swatch beside
+  it (FR17).
 
 `architecture:cli-surface` INV25 and INV26 carry this record into the code.
 
 ## Verification
 
-| Contract      | Verification                                                                  | Representative states                                                                                                                                                                                                                                                                                                                                           | Mutation or failure expectation                                                                                                                                                                                                                                                                            |
-| ------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FR1, FR3, FR4 | Tree builder fixture tests                                                    | three authored levels; adoption with and without `groupBy`; reversed input order; order and title sort                                                                                                                                                                                                                                                          | A route that ignores the parent, a folder that implies a parent, or a tree that depends on input order                                                                                                                                                                                                     |
-| FR2           | Tree builder failure fixtures                                                 | no slot; unknown slot; a slot that refuses the kind; another package's parent; not a reference; two adopters; a cycle                                                                                                                                                                                                                                           | A failed placement that falls back to adoption, or a failure without a diagnostic                                                                                                                                                                                                                          |
-| FR5, FR6, FR7 | `docs()` dispatcher tests and CLI runs                                        | `cli`, `cli/api`, one function, the placed guide and its sections, the old name, a typo route, a route in another spelling or word order, a text only a title or keyword carries; a section on a namespace that one guide, no guide, and two guides hold; the topic list read with and without a depth, and a guide one integration replaces                    | A namespace that inlines grandchildren, a lost section read, a section read that picks one of two guides, a wrong error code, a listed doc attributed to the package whose route it took, or an experimental doc listed unmarked                                                                           |
-| FR8           | Doctor tests                                                                  | this repo; a fixture tree with a broken placement                                                                                                                                                                                                                                                                                                               | A broken tree or an unplaced CLI doc that passes                                                                                                                                                                                                                                                           |
-| FR9           | Real-tree tests and the route inventory                                       | every command, function, schema, and enum doc; every exported API function                                                                                                                                                                                                                                                                                      | A CLI typed doc without its route, or a route inventory row the tree contradicts                                                                                                                                                                                                                           |
-| FR10          | Search tests and CLI runs                                                     | a guide section; a typed doc by its own name; an error code; a topic hit; no core installed                                                                                                                                                                                                                                                                     | A section hit whose command reads the whole topic, or a docs-only search that needs core                                                                                                                                                                                                                   |
-| FR11          | Integration tree tests; guide route target tests                              | a namespace and two placed guides from a package whose provider id differs from its name; a broken link; a claim on the `cli` route; a flat topic that replaces or extends a CLI guide by its route, with `before` and `after`; an extension configured before a replacement of its topic or of its guide; a topic and a guide another package adds sections to | A node named by the package name, a broken link that passes either doctor, an integration that takes a CLI route, a replaced guide or added section that names the wrong package, or a section out of place, an extension a later replacement drops, or an added section the top of the read does not name |
-| FR12          | `docs()` tests, the graph walk, and search tests                              | the level and its children in list order; a topic's Up, Previous, and Next; a flat topic hit's parent; an integration's flat topic                                                                                                                                                                                                                              | A flat topic without a home, a topic whose name changes, or a level that lists a placed guide                                                                                                                                                                                                              |
-| FR13          | Split tests over the topic before and after, the graph walk, and search tests | each old section key read through the namespace; a link and a token reference to the old topic; a `--dense` read; the topic list and a search for one section                                                                                                                                                                                                   | A dropped, merged, or copied section; a changed title or `id`; a reference left on the old identity; a name listed twice; a section found twice                                                                                                                                                            |
-| FR14          | Docsite page-generation and route-resolution tests                            | a split namespace; a nested namespace; a nested namespace with its own page; a page with a named sidebar parent in another group; a package-page namespace; a namespace with a `category`, and one whose guides are all foundations docs; a generated topic level                                                                                               | An old address that stops resolving or lands in a sidebar group other than its own or its named parent's, a permanent guide redirect, a guide page on a non-package namespace, a nested page its root page also holds, or a slug that is both a page and a redirect                                        |
-| FR15          | Skill discovery, `docs skills` and init `--to skills` tests                   | a valid skill on a topic and on a guide; each broken rule; a repeated name across two packages; `docs skills/<name>` for each kind of skill                                                                                                                                                                                                                     | A broken skill that is written or fails its doc, a repeated name that wins, or a skill `docs skills` does not list                                                                                                                                                                                         |
+| Contract      | Verification                                                                                                                                                                                                                                                                                                                                            | Representative states                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Mutation or failure expectation                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR1, FR3, FR4 | Tree builder fixture tests                                                                                                                                                                                                                                                                                                                              | three authored levels; adoption with and without `groupBy`; reversed input order; order and title sort                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | A route that ignores the parent, a folder that implies a parent, or a tree that depends on input order                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| FR2           | Tree builder failure fixtures                                                                                                                                                                                                                                                                                                                           | no slot; unknown slot; a slot that refuses the kind; another package's parent; not a reference; two adopters; a cycle                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | A failed placement that falls back to adoption, or a failure without a diagnostic                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| FR5, FR6, FR7 | `docs()` dispatcher tests and CLI runs                                                                                                                                                                                                                                                                                                                  | `cli`, `cli/api`, one function, the placed guide and its sections, the old name, a typo route, a route in another spelling or word order, a text only a title or keyword carries; a section on a namespace that one guide, no guide, and two guides hold; the topic list read with and without a depth, and a guide one integration replaces                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | A namespace that inlines grandchildren, a lost section read, a section read that picks one of two guides, a wrong error code, a listed doc attributed to the package whose route it took, or an experimental doc listed unmarked                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| FR8           | Doctor tests                                                                                                                                                                                                                                                                                                                                            | this repo; a fixture tree with a broken placement                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | A broken tree or an unplaced CLI doc that passes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| FR9           | Real-tree tests and the route inventory                                                                                                                                                                                                                                                                                                                 | every command, function, schema, and enum doc; every exported API function                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | A CLI typed doc without its route, or a route inventory row the tree contradicts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| FR10          | Search tests and CLI runs                                                                                                                                                                                                                                                                                                                               | a guide section; a typed doc by its own name; an error code; a topic hit; no core installed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | A section hit whose command reads the whole topic, or a docs-only search that needs core                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| FR11          | Integration tree tests; guide route target tests                                                                                                                                                                                                                                                                                                        | a namespace and two placed guides from a package whose provider id differs from its name; a broken link; a claim on the `cli` route; a flat topic that replaces or extends a CLI guide by its route, with `before` and `after`; an extension configured before a replacement of its topic or of its guide; a topic and a guide another package adds sections to                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | A node named by the package name, a broken link that passes either doctor, an integration that takes a CLI route, a replaced guide or added section that names the wrong package, or a section out of place, an extension a later replacement drops, or an added section the top of the read does not name                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| FR12          | `docs()` tests, the graph walk, and search tests                                                                                                                                                                                                                                                                                                        | the level and its children in list order; a topic's Up, Previous, and Next; a flat topic hit's parent; an integration's flat topic                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | A flat topic without a home, a topic whose name changes, or a level that lists a placed guide                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| FR13          | Split tests over the topic before and after, the graph walk, and search tests                                                                                                                                                                                                                                                                           | each old section key read through the namespace; a link and a token reference to the old topic; a `--dense` read; the topic list and a search for one section                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | A dropped, merged, or copied section; a changed title or `id`; a reference left on the old identity; a name listed twice; a section found twice                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| FR14          | Docsite page-generation and route-resolution tests                                                                                                                                                                                                                                                                                                      | a split namespace; a nested namespace; a nested namespace with its own page; a page with a named sidebar parent in another group; a package-page namespace; a namespace with a `category`, and one whose guides are all foundations docs; a generated topic level                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | An old address that stops resolving or lands in a sidebar group other than its own or its named parent's, a permanent guide redirect, a guide page on a non-package namespace, a nested page its root page also holds, or a slug that is both a page and a redirect                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| FR15          | Skill discovery, `docs skills` and init `--to skills` tests                                                                                                                                                                                                                                                                                             | a valid skill on a topic and on a guide; each broken rule; a repeated name across two packages; `docs skills/<name>` for each kind of skill                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | A broken skill that is written or fails its doc, a repeated name that wins, or a skill `docs skills` does not list                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| FR16          | Doc-load fixtures; `docs()` JSON tests apart from text-read tests; a type test of the `images` overload; namespace depth-read tests; a doc-text test over the CLI's own docs; an integration doctor test; docsite generation tests; a real-browser docsite check                                                                                        | a valid image block; one with a caption holding a `{@link}`; a `do` and a `dont` item with an image, beside string items; an object item in an `ordered` list; an item image with a `caption`; a decorative one; one with `darkSrc`; an `@2x` pair; each rejected shape, an `alt` with a token included; a `docsZh` and a `docsDense` entry at an image block's index and for an item with an image, a partial list entry mixing strings, objects, and `null`, a translated `alt` for a decorative image, a blank or token translated `alt`, and a language with none; an integration doc that authors an image; an integration doc whose token reference includes a CLI section holding images; a token reference to a section holding an image block and an item image, read by default and with `{images: true}`; the response type with `images` omitted, `false`, `true`, a `boolean` variable, and one that may be `undefined`; the `ReturnType` and `Parameters` of `typeof docs`; a text read, `--json`, a default `docs()` read and an `{images: true}` read of a topic, a section, and a root and a nested namespace at depth; a search for words only `alt` holds; a Markdown image in a CLI doc; a missing, unreadable, animated, odd-sized `@2x`, or unnamed file; a `.DS_Store` and an unlisted dotfile beside the images; a mixed-density or mismatched `darkSrc`; a page with a known number of images in light, dark, and a system mode the manual choice overrides | An image without `alt` that loads, an image block in a default JSON read or its type, a `typeof docs` type other than the released one, a text read that drops `alt` or an item's image text, an object item in a default read or its type, a docsite item image outside its item's row, a depth read without its guides' images, a translation that changes `src`, an image an integration authors that passes, an integration's included CLI image that fails doctor or reads differently from the CLI's own, a Markdown image in a CLI doc that passes, a bad file that builds, a listed name that fails the build, an unlisted dotfile that builds, a docsite image with no `width` or `alt` or whose file does not load (`naturalWidth` 0), or a page that shows the image for the other mode                                                                                                                                                                                          |
+| FR17          | Doc-syntax and doc-load tests; `docs()` text, `--json`, `{swatches: true}` and `{images: true, swatches: true}` read tests; search tests; doctor, `doctor integration docs`, `integration check` and `integration verify` tests; docsite render and generation tests; a real-browser docsite check that computes the value text's contrast in each mode | a tag alone in a cell; two tags and text in one cell; a tag in prose, in a list item, in an item with an image, and in a caption; a tag in a code span, a code block, a title, a description, a summary, and a heading; a tag in `alt`; an escaped `{@@swatch …}`; a tag with no argument, one argument, three arguments, extra spaces, and no closing brace; a hex token, a `light-dark()` token, a `var()` token, a `color-mix()` token with a translucent result, a translucent token, a pale token such as `--color-data-gray-1` or `--color-data-yellow-1`, and an out-of-gamut token, in each mode, against a table of expected values computed apart from the CLI; an undefined token, a non-color token, a reference cycle, and a bad mode; a text read, `--json`, a `--zh` and a `--dense` read, and a default and a `{swatches: true}` `docs()` read of a topic, a section, and a root and a nested namespace at depth; a token reference to a section holding a tag; a search for a tag's value; a project with a problem tag; an integration doc with a valid and a problem tag, with a peer range that admits only CLIs from the release that ships FR17 and with one that admits older CLIs; a page viewed in light, dark, a manual choice over the system's, and forced colors; a translucent token drawn by a tag and by a color token table in each mode; the value text's contrast against its background in each mode                                             | A read that shows a tag or a value from the doc's text, a value from Core's default where the neutral theme sets one, the other mode's value, a value that differs from the expected table, a lowercase or shortened hex, an opaque value written with alpha, a tag rendered inside a literal context, a depth read or token reference that drops `swatches: true`, a search that misses the value, a problem tag that builds or passes the repository's docs tests, a project doctor that fails instead of warning, an integration check that fails without `--next` in the release that ships FR17, a verify that does not warn on an older range, a swatch an assistive technology reads, a swatch with no outline, a swatch whose backdrop differs from the color token tables' backdrop in the tag's mode, a swatch with a backdrop or outline from the reader's mode, a swatch that follows the reader's mode instead of the tag's, or value text below WCAG 2.2 1.4.3 in either mode |
 
 ## Decision log
 
-### DEC-1 — Roll out the tree in phases, CLI first
+### DEC-1 — The docsite follows the tree only as far as FR14 states
 
 **Reference:** `spec:AST-046/DEC-1`
 **Decider:** `josephfarina`, `2026-09-22`
 
-The compiler, the CLI reader, and Doctor come first; the docsite follows the
-tree only as far as FR14 states, and every current docsite address keeps
-working. Starting with the CLI's own docs tests the contract on docs one team owns.
-
-Rejected: one change that moves every doc and the docsite at once. It is too
-large to review, and every route changes before the contract is proven.
+The compiler, the CLI reader, and Doctor read the whole tree. The docsite
+reads it only as far as FR14 states, so every docsite address keeps
+resolving while the CLI's docs change shape beneath it. The CLI's own docs,
+which one team owns, carry every rule the tree states for every provider.
 
 ### DEC-2 — A CLI typed doc's `namespace` is its adoption group
 
@@ -459,17 +698,18 @@ left behind. An alias would keep a second name for one doc.
 Rejected: keeping `cli-integrations` as an alias, and removing it before typed
 links and the graph walk could prove no reference was left.
 
-### DEC-4 — Integrations join the tree in the first phase
+### DEC-4 — Integrations join the tree on the CLI's terms
 
 **Reference:** `spec:AST-046/DEC-4`
 **Decider:** `josephfarina`, `2026-09-28`
 
-The tree, its moves, and its checks work the same for every provider. Holding
-integrations back would leave their docs on a weaker path and delay the checks
-their authors need, so an integration's namespace docs and placed guides join
-the tree in the same change as the CLI's.
+The tree, its moves, and its checks work the same for every provider. An
+integration's namespace docs and placed guides join the same tree as the
+CLI's, under the same checks, so its authors find a broken placement or link
+with the tools the CLI's own docs use.
 
-Rejected: a later phase for integration namespaces.
+Rejected: a separate path for integration namespaces, which would leave
+their docs without the tree's checks.
 
 ### DEC-5 — A split keeps the topic's name and its unambiguous reads
 
@@ -538,6 +778,95 @@ and topic names do not change.
 Rejected: keeping the integration guides under `cli` beside a separate
 reference, which gave authors two top-level homes; and a generated level a
 reader sees as "Unorganized".
+
+### DEC-9 — An image's pixels live with the docsite, and its text travels with the doc
+
+**Reference:** `spec:AST-046/DEC-9`
+**Decider:** `marie-lucas`, `2026-12-10`
+
+Only the docsite shows pixels; every other reader of the CLI's docs reads text.
+So the image files sit in the docsite's own static folder, beside the blog's
+images, and the doc carries what every reader needs: the file's path, its text
+alternative, and its caption. The docsite reads each file's size at build, so
+no doc repeats a size that could drift from its file. Because no integration
+ships the docsite's folder, images are the CLI's own: the authoring
+types integrations write against stay without it, and no integration author
+is offered an image their docs cannot author.
+
+Rejected: shipping image files in the CLI's package, because no CLI read shows
+them and every install would carry them.
+Rejected: SVG files, because an SVG's size depends on its `viewBox` and units,
+and its text is neither checked nor translated with the doc.
+
+### DEC-10 — A read returns an image as text unless the caller asks for it
+
+**Reference:** `spec:AST-046/DEC-10`
+**Decider:** `marie-lucas`, `2026-12-10`
+
+Programs that read the docs switch over the stable `ReferenceContentBlock`
+union and read a list's items as strings, and a new member or a new item shape
+would stop them compiling. A default read therefore lowers an image block to
+`prose` blocks, as a read inlines a `reference` block, and an item with an
+image to one string. Only a caller that passes `{images: true}`, such as the
+docsite, receives the image block and the `{text, image}` item, and that read
+has its own published response types, so only a program that asks for images
+is typed to receive one, and a program whose choice is known only when it runs
+is typed to receive either. A terminal reader gets the description, which is what
+it can use. An item carries its own picture, so on the docsite each do and each
+don't keeps its picture in its own row.
+
+Rejected: adding `image` to `ReferenceContentBlock` or an object item to the
+published list type, because every reader of the union or of string items
+breaks.
+Rejected: an image block placed after each one-item list, because the
+picture's tie to its item would rest on adjacency a renderer has to infer.
+
+### DEC-11 — Every image states its text alternative, or says it has none
+
+**Reference:** `spec:AST-046/DEC-11`
+**Decider:** `marie-lucas`, `2026-12-10`
+
+An agent and a screen reader know a picture only by its `alt`, so a doc cannot
+load with an image that has none. An image that adds nothing beyond its
+surrounding text says so with `decorative: true`, which a reviewer can see and
+question.
+
+Rejected: an empty `alt` for a decorative image, because it reads the same as
+a forgotten one.
+
+### DEC-12 — A color token's value is an inline doc token, read from the theme
+
+**Reference:** `spec:AST-046/DEC-12`
+**Decider:** `marie-lucas`, `2026-12-11`
+
+A doc that names a color token shows the token's color where it names it, in
+any table cell or sentence, beside the words that explain it. The value comes
+from the theme the token pages show, so a token's new value reaches every doc
+that names it without an edit, and no page shows a stale color. A tag names
+one mode, so a doc can show light and dark values side by side. Every read
+renders the tag as text, as it renders every doc token, so an agent reads the
+same value a person sees. Problem tags take the severity every other doc check
+has on each surface, so a project or package that passes today keeps passing.
+The swatch sits on the backdrop the docsite's color token tables draw their
+swatches on in its mode, a fixed white or near-black, so every color swatch in
+the docs has one look: a translucent token shows over the same backdrop in a
+doc as in the token tables. The backdrop belongs to the tag's mode,
+because a translucent value drawn on the reader's page would show another
+mode's result. A 1px outline in the border the token tables draw around their
+swatches marks its edge, as it does on the token pages. The outline is faint,
+about 1.5:1 against the backdrop in light mode and 1.1:1 in dark, so a pale
+color's swatch can be hard to see; the swatch is decorative, and the value text
+beside it carries the color as `design:non-text-contrast` DR3 allows.
+
+Rejected: a rule that adds light and dark columns to a marked table.
+Rejected: hex values written in the doc.
+Rejected: a picture of each swatch.
+Rejected: an outline with no backdrop; a translucent value would then show
+over the reader's page instead of its own mode's.
+Rejected: the neutral theme's page color in the tag's mode as the backdrop; a
+translucent token would then look different in a doc than in the token tables.
+Rejected: an outline in `--color-border-control`; that role is for the edges of
+form controls (`architecture:theme-tokens` INV13).
 
 ## Open questions
 

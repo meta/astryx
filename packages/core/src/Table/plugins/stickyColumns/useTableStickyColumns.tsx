@@ -33,6 +33,7 @@ import type {
   HeaderCellRenderProps,
   BodyCellRenderProps,
   ScrollWrapperRenderProps,
+  TableRenderContext,
 } from '../../types';
 import {resolveColumnFloorWidths} from '../../columnUtils';
 import {
@@ -331,7 +332,10 @@ const stickyStyles = stylex.create({
       backgroundOrigin: 'border-box',
       backgroundClip: 'border-box',
       transitionProperty: 'background-color',
-      transitionDuration: durationVars['--duration-fast'],
+      transitionDuration: {
+        default: durationVars['--duration-fast'],
+        '@media (prefers-reduced-motion: reduce)': '0s',
+      },
       transitionTimingFunction: easeVars['--ease-standard'],
     },
     // padding-box keeps the base off the cell's collapsed divider border.
@@ -374,7 +378,14 @@ const shadowStyles = stylex.create({
         ':is([dir="rtl"] *)': 'translateX(-100%)',
       },
       pointerEvents: 'none',
-      transition: 'opacity 150ms ease',
+      transitionProperty: 'opacity',
+      // On a coarse pointer the shadow keeps its short cross-fade.
+      transitionDuration: {
+        default: '150ms',
+        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+          '0s',
+      },
+      transitionTimingFunction: 'ease',
       opacity: `var(${SHADOW_VAR_START}, 0)`,
       backgroundImage: {
         default: `linear-gradient(to right, ${SHADOW_TINT}, transparent)`,
@@ -400,7 +411,14 @@ const shadowStyles = stylex.create({
         ':is([dir="rtl"] *)': 'translateX(100%)',
       },
       pointerEvents: 'none',
-      transition: 'opacity 150ms ease',
+      transitionProperty: 'opacity',
+      // On a coarse pointer the shadow keeps its short cross-fade.
+      transitionDuration: {
+        default: '150ms',
+        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
+          '0s',
+      },
+      transitionTimingFunction: 'ease',
       opacity: `var(${SHADOW_VAR_END}, 0)`,
       backgroundImage: {
         default: `linear-gradient(to left, ${SHADOW_TINT}, transparent)`,
@@ -829,9 +847,14 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
 
       transformScrollWrapper(
         props: ScrollWrapperRenderProps,
+        context?: TableRenderContext,
       ): ScrollWrapperRenderProps {
-        // No pinned edges → nothing to gate; leave the wrapper untouched.
-        if (!stateRef.current.hasStart && !stateRef.current.hasEnd) {
+        // Children mode pins no cell, so the wrapper keeps its fade and gets
+        // no shadow. With no pinned edges there is nothing to gate either.
+        if (
+          context?.mode === 'children' ||
+          (!stateRef.current.hasStart && !stateRef.current.hasEnd)
+        ) {
           return props;
         }
         // Compose with any ref a prior plugin (e.g. virtualization) set on the

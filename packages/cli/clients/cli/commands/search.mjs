@@ -47,6 +47,7 @@ import {firstSentence} from '../../../foundation/text/string-utils.mjs';
 import {warnOnIntegrationIssues} from '../../../foundation/integrations/integration-warnings.mjs';
 import {doc as searchCommand} from './search.doc.mjs';
 import {doc as searchFn} from '../../../api/search/search.doc.mjs';
+import {limitArg} from '../lib/limit-arg.mjs';
 
 /**
  * @param {import('commander').Command} program
@@ -70,10 +71,9 @@ export function registerSearch(program) {
         // Never let the nudge break the command.
       }
 
-      // Number(), not parseInt(): parseInt truncates `1.5` and `5abc` into
-      // integers the API would reject. The API validates the value, so the
-      // flag and `search({limit})` accept and refuse the same inputs.
-      const limit = options.limit != null ? Number(options.limit) : 20;
+      // The API validates the value, so the flag and `search({limit})` accept
+      // and refuse the same inputs.
+      const limit = options.limit != null ? limitArg(options.limit) : 20;
 
       /** @type {import('../../../api/search/search.type.mjs').SearchResponse} */
       let result;
@@ -141,7 +141,7 @@ export function registerSearch(program) {
           text(`No results for "${q}".`),
           ...note,
           text(
-            `Try a broader term, or browse: ${run} ${note.length > 0 ? 'docs' : 'component --list'}`,
+            `Try a broader term, or browse: ${run} ${browseCommand(options.type, Boolean(partial))}`,
           ),
           ...discoverHint(run, q, options.type, await addable()),
           ...icons,
@@ -267,6 +267,23 @@ async function discoverAnswers(query, type) {
   } catch {
     return null;
   }
+}
+
+/**
+ * The command that lists the domain a `--type` search covered. An open search
+ * points at the component list, or at the docs when Core could not be found.
+ * @param {import('../../../api/search/search.type.mjs').SearchDomain | undefined} type
+ * @param {boolean} partial - components, hooks and templates were not searched
+ */
+function browseCommand(type, partial) {
+  if (!type) return partial ? 'docs' : 'component --list';
+  return {
+    component: 'component --list',
+    hook: 'hook --list',
+    template: 'template',
+    doc: 'docs',
+    theme: 'theme list',
+  }[type];
 }
 
 /**

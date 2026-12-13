@@ -2,14 +2,15 @@
 
 /**
  * @file InputClearButton.test.tsx
- * @input Uses node:fs, node:path, vitest, @testing-library/react, @stylexjs/stylex,
- *   InputClearButton, Icon and the global icon registry, theme, and the shared
+ * @input Uses node:fs, node:path, vitest, @testing-library/react, user-event,
+ *   @stylexjs/stylex, InputClearButton, Icon and the global icon registry, theme, and the shared
  *   declaredValue StyleX read-back helper
  * @output Unit tests for the shared clear-button primitive
  * @position Testing; validates InputClearButton.tsx — the single home for the
  *   clearable input family's clear (✕) affordance and its theme target. Covers
- *   the accessible name, contextual hover tooltip, click callback, decorative
- *   registry glyph, both theme targets, touch hit area, and xstyle forwarding.
+ *   the accessible name, the generic tooltip on hover and keyboard focus,
+ *   keyboard and pointer activation, decorative registry glyph, both theme
+ *   targets, touch hit area, and xstyle forwarding.
  *
  * SYNC: When InputClearButton.tsx changes, update tests to match new behavior.
  */
@@ -18,6 +19,7 @@ import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import {describe, it, expect, vi, afterEach} from 'vitest';
 import {render, screen, fireEvent} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
 import {
   InputClearButton,
@@ -92,6 +94,44 @@ describe('InputClearButton', () => {
     expect(await tooltipTextOnHover(button)).toBe('Clear');
     expect(showPopover).toHaveBeenCalled();
     showPopover.mockRestore();
+  });
+
+  it('shows the generic "Clear" tooltip when keyboard focus reaches it', () => {
+    render(
+      <InputClearButton
+        label="Clear Assigned engineering partner"
+        onClick={() => {}}
+      />,
+    );
+    const button = screen.getByRole('button', {
+      name: 'Clear Assigned engineering partner',
+    });
+    // jsdom does not match :focus-visible, so the test says the focus came
+    // from the keyboard.
+    const matches = button.matches.bind(button);
+    vi.spyOn(button, 'matches').mockImplementation((selector: string) =>
+      selector === ':focus-visible' ? true : matches(selector),
+    );
+    fireEvent.keyDown(document, {key: 'Tab'});
+    fireEvent.focusIn(button);
+
+    const tooltips = screen.getAllByRole('tooltip', {hidden: true});
+    expect(tooltips).toHaveLength(1);
+    expect(tooltips[0]).toHaveTextContent(/^Clear$/);
+    expect(button).toHaveAccessibleDescription('');
+  });
+
+  it('runs onClick once for Enter and once for Space from the keyboard', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(<InputClearButton label="Clear Search" onClick={onClick} />);
+    await user.tab();
+    expect(screen.getByRole('button', {name: 'Clear Search'})).toHaveFocus();
+
+    await user.keyboard('{Enter}');
+    expect(onClick).toHaveBeenCalledTimes(1);
+    await user.keyboard(' ');
+    expect(onClick).toHaveBeenCalledTimes(2);
   });
 
   it('localizes the tooltip through the catalog', () => {

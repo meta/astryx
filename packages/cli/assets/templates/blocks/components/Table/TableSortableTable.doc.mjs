@@ -9,7 +9,7 @@ export const doc = {
   name: 'Table — Sortable Columns',
   displayName: 'Table — Sortable Columns',
   description:
-    'Table with sortable columns, click headers to sort ascending or descending.',
+    'Table with sortable columns. It opens sorted by name. Each click on a header moves that column through ascending, descending and unsorted.',
   isReady: true,
   aspectRatio: 16 / 9,
   componentsUsed: ['Table'],

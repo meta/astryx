@@ -68,8 +68,7 @@ Consumer migration instructions belong in consumer docs and release notes.
   `architecture:public-component-api` INV5 keeps component-owned accessibility
   from being overwritten by accident.
 - **Color transition under reduced motion.** The bar link's background and text
-  color still animate when reduced motion is requested; `design:reduced-motion`
-  DR3 allows no animated property for a fine pointer.
+  color still animate when reduced motion is requested; `design:reduced-motion` DR2 allows only a short opacity change, under every pointer.
 
 ## Ownership boundary
 

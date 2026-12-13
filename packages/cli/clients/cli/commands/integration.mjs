@@ -294,7 +294,7 @@ export function registerIntegration(program) {
       if (root != null) {
         blocks.push(
           text(
-            `${root.created ? 'Declare' : 'Use'} ${kind} root ${root.path} in ${manifest}.`,
+            `${root.created ? (dryRun ? 'Declare' : 'Declared') : 'Use'} ${kind} root ${root.path} in ${manifest}.`,
           ),
         );
       } else {
