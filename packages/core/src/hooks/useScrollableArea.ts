@@ -275,12 +275,12 @@ const SCROLLBAR_VARS = ['--_scroll-bar-x', '--_scroll-bar-y'] as const;
  * fade's mask keeps them crisp. An overlay scrollbar takes no space and
  * measures 0. The values are browser geometry, not rendered state, so the hook
  * writes them on its own node and React never renders for them. Unchanged
- * values are not written again. Returns whether it wrote.
+ * values are not written again.
  */
 function writeScrollbarSizes(
   viewport: HTMLElement,
   computedStyle: CSSStyleDeclaration,
-): boolean {
+): void {
   // jsdom and a hidden viewport report no geometry; NaN reads as 0.
   const border = (side: 'Top' | 'Right' | 'Bottom' | 'Left') =>
     parseFloat(computedStyle[`border${side}Width`]) || 0;
@@ -301,15 +301,25 @@ function writeScrollbarSizes(
       : 0,
     y > 0 ? y + border('Bottom') : 0,
   ];
-  let wrote = false;
   SCROLLBAR_VARS.forEach((name, index) => {
     const value = `${sizes[index]}px`;
     if (viewport.style.getPropertyValue(name) !== value) {
       viewport.style.setProperty(name, value);
-      wrote = true;
     }
   });
-  return wrote;
+}
+
+/** Inline style text without the scrollbar variables the hook writes. */
+function withoutScrollbarSizes(style: string | null): string {
+  return (style ?? '')
+    .split(';')
+    .map(declaration => declaration.trim())
+    .filter(
+      declaration =>
+        declaration !== '' &&
+        !SCROLLBAR_VARS.some(name => declaration.startsWith(`${name}:`)),
+    )
+    .join(';');
 }
 
 function clearScrollbarSizes(viewport: HTMLElement): void {
@@ -415,9 +425,6 @@ export function useScrollableArea({
       );
     };
     let hasContentInvalidation = true;
-    // The viewport's style attribute right after the hook's own scrollbar
-    // write. A style mutation that leaves it so is that write, not a change.
-    let ownStyle: string | null = null;
     let hasLayoutInvalidation = true;
 
     // Measures now; `measure` is the frame callback that also clears the
@@ -491,9 +498,7 @@ export function useScrollableArea({
       setMapping(current =>
         mappingsEqual(current, nextMapping) ? current : nextMapping,
       );
-      if (writeScrollbarSizes(viewport, computedStyle)) {
-        ownStyle = viewport.getAttribute('style');
-      }
+      writeScrollbarSizes(viewport, computedStyle);
     };
 
     const measure = () => {
@@ -595,15 +600,27 @@ export function useScrollableArea({
     // A change below the content root, such as a mounted row, is content
     // only. A change to the content root, the viewport or an ancestor can
     // change how mounted content fits.
+    // A viewport style change that only the hook's scrollbar write made
+    // changes nothing to measure. Each record's new text is the next viewport
+    // style record's old text, or the attribute now.
+    const isOwnScrollbarWrite = (record: MutationRecord, next: string | null) =>
+      record.target === viewport &&
+      record.attributeName === 'style' &&
+      withoutScrollbarSizes(record.oldValue) === withoutScrollbarSizes(next);
     const onMutations = (records: MutationRecord[]) => {
+      let next = viewport.getAttribute('style');
+      const ownWrites = new Set<MutationRecord>();
+      for (let index = records.length - 1; index >= 0; index -= 1) {
+        const record = records[index];
+        if (record.target === viewport && record.attributeName === 'style') {
+          if (isOwnScrollbarWrite(record, next)) {
+            ownWrites.add(record);
+          }
+          next = record.oldValue;
+        }
+      }
       const counted = records.filter(
-        record =>
-          !isUnmappedAncestorStyle(record) &&
-          !(
-            record.target === viewport &&
-            record.attributeName === 'style' &&
-            viewport.getAttribute('style') === ownStyle
-          ),
+        record => !isUnmappedAncestorStyle(record) && !ownWrites.has(record),
       );
       if (counted.length === 0) {
         return;
@@ -671,6 +688,7 @@ export function useScrollableArea({
     mutationObserver?.observe(viewport, {
       attributes: true,
       attributeFilter: ['class', 'dir', 'hidden', 'style'],
+      attributeOldValue: true,
     });
     mutationObserver?.observe(content, {
       attributes: true,

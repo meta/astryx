@@ -414,6 +414,52 @@ describe('useScrollableArea', () => {
     stop();
   });
 
+  it('measures a viewport style change that returns to the text of its own scrollbar write', async () => {
+    render(<Fixture />);
+    const viewport = screen.getByTestId('viewport');
+    makeMeasurable(viewport);
+    setGeometry(viewport, {
+      offsetWidth: 102,
+      offsetHeight: 102,
+      scrollWidth: 180,
+    });
+    flushFrame();
+    await act(async () => {});
+    flushFrame();
+    await act(async () => {});
+    const viewportReads = () =>
+      vi
+        .mocked(window.getComputedStyle)
+        .mock.calls.filter(([element]) => element === viewport).length;
+    const settle = async () => {
+      for (let frame = 0; frame < 3; frame += 1) {
+        flushFrame();
+        await act(async () => {});
+      }
+    };
+    const toggle = async (direction: string) => {
+      await act(async () => {
+        viewport.style.direction = direction;
+      });
+      await settle();
+    };
+    await settle();
+    // A 15px classic scrollbar appears once the styles settled, so the
+    // hook's own write leaves the viewport's whole style text.
+    setGeometry(viewport, {offsetHeight: 117});
+    void act(() => window.dispatchEvent(new Event('resize')));
+    await settle();
+    expect(viewport.getAttribute('style')).toMatch(/_scroll-bar-y:\s*16px/);
+
+    const beforeAway = viewportReads();
+    await toggle('rtl');
+    expect(viewportReads()).toBeGreaterThan(beforeAway);
+    // Back to the exact text the hook's own write left: still a change.
+    const beforeBack = viewportReads();
+    await toggle('');
+    expect(viewportReads()).toBeGreaterThan(beforeBack);
+  });
+
   it('starts inactive and fitting without creating a tab stop', () => {
     render(<Fixture />);
     const viewport = screen.getByTestId('viewport');
