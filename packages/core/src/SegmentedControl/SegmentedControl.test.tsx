@@ -13,6 +13,7 @@
  */
 
 import {StrictMode, useState} from 'react';
+import * as stylex from '@stylexjs/stylex';
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
 import {
   act,
@@ -28,6 +29,24 @@ import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 import {SegmentedControl} from './SegmentedControl';
 import {SegmentedControlItem} from './SegmentedControlItem';
 import {SizeProvider} from '../SizeContext/SizeContext';
+import {colorVars, fontWeightVars} from '../theme/tokens.stylex';
+import {stubMatchMedia} from '../__tests__/stubMatchMedia';
+
+// Each property is also set by one of the segment's own styles: the base,
+// the size, the fill layout, the icon-only segment, the selected state, the
+// hover overlay, the disabled state and the touch presentation.
+const callerStyles = stylex.create({
+  segment: {
+    justifyContent: 'flex-start',
+    whiteSpace: 'normal',
+    height: '40px',
+    fontWeight: fontWeightVars['--font-weight-normal'],
+    backgroundColor: colorVars['--color-background-muted'],
+    color: colorVars['--color-text-accent'],
+    transitionProperty: 'opacity',
+    flexShrink: 1,
+  },
+});
 import {
   getAllInjectedCss,
   getForcedColorsRules,
@@ -841,6 +860,91 @@ describe('SegmentedControl disabled state', () => {
     const grid = screen.getByRole('radio', {name: 'Grid'});
     expect(grid).toHaveClass('caller-segment');
     expect(grid.style.marginInlineStart).toBe('3px');
+  });
+
+  it('applies a caller xstyle on a segment after all its own styles', () => {
+    const properties = [
+      'justifyContent',
+      'whiteSpace',
+      'height',
+      'fontWeight',
+      'backgroundColor',
+      'color',
+      'transitionProperty',
+      'flexShrink',
+    ] as const;
+    const renderSegments = () =>
+      render(
+        <>
+          <div data-testid="caller" {...stylex.props(callerStyles.segment)} />
+          <SegmentedControl
+            value="grid"
+            onChange={() => {}}
+            label="View mode"
+            layout="fill">
+            <SegmentedControlItem
+              value="grid"
+              label="Grid"
+              xstyle={callerStyles.segment}
+            />
+            <SegmentedControlItem
+              value="list"
+              label="List"
+              xstyle={callerStyles.segment}
+            />
+            <SegmentedControlItem
+              value="tiles"
+              label="Tiles"
+              isDisabled
+              xstyle={callerStyles.segment}
+            />
+            <SegmentedControlItem
+              value="star"
+              label="Star"
+              icon={<span>*</span>}
+              isLabelHidden
+              xstyle={callerStyles.segment}
+            />
+            <SegmentedControlItem value="cards" label="Cards" />
+          </SegmentedControl>
+        </>,
+      );
+    const expectCallerStyles = (isTouch: boolean) => {
+      const caller = getComputedStyle(screen.getByTestId('caller'));
+      // Grid is selected, List takes the hover overlay, Tiles is disabled and
+      // Star is icon-only. Every segment takes the fill layout.
+      for (const name of ['Grid', 'List', 'Tiles', 'Star']) {
+        const style = getComputedStyle(screen.getByRole('radio', {name}));
+        for (const property of properties) {
+          expect(style[property], `${name} ${property}`).toBe(caller[property]);
+        }
+      }
+      const plain = getComputedStyle(
+        screen.getByRole('radio', {name: 'Cards'}),
+      );
+      expect(plain.justifyContent).not.toBe(caller.justifyContent);
+      expect(plain.height).not.toBe(caller.height);
+      // The touch presentation turns the plain segment's transitions off,
+      // which shows that it applied.
+      if (isTouch) {
+        expect(plain.transitionProperty).toBe('none');
+      } else {
+        expect(plain.transitionProperty).not.toBe('none');
+      }
+    };
+
+    const {unmount} = renderSegments();
+    expectCallerStyles(false);
+    unmount();
+
+    // The touch presentation adds its own style to every segment.
+    stubMatchMedia({pointer: 'coarse'});
+    try {
+      renderSegments();
+      expectCallerStyles(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('runs every caller handler on the radiogroup while enabled', () => {
