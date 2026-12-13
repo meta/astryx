@@ -429,13 +429,31 @@ export type PowerSearchItem = SearchableItem<PowerSearchAuxData>;
  * Renders the full token pill for a filter of a given type.
  */
 export interface PowerSearchTokenProps {
+  /** The config of the PowerSearch the token belongs to. */
   readonly config: PowerSearchConfig;
+  /** The filter the token shows. */
   readonly filter: PowerSearchFilter;
+  /** The filter's field, read from `config`. */
   readonly field: PowerSearchField;
+  /** The filter's operator, read from `config`. */
   readonly operator: PowerSearchOperator;
+  /**
+   * The token's text budget: PowerSearch passes its `maxTokenLength`.
+   * PowerSearchToken gives the value what is left after the field and
+   * operator labels, and at least 10 characters. A longer text, choice or
+   * date value ends in an ellipsis, a longer list reads as a count, and a
+   * number is not cut.
+   */
   readonly maxLength: number;
+  /**
+   * Opens the filter's editor. PowerSearch passes it only for a filter a
+   * person can edit: the field is not read-only or disabled and the filter is
+   * not read-only. The bottom-sheet presentation's tokens get none.
+   */
   readonly onClick?: () => void;
+  /** Removes the filter. PowerSearch passes it when it passes `onClick`. */
   readonly onRemove?: () => void;
+  /** Whether the PowerSearch is disabled. */
   readonly isDisabled?: boolean;
   /** The zone the field reads date values in; see PowerSearch `timezoneID`. */
   readonly timezoneID?: string;

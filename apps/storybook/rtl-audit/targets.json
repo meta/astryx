@@ -662,6 +662,11 @@
   },
   {
     "component": "PowerSearch",
+    "storyId": "core-powersearch--default-token-override",
+    "dims": []
+  },
+  {
+    "component": "PowerSearch",
     "storyId": "core-powersearch--with-date-filters",
     "dims": ["D2"],
     "setup": {
@@ -673,6 +678,15 @@
     "selectors": {
       "prev": "button[aria-label=\"Previous month\"]",
       "next": "button[aria-label=\"Next month\"]"
+    }
+  },
+  {
+    "component": "PowerSearchToken",
+    "storyId": "core-powersearch--default-token-override",
+    "dims": ["D2"],
+    "selectors": {
+      "prev": ".astryx-power-search .astryx-token > button:first-of-type >> nth=0",
+      "next": ".astryx-power-search .astryx-token > button:first-of-type + span >> nth=0"
     }
   },
   {"component": "RadioList", "storyId": "core-radiolist--default", "dims": []},

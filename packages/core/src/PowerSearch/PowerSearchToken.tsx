@@ -5,13 +5,14 @@
 /**
  * @file PowerSearchToken.tsx
  * @input PowerSearchTokenProps
- * @output Default token pill for PowerSearch filters
- * @position Public component; used internally by PowerSearch and available for consumer composition
+ * @output The exported filter token pill for a components.Token override
+ * @position Public component for consumer composition; PowerSearch renders its own token
  */
 
-import React from 'react';
+import React, {useMemo} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {Token} from '../Token';
+import {TokenNamingContext} from '../Token/TokenNamingContext';
 import {useLocale} from '../i18n/useLocale';
 import {useCalendarSystem} from '../i18n/useCalendarSystem';
 import {useIsHydrating} from '../hooks/useIsHydrating';
@@ -21,7 +22,11 @@ import {resolveOperatorLabel} from './resolveOperatorLabel';
 import {useInternalConfig} from './useInternalConfig';
 import type {PowerSearchTokenProps} from './types';
 import {useComponentTranslator} from '../i18n/useComponentTranslator';
-import {formatTokenLabel} from './formatTokenValue';
+import {
+  formatTokenLabel,
+  formatTokenText,
+  tokenTextKeepsParts,
+} from './formatTokenValue';
 import {pickDataAttributes} from '../utils/themeProps';
 import {devPropError} from '../utils/devWarning';
 
@@ -36,11 +41,24 @@ const tokenValueStyles = stylex.create({
 });
 
 /**
- * Default token pill for PowerSearch filters.
+ * The exported filter token, for a custom `components.Token` override.
  *
- * Renders a field label, operator label, and formatted value inside an Token.
- * This is the built-in implementation used by PowerSearch — exported so consumers
- * can use it as a base when providing custom `components.Token` overrides.
+ * It renders a Token whose label is the filter's field and operator, followed
+ * by the formatted value in bold. Its action and remove buttons are named by
+ * all the text it shows. PowerSearch's own token, which it renders for a
+ * filter type with no override, is a separate implementation.
+ *
+ * @example
+ * ```
+ * const components = {enum: {Token: PowerSearchToken}};
+ *
+ * <PowerSearch
+ *   config={config}
+ *   filters={filters}
+ *   onChange={setFilters}
+ *   components={components}
+ * />
+ * ```
  */
 export function PowerSearchToken({
   config: configProp,
@@ -90,26 +108,40 @@ export function PowerSearchToken({
     !isHydrating,
   );
 
-  const valueContent = valueStr ? (
-    <span {...stylex.props(tokenValueStyles.value)}>{valueStr}</span>
-  ) : undefined;
+  // The token's action and remove buttons are named by all its visible text.
+  // A locale that writes that text in another shape than "label value" gets
+  // it as one label, so the pill shows the text that names it.
+  const fullText = valueStr
+    ? formatTokenText(t, tokenLabel, valueStr)
+    : tokenLabel;
+  const showsParts = !valueStr || tokenTextKeepsParts(t);
+  const naming = useMemo(
+    () => ({actionName: fullText, removeName: fullText}),
+    [fullText],
+  );
+  const valueContent =
+    showsParts && valueStr ? (
+      <span {...stylex.props(tokenValueStyles.value)}>{valueStr}</span>
+    ) : undefined;
 
   return (
-    <Token
-      {...pickDataAttributes(rest)}
-      label={tokenLabel}
-      endContent={valueContent}
-      onClick={
-        onClick
-          ? (e: React.MouseEvent) => {
-              e.stopPropagation();
-              onClick();
-            }
-          : undefined
-      }
-      onRemove={onRemove}
-      isDisabled={isDisabled}
-    />
+    <TokenNamingContext value={naming}>
+      <Token
+        {...pickDataAttributes(rest)}
+        label={showsParts ? tokenLabel : fullText}
+        endContent={valueContent}
+        onClick={
+          onClick
+            ? (e: React.MouseEvent) => {
+                e.stopPropagation();
+                onClick();
+              }
+            : undefined
+        }
+        onRemove={onRemove}
+        isDisabled={isDisabled}
+      />
+    </TokenNamingContext>
   );
 }
 

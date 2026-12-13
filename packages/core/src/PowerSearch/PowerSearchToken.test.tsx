@@ -12,6 +12,7 @@
 
 import {describe, it, expect, vi} from 'vitest';
 import {render, screen, fireEvent} from '@testing-library/react';
+import {InternationalizationProvider} from '../i18n/InternationalizationProvider';
 import {PowerSearchToken} from './PowerSearchToken';
 import type {
   FilterValue,
@@ -170,7 +171,7 @@ describe('PowerSearchToken', () => {
   it('calls onClick when the token is activated', () => {
     const onClick = vi.fn();
     renderToken({onClick});
-    fireEvent.click(screen.getByRole('button', {name: 'Status: is'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Status: is open'}));
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
@@ -195,7 +196,7 @@ describe('PowerSearchToken', () => {
       </div>,
     );
 
-    fireEvent.click(screen.getByRole('button', {name: 'Status: is'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Status: is open'}));
     expect(onClick).toHaveBeenCalledTimes(1);
     expect(onOuterClick).not.toHaveBeenCalled();
 
@@ -207,24 +208,87 @@ describe('PowerSearchToken', () => {
   it('renders no remove button when onRemove is omitted', () => {
     renderToken();
     expect(
-      screen.queryByRole('button', {name: 'Remove Status: is'}),
+      screen.queryByRole('button', {name: 'Remove Status: is open'}),
     ).toBeNull();
   });
 
   it('calls onRemove when the remove button is clicked', () => {
     const onRemove = vi.fn();
     renderToken({onRemove});
-    fireEvent.click(screen.getByRole('button', {name: 'Remove Status: is'}));
+    fireEvent.click(
+      screen.getByRole('button', {name: 'Remove Status: is open'}),
+    );
     expect(onRemove).toHaveBeenCalledTimes(1);
   });
 
   it('marks both the activation and remove buttons disabled when isDisabled is set', () => {
     renderToken({onClick: vi.fn(), onRemove: vi.fn(), isDisabled: true});
     // spec:AST-085 FR1: focusable, exposed through aria-disabled.
-    for (const name of ['Status: is', 'Remove Status: is']) {
+    for (const name of ['Status: is open', 'Remove Status: is open']) {
       const button = screen.getByRole('button', {name});
       expect(button).not.toHaveAttribute('disabled');
       expect(button).toHaveAttribute('aria-disabled', 'true');
     }
+  });
+});
+
+describe('PowerSearchToken naming', () => {
+  it('names its action and remove buttons by the field, operator and value it shows', () => {
+    renderToken({onClick: vi.fn(), onRemove: vi.fn()});
+    expect(
+      screen.getByRole('button', {name: 'Status: is open'}),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {name: 'Remove Status: is open'}),
+    ).toBeInTheDocument();
+  });
+
+  it('names a token with no value by its label alone', () => {
+    renderToken({
+      operator: {key: 'set', label: 'is set', value: {type: 'empty'}},
+      value: {type: 'empty'},
+      onClick: vi.fn(),
+      onRemove: vi.fn(),
+    });
+    expect(
+      screen.getByRole('button', {name: 'Status: is set'}),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {name: 'Remove Status: is set'}),
+    ).toBeInTheDocument();
+  });
+
+  it('shows and names the full text as one message in a locale that reorders it', () => {
+    render(
+      <InternationalizationProvider
+        locale="ja"
+        messages={{
+          ja: {
+            '@astryx.powersearch.token.labelValue': {
+              defaultMessage: '{value}（{label}）',
+            },
+          },
+        }}>
+        <PowerSearchToken
+          config={config}
+          filter={{
+            field: 'status',
+            operator: 'is',
+            value: {type: 'string', value: 'open'},
+          }}
+          field={statusField}
+          operator={isOperator}
+          maxLength={60}
+          onClick={vi.fn()}
+          onRemove={vi.fn()}
+        />
+      </InternationalizationProvider>,
+    );
+    const action = screen.getByRole('button', {name: 'open（Status: is）'});
+    // The pill shows the same text it is named by.
+    expect(action).toHaveTextContent(/^open（Status: is）$/);
+    expect(
+      screen.getByRole('button', {name: 'Remove open（Status: is）'}),
+    ).toBeInTheDocument();
   });
 });

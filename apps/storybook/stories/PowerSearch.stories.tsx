@@ -2,7 +2,7 @@
 
 import React, {useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
-import {PowerSearch} from '@astryxdesign/core/PowerSearch';
+import {PowerSearch, PowerSearchToken} from '@astryxdesign/core/PowerSearch';
 import type {
   PowerSearchConfig,
   PowerSearchFilter,
@@ -2133,6 +2133,60 @@ export const WithCustomComponents: Story = {
     ),
   ],
   name: 'Custom Components Map',
+};
+
+/**
+ * The exported `PowerSearchToken` rendered from a `components.Token` override
+ * for every value type the filters use. It is the token a builder starts from
+ * when they replace PowerSearch's own token.
+ */
+const defaultTokenComponents: PowerSearchComponents = {
+  enum: {Token: PowerSearchToken},
+  enum_list: {Token: PowerSearchToken},
+  integer: {Token: PowerSearchToken},
+  float: {Token: PowerSearchToken},
+  string: {Token: PowerSearchToken},
+};
+
+export const DefaultTokenOverride: Story = {
+  render: args => {
+    const [filters, setFilters] = useState<PowerSearchFilter[]>([
+      {
+        field: 'status',
+        operator: 'any_of',
+        value: {type: 'enum_list', value: ['open', 'review']},
+      },
+      {field: 'priority', operator: 'is', value: {type: 'enum', value: 'p1'}},
+      {
+        field: 'line_count',
+        operator: 'gt',
+        value: {type: 'integer', value: 200},
+      },
+      {
+        field: 'title',
+        operator: 'contains',
+        value: {type: 'string', value: 'login'},
+      },
+    ]);
+    return (
+      <PowerSearch
+        {...args}
+        config={fullConfig}
+        filters={filters}
+        onChange={newFilters => setFilters([...newFilters])}
+        components={defaultTokenComponents}
+      />
+    );
+  },
+  args: {placeholder: 'Add more filters...'},
+  decorators: [
+    Story => (
+      <div style={{width: 700}}>
+        <Story />
+      </div>
+    ),
+  ],
+  name: 'PowerSearchToken from components.Token',
 };
 
 // Disabled with an explanation tooltip. Hover or keyboard-focus the input to see
