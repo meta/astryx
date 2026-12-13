@@ -1415,6 +1415,68 @@ describe('a flexible column the app does not save, wherever it sits', () => {
   });
 });
 
+describe('a commit during a drag', () => {
+  it('leaves the declared sizing it wrote on a column the app does not save', () => {
+    function MidDragTable() {
+      const [columns, setColumns] = useState(reportColumns);
+      const [columnWidths, setColumnWidths] =
+        useState<Record<string, number>>(SAVED_WIDTHS);
+      const resize = useTableColumnResize<ReportItem>({
+        columnWidths,
+        onColumnResizeEnd: updates => {
+          setColumnWidths(prev => ({...prev, name: updates.name ?? prev.name}));
+        },
+        columns: columns as TableColumn<Record<string, unknown>>[],
+      });
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() =>
+              setColumns([
+                reportColumns[0],
+                {
+                  ...reportColumns[1],
+                  width: proportional(1, {minWidth: 240}),
+                },
+                reportColumns[2],
+              ])
+            }>
+            Change sizing
+          </button>
+          <Table
+            data={reportData}
+            columns={columns}
+            idKey="id"
+            plugins={{resize}}
+          />
+        </>
+      );
+    }
+    render(<MidDragTable />);
+    const handle = within(reportHeader('Name')).getByRole('separator');
+
+    fireEvent.pointerDown(handle, {clientX: 200, pointerId: 1});
+    window.dispatchEvent(
+      new PointerEvent('pointermove', {clientX: 230, pointerId: 1}),
+    );
+    fireEvent.click(screen.getByRole('button', {name: 'Change sizing'}));
+    window.dispatchEvent(
+      new PointerEvent('pointermove', {clientX: 260, pointerId: 1}),
+    );
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent('pointerup', {clientX: 260, pointerId: 1}),
+      );
+    });
+
+    expect(reportHeader('Name').style.width).toBe('260px');
+    const [, minWidth, maxWidth] = sizesOf('Report');
+    expect(minWidth).toBe('240px');
+    expect(maxWidth).toBe('');
+  });
+});
+
 describe('a cancelled drag', () => {
   it('gives every header cell back its sizes, so the next resize keeps the declared floor', () => {
     render(<SettingsTable declared={reportColumns} shown={reportColumns} />);
