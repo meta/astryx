@@ -611,11 +611,13 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
     if (!el) {
       return;
     }
-    // The last measured scroll extent and position. The commit-time refresh
-    // writes the shadows from these and reads no layout. A commit that
-    // changes the extent also resizes the wrapper or the table. The
-    // observer's notification comes after layout and before paint, and it
-    // measures again.
+    // The last measured scroll extent and position. While the wrapper holds
+    // the table the hook attached to, the commit-time refresh writes the
+    // shadows from these and reads no layout. A commit that changes the
+    // extent also resizes the wrapper or that table. The observer's
+    // notification comes after layout and before paint, and it measures
+    // again. After a commit mounts a new table, the owner's commits measure
+    // instead (the refresh below).
     let maxScroll: number | null = null;
     let pos = 0;
     // Writes each edge's shadow from the last measurement. It skips an
@@ -653,7 +655,7 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
       syncPinnedDividers(el);
       hasRead = true;
     };
-    // After a commit: the pinned dividers read styles only, and the shadows
+    // After a commit, the pinned dividers read styles only. The shadows
     // follow a key change from the last measurement. A commit can mount a new
     // table in the same wrapper (column windowing turned on or off), which
     // the observer does not follow. From then on each commit measures the
@@ -737,10 +739,10 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
     if (observedTable != null) {
       resizeObserver?.observe(observedTable);
     }
-    // The pinned dividers are read after the commit that attached this
-    // (the refresh layout effect below), not here as well. The observer's
-    // first notification measures the shadows; without an observer they are
-    // measured here.
+    // The refresh layout effect below reads the pinned dividers after the
+    // commit that attached this, so this does not read them as well. The
+    // observer's first notification measures the shadows; without an
+    // observer, this measures them.
     if (resizeObserver == null) {
       update();
     }
