@@ -292,8 +292,6 @@ Code blocks highlight more languages with no setup and look the same everywhere.
 
 `CodeBlock` highlights C, C++, SQL, Rust, Kotlin, Swift and Go with no setup. Add your own languages with `createCodeLanguage`, show a diff with `isDiff`, add your own controls with `endContent`, and set the first line number with `startLineNumber`.
 
-![Three CodeBlocks, each with its language name and a copy button: C++ that sums a vector, Rust that parses a port number, and SQL that selects this week's active users. Keywords, types, function names, strings and comments are highlighted with no setup.](/blog/astryx-v0-8-0/code-block-languages@2x.webp)
-
 ### Use your own languages everywhere
 
 Pass the same `codeLanguages` list to `Markdown`, `RichTextEditor` and `RichTextView`, and code looks the same everywhere. Long lines in fenced code wrap on narrow screens.
