@@ -548,6 +548,88 @@ describe('built-color-scheme', () => {
     });
     expect(check('dist').scheme?.status).toBe('pass');
   });
+
+  it('warns when the scheme is set on a rule nested under an at-rule', () => {
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS +
+        CORE_CSS +
+        'html{@media screen{:root{color-scheme:light dark}}}',
+    });
+    expect(check('dist').scheme?.status).toBe('warn');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS +
+        CORE_CSS +
+        '.app{@supports (color:red){html{color-scheme:light dark}}}',
+    });
+    expect(check('dist').scheme?.status).toBe('warn');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS +
+        CORE_CSS +
+        '@scope (body){:root{color-scheme:light dark}}',
+    });
+    expect(check('dist').scheme?.status).toBe('warn');
+  });
+
+  it('passes on a root declaration beside a syntax error', () => {
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS +
+        CORE_CSS +
+        ':root{color-scheme:light dark}.y{color red}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + ':root{color-scheme:light dark}}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS +
+        CORE_CSS +
+        ':root{color-scheme:light dark}.x{content:"abc}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS +
+        CORE_CSS +
+        ':root{color-scheme:light dark}.x[data-x="a]{color:red}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+  });
+
+  it('passes on a nested compound that holds & after a qualifier', () => {
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + 'html{.app&{color-scheme:light dark}}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS +
+        CORE_CSS +
+        ':root{[data-theme=system]&{color-scheme:light dark}}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+  });
+
+  it('passes on a lone universal selector', () => {
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + '*{color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+    write({
+      'dist/assets/index.css':
+        '@layer astryx-base{.x1a{display:flex}.x{background:var(--lightningcss-light, #fff) var(--lightningcss-dark, #000)}}' +
+        '*{color-scheme:light dark;--lightningcss-light:#fff;--lightningcss-dark:#000}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+  });
 });
 
 describe('built-astryx-purity', () => {

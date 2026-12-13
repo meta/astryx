@@ -17,10 +17,9 @@
  *   Core from source is not checked. `built-color-scheme`: warns when
  *   output that uses Astryx has built styles that use `light-dark()` or its
  *   lowered `--lightningcss-*` variables but no rule in a built stylesheet
- *   or a page's `<style>` declares
- *   `color-scheme: light dark` on `html` or `:root`; left out when no built
- *   style
- *   uses either. Lowered output passes only when that rule also sets
+ *   or a page's `<style>` declares `color-scheme: light dark` on `html`,
+ *   `:root` or `*`; left out when no built style uses either. Lowered
+ *   output passes only when that rule also sets
  *   `--lightningcss-light`. `built-astryx-purity`: warns with the
  *   findings of the source check in `astryx docs is-my-code-good` (raw
  *   elements Astryx has a component for, raw SVG and icon-library icons,
@@ -43,6 +42,7 @@ import {
   resolveBuiltPath,
 } from './_adapter.mjs';
 import {formatCliCommand} from '../../foundation/env/package-manager.mjs';
+import {cssTree} from '../../foundation/runtime/css-tree.mjs';
 import {
   babelParse as parseModule,
   postcss,
@@ -282,7 +282,7 @@ const ICON_PACKAGES = [
  * @property {string[]} lightDarkStyles built stylesheets and pages with a
  *   `light-dark()` value or one of its lowered `--lightningcss-*` variables
  * @property {boolean} declaresLightDarkScheme whether any built stylesheet
- *   or page declares `color-scheme: light dark` on `html` or `:root`
+ *   or page declares `color-scheme: light dark` on `html`, `:root` or `*`
  * @property {string[]} loweredStyles built stylesheets and pages carrying
  *   `--lightningcss-*` references
  * @property {boolean} declaresLightningToggles whether one root rule
@@ -1020,9 +1020,10 @@ function isRootNode(node) {
 /**
  * Whether one parsed selector branch is a single compound naming the root:
  * it holds `html` or `:root` in any position (`html:root`, `*:root`,
- * `.app:root`, `:where(html, body)`), with no combinator and no
- * pseudo-element. A compound with a combinator or a pseudo-element styles
- * an element below, or part of, the root.
+ * `.app:root`, `:where(html, body)`) or is a lone `*` (which sets the pair
+ * on `html` among all elements), with no combinator and no pseudo-element.
+ * A compound with a combinator or a pseudo-element styles an element below,
+ * or part of, the root.
  * @param {any} branch one branch of a parsed selector list
  * @returns {boolean}
  */
@@ -1038,7 +1039,10 @@ function isRootBranch(branch) {
   ) {
     return false;
   }
-  return nodes.some((/** @type {any} */ node) => isRootNode(node));
+  return (
+    nodes.some((/** @type {any} */ node) => isRootNode(node)) ||
+    (nodes.length === 1 && nodes[0].type === 'universal')
+  );
 }
 
 /**
@@ -1057,8 +1061,9 @@ function isRootSelector(selector) {
 }
 
 /**
- * Whether a nested rule's selector restates its parent on a branch: `&` as
- * the subject with no combinator and no pseudo-element (`&:not(.x)`), so
+ * Whether a nested rule's selector restates its parent on a branch: a
+ * compound holding `&` anywhere with no combinator and no pseudo-element
+ * (`&:not(.x)`, `.app&` before it), so
  * its declarations belong to the parent rule. `& body` targets a
  * descendant and does not count.
  * @param {string} selector the nested rule's selector text
@@ -1076,7 +1081,7 @@ function isParentReferenceRule(selector) {
       (/** @type {any} */ node) => node.type !== 'comment',
     );
     return (
-      nodes[0]?.type === 'nesting' &&
+      nodes.some((/** @type {any} */ node) => node.type === 'nesting') &&
       !nodes.some(
         (/** @type {any} */ node) =>
           node.type === 'combinator' || isPseudoElement(node),
@@ -1086,53 +1091,162 @@ function isParentReferenceRule(selector) {
 }
 
 /**
- * Declarations that belong to a container itself: its own declarations,
- * those under nested at-rules (`@media`, `@layer`), and those under nested
- * parent-reference rules (`&:not(.x)`), which restate the container's
- * selector. A nested rule that targets a descendant (`& body`, or a rule
- * without `&`) leaves its declarations out.
- * @param {any} container a parsed rule or at-rule
+ * Declarations that belong to a rule or at-rule itself: its own
+ * declarations, those under nested at-rules (`@media`, `@layer`), and
+ * those under nested parent-reference rules (`&:not(.x)`, `.app&`), which
+ * restate the container's selector. A nested rule that targets a
+ * descendant (`& body`, or a rule without `&`), and anything under
+ * `@scope`, leaves its declarations out.
+ * @param {any} container a normalized rule or at-rule
  * @param {any[]} into declarations collected so far
  * @returns {void}
  */
 function ownDeclarations(container, into) {
-  for (const node of container.nodes ?? []) {
-    if (node.type === 'decl') {
-      into.push(node);
-    } else if (node.type === 'atrule') {
-      ownDeclarations(node, into);
-    } else if (node.type === 'rule' && isParentReferenceRule(node.selector)) {
-      ownDeclarations(node, into);
+  into.push(...container.declarations);
+  for (const child of container.children ?? []) {
+    if (child.type === 'atrule') {
+      if (child.name.toLowerCase() !== 'scope') {
+        ownDeclarations(child, into);
+      }
+    } else if (child.type === 'rule' && isParentReferenceRule(child.selector)) {
+      ownDeclarations(child, into);
     }
   }
 }
 
 /**
- * A stylesheet parsed as written, with unclosed blocks closed the way a
- * browser closes them at the end of input, so one truncated block does not
- * hide every root rule in the file. Null when it does not parse either way.
+ * One declaration of a normalized stylesheet: its property and value text.
+ * @param {string} prop
+ * @param {string} value
+ * @returns {{prop: string, value: string}}
+ */
+function declarationOf(prop, value) {
+  return {prop, value};
+}
+
+/**
+ * A PostCSS node as a normalized rule, at-rule or root: selector text,
+ * direct declarations and normalized children, in one shape whichever
+ * parser read the stylesheet.
+ * @param {any} node a PostCSS root, rule or at-rule
+ * @returns {any}
+ */
+function normalizePostcss(node) {
+  /** @type {any[]} */
+  const declarations = [];
+  /** @type {any[]} */
+  const children = [];
+  for (const child of node.nodes ?? []) {
+    if (child.type === 'decl') {
+      declarations.push(declarationOf(child.prop, child.value));
+    } else if (child.type === 'rule' || child.type === 'atrule') {
+      children.push(normalizePostcss(child));
+    }
+  }
+  if (node.type === 'rule') {
+    return {type: 'rule', selector: node.selector, declarations, children};
+  }
+  if (node.type === 'atrule') {
+    return {type: 'atrule', name: node.name, declarations, children};
+  }
+  return {type: 'root', declarations, children};
+}
+
+/**
+ * A css-tree node as the normalized rule, at-rule or root `normalizePostcss`
+ * returns. Raw nodes a recovery parse could not read are left out.
+ * @param {any} node a css-tree stylesheet, rule or at-rule
+ * @returns {any}
+ */
+function normalizeCssTree(node) {
+  /** @type {any[]} */
+  const declarations = [];
+  /** @type {any[]} */
+  const children = [];
+  const container = node.type === 'StyleSheet' ? node : node.block;
+  container?.children?.forEach((/** @type {any} */ child) => {
+    if (child.type === 'Declaration') {
+      declarations.push(
+        declarationOf(child.property, cssTree().generate(child.value)),
+      );
+    } else if (child.type === 'Rule' || child.type === 'Atrule') {
+      children.push(normalizeCssTree(child));
+    }
+  });
+  if (node.type === 'Rule') {
+    return {
+      type: 'rule',
+      selector: cssTree().generate(node.prelude),
+      declarations,
+      children,
+    };
+  }
+  if (node.type === 'Atrule') {
+    return {type: 'atrule', name: node.name, declarations, children};
+  }
+  return {type: 'root', declarations, children};
+}
+
+/**
+ * A stylesheet as written, normalized whichever parser read it: PostCSS
+ * first (it reads nesting), with unclosed blocks closed the way a browser
+ * closes them at the end of input, and css-tree's recovering parse when
+ * PostCSS cannot read it at all (a declaration without a colon, a stray
+ * `}`, an unclosed string), so one syntax error does not hide every root
+ * rule in the file. Null when neither parser reads it.
  * @param {string} text stylesheet or `<style>` text to scan
- * @returns {import('postcss').Root | null}
+ * @returns {any}
  */
 function parseStylesheet(text) {
   for (let closing = 0; closing <= 32; closing += 1) {
     try {
-      return postcss().parse(text + '}'.repeat(closing));
+      return normalizePostcss(postcss().parse(text + '}'.repeat(closing)));
     } catch (err) {
-      if (/** @type {any} */ (err)?.reason !== 'Unclosed block') return null;
+      if (/** @type {any} */ (err)?.reason !== 'Unclosed block') break;
     }
   }
-  return null;
+  try {
+    return normalizeCssTree(cssTree().parse(text));
+  } catch {
+    return null;
+  }
 }
 
 /**
- * Declarations of every rule that targets the root (`html` or `:root`, in
- * any qualified or listed form), one list per rule. Parsing keeps a nested
- * rule or an `@import` statement from hiding a declaration, and only a
- * declaration whose property is exactly `color-scheme` can declare the
- * pair. A scoped declaration (Core's styles carry one for nested system
- * themes) targets no root rule and defines no root toggles. A nested rule
- * is judged only through its parent rule, never on its own.
+ * Every rule in a normalized stylesheet that is not nested inside another
+ * rule or an `@scope`: a nested rule is judged only through its parent,
+ * and a scoped rule's selector is relative to its scope, not the document.
+ * @param {any} node a normalized root, rule or at-rule
+ * @param {any[]} ancestors normalized containers above `node`
+ * @param {any[]} into candidate rules collected so far
+ * @returns {void}
+ */
+function collectCandidateRules(node, ancestors, into) {
+  for (const child of node.children ?? []) {
+    if (child.type === 'rule') {
+      const nested =
+        ancestors.some(ancestor => ancestor.type === 'rule') ||
+        ancestors.some(
+          ancestor =>
+            ancestor.type === 'atrule' &&
+            ancestor.name.toLowerCase() === 'scope',
+        );
+      if (!nested) into.push(child);
+      collectCandidateRules(child, [...ancestors, child], into);
+    } else if (child.type === 'atrule') {
+      collectCandidateRules(child, [...ancestors, child], into);
+    }
+  }
+}
+
+/**
+ * Declarations of every rule that targets the root (`html`, `:root`, or a
+ * lone `*`, in any qualified or listed form), one list per rule. Parsing
+ * keeps a nested rule or an `@import` statement from hiding a declaration,
+ * and only a declaration whose property is exactly `color-scheme` can
+ * declare the pair. A scoped declaration (Core's styles carry one for
+ * nested system themes) targets no root rule and defines no root toggles.
+ * A nested rule is judged only through its parent rule, never on its own.
  * @param {string} text stylesheet or `<style>` text to scan
  * @returns {any[][]}
  */
@@ -1140,12 +1254,12 @@ function rootRuleDeclarations(text) {
   if (!/color-scheme/i.test(text)) return [];
   const stylesheet = parseStylesheet(text);
   if (!stylesheet) return [];
+  /** @type {any[]} */
+  const candidates = [];
+  collectCandidateRules(stylesheet, [], candidates);
   /** @type {any[][]} */
   const rules = [];
-  stylesheet.walkRules(rule => {
-    // A rule nested in another rule is judged only through its parent (via
-    // ownDeclarations): its own selector does not say how it resolves.
-    if (rule.parent?.type === 'rule') return;
+  for (const rule of candidates) {
     /** @type {any[]} */
     const declarations = [];
     ownDeclarations(rule, declarations);
@@ -1157,10 +1271,9 @@ function rootRuleDeclarations(text) {
     ) {
       rules.push(declarations);
     }
-  });
+  }
   return rules;
 }
-
 /**
  * Whether a declaration value names both schemes of the pair.
  * @param {string} value
@@ -1210,9 +1323,10 @@ function declaresRootLightningToggles(rules) {
  * follows on the root. A bundler that lowers `light-dark()` for older targets
  * emits the toggle variables only where the bundle declares a `color-scheme`;
  * a theme build declares one scheme per forced mode (`data-theme="light"` or
- * `"dark"`), never the light-dark pair a system-following page needs. Without
- * `color-scheme: light dark` on `html` or `:root` (Core's reset stylesheet
- * declares it) the lowered values are undefined and themed surfaces render
+ * `"dark"`), never the light-dark pair a system-following page needs.
+ * Without `color-scheme: light dark` on `html`, `:root` or `*` (Core's
+ * reset stylesheet declares it) the lowered values are undefined and themed
+ * surfaces render
  * transparent. For output already lowered, a root declaration counts only
  * when that same rule also sets `--lightningcss-light`, the toggle the lowered values
  * read; a scheme declared outside the bundle that lowered the CSS (a page's
@@ -1237,7 +1351,7 @@ function colorSchemeCheck(scan) {
       id: 'built-color-scheme',
       label,
       status: 'pass',
-      message: `Built styles use light-dark() or its lowered lightningcss variables in ${shown}${more}, and a built stylesheet or page declares color-scheme: light dark on html or :root.`,
+      message: `Built styles use light-dark() or its lowered lightningcss variables in ${shown}${more}, and a built stylesheet or page declares color-scheme: light dark on html, :root or *.`,
     };
   }
   if (scan.declaresLightDarkScheme) {
@@ -1246,14 +1360,14 @@ function colorSchemeCheck(scan) {
       label,
       status: 'warn',
       message: `Built styles use light-dark() or its lowered lightningcss variables in ${shown}${more}, and a root rule declares color-scheme: light dark but sets no --lightningcss-light toggle, so the lowered values stay undefined and themed surfaces render transparent in system mode.`,
-      fix: 'Declare `color-scheme: light dark` on `html` or `:root` in a stylesheet the bundler processes (for example by importing `@astryxdesign/core/reset.css` there), so it emits the `--lightningcss-*` toggles. Then build again.',
+      fix: 'Declare `color-scheme: light dark` on `html`, `:root` or `*` in a stylesheet the bundler processes (for example by importing `@astryxdesign/core/reset.css` there), so it emits the `--lightningcss-*` toggles. Then build again.',
     };
   }
   return {
     id: 'built-color-scheme',
     label,
     status: 'warn',
-    message: `Built styles use light-dark() or its lowered lightningcss variables in ${shown}${more}, but no built stylesheet or page declares color-scheme: light dark on html or :root. A bundler that lowers light-dark() for older targets then emits toggle variables nothing defines, and themed surfaces render transparent in system mode.`,
+    message: `Built styles use light-dark() or its lowered lightningcss variables in ${shown}${more}, but no built stylesheet or page declares color-scheme: light dark on html, :root or *. A bundler that lowers light-dark() for older targets then emits toggle variables nothing defines, and themed surfaces render transparent in system mode.`,
     fix: "Import Core's reset stylesheet once (`@import '@astryxdesign/core/reset.css';`), or declare `html { color-scheme: light dark; }` in the app's global stylesheet. Then build again.",
   };
 }
