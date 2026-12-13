@@ -45,7 +45,7 @@ export const doc = {
     {code: 0, when: 'success'},
     {
       code: 1,
-      when: 'unknown hook or category, an empty-string name outside --list and --category, or @astryxdesign/core cannot be resolved',
+      when: 'unknown hook or category, an empty-string name outside --list and a non-empty --category, or @astryxdesign/core cannot be resolved',
     },
   ],
   related: ['search', 'component', 'docs', 'template'],
