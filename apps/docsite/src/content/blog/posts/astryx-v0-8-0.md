@@ -79,7 +79,7 @@ const reorderable = createReorderable({
 
 ### Pick a menu item by sliding
 
-You can still tap a [`DropdownMenu`](/components/DropdownMenu) or [`MoreMenu`](/components/MoreMenu) to open it, then tap an item. With a finger or a pen, an anchored menu now also opens as you press its button, so you can slide onto an item and lift to pick it in one gesture. Inside a scrolling area it waits a moment, so a scroll that starts on the button still scrolls. Pass `presentation="popover"` for the old timing: a tap opens the menu as you lift, and a hold of about 500 ms opens it too.
+You can still tap a [`DropdownMenu`](/components/DropdownMenu) or [`MoreMenu`](/components/MoreMenu) to open it, then tap an item. With a finger or a pen, an anchored menu now also opens as you press its button, so you can slide onto an item and lift to pick it in one gesture. Inside a scrolling area it waits a moment, so a scroll that starts on the button still scrolls.
 
 ![On a phone, a finger presses an Actions button and its menu of Edit, Duplicate, Download and Delete grows out of the button while the finger is still down. Without lifting, the finger slides down over Edit to Duplicate, each row highlighting under it, and lifts on Duplicate; the menu closes.](/blog/astryx-v0-8-0/menu-press-and-slide@2x.webp)
 
@@ -196,13 +196,14 @@ const infiniteScroll = useTableInfiniteScroll<Order>({
 
 ## New components
 
-Five new components ship in Core:
+These components are new in Core:
 
 - **[`Drawer`](/components/Drawer)** and **[`DrawerHeader`](/components/DrawerHeader)**: a full-height side panel, modal or not, with the shared dismissal stack.
 - **[`InfoTip`](/components/InfoTip)**: an info button whose press pins its help.
 - **[`CommentPin`](/components/CommentPin)**: the avatar-first button that anchors a comment thread.
 - **[`SelectableCardGroup`](/components/SelectableCardGroup)**: a set of [`SelectableCard`](/components/SelectableCard)s with radio-group or checkbox-group semantics.
 - **[`TransferList`](/components/TransferList)** and **[`TransferListSelector`](/components/TransferListSelector)**: choose and order a set, such as the columns a table shows.
+- **[`ListInput`](/components/ListInput)**: an input for a compact, ordered collection of records with consistent fields, with built-in add and remove actions and optional reordering.
 
 If you used them from `@astryxdesign/lab`, import them from `@astryxdesign/core` now.
 
@@ -433,7 +434,7 @@ These shipped in 0.7.x patches. If you are upgrading from 0.7.0, check them:
 - **Text and Heading:** single-line truncation breaks at words. Pass `wordBreak="break-all"` for the old behavior.
 - **DateRangeInput:** under a coarse pointer, it picks the range in a bottom sheet. Pass `presentation="popover"` to keep the popover.
 - **PowerSearch and Tokenizer:** both default to `presentation="adaptive"`, so on a compact touch screen they open in a bottom sheet. Pass `presentation="popover"` to keep the popover.
-- **DropdownMenu and MoreMenu:** under a finger or a pen, an anchored menu also opens as its button is pressed, which adds slide-to-pick; tapping still works. Pass `presentation="popover"` for the old timing: a tap opens on release, and a hold of about 500 ms opens it too.
+- **DropdownMenu and MoreMenu:** under a finger or a pen, an anchored menu also opens as its button is pressed, which adds slide-to-pick; tapping still works.
 - **TimeInput and DateTimeInput:** `hourFormat` defaults to the locale's instead of `'12h'`. Pass `hourFormat="12h"` to keep the old default.
 - **Chat corners:** `--radius-chat` follows the container radius. `astryx upgrade` keeps each theme's chat corners, and leaves a TODO where it cannot read the base theme.
 - **Field and checkbox edges:** both use `--color-border-control`.
