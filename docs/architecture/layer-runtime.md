@@ -57,6 +57,7 @@ verified_by:
     packages/core/src/Toast/ToastViewport.test.tsx,
     packages/core/src/Toast/ToastViewport.modalHost.test.tsx,
     packages/core/src/Tooltip/__tests__/TooltipClosedTriggerAnchor.interaction.browser.spec.ts,
+    packages/core/src/DropdownMenu/__tests__/DropdownMenuScrolledOpen.a11y.browser.spec.ts,
     packages/core/src/Layer/gestureCounter.test.ts,
     packages/core/src/Layer/outsidePress.test.ts,
     packages/core/src/Layer/outsidePanClaim.test.ts,
@@ -187,10 +188,13 @@ left-to-right root does. Chromium places it beside its anchor. Firefox is in
 the full-support tier (`spec:AST-013` FR1, FR5), so this is a gap in that
 tier, not a reduced-support case.
 
-INV21 gap: in Firefox, an anchored layer's `anchor()` insets resolve as if
-the page had not scrolled, so after a page scroll a layer placed from them,
-such as a tall Tooltip fitted to the room above its trigger on a phone, takes
-the wrong size and position. Chromium resolves them against the scrolled
+INV21 gap: in Firefox, an `anchor()` inset resolves as if the page had not
+scrolled when the inset opposite it is not `auto`. After a page scroll, a
+layer placed from such a pair takes the wrong size and position: a tall
+Tooltip fitted to the room above its trigger on a phone, or a layer below its
+trigger while the software keyboard lifts it. Without the keyboard's lift, a
+layer below its trigger leaves its block-end inset `auto`, so Firefox places
+it beside its trigger. Chromium resolves every inset against the scrolled
 anchor. As with the INV5 gap, Firefox is in the full-support tier.
 
 INV21 gap: in Chromium, a trigger inside SVG `<foreignObject>` cannot be a
@@ -348,8 +352,8 @@ accepted support contract and documentation change are owned by `spec:AST-003`.
 
 In the full-support tier, Firefox has two placement gaps that this record
 names under INV5 and INV21: a layer whose direction differs from the
-document root's can land at the far inline edge, and an anchored layer's
-`anchor()` insets ignore the page scroll.
+document root's can land at the far inline edge, and an `anchor()` inset
+whose opposite inset is not `auto` ignores the page scroll.
 
 ### Current Popover lifecycle and light dismissal
 

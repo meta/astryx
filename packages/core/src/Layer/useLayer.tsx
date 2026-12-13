@@ -209,6 +209,13 @@ const styles = stylex.create({
     insetBlockStart: `calc(anchor(outside) - ${LIFT})`,
     insetBlockEnd: `calc(${LIFT})`,
   },
+  // Without a keyboard lift the block-end inset is 0, the viewport edge that
+  // `auto` also gives. Firefox resolves `anchor()` as if the page had not
+  // scrolled when the inset opposite it is not `auto`, so a layer opened
+  // below its trigger after a scroll lands far above it there.
+  sideBelowUnlifted: {
+    insetBlockEnd: 'auto',
+  },
   sideAbove: {
     insetBlockStart: `calc(0px - ${LIFT})`,
     insetBlockEnd: `calc(anchor(outside) + ${LIFT})`,
@@ -1335,19 +1342,21 @@ export function getSelfAlignment(
 /**
  * The anchor geometry for a placement/alignment pair: the placement-axis
  * insets, then the alignment-axis insets and gutter. An aligned layer whose
- * anchor is out of view follows the anchor without the gutter's hold.
+ * anchor is out of view follows the anchor without the gutter's hold. A layer
+ * below its trigger keeps a block-end inset only while the keyboard lifts it.
  */
 function getAnchorGeometry(
   placement: LayerPlacement,
   alignment: LayerAlignment,
   isAnchorInView: boolean,
+  isLifted: boolean,
 ): ReadonlyArray<StyleXStyles> {
   const isBlockSide = placement === 'above' || placement === 'below';
-  const side =
+  const side: StyleXStyles =
     placement === 'above'
       ? styles.sideAbove
       : placement === 'below'
-        ? styles.sideBelow
+        ? [styles.sideBelow, !isLifted && styles.sideBelowUnlifted]
         : placement === 'start'
           ? styles.sideStart
           : styles.sideEnd;
@@ -2822,7 +2831,12 @@ function useLayerImplementation(
         positioning === 'anchor'
           ? [
               styles.viewportFit,
-              ...getAnchorGeometry(placement, alignment, isAnchorInView),
+              ...getAnchorGeometry(
+                placement,
+                alignment,
+                isAnchorInView,
+                keyboardLift != null,
+              ),
             ]
           : null;
 

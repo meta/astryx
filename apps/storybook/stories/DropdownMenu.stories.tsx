@@ -318,6 +318,39 @@ export const WithDisabledItems: Story = {
   ),
 };
 
+const scrolledListStyles = stylex.create({
+  row: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    blockSize: 72,
+    paddingInline: spacingVars['--spacing-4'],
+  },
+});
+
+/** A long page of rows, each with its own menu, to open after a scroll. */
+export const InAScrolledList: Story = {
+  name: 'In a scrolled list',
+  parameters: {layout: 'fullscreen'},
+  render: (args: StoryArgs) => (
+    <div>
+      {Array.from({length: 30}, (_, index) => (
+        <div key={index} {...stylex.props(scrolledListStyles.row)}>
+          <span>Row {index + 1}</span>
+          <DropdownMenu
+            button={{label: `Actions for row ${index + 1}`}}
+            {...args}
+            items={[
+              {label: 'Edit', onClick: () => {}},
+              {label: 'Delete', onClick: () => {}},
+            ]}
+          />
+        </div>
+      ))}
+    </div>
+  ),
+};
+
 export const DestructiveItem: Story = {
   name: 'Destructive item',
   render: (args: StoryArgs) => (
