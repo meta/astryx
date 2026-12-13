@@ -22,13 +22,13 @@ On a phone or a tablet, Astryx components now behave the way people expect under
 
 ### Pick a menu item by sliding
 
-With a finger or a pen, a DropdownMenu or MoreMenu opens as you press its trigger and grows out of it. Slide onto an item and lift to pick it, as with a native menu. Pass `presentation="popover"` to keep tap-to-open.
+With a finger or a pen, a DropdownMenu or MoreMenu now opens as you press its button, so you can slide onto an item and lift to pick it, as native menus do. Tapping works as before: tap to open, then tap an item.
 
 ![On a phone, a finger presses an Actions button and its menu of Edit, Duplicate, Download and Delete grows out of the button while the finger is still down. Without lifting, the finger slides down over Edit to Duplicate, each row highlighting under it, and lifts on Duplicate; the menu closes.](/blog/astryx-v0-8-0/menu-press-and-slide@2x.webp)
 
 ### Drag a switch or a segmented control
 
-Switch lifts its thumb on press and flips once a drag passes halfway. SegmentedControl tracks a drag across its segments and springs the selection into place. Both also work with a mouse and a pen.
+You can now drag a Switch's thumb: it lifts on press and flips once a drag passes halfway. SegmentedControl now tracks a drag across its segments and springs the selection into place. Tapping works as before, and both also work with a mouse and a pen.
 
 ![A Day, Week, Month and Year to date segmented control on a phone. A finger presses Day and drags right; the selection follows the finger across Week and Month to Year to date, comes back to Month, and stays on Month when the finger lifts. A tap on Day slides the selection back.](/blog/astryx-v0-8-0/segmented-control-drag@2x.webp)
 
@@ -432,7 +432,7 @@ These shipped in 0.7.x patches. If you are upgrading from 0.7.0, check them:
 
 - **Text and Heading:** single-line truncation breaks at words. Pass `wordBreak="break-all"` for the old behavior.
 - **DateRangeInput:** under a coarse pointer, it picks the range in a bottom sheet. Pass `presentation="popover"` to keep the popover.
-- **DropdownMenu and MoreMenu:** under a finger, an anchored menu opens on press. Pass `presentation="popover"` for the previous behavior.
+- **DropdownMenu and MoreMenu:** under a finger or a pen, an anchored menu opens as its button is pressed, which adds slide-to-pick; tapping still works. Pass `presentation="popover"` to open on release as before.
 - **TimeInput and DateTimeInput:** `hourFormat` defaults to the locale's instead of `'12h'`.
 - **Chat corners:** `--radius-chat` follows the container radius. `astryx upgrade` keeps each theme's chat corners.
 - **Field and checkbox edges:** both use `--color-border-control`.
