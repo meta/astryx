@@ -281,6 +281,16 @@ one pending load per module, caches a success, and resets after a failure.
   engineering owner accepts its cost, 2026-12-07 (`component:BottomSheet`
   DEC-5).
 
+  Named entry: the lazy-surface boundary (`utils/lazySurface`), which keeps
+  the page mounted when a surface that loads through `React.lazy` fails to
+  import (INV6), costs at most 409 B gzip on a page that renders DropdownMenu
+  or ContextMenu without its bottom sheet, on a page that renders Timestamp
+  without its details card, and on the table page. The table page reaches it
+  through the `Table/tableContextMenu` → `ContextMenu` allowlist row (INV10)
+  and through Tokenizer, which Table's filtering plugin uses. It is an unused
+  optional feature, and an engineering owner accepts its cost over the
+  allowance (DEC-7).
+
 - **INV11 — Core defers no load outside INV1's list.** Outside INV1's list, a Core
   module reaches every module it uses through a static import. Core has no
   `import()`, `React.lazy`, or shared module-loader call outside that list.
@@ -357,6 +367,8 @@ an allowlist row does.
   their description.
 - INV6 gap: a menu holding an essential action has no path to that action
   when its module fails to load (`architecture:interaction-modality` INV7).
+- INV6 gap: after a failed import, ProgressBar's mark tooltip does not load
+  again until the page reloads.
 - INV9 gap: the check does not measure INV7's wiring allowance. An entry's
   wiring for a capability it does not import can exceed 0.3 KB gzip, and the
   check does not fail.
@@ -527,6 +539,9 @@ this allowance. INV10 names it.
 Amended: `component:BottomSheet` DEC-5 accepts BottomSheet's asking before a
 close over this allowance. INV10 names it.
 
+Amended: DEC-7 accepts the lazy-surface boundary over this allowance. INV10
+names it.
+
 ### DEC-6 — Core loads statically; only listed tooltips and layers that are not immediately visible load on demand
 
 **Reference:** `architecture:component-import-boundaries/DEC-6`
@@ -638,6 +653,32 @@ moment its own record names (INV2). Every other Core module loads statically
 neither tooltips nor layers that are not immediately visible, and it replaces
 the third amendment's rule that the list grows only by an owner decision
 recorded in DEC-6 with this rule.
+
+### DEC-7 — The lazy-surface boundary's cost on pages that do not use it
+
+**Reference:** `architecture:component-import-boundaries/DEC-7`
+**Decider:** `cixzhang`, `2026-12-10 07:57 PT`
+
+> "approve `utils/lazySurface` as an interim internal module";
+> "accept up to +409 B on the five pages listed" — Owner decision, 2026-12-10
+> 07:57 PT (Cindy), the option she chose, on the lazy-surface module and its
+> cost
+
+A surface that loads through `React.lazy` throws its failed import while React
+renders. Without a boundary, the error reaches the root, and React unmounts
+the whole app, against INV6. `utils/lazySurface` puts an error boundary around
+each such surface. The boundary shows the surface's fallback, closes an open
+sheet, gives one right-click or long press back to the browser after a failed
+ContextMenu sheet, and lets the next intent import again. On pages that do not
+use these surfaces it costs, in gzip: 391 B on the menu page, 383 B on the
+table page, 409 B on a page that renders only ContextMenu, 332 B on a page
+that renders only DropdownMenu, and 358 B on a page that renders only
+Timestamp, each over INV10's 307 B allowance and at most 409 B; and 305 B on a
+page that renders only Item or only Selector, within it. The cost belongs to
+surfaces that load through `React.lazy`; a surface that loads through the
+shared module loader needs no boundary. Rejected: dropping INV6 behavior (the
+sheet close, the browser's own menu or callout after a failed ContextMenu
+sheet, or the retry on the next intent) to fit the allowance.
 
 ## Open questions
 
