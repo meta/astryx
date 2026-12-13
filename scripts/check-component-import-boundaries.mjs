@@ -545,6 +545,7 @@ export const DEFERRED_LOADS = [
   ['Text/TruncationTooltip.tsx', '../Tooltip/Tooltip'],
   ['Text/cutTextOnKeyboardFocus.tsx', './cutText'],
   ['Timestamp/Timestamp.tsx', './TimestampHoverCard'],
+  ['Toast/useToast.tsx', './ToastViewport'],
   ['Tokenizer/Tokenizer.tsx', './TokenizerBottomSheet'],
 ];
 
