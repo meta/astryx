@@ -44,8 +44,9 @@ const tokenValueStyles = stylex.create({
  * The exported filter token, for a custom `components.Token` override.
  *
  * It renders a Token whose label is the filter's field and operator, followed
- * by the formatted value in bold. In a locale whose token message orders the
- * parts differently, the pill is the full text as one label. Its action and
+ * by the formatted value in bold. In a locale whose token message is not the
+ * label, a space, then the value (it reorders the parts or adds text around
+ * them), the pill is the full text as one label. Its action and
  * remove buttons are named by all the text it shows. PowerSearch's own token, which it renders for a
  * filter type with no override, is a separate implementation.
  *

@@ -343,6 +343,7 @@ async function interact(page: Page, check: Check) {
   let afterClick: Awaited<ReturnType<typeof focusState>> = null;
   let pressEditor: Awaited<ReturnType<typeof readEditor>> = null;
   let pressEscapes = 0;
+  let afterPressEscape: Awaited<ReturnType<typeof focusState>> = null;
   check(box != null, 'the second token has no box to press');
   if (box != null) {
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -355,6 +356,11 @@ async function interact(page: Page, check: Check) {
     pressEditor = await readEditor(page);
     check(pressEditor != null, 'a press on a token opened no editor');
     pressEscapes = await closeWithEscape();
+    check(
+      (await readEditor(page)) == null,
+      'Escape left the pressed editor open',
+    );
+    afterPressEscape = await focusState(page);
   }
   return {
     frame,
@@ -366,6 +372,7 @@ async function interact(page: Page, check: Check) {
       afterClick,
       pressEditor,
       pressEscapes,
+      afterPressEscape,
     },
   };
 }

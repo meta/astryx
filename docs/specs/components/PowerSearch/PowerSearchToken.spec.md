@@ -121,13 +121,13 @@ are editable, what `onClick` and `onRemove` do, and the editor they open.
 
 ### Representative states
 
-| State      | Required invariant                                                                    | Allowed variation |
-| ---------- | ------------------------------------------------------------------------------------- | ----------------- |
-| editable   | Action and remove buttons, both named by the token's full text.                       | Any value type.   |
-| static     | No `onClick` and no `onRemove`: a static Token with the label and value.              | Any value type.   |
-| disabled   | Both buttons focusable with `aria-disabled="true"`; neither acts.                     | —                 |
-| no value   | An `empty` value: the label alone, which also names the buttons.                      | —                 |
-| reordering | A locale whose `labelValue` message reorders the parts: one label with the full text. | Any locale.       |
+| State      | Required invariant                                                                                           | Allowed variation |
+| ---------- | ------------------------------------------------------------------------------------------------------------ | ----------------- |
+| editable   | Action and remove buttons, both named by the token's full text.                                              | Any value type.   |
+| static     | No `onClick` and no `onRemove`: a static Token with the label and value.                                     | Any value type.   |
+| disabled   | Both buttons focusable with `aria-disabled="true"`; neither acts.                                            | —                 |
+| no value   | An `empty` value: the label alone, which also names the buttons.                                             | —                 |
+| reordering | A locale whose `labelValue` message is not the label, a space, then the value: one label with the full text. | Any locale.       |
 
 ### Transformation and precedence order
 
