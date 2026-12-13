@@ -157,7 +157,7 @@ DateInput, DateTimeInput, DateRangeInput and Calendar take a `calendar` prop, su
 />
 ```
 
-![A right-to-left date field labeled تاریخ شروع, Persian for start date, shows 11 Aban 1405 with its calendar open below it: the month of Aban 1405 in Persian digits, with the 11th selected.](/blog/astryx-v0-8-0/date-input-persian@2x.webp)
+![Two date fields for the same day side by side, each with its calendar open. On the left, a right-to-left Persian field labeled تاریخ شروع, Persian for start date, shows 11 Aban 1405, with the month of Aban in Persian digits. On the right, a right-to-left Hebrew field labeled תאריך התחלה, Hebrew for start date, shows 22 Heshvan 5787, the same day in the Hebrew calendar.](/blog/astryx-v0-8-0/date-input-calendars@2x.webp)
 
 ### Hold entry errors until the person is done
 
