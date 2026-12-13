@@ -11,7 +11,7 @@
 
 import {useRef, useEffect, useMemo, useState} from 'react';
 import type {SeriesDef, ResolvedPoint} from '../types';
-import type {ScaleBand} from 'd3-scale';
+import {xPixel} from '../utils';
 import {
   hexToGL,
   getWebGLContext,
@@ -263,15 +263,9 @@ export function dotGL(dataKey: string, options: DotGLOptions): SeriesDef {
       const points: ResolvedPoint[] = [];
       for (let i = 0; i < data.length; i++) {
         const d = data[i];
-        let px: number;
-        if ('bandwidth' in xScale) {
-          px =
-            ((xScale as ScaleBand<string>)(String(d[xKey])) ?? 0) +
-            (xScale as ScaleBand<string>).bandwidth() / 2;
-        } else {
-          px = xScale(d[xKey] as number);
-        }
-        const v = typeof d[dataKey] === 'number' ? (d[dataKey] as number) : 0;
+        const px = xPixel(d, xKey, xScale);
+        const raw = d[dataKey];
+        const v = typeof raw === 'number' && Number.isFinite(raw) ? raw : NaN;
         points.push({px, py: yScale(v), py0: yScale(0), dataIndex: i});
       }
       return points;

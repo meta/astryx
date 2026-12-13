@@ -15,7 +15,7 @@ verified_by:
     packages/charts/src/ChartTooltip.test.tsx,
     apps/storybook/stories/charts/Tooltip.stories.tsx,
   ]
-modules: [module:ChartTooltip/pointMode]
+modules: [module:ChartTooltip/pointMode, module:ChartTooltip/groupedPlacement]
 families: []
 design_specs: []
 architecture:

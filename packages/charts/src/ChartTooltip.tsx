@@ -234,6 +234,20 @@ function sameOverlayStack(
   return a.length === b.length && a.every((canvas, i) => canvas === b[i]);
 }
 
+/**
+ * Whether a card that starts at `rightX` fits on the right. The test keeps the
+ * clamp's viewport margin. Then the clamp does not move a card that fits into
+ * its gap.
+ */
+function fitsOnRight(
+  rightX: number,
+  cardWidth: number,
+  viewportWidth: number,
+  margin: number,
+): boolean {
+  return rightX + cardWidth <= viewportWidth - margin;
+}
+
 /** Default tooltip body — used when `render` is not provided. */
 const DefaultTooltipContent = memo(function DefaultTooltipContent({
   xText,
@@ -465,7 +479,9 @@ export function ChartTooltip({
             // Charts do not mirror. The card starts on the right on both page
             // directions, whatever the y axes' sides or the x domain's order.
             // It flips left when it would pass the margin the clamp keeps.
-            x = rightX + cardWidth > viewportWidth - CARD_GAP ? leftX : rightX;
+            x = fitsOnRight(rightX, cardWidth, viewportWidth, CARD_GAP)
+              ? rightX
+              : leftX;
         }
         x = Math.max(
           CARD_GAP,
@@ -647,10 +663,9 @@ export function ChartTooltip({
         case 'auto':
         default: {
           const rightX = screenX + gap;
-          x =
-            rightX + cardWidth > viewportWidth
-              ? screenX - cardWidth - gap
-              : rightX;
+          x = fitsOnRight(rightX, cardWidth, viewportWidth, gap)
+            ? rightX
+            : screenX - cardWidth - gap;
         }
       }
 

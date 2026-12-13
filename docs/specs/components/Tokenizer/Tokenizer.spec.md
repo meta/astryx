@@ -597,8 +597,7 @@ screens, and `presentation="popover"` keeps the previous behavior everywhere.
 That release tier is the engineering owner's product decision, made with the
 agreement of `cixzhang`, an owner of `spec:AST-017`. Rejected:
 keeping `popover` as the default, because a phone then gets the inline
-combobox under the software keyboard unless the caller opts in
-(`component:Selector` DEC-1 rejects the same default for the same reason).
+combobox under the software keyboard unless the caller opts in.
 Rejected: the date and time fields' `PickerPresentation` value set with
 `adaptive-bottom-sheet` (its native-picker axis has no counterpart here). The
 sheet's parts expose no Tokenizer theming targets; they are themed through the

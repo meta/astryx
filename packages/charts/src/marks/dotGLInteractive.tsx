@@ -14,7 +14,7 @@
 
 import {useRef, useEffect, useState, useMemo} from 'react';
 import type {SeriesDef, ResolvedPoint} from '../types';
-import type {ScaleBand} from 'd3-scale';
+import {xPixel} from '../utils';
 import {
   hexToGL,
   createProgram,
@@ -220,8 +220,8 @@ function DotGLInteractiveCanvas({
  * WebGL scatter drawn inside the chart's SVG. On a chart whose primary series
  * are all dot marks and with an active tooltip, hovering near a dot with a
  * mouse or a hovering pen shows the nearest eligible dot in the chart tooltip,
- * within its radius plus 8 px; a dot drawn for a missing or non-numeric y is never
- * picked. A chart that mixes it with non-dot primary marks keeps the grouped
+ * within its radius plus 8 px; a row whose y is not a finite number draws no dot
+ * and is never picked. A chart that mixes it with non-dot primary marks keeps the grouped
  * card. For custom content, pass `tooltip={{render: (x, rows) => …}}`.
  *
  * @example
@@ -253,15 +253,9 @@ export function dotGLInteractive(
       const points: ResolvedPoint[] = [];
       for (let i = 0; i < data.length; i++) {
         const d = data[i];
-        let px: number;
-        if ('bandwidth' in xScale) {
-          px =
-            ((xScale as ScaleBand<string>)(String(d[xKey])) ?? 0) +
-            (xScale as ScaleBand<string>).bandwidth() / 2;
-        } else {
-          px = xScale(d[xKey] as number);
-        }
-        const v = typeof d[dataKey] === 'number' ? (d[dataKey] as number) : 0;
+        const px = xPixel(d, xKey, xScale);
+        const raw = d[dataKey];
+        const v = typeof raw === 'number' && Number.isFinite(raw) ? raw : NaN;
         points.push({px, py: yScale(v), py0: yScale(0), dataIndex: i});
       }
       return points;
