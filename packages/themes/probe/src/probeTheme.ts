@@ -4448,6 +4448,12 @@ export const probeTheme = defineTheme({
         borderColor: 'hsl(101.0 93% 25%)',
         outlineColor: 'hsl(268.1 72% 25%)',
       },
+      disabled: {
+        backgroundColor: 'hsl(357.1 93% 59%)',
+        color: 'hsl(8.2 79% 12%)',
+        borderColor: 'hsl(166.1 94% 25%)',
+        outlineColor: 'hsl(52.1 74% 25%)',
+      },
     },
     selector: {
       base: {

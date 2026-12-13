@@ -58,8 +58,8 @@ Consumer usage lives in `SelectableCardGroup.doc.mjs`.
 
 ## Compatibility and migration
 
-- Released default preserved: not yet released in Core; the Lab component's
-  props keep their meaning and defaults
+- Released default preserved: yes; the Lab component's props keep their
+  meaning and defaults
 - Compatibility class: additive Core export; Lab has no copy or alias (FR9)
 - Controlled/uncontrolled behavior: controlled only; the group holds no
   selection of its own
@@ -140,8 +140,8 @@ Consumer migration instructions belong in consumer docs and release notes.
 ### Performance and resources
 
 - **PR1 — No global resource.** The group adds no document or window
-  listener, no observer, and no timer that outlives a key press; the native
-  radio group provides the keyboard model. A single-choice
+  listener and no observer, and only one zero-delay timer per Tab press from
+  one of its radios; the native radio group provides the keyboard model. A single-choice
   group's Tab-press exit handling (`module:RadioList/useRadioGroupTabStop`,
   shared with `component:RadioList`) runs only on a Tab key press from one of its own
   radios. It takes the group's other radios out of the Tab order for that
