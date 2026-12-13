@@ -115,7 +115,6 @@ import {
   plainDateToISO,
   plainDateToday,
 } from '../utils/plainDate';
-import type {ISODateString} from '../utils/dateTypes';
 import {useCalendarSystem} from '../i18n/useCalendarSystem';
 import {
   calendarDayOfMonth,
@@ -126,7 +125,7 @@ import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
-import {normalizeDayOfWeek} from '../utils/dateTypes';
+import {normalizeDayOfWeek, type ISODateString} from '../utils/dateTypes';
 import {getWeekdayHeaders} from '../Calendar/getWeekdayHeaderNames';
 import {MonthPager} from './datePickerTouch';
 import {MonthScroller, type MonthScrollerHandle} from './MonthScroller';
