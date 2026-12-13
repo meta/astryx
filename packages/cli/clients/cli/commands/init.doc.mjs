@@ -46,7 +46,7 @@ export const doc = {
       param: 'options.features',
       description:
         'Comma-separated features: agents (agent docs), theme (writes theme.template.ts), template (prints the page-building commands; writes no file). ' +
-        'Empty items (as from a trailing comma) are skipped. A list that names no feature exits 1 with ERR_INVALID_ARGUMENT, an unknown feature with ERR_UNKNOWN_FEATURE. Refused with --all or --remove',
+        'Empty items (as from a trailing comma) are skipped. A list of only commas and spaces exits 1 with ERR_INVALID_ARGUMENT, an unknown feature with ERR_UNKNOWN_FEATURE. Refused with --all or --remove',
     },
     {
       flag: '--all',
