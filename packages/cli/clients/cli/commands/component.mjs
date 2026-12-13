@@ -30,7 +30,11 @@ import {
   records,
   code,
 } from '../formatters/index.mjs';
-import {cliError, failAfterOutput} from '../lib/cli-error.mjs';
+import {
+  cliError,
+  failAfterOutput,
+  rejectEmptyArgument,
+} from '../lib/cli-error.mjs';
 import {markNotReady} from '../lib/not-ready.mjs';
 import {defineCommand} from '../lib/define-command.mjs';
 import {resultSet} from '../../../foundation/debug/index.mjs';
@@ -259,6 +263,9 @@ export function registerComponent(program) {
       /** @type {string[] | undefined} */ names,
       /** @type {{list?: boolean, category?: string, props?: boolean, source?: boolean, showcase?: boolean, blocks?: boolean, package?: string}} */ options,
     ) => {
+      if (names?.length === 1 && !options.list && !options.category) {
+        rejectEmptyArgument('names', names[0], 'astryx component');
+      }
       const run = getCliInvocation();
       const name = names?.length === 1 ? names[0] : undefined;
       const apiInput = !names?.length ? undefined : (name ?? names);
