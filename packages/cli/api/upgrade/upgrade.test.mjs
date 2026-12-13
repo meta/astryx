@@ -604,6 +604,50 @@ describe('upgrade() — errors throw AstryxError', () => {
     expect(err).toBeInstanceOf(AstryxError);
     expect(err.code).toBe(ERROR_CODES.ERR_VERSION_DETECT);
   });
+
+  it('empty --codemod → ERR_INVALID_ARGUMENT without writing, in every mode', async () => {
+    writePkg(tmpDir);
+    writeInstalledCore(tmpDir, '0.6.0');
+    writeAgentBlock(tmpDir, 'AGENTS.md', '0.0.1');
+    const srcFile = path.join(tmpDir, 'src', 'panel.tsx');
+    const originalSrc =
+      "import {useResizable} from '@astryxdesign/core';\nexport const r = () => useResizable({minSizePx: 200});\n";
+    fs.mkdirSync(path.dirname(srcFile), {recursive: true});
+    fs.writeFileSync(srcFile, originalSrc);
+    const originalAgents = fs.readFileSync(
+      path.join(tmpDir, 'AGENTS.md'),
+      'utf-8',
+    );
+    const expectedMessage =
+      '`--codemod` needs a codemod name. Use --list to see available codemods.';
+
+    for (const options of [
+      {from: '0.5.0', apply: true, codemod: ''},
+      {list: true, codemod: ''},
+      {registry: true, codemod: ''},
+    ]) {
+      const err = await upgrade(options, {cwd: tmpDir}).catch(e => e);
+      expect(err).toBeInstanceOf(AstryxError);
+      expect(err.code).toBe(ERROR_CODES.ERR_INVALID_ARGUMENT);
+      expect(err.message).toBe(expectedMessage);
+      expect(err.suggestions).toEqual([
+        {name: 'astryx upgrade --list', reason: 'list the codemods'},
+      ]);
+    }
+
+    expect(fs.readFileSync(srcFile, 'utf-8')).toBe(originalSrc);
+    expect(fs.readFileSync(path.join(tmpDir, 'AGENTS.md'), 'utf-8')).toBe(
+      originalAgents,
+    );
+
+    // A blank name is still an unknown codemod, as before.
+    const blank = await upgrade(
+      {from: '0.5.0', codemod: '  '},
+      {cwd: tmpDir},
+    ).catch(e => e);
+    expect(blank).toBeInstanceOf(AstryxError);
+    expect(blank.code).toBe(ERROR_CODES.ERR_UNKNOWN_CODEMOD);
+  });
 });
 
 describe('upgrade() — silent by default (noopLogger)', () => {
