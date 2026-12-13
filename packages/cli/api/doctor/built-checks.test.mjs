@@ -466,6 +466,88 @@ describe('built-color-scheme', () => {
     });
     expect(check('dist').scheme?.status).toBe('pass');
   });
+
+  it('warns when the scheme is set on a pseudo-element', () => {
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + 'html::before{color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('warn');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + 'html:before{color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('warn');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + ':root::selection{color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('warn');
+  });
+
+  it('warns when the scheme is set on a nested descendant rule', () => {
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + 'html{& body{color-scheme:light dark}}',
+    });
+    expect(check('dist').scheme?.status).toBe('warn');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + '.app{:root{color-scheme:light dark}}',
+    });
+    expect(check('dist').scheme?.status).toBe('warn');
+  });
+
+  it('passes on a root compound that starts with a qualifier', () => {
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + '.app:root{color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS +
+        CORE_CSS +
+        '[data-theme=system]:root{color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS +
+        CORE_CSS +
+        ':not([data-theme]):root{color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + '#app:root{color-scheme:light dark}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+  });
+
+  it('passes when a broken style block sits beside the root declaration', () => {
+    write({
+      'dist/index.html':
+        '<!doctype html><style>.x{color:red</style><style>:root{color-scheme:light dark}</style>',
+      'dist/assets/index.css': LIGHT_DARK_CSS + CORE_CSS,
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS +
+        CORE_CSS +
+        ':root{color-scheme:light dark}.x{color:red',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+  });
+
+  it('passes on a declaration in a nested parent-reference rule', () => {
+    write({
+      'dist/assets/index.css':
+        LIGHT_DARK_CSS + CORE_CSS + 'html{&:not(.x){color-scheme:light dark}}',
+    });
+    expect(check('dist').scheme?.status).toBe('pass');
+  });
 });
 
 describe('built-astryx-purity', () => {

@@ -779,7 +779,9 @@ export function scanBuilt(target, packages, {fileLimit} = {}) {
           scan.lightDarkStyles.push(rel);
         }
         if (lowered) scan.loweredStyles.push(rel);
-        const rootRules = rootRuleDeclarations(schemeScanText(styles, ext));
+        const rootRules = schemeTexts(styles, ext).flatMap(text =>
+          rootRuleDeclarations(text),
+        );
         if (declaresRootLightDarkScheme(rootRules)) {
           scan.declaresLightDarkScheme = true;
         }
@@ -959,45 +961,84 @@ function coreStylesCheck(scan, target, cwd, sourceBuild) {
 }
 
 /**
- * The text a root scheme declaration can live in: a page's `<style>`
- * contents for built pages (an inline `style` attribute is outside it), or
- * a stylesheet as written. Statement at-rules need no stripping: the parse
- * in `rootRuleDeclarations` reads them as statements, `data:` URLs included.
+ * The texts a root scheme declaration can live in: each `<style>` element
+ * of a built page on its own (an inline `style` attribute is outside them),
+ * or the stylesheet as written. Parsing each element separately keeps one
+ * broken block from hiding a declaration in another.
  * @param {string} styles comment-stripped text of one built file
  * @param {string} ext lowercased extension of the file
- * @returns {string}
+ * @returns {string[]}
  */
-function schemeScanText(styles, ext) {
+function schemeTexts(styles, ext) {
   if (ext === '.html' || ext === '.htm') {
-    return [...styles.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)]
-      .map(match => match[1])
-      .join('\n');
+    return [...styles.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)].map(
+      match => match[1],
+    );
   }
-  return styles;
+  return [styles];
 }
 
 /**
- * Whether one parsed selector branch is a single compound whose subject is
- * the root: `html` or `:root`, bare or qualified (`html:root`, `*:root`,
- * `html[data-theme]`), or a `:where()`/`:is()` list holding such a branch.
- * A branch with a combinator targets an element below the root.
+ * Whether a parsed selector node is a pseudo-element: `::name`, or a legacy
+ * single-colon form (`:before`, `:after`, `:first-line`, `:first-letter`).
+ * A declaration on a pseudo-element styles part of the root element, not
+ * the root's scheme.
+ * @param {any} node one parsed selector node
+ * @returns {boolean}
+ */
+function isPseudoElement(node) {
+  if (node.type !== 'pseudo') return false;
+  const name = node.value.toLowerCase();
+  return (
+    name.startsWith('::') ||
+    name === ':before' ||
+    name === ':after' ||
+    name === ':first-line' ||
+    name === ':first-letter'
+  );
+}
+
+/**
+ * Whether a parsed selector node names the root: an `html` tag, `:root`, or
+ * a `:where()`/`:is()` holding a root branch.
+ * @param {any} node one parsed selector node
+ * @returns {boolean}
+ */
+function isRootNode(node) {
+  if (node.type === 'tag') return node.value.toLowerCase() === 'html';
+  if (node.type !== 'pseudo') return false;
+  const name = node.value.toLowerCase();
+  if (name === ':root') return true;
+  if ((name === ':where' || name === ':is') && node.nodes) {
+    return node.nodes.some((/** @type {any} */ argument) =>
+      isRootBranch(argument),
+    );
+  }
+  return false;
+}
+
+/**
+ * Whether one parsed selector branch is a single compound naming the root:
+ * it holds `html` or `:root` in any position (`html:root`, `*:root`,
+ * `.app:root`, `:where(html, body)`), with no combinator and no
+ * pseudo-element. A compound with a combinator or a pseudo-element styles
+ * an element below, or part of, the root.
  * @param {any} branch one branch of a parsed selector list
  * @returns {boolean}
  */
 function isRootBranch(branch) {
-  const nodes = branch.nodes.filter(node => node.type !== 'comment');
-  if (nodes.some(node => node.type === 'combinator')) return false;
-  let subject = nodes[0];
-  if (subject?.type === 'universal') subject = nodes[1];
-  if (!subject) return false;
-  if (subject.type === 'tag') return subject.value.toLowerCase() === 'html';
-  if (subject.type !== 'pseudo') return false;
-  const name = subject.value.toLowerCase();
-  if (name === ':root') return true;
-  if ((name === ':where' || name === ':is') && subject.nodes) {
-    return subject.nodes.some(argument => isRootBranch(argument));
+  const nodes = branch.nodes.filter(
+    (/** @type {any} */ node) => node.type !== 'comment',
+  );
+  if (
+    nodes.some(
+      (/** @type {any} */ node) =>
+        node.type === 'combinator' || isPseudoElement(node),
+    )
+  ) {
+    return false;
   }
-  return false;
+  return nodes.some((/** @type {any} */ node) => isRootNode(node));
 }
 
 /**
@@ -1016,10 +1057,40 @@ function isRootSelector(selector) {
 }
 
 /**
+ * Whether a nested rule's selector restates its parent on a branch: `&` as
+ * the subject with no combinator and no pseudo-element (`&:not(.x)`), so
+ * its declarations belong to the parent rule. `& body` targets a
+ * descendant and does not count.
+ * @param {string} selector the nested rule's selector text
+ * @returns {boolean}
+ */
+function isParentReferenceRule(selector) {
+  let parsed;
+  try {
+    parsed = selectorParser()().astSync(selector);
+  } catch {
+    return false;
+  }
+  return parsed.nodes.some(branch => {
+    const nodes = branch.nodes.filter(
+      (/** @type {any} */ node) => node.type !== 'comment',
+    );
+    return (
+      nodes[0]?.type === 'nesting' &&
+      !nodes.some(
+        (/** @type {any} */ node) =>
+          node.type === 'combinator' || isPseudoElement(node),
+      )
+    );
+  });
+}
+
+/**
  * Declarations that belong to a container itself: its own declarations,
  * those under nested at-rules (`@media`, `@layer`), and those under nested
- * `&` rules, which restate the container's selector. A nested rule without
- * `&` targets a descendant, so its declarations are left out.
+ * parent-reference rules (`&:not(.x)`), which restate the container's
+ * selector. A nested rule that targets a descendant (`& body`, or a rule
+ * without `&`) leaves its declarations out.
  * @param {any} container a parsed rule or at-rule
  * @param {any[]} into declarations collected so far
  * @returns {void}
@@ -1030,10 +1101,28 @@ function ownDeclarations(container, into) {
       into.push(node);
     } else if (node.type === 'atrule') {
       ownDeclarations(node, into);
-    } else if (node.type === 'rule' && node.selector.trim().startsWith('&')) {
+    } else if (node.type === 'rule' && isParentReferenceRule(node.selector)) {
       ownDeclarations(node, into);
     }
   }
+}
+
+/**
+ * A stylesheet parsed as written, with unclosed blocks closed the way a
+ * browser closes them at the end of input, so one truncated block does not
+ * hide every root rule in the file. Null when it does not parse either way.
+ * @param {string} text stylesheet or `<style>` text to scan
+ * @returns {import('postcss').Root | null}
+ */
+function parseStylesheet(text) {
+  for (let closing = 0; closing <= 32; closing += 1) {
+    try {
+      return postcss().parse(text + '}'.repeat(closing));
+    } catch (err) {
+      if (/** @type {any} */ (err)?.reason !== 'Unclosed block') return null;
+    }
+  }
+  return null;
 }
 
 /**
@@ -1042,21 +1131,21 @@ function ownDeclarations(container, into) {
  * rule or an `@import` statement from hiding a declaration, and only a
  * declaration whose property is exactly `color-scheme` can declare the
  * pair. A scoped declaration (Core's styles carry one for nested system
- * themes) targets no root rule and defines no root toggles.
+ * themes) targets no root rule and defines no root toggles. A nested rule
+ * is judged only through its parent rule, never on its own.
  * @param {string} text stylesheet or `<style>` text to scan
  * @returns {any[][]}
  */
 function rootRuleDeclarations(text) {
   if (!/color-scheme/i.test(text)) return [];
-  let stylesheet;
-  try {
-    stylesheet = postcss().parse(text);
-  } catch {
-    return [];
-  }
+  const stylesheet = parseStylesheet(text);
+  if (!stylesheet) return [];
   /** @type {any[][]} */
   const rules = [];
   stylesheet.walkRules(rule => {
+    // A rule nested in another rule is judged only through its parent (via
+    // ownDeclarations): its own selector does not say how it resolves.
+    if (rule.parent?.type === 'rule') return;
     /** @type {any[]} */
     const declarations = [];
     ownDeclarations(rule, declarations);
