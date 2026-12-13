@@ -355,11 +355,12 @@ Public docs do not yet state this reduced behavior as a support boundary. The
 accepted support contract and documentation change are owned by `spec:AST-003`.
 
 In the full-support tier, Firefox has two placement gaps that this record
-names under INV5 and INV21: a layer whose direction differs from the
-document root's can land at the far inline edge, and a layer that its own
-option places from its anchor at its block-start edge, with a block-end inset
-that is not `auto`, ignores a scroll of the page or of a container around its
-trigger.
+names under INV5 and INV21: a layer whose direction differs from the document
+root's can land at the far inline edge; and a layer that its own option places
+from its anchor at its block-start edge, with a block-end inset that is not
+`auto`, ignores a scroll of the page or of a container around its trigger, and
+a tall Tooltip fitted to the room above its trigger on a phone takes the wrong
+size and position.
 
 ### Current Popover lifecycle and light dismissal
 
