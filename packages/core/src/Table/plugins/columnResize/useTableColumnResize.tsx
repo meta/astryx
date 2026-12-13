@@ -370,6 +370,16 @@ function setInlineSizes(th: HTMLTableCellElement, sizes: InlineSizes) {
 }
 
 /**
+ * A resize writes each width as `calc(<px>)`. React writes plain pixels,
+ * percentages or `max()`, never that form. So a size that still reads as the
+ * resize's own write was not written by React since, even where React wrote
+ * the same pixels.
+ */
+function markedWidth(px: string): string {
+  return `calc(${px})`;
+}
+
+/**
  * The sizes React last wrote on a cell: the recorded sizes, except where the
  * cell no longer holds the resize's own write. There a React commit wrote a
  * new value during the resize.
@@ -390,11 +400,31 @@ function committedSizes(s: ColumnSnapshot): InlineSizes {
 /** Writes a resize width on a header cell and keeps what React last wrote. */
 function writeResizeWidth(s: ColumnSnapshot, px: string) {
   s.inlineSizes = committedSizes(s);
-  setInlineSizes(s.th, [px, px, px]);
+  const marked = markedWidth(px);
+  setInlineSizes(s.th, [marked, marked, marked]);
   s.written = readInlineSizes(s.th);
 }
 
-/** Gives a header cell back the sizes React last wrote. */
+/** Writes the resize's own sizes on a header cell as plain pixels. */
+function unmarkWrittenSizes(s: ColumnSnapshot) {
+  const written = s.written;
+  if (written == null) {
+    return;
+  }
+  const current = readInlineSizes(s.th);
+  setInlineSizes(s.th, [
+    current[0] === written[0] ? unmarked(current[0]) : current[0],
+    current[1] === written[1] ? unmarked(current[1]) : current[1],
+    current[2] === written[2] ? unmarked(current[2]) : current[2],
+  ]);
+}
+
+function unmarked(size: string): string {
+  return size.startsWith('calc(') && size.endsWith(')')
+    ? size.slice('calc('.length, -1)
+    : size;
+}
+
 function restoreCommittedSizes(s: ColumnSnapshot) {
   setInlineSizes(s.th, committedSizes(s));
 }
@@ -404,17 +434,18 @@ function restoreCommittedSizes(s: ColumnSnapshot) {
  * React last wrote. The app's answer then commits through React. A saved
  * column takes its new width, and a column the app does not save keeps its
  * declared sizing. An uncontrolled table keeps the written sizes, which are
- * its result.
+ * its result, as plain pixels.
  */
 function settleResize(
   snapshots: ReadonlyArray<ColumnSnapshot>,
   isControlled: boolean,
 ) {
-  if (!isControlled) {
-    return;
-  }
   for (const s of snapshots) {
-    restoreCommittedSizes(s);
+    if (isControlled) {
+      restoreCommittedSizes(s);
+    } else {
+      unmarkWrittenSizes(s);
+    }
   }
 }
 

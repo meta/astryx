@@ -1477,6 +1477,200 @@ describe('a commit during a drag', () => {
   });
 });
 
+// The pixels a drag holds a column at. A resize writes them as `calc(<px>)`.
+function writtenPx(name: string) {
+  return reportHeader(name).style.width.replace(/^calc\((.*)\)$/, '$1');
+}
+
+describe('a commit during a drag that writes the width the drag holds', () => {
+  it('leaves the sizing React wrote, not the sizing from before the resize', () => {
+    let declareHeld: (px: number) => void = () => {};
+    function SameValueTable() {
+      const [columns, setColumns] = useState(reportColumns);
+      const [columnWidths, setColumnWidths] =
+        useState<Record<string, number>>(SAVED_WIDTHS);
+      declareHeld = px =>
+        setColumns([
+          reportColumns[0],
+          {...reportColumns[1], width: pixel(px)},
+          reportColumns[2],
+        ]);
+      const resize = useTableColumnResize<ReportItem>({
+        columnWidths,
+        onColumnResizeEnd: updates => {
+          setColumnWidths(prev => ({...prev, name: updates.name ?? prev.name}));
+        },
+        columns: columns as TableColumn<Record<string, unknown>>[],
+      });
+      return (
+        <Table
+          data={reportData}
+          columns={columns}
+          idKey="id"
+          plugins={{resize}}
+        />
+      );
+    }
+    render(<SameValueTable />);
+    const handle = within(reportHeader('Name')).getByRole('separator');
+
+    fireEvent.pointerDown(handle, {clientX: 200, pointerId: 1});
+    window.dispatchEvent(
+      new PointerEvent('pointermove', {clientX: 230, pointerId: 1}),
+    );
+    const held = writtenPx('Report');
+    act(() => {
+      declareHeld(parseFloat(held));
+    });
+    window.dispatchEvent(
+      new PointerEvent('pointermove', {clientX: 260, pointerId: 1}),
+    );
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent('pointerup', {clientX: 260, pointerId: 1}),
+      );
+    });
+
+    expect(sizesOf('Report')).toEqual([held, held, '']);
+  });
+});
+
+describe('a commit during a drag that writes the value the drag holds', () => {
+  function heldPx(name: string) {
+    return parseFloat(writtenPx(name));
+  }
+
+  it('keeps a floor the commit sets to the pixels the drag holds', () => {
+    let declareFloor: (px: number) => void = () => {};
+    function FloorTable() {
+      const [columns, setColumns] = useState(reportColumns);
+      const [columnWidths, setColumnWidths] =
+        useState<Record<string, number>>(SAVED_WIDTHS);
+      declareFloor = px =>
+        setColumns([
+          reportColumns[0],
+          {...reportColumns[1], width: proportional(3, {minWidth: px})},
+          reportColumns[2],
+        ]);
+      const resize = useTableColumnResize<ReportItem>({
+        columnWidths,
+        onColumnResizeEnd: updates => {
+          setColumnWidths(prev => ({...prev, name: updates.name ?? prev.name}));
+        },
+        columns: columns as TableColumn<Record<string, unknown>>[],
+      });
+      return (
+        <Table
+          data={reportData}
+          columns={columns}
+          idKey="id"
+          plugins={{resize}}
+        />
+      );
+    }
+    render(<FloorTable />);
+    const handle = within(reportHeader('Name')).getByRole('separator');
+
+    fireEvent.pointerDown(handle, {clientX: 200, pointerId: 1});
+    window.dispatchEvent(
+      new PointerEvent('pointermove', {clientX: 230, pointerId: 1}),
+    );
+    const held = heldPx('Report');
+    act(() => {
+      declareFloor(held);
+    });
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent('pointerup', {clientX: 230, pointerId: 1}),
+      );
+    });
+
+    expect(sizesOf('Report')[1]).toBe(`${held}px`);
+  });
+
+  it('keeps a saved width the app saved mid-drag at the pixels the drag holds', () => {
+    let saveMidDrag: (px: number) => void = () => {};
+    function SavingTable() {
+      const [columnWidths, setColumnWidths] =
+        useState<Record<string, number>>(SAVED_WIDTHS);
+      saveMidDrag = px => setColumnWidths(prev => ({...prev, name: px}));
+      const resize = useTableColumnResize<ReportItem>({
+        columnWidths,
+        onColumnResizeEnd: updates => {
+          setColumnWidths(prev => ({...prev, name: updates.name ?? prev.name}));
+        },
+        columns: reportColumns as TableColumn<Record<string, unknown>>[],
+      });
+      return (
+        <Table
+          data={reportData}
+          columns={reportColumns}
+          idKey="id"
+          plugins={{resize}}
+        />
+      );
+    }
+    render(<SavingTable />);
+    const handle = within(reportHeader('Name')).getByRole('separator');
+
+    fireEvent.pointerDown(handle, {clientX: 200, pointerId: 1});
+    window.dispatchEvent(
+      new PointerEvent('pointermove', {clientX: 260, pointerId: 1}),
+    );
+    act(() => {
+      saveMidDrag(260);
+    });
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent('pointerup', {clientX: 260, pointerId: 1}),
+      );
+    });
+
+    expect(sizesOf('Name')).toEqual(['260px', '260px', '260px']);
+  });
+
+  it('in an uncontrolled table, a cancel keeps a floor a commit changed during the drag', () => {
+    let raiseFloor: () => void = () => {};
+    function UncontrolledChanging() {
+      const [columns, setColumns] = useState(reportColumns);
+      raiseFloor = () =>
+        setColumns([
+          reportColumns[0],
+          {...reportColumns[1], width: proportional(1, {minWidth: 240})},
+          reportColumns[2],
+        ]);
+      const resize = useTableColumnResize<ReportItem>({
+        columns: columns as TableColumn<Record<string, unknown>>[],
+      });
+      return (
+        <Table
+          data={reportData}
+          columns={columns}
+          idKey="id"
+          plugins={{resize}}
+        />
+      );
+    }
+    render(<UncontrolledChanging />);
+    const handle = within(reportHeader('Name')).getByRole('separator');
+
+    fireEvent.pointerDown(handle, {clientX: 200, pointerId: 1});
+    window.dispatchEvent(
+      new PointerEvent('pointermove', {clientX: 260, pointerId: 1}),
+    );
+    act(() => {
+      raiseFloor();
+    });
+    act(() => {
+      window.dispatchEvent(new PointerEvent('pointercancel', {pointerId: 1}));
+    });
+
+    const [, minWidth, maxWidth] = sizesOf('Report');
+    expect(minWidth).toBe('240px');
+    expect(maxWidth).toBe('');
+  });
+});
+
 describe('a cancelled drag', () => {
   it('gives every header cell back its sizes, so the next resize keeps the declared floor', () => {
     render(<SettingsTable declared={reportColumns} shown={reportColumns} />);
