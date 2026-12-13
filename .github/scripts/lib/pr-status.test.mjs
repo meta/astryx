@@ -612,9 +612,7 @@ describe('apiChangesLine', () => {
     expect(out.split('\n')[0]).toBe(
       "**API changes:** `core` +1 · ~1 · −1; `charts` not in the merge base's build",
     );
-    expect(out).toContain(
-      '<details><summary>3 API changes (advisory)</summary>',
-    );
+    expect(out).toContain('<details><summary>3 API changes</summary>');
     expect(out).toContain('| Package | Where | Signature | Usage |');
     expect(out).toContain(
       "| ~ | `core` | `. · Components · component Button` | `size = 'md'` → `size = 'sm'` | `<Button />` |",

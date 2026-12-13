@@ -23,20 +23,30 @@
  * 3. Previous release merge-back: only the immediately previous tag's exact
  *    squash title plus a fresh structural replay against that immutable tag is
  *    exempt. A title mismatch fails closed; it never broadens trust.
+ * 4. Public API delta (`api-delta` mode): a pull request whose API changes
+ *    remove a public row, make an optional member required, or add a required
+ *    component prop, both against its merge base
+ *    (`api-changes.json`) and against the latest release
+ *    (`api-changes-released.json`), needs a `[breaking]` Changeset naming that
+ *    package. Rows tagged experimental are
+ *    not judged. A missing codemod is a note for review.
  *
  * @input  git revisions: a pull request's base and head, or a release range
  * @output problems naming each package or id and the Changeset that resolves it
  * @position scripts/release — run by the lint workflow on every pull request
- *   and by the release coverage audit over the cut range
+ *   and by the release coverage audit over the cut range; `api-delta` by the
+ *   CI workflow after it writes the API changes
  */
 
 import {execFileSync} from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {isDeepStrictEqual, parseArgs} from 'node:util';
 import {fileURLToPath} from 'node:url';
 import {parseFrontmatter} from '../check-changesets.mjs';
 import {parseWorkspaceGlobs} from '../lib/workspace-globs.mjs';
+import {SHARED_INPUTS} from '../api-report/cli.mjs';
 import {
   isStableReleasePackage,
   validateHistoricalReleaseMergeBack,
@@ -943,6 +953,351 @@ export function newestStableTag(root) {
   );
 }
 
+/**
+ * A row's tags and its text without them. The generator writes a tag after an
+ * item's name (`function reset @internal: () => void`, `type X @experimental =
+ * …`) and after a member's type (`prop glow?: boolean @experimental`).
+ */
+function untagged(line) {
+  const tags = new Set();
+  const text = String(line ?? '')
+    .replace(/ @(deprecated|experimental|internal)\b/g, (_, tag) => {
+      tags.add(tag);
+      return '';
+    })
+    .trim();
+  return {text, tags};
+}
+
+/** `text` split at the first ` = ` where no bracket is open: [before, after|null]. */
+function splitAssignment(text) {
+  let depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if ('{[(<'.includes(char)) depth++;
+    else if ('}])>'.includes(char) && text[i - 1] !== '=') depth--;
+    else if (depth === 0 && text.startsWith(' = ', i))
+      return [text.slice(0, i), text.slice(i + 3)];
+  }
+  return [text, null];
+}
+
+/**
+ * A member row (`prop size?: ChipSize = 'md'`) or a type alias row
+ * (`type ChipSize = 'sm' | 'md'`): whether it is optional, its type, and its
+ * documented default.
+ */
+function rowShape(row, line) {
+  const {text} = untagged(line);
+  if (row.member) {
+    const m = /^(?:[\w-]+ )?[^\s:?]+(\?)?: ([\s\S]*)$/.exec(text);
+    if (!m) return null;
+    const [type, fallback] = splitAssignment(m[2]);
+    return {optional: m[1] === '?', type: type.trim(), fallback};
+  }
+  if (/^type /.test(row.item)) {
+    const [, type] = splitAssignment(text);
+    return type == null
+      ? null
+      : {optional: false, type: type.trim(), fallback: null};
+  }
+  return null;
+}
+
+/**
+ * Why a changed row breaks callers, or null when this check does not tell: an
+ * optional member that becomes required. A narrowed type, a union edit and any
+ * other signature change go to review (spec:AST-017 FR1).
+ */
+export function requiredOf(row) {
+  const before = rowShape(row, row.before);
+  const after = rowShape(row, row.line);
+  if (!before || !after) return null;
+  return before.optional && !after.optional ? 'is now required' : null;
+}
+
+const INTERNAL_LIST = 'Reachable members tagged internal';
+
+/**
+ * Whether a row is experimental (spec:AST-017 FR22: it ships in a patch). Its
+ * tags come from the released side of the row (the line a removed row had, the
+ * line before a change) and from its item's line on that side (for an added
+ * member, the item's line at the release), so a member of
+ * an experimental item is exempt as the item is, and a stable row cannot leave
+ * the check by gaining the tag. A canonical experimental boundary counts
+ * without a tag: a component's optional `experimental` prop object (FR21), and
+ * the CLI's own experimental entry points, whose marking the CLI's records own
+ * (FR54).
+ */
+function experimentalRow(pkg, row, releasedItemLines) {
+  const changed = row.change === 'changed';
+  const line = changed ? row.before : row.line;
+  // An added member has no released line of its own; its item's released line
+  // is the `before` of the item's changed row, else the line it has now.
+  const itemKey = `${row.entry}\0${row.section}\0${row.item}`;
+  const itemLine = changed
+    ? row.beforeItemLine
+    : row.change === 'added' && releasedItemLines?.has(itemKey)
+      ? releasedItemLines.get(itemKey)
+      : row.itemLine;
+  if (untagged(line).tags.has('experimental')) return true;
+  if (itemLine && untagged(itemLine).tags.has('experimental')) return true;
+  if (/^component /.test(row.item) && row.member === 'experimental')
+    return true;
+  return pkg === CLI_PACKAGE && /(^|\/)experimental(\/|$)/.test(row.entry);
+}
+
+const rowKey = (pkg, row) =>
+  [pkg, row.entry, row.section, row.item, row.member ?? ''].join('\0');
+
+/**
+ * Rule 4. The public API rows one API delta removes or makes incompatible.
+ * Experimental rows are not judged, and neither are the internal list's own
+ * rows: each repeats a member whose own row is judged. An overload's identity
+ * is its signature, so an item that loses one overload and gains another is a
+ * changed signature for review, not a removal. A package with no comparison
+ * yields no row. Not checked here, and left to review (spec:AST-017 FR1): a
+ * narrowed type or union edit, an item that loses more overloads than it gains,
+ * and a required experimental prop.
+ * @param {{packages: Array<object>}} apiChanges
+ * @param {{judgeExperimental?: boolean}} [options]  false: experimental rows
+ *   stay in (the merge-base delta; the released delta decides the exemption)
+ * @returns {Array<{pkg: string, key: string, label: string, reason: string}>}
+ */
+function incompatibleRowsOf(apiChanges, {judgeExperimental = true} = {}) {
+  const rows = [];
+  for (const entry of apiChanges?.packages ?? []) {
+    if (entry.baseline || entry.baseUnknown) continue;
+    const all = entry.rows ?? [];
+    const releasedItemLines = new Map(
+      all
+        .filter(r => r.change === 'changed' && !r.member)
+        .map(r => [`${r.entry}\0${r.section}\0${r.item}`, r.before]),
+    );
+    const gainsOverload = new Set(
+      all
+        .filter(r => r.change === 'added' && r.member?.startsWith('overload '))
+        .map(r => `${r.entry}\0${r.section}\0${r.item}`),
+    );
+    for (const row of all) {
+      if (row.entry === INTERNAL_LIST) continue;
+      if (
+        judgeExperimental &&
+        experimentalRow(entry.pkg, row, releasedItemLines)
+      )
+        continue;
+      const label = [row.entry, row.section, row.item, row.member]
+        .filter(Boolean)
+        .join(' · ');
+      let reason = null;
+      if (row.change === 'removed') {
+        const swapped =
+          row.member?.startsWith('overload ') &&
+          gainsOverload.has(`${row.entry}\0${row.section}\0${row.item}`);
+        reason = swapped ? null : 'removed';
+      } else if (row.change === 'changed') reason = requiredOf(row);
+      else if (
+        row.change === 'added' &&
+        row.member &&
+        /^component /.test(row.item) &&
+        rowShape(row, row.line)?.optional === false &&
+        !/^(?:inherits|overload )/.test(row.member)
+      )
+        reason = 'is a new required prop';
+      if (reason)
+        rows.push({pkg: entry.pkg, key: rowKey(entry.pkg, row), label, reason});
+    }
+  }
+  return rows;
+}
+
+/**
+ * Rule 4. The rows this change removes or makes incompatible in the public API
+ * the latest release ships: incompatible against the merge base (this change
+ * did it, not an earlier one on main) and against the latest release's surface
+ * (a release shipped it, so a caller can depend on it). A member main added
+ * after the release and then changes is not a break. Experimental status is
+ * read from the latest release only, so a released stable row that main tags
+ * experimental is still judged.
+ * @param {{baseRecord: string|null, packages: Array<object>}} apiChanges  merge base to head
+ * @param {{baseRecord: string|null, packages: Array<object>}} releasedChanges  latest release to head
+ * @returns {Array<{pkg: string, label: string, reason: string}>}
+ */
+export function incompatibleApiRows(apiChanges, releasedChanges) {
+  if (!apiChanges?.baseRecord) return [];
+  const released = new Set(incompatibleRowsOf(releasedChanges).map(r => r.key));
+  return incompatibleRowsOf(apiChanges, {judgeExperimental: false})
+    .filter(r => released.has(r.key))
+    .map(({pkg, label, reason}) => ({pkg, label, reason}));
+}
+
+/** One API delta file: parsed and compared, or why it cannot be judged. */
+function readDelta({outcome, text, file, base}) {
+  if (outcome != null && outcome !== 'success')
+    return {
+      unavailable: `the step that writes ${file} ended with "${outcome}"`,
+    };
+  if (text == null) return {unavailable: `${file} is missing`};
+  let delta;
+  try {
+    delta = JSON.parse(text);
+  } catch {
+    return {unavailable: `${file} is not valid JSON`};
+  }
+  if (!delta || !Array.isArray(delta.packages))
+    return {unavailable: `${file} has no package list`};
+  if (delta.packages.length === 0) return {delta};
+  if (!delta.baseRecord)
+    return {unavailable: `the ${base}'s API surface was not found`};
+  const unknown = delta.packages
+    .filter(entry => entry.baseUnknown)
+    .map(entry => entry.pkg);
+  if (unknown.length)
+    return {
+      unavailable: `the ${base}'s API surface is unknown for ${unknown.join(', ')}`,
+    };
+  return {delta};
+}
+
+/**
+ * Rule 4. Whether this run has the two API deltas to judge: the merge base to
+ * the head (`api-changes.json`) and the latest release to the head
+ * (`api-changes-released.json`). The check fails closed: no merge base, a
+ * report step that did not succeed, or a missing, unparseable or uncompared
+ * file leaves the delta unavailable, so a removal can never pass because a
+ * report did not run. When the merge-base delta has no row this check judges,
+ * the released delta is not read: there is nothing to confirm against it. A
+ * package new at the head has nothing to remove.
+ * @param {{base: string|undefined, reportOutcome: string|undefined, text: string|null,
+ *   releasedOutcome: string|undefined, releasedText: string|null}} input
+ * @returns {{apiChanges: object, releasedChanges: object} | {unavailable: string}}
+ */
+export function apiDeltaInput({
+  base,
+  reportOutcome,
+  text,
+  releasedOutcome,
+  releasedText,
+}) {
+  if (!base) return {unavailable: 'this pull request has no merge base'};
+  const head = readDelta({
+    outcome: reportOutcome,
+    text,
+    file: 'api-changes.json',
+    base: 'merge base',
+  });
+  if (head.unavailable) return head;
+  if (incompatibleRowsOf(head.delta, {judgeExperimental: false}).length === 0)
+    return {apiChanges: head.delta, releasedChanges: {packages: []}};
+  const released = readDelta({
+    outcome: releasedOutcome,
+    text: releasedText,
+    file: 'api-changes-released.json',
+    base: 'latest release',
+  });
+  if (released.unavailable)
+    return {
+      unavailable: `released surface unavailable: ${released.unavailable}`,
+    };
+  return {apiChanges: head.delta, releasedChanges: released.delta};
+}
+
+/** The failure line for an unavailable API delta, with how to recover. */
+export function unavailableMessage(reason) {
+  return (
+    `✗ API delta unavailable; cannot judge breaking changes: ${reason}. ` +
+    "Re-run CI; if the merge base's or the latest release's surface still can't be built, ask CI & Release."
+  );
+}
+
+/**
+ * Rule 4. Whether a change can alter a stable package's public API: it ships
+ * to a stable package (rule 1's classifier), or it changes an input every API
+ * report reads (the report's SHARED_INPUTS: the root tsconfig, the lockfile,
+ * the CSS and declaration builds). Only such a change has a public API delta
+ * to judge (INV24); a change to Lab, tests, or other scripts or records passes
+ * without one.
+ */
+export function shipsToStablePackage({changes, base, head}) {
+  // A test, fixture or snapshot under a shared package directory feeds no
+  // report (rule 1's classifier says the same).
+  const sharedInput = file =>
+    SHARED_INPUTS.some(input =>
+      file.startsWith(`${input}/`)
+        ? isPackageReleasePath(file)
+        : file === input,
+    );
+  if (
+    changes.some(
+      change =>
+        sharedInput(change.filename) ||
+        (change.previous_filename && sharedInput(change.previous_filename)),
+    )
+  )
+    return true;
+  return checkCoverage({changes, base, head}).required.size > 0;
+}
+
+const CODEMOD_PATH = /^packages\/cli\/assets\/codemods\/transforms\//;
+
+/**
+ * Rule 4. A package whose released public API this change removes or makes required needs a
+ * `[breaking]` Changeset, added or edited by the change, naming it; while 0.x
+ * check:changesets then admits that Changeset only when main declares the next
+ * minor. Whether a codemod can rewrite callers is a review call, so a missing
+ * codemod is a note, not a problem.
+ * @param {object} input
+ * @param {{baseRecord: string|null, packages: Array<object>}} input.apiChanges  merge base to head
+ * @param {{baseRecord: string|null, packages: Array<object>}} input.releasedChanges  latest release to head
+ * @param {Array<{file: string, text: string}>} input.changesets  Changesets this change adds or edits
+ * @param {ReturnType<typeof parseNameStatus>} input.changes
+ * @returns {{incompatible: ReturnType<typeof incompatibleApiRows>, problems: string[], notes: string[]}}
+ */
+export function checkApiDelta({
+  apiChanges,
+  releasedChanges,
+  changesets,
+  changes,
+}) {
+  const incompatible = incompatibleApiRows(apiChanges, releasedChanges);
+  const breaking = new Set();
+  for (const {text} of changesets) {
+    const fm = parseFrontmatter(text);
+    if (!fm || parseEntry(fm.summary).category !== 'breaking') continue;
+    for (const [name, bump] of Object.entries(fm.releases))
+      if (bump !== 'none') breaking.add(name);
+  }
+  const byPkg = new Map();
+  for (const row of incompatible) {
+    if (!byPkg.has(row.pkg)) byPkg.set(row.pkg, []);
+    byPkg.get(row.pkg).push(row);
+  }
+  const problems = [];
+  for (const [pkg, rows] of byPkg) {
+    if (breaking.has(pkg)) continue;
+    problems.push(
+      `${pkg}: this change removes released public API or makes it required, and no [breaking] Changeset it adds names '${pkg}':\n` +
+        rows.map(r => `        - ${r.label}: ${r.reason}`).join('\n') +
+        `\n      Removing public API or making it required breaks callers, so it ships only in the next\n` +
+        `      breaking version (the next minor while 0.x). Add a [breaking] Changeset naming\n` +
+        `      '${pkg}' (pnpm changeset:new); check:changesets admits it once main declares that minor.`,
+    );
+  }
+  const notes = [];
+  const addsCodemod = changes.some(
+    change => change.status?.[0] !== 'D' && CODEMOD_PATH.test(change.filename),
+  );
+  if (incompatible.length && !addsCodemod)
+    notes.push(
+      'This change removes public API or makes it required and adds no codemod under packages/cli/assets/codemods/transforms/. ' +
+        'If callers can be rewritten mechanically, add one; review decides.',
+    );
+  return {incompatible, problems, notes};
+}
+
+const readIfPresent = file =>
+  file && fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+
 function diffChanges(root, from, to) {
   return parseNameStatus(git(root, ['diff', '--name-status', '-M', from, to]));
 }
@@ -1008,10 +1363,67 @@ function main(argv) {
       since: {type: 'string'},
       until: {type: 'string', default: 'origin/main'},
       explain: {type: 'boolean', default: false},
+      changes: {type: 'string'},
+      'report-outcome': {type: 'string'},
+      'merge-base': {type: 'string'},
+      'released-changes': {type: 'string'},
+      'released-outcome': {type: 'string'},
     },
   });
   const [mode] = positionals;
   const root = path.resolve(values.root);
+
+  if (mode === 'api-delta') {
+    const mergeBase = git(root, [
+      'merge-base',
+      values.base,
+      values.head,
+    ]).trim();
+    const changes = diffChanges(root, mergeBase, values.head);
+    const head = gitTree(root, values.head);
+    const ships = shipsToStablePackage({
+      changes,
+      base: gitTree(root, mergeBase),
+      head,
+    });
+    if (!ships) {
+      console.log(
+        '✓ Public API delta — this change ships nothing to a stable package and changes no shared report input; no API delta to judge.',
+      );
+      return 0;
+    }
+    const input = apiDeltaInput({
+      base: values['merge-base'] ?? values.base,
+      reportOutcome: values['report-outcome'],
+      text: readIfPresent(values.changes),
+      releasedOutcome: values['released-outcome'],
+      releasedText: readIfPresent(values['released-changes']),
+    });
+    if (input.unavailable) {
+      console.error(unavailableMessage(input.unavailable));
+      return 1;
+    }
+    const {apiChanges, releasedChanges} = input;
+    const result = checkApiDelta({
+      apiChanges,
+      releasedChanges,
+      changesets: changedChangesets(changes, head),
+      changes,
+    });
+    for (const note of result.notes) console.log(`note: ${note}`);
+    if (result.problems.length) {
+      console.error(
+        '\n✗ Removed or newly required public API needs a [breaking] Changeset:\n',
+      );
+      for (const problem of result.problems) console.error(`  - ${problem}`);
+      console.error('\nSee "When CI requires one" in CONTRIBUTING.md.\n');
+      return 1;
+    }
+    console.log(
+      `✓ Public API delta — ${result.incompatible.length ? `${result.incompatible.length} removed or newly required row(s), each package has a [breaking] Changeset` : 'nothing released removed or made required'}`,
+    );
+    return 0;
+  }
   const releasedRef = values.released ?? newestStableTag(root);
   const released = releasedRef ? gitTree(root, releasedRef) : null;
   if (!released || released.read('package.json') === null) {
@@ -1114,7 +1526,9 @@ function main(argv) {
 
   console.error(
     'usage: changeset-coverage.mjs pr --base <ref> [--head <ref>] [--released <ref>] [--explain]\n' +
-      '       changeset-coverage.mjs release [--since <tag>] [--until <ref>] [--released <ref>] [--explain]',
+      '       changeset-coverage.mjs release [--since <tag>] [--until <ref>] [--released <ref>] [--explain]\n' +
+      '       changeset-coverage.mjs api-delta --base <ref> [--head <ref>] --changes <api-changes.json> --released-changes <api-changes-released.json>\n' +
+      '         [--merge-base <sha>] [--report-outcome <outcome>] [--released-outcome <outcome>]',
   );
   return 2;
 }

@@ -256,7 +256,22 @@ one removal merged ahead of the decision to allow it.
   Existing Changesets keep their current tag and validated bump semantics and MUST NOT
   be mass-migrated. `pnpm changeset:new` remains the authoring path, and
   `pnpm check:changesets` validates tag, bump, contributors, and the declared tier;
-  the migration text is reviewed under FR8. Classify each published package update in
+  the migration text is reviewed under FR8. Changeset coverage also reads the pull
+  request's generated public API delta (`architecture:public-component-api` INV24):
+  a removed public row, an optional member that becomes required, or a new required
+  component prop needs a `[breaking]` Changeset
+  naming that package when the row is incompatible both against the merge base and
+  against the latest release's surface, so the change ships only in the next
+  breaking version (DEC-36). A member main added after the latest release is not
+  released surface, and changing it again is not a break (FR2). Rows tagged
+  experimental are not judged, because experimental changes
+  ship in a patch (FR22); reachable members tagged internal are public API
+  (`architecture:public-component-api` INV12) and are judged. Whether any other
+  signature change breaks callers, and whether a codemod applies (FR8), stays with
+  review. Members of an experimental item are exempt as the item is. Not checked
+  mechanically, and left to review under FR1: a narrowed type or union edit, an
+  item that loses more overloads than it gains, and a required experimental prop.
+  Classify each published package update in
   multi-package work. A fixed-group version-only co-bump needs no Changeset entry by
   itself, but a generated dependency or peer-range edit is part of that package's
   update and must be classified and named. When primary tags differ, use separate
@@ -1454,7 +1469,7 @@ Rejected: treating any pixel difference as a released victim; and calling an
 interaction, semantic, data, or machine-output change visual-only because its UI also
 looks different.
 
-### DEC-18 — Two rules and one gate
+### DEC-18 — Two rules and two gates
 
 **Reference:** `spec:AST-017/DEC-18`
 **Decider:** `cixzhang`, `2026-10-11`
@@ -1463,9 +1478,12 @@ Anything going into a planned minor needs no deprecation first; its `[breaking]`
 Changeset describing the change is enough. The two rules that govern compatibility
 are: no breaking change ships without a planned minor, and when the next planned
 release is a patch a deprecation path is required — deprecate in the patch, remove in
-a later minor. The one mechanical gate is the pull-request check that fails a
+a later minor. The two mechanical gates are pull-request checks: one fails a
 `[breaking]` Changeset while `main` declares a patch version and admits it while
-`main` declares a minor. Everything else — lifecycle records, cleanup ids, the release
+`main` declares a minor; the other fails a pull request whose generated public API
+delta removes released public API, makes an optional member required or adds a
+required component prop with no `[breaking]` Changeset naming the package (FR7,
+DEC-36). Everything else — lifecycle records, cleanup ids, the release
 manifest, transition rows, migration-evidence cells — is description: the manifest is
 generated at the cut from the consumed Changesets exactly as authored and frozen with
 the cut as the minor's migration inventory, and the cut fails closed on any
@@ -1737,6 +1755,24 @@ one import path (`component:InfoTip` FR4, DEC-2).
 
 Rejected: a Lab alias that re-exports the Core component for one release, because it
 gives one component two import paths.
+
+### DEC-36 — A removed or newly required public API lands only with a breaking Changeset
+
+**Reference:** `spec:AST-017/DEC-36`
+**Decider:** `cixzhang`, `2026-12-11`, stating "For example, we should block landing
+breaking changes unless the next targetted version is a breaking version" (13:55:38 PT)
+
+A pull request whose generated public API delta removes public API that the latest
+release ships, makes an optional member required or adds a required component prop
+carries a `[breaking]` Changeset naming the package (FR7). `pnpm check:changesets` admits
+that Changeset only when main declares the next minor while `0.x` (FR46, FR48), so
+the change cannot land in a patch. Rows tagged experimental are exempt, because
+experimental changes ship in a patch (FR22); reachable members tagged internal are
+public API and are not. The delta decides only these mechanical cases; codemods stay
+with review under FR8, because whether a rewrite is mechanical cannot be checked by
+a machine. Members of an experimental item are exempt as the item is. Not checked
+mechanically, and left to review under FR1: a narrowed type or union edit, an item
+that loses more overloads than it gains, and a required experimental prop.
 
 ## Open questions
 

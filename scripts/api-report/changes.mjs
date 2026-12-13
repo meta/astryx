@@ -6,10 +6,12 @@
  * @input  the merge base's reports, from its built API surface, and the
  *         reports generated from the head's build, per package
  * @output added, changed, and removed rows per package, each with its
- *         signature and a usage example; and the advisory Markdown the pull
- *         request report embeds
- * @position scripts/api-report — evidence only: nothing here fails a check or
- *           decides acceptance (architecture:public-component-api INV24, INV13)
+ *         signature and a usage example; and the Markdown the pull request
+ *         report embeds
+ * @position scripts/api-report — evidence: nothing here fails a check. The
+ *           rows decide no acceptance, except that changeset coverage fails a
+ *           removed or newly required released row with no `[breaking]` Changeset
+ *           (architecture:public-component-api INV24, INV13)
  */
 
 /**
@@ -19,6 +21,7 @@
  * @property {string} item - `component Button`, `var --color-accent`, …
  * @property {string|null} member - `size`, `inherits`, … or null for the item row
  * @property {string} line - the row as the report writes it
+ * @property {string} [itemLine] - a member row's item line, with the item's tags
  */
 
 /**
@@ -32,6 +35,7 @@ export function parseReport(text) {
   let section = '';
   let fenced = false;
   let item = null;
+  let itemLine = null;
   for (const line of (text ?? '').split('\n')) {
     if (line.startsWith('```')) {
       fenced = !fenced;
@@ -58,6 +62,7 @@ export function parseReport(text) {
     if (!line.trim()) continue;
     if (!line.startsWith(' ')) {
       item = itemName(line);
+      itemLine = line;
       rows.set(uniqueKey(rows, `${entry}\0${section}\0${item}`), {
         entry,
         section,
@@ -73,6 +78,7 @@ export function parseReport(text) {
         item,
         member,
         line: line.trim(),
+        itemLine,
       });
     }
   }
@@ -108,7 +114,7 @@ function memberName(line) {
 /**
  * @param {string|null|undefined} base
  * @param {string} head
- * @returns {{added: Row[], changed: Array<Row & {before: string}>, removed: Row[]}}
+ * @returns {{added: Row[], changed: Array<Row & {before: string, beforeItemLine?: string}>, removed: Row[]}}
  */
 export function diffReports(base, head) {
   const a = parseReport(base);
@@ -119,7 +125,13 @@ export function diffReports(base, head) {
   for (const [k, row] of b) {
     if (!a.has(k)) added.push(row);
     else if (a.get(k).line !== row.line)
-      changed.push({...row, before: a.get(k).line});
+      changed.push({
+        ...row,
+        before: a.get(k).line,
+        ...(a.get(k).itemLine == null
+          ? {}
+          : {beforeItemLine: a.get(k).itemLine}),
+      });
   }
   for (const [k, row] of a) if (!b.has(k)) removed.push(row);
   // A wholly added or removed item reports once, not once per member.
@@ -244,7 +256,7 @@ const where = r =>
 const short = pkg => code(String(pkg ?? '').replace(/^@astryxdesign\//, ''));
 
 /**
- * The advisory API changes for the pull request report: one visible summary
+ * The API changes for the pull request report: one visible summary
  * line, with every row inside a closed disclosure. Fields other than
  * `baseline`, `baseUnknown`, `counts`, and `rows`, such as those an older
  * head wrote, are ignored.
@@ -293,7 +305,7 @@ function rowTable(packages) {
   if (rows.length) {
     L.push(
       '',
-      `<details><summary>${rows.length} API change${rows.length === 1 ? '' : 's'} (advisory)</summary>`,
+      `<details><summary>${rows.length} API change${rows.length === 1 ? '' : 's'}</summary>`,
       '',
       '| | Package | Where | Signature | Usage |',
       '| --- | --- | --- | --- | --- |',
