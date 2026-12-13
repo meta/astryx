@@ -169,7 +169,7 @@ export function useTableTreeState<T extends Record<string, unknown>>(
   // mount only when their parent is expanded, so collapsed subtrees stay
   // unmounted. A row's position counts its whole sibling group after sorting.
   // When row ids are unique, as idKey requires, the position does not change
-  // when a sibling expands or collapses.
+  // when a sibling expands or collapses. Meta is keyed by id.
   // `path` holds the ids on the current ancestor chain: an edge pointing back
   // at an ancestor is skipped, and is not counted, instead of recursing
   // forever. Sibling arrays are copied before sortSiblings so an in-place
