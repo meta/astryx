@@ -636,10 +636,16 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
       hasRead = true;
     };
     // After a commit: the pinned dividers read styles only, and the shadows
-    // follow a key change from the last measurement.
+    // follow a key change from the last measurement. A commit can mount a new
+    // table in the same wrapper (column windowing turned on or off), which
+    // the observer does not follow. From then on each commit measures the
+    // shadows again, as without an observer.
+    let isMeasuredInCommit = false;
     const refresh = () => {
-      observeTable();
-      if (resizeObserver == null) {
+      if (el.querySelector('table') !== observedTable) {
+        isMeasuredInCommit = true;
+      }
+      if (resizeObserver == null || isMeasuredInCommit) {
         update();
       } else {
         writeShadows();
@@ -653,7 +659,6 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
     // so the dividers are read here then.
     let hasObserved = false;
     const onResize = () => {
-      observeTable();
       if (hasObserved || !hasRead) {
         hasObserved = true;
         resize();
@@ -709,27 +714,11 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
         : null;
     resizeObserver?.observe(el);
     // The table too: columns added or widened change what scrolls without
-    // resizing the wrapper. A commit can mount a new table in the same
-    // wrapper (column windowing turned on or off). The refresh after the
-    // owner's commit and each resize notification check which table the
-    // wrapper holds. A table that leaves sends a notification, so a remount
-    // below the owner is also seen. The new table's first notification
-    // measures the shadows.
-    let observedTable: HTMLTableElement | null = null;
-    const observeTable = () => {
-      const table = el.querySelector('table');
-      if (table === observedTable) {
-        return;
-      }
-      if (observedTable != null) {
-        resizeObserver?.unobserve(observedTable);
-      }
-      observedTable = table;
-      if (table != null) {
-        resizeObserver?.observe(table);
-      }
-    };
-    observeTable();
+    // resizing the wrapper.
+    const observedTable = el.querySelector('table');
+    if (observedTable != null) {
+      resizeObserver?.observe(observedTable);
+    }
     // The pinned dividers are read after the commit that attached this
     // (the refresh layout effect below), not here as well. The observer's
     // first notification measures the shadows; without an observer they are
