@@ -675,6 +675,8 @@ export const docsDense = {
     isDisabled:
       'Disables collection + built-in actions; passes isDisabled to renderers (forward it to the input).',
     isLoading: 'Marks busy and prevents changes.',
+    animatedLayout:
+      'useAnimatedLayout({containerRef}) handle: adds and removals animate on the shared layout motion, as in List; without one the list changes at once.',
     maxItems: 'Makes Add unavailable at the limit.',
     isLabelHidden: 'Visually hides label only.',
     isOptional: 'Shows Optional; exclusive with isRequired.',
