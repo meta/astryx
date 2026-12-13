@@ -688,7 +688,6 @@ export function ListInput<T>({
   const t = useComponentTranslator();
   const itemName = itemNameProp ?? t('@astryx.listInput.defaultItemName');
   const announce = useAnnounce();
-  // The element that takes focus once a change applies.
   const resolveFocus = useCallback(
     (pendingFocus: PendingFocus, keys: string[]): HTMLElement | null => {
       let target: HTMLElement | null = null;

@@ -301,7 +301,7 @@ export const docs = {
       label: 'Tag options',
       code: `import {createReorderable} from '@astryxdesign/core';
 import {Selector} from '@astryxdesign/core/Selector';
-import type {ListInputColumn} from '@astryxdesign/lab';
+import {ListInput, type ListInputColumn} from '@astryxdesign/core/ListInput';
 import {proportional} from '@astryxdesign/core/Table';
 import {TextInput} from '@astryxdesign/core/TextInput';
 
@@ -381,7 +381,7 @@ const reorderable = useMemo(
       label: 'Controlled guest list',
       code: `import {createReorderable} from '@astryxdesign/core';
 import {proportional} from '@astryxdesign/core/Table';
-import type {ListInputColumn} from '@astryxdesign/lab';
+import {ListInput, type ListInputColumn} from '@astryxdesign/core/ListInput';
 
 type Guest = {id: string; name: string; email: string};
 
@@ -461,7 +461,7 @@ const reorderable = useMemo(
     {
       label: 'Mailing list',
       code: `import {TextInput} from '@astryxdesign/core/TextInput';
-import type {ListInputColumn} from '@astryxdesign/lab';
+import {ListInput, type ListInputColumn} from '@astryxdesign/core/ListInput';
 
 type Subscriber = {id: string; email: string};
 
@@ -504,7 +504,7 @@ type Subscriber = {id: string; email: string};
       code: `import {NumberInput} from '@astryxdesign/core/NumberInput';
 import {Selector} from '@astryxdesign/core/Selector';
 import {pixel, proportional} from '@astryxdesign/core/Table';
-import type {ListInputColumn} from '@astryxdesign/lab';
+import {ListInput, type ListInputColumn} from '@astryxdesign/core/ListInput';
 
 type Allocation = {id: string; team: string; percent: number | null};
 
@@ -572,7 +572,7 @@ import {Selector} from '@astryxdesign/core/Selector';
 import {pixel, proportional} from '@astryxdesign/core/Table';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import type {ISODateString} from '@astryxdesign/core/utils';
-import type {ListInputColumn} from '@astryxdesign/lab';
+import {ListInput, type ListInputColumn} from '@astryxdesign/core/ListInput';
 
 type FamilyMember = {
   id: string;
