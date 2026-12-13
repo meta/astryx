@@ -13,7 +13,11 @@
 
 import * as path from 'node:path';
 import {createRequire} from 'node:module';
-import {detectPackageManager} from '../env/package-manager.mjs';
+import {
+  decidePackageManagerIn,
+  explainPackageManager,
+} from '../env/package-manager.mjs';
+import {renderPmStep} from '../doc-compiler/doc-syntax.mjs';
 
 /**
  * The package TypeScript publishes beside TypeScript 7 for tools that need a
@@ -70,25 +74,54 @@ export function resolveProjectTypeScript(dirs) {
   return unusable ? {ts: null, version: unusable} : null;
 }
 
-/**
- * The dev-install command of each package manager.
- * @type {Record<string, string>}
- */
-const ADD_DEV = {
-  npm: 'npm install -D',
-  pnpm: 'pnpm add -D',
-  yarn: 'yarn add -D',
-  bun: 'bun add -d',
-};
+/** The package managers a dev install is rendered for; anything else is npm. */
+const DEV_INSTALL_MANAGERS = new Set(['npm', 'pnpm', 'yarn', 'bun']);
 
 /**
- * {@link TYPESCRIPT_FIX} with `addDev` as the command that adds a dev
- * dependency.
- * @param {string} addDev
+ * How the project at `dir` adds a dev dependency. `command` renders the
+ * install of one package as a doc's `{@pm install --dev}` step renders, with
+ * the package manager doctor reports for the project (see
+ * `explainPackageManager`); npm when `dir` is omitted or nothing names one.
+ * When lockfiles of several package managers sit in the deciding folder and
+ * nothing the project owns picks between them, no command is printed
+ * (`spec:AST-048` FR19), and `ambiguous` says why instead, naming the folder
+ * and its lockfiles.
+ * @param {string} [dir]
+ * @returns {{command: (pkg: string) => string} | {ambiguous: string}}
+ */
+export function devInstallFor(dir) {
+  const resolution = dir ? explainPackageManager(dir) : null;
+  if (resolution?.ambiguous && resolution.dir) {
+    const lockfiles = (
+      decidePackageManagerIn(resolution.dir)?.lockfiles ?? []
+    ).map(lock => lock.file);
+    return {
+      ambiguous: `no command is given because ${lockfiles.join(' and ')} ${lockfiles.length > 2 ? 'all' : 'both'} sit in ${resolution.dir} and nothing the project owns picks between them`,
+    };
+  }
+  const pm =
+    resolution && DEV_INSTALL_MANAGERS.has(resolution.pm)
+      ? /** @type {'npm' | 'pnpm' | 'yarn' | 'bun'} */ (resolution.pm)
+      : 'npm';
+  return {
+    command: pkg =>
+      renderPmStep(
+        {kind: 'pm', verb: 'install', args: [pkg], flags: new Set(['--dev'])},
+        pm,
+      ),
+  };
+}
+
+/**
+ * {@link TYPESCRIPT_FIX} with the dev install `install` describes.
+ * @param {ReturnType<typeof devInstallFor>} install
  * @returns {string}
  */
-function formatTypeScriptFix(addDev) {
-  return `On TypeScript 7, add its TypeScript 6 API package (\`${addDev} ${TYPESCRIPT_6_API}\`); otherwise install TypeScript 5.0 through 6 (\`${addDev} typescript@6\`). Then run this check again.`;
+function formatTypeScriptFix(install) {
+  if ('ambiguous' in install) {
+    return `On TypeScript 7, add its TypeScript 6 API package (\`${TYPESCRIPT_6_API}\`); otherwise install TypeScript 5.0 through 6 (\`typescript@6\`). Add it as a dev dependency with the project's package manager; ${install.ambiguous}. Then run this check again.`;
+  }
+  return `On TypeScript 7, add its TypeScript 6 API package (\`${install.command(TYPESCRIPT_6_API)}\`); otherwise install TypeScript 5.0 through 6 (\`${install.command('typescript@6')}\`). Then run this check again.`;
 }
 
 /**
@@ -97,28 +130,17 @@ function formatTypeScriptFix(addDev) {
  * otherwise a version every check here reads, 5.0 (the oldest that checks a
  * JavaScript doc) through 6.
  */
-export const TYPESCRIPT_FIX = formatTypeScriptFix(ADD_DEV.npm);
+export const TYPESCRIPT_FIX = formatTypeScriptFix(devInstallFor());
 
 /**
- * The command that adds a dev dependency to the project at `dir`, with the
- * package manager doctor reports for it (see `explainPackageManager`: the
- * declared field, a lockfile, committed config, then the runner); npm when
- * `dir` is omitted or nothing decides it, as when lockfiles tie.
- * @param {string} [dir]
- * @returns {string}
- */
-export function addDevCommand(dir) {
-  return (dir ? ADD_DEV[detectPackageManager(dir)] : null) ?? ADD_DEV.npm;
-}
-
-/**
- * {@link TYPESCRIPT_FIX} with the install commands of the package manager
- * {@link addDevCommand} names for `dir`.
+ * {@link TYPESCRIPT_FIX} for the project at `dir`, with its package manager's
+ * install commands, or none when its package manager is ambiguous
+ * (see {@link devInstallFor}).
  * @param {string} [dir]
  * @returns {string}
  */
 export function typescriptFix(dir) {
-  return formatTypeScriptFix(addDevCommand(dir));
+  return formatTypeScriptFix(devInstallFor(dir));
 }
 
 /**

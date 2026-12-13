@@ -15,8 +15,21 @@
  */
 
 import * as path from 'node:path';
-import {addDevCommand} from './project-typescript.mjs';
+import {devInstallFor} from './project-typescript.mjs';
 import {propsTypeTakes} from './prop-drift.mjs';
+
+/**
+ * The step that installs React's types in the project at `dir`, with its
+ * package manager, or without a command when that is ambiguous.
+ * @param {string} dir
+ * @returns {string}
+ */
+export function reactTypesFix(dir) {
+  const install = devInstallFor(dir);
+  return 'ambiguous' in install
+    ? `Install React's types (\`@types/react\`) as a dev dependency with the project's package manager; ${install.ambiguous}.`
+    : `Install React's types (\`${install.command('@types/react')}\`).`;
+}
 
 /** The module TypeScript reads Core's types from, as the app imports them. */
 const CORE_PACKAGE = '@astryxdesign/core';
@@ -206,7 +219,7 @@ export function readCorePropTypes({ts, projectDir, configDir, options: configOpt
       takes,
       attributes,
       unread: "TypeScript could not read React's types from this project",
-      unreadFix: `Install React's types (\`${addDevCommand(projectDir)} @types/react\`).`,
+      unreadFix: reactTypesFix(projectDir),
     };
   }
   // Core's types are unread only when its main module does not load; a

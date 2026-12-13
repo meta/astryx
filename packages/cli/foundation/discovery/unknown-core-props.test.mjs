@@ -10,6 +10,8 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
+import {reactTypesFix} from './core-prop-types.mjs';
+import {devInstallFor} from './project-typescript.mjs';
 import {projectTypeScript} from './unknown-core-props.mjs';
 
 /** @type {string} */
@@ -39,8 +41,6 @@ describe('projectTypeScript', () => {
     [['pnpm-lock.yaml'], 'pnpm add -D'],
     [['yarn.lock'], 'yarn add -D'],
     [['bun.lock'], 'bun add -d'],
-    // Two lockfiles and nothing to choose between them: npm.
-    [['pnpm-lock.yaml', 'yarn.lock'], 'npm install -D'],
   ])(
     'names the install step with the package manager of a project with %j',
     (lockfiles, addDev) => {
@@ -53,6 +53,46 @@ describe('projectTypeScript', () => {
       expect(answer.skipped).toContain(`${addDev} @typescript/typescript6`);
     },
   );
+
+  it('names no install command when two lockfiles tie, and says which ones', () => {
+    fs.writeFileSync(path.join(tmp, 'pnpm-lock.yaml'), '');
+    fs.writeFileSync(path.join(tmp, 'yarn.lock'), '');
+    const answer = /** @type {{skipped: string, reason: string}} */ (
+      projectTypeScript([tmp])
+    );
+    expect(answer.skipped).toContain(
+      "(`@typescript/typescript6`); otherwise install TypeScript 5.0 through 6 (`typescript@6`). Add it as a dev dependency with the project's package manager; no command is given because",
+    );
+    expect(answer.skipped).toMatch(
+      /(pnpm-lock\.yaml and yarn\.lock|yarn\.lock and pnpm-lock\.yaml) both sit in \S+/,
+    );
+    expect(answer.skipped).not.toMatch(/(npm install|pnpm add|yarn add) -D/);
+  });
+
+  it("names React's types with the project's package manager, or no command when lockfiles tie", () => {
+    fs.writeFileSync(path.join(tmp, 'pnpm-lock.yaml'), '');
+    expect(reactTypesFix(tmp)).toBe(
+      "Install React's types (`pnpm add -D @types/react`).",
+    );
+    fs.writeFileSync(path.join(tmp, 'yarn.lock'), '');
+    const tie = reactTypesFix(tmp);
+    expect(tie).toContain(
+      "Install React's types (`@types/react`) as a dev dependency with the project's package manager; no command is given because",
+    );
+    expect(tie).not.toMatch(/(npm install|pnpm add|yarn add) -D/);
+  });
+
+  it('follows a declared package manager over a lockfile', () => {
+    fs.writeFileSync(
+      path.join(tmp, 'package.json'),
+      JSON.stringify({name: 'app', packageManager: 'pnpm@9.0.0'}),
+    );
+    fs.writeFileSync(path.join(tmp, 'yarn.lock'), '');
+    const install = devInstallFor(tmp);
+    expect('command' in install && install.command('typescript@6')).toBe(
+      'pnpm add -D typescript@6',
+    );
+  });
 
   it("names the project's package manager when its TypeScript has no compiler API", () => {
     fs.writeFileSync(path.join(tmp, 'pnpm-lock.yaml'), '');
