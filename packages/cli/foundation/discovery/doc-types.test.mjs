@@ -18,6 +18,7 @@ import {
   DOC_TYPES_TYPESCRIPT_MISSING_HERE,
   DOC_TYPES_TYPESCRIPT_MISSING_REASON,
 } from './doc-types.mjs';
+import {addCliDocRoot} from './name-roots.mjs';
 
 const require = createRequire(import.meta.url);
 const TYPESCRIPT_DIR = path.dirname(require.resolve('typescript/package.json'));
@@ -579,6 +580,74 @@ describe('checkDocTypes', () => {
         reason:
           'its `type` names no type the docs root takes, so its other fields were not checked; fix the `type` and run the check again',
       },
+    ]);
+  });
+
+  it('checks a doc the CLI ships, and its translation, against the types with images; elsewhere an image is a finding', async () => {
+    withTypeScript();
+    const guide = {
+      type: 'generic',
+      name: 'pics',
+      title: 'Pictures',
+      description: 'A guide with pictures.',
+      sections: [
+        {
+          title: 'Chart',
+          content: [
+            {type: 'image', src: 'pics/bars.png', alt: 'Four bars.'},
+            {
+              type: 'list',
+              style: 'do',
+              items: [
+                {text: 'Label bars.', image: {src: 'pics/a.png', alt: 'A.'}},
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const translation = {
+      description: '带图的指南。',
+      sections: [
+        {
+          section: 'Chart',
+          title: '图表',
+          content: [
+            {type: 'image', alt: '四根柱。'},
+            {type: 'list', items: [{text: '标注柱。', alt: '甲。'}]},
+          ],
+        },
+      ],
+    };
+    for (const dir of ['cli-docs', 'docs']) {
+      write(
+        `${dir}/pics.doc.mjs`,
+        `export const docs = ${JSON.stringify(guide)};\n`,
+      );
+      write(
+        `${dir}/pics.doc.zh.mjs`,
+        `export const docsZh = ${JSON.stringify(translation)};\n`,
+      );
+    }
+    addCliDocRoot(path.join(pkg, 'cli-docs'));
+
+    const report = await check([
+      ['cli-docs/pics.doc.mjs', 'docs'],
+      ['cli-docs/pics.doc.zh.mjs', 'docs-overlay'],
+      ['docs/pics.doc.mjs', 'docs'],
+      ['docs/pics.doc.zh.mjs', 'docs-overlay'],
+    ]);
+
+    const findings = summary(report);
+    expect(findings.filter(f => f.startsWith('cli-docs/'))).toEqual([]);
+    // The same files outside the CLI's docs: the image block, the item image,
+    // and the translation's image entry and item alt are each outside the
+    // published types.
+    expect(findings.filter(f => f.startsWith('docs/'))).toEqual([
+      'docs/pics.doc.mjs docs sections[0].content[0].type wrong_type',
+      'docs/pics.doc.mjs docs sections[0].content[1].items[0] wrong_type',
+      'docs/pics.doc.zh.mjs docsZh sections[0].content[0].type wrong_type',
+      'docs/pics.doc.zh.mjs docsZh sections[0].content[1].items[0] wrong_type',
     ]);
   });
 
