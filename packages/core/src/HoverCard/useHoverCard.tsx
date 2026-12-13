@@ -29,7 +29,7 @@ import {
   type LayerPlacement,
 } from '../Layer/useLayer';
 import {
-  useTouchTrigger,
+  useTouchTriggerInternal,
   type LayerTouchTrigger,
 } from '../Layer/useTouchTrigger';
 import {layerAnimations} from '../Layer/layerAnimations.stylex';
@@ -362,7 +362,11 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
     handlePointerEnter,
     handlePointerDown: handleTouchPointerDown,
     clearTapOpen,
-  } = useTouchTrigger({
+    isTouchHover,
+    handleMouseArrival,
+    handleMouseDeparture,
+    syncPointerStream,
+  } = useTouchTriggerInternal({
     touchTrigger,
     isEnabled,
     isControlled: isOpen !== undefined,
@@ -398,25 +402,52 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
     }, hideDelay);
   }, [isOpen, clearTimeouts, hideLayer, hideDelay]);
 
+  // Whether this trigger's mouse entry came from a finger, until its mouse
+  // leave. A mouse that then rests on the trigger gets no new mouseenter.
+  const isEntryAbsorbedRef = useRef(false);
+
   // Event handlers
   const handleMouseEnter = useCallback(() => {
     // A tap synthesizes mouseenter. On touch the tap path owns the decision,
     // so hover must not also fire — without this a hover card opens on every
     // tap of its trigger and has nothing to close it.
-    if (isTouchPointerRef.current) {
+    isEntryAbsorbedRef.current = handleMouseArrival();
+    if (isEntryAbsorbedRef.current) {
       return;
     }
     scheduleShow();
-  }, [isTouchPointerRef, scheduleShow]);
+  }, [handleMouseArrival, scheduleShow]);
+
+  // A mouse or pen that arrives, or first moves, while a finger's entry holds
+  // starts the hover. A mouse that rests on the trigger through a tap
+  // elsewhere gets a fresh mouseenter but no pointerenter.
+  const handleTriggerPointerMove = useCallback(
+    (event: PointerEvent) => {
+      if (isEntryAbsorbedRef.current && event.pointerType !== 'touch') {
+        isEntryAbsorbedRef.current = false;
+        scheduleShow();
+      }
+    },
+    [scheduleShow],
+  );
+  const handleTriggerPointerEnter = useCallback(
+    (event: PointerEvent) => {
+      handlePointerEnter(event);
+      handleTriggerPointerMove(event);
+    },
+    [handlePointerEnter, handleTriggerPointerMove],
+  );
 
   const handleMouseLeave = useCallback(() => {
+    isEntryAbsorbedRef.current = false;
     // On touch the synthesized mouseleave arrives with the next tap elsewhere,
     // which the outside-tap dismissal already handles.
+    handleMouseDeparture();
     if (isTouchPointerRef.current) {
       return;
     }
     scheduleHide();
-  }, [isTouchPointerRef, scheduleHide]);
+  }, [handleMouseDeparture, isTouchPointerRef, scheduleHide]);
 
   // Tap-to-open on touch; on a mouse this does nothing and hover still rules.
   const handlePointerDown = useCallback(
@@ -572,7 +603,11 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
         );
         triggerRef.current.removeEventListener(
           'pointerenter',
-          handlePointerEnter,
+          handleTriggerPointerEnter,
+        );
+        triggerRef.current.removeEventListener(
+          'pointermove',
+          handleTriggerPointerMove,
         );
         triggerRef.current.removeEventListener(
           'pointerdown',
@@ -584,7 +619,8 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
         // Attach hover listeners. `pointerenter` runs before the synthesized
         // `mouseenter` a tap produces, which is what lets the hover path know
         // it is looking at a finger.
-        el.addEventListener('pointerenter', handlePointerEnter);
+        el.addEventListener('pointerenter', handleTriggerPointerEnter);
+        el.addEventListener('pointermove', handleTriggerPointerMove);
         el.addEventListener('mouseenter', handleMouseEnter);
         el.addEventListener('mouseleave', handleMouseLeave);
         el.addEventListener('pointerdown', handlePointerDown);
@@ -598,6 +634,7 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
       }
 
       triggerRef.current = el;
+      syncPointerStream();
       if (el != null && el.ownerDocument !== triggerDocumentRef.current) {
         triggerDocumentRef.current = el.ownerDocument;
         setTriggerDocumentKey(key => key + 1);
@@ -609,8 +646,10 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
       handleMouseLeave,
       handleFocusIn,
       handleFocusOut,
-      handlePointerEnter,
+      handleTriggerPointerEnter,
+      handleTriggerPointerMove,
       handlePointerDown,
+      syncPointerStream,
     ],
   );
 
@@ -709,7 +748,7 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
           onMouseEnter={() => {
             // Touch synthesizes these over the card too; letting a tap inside
             // register as "hovering content" would block every later hide.
-            if (isTouchPointerRef.current) {
+            if (isTouchHover()) {
               return;
             }
             isHoveringContentRef.current = true;
@@ -753,6 +792,7 @@ export function useHoverCard(options: HoverCardOptions = {}): HoverCardReturn {
       clearTimeouts,
       scheduleHide,
       popoverXstyle,
+      isTouchHover,
       isTouchPointerRef,
     ],
   );

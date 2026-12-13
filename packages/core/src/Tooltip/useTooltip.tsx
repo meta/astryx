@@ -516,6 +516,9 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     clearTapOpen,
     armOutsideDismiss,
     answerTap,
+    handleMouseArrival,
+    handleMouseDeparture,
+    syncPointerStream,
   } = useTouchTriggerInternal(
     {
       touchTrigger,
@@ -631,16 +634,17 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     }
   }, []);
 
-  // Event handlers
+  // Event handlers. Returns whether the hover counts.
   const handleHover = useCallback(() => {
     // A tap synthesizes mouseenter. On touch the tap path owns the decision,
     // so hover must not also fire — including the tap that just opened the
     // tooltip, which would otherwise be double-handled.
-    if (isTouchPointerRef.current) {
-      return;
+    if (handleMouseArrival()) {
+      return false;
     }
     scheduleShow();
-  }, [isTouchPointerRef, scheduleShow]);
+    return true;
+  }, [handleMouseArrival, scheduleShow]);
 
   // Set from a mouse or pen's arrival on the trigger until it first moves
   // there. A browser also sends the arrival when the trigger appears or
@@ -651,10 +655,12 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
   // `pointermove` before the `mouseenter`, so the `mousemove` that follows it
   // counts too. After a scroll WebKit also sends a move at the point where
   // the mouse already was; that is not a move (isMouseMove).
+  // A finger's arrival arms it too. A finger's moves never open the tooltip.
+  // A mouse that then rests on the trigger gets no new mouseenter.
   const isArrivalUnmovedRef = useRef(false);
   const handleMouseEnter = useCallback(() => {
-    isArrivalUnmovedRef.current = !isTouchPointerRef.current;
-  }, [isTouchPointerRef]);
+    isArrivalUnmovedRef.current = true;
+  }, []);
   const handlePointerMove = useCallback(
     (event: MouseEvent) => {
       if (
@@ -664,8 +670,12 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       ) {
         return;
       }
-      isArrivalUnmovedRef.current = false;
-      handleHover();
+      // A tap's own move does not use up the first-move open. A mouse that
+      // then rests on the trigger gets no new mouseenter, so its first move
+      // opens the tooltip.
+      if (handleHover()) {
+        isArrivalUnmovedRef.current = false;
+      }
     },
     [handleHover],
   );
@@ -676,6 +686,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       // On touch the synthesized mouseleave arrives with the next tap elsewhere,
       // which the outside-tap dismissal already handles — and handling it here
       // too would close the tooltip behind the tap-open bookkeeping's back.
+      handleMouseDeparture();
       if (isTouchPointerRef.current) {
         return;
       }
@@ -691,7 +702,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       }
       scheduleHide();
     },
-    [isTouchPointerRef, layerId, scheduleHide],
+    [handleMouseDeparture, isTouchPointerRef, layerId, scheduleHide],
   );
 
   // Under `auto`, whether focus counts is decided when it arrives, and a
@@ -979,6 +990,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       el.addEventListener('focusout', onHeldFocusOut);
       triggerRef.current = el;
       syncMouseMoveHold();
+      syncPointerStream();
 
       // A trigger that attaches again after its wiring was removed
       // (DropdownMenu's Button as its menu closes) missed the focus that
@@ -1048,6 +1060,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
           // same commit. The release waits for that, so the window keeps the
           // mouse's last point.
           queueMicrotask(syncMouseMoveHold);
+          queueMicrotask(syncPointerStream);
         }
         // This cleanup runs before the commit's insertion Effects write the
         // flags, so the detach settles once they are written.
@@ -1057,7 +1070,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       detachTriggerRef.current = detach;
       return detach;
     },
-    [handlersRef, settleDetach, syncMouseMoveHold],
+    [handlersRef, settleDetach, syncMouseMoveHold, syncPointerStream],
   );
 
   // Combined ref - shorthand for calling both positionRef and interactionRef
