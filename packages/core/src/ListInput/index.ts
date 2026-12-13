@@ -1,14 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-'use client';
-
 /**
  * @file index.ts
  * @input Imports ListInput and public types from ListInput.tsx
- * @output Public ListInput entry point for @astryxdesign/lab
- * @position Component barrel; re-exported by /packages/lab/src/index.ts
+ * @output Exports ListInput and its change, column, props, and render types
+ * @position Component entry point; re-exported by /packages/core/src/index.ts
  *
- * SYNC: When modified, update /packages/lab/src/ListInput/ListInput.tsx.
+ * SYNC: When modified, update /packages/core/src/ListInput/ListInput.doc.mjs
  */
 
 export {ListInput} from './ListInput';

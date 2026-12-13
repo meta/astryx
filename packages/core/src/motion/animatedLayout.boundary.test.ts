@@ -180,6 +180,7 @@ describe('architecture:react-component-runtime INV12 source boundary', () => {
       'List/List.tsx',
       'List/listLayoutTracker.ts',
       'List/listLayoutUpdates.ts',
+      'ListInput/ListInput.tsx',
       'Resizable/resizablePane.ts',
       'SideNav/railMotion.ts',
       'Table/plugins/rowExpansion/useTableRowExpansion.tsx',
