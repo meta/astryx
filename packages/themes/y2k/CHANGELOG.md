@@ -1,5 +1,9 @@
 # @astryxdesign/theme-y2k
 
+# 0.7.24
+
+---
+
 # 0.7.23
 
 #### Fixes
