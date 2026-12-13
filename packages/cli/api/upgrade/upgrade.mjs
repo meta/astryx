@@ -24,7 +24,11 @@
 import {list} from './list/list.mjs';
 import {registryUpgrade} from './registry/registry.mjs';
 import {run} from './run/run.mjs';
-import {relativeToOrigin, scopeToProject} from './_adapter.mjs';
+import {
+  relativeToOrigin,
+  scopeToProject,
+  upgradeSelectionArgs,
+} from './_adapter.mjs';
 import {isValidSemver} from '../../foundation/env/semver.mjs';
 import {getCliInvocation} from '../../foundation/env/package-manager.mjs';
 import {isOutsideProject} from '../../foundation/env/project-scope.mjs';
@@ -36,6 +40,25 @@ import {quoteCommandArgument} from '../../foundation/env/package-manager.mjs';
 /**
  * @typedef {import('./upgrade.type.mjs').UpgradeOptions} UpgradeOptions
  */
+
+/**
+ * The dry run of the migration a refused `--list` named: its --from and the
+ * flags that pick what it migrates. A --path the user typed is kept even when
+ * it is ./src: it is read from the folder the command runs in.
+ * @param {UpgradeOptions} options
+ * @returns {string}
+ */
+function migrationCommand(options) {
+  return [
+    'astryx upgrade',
+    ...[
+      '--from',
+      String(options.from),
+      ...upgradeSelectionArgs(options),
+      ...(typeof options.path === 'string' ? ['--path', options.path] : []),
+    ].map(arg => quoteCommandArgument(arg)),
+  ].join(' ');
+}
 
 /**
  * Run the upgrade pipeline. Validates the invocation, then dispatches to the
@@ -75,10 +98,10 @@ export async function upgrade(options = {}, {cwd = process.cwd()} = {}) {
         msg,
         [
           {name: 'astryx upgrade --list', reason: 'list the codemods'},
-          ...(options.from
+          ...(isValidSemver(options.from)
             ? [
                 {
-                  name: `astryx upgrade --from ${quoteCommandArgument(String(options.from))}`,
+                  name: migrationCommand(options),
                   reason: 'show what a migration from that version changes',
                 },
               ]

@@ -10,6 +10,7 @@ import {useThemeMode} from '../../app/providers';
 import {AnchorHeading} from './AnchorHeading';
 import {
   ColorTokenTable,
+  DataColorTokenTable,
   SpacingTokenTable,
   SizeTokenTable,
   RadiusTokenTable,
@@ -34,12 +35,17 @@ import type {ComponentType} from 'react';
 
 type TableComponent = ComponentType<TokenTableProps>;
 
+/** A table for a section, and the level of the section's heading. */
+type SectionTable = {Table: TableComponent; level: 2 | 3};
+
 const TOPIC_SECTION_OVERRIDES: Record<
   string,
-  Record<string, TableComponent>
+  Record<string, TableComponent | SectionTable>
 > = {
   tokens: {
     'Color Tokens': ColorTokenTable,
+    // Keeps the heading level it has as a plain section.
+    'Data Visualization Tokens': {Table: DataColorTokenTable, level: 2},
     'Spacing Tokens': SpacingTokenTable,
     'Size Tokens': SizeTokenTable,
     'Border Tokens': BorderTokenTable,
@@ -84,18 +90,20 @@ function TokenSection({
   section,
   id,
   Table,
+  level,
   theme,
 }: {
   section: DocSection;
   id: string;
   Table: TableComponent;
+  level: 2 | 3;
   theme: TokenTableProps['theme'];
 }) {
   const {mode} = useThemeMode();
   const prose = section.content.filter(block => block.type !== 'table');
   return (
     <VStack gap={4}>
-      <AnchorHeading id={id} level={3} type="display-3">
+      <AnchorHeading id={id} level={level} type="display-3">
         {section.title}
       </AnchorHeading>
       {prose.map((block, i) => (
@@ -135,9 +143,17 @@ export function TokensDocView({
     string,
     (section: DocSection, id: string) => React.ReactNode
   > = {};
-  for (const [sectionTitle, Table] of Object.entries(overrideMap)) {
+  for (const [sectionTitle, entry] of Object.entries(overrideMap)) {
+    const {Table, level} =
+      'Table' in entry ? entry : {Table: entry, level: 3 as const};
     sectionOverrides[sectionTitle] = (section: DocSection, id: string) => (
-      <TokenSection section={section} id={id} Table={Table} theme={theme} />
+      <TokenSection
+        section={section}
+        id={id}
+        Table={Table}
+        level={level}
+        theme={theme}
+      />
     );
   }
 

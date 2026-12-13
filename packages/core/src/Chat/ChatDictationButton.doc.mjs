@@ -18,7 +18,7 @@ export const docs = {
     bestPractices: [
       {guidance: true, description: 'Place the dictation button in the sendActions slot of ChatComposer so it sits next to the send button where users expect voice input controls.'},
       {guidance: true, description: 'Pass an inputRef to useChatDictation so interim transcripts appear as ghost text in the composer input while the user speaks.'},
-      {guidance: true, description: "Enable hasSounds on useChatDictation to give users audio feedback when dictation starts and stops. This is especially helpful when the button's visual change is subtle."},
+      {guidance: true, description: "Enable hasSounds on useChatDictation to give users audio feedback when dictation starts and stops. This is especially helpful when the button's visual change is subtle. No cue plays on iOS."},
       {guidance: false, description: "Don't use the dictation button outside a chat composer context. It's designed for the composer's send-action layout, not as a standalone recording control."},
       {guidance: false, description: "Don't forget to handle the unsupported case. The button hides itself by default when the browser lacks SpeechRecognition, but you should still design the composer to work without it."},
     ],
@@ -40,7 +40,8 @@ export const docs = {
     {
       name: 'size',
       type: "'sm' | 'md'",
-      description: 'Button size. Matches ChatComposer density.',
+      description:
+        "Button size. It does not follow ChatComposer density: pass 'sm' in a compact composer.",
       default: "'md'",
     },
     {
@@ -69,21 +70,21 @@ export const docs = {
 export const docsZh = {
   usage: {
     description:
-      'ChatDictationButton is a toggle button that starts and stops voice dictation inside a chat composer. It pairs with useChatDictation to show a microphone icon when idle and animated frequency bars when listening. Place it in the sendActions slot of ChatComposer.',
+      'ChatDictationButton 是一个切换按钮，用于在聊天编写器中开始和停止语音听写。它与 useChatDictation 配合使用：空闲时显示麦克风图标，聆听时显示动态频率条。将其放在 ChatComposer 的 sendActions 插槽中。',
     bestPractices: [
-      {guidance: true, description: 'Place the dictation button in the sendActions slot of ChatComposer so it sits next to the send button where users expect voice input controls.'},
-      {guidance: true, description: 'Pass an inputRef to useChatDictation so interim transcripts appear as ghost text in the composer input while the user speaks.'},
-      {guidance: true, description: "Enable hasSounds on useChatDictation to give users audio feedback when dictation starts and stops. This is especially helpful when the button's visual change is subtle."},
-      {guidance: false, description: "Don't use the dictation button outside a chat composer context. It's designed for the composer's send-action layout, not as a standalone recording control."},
-      {guidance: false, description: "Don't forget to handle the unsupported case. The button hides itself by default when the browser lacks SpeechRecognition, but you should still design the composer to work without it."},
+      {guidance: true, description: '将听写按钮放在 ChatComposer 的 sendActions 插槽中，使其位于发送按钮旁，即用户预期的语音输入控件位置。'},
+      {guidance: true, description: '向 useChatDictation 传入 inputRef，让用户说话时临时转写结果以幽灵文本显示在编写器输入框中。'},
+      {guidance: true, description: '在 useChatDictation 上启用 hasSounds，在听写开始和停止时给用户音频反馈。当按钮的视觉变化不明显时，这尤其有用。iOS 上不会播放提示音。'},
+      {guidance: false, description: '不要在聊天编写器之外使用听写按钮。它是为编写器的发送操作布局设计的，不是独立的录音控件。'},
+      {guidance: false, description: '不要忽略不支持的情况。浏览器缺少 SpeechRecognition 时按钮默认会隐藏，但编写器本身仍应在没有它的情况下可用。'},
     ],
   },
   propDescriptions: {
-    dictation: 'The return value from useChatDictation or useSpeechRecognition. Controls all button state.',
-    size: 'Button size.',
-    isHiddenWhenUnsupported: 'When true, hides unsupported dictation; when false, keeps a disabled button visible.',
-    label: 'Accessible label override.',
-    xstyle: 'Additional StyleX styles.',
+    dictation: 'useChatDictation 或 useSpeechRecognition 的返回值。控制按钮的全部状态。',
+    size: "按钮尺寸。不会跟随 ChatComposer 的密度：紧凑编写器中请传入 'sm'。",
+    isHiddenWhenUnsupported: '为 true 时，不支持听写时隐藏按钮；为 false 时，保留一个可见的禁用按钮。',
+    label: '覆盖无障碍标签。',
+    xstyle: '额外的 StyleX 样式。',
   },
 };
 
@@ -96,14 +97,14 @@ export const docsDense = {
     bestPractices: [
       {guidance: true, description: 'Place in sendActions slot of ChatComposer next to send button.'},
       {guidance: true, description: 'Pass inputRef to useChatDictation for interim ghost text in input.'},
-      {guidance: true, description: 'Enable hasSounds for audio feedback on start/stop.'},
+      {guidance: true, description: 'Enable hasSounds for audio feedback on start/stop (no cue on iOS).'},
       {guidance: false, description: "Don't use outside chat composer context. Designed for composer send-action layout only."},
       {guidance: false, description: "Don't forget unsupported case. Button auto-hides but composer should work without it."},
     ],
   },
   propDescriptions: {
     dictation: 'return from useChatDictation/useSpeechRecognition; controls state',
-    size: 'btn size',
+    size: "btn size; does not follow composer density, pass 'sm' in compact composers",
     isHiddenWhenUnsupported: 'hide unsupported dictation; false keeps disabled btn visible',
     label: 'a11y label override',
     xstyle: 'extra StyleX styles',

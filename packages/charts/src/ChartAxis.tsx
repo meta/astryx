@@ -74,6 +74,16 @@ const styles = stylex.create({
     stroke: colorVars['--color-text-primary'],
     strokeWidth: 1,
   },
+  // SVG resolves `start` and `end` against the text's direction. The axis
+  // edge is physical, so a left label ends at its tick and a right label
+  // starts at it in both directions. The label text keeps the inherited
+  // direction, so its characters keep their bidi order.
+  leftLabel: {
+    textAnchor: {default: 'end', ':dir(rtl)': 'start'},
+  },
+  rightLabel: {
+    textAnchor: {default: 'start', ':dir(rtl)': 'end'},
+  },
 });
 
 const TICK_SIZE = 6;
@@ -283,9 +293,11 @@ export function ChartAxis({
             <text
               x={position === 'left' ? -(TICK_SIZE + 4) : TICK_SIZE + 4}
               dy="0.32em"
-              textAnchor={position === 'left' ? 'end' : 'start'}
               fill="var(--color-text-secondary)"
-              fontSize={12}>
+              fontSize={12}
+              {...stylex.props(
+                position === 'left' ? styles.leftLabel : styles.rightLabel,
+              )}>
               {label}
             </text>
           </g>

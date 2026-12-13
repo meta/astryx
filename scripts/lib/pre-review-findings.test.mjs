@@ -7,14 +7,13 @@ import {
   RENDER_WRITE_EXCEPTIONS,
   SHARED_OWNERS,
   addsDocumentListener,
-  authoredLineCount,
+  authoredChurn,
   changesetFindings,
   effectBody,
   effectFindings,
   mergeFindings,
   recordGapFindings,
   sharedOwnerFindings,
-  sizeAdvice,
 } from './pre-review-findings.mjs';
 import {readDiff} from './review-diff.mjs';
 
@@ -32,7 +31,7 @@ function diffOf(file, added, removed = []) {
   ].join('\n');
 }
 
-const counted = diff => readDiff(diff).changedCountByFile;
+const churnOf = diff => readDiff(diff).churnByFile;
 
 function addedLinesOf(file, lines) {
   return readDiff(diffOf(file, lines)).addedLines;
@@ -40,11 +39,13 @@ function addedLinesOf(file, lines) {
 
 const lines = count => Array.from({length: count}, (_, i) => `line ${i}`);
 
-describe('authoredLineCount', () => {
-  it('counts added and removed lines', () => {
-    expect(authoredLineCount(counted(diffOf('a.ts', lines(3), lines(2))))).toBe(
-      5,
-    );
+describe('authoredChurn', () => {
+  it('counts files, added lines and removed lines', () => {
+    expect(authoredChurn(churnOf(diffOf('a.ts', lines(3), lines(2))))).toEqual({
+      files: 1,
+      added: 3,
+      removed: 2,
+    });
   });
 
   it('leaves out lockfiles, snapshots, and generated files', () => {
@@ -55,26 +56,16 @@ describe('authoredLineCount', () => {
       diffOf('packages/core/src/A/A.tsx', lines(7)),
     ].join('\n');
     expect(
-      authoredLineCount(counted(diff), file => file.endsWith('.generated.ts')),
-    ).toBe(7);
+      authoredChurn(churnOf(diff), file => file.endsWith('.generated.ts')),
+    ).toEqual({files: 1, added: 7, removed: 0});
   });
 
   it('counts a removed line that starts with dashes', () => {
-    expect(authoredLineCount(counted(diffOf('a.md', ['++ b'], ['-- a'])))).toBe(
-      2,
-    );
-  });
-});
-
-describe('sizeAdvice', () => {
-  it('says nothing at the guideline', () => {
-    expect(sizeAdvice(2000)).toBeNull();
-  });
-
-  it('advises a split above the guideline, and is never a finding', () => {
-    expect(sizeAdvice(9000)).toBe(
-      'Over 2,000 authored lines: consider splitting if a smaller change would review more easily.',
-    );
+    expect(authoredChurn(churnOf(diffOf('a.md', ['++ b'], ['-- a'])))).toEqual({
+      files: 1,
+      added: 1,
+      removed: 1,
+    });
   });
 });
 
@@ -151,7 +142,11 @@ describe('sharedOwnerFindings', () => {
 });
 
 describe('effectFindings', () => {
-  const file = 'packages/core/src/Tooltip/useTooltip.ts';
+  // The scanning cases run outside Core and Lab, where the INV3 note rule
+  // applies; inside, CI's INV3a rule decides (its own case below).
+  const file = 'packages/richtext/src/internal/useSync.ts';
+  const outside = file;
+  const core = 'packages/core/src/Tooltip/useTooltip.ts';
 
   function findingsFor(source, at = file) {
     const sourceLines = source.split('\n');
@@ -160,7 +155,7 @@ describe('effectFindings', () => {
     ).map(f => [f.line, f.rule]);
   }
 
-  it('flags a new Effect with no note', () => {
+  it('flags a new Effect with no note outside Core and Lab', () => {
     expect(
       findingsFor(
         [
@@ -168,13 +163,69 @@ describe('effectFindings', () => {
           '  return subscribe(onChange);',
           '}, [onChange]);',
         ].join('\n'),
+        outside,
       ),
     ).toEqual([
       [1, 'The new Effect has no note that names the system it syncs'],
     ]);
   });
 
-  it('accepts a note above the Effect or at the top of its body', () => {
+  it("judges a Core or Lab Effect by CI's rule: no Effect in a component, INV3a's reason above a hook's", () => {
+    const reason =
+      '// Effect: synchronizes the document title. Not a callback, ref callback or CSS because the title lives outside React.';
+    expect(
+      findingsFor(
+        [
+          'export function useTitle(title) {',
+          '  // Syncs the title.',
+          '  useEffect(() => {',
+          '    document.title = title;',
+          '  }, [title]);',
+          `  ${reason}`,
+          '  useLayoutEffect(() => {',
+          '    document.title = title;',
+          '  }, [title]);',
+          '}',
+        ].join('\n'),
+        core,
+      ),
+    ).toEqual([[3, 'The new Effect has no reason comment directly above it']]);
+    expect(
+      findingsFor(
+        [
+          'export function Button() {',
+          `  ${reason}`,
+          '  useEffect(() => {});',
+          '  return <button />;',
+          '}',
+        ].join('\n'),
+        'packages/core/src/Button/Button.tsx',
+      ),
+    ).toEqual([[3, 'The Effect is in a component file']]);
+  });
+
+  it("finds a Core component's aliased Effect, and names a ref copy before the component rule", () => {
+    expect(
+      findingsFor(
+        [
+          "import {useEffect as useMount} from 'react';",
+          'export function Button() {',
+          '  useMount(() => {});',
+          '  useLayoutEffect(() => {',
+          '    onPanRef.current = onPan;',
+          '  });',
+          '  return <button />;',
+          '}',
+        ].join('\n'),
+        'packages/core/src/Button/Button.tsx',
+      ),
+    ).toEqual([
+      [3, 'The Effect is in a component file'],
+      [4, 'The Effect only copies a value into a ref'],
+    ]);
+  });
+
+  it('accepts a note above the Effect or at the top of its body outside Core and Lab', () => {
     expect(
       findingsFor(
         [
@@ -189,6 +240,7 @@ describe('effectFindings', () => {
           '  return subscribe(onChange);',
           '}, [onChange]);',
         ].join('\n'),
+        outside,
       ),
     ).toEqual([]);
   });
@@ -453,8 +505,17 @@ describe('effectFindings', () => {
       '  return null;',
       '}',
     ];
+    // ToastViewport.tsx is Core source, so CI's rule judges this snippet's
+    // Effect too; this case checks only that the commit sync is no ref copy
+    // and no render write.
     expect(
-      effectFindings(addedLinesOf(toast, lines), () => lines.join('\n')),
+      effectFindings(addedLinesOf(toast, lines), () => lines.join('\n')).filter(
+        finding =>
+          ![
+            'The new Effect has no reason comment directly above it',
+            'The Effect is outside every hook',
+          ].includes(finding.rule),
+      ),
     ).toEqual([]);
   });
 

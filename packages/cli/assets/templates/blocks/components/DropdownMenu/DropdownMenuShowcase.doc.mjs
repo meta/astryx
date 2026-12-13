@@ -7,7 +7,7 @@ export const doc = {
   name: 'DropdownMenu',
   displayName: 'Dropdown Menu',
   description:
-    'A button that opens a dropdown menu with action items. The menu starts open for preview.',
+    'A button that opens a dropdown menu with action items.',
   isReady: true,
   isShowcase: true,
   aspectRatio: 1,

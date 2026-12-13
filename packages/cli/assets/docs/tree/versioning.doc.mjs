@@ -106,8 +106,8 @@ export const docs = {
             ],
             [
               '`@astryxdesign/cli`',
-              'You ship a docs section, a placed guide, a template that sets `replaces` or `keywords`, a component that sets `replaces`, a doc section with an `id`, or a theme',
-              '`>=0.6.6` when you ship a template that sets `keywords`, `>=0.6.7` when a component sets `replaces`, otherwise `>=0.6.4`. Optional in `peerDependenciesMeta`',
+              'You ship a docs section, a placed guide, a template that sets `replaces`, `keywords` or `icons`, a component that sets `replaces`, a doc section with an `id`, a doc that sets `stability`, or a theme',
+              '`>=0.7.4` when a doc writes `{@@command …}` or `{@@pm …}` tokens or a section sets `before` or `after`, or when you set `stability` or a template sets `icons`; `>=0.6.7` when a component sets `replaces`; `>=0.6.6` when you ship a template that sets `keywords`; otherwise `>=0.6.4`. Optional in `peerDependenciesMeta`',
             ],
           ],
         },

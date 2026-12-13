@@ -7,7 +7,7 @@ export const docs = {
   subComponentOf: 'Typeahead',
   displayName: 'Typeahead Item',
   description:
-    'Default dropdown item renderer for typeahead results. Shows label with optional icon, description, and avatar. Exported for use in custom renderItem implementations.',
+    'Default dropdown item renderer for typeahead results. Shows label with optional icon, description, and avatar. Exported for use in custom renderItem implementations. If item.element is set, it renders that element instead and ignores icon, description, isDisabled and the styling props.',
   props: [
     {
       name: 'item',
@@ -53,7 +53,7 @@ export const docsZh = {
   name: 'TypeaheadItem',
   displayName: 'Typeahead Item',
   description:
-    '预输入结果的默认下拉项渲染器。显示标签以及可选的图标、描述和头像。导出供自定义 renderItem 实现使用。',
+    '预输入结果的默认下拉项渲染器。显示标签以及可选的图标、描述和头像。导出供自定义 renderItem 实现使用。如果设置了 item.element，则改为渲染该元素，并忽略 icon、description、isDisabled 和样式属性。',
   props: [
     {
       name: 'item',
@@ -90,7 +90,7 @@ export const docsDense = {
   name: 'TypeaheadItem',
   displayName: 'Typeahead Item',
   description:
-    'Default dropdown item renderer. Label w/ optional icon, description, avatar. Exported for custom renderItem.',
+    'Default dropdown item renderer. Label w/ optional icon, description, avatar. Exported for custom renderItem. item.element set → renders it alone; icon/description/isDisabled/styling ignored.',
   propDescriptions: {
     item: 'Search result item to render.',
     icon: 'Icon/avatar before label.',

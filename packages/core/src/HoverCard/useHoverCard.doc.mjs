@@ -74,7 +74,7 @@ export const docs = {
       name: 'isOpen',
       type: 'boolean',
       description:
-        'Controlled open state. true force-shows, false force-hides, undefined lets hover/focus manage visibility.',
+        'Controlled open state. true force-shows, false force-hides, undefined lets hover/focus manage visibility. A controlled card answers Escape by calling onHide without hiding; it closes when you set isOpen to false.',
     },
     {
       name: 'isDefaultOpen',
@@ -90,7 +90,8 @@ export const docs = {
     {
       name: 'onHide',
       type: '() => void',
-      description: 'Callback fired when the hover card is hidden.',
+      description:
+        'Callback fired when the hover card is hidden. With isOpen controlled, Escape calls it without hiding the card.',
     },
   ],
   returns: [
@@ -118,9 +119,21 @@ export const docs = {
       description: 'CSS anchor name for advanced positioning cases.',
     },
     {
+      name: 'id',
+      type: 'string',
+      description:
+        'ID of the hover card container. Use it for aria-describedby on the trigger when the card has no label, or for aria-controls when a label makes it a dialog.',
+    },
+    {
       name: 'describedBy',
       type: 'string',
-      description: 'ID to compose into aria-describedby on the trigger.',
+      description: 'Deprecated alias of `id`; use `id`.',
+    },
+    {
+      name: 'isOpen',
+      type: 'boolean',
+      description:
+        'Whether the card is open. Drive aria-expanded with it only on a trigger whose role allows aria-expanded.',
     },
     {
       name: 'renderHoverCard',
@@ -131,17 +144,19 @@ export const docs = {
     {
       name: 'show',
       type: '() => void',
-      description: 'Imperatively show the hover card immediately.',
+      description:
+        'Imperatively show the hover card immediately. A hide that a mouse or focus leave already scheduled still runs.',
     },
     {
       name: 'hide',
       type: '() => void',
-      description: 'Imperatively hide the hover card immediately.',
+      description:
+        'Imperatively hide the hover card immediately. A show that a hover already scheduled still runs.',
     },
   ],
   usage: {
     description:
-      'Headless hook for hover-triggered floating cards. Builds on useLayer with hover/focus intent detection, configurable delays, safe hover behavior, and accessible aria-describedby linking. Use for rich previews on hover when you need full control over the trigger or rendered content.',
+      'Headless hook for hover-triggered floating cards. Builds on useLayer with hover/focus intent detection, configurable delays, and safe hover behavior. The hook links nothing on the trigger itself: wire `id` into aria-describedby (a card without a label) or aria-controls (a labelled dialog). Use for rich previews on hover when you need full control over the trigger or rendered content.',
     bestPractices: [
       {
         guidance: true,
@@ -169,7 +184,7 @@ export const docs = {
 /** @type {import('@astryxdesign/cli/authoring').HookTranslationDoc} */
 export const docsDense = {
   description:
-    'Headless hover-triggered floating cards. Builds on useLayer w/ hover/focus intent, delays, safe hover behavior, aria-describedby. Use for rich previews when trigger/content rendering needs full control.',
+    'Headless hover-triggered floating cards. Builds on useLayer w/ hover/focus intent, delays, safe hover behavior; caller wires `id` into aria-describedby (no label) or aria-controls (labelled dialog). Use for rich previews when trigger/content rendering needs full control.',
   paramDescriptions: {
     placement:
       "position relative to trigger. logical: start/end follow the popover's inherited direction (RTL mirrors).",
@@ -185,7 +200,7 @@ export const docsDense = {
     label:
       'accessible name for popup. with label: named role="dialog"; without: role="group".',
     isOpen:
-      'controlled open state: true force-show, false force-hide, undefined unmanaged.',
+      'controlled open state: true force-show, false force-hide, undefined unmanaged. controlled: Escape calls onHide without hiding.',
     isDefaultOpen: 'show on mount.',
     onShow: 'fires when hover card becomes visible.',
     onHide: 'fires when hover card hides.',
@@ -195,14 +210,16 @@ export const docsDense = {
     positionRef: 'position anchor ref.',
     interactionRef: 'hover/focus interaction ref.',
     anchorId: 'CSS anchor name.',
-    describedBy: 'ID for aria-describedby.',
+    id: 'card container ID: aria-describedby (no label) or aria-controls (labelled dialog).',
+    describedBy: 'deprecated alias of id.',
+    isOpen: 'open state; aria-expanded only where the trigger role allows it.',
     renderHoverCard: 'renders anchor-positioned hover card content.',
-    show: 'show immediately.',
-    hide: 'hide immediately.',
+    show: 'show immediately; a pending leave-hide still runs.',
+    hide: 'hide immediately; a pending hover-show still runs.',
   },
   usage: {
     description:
-      'Headless hover-triggered floating cards. Builds on useLayer w/ hover/focus intent, delays, safe hover behavior, aria-describedby. Use for rich previews when trigger/content rendering needs full control.',
+      'Headless hover-triggered floating cards. Builds on useLayer w/ hover/focus intent, delays, safe hover behavior; caller wires `id` into aria-describedby (no label) or aria-controls (labelled dialog). Use for rich previews when trigger/content rendering needs full control.',
     bestPractices: [
       {
         guidance: true,

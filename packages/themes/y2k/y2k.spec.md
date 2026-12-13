@@ -23,6 +23,7 @@ references:
     architecture:theme-authoring-contract,
     architecture:theme-tokens,
     architecture:theme-compilation,
+    design:non-text-contrast,
   ]
 ---
 
@@ -96,18 +97,19 @@ Light secondary text (`--color-text-secondary`, Neutral Light 35) measures
 5.14:1 on the Periwinkle body (`--color-background-body`) and 7.78:1 on the
 surface and card.
 
-The dark neutral border audit applies `design:non-text-contrast` DR2–DR4, which
-own the suppression method, the independent cue rule and the qualifying-cue rule
-for every theme. It suppresses each border and checks whether another visible
-cue still identifies the component or state:
+The dark neutral border assessment follows `design:non-text-contrast`.
+Its applicability depends on the complete presentation, not only the contrast
+of the input surface. The boundary pairing below applies when that boundary
+is the necessary identifying cue; a qualifying independent cue is assessed
+under the canonical design rule instead.
 
-| Component or state                                   | Border role and removal result                                                                                                                                                                 | Requirement and result                                                                               |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Resting Selector, text input, and InputGroup members | Without the control border, the input surface is only 1.09:1 against the body and the editable or selectable boundary becomes materially less identifiable.                                    | The boundary is necessary. Neutral Dark 45 `#636889` measures 3.23:1 on the `#16182B` input surface. |
-| Unchecked Checkbox and Radio                         | Without the control outline, the empty control disappears into its surface and leaves only the adjacent label and spacing; those cues do not identify the unchecked control's shape or target. | The outline is necessary and uses the same passing 3.23:1 Neutral Dark 45 pairing.                   |
-| Checked or indeterminate Checkbox and Radio          | Accent fill plus the check, bar, or radio dot independently identifies the state.                                                                                                              | The low neutral border is not the state cue; the accent treatment remains authoritative.             |
-| Decorative container edges using `--color-border`    | Removing the edge does not erase a control or state; fill, content, spacing, grouping, or elevation still identifies the surface.                                                              | The inherited 1.31:1 dark default border is decorative and is not required to meet 3:1.              |
-| Disabled controls                                    | Their reduced treatment is not used to identify an available interaction.                                                                                                                      | WCAG's inactive-component exception applies.                                                         |
+| Component or state                                   | Border role and removal result                                                                                                                                                                               | Requirement and result                                                                                                                                                            |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Resting Selector, text input, and InputGroup members | When the border is suppressed, assess whether the remaining label, content, layout, and context still identify each control. The input surface's 1.09:1 contrast alone does not make the boundary necessary. | Where the boundary is necessary, Neutral Dark 45 `#636889` measures 3.23:1 on the `#16182B` input surface. Otherwise assess the independent cue under `design:non-text-contrast`. |
+| Unchecked Checkbox and Radio                         | Without the control outline, the empty control disappears into its surface and leaves only the adjacent label and spacing; those cues do not identify the unchecked control's shape or target.               | The outline is necessary and uses the same passing 3.23:1 Neutral Dark 45 pairing.                                                                                                |
+| Checked or indeterminate Checkbox and Radio          | Accent fill plus the check, bar, or radio dot independently identifies the state.                                                                                                                            | The low neutral border is not the state cue; the accent treatment remains authoritative.                                                                                          |
+| Decorative container edges using `--color-border`    | Removing the edge does not erase a control or state; fill, content, spacing, grouping, or elevation still identifies the surface.                                                                            | The inherited 1.31:1 dark default border is decorative and is not required to meet 3:1.                                                                                           |
+| Disabled controls                                    | Their reduced treatment is not used to identify an available interaction.                                                                                                                                    | WCAG's inactive-component exception applies.                                                                                                                                      |
 
 Focus and semantic-status states continue to use their dedicated accent or status
 rims and visible icons or text rather than the resting neutral border alone.

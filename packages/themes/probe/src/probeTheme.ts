@@ -3168,6 +3168,14 @@ export const probeTheme = defineTheme({
         outlineColor: 'hsl(83.7 77% 25%)',
       },
     },
+    'list-input': {
+      base: {
+        backgroundColor: 'hsl(225.6 75% 53%)',
+        color: 'hsl(97.9 78% 12%)',
+        borderColor: 'hsl(245.8 86% 25%)',
+        outlineColor: 'hsl(94.7 75% 25%)',
+      },
+    },
     'list-item': {
       base: {
         backgroundColor: 'hsl(335.4 90% 53%)',
@@ -4435,6 +4443,12 @@ export const probeTheme = defineTheme({
         color: 'hsl(220.7 92% 12%)',
         borderColor: 'hsl(184.8 83% 25%)',
         outlineColor: 'hsl(181.2 94% 25%)',
+      },
+      'type:singleClearable': {
+        backgroundColor: 'hsl(281.4 84% 45%)',
+        color: 'hsl(41.6 70% 12%)',
+        borderColor: 'hsl(118.7 80% 25%)',
+        outlineColor: 'hsl(264.5 81% 25%)',
       },
       'type:multiple': {
         backgroundColor: 'hsl(219.3 77% 55%)',

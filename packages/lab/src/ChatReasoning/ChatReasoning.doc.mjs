@@ -30,7 +30,7 @@ export const docs = {
     {
       name: 'duration',
       type: 'string',
-      description: 'Duration string shown next to the label (e.g. "12s").',
+      description: 'Duration string shown next to the label (e.g. "12s"). Hidden while isStreaming is true.',
     },
     {
       name: 'isStreaming',
@@ -60,4 +60,7 @@ export const docs = {
       description: 'StyleX styles for layout customization.',
     },
   ],
+  theming: {
+    targets: [{className: 'astryx-chat-reasoning', visualProps: ['expanded', 'streaming']}],
+  },
 };

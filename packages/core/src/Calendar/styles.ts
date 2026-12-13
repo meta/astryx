@@ -99,6 +99,23 @@ export const monthGridStyles = stylex.create({
   weekNumberHeader: {
     width: sizeVars['--size-element-md'],
   },
+  // The clip block VisuallyHidden uses: the header stays a named column
+  // header for assistive technology, and its host draws the visible row.
+  dayNameHidden: {
+    position: 'absolute',
+    width: 1,
+    height: 1,
+    margin: -1,
+    padding: 0,
+    overflow: 'hidden',
+    clip: 'rect(0, 0, 0, 0)',
+    whiteSpace: 'nowrap',
+    borderStyle: 'none',
+    insetBlockStart: 0,
+    insetInlineStart: 0,
+    pointerEvents: 'none',
+    userSelect: 'none',
+  },
   // A column is never narrower than its widest cell, the weekday name
   // included, so columns that share too little width overflow instead of
   // running one name into the next.

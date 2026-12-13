@@ -49,7 +49,7 @@ export const docs = {
       name: 'hasCloseOnSelect',
       type: 'boolean',
       description:
-        'Whether picking the item with the keyboard, a finger or a pen closes the mega menu panel and returns focus to its trigger (a mouse pick leaves it open). Set false for an action that reports its result on the item itself.',
+        'Whether picking the item with the keyboard, a finger or a pen closes the mega menu panel and returns focus to its trigger (a mouse pick leaves it open). Set false for an action that reports its result on the item itself. Desktop panel only: in the AppShell mobile drawer any pick closes the drawer, except a modified click on a link.',
       default: 'true',
     },
     {
@@ -98,7 +98,7 @@ export const docsZh = {
       name: 'hasCloseOnSelect',
       type: 'boolean',
       description:
-        '用键盘、手指或触控笔选择该项时是否关闭大型菜单面板并把焦点还给触发按钮（鼠标选择则保持打开）。若操作在项目本身显示结果，设为 false。',
+        '用键盘、手指或触控笔选择该项时是否关闭大型菜单面板并把焦点还给触发按钮（鼠标选择则保持打开）。若操作在项目本身显示结果，设为 false。仅作用于桌面面板：在 AppShell 移动抽屉中，选择任何一项都会关闭抽屉（对链接的修饰键点击除外）。',
       default: 'true',
     },
     {
@@ -123,7 +123,7 @@ export const docsDense = {
     href: 'Navigation URL.',
     onClick: 'Click callback.',
     hasCloseOnSelect:
-      'Keyboard/finger/pen pick closes panel, focus to trigger. Default true.',
+      'Keyboard/finger/pen pick closes panel, focus to trigger. Default true. Desktop only; in the mobile drawer any pick closes the drawer (modified link click excepted).',
     as: 'Custom link component, overrides LinkProvider default.',
   },
 };

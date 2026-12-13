@@ -48,6 +48,39 @@ async function findTemplate(type, predicate) {
   return {id: found.dirName, refs: fixtureRefs(found.filePath)};
 }
 
+describe('template.copy receipt — missing Astryx packages', () => {
+  let dir;
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tmpl-receipt-'));
+  });
+  afterEach(() => fs.rmSync(dir, {recursive: true, force: true}));
+
+  it('names a theme package the page imports and the project lacks', async () => {
+    const all = /** @type {Array<{dirName: string, type: string, filePath: string}>} */ (
+      await discoverTemplates()
+    );
+    const found = all.find(
+      t =>
+        t.type === 'page' &&
+        fs.existsSync(t.filePath) &&
+        fs
+          .readFileSync(t.filePath, 'utf-8')
+          .includes("from '@astryxdesign/theme-neutral/built'"),
+    );
+    if (!found) throw new Error('no page template imports a theme package');
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({
+        dependencies: {react: '^19.0.0', '@astryxdesign/core': '^0.7.0'},
+      }),
+    );
+    const res = await template(found.dirName, {targetPath: './dest', cwd: dir});
+    expect(res.data.missingPackages).toContain('@astryxdesign/theme-neutral');
+    expect(res.data.missingPackages).not.toContain('@astryxdesign/core');
+    expect(res.data.installCommand).toMatch(/@astryxdesign\/theme-neutral(?!@)/);
+  }, SLOW);
+});
+
 describe('template.copy receipt — replaced demo media', () => {
   let dir;
   beforeEach(() => {
