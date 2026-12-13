@@ -1659,8 +1659,8 @@ test.describe('spec:AST-105 Coverage', () => {
           );
         }, painted);
         expect(held).toBe(true);
-        await page.evaluate(() =>
-          Promise.all(document.getAnimations().map(a => a.finished)),
+        await page.evaluate(async () =>
+          Promise.all(document.getAnimations().map(async a => a.finished)),
         );
         await frames(2);
         counts[painted ? 'painted' : 'unpainted'].push(
