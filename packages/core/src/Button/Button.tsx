@@ -30,7 +30,7 @@ import {
 import type {BaseProps} from '../BaseProps';
 import type {Elevation, SizeValue} from '../utils/types';
 import * as stylex from '@stylexjs/stylex';
-import {useTooltip} from '../Tooltip/useTooltip';
+import {useTooltip} from '../Tooltip/tooltipTrigger';
 import {TooltipDescribesContext} from '../Tooltip/tooltipPresentInterest';
 import {useCutTextOnKeyboardFocus} from '../Text/cutTextOnKeyboardFocus';
 import {composeEventHandlers} from '../utils/composeEventHandlers';

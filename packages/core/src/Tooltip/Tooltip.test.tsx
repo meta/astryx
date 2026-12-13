@@ -31,7 +31,7 @@ import {Tooltip} from './Tooltip';
 import {ClickableCard} from '../ClickableCard/ClickableCard';
 import {Item} from '../Item/Item';
 import {Token} from '../Token/Token';
-import {useTooltip} from './useTooltip';
+import {useTooltip} from './tooltipTrigger';
 import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 import userEvent from '@testing-library/user-event';
 import {IconButton} from '../IconButton/IconButton';

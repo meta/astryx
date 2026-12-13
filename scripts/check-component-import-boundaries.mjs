@@ -123,8 +123,14 @@ export const CORE_BOUNDARIES = {
   // Trigger contract and context plumbing that live in a surface folder. A
   // truncated Text hands its held intent to the tooltip through
   // `tooltipPresentInterest`; every scoped context uses `layerScopedContext`.
+  // A tooltip's trigger part (`tooltipTrigger`, `tooltipDescription`,
+  // `tooltipIntentRecorder`) holds its ids, hidden description and intent
+  // listeners, and loads its layer module (`useTooltip`) on intent.
   baseModulesInSurfaceFolders: [
     'Tooltip/tooltipPresentInterest',
+    'Tooltip/tooltipTrigger',
+    'Tooltip/tooltipIntentRecorder',
+    'Tooltip/tooltipDescription',
     'Layer/layerScopedContext',
   ],
   // The shared internal touch modules, the layer's touch trigger, and the
@@ -546,6 +552,7 @@ export const DEFERRED_LOADS = [
   ['Text/cutTextOnKeyboardFocus.tsx', './cutText'],
   ['Timestamp/Timestamp.tsx', './TimestampHoverCard'],
   ['Tokenizer/Tokenizer.tsx', './TokenizerBottomSheet'],
+  ['Tooltip/tooltipTrigger.tsx', './useTooltip'],
 ];
 
 const ts = require('typescript');

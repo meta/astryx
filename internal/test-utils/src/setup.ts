@@ -5,8 +5,8 @@
  * @input Uses @testing-library/jest-dom/vitest
  * @output Extends Vitest expect with jest-dom matchers (toBeInTheDocument, etc.),
  *   jsdom polyfills, and keeps the group last-member rule out of jsdom's
- *   stylesheet. Waits for each file's pending `import()` calls before its
- *   environment closes
+ *   stylesheet. Loads the tooltip layer code before each file's tests. Waits
+ *   for each file's pending `import()` calls before its environment closes
  * @position Test setup; loaded by vitest.config.ts before all tests
  *
  * SYNC: When modified, update this header and /internal/test-utils/src/README.md
@@ -15,7 +15,7 @@
 /// <reference types="@testing-library/jest-dom" />
 import '@testing-library/jest-dom/vitest';
 import {configure} from '@testing-library/react';
-import {afterAll, afterEach, vi} from 'vitest';
+import {afterAll, afterEach, beforeAll, vi} from 'vitest';
 import {__resetClickGuardForTest} from '../../../packages/core/src/utils/clickGuard';
 import {GROUP_LAST_MEMBER} from './jsdomRefusedRules';
 
@@ -45,6 +45,19 @@ configure({
 afterEach(() => {
   __resetClickGuardForTest();
 });
+
+// A tooltip loads its layer code at its first hover, focus, tap or open
+// request. Tests of what a tooltip does start with that code loaded, as a page
+// does after its first tooltip, so each tooltip's own listeners answer every
+// interaction. Tests of the first load itself import a fresh module
+// (`vi.resetModules`).
+// The import runs here, not at the top of this file, so the tooltip's styles
+// load after the jsdom rule filter below is in place.
+beforeAll(async () => {
+  const {loadTooltipLayer} =
+    await import('../../../packages/core/src/Tooltip/tooltipTrigger');
+  await loadTooltipLayer();
+}, 180_000);
 
 // A component can start an `import()` that no test waits for: Tokenizer
 // preloads its sheet module while the sheet presentation is active. When a
