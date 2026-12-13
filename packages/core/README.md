@@ -62,9 +62,9 @@ astryx docs                         # reference docs (principles, tokens, themin
 astryx docs theme                   # theming guide (Theme, defineTheme, light/dark)
 astryx docs tokens                  # spacing, color, radius, typography token reference
 astryx init                         # initialize Astryx in your project
-astryx theme build                  # build theme CSS for production
+astryx theme build src/theme.ts     # build theme CSS for production
 astryx swizzle Button               # eject component source for customization
-astryx upgrade --apply              # run codemods to migrate between versions
+astryx upgrade --from <old version> --apply  # run codemods to migrate between versions
 astryx discover                     # discover external Astryx packages
 astryx gap-report                   # report a missing capability
 ```
@@ -98,6 +98,8 @@ npx @astryxdesign/cli init   # prints the getting-started steps; saves the Astry
 ```
 
 Then pick your setup below based on your framework and styling approach. The setup you pick wires the theme, so it replaces the theme step `init` prints.
+
+The Next.js and Vite setups below wire the theme by hand: your stylesheet imports the theme's `theme.css` and `fonts.css`. If you add the theme with `astryx theme add` instead, its generated `astryx-themes` module already imports both, so leave them out of your stylesheet; two imports register each font face twice. A toolchain that cannot import CSS from a JavaScript module still loads them itself.
 
 ### Next.js (simplest)
 
@@ -246,10 +248,54 @@ export default function Page() {
 
 ### Next.js + StyleX
 
-Use the pre-built dist alongside StyleX for your own styles.
+Use the pre-built dist alongside StyleX for your own styles. Your own
+`stylex.create()` calls need the StyleX compiler; without it they throw
+"Unexpected 'stylex.create' call at runtime". The
+[`example-nextjs-stylex`](https://github.com/meta/astryx/tree/main/apps/example-nextjs-stylex)
+app is the complete setup.
 
 ```bash
 npm install @astryxdesign/core @astryxdesign/theme-neutral @stylexjs/stylex
+npm install -D @stylexjs/babel-plugin @stylexjs/postcss-plugin
+```
+
+**`babel.config.js`**
+
+```js
+module.exports = {
+  presets: ['next/babel'],
+  plugins: [
+    [
+      '@stylexjs/babel-plugin',
+      {
+        dev: process.env.NODE_ENV !== 'production',
+        runtimeInjection: false,
+        unstable_moduleResolution: {type: 'commonJS'},
+      },
+    ],
+  ],
+};
+```
+
+**`postcss.config.js`**
+
+```js
+const babelConfig = require('./babel.config');
+
+module.exports = {
+  plugins: {
+    '@stylexjs/postcss-plugin': {
+      include: ['src/**/*.{js,jsx,ts,tsx}'],
+      babelConfig: {
+        babelrc: false,
+        parserOpts: {plugins: ['typescript', 'jsx']},
+        plugins: babelConfig.plugins,
+      },
+      // Astryx's layers come first, so your StyleX styles win over them.
+      useCSSLayers: {before: ['reset', 'astryx-base', 'astryx-theme']},
+    },
+  },
+};
 ```
 
 **`src/app/globals.css`**
@@ -259,6 +305,8 @@ npm install @astryxdesign/core @astryxdesign/theme-neutral @stylexjs/stylex
 @import '@astryxdesign/core/reset.css';
 @import '@astryxdesign/core/astryx.css';
 @import '@astryxdesign/theme-neutral/theme.css';
+
+@stylex;
 ```
 
 Providers and layout are the same as the Tailwind example (use `@astryxdesign/theme-neutral/built`).
@@ -279,8 +327,9 @@ from a public CDN as ES modules. React 19 removed its UMD builds ("To load React
 import map is the way in — there is no `window.React` left for a global bundle to
 bind to.
 
-The CLI writes this page for you, annotated and pinned to the version you have
-installed:
+The CLI writes this page for you, pinned to the version you have installed and
+annotated (the copy below leaves out its comments, preconnect hints and loading
+message):
 
 ```bash
 npx @astryxdesign/cli template --cdn   # writes cdn.template.html
@@ -288,21 +337,22 @@ npx @astryxdesign/cli template --cdn   # writes cdn.template.html
 
 ```html
 <!doctype html>
-<html lang="en" data-astryx-theme="neutral">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" />
     <link
       rel="stylesheet"
-      href="https://cdn.jsdelivr.net/npm/@astryxdesign/core@0.4.1/src/reset.css" />
+      href="https://cdn.jsdelivr.net/npm/@astryxdesign/core@0.7.22/src/reset.css" />
     <link
       rel="stylesheet"
-      href="https://cdn.jsdelivr.net/npm/@astryxdesign/core@0.4.1/dist/astryx.css" />
+      href="https://cdn.jsdelivr.net/npm/@astryxdesign/core@0.7.22/dist/astryx.css" />
     <link
       rel="stylesheet"
-      href="https://cdn.jsdelivr.net/npm/@astryxdesign/theme-neutral@0.4.1/dist/theme.css" />
+      href="https://cdn.jsdelivr.net/npm/@astryxdesign/theme-neutral@0.7.22/dist/theme.css" />
     <script type="importmap">
       {
         "imports": {
@@ -310,7 +360,9 @@ npx @astryxdesign/cli template --cdn   # writes cdn.template.html
           "react/jsx-runtime": "https://esm.sh/react@19.2.0/jsx-runtime",
           "react-dom": "https://esm.sh/react-dom@19.2.0",
           "react-dom/client": "https://esm.sh/react-dom@19.2.0/client",
-          "@astryxdesign/core": "https://esm.sh/@astryxdesign/core@0.4.1?external=react,react-dom"
+          "htm": "https://esm.sh/htm@3.1.1",
+          "@astryxdesign/core": "https://esm.sh/@astryxdesign/core@0.7.22?external=react,react-dom",
+          "@astryxdesign/theme-neutral": "https://esm.sh/@astryxdesign/theme-neutral@0.7.22?external=react,react-dom"
         }
       }
     </script>
@@ -325,25 +377,32 @@ npx @astryxdesign/cli template --cdn   # writes cdn.template.html
     <script type="module">
       import * as React from 'react';
       import {createRoot} from 'react-dom/client';
-      import {Card, Stack, Heading, Text, Button} from '@astryxdesign/core';
-      const e = React.createElement;
-      createRoot(document.getElementById('root')).render(
-        e(
-          Stack,
-          {padding: 6, align: 'start'},
-          e(
-            Card,
-            {maxWidth: 480, elevation: 'low'},
-            e(
-              Stack,
-              {gap: 3, align: 'start'},
-              e(Heading, {level: 1}, 'Hello from a CDN'),
-              e(Text, null, 'No bundler, no install, no build step.'),
-              e(Button, {variant: 'primary', label: 'Try me'}),
-            ),
-          ),
-        ),
-      );
+      import htm from 'htm';
+      import {
+        Theme,
+        Card,
+        Stack,
+        Heading,
+        Text,
+        Button,
+      } from '@astryxdesign/core';
+      import {neutralTheme} from '@astryxdesign/theme-neutral';
+
+      const h = htm.bind(React.createElement);
+
+      createRoot(document.getElementById('root')).render(h`
+        <${Theme} theme=${neutralTheme} mode="system">
+          <${Stack} padding=${6} align="start">
+            <${Card} maxWidth=${480} elevation="low">
+              <${Stack} gap=${3} align="start">
+                <${Heading} level=${1}>Hello from a CDN</${Heading}>
+                <${Text}>No bundler, no install, no build step.</${Text}>
+                <${Button} variant="primary" label="Try me" />
+              </${Stack}>
+            </${Card}>
+          </${Stack}>
+        </${Theme}>
+      `);
     </script>
   </body>
 </html>
@@ -351,9 +410,11 @@ npx @astryxdesign/cli template --cdn   # writes cdn.template.html
 
 Six details carry the whole recipe:
 
-- **`data-astryx-theme` on `<html>`.** Theme CSS is scoped to that attribute, so
-  without it the page renders with the built-in defaults instead of the theme you
-  just loaded.
+- **`<Theme theme={neutralTheme}>` around the tree.** Theme CSS is scoped to
+  the `data-astryx-theme` attribute that `Theme` sets, so without it the page
+  renders with the built-in defaults instead of the theme you just loaded.
+  Passing the theme object also makes `mode` work: `"system"` follows the OS.
+  The attribute alone only scopes the stylesheet; it cannot switch modes.
 - **`?external=react,react-dom`.** Without it esm.sh bundles its own React and
   every hook throws `Cannot read properties of null (reading 'useState')`.
 - **`react/jsx-runtime` in the import map.** The published bundle imports it;
@@ -364,11 +425,11 @@ Six details carry the whole recipe:
   browser's default serif.
 - **The webfont itself.** The theme _names_ Figtree; it never loads it. Without
   the Google Fonts link every viewer silently gets the next family in the stack.
-- **No JSX.** Nothing is compiling this file, so elements are created with
-  `React.createElement`.
+- **No JSX.** Nothing is compiling this file. `htm` gives JSX-shaped markup
+  from a tagged template; call `React.createElement` directly to drop it.
 
 > Pin every version. Unversioned CDN URLs resolve to the latest release and are
-> cached aggressively (0.4.1 above is a real pin; `astryx template --cdn` writes
+> cached aggressively (0.7.22 above is a real pin; `astryx template --cdn` writes
 > yours). The raw ESM entry (`dist/index.js`) uses bare `react` imports and will
 > not run from a plain `<script src>` — the import map is what makes those
 > specifiers resolvable.

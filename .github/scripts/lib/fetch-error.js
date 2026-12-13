@@ -15,7 +15,8 @@
  * @position Used where a spec makes a request with `route.fetch()` or with
  *   the `request` fixture: the docsite's end-to-end specs, and the browser
  *   specs through `@astryxdesign/a11y-spec/playwright`.
- * SYNC: fetch-error.d.ts declares this export for TypeScript callers.
+ * SYNC: fetch-error.d.ts declares this export for TypeScript callers, and
+ *   internal/vibe-tests/eval/lib/fetch-error.mjs keeps a copy for the eval.
  */
 
 const MAX_LINE = 300;

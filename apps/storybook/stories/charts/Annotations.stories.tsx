@@ -41,6 +41,7 @@ const meta: Meta<typeof Chart> = {
   title: 'Charts/Annotations',
   component: Chart,
   tags: ['autodocs'],
+  parameters: {controls: {disable: true}},
 };
 export default meta;
 
@@ -53,11 +54,21 @@ const axes = (
 
 /**
  * A horizontal reference line marks a fixed threshold, here a 1% service
- * level objective (SLO). Two hours breach it: 09:00 and 15:00. Check: the
- * dashed line sits at 1% with its label, and exactly two bars cross it.
+ * level objective (SLO). The `y` control moves the threshold, and the label
+ * follows it. Check, at the default 1%: two hours breach it, 09:00 and 15:00;
+ * the dashed line sits at 1% with its label, and exactly two bars cross it.
  */
-export const ReferenceLine: StoryObj = {
-  render: () => (
+export const ReferenceLine: StoryObj<{
+  y: number;
+  labelPosition: 'start' | 'end';
+}> = {
+  args: {y: 1, labelPosition: 'end'},
+  argTypes: {
+    y: {control: {type: 'range', min: 0.2, max: 1.4, step: 0.1}},
+    labelPosition: {control: 'inline-radio', options: ['start', 'end']},
+  },
+  parameters: {controls: {disable: false, include: ['y', 'labelPosition']}},
+  render: ({y, labelPosition}) => (
     <Chart
       data={apiErrorRateData}
       xKey="hour"
@@ -65,7 +76,12 @@ export const ReferenceLine: StoryObj = {
       subtitle="Percent of requests that failed, by hour of day"
       series={[
         bar('errorRate', {label: 'Error rate'}),
-        referenceLine({y: 1, label: 'SLO 1%', color: '#ef4444'}),
+        referenceLine({
+          y,
+          label: `SLO ${Number(y.toFixed(1))}%`,
+          labelPosition,
+          color: '#ef4444',
+        }),
       ]}
       grid={<ChartGrid />}
       axes={axes}

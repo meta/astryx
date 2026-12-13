@@ -5,7 +5,8 @@
  * @input DateRangeInput server markup from a UTC server, hydrated in a browser
  *   whose local date is already in the next year
  * @output Proves the trigger's range text hydrates without a mismatch, and
- *   drops the current year right after
+ *   drops the current year right after; and that the server markup holds no
+ *   sheet for any presentation
  * @position SSR acceptance test for DateRangeInput's reading of today
  */
 
@@ -61,4 +62,22 @@ describe('DateRangeInput range text across a server and a browser in different z
     expect(container.textContent).not.toContain('2027');
     act(() => root.unmount());
   });
+});
+
+describe('DateRangeInput server markup for each presentation', () => {
+  it.each(['adaptive-bottom-sheet', 'bottom-sheet', 'popover'] as const)(
+    'renders the closed field and no sheet with presentation="%s"',
+    presentation => {
+      const markup = renderToString(
+        <DateRangeInput
+          label="Trip"
+          presentation={presentation}
+          value={{start: '2027-01-04', end: '2027-01-08'}}
+          onChange={() => {}}
+        />,
+      );
+      expect(markup).toContain('aria-haspopup="dialog"');
+      expect(markup).not.toContain('<dialog');
+    },
+  );
 });

@@ -14,20 +14,20 @@ export const doc = {
   namespace: 'cli/api',
   displayName: 'docs()',
   summary:
-    'Read the reference docs: list every topic, one topic\'s sections, one section, or a whole topic.',
+    "Read the reference docs: list every topic, one topic's sections, one section, or a whole topic.",
   description:
     'No topic lists every reference-doc topic; a topic returns its whole ' +
     'ReferenceDoc, and `index: true` returns its section index (each ' +
-    'section\'s key, title, and summary); a topic plus a section returns ' +
+    "section's key, title, and summary); a topic plus a section returns " +
     'that one section. Token-ref blocks are ' +
-    'inlined in every read, and so is a section\'s reference block: the doc it ' +
-    'includes, then the command that opens that doc. The topic set is the CLI\'s own docs plus the ' +
-    'ones the project\'s configured integrations contribute, including any ' +
+    "inlined in every read, and so is a section's reference block: the doc it " +
+    "includes, then the command that opens that doc. The topic set is the CLI's own docs plus the " +
+    "ones the project's configured integrations contribute, including any " +
     'topic an integration replaces or extends, so it depends on the cwd. ' +
     'A route opens a node of the docs tree instead: a namespace such as ' +
     '`cli/api` returns its children one level down (`depth` reads as many ' +
     'levels as asked, and `detail` how much of each doc below), a typed doc such as ' +
-    "`cli/api/functions/search` returns its content, and a guide the tree " +
+    '`cli/api/functions/search` returns its content, and a guide the tree ' +
     'places (`authoring/quick-start`) reads like any topic. ' +
     'Every read but the list carries `links`, the commands that move from it: ' +
     '`up` to the level it sits in, `previous` and `next` to its neighbors, and, ' +
@@ -38,7 +38,7 @@ export const doc = {
     " In global mode: with `cwd` outside a project, doc topics from integrations installed next to this CLI package globally are listed too; inside a project, only the project's own integrations count. See {@link namespace:global} and {@link generic:computer-integrations}.",
   importPath: '@astryxdesign/cli/api',
   signature:
-    'docs(topic?: string, section?: string, options?: DocsOptions): Promise<DocsListResponse | DocsIndexResponse | DocsDetailResponse | DocsDetailSectionResponse | DocsNodeResponse>',
+    'docs(topic?: string, section?: string, options?: DocsOptions & {images?: false}): Promise<DocsResponse>; docs(topic: string | undefined, section: string | undefined, options: DocsOptions & {images: true}): Promise<DocsResponseWithImages>; docs(topic: string | undefined, section: string | undefined, options: DocsOptions & {images?: boolean}): Promise<DocsResponse | DocsResponseWithImages>',
   keywords: [
     'docs',
     'documentation',
@@ -60,7 +60,7 @@ export const doc = {
       name: 'section',
       type: 'string',
       description:
-        "Section to return: its key (from the topic's index), its title, or a unique part of its title (case-insensitive).",
+        "Section to return: its key (from the topic's index), its title, or part of its title (case-insensitive). Part of a title that more than one section of a topic has returns the first of them; on a namespace, the section must be in one guide below it.",
     },
     {
       name: 'options.lang',
@@ -76,7 +76,7 @@ export const doc = {
       name: 'options.dense',
       type: 'boolean',
       description:
-        'Return the token-efficient dense doc variant. It is written to be read whole, so it returns the whole doc.',
+        "Return the topic's dense variant when it has one, and the default text when it has none. A dense variant is written to be read whole, so it returns the whole doc.",
     },
     {
       name: 'options.list',
@@ -101,6 +101,18 @@ export const doc = {
       type: "'brief' | 'compact' | 'full'",
       description:
         "How much of each doc below the named one a depth read returns: brief (the default) is its identity; compact and full add its text (a guide's sections, a namespace's or typed doc's content). Given alone, it reads one level down. The topic list names each doc below a namespace by its identity whatever the detail.",
+    },
+    {
+      name: 'options.images',
+      type: 'boolean',
+      description:
+        "Keep the images in a section of a doc the CLI ships: an image block as {type: 'image', src, alt or decorative, caption?, darkSrc?}, and a do or dont item that carries a picture as {text, image}, each src and darkSrc a path the Astryx docsite serves (/docs-images/...). Without it, or with false, each image reads as its text (an Image: <alt> line, or an item's text then (Image: <alt>)), so the released response types are unchanged; with true, the topic, section, and node responses use their WithImages types. A depth read passes it to every guide below the node.",
+    },
+    {
+      name: 'options.swatches',
+      type: 'boolean',
+      description:
+        "Keep each swatch tag ({@@swatch <token> <mode>}) in the prose, list items (an item's text beside its picture included), table cells, and image captions of a section as written, for a surface that draws a swatch. Without it, or with false, each tag reads as the token's color in that mode, in capitals (#RRGGBB, or #RRGGBBAA when translucent). The response types do not change. With images: true, both apply. A depth read and a token reference pass it on.",
     },
     {
       name: 'options.cwd',
@@ -161,7 +173,7 @@ export const doc = {
     },
     {
       code: 'ERR_UNKNOWN_SECTION',
-      when: 'a section is requested but is empty, matches no section, or matches more than one; asked of a docs-tree namespace, when no guide below it or more than one has the section (suggestions name those guides); or asked of a typed doc, which has no sections',
+      when: 'a section is requested but is empty or matches no section; asked of a docs-tree namespace, when no guide below it or more than one has the section (suggestions name those guides); or asked of a typed doc, which has no sections',
     },
   ],
   examples: [
@@ -180,7 +192,10 @@ export const doc = {
       label: 'A namespace and everything below it, in full',
       code: "await docs('authoring', undefined, {depth: 'all', detail: 'full'});",
     },
-    {label: 'One API function', code: "await docs('cli/api/functions/search');"},
+    {
+      label: 'One API function',
+      code: "await docs('cli/api/functions/search');",
+    },
     {
       label: 'A whole guide from the docs tree',
       code: "await docs('authoring/quick-start');",

@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import {describe, expect, it} from 'vitest';
+import yaml from 'yaml';
 
 import {
   RULES,
@@ -620,6 +621,131 @@ describe('the summary and the command', () => {
       process.stdout.write = write;
       r.cleanup();
     }
+  });
+
+  describe('the approved list', () => {
+    const RECORD = 'docs/architecture/react-component-runtime.md';
+    const approving = hooks => `Approved governing hooks: ${hooks}.\n`;
+    // Runs the command the way CI does: the record files are read from paths
+    // (the base's checkout and main's tip), never from the head commit.
+    const run = (r, records) => {
+      const args = [
+        '--base',
+        r.base,
+        '--head',
+        r.head,
+        '--cwd',
+        r.dir,
+        '--typescript',
+        path.dirname(require.resolve('typescript/package.json')),
+        '--summary',
+        path.join(r.dir, 'summary.md'),
+      ];
+      for (const [flag, text] of Object.entries(records)) {
+        const file = path.join(r.dir, `${flag}.md`);
+        if (text != null) fs.writeFileSync(file, text);
+        args.push(`--${flag}`, file);
+      }
+      const log = console.log;
+      const write = process.stdout.write;
+      console.log = () => {};
+      process.stdout.write = () => true;
+      try {
+        return main(args, {});
+      } finally {
+        console.log = log;
+        process.stdout.write = write;
+      }
+    };
+    const newHook = (extraHead = {}) =>
+      repo(
+        {[HOOK_FILE]: hookSource('')},
+        {[HOOK_FILE]: hookSource(effect('useEffect', REASON)), ...extraHead},
+      );
+
+    it("passes a hook main's tip approves when the base predates the approval", () => {
+      const r = newHook();
+      try {
+        expect(
+          run(r, {
+            record: approving('none'),
+            'record-main': approving('`useDocumentTitle`'),
+          }),
+        ).toBe(0);
+      } finally {
+        r.cleanup();
+      }
+    });
+
+    it('still fails a hook that only the head adds to the record', () => {
+      const r = newHook({[RECORD]: approving('`useDocumentTitle`')});
+      try {
+        expect(
+          run(r, {record: approving('none'), 'record-main': approving('none')}),
+        ).toBe(1);
+      } finally {
+        r.cleanup();
+      }
+    });
+
+    it("keeps the base's list alone when main's tip is not read", () => {
+      const approved = newHook();
+      const unapproved = newHook();
+      try {
+        expect(run(approved, {record: approving('`useDocumentTitle`')})).toBe(
+          0,
+        );
+        expect(run(unapproved, {record: approving('none')})).toBe(1);
+        expect(
+          run(unapproved, {record: approving('none'), 'record-main': null}),
+        ).toBe(1);
+      } finally {
+        approved.cleanup();
+        unapproved.cleanup();
+      }
+    });
+  });
+
+  describe('the workflow job', () => {
+    const job = yaml.parse(
+      fs.readFileSync(new URL('../workflows/ci.yml', import.meta.url), 'utf8'),
+    ).jobs['no-new-effects'];
+    const script = job.steps.find(
+      step => step.name === 'Check for new Effects',
+    ).run;
+
+    it("passes main's record and, for a base that predates it, main's copy of the check", () => {
+      expect(script).toContain(
+        'git show origin/main:docs/architecture/react-component-runtime.md > "$RUNNER_TEMP/record-main.md"',
+      );
+      expect(script).toContain(
+        'record_main=(--record-main "$RUNNER_TEMP/record-main.md")',
+      );
+      expect(script).toMatch(
+        /if \[ "\$\{#record_main\[@\]\}" -gt 0 \] && \[ -z "\$bootstrap" \] && ! grep -q -- '--record-main' "\$script"; then\s+if git show origin\/main:\.github\/scripts\/no-new-effects\.mjs > "\$RUNNER_TEMP\/no-new-effects-main\.mjs" &&\s+grep -q -- '--record-main' "\$RUNNER_TEMP\/no-new-effects-main\.mjs"; then\s+script=\$RUNNER_TEMP\/no-new-effects-main\.mjs/,
+      );
+      expect(script).toContain('"${record_main[@]}"');
+    });
+
+    it('takes the script from the head only for the pull request that adds it', () => {
+      const fromHead = script
+        .split('\n')
+        .filter(line => line.includes('"$HEAD_SHA:$script"'));
+      expect(fromHead.map(line => line.trim())).toEqual([
+        'if ! git cat-file -e "$HEAD_SHA:$script" 2>/dev/null; then',
+        'git show "$HEAD_SHA:$script" > "$RUNNER_TEMP/no-new-effects.mjs"',
+      ]);
+      expect(script).not.toMatch(/HEAD_SHA:docs\//);
+    });
+
+    it('knows --record-main, so a later base runs its own copy', () => {
+      expect(
+        fs.readFileSync(
+          new URL('./no-new-effects.mjs', import.meta.url),
+          'utf8',
+        ),
+      ).toContain('--record-main');
+    });
   });
 
   it("names the reason form, and says when it runs the pull request's own copy", () => {

@@ -8,7 +8,7 @@ export const docs = {
   category: 'Navigation',
   keywords: ['more tab', 'more list', 'overflow tabs', 'tab bar', 'more'],
   description:
-    "The More tab's screen, as on iOS: one row per tab past the fourth, with its icon, its label and a disclosure chevron. Give it the same TabBarItem children as TabBar, and render it while TabBar's value is its moreValue. A disabled tab's row is disabled too. Rearranging the tabs (iOS's Edit) is not available yet. Experimental: lands in lab first.",
+    "The More tab's screen, as on iOS: one row per tab past the fourth, with its icon, its label, its badge when it has one, and a disclosure chevron. A badged row's name includes the badge (its badgeLabel, or the badge text), as the tab's does. Give it the same TabBarItem children as TabBar, and render it while TabBar's value is its moreValue. A disabled tab's row is disabled too. Rearranging the tabs (iOS's Edit) is not available yet. Experimental: lands in lab first.",
   props: [
     {
       name: 'children',

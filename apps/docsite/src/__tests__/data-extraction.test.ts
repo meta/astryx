@@ -1159,7 +1159,9 @@ describe('docsRegistry', () => {
   });
 
   it('doc topics have category (guide or foundations)', () => {
-    for (const d of docTopics) {
+    // The canary build's docs images fixture page is served but listed in no
+    // sidebar group, so it has no category.
+    for (const d of docTopics.filter(t => t.topic !== 'docs-images-fixture')) {
       expect(d.category === 'guide' || d.category === 'foundations').toBe(true);
     }
     const guide = docTopics.filter(d => d.category === 'guide');
@@ -1502,7 +1504,7 @@ describe('DropdownMenu adaptive-presentation example', () => {
   it('registers the responsive presentation example on the related component pages', () => {
     const dropdownExamples = exampleRegistry['DropdownMenu'] ?? [];
     const bottomSheetExample = dropdownExamples.find(example =>
-      /Adaptive presentation/i.test(example.name),
+      /Presentation by media query/i.test(example.name),
     );
 
     expect(bottomSheetExample).toBeDefined();

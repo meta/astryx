@@ -10,5 +10,5 @@ export const doc = {
     'Indeterminate progress bar for operations with unknown duration.',
   isReady: true,
   aspectRatio: 16 / 9,
-  componentsUsed: ['ProgressBar', 'Center'],
+  componentsUsed: ['ProgressBar'],
 };

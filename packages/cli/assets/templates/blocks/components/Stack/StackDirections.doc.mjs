@@ -7,9 +7,9 @@ export const doc = {
   name: 'Stack — Directions',
   displayName: 'Stack — Directions',
   description:
-    'Badges arranged horizontally and vertically in side-by-side cards.',
+    'Tokens arranged horizontally (HStack) and vertically (VStack) side by side.',
   isReady: true,
   isShowcase: true,
   aspectRatio: 16 / 9,
-  componentsUsed: ['Layout', 'Badge', 'Text'],
+  componentsUsed: ['Layout', 'Token'],
 };

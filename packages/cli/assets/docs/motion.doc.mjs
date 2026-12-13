@@ -78,7 +78,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: "Table row hovers. List item highlights. Anything the user does dozens of times per minute. Adding perceptible duration to these interactions makes the interface feel like it's catching up to the cursor. Keep these fast enough that the user never notices a delay.",
+          text: "`Table` row hovers. `List` item highlights. Anything the user does dozens of times per minute. Adding perceptible duration to these interactions makes the interface feel like it's catching up to the cursor. Keep these fast enough that the user never notices a delay.",
         },
         {
           type: 'prose',
@@ -208,7 +208,7 @@ const styles = stylex.create({
         },
         {
           type: 'prose',
-          text: "Some motion never follows the knobs, because it tracks a finger or the system: finger tracking, momentum and the rubber band, the on-screen keyboard, the press model's onset delay, cancel distance and tap flash (its release fade follows tempo), hover-intent delays, gesture thresholds, the loops of busy indicators such as Spinner and Skeleton, and the 200 ms Reduce Motion cross-fade.",
+          text: "Some motion never follows the knobs, because it tracks a finger or the system: finger tracking, momentum and the rubber band, the on-screen keyboard, the press model's onset delay, cancel distance and tap flash (its release fade follows tempo), hover-intent delays, gesture thresholds, the loops of busy indicators such as `Spinner` and `Skeleton`, and the 200 ms Reduce Motion cross-fade.",
         },
         {
           type: 'prose',

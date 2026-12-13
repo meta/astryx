@@ -120,6 +120,11 @@ export const docs = {
         description:
           'Assume `selectedThreadId` moves focus or opens a composer. It reveals and scrolls the controlled thread without interrupting the viewer; only their Reply action opens the reply composer.',
       },
+      {
+        guidance: true,
+        description:
+          "Replace a Comments glyph through the theme's icon registry by its key, for example `defineTheme({icons: {'comment:reply': <MyReplyIcon />}})`. The keys are comment:addReaction, comment:reply, comment:copyLink, comment:resolve, comment:edit, comment:delete, comment:attach, comment:emoji and comment:event; the exported COMMENT_ICON_KEYS maps each name to its key.",
+      },
     ],
     accessibility: [
       {
@@ -532,12 +537,12 @@ export const docs = {
       label: 'Comments panel',
       code: `import {useState} from 'react';
 import {VStack} from '@astryxdesign/core/Layout';
-import {Comments} from '@astryxdesign/lab';
+import {Comments, type CommentThreadData} from '@astryxdesign/lab';
 
 const viewer = {id: 'avery', name: 'Avery Kim'};
 
 export default function Example() {
-  const [comments, setComments] = useState([
+  const [comments, setComments] = useState<CommentThreadData[]>([
     {
       id: 'root',
       author: {id: 'maya', name: 'Maya Chen'},
@@ -545,7 +550,7 @@ export default function Example() {
       createdAt: '2026-09-30T19:00:00Z',
     },
   ]);
-  const post = (body, parentId) => {
+  const post = (body: string, parentId?: string) => {
     const comment = {
       id: 'comment-' + Date.now(),
       author: viewer,
@@ -613,10 +618,10 @@ import {Comments} from '@astryxdesign/lab';
     },
     {
       label: 'Live collaboration state',
-      code: `import {Comments} from '@astryxdesign/lab';
+      code: `import {Comments, type CommentThreadData} from '@astryxdesign/lab';
 
 <Comments
-  comments={comments.map(thread => ({
+  comments={comments.map((thread: CommentThreadData) => ({
     ...thread,
     typingUsers: typingUsersByThread[thread.id] ?? [],
     seenBy: seenByComment[thread.id] ?? [],
@@ -634,10 +639,10 @@ import {Comments} from '@astryxdesign/lab';
     },
     {
       label: 'Resolved threads',
-      code: `import {Comments} from '@astryxdesign/lab';
+      code: `import {Comments, type CommentThreadData} from '@astryxdesign/lab';
 
 <Comments
-  comments={showResolved ? comments : comments.filter(c => !c.isResolved)}
+  comments={showResolved ? comments : comments.filter((c: CommentThreadData) => !c.isResolved)}
   currentUser={viewer}
   onSubmit={post}
   onResolveThread={id => setResolved(id, true)}

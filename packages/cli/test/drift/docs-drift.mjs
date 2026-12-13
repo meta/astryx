@@ -3,7 +3,8 @@
 /**
  * @file Drift checks for every production AuthoredDoc in the repository. Keeps
  * the hand-authored docs honest against their sources of truth:
- *   - every `*.doc.mjs` under a production doc root parses via `parseDoc`;
+ *   - every `*.doc.mjs` under a production doc root parses: via `parseDoc`, or
+ *     for a doc the CLI ships, as its readers parse it (images allowed);
  *   - each CommandDoc's `fn` resolves to a FunctionDoc, its arg/option `param`s
  *     exist on that function, and its `name` is a real manifest command (or a
  *     hidden one, which the manifest leaves out);
@@ -18,7 +19,9 @@ import {spawnSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {parseDoc} from '../../authoring/index.mjs';
+import {parseDoc as parsePublished} from '../../authoring/index.mjs';
+import {parseFresh} from '../../foundation/doc-compiler/parse-readable.mjs';
+import {isCliDocFile} from '../../foundation/discovery/name-roots.mjs';
 import {allErrorCodes} from '../../foundation/response/error-codes.mjs';
 import {ROOT_RESPONSE_TYPES} from '../../clients/cli/lib/manifest.mjs';
 
@@ -82,6 +85,26 @@ export function getManifest() {
   return JSON.parse(res.stdout).data;
 }
 
+/**
+ * Why a doc does not parse, or null. A doc the CLI ships parses as its readers
+ * parse it, so it may hold images; any other doc parses with `parseDoc`.
+ * @param {string} file the doc's path from the repository root
+ * @param {unknown} doc
+ * @returns {string | null}
+ */
+export function docParseProblem(file, doc) {
+  try {
+    if (isCliDocFile(path.join(REPO_ROOT, file))) {
+      parseFresh(doc, file, {cli: true});
+    } else {
+      parsePublished(doc);
+    }
+    return null;
+  } catch (e) {
+    return `${file}: parse failed: ${/** @type {Error} */ (e).message}`;
+  }
+}
+
 /** Run all drift checks. @returns {Promise<{count: number, errors: string[]}>} */
 export async function runDrift() {
   /** @type {string[]} */
@@ -93,11 +116,8 @@ export async function runDrift() {
       errors.push(`${file}: no \`doc\` export`);
       continue;
     }
-    try {
-      parseDoc(doc);
-    } catch (e) {
-      errors.push(`${file}: parse failed: ${/** @type {Error} */ (e).message}`);
-    }
+    const problem = docParseProblem(file, doc);
+    if (problem) errors.push(problem);
   }
 
   // The typed examples under test/authoring-types must parse, but they
@@ -130,7 +150,11 @@ export async function runDrift() {
   );
 
   for (const {file, doc} of of('command')) {
-    if (doc.name && !manifestNames.has(doc.name) && !hiddenNames.has(doc.name)) {
+    if (
+      doc.name &&
+      !manifestNames.has(doc.name) &&
+      !hiddenNames.has(doc.name)
+    ) {
       errors.push(`${file}: command "${doc.name}" is not in the manifest`);
     }
     if (doc.fn) {
@@ -204,7 +228,10 @@ export async function runDrift() {
     errors,
     docs,
     'response-types',
-    new Set([...Object.values(manifest.responseTypes).flat(), ...ROOT_RESPONSE_TYPES]),
+    new Set([
+      ...Object.values(manifest.responseTypes).flat(),
+      ...ROOT_RESPONSE_TYPES,
+    ]),
   );
 
   return {count: docs.length, errors};

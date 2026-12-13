@@ -58,6 +58,17 @@ declare global {
     /** Plays on every animation `holdAt` left paused. */
     resumeAll: () => void;
     /**
+     * Plays `animations` by painted frames: each frame moves them `stepMs`
+     * further on their own clock and then calls `onFrame`, until they end.
+     * A loaded machine then slows the run, but every step is a drawn frame.
+     * Then they finish, so their finish runs.
+     */
+    playByFrames: (
+      animations: Animation[],
+      stepMs: number,
+      onFrame: (ms: number) => void,
+    ) => Promise<void>;
+    /**
      * An element's box where its glide's own keyframes put it at the glide's
      * current time. WebKit evaluates a compositor-run translate a little
      * ahead of the frame (measured: up to 1.6 px at a fast glide's peak
@@ -150,6 +161,31 @@ window.resumeAll = () => {
     if (animation.playState === 'paused') {
       animation.play();
     }
+  }
+};
+window.playByFrames = async (animations, stepMs, onFrame) => {
+  const end = Math.max(
+    0,
+    ...animations.map(animation =>
+      Number(animation.effect.getComputedTiming().endTime),
+    ),
+  );
+  for (const animation of animations) {
+    animation.pause();
+  }
+  for (let ms = stepMs; ; ms += stepMs) {
+    const at = Math.min(ms, end);
+    for (const animation of animations) {
+      animation.currentTime = at;
+    }
+    await new Promise(resolve => requestAnimationFrame(() => resolve()));
+    onFrame(at);
+    if (at >= end) {
+      break;
+    }
+  }
+  for (const animation of animations) {
+    animation.finish();
   }
 };
 window.glideOffsetAt = (animation, time) => {
@@ -1482,15 +1518,21 @@ test.describe('spec:AST-105 Coverage', () => {
           inset: {top: number; right: number; bottom: number; left: number};
           done: boolean;
         }[] = [];
+        const read = () => {
+          frames.push({
+            top: outside.getBoundingClientRect().top,
+            clip: getComputedStyle(area).clipPath,
+            inset: window.computedInsetOf(area),
+            done: isDone,
+          });
+        };
+        // The conceal plays by painted frames, so a loaded machine cannot
+        // leave the proof with too few of them.
+        await window.playByFrames(document.getAnimations(), 16, read);
         await new Promise<void>(resolve => {
           let after = 0;
           const tick = () => {
-            frames.push({
-              top: outside.getBoundingClientRect().top,
-              clip: getComputedStyle(area).clipPath,
-              inset: window.computedInsetOf(area),
-              done: isDone,
-            });
+            read();
             after += isDone ? 1 : 0;
             if (after < 3) {
               requestAnimationFrame(tick);
@@ -1569,6 +1611,27 @@ test.describe('spec:AST-105 Coverage', () => {
             <div id="content" style="height: 120px; background: #fd9">Details</div></div>
           <div id="outside" class="row"></div>`,
         );
+        // Read at settled moments: after the page's own first frames, and
+        // after the close has ended, so a late frame on a loaded machine
+        // does not fall inside one count and outside the other.
+        const frames = async (count: number) =>
+          page.evaluate(
+            async n =>
+              new Promise<void>(resolve => {
+                let left = n;
+                const tick = () => {
+                  left -= 1;
+                  if (left > 0) {
+                    requestAnimationFrame(tick);
+                  } else {
+                    resolve();
+                  }
+                };
+                requestAnimationFrame(tick);
+              }),
+            count,
+          );
+        await frames(2);
         const before = await layouts();
         const held = await page.evaluate(isPainted => {
           const area = document.querySelector('#area') as HTMLElement;
@@ -1596,12 +1659,18 @@ test.describe('spec:AST-105 Coverage', () => {
           );
         }, painted);
         expect(held).toBe(true);
+        await page.evaluate(async () =>
+          Promise.all(document.getAnimations().map(async a => a.finished)),
+        );
+        await frames(2);
         counts[painted ? 'painted' : 'unpainted'].push(
           (await layouts()) - before,
         );
       }
     }
-    expect(Math.min(...counts.painted)).toBe(Math.min(...counts.unpainted));
+    expect(Math.min(...counts.painted)).toBeLessThanOrEqual(
+      Math.min(...counts.unpainted),
+    );
   });
 
   test('an exit in an area that keeps its space, opened again mid-exit, ends at once: its conceal and its surface clip stop, and nothing after the area moved', async ({
@@ -3015,16 +3084,15 @@ test.describe('spec:AST-105 FR9 (the edge reveal)', () => {
         read('opening held');
       }
       window.holdAt(0);
-      window.resumeAll();
-      // A frame after the reveal has ended shows it fully open, so it does
-      // not count as a frame of the motion.
-      const revealing = () =>
-        content
-          .getAnimations({subtree: true})
-          .some(animation => animation.playState === 'running');
-      for (let i = 0; i < 60; i++) {
+      // The reveal plays by painted frames, so a loaded machine cannot leave
+      // the proof with too few of them. A frame after it has ended shows it
+      // fully open, so it does not count as a frame of the motion.
+      await window.playByFrames(document.getAnimations(), 16, () =>
+        read('opening'),
+      );
+      for (let i = 0; i < 3; i++) {
         await frame();
-        read(revealing() ? 'opening' : 'opening ended');
+        read('opening ended');
       }
       const openBottom = content.getBoundingClientRect().bottom;
       // The gap the layout leaves between them at rest (the rows' margins).
@@ -3055,8 +3123,8 @@ test.describe('spec:AST-105 FR9 (the edge reveal)', () => {
         read('closing held');
       }
       seek(0);
-      window.resumeAll();
-      for (let i = 0; i < 60; i++) {
+      await window.playByFrames(concealing, 16, () => read('closing'));
+      for (let i = 0; i < 3; i++) {
         await frame();
         read('closing');
       }

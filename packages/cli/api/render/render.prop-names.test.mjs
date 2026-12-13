@@ -167,6 +167,9 @@ export default function Page() {
         '@types/react',
       ]);
       try {
+        // An npm project, so the install step does not depend on where the
+        // tests run.
+        fs.writeFileSync(path.join(bare, 'package-lock.json'), '');
         fs.writeFileSync(
           path.join(bare, 'page.tsx'),
           `import {AlertDialog} from '@astryxdesign/core/AlertDialog';
@@ -252,7 +255,7 @@ export default function Page() {
     SLOW,
   );
   it(
-    "names React's types as what to install when TypeScript cannot read them, and says nothing for a page whose props are all documented",
+    "names React's types as what to install, with the project's package manager, when TypeScript cannot read them, and says nothing for a page whose props are all documented",
     async () => {
       const noTypes = makeLinkedFixture('astryx-render-prop-names-notypes-', [
         '@astryxdesign',
@@ -262,6 +265,9 @@ export default function Page() {
         'typescript',
       ]);
       try {
+        // A yarn project, so the install step follows the lockfile, not the
+        // package manager that runs the tests.
+        fs.writeFileSync(path.join(noTypes, 'yarn.lock'), '');
         fs.writeFileSync(
           path.join(noTypes, 'wrong.tsx'),
           `import {AlertDialog} from '@astryxdesign/core/AlertDialog';
@@ -286,7 +292,7 @@ export default function Page() {
             .filter((/** @type {any} */ w) => w.code === 'props-not-checked')
             .map((/** @type {any} */ w) => w.message),
         ).toEqual([
-          "Core prop names: TypeScript could not read React's types from this project, so the props were not checked. Install React's types (`npm install -D @types/react`).",
+          "Core prop names: TypeScript could not read React's types from this project, so the props were not checked. Install React's types (`yarn add -D @types/react`).",
         ]);
         const right = /** @type {any} */ (
           await render('right.tsx', {cwd: noTypes, out: 'right.html'})

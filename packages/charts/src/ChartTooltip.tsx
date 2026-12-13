@@ -2,9 +2,12 @@
 
 /**
  * @file ChartTooltip.tsx
- * @output Grouped chart tooltip — shows all series values at the hovered x-position.
- *         Composable: drop into `<Chart tooltip>` or render directly inside a chart
- *         to take full control of props.
+ * @output Chart tooltip. On a chart whose primary series are all dot marks
+ *         (dot, dotGL, dotGLInteractive), a hovering mouse or pen gets the
+ *         nearest eligible dot's tooltip, within the dot's radius plus 8 px.
+ *         A chart with any other primary series, touch and a pen in contact
+ *         show all series values at the hovered x-position. Composable: drop
+ *         into `<Chart tooltip>` or render directly inside a chart.
  * @position Reads from ChartContext — must render inside an <Chart>.
  *
  * @example
@@ -38,7 +41,7 @@ import {
   useCallback,
   type ReactNode,
 } from 'react';
-import {createPortal} from 'react-dom';
+import {createPortal, flushSync} from 'react-dom';
 import * as stylex from '@stylexjs/stylex';
 import {
   colorVars,
@@ -47,7 +50,12 @@ import {
   spacingVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
 import {HStack, Text, useLayer, VStack} from '@astryxdesign/core';
-import {ChartValueTextContext, useChart} from './ChartContext';
+import {useCommittedRef} from '@astryxdesign/core/internal/committed-ref';
+import {
+  ChartPointModeContext,
+  ChartValueTextContext,
+  useChart,
+} from './ChartContext';
 import {ChartSwatch, swatchVariantForType} from './ChartSwatch';
 import {
   deriveTooltipSeriesValues,
@@ -55,9 +63,21 @@ import {
   shouldRenderHoverDot,
   type TooltipSeriesValue,
 } from './tooltip';
-import type {SeriesDef, ChartPointerEvent} from './types';
+import type {ChartPointerEvent, ResolvedPoint, SeriesDef} from './types';
 import {isBandScale, xPixel} from './utils';
 import {formatValueText} from './valueText';
+import {
+  buildPointIndex,
+  collectEligibleDots,
+  isEligibleDot,
+  isPointModeChart,
+  overlayStackVersion,
+  readDotGeometry,
+  readOverlayCanvas,
+  type EligibilityContext,
+  type PointCandidate,
+  type PointIndex,
+} from './pointPick';
 
 export type ChartTooltipPlacement = 'auto' | 'right' | 'left' | 'top';
 
@@ -76,23 +96,34 @@ export interface ChartTooltipProps {
    */
   render?: (xValue: unknown, seriesValues: TooltipSeriesValue[]) => ReactNode;
   /**
-   * Whether to draw a hover indicator at the focused x-position.
-   * Picks the right shape automatically:
+   * Whether to mark the hovered x-position. Picks the shape automatically:
    * - **band-highlight rect** when the chart includes bar series on a band scale
    * - **vertical crosshair line** for line / area / dot charts
+   *
+   * Applies to the grouped (x-group) tooltip only. On a chart whose primary
+   * series are all dot marks (dot, dotGL, dotGLInteractive), a hovering mouse
+   * or pen gets the nearest eligible dot's tooltip, within its radius plus
+   * 8 px (point mode), and this prop draws nothing.
    *
    * Default: `true`.
    */
   hoverIndicator?: boolean;
   /**
-   * Whether to draw a hover dot at each series' point (skipped for bars).
+   * Whether to draw the highlight rings at the hovered points: one ring at
+   * each series' point at the hovered x (skipped for bars), or, in point
+   * mode, the one ring at the picked dot.
    * Default: `true`.
    */
   showHoverDots?: boolean;
   /**
-   * Card placement relative to the hovered point:
-   * - `'auto'` (default): right of the point, flips to left if it would overflow
-   * - `'right'` / `'left'` / `'top'`: pinned position
+   * Card placement relative to the hovered point. In point mode, sides are
+   * measured from the picked dot.
+   * - `'auto'` (default): starts on the right and flips left on overflow, in
+   *   both modes, on both page directions, whatever the y axes' sides or the
+   *   x domain's order. The card's content respects its containing text
+   *   direction, so inside a right-to-left region it reads right to left
+   * - `'right'` / `'left'`: that physical side, in both modes
+   * - `'top'`: above the point
    */
   placement?: ChartTooltipPlacement;
 }
@@ -120,7 +151,102 @@ const styles = stylex.create({
     stroke: colorVars['--color-text-primary'],
     strokeWidth: 1,
   },
+  // The point highlight above WebGL overlay canvases, which paint over the
+  // chart's SVG. Positive z-index orders it within the chart only.
+  ringOverlay: {
+    position: 'absolute',
+    overflow: 'visible',
+    pointerEvents: 'none',
+    zIndex: 1,
+  },
+  ringOverlayAt: (
+    left: number,
+    top: number,
+    width: number,
+    height: number,
+  ) => ({
+    left,
+    top,
+    width,
+    height,
+  }),
 });
+
+/** Radius and stroke of the hover-dot highlight, in CSS px. */
+const HOVER_DOT_RADIUS = 4;
+const HOVER_DOT_STROKE = 2;
+const CARD_GAP = 8;
+
+interface PointIndexInputs extends EligibilityContext {
+  readonly series: readonly SeriesDef[];
+  readonly resolved: ReadonlyMap<string, ResolvedPoint[]>;
+}
+
+/** Where a picked dot sits, for placing its card and highlight. */
+interface PointTarget {
+  readonly series: SeriesDef;
+  readonly dataIndex: number;
+  readonly px: number;
+  readonly py: number;
+  readonly radius: number;
+}
+
+/** What the Layer last showed for a pick, and the inputs it used. */
+interface PointPlacement {
+  readonly series: SeriesDef;
+  readonly dataIndex: number;
+  readonly px: number;
+  readonly py: number;
+  readonly render: ChartTooltipProps['render'];
+  readonly showHoverDots: boolean;
+  readonly placement: ChartTooltipPlacement;
+  readonly radius: number;
+  /** The card's text when it was placed; a new text can change its size. */
+  readonly content: string;
+  /** The card's box when it was placed; 0 while it is hidden. */
+  readonly width: number;
+  readonly height: number;
+  readonly hidden: boolean;
+}
+
+/**
+ * The chart's own overlay canvases: one entry per WebGL-overlay series, the
+ * canvas it paints into or null, then the mounted canvases in document order.
+ * Ties between overlay series follow this order.
+ */
+function overlayStackOf(
+  series: readonly SeriesDef[],
+): readonly (Element | null)[] {
+  const canvases = series
+    .filter(s => readDotGeometry(s)?.surface === 'webgl-overlay')
+    .map(s => readOverlayCanvas(s));
+  const mounted = canvases.filter((c): c is Element => c != null);
+  mounted.sort((a, b) =>
+    a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
+  );
+  return [...canvases, ...mounted];
+}
+
+function sameOverlayStack(
+  a: readonly (Element | null)[],
+  b: readonly (Element | null)[],
+): boolean {
+  return a.length === b.length && a.every((canvas, i) => canvas === b[i]);
+}
+
+/**
+ * Whether a card that starts at `rightX` fits on the right. The test keeps the
+ * clamp's viewport margin. Then the clamp does not move a card that fits into
+ * its gap.
+ */
+function fitsOnRight(
+  rightX: number,
+  cardWidth: number,
+  viewportWidth: number,
+  margin: number,
+): boolean {
+  return rightX + cardWidth <= viewportWidth - margin;
+}
 
 /** Default tooltip body — used when `render` is not provided. */
 const DefaultTooltipContent = memo(function DefaultTooltipContent({
@@ -191,7 +317,47 @@ export function ChartTooltip({
   if (textContext == null) {
     throw new Error('Must be used inside <Chart>');
   }
+  // Point mode needs the chart's own series and each move's input type, which
+  // the public context does not carry. Without them, the tooltip stays x-group.
+  const pointModeContext = useContext(ChartPointModeContext);
+  const chartSeries = pointModeContext?.series ?? series;
+  const pointerInputRef = pointModeContext?.inputRef ?? null;
+  const isPointChart = useMemo(
+    () => pointModeContext != null && isPointModeChart(chartSeries),
+    [pointModeContext, chartSeries],
+  );
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  // A pick is the series definition object and the datum index. A new
+  // definition in the same slot, or with the same key, is another series.
+  const [pointPick, setPointPick] = useState<{
+    series: SeriesDef;
+    dataIndex: number;
+  } | null>(null);
+  const pointPickRef = useRef<PointCandidate | null>(null);
+  const pointIndexRef = useRef<{
+    inputs: PointIndexInputs;
+    overlayVersion: number;
+    overlayStack: readonly (Element | null)[];
+    index: PointIndex;
+  } | null>(null);
+  const pointPlacementRef = useRef<PointPlacement | null>(null);
+  // The pick the pointer handler is committing and placing, so the Effect
+  // that re-places the card leaves that commit to the handler.
+  const handlerPickRef = useRef<{series: SeriesDef; dataIndex: number} | null>(
+    null,
+  );
+  // The x-group row on show. It outlives a re-subscription, so a switch to
+  // point mode always clears a grouped card.
+  const groupIndexRef = useRef<number | null>(null);
+  // Where the highlight goes when WebGL overlay canvases paint over the SVG:
+  // the plot's top-left corner inside the chart's HTML parent.
+  const [ringOverlay, setRingOverlay] = useState<{
+    left: number;
+    top: number;
+  } | null>(null);
+  // A page scroll, a window resize or a re-layout moves the picked dot on
+  // screen; the next move re-places the card once.
+  const pointPlacementStaleRef = useRef(true);
   const [cardPosition, setCardPosition] = useState({x: 0, y: 0});
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -222,6 +388,233 @@ export function ChartTooltip({
   // Stable Set of resolved series keys — used by deriveTooltipSeriesValues.
   // Recomputed only when the resolved map identity changes (per layout pass).
   const resolvedKeys = useMemo(() => new Set(resolved.keys()), [resolved]);
+  // The series this tooltip shows rows for; a composed tooltip may omit some.
+  const shownSeries = useMemo(() => new Set<SeriesDef>(series), [series]);
+  const pointIndexInputs = useMemo<PointIndexInputs | null>(
+    () =>
+      isPointChart
+        ? {series: chartSeries, resolved, data, xKey, xScale, width, height}
+        : null,
+    [isPointChart, chartSeries, resolved, data, xKey, xScale, width, height],
+  );
+
+  // Syncs with the window's scroll and resize events: either moves the picked
+  // dot on screen, so the next point-mode move re-places the card once.
+  useEffect(() => {
+    if (!isPointChart) {
+      return;
+    }
+    const markStale = () => {
+      pointPlacementStaleRef.current = true;
+    };
+    window.addEventListener('scroll', markStale, {
+      capture: true,
+      passive: true,
+    });
+    window.addEventListener('resize', markStale, {passive: true});
+    return () => {
+      window.removeEventListener('scroll', markStale, {capture: true});
+      window.removeEventListener('resize', markStale);
+    };
+  }, [isPointChart]);
+
+  // The highlight's place above a WebGL overlay is set even when a custom
+  // render leaves the card empty. A pick change commits before the browser
+  // paints.
+  const placePointCard = useCallback(
+    (target: PointTarget, sync: boolean) => {
+      const card = cardRef.current;
+      const svg = svgRef.current;
+      if (!card || !svg) {
+        return;
+      }
+      // Open or close the Layer before the layout reads below, so no read
+      // comes before the Layer changes.
+      const hidden = card.firstChild == null;
+      const layerHost = card.parentElement;
+      if (hidden) {
+        hideLayer();
+      } else if (layerHost) {
+        showLayer();
+      }
+      const svgRect = svg.getBoundingClientRect();
+      const parent = svg.parentElement;
+      let ring: {left: number; top: number} | null = null;
+      if (parent && chartSeries.some(s => readOverlayCanvas(s) != null)) {
+        const parentRect = parent.getBoundingClientRect();
+        ring = {
+          left: svgRect.left + margin.left - parentRect.left,
+          top: svgRect.top + margin.top - parentRect.top,
+        };
+      }
+      let position: {x: number; y: number} | null = null;
+      let size = {width: 0, height: 0};
+      if (!hidden && layerHost) {
+        const centerX = svgRect.left + margin.left + target.px;
+        const centerY = svgRect.top + margin.top + target.py;
+        const clearance = showHoverDots
+          ? Math.max(HOVER_DOT_RADIUS + HOVER_DOT_STROKE / 2, target.radius)
+          : target.radius;
+        const cardWidth = layerHost.offsetWidth;
+        const cardHeight = layerHost.offsetHeight;
+        const viewportWidth = window.innerWidth;
+        const viewportHeight = window.innerHeight;
+        const rightX = centerX + clearance + CARD_GAP;
+        const leftX = centerX - clearance - CARD_GAP - cardWidth;
+        let x: number;
+        let y = centerY - cardHeight / 2;
+        switch (placement) {
+          case 'left':
+            x = leftX;
+            break;
+          case 'right':
+            x = rightX;
+            break;
+          case 'top':
+            x = centerX - cardWidth / 2;
+            y = centerY - clearance - CARD_GAP - cardHeight;
+            break;
+          case 'auto':
+          default:
+            // Charts do not mirror. The card starts on the right on both page
+            // directions, whatever the y axes' sides or the x domain's order.
+            // It flips left when it would pass the margin the clamp keeps.
+            x = fitsOnRight(rightX, cardWidth, viewportWidth, CARD_GAP)
+              ? rightX
+              : leftX;
+        }
+        x = Math.max(
+          CARD_GAP,
+          Math.min(x, viewportWidth - cardWidth - CARD_GAP),
+        );
+        y = Math.max(
+          CARD_GAP,
+          Math.min(y, viewportHeight - cardHeight - CARD_GAP),
+        );
+        position = {x, y};
+        size = {width: cardWidth, height: cardHeight};
+      }
+      pointPlacementRef.current = {
+        series: target.series,
+        dataIndex: target.dataIndex,
+        px: target.px,
+        py: target.py,
+        radius: target.radius,
+        render,
+        showHoverDots,
+        placement,
+        content: card.textContent ?? '',
+        ...size,
+        hidden,
+      };
+      pointPlacementStaleRef.current = false;
+      const commit = () => {
+        if (position) {
+          const {x, y} = position;
+          setCardPosition(current =>
+            current.x === x && current.y === y ? current : {x, y},
+          );
+        }
+        setRingOverlay(current =>
+          current?.left === ring?.left && current?.top === ring?.top
+            ? current
+            : ring,
+        );
+      };
+      if (sync) {
+        flushSync(commit);
+      } else {
+        commit();
+      }
+    },
+    [
+      svgRef,
+      margin,
+      placement,
+      showHoverDots,
+      render,
+      chartSeries,
+      hideLayer,
+      showLayer,
+    ],
+  );
+
+  // A rebuild means the dots may have moved, so placement goes stale.
+  // Overlay canvases attach after the chart commits, and their stacking
+  // decides ties. The page-wide stack version says that some canvas changed;
+  // the index rebuilds only when this chart's own canvases changed.
+  const ensurePointIndex = useCallback((inputs: PointIndexInputs) => {
+    let entry = pointIndexRef.current;
+    const overlayVersion = overlayStackVersion();
+    if (
+      entry &&
+      entry.inputs === inputs &&
+      entry.overlayVersion !== overlayVersion &&
+      sameOverlayStack(entry.overlayStack, overlayStackOf(inputs.series))
+    ) {
+      entry = {...entry, overlayVersion};
+      pointIndexRef.current = entry;
+    }
+    if (
+      !entry ||
+      entry.inputs !== inputs ||
+      entry.overlayVersion !== overlayVersion
+    ) {
+      entry = {
+        inputs,
+        overlayVersion,
+        overlayStack: overlayStackOf(inputs.series),
+        index: buildPointIndex(
+          collectEligibleDots(inputs.series, inputs.resolved, inputs),
+        ),
+      };
+      pointIndexRef.current = entry;
+      pointPlacementStaleRef.current = true;
+    }
+    return entry.index;
+  }, []);
+
+  // A new pick commits before the browser paints, so the previous card never
+  // shows for a frame beside the new point.
+  const handlePointMove = useCallback(
+    (e: ChartPointerEvent, inputs: PointIndexInputs) => {
+      let candidate: PointCandidate | null = null;
+      if (e.nearest != null) {
+        candidate = ensurePointIndex(inputs).nearest(e.x, e.y);
+      }
+      if (candidate && !shownSeries.has(candidate.series)) {
+        candidate = null;
+      }
+      const previous = pointPickRef.current;
+      pointPickRef.current = candidate;
+      if (candidate == null) {
+        if (previous != null) {
+          pointPlacementRef.current = null;
+          hideLayer();
+          setPointPick(null);
+        }
+        return;
+      }
+      if (
+        previous != null &&
+        candidate.series === previous.series &&
+        candidate.dataIndex === previous.dataIndex
+      ) {
+        if (pointPlacementStaleRef.current) {
+          placePointCard(candidate, false);
+        }
+        return;
+      }
+      const next = {series: candidate.series, dataIndex: candidate.dataIndex};
+      handlerPickRef.current = next;
+      flushSync(() => {
+        setPointPick(next);
+      });
+      placePointCard(candidate, true);
+      handlerPickRef.current = null;
+    },
+    [ensurePointIndex, shownSeries, hideLayer, placePointCard],
+  );
 
   // ─── Card positioning ──────────────────────────────────────────────────
   // Layer owns top-layer promotion. Pointer moves update coordinates only when
@@ -270,10 +663,9 @@ export function ChartTooltip({
         case 'auto':
         default: {
           const rightX = screenX + gap;
-          x =
-            rightX + cardWidth > viewportWidth
-              ? screenX - cardWidth - gap
-              : rightX;
+          x = fitsOnRight(rightX, cardWidth, viewportWidth, gap)
+            ? rightX
+            : screenX - cardWidth - gap;
         }
       }
 
@@ -289,14 +681,62 @@ export function ChartTooltip({
     [svgRef, margin, placement, hideLayer, showLayer],
   );
 
+  // Syncs with the browser's idle scheduler: builds the point index before
+  // the first hover, so the first move only queries it.
+  useEffect(() => {
+    if (!pointIndexInputs) {
+      pointIndexRef.current = null;
+      return;
+    }
+    const build = () => {
+      ensurePointIndex(pointIndexInputs);
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      const handle = window.requestIdleCallback(build);
+      return () => window.cancelIdleCallback(handle);
+    }
+    const handle = window.setTimeout(build, 0);
+    return () => window.clearTimeout(handle);
+  }, [pointIndexInputs, ensurePointIndex]);
+
   // ─── Subscribe to pointer events ───────────────────────────────────────
   useEffect(() => {
-    let currentIndex: number | null = null;
     const unsub = onPointer((e: ChartPointerEvent) => {
       lastPointerEventRef.current = e;
+      const input = pointerInputRef?.current ?? null;
+      // The tip and eraser bits (1 and 32) decide whether a pen touches the
+      // surface. With no button pressed, a pressure above 0 also means
+      // contact. With a barrel button pressed, hardware without pressure
+      // support reports 0.5, so pressure does not count.
+      const penContact =
+        input != null &&
+        ((input.buttons & 33) !== 0 ||
+          (input.buttons === 0 && input.pressure > 0));
+      const hovering =
+        input != null &&
+        (input.pointerType === 'mouse' ||
+          (input.pointerType === 'pen' && !penContact));
+      if (pointIndexInputs && (hovering || e.nearest == null)) {
+        if (groupIndexRef.current != null) {
+          groupIndexRef.current = null;
+          cardHiddenRef.current = true;
+          flushSync(() => setHoveredIndex(null));
+          hideLayer();
+        }
+        handlePointMove(e, pointIndexInputs);
+        return;
+      }
+      // Touch, a pen in contact, or an x-group chart: drop any point pick
+      // first, so switching input leaves no stale card behind.
+      if (pointPickRef.current) {
+        pointPickRef.current = null;
+        pointPlacementRef.current = null;
+        hideLayer();
+        setPointPick(null);
+      }
       const newIndex = e.nearest?.dataIndex ?? null;
-      if (newIndex !== currentIndex) {
-        currentIndex = newIndex;
+      if (newIndex !== groupIndexRef.current) {
+        groupIndexRef.current = newIndex;
         // Keep a closed/suppressed card closed until React resolves content.
         // Do not preemptively close an already-visible card for another index:
         // the visibility effect closes absent content after commit, while
@@ -309,15 +749,72 @@ export function ChartTooltip({
       positionCard(e);
     });
     return unsub;
-  }, [onPointer, positionCard]);
+  }, [
+    onPointer,
+    positionCard,
+    pointIndexInputs,
+    pointerInputRef,
+    handlePointMove,
+    hideLayer,
+  ]);
 
   // ─── Derived data ──────────────────────────────────────────────────────
-  const datum = hoveredIndex != null ? data[hoveredIndex] : undefined;
+  // A point pick counts only while it is still eligible: a data or layout
+  // change that removes it, or makes it ineligible, closes the card.
+  const pointSeries = useMemo(() => {
+    if (!isPointChart || pointPick == null) {
+      return null;
+    }
+    const def = chartSeries.includes(pointPick.series)
+      ? pointPick.series
+      : undefined;
+    const geometry = def ? readDotGeometry(def) : undefined;
+    const point = def?._uid
+      ? resolved.get(def._uid)?.find(p => p.dataIndex === pointPick.dataIndex)
+      : undefined;
+    if (
+      !def ||
+      !geometry ||
+      !point ||
+      !shownSeries.has(def) ||
+      !isEligibleDot(def, point, geometry.radius, {
+        data,
+        xKey,
+        xScale,
+        width,
+        height,
+      })
+    ) {
+      return null;
+    }
+    return {def, point, radius: geometry.radius};
+  }, [
+    isPointChart,
+    pointPick,
+    chartSeries,
+    resolved,
+    shownSeries,
+    data,
+    xKey,
+    xScale,
+    width,
+    height,
+  ]);
+  const isPointActive = pointSeries != null;
+  const activeIndex = isPointActive
+    ? pointSeries.point.dataIndex
+    : hoveredIndex;
+  const rowSeries = useMemo(
+    () => (pointSeries ? [pointSeries.def] : series),
+    [pointSeries, series],
+  );
+  const datum = activeIndex != null ? data[activeIndex] : undefined;
   const xValue = datum?.[xKey];
 
   const seriesValues = useMemo(
-    () => deriveTooltipSeriesValues(series, datum, resolvedKeys, textContext),
-    [series, datum, resolvedKeys, textContext],
+    () =>
+      deriveTooltipSeriesValues(rowSeries, datum, resolvedKeys, textContext),
+    [rowSeries, datum, resolvedKeys, textContext],
   );
   // A custom render shows its own heading, so the x format does not run.
   const xText = useMemo(
@@ -327,11 +824,39 @@ export function ChartTooltip({
         : formatValueText(xValue, formatXValue, textContext),
     [datum, render, xValue, formatXValue, textContext],
   );
-  const labelRows = useMemo(() => hasMultiplePrimarySeries(series), [series]);
+  // A picked row is labelled by the chart's own series, which a composed
+  // tooltip may list only in part.
+  const labelRows = useMemo(
+    () => hasMultiplePrimarySeries(isPointActive ? chartSeries : series),
+    [isPointActive, chartSeries, series],
+  );
 
   // Hover dots — read from the resolved map at the hovered index.
   const dots = useMemo(() => {
-    if (!showHoverDots || hoveredIndex == null) {
+    if (!showHoverDots) {
+      return null;
+    }
+    if (pointSeries) {
+      if (ringOverlay) {
+        return null;
+      }
+      const {def, point} = pointSeries;
+      return (
+        <circle
+          key={def._uid}
+          cx={point.px}
+          cy={point.py}
+          r={HOVER_DOT_RADIUS}
+          fill="var(--color-background-surface)"
+          stroke={
+            def.color ?? def._resolvedColor ?? 'var(--color-border-emphasized)'
+          }
+          strokeWidth={HOVER_DOT_STROKE}
+          pointerEvents="none"
+        />
+      );
+    }
+    if (hoveredIndex == null) {
       return null;
     }
     const elements: ReactNode[] = [];
@@ -363,13 +888,13 @@ export function ChartTooltip({
       );
     }
     return elements;
-  }, [showHoverDots, hoveredIndex, series, resolved]);
+  }, [showHoverDots, pointSeries, ringOverlay, hoveredIndex, series, resolved]);
 
   // Hover indicator — band-highlight rect for bar charts, vertical crosshair
   // line for line/area charts. Same source-of-truth (hoveredIndex), distinct
   // visual idioms picked automatically based on the series mix.
   const hoverIndicatorElement = useMemo(() => {
-    if (!hoverIndicator || hoveredIndex == null) {
+    if (!hoverIndicator || isPointActive || hoveredIndex == null) {
       return null;
     }
     const hoveredDatum = data[hoveredIndex];
@@ -422,6 +947,7 @@ export function ChartTooltip({
     );
   }, [
     hoverIndicator,
+    isPointActive,
     hoveredIndex,
     series,
     xScale,
@@ -437,7 +963,7 @@ export function ChartTooltip({
   // Keep it browser-only: the layer has no portal target during SSR.
   const cardContent =
     typeof document === 'undefined' ||
-    hoveredIndex == null ||
+    activeIndex == null ||
     datum == null ? null : render ? (
       render(xValue, seriesValues)
     ) : (
@@ -448,7 +974,7 @@ export function ChartTooltip({
       />
     );
   const isCardHidden =
-    hoveredIndex == null ||
+    activeIndex == null ||
     datum == null ||
     (render != null && cardContent == null);
   const hasNativePopover =
@@ -461,6 +987,10 @@ export function ChartTooltip({
   // new card body. The second positioning pass measures that final body; later
   // moves within the same data point usually resolve to the existing state.
   useEffect(() => {
+    // Point mode opens, closes and places the card in its pointer handler.
+    if (isPointActive) {
+      return;
+    }
     cardHiddenRef.current = isCardHidden;
     if (isCardHidden) {
       hideLayer();
@@ -472,6 +1002,7 @@ export function ChartTooltip({
       positionCard(pointerEvent);
     }
   }, [
+    isPointActive,
     isCardHidden,
     hoveredIndex,
     xValue,
@@ -480,6 +1011,110 @@ export function ChartTooltip({
     render,
     hideLayer,
     positionCard,
+  ]);
+
+  const placePointCardRef = useCommittedRef(placePointCard);
+  // Syncs with the browser's ResizeObserver for the Layer host's lifetime:
+  // when the card's border box changes size for the same pick (a font load, a
+  // padding or border change, non-text content), the card is re-placed once
+  // beside its point. The observer watches the border box, which placement
+  // measures; the shared observeResize helper watches the content box, which
+  // a padding or border change leaves unchanged.
+  useEffect(() => {
+    const host = cardRef.current?.parentElement;
+    if (!isPointChart || !host || typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      const placed = pointPlacementRef.current;
+      if (placed == null || placed.hidden || pointPlacementStaleRef.current) {
+        return;
+      }
+      if (
+        host.offsetWidth === placed.width &&
+        host.offsetHeight === placed.height
+      ) {
+        return;
+      }
+      placePointCardRef.current(
+        {
+          series: placed.series,
+          dataIndex: placed.dataIndex,
+          px: placed.px,
+          py: placed.py,
+          radius: placed.radius,
+        },
+        false,
+      );
+    });
+    observer.observe(host, {box: 'border-box'});
+    return () => observer.disconnect();
+  }, [isPointChart, portalTarget, placePointCardRef]);
+
+  // Syncs the Layer's native Popover with the point card after a commit that
+  // the pointer handler did not make: a data or layout change that makes the
+  // pick ineligible or eligible again, new card text, or a new renderer,
+  // highlight or placement. It never picks: it keeps the committed pick. A
+  // re-layout that only moves a still-valid pick marks placement stale, and
+  // the next move re-places the card once.
+  useEffect(() => {
+    if (!isPointChart) {
+      return;
+    }
+    const placed = pointPlacementRef.current;
+    if (pointSeries == null) {
+      if (placed != null) {
+        pointPlacementRef.current = null;
+        hideLayer();
+      }
+      return;
+    }
+    const {def, point, radius} = pointSeries;
+    const handlerPick = handlerPickRef.current;
+    if (
+      handlerPick != null &&
+      handlerPick.series === def &&
+      handlerPick.dataIndex === point.dataIndex
+    ) {
+      return;
+    }
+    if (
+      placed != null &&
+      placed.series === def &&
+      placed.dataIndex === point.dataIndex &&
+      placed.render === render &&
+      placed.showHoverDots === showHoverDots &&
+      placed.placement === placement &&
+      placed.hidden === isCardHidden &&
+      placed.content === (cardRef.current?.textContent ?? '')
+    ) {
+      if (placed.px !== point.px || placed.py !== point.py) {
+        pointPlacementStaleRef.current = true;
+      }
+      return;
+    }
+    placePointCard(
+      {
+        series: def,
+        dataIndex: point.dataIndex,
+        px: point.px,
+        py: point.py,
+        radius,
+      },
+      false,
+    );
+  }, [
+    isPointChart,
+    pointSeries,
+    render,
+    showHoverDots,
+    placement,
+    isCardHidden,
+    xText,
+    seriesValues,
+    labelRows,
+    hideLayer,
+    placePointCard,
   ]);
 
   // ─── Render ────────────────────────────────────────────────────────────
@@ -493,10 +1128,42 @@ export function ChartTooltip({
     );
   }
 
+  const overlayRing =
+    pointSeries && ringOverlay && showHoverDots && portalTarget
+      ? createPortal(
+          <svg
+            aria-hidden
+            {...stylex.props(
+              styles.ringOverlay,
+              styles.ringOverlayAt(
+                ringOverlay.left,
+                ringOverlay.top,
+                width,
+                height,
+              ),
+            )}>
+            <circle
+              cx={pointSeries.point.px}
+              cy={pointSeries.point.py}
+              r={HOVER_DOT_RADIUS}
+              fill="var(--color-background-surface)"
+              stroke={
+                pointSeries.def.color ??
+                pointSeries.def._resolvedColor ??
+                'var(--color-border-emphasized)'
+              }
+              strokeWidth={HOVER_DOT_STROKE}
+            />
+          </svg>,
+          portalTarget,
+        )
+      : null;
+
   return (
     <>
       {hoverIndicatorElement}
       {dots}
+      {overlayRing}
       {portalTarget
         ? createPortal(
             renderLayer(
