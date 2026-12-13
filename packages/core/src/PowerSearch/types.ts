@@ -440,20 +440,25 @@ export interface PowerSearchTokenProps {
   /**
    * The token's text budget: PowerSearch passes its `maxTokenLength`.
    * PowerSearchToken gives the value what is left after the field and
-   * operator labels, and at least 10 characters. A longer text, choice or
-   * date value ends in an ellipsis, a longer list reads as a count, and a
-   * number is not cut.
+   * operator labels, and at least 10 characters. A longer text, choice,
+   * absolute date or date range ends in "…", and a list whose text is longer
+   * reads as its count.
    */
   readonly maxLength: number;
   /**
-   * Opens the filter's editor. PowerSearch passes it only for a filter a
-   * person can edit: the field is not read-only or disabled and the filter is
-   * not read-only. The bottom-sheet presentation's tokens get none.
+   * Called when the token is activated. PowerSearch passes its edit handler,
+   * which opens the editor, or applies a filter whose operator takes no
+   * value. It passes it only while the PowerSearch is not read-only or
+   * disabled and the filter is not read-only. The bottom-sheet presentation's
+   * tokens get none.
    */
   readonly onClick?: () => void;
   /** Removes the filter. PowerSearch passes it when it passes `onClick`. */
   readonly onRemove?: () => void;
-  /** Whether the PowerSearch is disabled. */
+  /**
+   * Whether the PowerSearch is disabled. PowerSearch then passes no
+   * `onClick` or `onRemove`.
+   */
   readonly isDisabled?: boolean;
   /** The zone the field reads date values in; see PowerSearch `timezoneID`. */
   readonly timezoneID?: string;

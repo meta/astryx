@@ -5,7 +5,7 @@
  * @file PowerSearchTokenAudit.a11y.chromium.spec.ts
  * @input The exact-head PowerSearch story whose `components.Token` override
  *   renders PowerSearchToken, in light and dark and right to left, and the
- *   preset-filters story with PowerSearch's own tokens for comparison
+ *   multi-value story with PowerSearch's own tokens for comparison
  * @output Screenshots and fail-closed sensor receipts for the
  *   PowerSearchToken whole-component audit
  * @position Component-owned browser evidence for the PowerSearchToken audit;
@@ -222,6 +222,7 @@ async function readTokens(page: Page) {
           ? getComputedStyle(valueElement.firstElementChild)
           : null;
       return {
+        hasAction: action != null,
         text: value ? `${label} ${value}` : label,
         label,
         value,
@@ -342,6 +343,7 @@ async function interact(page: Page, check: Check) {
   let afterClick: Awaited<ReturnType<typeof focusState>> = null;
   let pressEditor: Awaited<ReturnType<typeof readEditor>> = null;
   let pressEscapes = 0;
+  check(box != null, 'the second token has no box to press');
   if (box != null) {
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
@@ -381,6 +383,7 @@ async function overrideCase(
     `tokens ${JSON.stringify(tokens.map(t => t.text))}`,
   );
   for (const token of tokens) {
+    check(token.hasAction, `no action button in ${JSON.stringify(token.text)}`);
     // WCAG 2.2 2.5.3: the visible text of the token is in its action's name.
     check(
       token.actionName === token.text,
@@ -390,8 +393,9 @@ async function overrideCase(
       token.removeName === `Remove ${token.text}`,
       `remove named ${JSON.stringify(token.removeName)}, shows ${JSON.stringify(token.text)}`,
     );
-    if (token.value !== '' && token.valueColor != null) {
-      const ratio = contrast(token.valueColor, token.surface);
+    if (token.value !== '') {
+      // An unreadable color reads as contrast 0 and fails.
+      const ratio = contrast(token.valueColor ?? '', token.surface);
       check(
         ratio >= TEXT_CONTRAST,
         `value contrast ${ratio.toFixed(2)} (${token.valueColor} on ${token.surface})`,
@@ -451,8 +455,9 @@ async function overrideCase(
 
 /**
  * PowerSearch's own tokens, for comparison with the exported token: names,
- * popup state and where a press leaves focus. The receipt records them; it
- * fails only on an unreadable page.
+ * popup state and where a press leaves focus. The receipt records them, and
+ * fails when the editor does not open and close as it does for the exported
+ * token.
  */
 async function builtInCase(
   page: Page,

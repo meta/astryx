@@ -259,7 +259,7 @@ describe('PowerSearchToken naming', () => {
   });
 
   it('shows and names the full text as one message in a locale that reorders it', () => {
-    render(
+    const {container} = render(
       <InternationalizationProvider
         locale="ja"
         messages={{
@@ -285,8 +285,9 @@ describe('PowerSearchToken naming', () => {
       </InternationalizationProvider>,
     );
     const action = screen.getByRole('button', {name: 'open（Status: is）'});
-    // The pill shows the same text it is named by.
+    // The pill shows the same text it is named by, and nothing else.
     expect(action).toHaveTextContent(/^open（Status: is）$/);
+    expect(container).toHaveTextContent(/^open（Status: is）$/);
     expect(
       screen.getByRole('button', {name: 'Remove open（Status: is）'}),
     ).toBeInTheDocument();

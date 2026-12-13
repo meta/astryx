@@ -2135,11 +2135,6 @@ export const WithCustomComponents: Story = {
   name: 'Custom Components Map',
 };
 
-/**
- * The exported `PowerSearchToken` rendered from a `components.Token` override
- * for every value type the filters use. It is the token a builder starts from
- * when they replace PowerSearch's own token.
- */
 const defaultTokenComponents: PowerSearchComponents = {
   enum: {Token: PowerSearchToken},
   enum_list: {Token: PowerSearchToken},
@@ -2148,6 +2143,11 @@ const defaultTokenComponents: PowerSearchComponents = {
   string: {Token: PowerSearchToken},
 };
 
+/**
+ * The exported `PowerSearchToken` rendered from a `components.Token` override
+ * for every value type the filters use. It is the token a builder starts from
+ * when they replace PowerSearch's own token.
+ */
 export const DefaultTokenOverride: Story = {
   render: args => {
     const [filters, setFilters] = useState<PowerSearchFilter[]>([
