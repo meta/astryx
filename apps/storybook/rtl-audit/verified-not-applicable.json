@@ -496,7 +496,7 @@
   },
   {
     "component": "core/TableRow",
-    "reason": "TableRow paints only whole-row state: a stripe on even body rows (skipping expansion panels), a hover tint under a hover-capable pointer, the inheritable `--table-row-overlay` that pinned cells replay, and a private divider variable for row expansion. Every one of these is a background color or a variable on the `<tr>`, the same on both inline edges. It draws no glyph or separator and positions, orders, scrolls or drags nothing on the inline axis; cell order follows the table's direction, and cell content, pinned columns and row controls belong to TableCell and the plugins, which carry their own RTL coverage.",
+    "reason": "TableRow paints only whole-row state: a stripe on even body and footer rows (skipping expansion panels), a hover tint under a hover-capable pointer, the inheritable `--table-row-overlay` that pinned cells replay, and a private divider variable for row expansion. Every one of these is a background color or a variable on the `<tr>`, the same on both inline edges. It draws no glyph or separator and positions, orders, scrolls or drags nothing on the inline axis; cell order follows the table's direction, and cell content, pinned columns and row controls belong to TableCell and the plugins, which carry their own RTL coverage.",
     "evidence": {
       "apps/storybook/stories/Table.stories.tsx": "sha256:0c27112a74983a805d61fb0b1e8d75db65eb80ea56c469cb380ed914b9dcb9a2",
       "packages/core/src/Table/TableRow.tsx": "sha256:48e75f947944192307f39b4637b00f146d63176d4f3fa871fe95c21f9bb20dd3",
