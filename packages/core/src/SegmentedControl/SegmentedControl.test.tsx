@@ -737,19 +737,39 @@ describe('SegmentedControl keyboard navigation', () => {
     it('keeps document order in a right-to-left layout', async () => {
       const user = userEvent.setup();
       const handleChange = vi.fn();
+      // The direction goes on the control itself: useListFocus reads it from
+      // the radiogroup, and jsdom computes `dir` only on the element carrying it.
       render(
-        <div dir="rtl">
-          <SegmentedControl value="grid" onChange={handleChange} label="View">
-            <SegmentedControlItem value="grid" label="Grid" />
-            <SegmentedControlItem value="list" label="List" />
-          </SegmentedControl>
-        </div>,
+        <SegmentedControl
+          value="list"
+          onChange={handleChange}
+          label="View"
+          dir="rtl">
+          <SegmentedControlItem value="grid" label="Grid" />
+          <SegmentedControlItem value="list" label="List" />
+          <SegmentedControlItem value="table" label="Table" />
+        </SegmentedControl>,
       );
+      const grid = screen.getByRole('radio', {name: 'Grid'});
+      const list = screen.getByRole('radio', {name: 'List'});
+      const table = screen.getByRole('radio', {name: 'Table'});
 
-      screen.getByRole('radio', {name: 'Grid'}).focus();
+      // The layout is right-to-left: ArrowRight moves toward the start.
+      list.focus();
+      await user.keyboard('{ArrowRight}');
+      expect(handleChange).toHaveBeenLastCalledWith('grid');
+      expect(grid).toHaveFocus();
+
+      // ArrowDown and ArrowUp still follow document order.
+      list.focus();
       await user.keyboard('{ArrowDown}');
+      expect(handleChange).toHaveBeenLastCalledWith('table');
+      expect(table).toHaveFocus();
 
-      expect(handleChange).toHaveBeenCalledWith('list');
+      list.focus();
+      await user.keyboard('{ArrowUp}');
+      expect(handleChange).toHaveBeenLastCalledWith('grid');
+      expect(grid).toHaveFocus();
     });
   });
 });

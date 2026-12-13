@@ -365,7 +365,7 @@ export function SegmentedControl({
       // not disabled by its own isDisabled, else the first.
       tabStopOrder: orderTabStop,
       wrap: true,
-      // All four arrows, as the WAI-ARIA radio group pattern binds them (FR2):
+      // All four arrows, as the WAI-ARIA radio group pattern binds them:
       // ArrowDown acts as next and ArrowUp as previous, in DOM order; the
       // horizontal pair follows the visual direction.
       orientation: 'both',
