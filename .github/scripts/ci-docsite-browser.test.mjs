@@ -159,6 +159,7 @@ describe('docsite-build', () => {
       'apps/docsite/public/monaco/',
       'apps/docsite/public/vendor/',
       'apps/docsite/public/shadcn/',
+      'apps/docsite/public/docs-images/docs-images-fixture/',
     ]);
     expect(upload.with['if-no-files-found']).toBe('error');
     expect(upload.with.overwrite).toBe(true);

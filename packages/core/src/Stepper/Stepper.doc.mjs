@@ -98,7 +98,7 @@ export const docs = {
         name: 'Indicator',
         required: false,
         description:
-          'A numbered badge, a check, or any custom icon. Controlled via the indicator prop.',
+          "A numbered badge, the current step's ring, a check, a status glyph, or any custom icon. Controlled via the indicator prop.",
       },
       {
         name: 'Label',

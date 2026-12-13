@@ -1,5 +1,59 @@
 # @astryxdesign/cli
 
+# 0.7.23
+
+#### New Features
+
+- `astryx upgrade` renames the deprecated `isFullBleed` on `TabList` (DEP-0019) to `edge="bleed"`, removes `isFullBleed={false}`, and drops `isFullBleed` beside an `edge` that is a fixed string. It keeps `isFullBleed` with a `TODO(astryx upgrade)` comment where it can't prove the result: where `edge` is computed (it may be undefined, and then `isFullBleed` still applies), on a dynamic `isFullBleed` value, and where the `TabList` also spreads props, which may set `edge`. The deprecated prop keeps working there. `ScrollableArea`'s and `Divider`'s own `isFullBleed` are not changed.
+
+#### Fixes
+
+- A bare `astryx template` marks a template whose doc sets `isReady: false` with `(not ready)` in its grouped list, as `--list` does. (#14747)
+- A family doc whose name is not an export (Chat, Indicator, Layer, Resizable) now imports the members it lists, a compact read of a name typed in another case imports the export's own spelling, and the derived-property theming hint quotes the component key. (#14652)
+- A --limit that does not read as a number, such as `abc` or `5abc`, is refused with the value given (Invalid limit "abc") instead of "NaN", for build, search, discover and experimental icon; a blank --limit is still refused as "0". (#14660)
+- The docs() reference and `astryx docs cli/commands/docs` say that part of a title more than one section of a topic has returns the first of them, as the command does, and neither they nor `astryx docs --help` list that query as an ERR_UNKNOWN_SECTION or exit-1 case any more. A namespace section read that more than one guide matches still fails, and help says so. (#14658)
+- astryx help and astryx manifest --json no longer name full as the --detail default; each read keeps its own default (compact for a component, brief for lists). (#14659)
+  Compatibility: `manifest.data.globalOptions[].default` is no longer present for `--detail`, the only global option that declared one. A consumer of v0.7.22 keeps working: every read still uses the default it used before, and the value it read, `full`, was the default of only some reads (hook, docs and discover component reads), not of component reads (compact), lists (brief) or `theme build` (one line per theme).
+- `astryx integration add <kind>` says "Declared <kind> root … in <manifest>." when it wrote the root, for every kind that declares one, and keeps "Declare" for a `--dry-run` plan; the integration guides show the new line. (#14748)
+- A command without subcommands refuses an extra argument with ERR_INVALID_ARGUMENT instead of dropping it, as the error-codes table says, outside `astryx help` and runs with `--help`, `-h`, `--version` or `-V`, which keep their answer. A command group keeps its words and handles them as before. (#14657)
+  Compatibility: any other run of a command without subcommands that passed extra words and relied on them being ignored now exits 1 with ERR_INVALID_ARGUMENT. Quote a multi-word query, as in `astryx build "analytics dashboard"`, or drop the extra words.
+- Template copy and theme eject name an Astryx package other than Core in their install command when the copied source imports it and the project lacks it, such as `@astryxdesign/theme-neutral` for the `canvas-editor` and `settings-dialog` templates, at the range the CLI declares for it. (#14724)
+- When the answer to an unknown option lists what a command takes, it also says where the global options (--detail, --lang, --zh, --dense, --base) are listed. (#14662)
+- The docs-only MCP server's instructions name the inputs its tools leave out, so a client knows the template tool writes nothing and a @version selector that names another release is an error there. (#14661)
+- The upgrade summary prints a command for each skipped optional Core codemod that runs as printed: the CLI invocation, this run's `--from`, the codemod and the scanned folder. A run whose `--skip-codemod` excludes every selected codemod names them instead of reporting that the codemod was not found. (#14727)
+- Theme docs: the theme READMEs, Core's Quick Start and `astryx docs use-a-theme` now say that the module `astryx theme add` generates already imports the theme's `theme.css` and `fonts.css`. Import them in your own stylesheet only when you wire the theme by hand, or when your toolchain cannot import CSS from a JavaScript module. An app that did both registered each font face twice.
+- Translated component reads keep the props of family members, a dense read no longer shows one member's text under another, component --blocks lists the Core blocks that name the component in alsoExampleFor or alsoShowcaseFor, and --blocks and --showcase use a Core block that names it in alsoShowcaseFor as its showcase. (#14667)
+- `upgrade` prints "No changes needed — your code is already up to date!" only at the end of a run whose codemods, copied compositions and post-codemod hooks wrote no file, that read its source folder, left no copied composition unresolved or with an update or receipt refresh, and whose Core and integration codemods found nothing; never before integration codemods change a file or before the run aborts. (#14734)
+
+#### Documentation
+
+- The plain-slug examples of `astryx theme --help`, `theme add`, `theme use`, `theme eject` and `theme remove` use `stone`, a theme that ships, and the theme template says most of its values are examples that change the theme (only `radius` and four tokens repeat the built-in defaults). (#14746)
+- Chat, ComplexSelector and date input example blocks now behave as their descriptions say (#14650)
+- The `detail-page` template spells its full-bleed tabs `edge="bleed"` instead of the deprecated `isFullBleed`. The page renders the same. The TabList search card lists `edge` instead of `isFullBleed`.
+- Example block descriptions for AppShell, Avatar, Card, CheckboxInput, Code, Pagination and SideNav now match what each block renders, and the Code across text sizes block passes size="inherit" as its description says (#14647)
+- Guides: samples that type-check and prose that matches current behavior (theme wrapper and fonts in the styling paths, the components that need anchor positioning, CLI peer floors, global-mode command lists, and more). (#14643)
+- Hook, theme API, Resizable and Swipe docs now match their TypeScript signatures. 23 public hooks and components that had no doc get one: 18 hooks, such as `useAvatarGroup`, `useTabListContext` and `useIndicator`, get their own `astryx hook` page, and 5 components get an entry in their owning component doc. The theme authoring guide adds a reference table for 18 theme functions and constants. (#14655)
+- Correct ToggleButton's `onPressedChange` event type and Icon Swap block, and match the Token, Tokenizer, Toolbar, Tooltip, TopNav, TransferList, TreeList, Typeahead and VisuallyHidden docs and example blocks to what the components do. (#14646)
+- Spinner through Toast docs, overlays and examples now say what the components do. (#14656)
+- Table and TabList docs and blocks now match the code: hook types and callbacks, sub-component props, and the TabList anatomy. (#14670)
+- Ten page template descriptions say what each page renders (`dashboard`, `settings`, `file-explorer`, `detail-page`, `form-two-column`, `mixed-gallery`, `classic-gallery`, `dashboard-composition`, `library`, `centered-hero`), and the CDN starter page says to build a theme template before importing it. (#14743)
+- The bundled Gothic, Neutral and Y2K theme templates carry the corrected theme descriptions. (#14653)
+- The CLI README, API JSDoc, response-type docs, themeBuild docs and --dense help now match the CLI's real output and fields. (#14649)
+- The Dialog position codemod no longer calls itself optional or says the physical left/right still work, and the Switch labelSpacing codemod no longer says "default" keeps working: Core 0.3.0 removed both. (#14732)
+- The `discover()`, `init()` and `integrationExampleScope()` examples and the font-setup, RTL and responsive guide examples compile in a TypeScript app with `strict: true`. (#14751)
+- The `gapReport()`, `render()`, `iconAdd()`, `iconMap()`, `iconUse()` and `integrationAddCodemod()` docs mark the parameters their signatures require (including the `options` object of `iconAdd()` and `integrationAddCodemod()`), say when to pass `undefined`, and name `iconUse()`'s parameter `selector`. (#14752)
+- The i18n guides and the Drawer through Link example blocks now match the code. (#14654)
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @imdreamrunner
+- @kentonquatman
+
+---
+
 # 0.7.22
 
 ---

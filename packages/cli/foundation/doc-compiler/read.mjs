@@ -35,6 +35,7 @@ import {lowerDoc, parserFor} from './compile.mjs';
 import {translationFor} from './overlays.mjs';
 import {parseReadableDoc} from './parse-readable.mjs';
 import {packageOf, packageSource} from './source.mjs';
+import {isCliDocFile} from '../discovery/name-roots.mjs';
 
 /**
  * How each root's module names its doc, in precedence order: the `??` chain
@@ -193,7 +194,9 @@ export async function readDocView(file, options) {
           ? await missingDocProblem(file, options, exported)
           : null;
       if (problem) throw new Error(`${options.label ?? file} ${problem}`);
-      parserFor(options.root)(result.missingValue, options.label ?? file);
+      parserFor(options.root)(result.missingValue, options.label ?? file, {
+        cli: isCliDocFile(file),
+      });
     }
     return result.missingValue;
   }
@@ -267,11 +270,12 @@ async function loadAuthored(file, options, lang) {
       return {file: name, error};
     }
   }
+  const cli = isCliDocFile(file);
   let mod;
   try {
     mod = await LOADERS[options.loader ?? 'user'](file);
   } catch (error) {
-    return {file: name, error};
+    return {file: name, cli, error};
   }
   // `a ?? b ?? c`, exactly: the first value that is not null or undefined,
   // else the last one.
@@ -282,7 +286,7 @@ async function loadAuthored(file, options, lang) {
     lang && (options.root === 'components' || options.root === 'hooks')
       ? translationFor(mod, lang)
       : null;
-  return overlay ? {file: name, doc, overlay} : {file: name, doc};
+  return overlay ? {file: name, cli, doc, overlay} : {file: name, cli, doc};
 }
 
 /**
@@ -338,25 +342,28 @@ export function overlayLanguages(entry) {
  */
 export async function loadTopicFile(docPath, lang) {
   const file = path.basename(docPath);
+  // Only a doc the CLI ships may hold images.
+  const cli = isCliDocFile(docPath);
   let doc;
   try {
     const mod = await importNativeModule(docPath);
-    doc = parseReadableDoc(mod.docs ?? mod.default, file);
+    doc = parseReadableDoc(mod.docs ?? mod.default, file, {cli});
   } catch (error) {
-    return {file, error};
+    return {file, cli, error};
   }
-  if (!lang) return {file, doc};
+  if (!lang) return {file, cli, doc};
   const translationPath = overlayPath(docPath, lang);
-  if (!fs.existsSync(translationPath)) return {file, doc};
+  if (!fs.existsSync(translationPath)) return {file, cli, doc};
   try {
     const translationMod = await importNativeModule(translationPath);
     return {
       file,
+      cli,
       doc,
       overlay: translationMod.docsZh || translationMod.docsDense || null,
     };
   } catch (overlayError) {
-    return {file, doc, overlayError};
+    return {file, cli, doc, overlayError};
   }
 }
 

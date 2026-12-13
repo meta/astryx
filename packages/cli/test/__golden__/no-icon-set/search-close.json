@@ -148,7 +148,7 @@
         "score": "<text>",
         "reason": "<text>",
         "description": "<text>",
-        "import": "@astryxdesign/core/hooks",
+        "import": "@astryxdesign/core/AlertDialog",
         "command": "astryx hook useImperativeAlertDialog",
         "mentions": []
       },

@@ -5,7 +5,7 @@
  * @input A unified diff, a reader for the head tree, and the Changeset
  *   coverage result.
  * @output Findings for checklist items i to l: the item, the file and line,
- *   the rule, and the fix. Size advice for item h, which is never a finding.
+ *   the rule, and the fix. The churn for item h, which is never a finding.
  * @position Called by `scripts/pre-review.mjs`. SYNC: keep each rule in step
  *   with its item in `docs/contributing/pull-requests.md#pre-review-checklist`.
  *   Item j's Core and Lab Effect rule is CI's own, imported from
@@ -26,8 +26,6 @@ import {
 const require = createRequire(import.meta.url);
 const {parseEntry} = require('../changeset-entry-format.cjs');
 
-export const SIZE_GUIDELINE = 2000;
-
 let typescriptModule;
 /** The TypeScript parser, loaded on first use. */
 const typescript = () => (typescriptModule ??= require('typescript'));
@@ -40,26 +38,21 @@ const DIRECTIVE = /eslint-|@ts-|prettier-ignore|@pr-a11y/;
 const RUNTIME = '`architecture:react-component-runtime`';
 
 /**
- * Changed lines a person wrote: not lockfiles, snapshots, or generated files.
- * `changedCountByFile` comes from `readDiff`.
+ * Item h. The files, added lines and removed lines a person wrote: not
+ * lockfiles, snapshots, or generated files. It is an observation. No churn
+ * makes a finding. `churnByFile` comes from `readDiff`.
  */
-export function authoredLineCount(
-  changedCountByFile,
-  isGenerated = () => false,
-) {
-  let total = 0;
-  for (const [file, count] of Object.entries(changedCountByFile)) {
-    if (!LOCKFILE.test(file) && !SNAPSHOT.test(file) && !isGenerated(file)) {
-      total += count;
+export function authoredChurn(churnByFile, isGenerated = () => false) {
+  const churn = {files: 0, added: 0, removed: 0};
+  for (const [file, {added, removed}] of Object.entries(churnByFile)) {
+    if (LOCKFILE.test(file) || SNAPSHOT.test(file) || isGenerated(file)) {
+      continue;
     }
+    churn.files += 1;
+    churn.added += added;
+    churn.removed += removed;
   }
-  return total;
-}
-
-/** Item h. Advice for a change over the size guideline, or null. */
-export function sizeAdvice(authored) {
-  if (authored <= SIZE_GUIDELINE) return null;
-  return `Over ${SIZE_GUIDELINE.toLocaleString('en-US')} authored lines: consider splitting if a smaller change would review more easily.`;
+  return churn;
 }
 
 const DOCUMENT_RECEIVER =

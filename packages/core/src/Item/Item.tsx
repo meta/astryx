@@ -295,7 +295,8 @@ export interface ItemProps extends BaseProps<HTMLElement> {
    * (a menu or a button in `endContent`). An open row closes on a touch tap on
    * its own content, which activates nothing and paints no press. It also
    * closes on a press elsewhere, when the list or page scrolls with focus
-   * outside it, and on Escape.
+   * outside it, and on Escape while focus is inside the open row. A finger
+   * swipe does not move focus into the row.
    *
    * Available on a row whose role permits interactive descendants — a
    * `listitem`, a row with no role — and not served on one whose role forbids
