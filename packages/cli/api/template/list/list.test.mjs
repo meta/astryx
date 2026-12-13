@@ -34,6 +34,12 @@ describe('templateList filters', () => {
     );
   });
 
+  it('refuses an empty type instead of treating it as no filter', () => {
+    expect(() => templateList(templates, {type: ''})).toThrow(
+      /Unknown template type ""/,
+    );
+  });
+
   it('refuses a package that provides no templates', () => {
     expect(() => templateList(templates, {package: '@nope/x'})).toThrow(
       /No templates found in package "@nope\/x"/,

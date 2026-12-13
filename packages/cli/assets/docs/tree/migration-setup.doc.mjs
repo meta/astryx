@@ -31,7 +31,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Treat migration as a product-shell and workflow migration, not a global class replacement. Start by putting the app inside Theme and AppShell, then move one route or surface at a time to design system primitives while keeping existing data, routing, and business logic intact.',
+          text: 'Treat migration as a product-shell and workflow migration, not a global class replacement. Start by putting the app inside `Theme` and `AppShell`, then move one route or surface at a time to design system primitives while keeping existing data, routing, and business logic intact.',
         },
         {
           type: 'prose',
@@ -47,11 +47,11 @@ export const docs = {
           style: 'ordered',
           items: [
             'Install the packages and run `{@command init}` for agent docs, then add the reset, `astryx.css`, and theme CSS imports (see Theme and CSS Setup below).',
-            'Wrap the app root with Theme and choose the initial light, dark, or system mode behavior.',
+            'Wrap the app root with `Theme` and choose the initial light, dark, or system mode behavior.',
             'Make Tailwind and design system CSS layer order explicit before replacing components.',
             'Render the foundation smoke test page and confirm primitives keep their padding before migrating any surface.',
-            'Move the persistent frame first: AppShell, TopNav, SideNav, page content, and mobile navigation. See {@link generic:component-migration}.',
-            'Replace shared primitives: Button, IconButton, TextInput, NumberInput, Switch, CheckboxInput, RadioList, Selector, TabList, Dialog, AlertDialog, Banner, Toast, Badge, Card, Table, and ListItem. See {@link generic:component-migration}.',
+            'Move the persistent frame first: `AppShell`, `TopNav`, `SideNav`, page content, and mobile navigation. See {@link generic:component-migration}.',
+            'Replace shared primitives: `Button`, `IconButton`, `TextInput`, `NumberInput`, `Switch`, `CheckboxInput`, `RadioList`, `Selector`, `TabList`, `Dialog`, `AlertDialog`, `Banner`, `Toast`, `Badge`, `Card`, `Table`, and `ListItem`. See {@link generic:component-migration}.',
             'Replace global workflows: command palette, settings popover, theme toggle, search, filters, create flows, and destructive confirmation dialogs.',
             'Remove legacy Tailwind classes from each completed surface, keeping only token-backed layout utilities or local wrappers that still need to be migrated.',
             'Verify both light and dark modes, keyboard navigation, responsive layout, and empty/error/loading states before moving to the next route. See {@link generic:migration-verification}.',
@@ -101,7 +101,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Mount Theme at the app root so every migrated component reads the same token set. Keep the mode in application state if users can switch between light and dark themes.',
+          text: 'Mount `Theme` at the app root so every migrated component reads the same token set. Keep the mode in application state if users can switch between light and dark themes.',
         },
         {
           type: 'code',

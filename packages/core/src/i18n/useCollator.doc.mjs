@@ -34,7 +34,7 @@ export const docs = {
   ],
   usage: {
     description:
-      'Returns the sanctioned locale-aware comparator for custom sorting. The collator is recreated when the provider locale or an option changes.',
+      'Returns the sanctioned locale-aware comparator for custom sorting. The collator is memoized on the provider locale and on the identity of the options object: an inline options object creates a new collator on every render, so pass a module-level or memoized one.',
     bestPractices: [
       {
         guidance: true,

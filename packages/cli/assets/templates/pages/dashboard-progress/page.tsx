@@ -777,7 +777,7 @@ function TaskProgressDonut() {
       {/* Fixed size rather than a ResponsiveContainer: the ring geometry is
           deliberate, and the card wraps the legend under it rather than
           shrinking it. */}
-      <div {...stylex.props(pageStyles.donutFrame)}>
+      <VStack xstyle={pageStyles.donutFrame}>
         <PieChart
           width={DONUT_SIZE}
           height={DONUT_SIZE}
@@ -803,7 +803,7 @@ function TaskProgressDonut() {
           </Pie>
           <Tooltip content={<TaskDonutTooltip />} />
         </PieChart>
-      </div>
+      </VStack>
       {/* A key, not a table: per-segment figures live in the tooltip. */}
       <VStack gap={2}>
         {TASK_STATUS.map(s => (

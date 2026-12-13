@@ -24,7 +24,7 @@ export default function LayoutContentBasic() {
           </LayoutHeader>
         }
         content={
-          <LayoutContent role="main">
+          <LayoutContent>
             <VStack gap={3}>
               <Heading level={5}>Main Content</Heading>
               <Text type="body" color="secondary">

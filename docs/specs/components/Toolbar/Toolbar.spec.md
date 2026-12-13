@@ -190,7 +190,13 @@ become additional Toolbar-owned anatomy or targets.
 - `family:layout-regions` owns the structural-region vocabulary and records
   Toolbar as a Section-backed contextual action region.
 - `architecture:container-padding` owns the inherited inset and edge-compensation
-  geometry used by the composed Section and Toolbar.
+  geometry used by the composed Section and Toolbar. Toolbar is a container
+  that aligns its contents to its edge: its start and end slots compensate the
+  marked items they hold, ghost and icon Buttons, Tabs and TabLists, exactly
+  as before, and an item with an explicit `edge` is compensated once. The
+  container signal of `architecture:container-padding/INV16` is the target it
+  adopts only when every marked component moves together with no visual
+  change.
 - `architecture:component-theming-surface` owns anatomy qualification, local
   target mapping, and component delegation.
 - `architecture:public-component-api` owns the stable prop and slot surface.

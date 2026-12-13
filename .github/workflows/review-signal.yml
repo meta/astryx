@@ -8,7 +8,8 @@
 #   needs:code-review   — HIGH-RISK code areas: a new package, a new
 #                         component/module (in core — NOT lab, which is the
 #                         canary staging area), any runtime change under
-#                         core/src, or public API surface, NOT confined to
+#                         core/src, public API surface, or any change in
+#                         React Native lab, NOT confined to
 #                         low-risk areas (themes, templates, sandbox, storybook,
 #                         docsite). Requests review from CODEOWNERS. ENGOWNERS
 #                         self-serve code. A DESIGNOWNER author also self-serves
@@ -33,7 +34,8 @@
 # owner approves (code → CODEOWNER; design → DESIGNOWNER
 # or CODEOWNER). For an author with write or admin permission, the review
 # app named in vars.REVIEW_APP also clears the code gate with its latest
-# approval on the exact head. Code detection is path-based and deterministic; design adds a
+# approval on the exact head outside React Native lab, where only an
+# engineering owner's approval clears it. Code detection is path-based and deterministic; design adds a
 # content-based diff score (deterministic too — same diff, same score).
 #
 # HARD GATE (code review only): this emits a "review-required" COMMIT STATUS.
@@ -281,7 +283,8 @@ jobs:
             // Bots (Dependabot, github-actions, etc.) are our own automation,
             // not community contributors, and their PRs (dep bumps, chores) are
             // mechanical and CI-gated. Exempt them from both the review gates
-            // and the community label entirely.
+            // and the community label. In React Native lab only an engineering
+            // owner clears a change, a bot's included (below).
             const authorIsBot = pr.user.type === 'Bot' || /\[bot\]$/.test(author);
 
             // --- Owner sets come from repo VARIABLES (vars.ENGOWNERS /
@@ -352,51 +355,6 @@ jobs:
               return gate;
             }
 
-            // Bot PRs: no gate, no community label. Set the check to success so
-            // a required "review-required" doesn't block them, drop any stray
-            // gate/community labels, and stop. A pull request the review app
-            // opens instead waits for a trainer pass (spec:AST-030 FR15).
-            if (authorIsBot) {
-              core.info(`@${author} is a bot — exempt from review gates.`);
-              const current = pr.labels.map((l) => l.name);
-              for (const name of [CODE, DESIGN, COMMUNITY]) {
-                if (current.includes(name)) {
-                  try {
-                    await github.rest.issues.removeLabel({
-                      owner, repo, issue_number: pr.number, name,
-                    });
-                  } catch (e) {
-                    core.warning(`Could not remove ${name}: ${e.message}`);
-                  }
-                }
-              }
-              if (reviewDecision.needsTrainerPass({author, reviewApp: process.env.REVIEW_APP})) {
-                let passed = false;
-                try {
-                  const reviews = await github.paginate(github.rest.pulls.listReviews, {
-                    owner, repo, pull_number: pr.number, per_page: 100,
-                  });
-                  const headPushedAt = await reviewDecision.readHeadPushedAt({
-                    github, owner, repo, sha: pr.head.sha,
-                  });
-                  passed = reviewDecision.trainerPassed({reviews, headSha: pr.head.sha, headPushedAt, engOwners});
-                } catch (e) {
-                  core.warning(`Could not read exact-head reviews; the trainer pass stays pending: ${e.message}`);
-                }
-                core.info(`@${author} is the review app — trainer pass ${passed ? 'given' : 'pending'}.`);
-                await publishReviewGate(
-                  !passed,
-                  passed
-                    ? reviewDecision.OWNER_CLEARED_TEXT
-                    : reviewDecision.TRAINER_WAITING_TEXT,
-                );
-                return;
-              }
-              await publishReviewGate(false, 'Automated (bot) PR — exempt from code review.');
-              return;
-            }
-
-
             // --- Changed files, at the event's head. ---
             // The status and its diff always describe the event's head: the
             // compare of the event's base and head SHAs names that head's
@@ -438,6 +396,56 @@ jobs:
             const {files, hasSafeBoundaryRename, paths} =
               reviewDecision.classifyReviewSignalPaths(allFiles);
             const isSafeSpace = reviewDecision.isSafeSpace;
+
+            // Bot PRs: no gate, no community label. Set the check to success so
+            // a required "review-required" doesn't block them, drop any stray
+            // gate/community labels, and stop. A pull request the review app
+            // opens instead waits for a trainer pass (spec:AST-030 FR15). In
+            // React Native lab only an engineering owner clears a change, so a
+            // bot's change there takes the gate below.
+            const botNeedsEngineeringOwner =
+              authorIsBot &&
+              !reviewDecision.needsTrainerPass({author, reviewApp: process.env.REVIEW_APP}) &&
+              reviewDecision.touchesReactNativeLab(paths);
+            if (authorIsBot && !botNeedsEngineeringOwner) {
+              core.info(`@${author} is a bot — exempt from review gates.`);
+              const current = pr.labels.map((l) => l.name);
+              for (const name of [CODE, DESIGN, COMMUNITY]) {
+                if (current.includes(name)) {
+                  try {
+                    await github.rest.issues.removeLabel({
+                      owner, repo, issue_number: pr.number, name,
+                    });
+                  } catch (e) {
+                    core.warning(`Could not remove ${name}: ${e.message}`);
+                  }
+                }
+              }
+              if (reviewDecision.needsTrainerPass({author, reviewApp: process.env.REVIEW_APP})) {
+                let passed = false;
+                try {
+                  const reviews = await github.paginate(github.rest.pulls.listReviews, {
+                    owner, repo, pull_number: pr.number, per_page: 100,
+                  });
+                  const headPushedAt = await reviewDecision.readHeadPushedAt({
+                    github, owner, repo, sha: pr.head.sha,
+                  });
+                  passed = reviewDecision.trainerPassed({reviews, headSha: pr.head.sha, headPushedAt, engOwners});
+                } catch (e) {
+                  core.warning(`Could not read exact-head reviews; the trainer pass stays pending: ${e.message}`);
+                }
+                core.info(`@${author} is the review app — trainer pass ${passed ? 'given' : 'pending'}.`);
+                await publishReviewGate(
+                  !passed,
+                  passed
+                    ? reviewDecision.OWNER_CLEARED_TEXT
+                    : reviewDecision.TRAINER_WAITING_TEXT,
+                );
+                return;
+              }
+              await publishReviewGate(false, 'Automated (bot) PR — exempt from code review.');
+              return;
+            }
 
             // Two DIFFERENT categories — do not conflate them:
             //
@@ -500,6 +508,10 @@ jobs:
             if (apiSurface && !newPackage && !newComponent) {
               codeReasons.push('public API surface change');
             }
+            // In React Native lab only an engineering owner clears a change, so
+            // a change there is high-risk whatever it changes.
+            const engineeringOwnerOnly = reviewDecision.touchesReactNativeLab(paths);
+            if (engineeringOwnerOnly) codeReasons.push('React Native lab');
             const coreChange = paths.some(isCoreRuntime);
 
             // ============ DESIGN-AFFECTING ============
@@ -645,7 +657,7 @@ jobs:
             // appearance-only exception below is available only to a DESIGNOWNER;
             // external contributors stay in the normal contribution flow.
             const authorIsOwner = authorIsEng || authorIsDesign;
-            if (!authorIsOwner) codeReasons.push('community contribution');
+            if (!authorIsOwner && !authorIsBot) codeReasons.push('community contribution');
 
             const onlyCoreVisualChange =
               codeReasons.length === 1 && codeReasons[0] === 'core visual change';
@@ -674,7 +686,9 @@ jobs:
             // as satisfied when an entitled owner has approved:
             //   code gate   → an ENGOWNER approval, or — for an author with
             //                 write or admin permission — the review app's
-            //                 (vars.REVIEW_APP) latest verdict, when it approves
+            //                 (vars.REVIEW_APP) latest verdict, when it approves,
+            //                 outside React Native lab, where only an ENGOWNER
+            //                 approval clears
             //   design gate → a DESIGNOWNER approval
             // Only reviews whose commit_id equals this current PR head count.
             // Within that head, each reviewer's latest APPROVED /
@@ -716,6 +730,7 @@ jobs:
                   designOwners,
                   reviewApp,
                   authorHasWrite,
+                  engineeringOwnerOnly,
                 }));
             } catch (e) {
               core.warning(`Could not resolve exact-head reviews: ${e.message}`);
@@ -788,7 +803,7 @@ jobs:
             // on the eng or design team, so the contribution queue is filterable
             // (label:community) separately from the review gates. Absence = team.
             // (authorIsOwner is defined above.)
-            if (!authorIsOwner && !current.includes(COMMUNITY)) toAdd.push(COMMUNITY);
+            if (!authorIsOwner && !authorIsBot && !current.includes(COMMUNITY)) toAdd.push(COMMUNITY);
             if (toAdd.length) {
               await github.rest.issues.addLabels({
                 owner, repo, issue_number: pr.number, labels: toAdd,

@@ -23,20 +23,27 @@ export const docs = {
   ],
   params: [
     {
-      name: 'onReorder',
+      name: 'options',
+      type: 'ReorderableOptions',
+      description:
+        'One options object: `createReorderable({onReorder, isReorderable, handle})`. A bare function is not accepted.',
+      required: true,
+    },
+    {
+      name: 'options.onReorder',
       type: '(move: {key: Key; to: number}) => void',
       description:
         "Called once per committed move (a drop, or each move in reorder mode) with the moved item's key and its index after the move, in the full order of the collection's items. Apply it by rendering the items in their new order. A cancelled move calls nothing. The latest function given is the one called, so the object may be made on every render.",
       required: true,
     },
     {
-      name: 'isReorderable',
+      name: 'options.isReorderable',
       type: '(key: Key) => boolean',
       description:
         'Whether the item with this key can move. An item it rejects shows no handle and cannot be picked up; one at either end of the collection also bounds the others, so nothing drops beyond it and a keyboard move into it is refused. Every item moves without it.',
     },
     {
-      name: 'handle',
+      name: 'options.handle',
       type: "{placement?: 'start' | 'end'; revealBehavior?: 'always' | 'adaptive'}",
       description:
         "Where each item's handle sits and when it shows. `placement` is the item edge it sits at: 'end' (default), after the item's content, or 'start', before it. With `revealBehavior: 'always'`, the handle takes its own place in the item and its grip always shows. With `revealBehavior: 'adaptive'`, the handle shows while its item is hovered or holds the focus where the primary pointer is fine, and always where it is coarse; where it shows only on hover or focus, it takes no space and hangs outside the item's content, so the content keeps its place. The collection takes that room from its container's padding, and moves its items in by any room the padding lacks. Without it, the collection decides: List and TransferList use 'always', and ListInput uses 'adaptive'. The same options serve all three.",
@@ -52,7 +59,7 @@ export const docs = {
   ],
   usage: {
     description:
-      "Makes a collection's rows reorderable. On a touch screen a finger held still on a row's handle for a moment picks it up (a flick on the handle still scrolls): the row stays in its place, dimmed, while a copy of it follows the finger and an accent line marks where it would land; the other rows stay still, the page scrolls near its edges, and on release the rows rearrange. A pen held still on a handle where the primary pointer is coarse picks the row up as a finger does. A mouse, or a pen where the primary pointer is fine, drags a handle at once the same way, and on release the rows glide to their places as under a finger; a cancelled drag puts everything back at once. Without a drag, the handle toggles reorder mode for its row (a click, Space or Enter): each arrow key moves the row a place at once, and Escape or another activation ends the mode, keeping the moves; screen readers hear each move with the row's place and neighbours, and a hint shows the moves and Done as buttons, for taps alone. The reorder code ships with this function: a collection without the prop loads none of it.",
+      "Makes a collection's rows reorderable. Call it with one options object and keep the result stable: `const reorderable = useMemo(() => createReorderable({onReorder}), [])`, then pass `<List reorderable={reorderable}>`. On a touch screen a finger held still on a row's handle for a moment picks it up (a flick on the handle still scrolls): the row stays in its place, dimmed, while a copy of it follows the finger and an accent line marks where it would land; the other rows stay still, the page scrolls near its edges, and on release the rows rearrange. A pen held still on a handle where the primary pointer is coarse picks the row up as a finger does. A mouse, or a pen where the primary pointer is fine, drags a handle at once the same way, and on release the rows glide to their places as under a finger; a cancelled drag puts everything back at once. Without a drag, the handle toggles reorder mode for its row (a click, Space or Enter): each arrow key moves the row a place at once, and Escape or another activation ends the mode, keeping the moves; screen readers hear each move with the row's place and neighbours, and a hint shows the moves and Done as buttons, for taps alone. The reorder code ships with this function: a collection without the prop loads none of it.",
     bestPractices: [
       {
         guidance: true,
@@ -91,11 +98,12 @@ export const docsDense = {
   description:
     "A collection's reorder behavior, for List's reorderable prop; ListItem itemKey on each row.",
   paramDescriptions: {
-    onReorder:
+    options: 'one object: createReorderable({onReorder, isReorderable?, handle?}).',
+    'options.onReorder':
       '({key, to}) once per committed move; to is the index after the move.',
-    isReorderable:
+    'options.isReorderable':
       '(key) => boolean; a rejected row has no handle, and at an end bounds the drop.',
-    handle:
+    'options.handle':
       "{placement: 'start' | 'end', revealBehavior: 'always' | 'adaptive'}; the end by default; List and TransferList default to 'always', ListInput to 'adaptive'.",
   },
   returnDescriptions: {
@@ -104,7 +112,7 @@ export const docsDense = {
   },
   usage: {
     description:
-      'UIKit edit-mode reorder: hold then drag (finger; pen on a coarse primary pointer), drag at once (mouse; pen on a fine one); without a drag, the handle toggles reorder mode (click, Space, Enter), arrows move, Escape ends.',
+      'useMemo(() => createReorderable({onReorder}), []) → List reorderable prop. UIKit edit-mode reorder: hold then drag (finger; pen on a coarse primary pointer), drag at once (mouse; pen on a fine one); without a drag, the handle toggles reorder mode (click, Space, Enter), arrows move, Escape ends.',
     bestPractices: [
       {
         guidance: true,

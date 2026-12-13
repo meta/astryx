@@ -52,6 +52,32 @@ export const FixedHeightWindowing: StoryObj = {
   render: () => <Example />,
 };
 
+function HoverExample() {
+  const virtualization = useTableRowsVirtualization({
+    rowHeight: 56,
+    initialViewportHeight: 320,
+  });
+  return (
+    <VStack height={320}>
+      <Table
+        data={rows}
+        columns={[
+          {key: 'name', header: 'Product'},
+          {key: 'status', header: 'Status'},
+        ]}
+        idKey="id"
+        virtualization={virtualization}
+        isStriped
+        hasHover
+      />
+    </VStack>
+  );
+}
+/** Windowed rows that are striped and take a hover fill. */
+export const StripedHoverWindowing: StoryObj = {
+  render: () => <HoverExample />,
+};
+
 function InCard() {
   const virtualization = useTableRowsVirtualization({
     rowHeight: 56,

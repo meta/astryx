@@ -106,18 +106,20 @@ export const docs = {
           type: 'list',
           style: 'unordered',
           items: [
-            'Tooltip, HoverCard, and Popover, and any prop that shows one (such as the Button `tooltip`)',
-            'DropdownMenu, MoreMenu, and ContextMenu',
-            'Selector, MultiSelector, ComplexSelector, Typeahead, and PowerSearch (dropdown surfaces)',
-            'DateInput, DateRangeInput, and DateTimeInput (calendar popovers)',
-            'Tokenizer (suggestion menu)',
-            'The overflow and flyout menus in Breadcrumbs, TabList, TopNav, and SideNav',
-            'Carousel (anchored controls)',
+            '`Tooltip`, `HoverCard`, and `Popover`, and any prop that shows one (such as the `Button` `tooltip`)',
+            '`DropdownMenu`, `MoreMenu`, and `ContextMenu`',
+            '`Selector`, `MultiSelector`, `ComplexSelector`, `Typeahead`, and `PowerSearch` (dropdown surfaces)',
+            '`DateInput`, `DateRangeInput`, and `DateTimeInput` (calendar popovers)',
+            '`Tokenizer` (suggestion menu)',
+            'The overflow and flyout menus in `Breadcrumbs`, `TabList`, `TopNav`, and `SideNav`',
+            '`Carousel` (anchored controls)',
+            '`Outline` (the active-item indicator is anchored to the active item)',
+            'The keyboard hints of `Toolbar`, `TabList`, `SegmentedControl`, and a reorderable `List`',
           ],
         },
         {
           type: 'prose',
-          text: 'If your product opens no menus, popovers, tooltips, or dropdowns, it has no anchor-positioning requirement; it needs only `light-dark()` (Tier 2 and up) for correct theme colors. Page layout, typography, forms, buttons, cards, and tables work down to Tier 2 with no special handling.',
+          text: 'If your product opens no menus, popovers, tooltips, or dropdowns and uses none of the components above, it has no anchor-positioning requirement; it needs only `light-dark()` (Tier 2 and up) for correct theme colors. Page layout, typography, forms, buttons, cards, and tables work down to Tier 2 with no special handling.',
         },
       ],
     },
@@ -149,11 +151,11 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: "On a phone, the components that respond to the on-screen keyboard, a fully expanded `height='tall'` BottomSheet and ChatLayout's composer, measure it the same way: the layout viewport's height minus the visual viewport's height times its scale. Where the visual viewport shrinks for the keyboard, as in Safari on iOS in the browser and as a home-screen app, in Firefox for Android and in Chrome on Android, they keep the focused field and the surface around it above the keyboard and leave the page where it was. If Firefox for Android pans to the field, they put the page back within a couple of frames.",
+          text: "On a phone, the components that respond to the on-screen keyboard, a fully expanded `height='tall'` `BottomSheet` and `ChatLayout`'s composer, measure it the same way: the layout viewport's height minus the visual viewport's height times its scale. Where the visual viewport shrinks for the keyboard, as in Safari on iOS in the browser and as a home-screen app, in Firefox for Android and in Chrome on Android, they keep the focused field and the surface around it above the keyboard and leave the page where it was. If Firefox for Android pans to the field, they put the page back within a couple of frames.",
         },
         {
           type: 'prose',
-          text: 'In Chrome on Android, ChatLayout\u2019s composer rides the keyboard as Gboard slides it up and down. A Tall BottomSheet\u2019s focused field rides the keyboard as Gboard slides it up, and as Gboard slides it down after the field loses focus. The scroll room stays until the keyboard is down. A hide Chrome reports late, such as Back, which keeps the focus, rides down from Chrome\u2019s report. When the keyboard is reported, the sheet places the field just above it in that same frame, so Chrome has no covered field to pan to; if Chrome pans anyway, the sheet puts the page back when that pan ends. Chrome follows your viewport setting, which Astryx documents and never sets: your app owns its viewport `<meta>` element. By default (`interactive-widget=resizes-visual`) Chrome lays the keyboard over the page and pans to a focused field elsewhere on the page. With `interactive-widget=resizes-content` it shrinks the layout viewport instead, so content anchored to the bottom sits above the keyboard, and those components measure no keyboard and change nothing: the browser has already made the room.',
+          text: 'In Chrome on Android, `ChatLayout`\u2019s composer rides the keyboard as Gboard slides it up and down. A Tall `BottomSheet`\u2019s focused field rides the keyboard as Gboard slides it up, and as Gboard slides it down after the field loses focus. The scroll room stays until the keyboard is down. A hide Chrome reports late, such as Back, which keeps the focus, rides down from Chrome\u2019s report. When the keyboard is reported, the sheet places the field just above it in that same frame, so Chrome has no covered field to pan to; if Chrome pans anyway, the sheet puts the page back when that pan ends. Chrome follows your viewport setting, which Astryx documents and never sets: your app owns its viewport `<meta>` element. By default (`interactive-widget=resizes-visual`) Chrome lays the keyboard over the page and pans to a focused field elsewhere on the page. With `interactive-widget=resizes-content` it shrinks the layout viewport instead, so content anchored to the bottom sits above the keyboard, and those components measure no keyboard and change nothing: the browser has already made the room.',
         },
         {
           type: 'code',

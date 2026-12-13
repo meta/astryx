@@ -58,13 +58,19 @@ function withPublisher(root) {
   };
 }
 
-// A pnpm stand-in: logs each call; FAIL_PACKAGE always fails, FAIL_ONCE
-// fails its first publish only (the transparency log's 409, then success).
+// A pnpm stand-in: logs each call and rejects the configured number of
+// signatures for one package before succeeding. FAIL_PACKAGE always fails.
 const PNPM_STUB =
   '#!/bin/sh\nprintf "%s\\n" "$*" >> "$PUBLISH_LOG"\n' +
   '[ -z "$FAIL_PACKAGE" ] || case "$*" in *"$FAIL_PACKAGE"*) exit 1;; esac\n' +
-  'if [ -n "$FAIL_ONCE" ]; then case "$*" in *"$FAIL_ONCE"*)\n' +
-  '  [ -f "$PUBLISH_LOG.once" ] || { : > "$PUBLISH_LOG.once"; echo "(409) an equivalent entry already exists in the transparency log" >&2; exit 1; };;\n' +
+  'if [ -n "$FAIL_SIGNATURE_PACKAGE" ]; then case "$*" in *"$FAIL_SIGNATURE_PACKAGE"*)\n' +
+  '  count=0\n' +
+  '  [ ! -f "$PUBLISH_LOG.count" ] || read -r count < "$PUBLISH_LOG.count"\n' +
+  '  if [ "$count" -lt "${FAIL_SIGNATURE_COUNT:-1}" ]; then\n' +
+  '    printf "%s\\n" "$((count + 1))" > "$PUBLISH_LOG.count"\n' +
+  '    echo "error creating tlog entry" >&2\n' +
+  '    exit 1\n' +
+  '  fi;;\n' +
   'esac; fi\n';
 
 /*
@@ -126,7 +132,8 @@ async function startRegistryStub(root, nativeStatuses) {
 async function runCanaryPublish({
   nativeStatuses,
   failingPackage = '',
-  failOnce = '',
+  failSignatureFor = '',
+  signatureFailures = 1,
 }) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-canary-publish-'));
   const publishLog = path.join(root, 'publish.log');
@@ -154,24 +161,23 @@ async function runCanaryPublish({
 
     const runnerTemp = path.join(root, 'runner-temp');
     fs.mkdirSync(runnerTemp, {recursive: true});
-    const result = spawnSync(
-      'bash',
-      ['-c', step(canary, 'Publish canary versions').run],
-      {
-        cwd: root,
-        encoding: 'utf8',
-        env: {
-          ...process.env,
-          ...publisherEnv,
-          FAIL_ONCE: failOnce,
-          FAIL_PACKAGE: failingPackage,
-          CANARY_VERSION: '0.7.4-canary.gabcdef1',
-          PATH: `${path.join(root, 'bin')}:${process.env.PATH}`,
-          PUBLISH_LOG: publishLog,
-          RUNNER_TEMP: runnerTemp,
-        },
+    const publishStep = step(canary, 'Publish canary versions');
+    const result = spawnSync('bash', ['-c', publishStep.run], {
+      cwd: root,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        ...publishStep.env,
+        ...publisherEnv,
+        FAIL_SIGNATURE_PACKAGE: failSignatureFor,
+        FAIL_SIGNATURE_COUNT: String(signatureFailures),
+        FAIL_PACKAGE: failingPackage,
+        CANARY_VERSION: '0.7.4-canary.gabcdef1',
+        PATH: `${path.join(root, 'bin')}:${process.env.PATH}`,
+        PUBLISH_LOG: publishLog,
+        RUNNER_TEMP: runnerTemp,
       },
-    );
+    });
     return {
       ...result,
       requests: registry.requests(),
@@ -239,7 +245,8 @@ function runStablePublish({
           ...process.env,
           ...publisherEnv,
           DRY_RUN: 'false',
-          FAIL_ONCE: failOnce,
+          FAIL_SIGNATURE_PACKAGE: failOnce,
+          FAIL_SIGNATURE_COUNT: '1',
           FAIL_PACKAGE: failingPackage,
           GITHUB_OUTPUT: githubOutput,
           PATH: `${path.join(root, 'bin')}:${process.env.PATH}`,
@@ -772,7 +779,7 @@ describe('stable and canary publication authority', () => {
 
   it('retries a canary whose first signature is rejected, and passes', async () => {
     const result = await runCanaryPublish({
-      failOnce: 'packages/themes/neutral',
+      failSignatureFor: 'packages/themes/neutral',
       nativeStatuses: '200',
     });
 
@@ -782,6 +789,25 @@ describe('stable and canary publication authority', () => {
         .split('\n')
         .filter(line => line.startsWith('publish ./packages/themes/neutral')),
     ).toHaveLength(2);
+  });
+
+  it('recovers when the transparency log rejects three canary signatures', async () => {
+    const result = await runCanaryPublish({
+      failSignatureFor: 'packages/themes/neutral',
+      signatureFailures: 3,
+      nativeStatuses: '200',
+    });
+
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+    expect(
+      result.published
+        .split('\n')
+        .filter(line => line.startsWith('publish ./packages/themes/neutral')),
+    ).toEqual(
+      Array(4).fill(
+        'publish ./packages/themes/neutral --tag canary --provenance --access public --no-git-checks',
+      ),
+    );
   });
 
   it('keeps publishing stable packages after one fails, then fails the step', () => {

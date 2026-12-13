@@ -98,6 +98,7 @@ export const CategoricalX: Story = {
  * need not match the data points. Categorical X uses the same rows.
  */
 export const ContinuousX: Story = {
+  parameters: {controls: {disable: true}},
   args: {
     horizontal: false,
     vertical: true,

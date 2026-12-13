@@ -1,13 +1,16 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
+'use client';
+
 import {useState} from 'react';
 import {Lightbox} from '@astryxdesign/core/Lightbox';
+import {Button} from '@astryxdesign/core/Button';
 
 export default function LightboxShowcase() {
   const [isOpen, setIsOpen] = useState(false);
   return (
     <>
-      <button onClick={() => setIsOpen(true)}>View image</button>
+      <Button label="View image" onClick={() => setIsOpen(true)} />
       <Lightbox
         isOpen={isOpen}
         onOpenChange={setIsOpen}
