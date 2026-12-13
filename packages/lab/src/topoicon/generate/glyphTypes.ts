@@ -14,7 +14,7 @@
  */
 
 import type {FilledRule} from './renderer';
-import type {Variant} from '../format/types';
+import type {DecodedVariant} from '../format/types';
 
 // ------------------------------------------------------------ glyph axes
 
@@ -121,7 +121,7 @@ export interface AxisResult {
 /** A glyph as an icon set renders it: its variants, and optional own axes and deltas. */
 export interface SetGlyph {
   readonly name?: string;
-  readonly variants: Readonly<Record<string, Variant>>;
+  readonly variants: Readonly<Record<string, DecodedVariant>>;
   /** The glyph's own value axes, as the glyph file stores them. */
   readonly axes?: unknown;
   /** Drawn variants by axis value, e.g. `{'weight=600': 'outline@700'}`. */

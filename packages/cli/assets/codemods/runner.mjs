@@ -13,7 +13,10 @@ import * as path from 'node:path';
 import * as p from './term-log.mjs';
 import {humanLog} from '../../foundation/response/json.mjs';
 import {runCodeCodemod, runConfigCodemod} from './run-codemod.mjs';
-import {createFileProtectionResolver} from '../../foundation/fs/file-protection.mjs';
+import {
+  createFileProtectionResolver,
+  describeProtections,
+} from '../../foundation/fs/file-protection.mjs';
 
 // Known corruption patterns that indicate a broken transform.
 // Each entry: [regex, human-readable description]
@@ -452,9 +455,7 @@ async function runProjectCodemod(
       ...(item.command ? {command: item.command} : {}),
     }));
     protectedFiles.push(...rows);
-    log.warn(
-      `    ! ${rel(file)} — protected by ${rows.map(item => item.declaration).join('; ')}`,
-    );
+    log.warn(`    ! ${rel(file)} — ${describeProtections(rows)}`);
   }
 
   const writes = plan.writes.filter(write => !blocked.has(write.path));

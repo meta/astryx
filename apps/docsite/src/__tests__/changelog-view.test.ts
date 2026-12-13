@@ -216,6 +216,7 @@ describe('ChangelogNotes', () => {
       createElement(ChangelogNotes, {
         markdown: '# 0.0.9\n\nNotes',
         componentNames: [],
+        bareNameCutoff: null,
         page,
         pageCount,
         slug: 'cli',

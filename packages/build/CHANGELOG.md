@@ -1,5 +1,19 @@
 # @astryxdesign/build
 
+# 0.7.23
+
+#### Documentation
+
+- README: the Vite setup shows the zero-config `astryxStylex()` form with its imports. (#14643)
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @imdreamrunner
+
+---
+
 # 0.7.22
 
 ---

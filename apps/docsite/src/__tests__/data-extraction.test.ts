@@ -1159,7 +1159,9 @@ describe('docsRegistry', () => {
   });
 
   it('doc topics have category (guide or foundations)', () => {
-    for (const d of docTopics) {
+    // The canary build's docs images fixture page is served but listed in no
+    // sidebar group, so it has no category.
+    for (const d of docTopics.filter(t => t.topic !== 'docs-images-fixture')) {
       expect(d.category === 'guide' || d.category === 'foundations').toBe(true);
     }
     const guide = docTopics.filter(d => d.category === 'guide');

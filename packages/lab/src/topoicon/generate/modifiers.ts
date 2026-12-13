@@ -23,6 +23,7 @@ import {svgOpen} from './emit';
 import {parse as parsePath, pointAt} from './modulate';
 import {escapeXml} from '../format/svgEscape';
 import type {IconColors, Loop, Point} from '../format/types';
+import {realmValue} from '../format/realm';
 
 const GRID = 24;
 const DEFAULT_STROKE = 2;
@@ -73,27 +74,6 @@ interface MaskIdCounter {
 
 function isMaskIdCounter(value: unknown): value is MaskIdCounter {
   return isRecord(value) && typeof value.next === 'number';
-}
-
-/**
- * The value under `key` in this JavaScript realm, created on first use. A
- * value that `accepts` rejects stays in place, and this copy keeps its own.
- * Core has the same helper, but no package entry exposes it to Lab, and this
- * library imports nothing from Core.
- */
-function realmValue<T>(
-  key: symbol,
-  create: () => T,
-  accepts: (value: unknown) => value is T,
-): T {
-  const realm = globalThis as typeof globalThis & {[key: symbol]: unknown};
-  if (Object.hasOwn(realm, key)) {
-    const existing = realm[key];
-    return accepts(existing) ? existing : create();
-  }
-  const value = create();
-  realm[key] = value;
-  return value;
 }
 
 /**

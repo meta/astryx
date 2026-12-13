@@ -21,6 +21,7 @@ import {
   discoverAllUnresolved,
   pkgOf,
   matchTemplateName,
+  templateLookupIds,
 } from '../../foundation/discovery/template-adapter.mjs';
 import {
   docPackageManager,
@@ -30,7 +31,7 @@ import {
 import {AstryxError} from '../error.mjs';
 import {ERROR_CODES} from '../../foundation/response/error-codes.mjs';
 import {orderByAffinity} from '../../foundation/text/suggest-order.mjs';
-import {templateList} from './list/list.mjs';
+import {assertTemplateType, templateList} from './list/list.mjs';
 import {templateShow} from './show/show.mjs';
 import {templateSkeleton} from './skeleton/skeleton.mjs';
 import {templateCopy} from './copy/copy.mjs';
@@ -155,7 +156,7 @@ async function templateRead(name, options = {}) {
       name ? '<name>' : null,
       list ? '--list' : null,
       skeleton ? '--skeleton' : null,
-      type ? '--type' : null,
+      type != null ? '--type' : null,
       packageFilter ? '--package' : null,
     ].filter(Boolean);
     if (ignored.length > 0) {
@@ -205,6 +206,8 @@ async function templateRead(name, options = {}) {
     });
   }
 
+  if (type != null) assertTemplateType(type);
+
   const templates =
     packageFilter === '@astryxdesign/core'
       ? await discoverAllUnresolved(cwd)
@@ -249,6 +252,38 @@ async function templateRead(name, options = {}) {
   if (name && candidates.length === 0) {
     /** @param {{dirName: string, name?: string}} t */
     const namesOf = t => [t.dirName, t.name];
+    // A filter, not the name, can leave out a template with this id.
+    // Name the filter and list those templates.
+    // Outside --package @astryxdesign/core, the catalog drops a Core
+    // template that an active integration template replaces. List that
+    // replacement: the bare id selects it.
+    const replacedHere = packageFilter !== '@astryxdesign/core';
+    const outside =
+      type === 'page' ||
+      type === 'block' ||
+      (type === undefined && packageFilter)
+        ? templates.filter(t =>
+            replacedHere
+              ? templateLookupIds(t).includes(name)
+              : t.dirName === name,
+          )
+        : [];
+    if (outside.length > 0) {
+      const listed = outside.map(t => ({
+        name: t.dirName,
+        reason: `${t.type} template in ${pkgOf(t)}${t.dirName === name ? '' : ` that replaces ${name}`}`,
+      }));
+      /** @type {Map<import('../../foundation/response/base').Suggestion, (typeof outside)[number]>} */
+      const listedFrom = new Map(listed.map((s, i) => [s, outside[i]]));
+      throw new AstryxError(
+        `No ${type ? `${type} ` : ''}template "${name}"${packageFilter ? ` in package "${packageFilter}"` : ''}`,
+        await withOtherCommandHint(name, listed, cwd, s => {
+          const template = listedFrom.get(s);
+          return template ? namesOf(template) : [s.name];
+        }),
+        ERROR_CODES.ERR_UNKNOWN_TEMPLATE,
+      );
+    }
     const ordered = orderByAffinity(name, templates, namesOf, {
       closest: true,
       typos: true,
