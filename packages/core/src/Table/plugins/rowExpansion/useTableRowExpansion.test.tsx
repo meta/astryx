@@ -2,6 +2,7 @@
 
 import {describe, it, expect, vi, beforeEach} from 'vitest';
 import {render, screen, fireEvent, act} from '@testing-library/react';
+import {createPortal} from 'react-dom';
 import {renderToString} from 'react-dom/server';
 import {useCallback, useState} from 'react';
 import {Table} from '../../Table';
@@ -1010,6 +1011,114 @@ describe('useTableRowExpansion (detail panel)', () => {
       const spy = vi.spyOn(document, 'getSelection').mockReturnValue(selection);
       fireEvent.click(screen.getByText('Ada'));
       expect(screen.getByTestId('panel')).toBeInTheDocument();
+      spy.mockRestore();
+      outside.remove();
+    });
+
+    it('toggles on a click from portalled cell content', () => {
+      // The menu renders outside the row, but expansion keeps its released
+      // behavior until its owner opts into the portal check, so the press
+      // still toggles the row.
+      function CellWithMenu({name}: {name: string}) {
+        return (
+          <>
+            {name}
+            {createPortal(
+              <span data-testid="row-menu">Row menu</span>,
+              document.body,
+            )}
+          </>
+        );
+      }
+      render(
+        <Harness
+          hasRowClickExpansion
+          columnsOverride={[
+            {
+              key: 'name',
+              header: 'Name',
+              renderCell: item => <CellWithMenu name={item.name} />,
+            },
+          ]}
+        />,
+      );
+      fireEvent.click(screen.getAllByTestId('row-menu')[0]);
+      expect(screen.getByTestId('panel')).toHaveTextContent('Ada: Ada bio');
+    });
+
+    it('toggles on a click inside a nested table', () => {
+      // A press in an inner row still toggles the outer row: expansion
+      // keeps its released behavior until its owner opts into the
+      // nested-row check.
+      render(
+        <Harness
+          hasRowClickExpansion
+          columnsOverride={[
+            {
+              key: 'name',
+              header: 'Name',
+              renderCell: item => (
+                <table>
+                  <tbody>
+                    <tr>
+                      <td data-testid={`nested-${item.id}`}>{item.name}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              ),
+            },
+          ]}
+        />,
+      );
+      fireEvent.click(screen.getByTestId('nested-a'));
+      expect(screen.getByTestId('panel')).toHaveTextContent('Ada: Ada bio');
+    });
+
+    it('toggles on a click on a read-only control', () => {
+      // The shared guard excludes read-only scopes, but expansion keeps
+      // its released behavior until its owner opts in.
+      render(
+        <Harness
+          hasRowClickExpansion
+          columnsOverride={[
+            {
+              key: 'name',
+              header: 'Name',
+              renderCell: item => (
+                <span aria-readonly="true" data-testid={`ro-${item.id}`}>
+                  {item.name}
+                </span>
+              ),
+            },
+          ]}
+        />,
+      );
+      fireEvent.click(screen.getByTestId('ro-a'));
+      expect(screen.getByTestId('panel')).toHaveTextContent('Ada: Ada bio');
+    });
+
+    it('toggles when a selection anchored outside covers the row', () => {
+      // Only a selection starting inside the row suppresses the toggle: a
+      // drag that starts elsewhere and covers the row still toggles it.
+      render(<Harness hasRowClickExpansion />);
+      const cell = screen.getByText('Ada');
+      const outside = document.createElement('p');
+      outside.textContent = 'elsewhere';
+      document.body.appendChild(outside);
+      const selection = {
+        isCollapsed: false,
+        anchorNode: outside.firstChild,
+        rangeCount: 1,
+        getRangeAt: () => ({
+          collapsed: false,
+          startContainer: outside.firstChild,
+          endContainer: cell.firstChild ?? cell,
+        }),
+        toString: () => 'elsewhereAda',
+      } as unknown as Selection;
+      const spy = vi.spyOn(document, 'getSelection').mockReturnValue(selection);
+      fireEvent.click(cell);
+      expect(screen.getByTestId('panel')).toHaveTextContent('Ada: Ada bio');
       spy.mockRestore();
       outside.remove();
     });

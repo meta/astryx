@@ -9,7 +9,8 @@
  */
 
 import {describe, it, expect, vi} from 'vitest';
-import {render, screen, within} from '@testing-library/react';
+import {render, screen, within, fireEvent} from '@testing-library/react';
+import {createPortal} from 'react-dom';
 import userEvent from '@testing-library/user-event';
 import {useState} from 'react';
 import {Table} from '../../Table';
@@ -533,6 +534,155 @@ describe('useTableTreeData — row-click expansion', () => {
     render(<TreeWithReadonly />);
     await user.click(screen.getByTestId('readonly-src'));
     expect(screen.getByText('components')).toBeInTheDocument();
+  });
+
+  it('toggles on a click from portalled cell content', async () => {
+    // The menu renders outside the row, but tree keeps its released
+    // behavior until its owner opts into the portal check, so the press
+    // still toggles the row.
+    const user = userEvent.setup();
+    function TreeWithMenu() {
+      const {visibleData, treeConfig} = useTableTreeState<FileRow>({
+        data: fileTree,
+        idKey: 'id',
+      });
+      const tree = useTableTreeData({
+        ...treeConfig,
+        hasRowClickExpansion: true,
+      });
+      return (
+        <Table
+          data={visibleData}
+          columns={[
+            {
+              key: 'name',
+              header: 'Name',
+              renderCell: item => (
+                <>
+                  {item.name}
+                  {createPortal(
+                    <span data-testid={`menu-${item.id}`}>Row menu</span>,
+                    document.body,
+                  )}
+                </>
+              ),
+            },
+          ]}
+          idKey="id"
+          plugins={{tree}}
+        />
+      );
+    }
+    render(<TreeWithMenu />);
+    await user.click(screen.getByTestId('menu-src'));
+    expect(screen.getByText('components')).toBeInTheDocument();
+  });
+
+  it('toggles on a click inside a nested table', async () => {
+    // A press in an inner row still toggles the outer row: tree keeps its
+    // released behavior until its owner opts into the nested-row check.
+    const user = userEvent.setup();
+    function TreeWithNestedTable() {
+      const {visibleData, treeConfig} = useTableTreeState<FileRow>({
+        data: fileTree,
+        idKey: 'id',
+      });
+      const tree = useTableTreeData({
+        ...treeConfig,
+        hasRowClickExpansion: true,
+      });
+      return (
+        <Table
+          data={visibleData}
+          columns={[
+            {
+              key: 'name',
+              header: 'Name',
+              renderCell: item => (
+                <table>
+                  <tbody>
+                    <tr>
+                      <td data-testid={`nested-${item.id}`}>{item.name}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              ),
+            },
+          ]}
+          idKey="id"
+          plugins={{tree}}
+        />
+      );
+    }
+    render(<TreeWithNestedTable />);
+    await user.click(screen.getByTestId('nested-src'));
+    expect(screen.getByText('components')).toBeInTheDocument();
+  });
+
+  it('toggles on a click on a read-only control', async () => {
+    // The shared guard excludes read-only scopes, but tree keeps its
+    // released behavior until its owner opts in.
+    const user = userEvent.setup();
+    function TreeWithReadonlyScope() {
+      const {visibleData, treeConfig} = useTableTreeState<FileRow>({
+        data: fileTree,
+        idKey: 'id',
+      });
+      const tree = useTableTreeData({
+        ...treeConfig,
+        hasRowClickExpansion: true,
+      });
+      return (
+        <Table
+          data={visibleData}
+          columns={[
+            {
+              key: 'name',
+              header: 'Name',
+              renderCell: item => (
+                <span aria-readonly="true" data-testid={`ro-${item.id}`}>
+                  {item.name}
+                </span>
+              ),
+            },
+          ]}
+          idKey="id"
+          plugins={{tree}}
+        />
+      );
+    }
+    render(<TreeWithReadonlyScope />);
+    await user.click(screen.getByTestId('ro-src'));
+    expect(screen.getByText('components')).toBeInTheDocument();
+  });
+
+  it('toggles when a selection anchored outside covers the row', async () => {
+    // Only a selection starting inside the row suppresses the toggle: a
+    // drag that starts elsewhere and covers the row still toggles it.
+    render(<TreeTable hasRowClickExpansion />);
+    const cell = within(getRowByText('src')).getByText('src');
+    const outside = document.createElement('p');
+    outside.textContent = 'elsewhere';
+    document.body.appendChild(outside);
+    const selection = {
+      isCollapsed: false,
+      anchorNode: outside.firstChild,
+      rangeCount: 1,
+      getRangeAt: () => ({
+        collapsed: false,
+        startContainer: outside.firstChild,
+        endContainer: cell.firstChild ?? cell,
+      }),
+      toString: () => 'elsewheresrc',
+    } as unknown as Selection;
+    const spy = vi.spyOn(document, 'getSelection').mockReturnValue(selection);
+    try {
+      fireEvent.click(cell);
+      expect(screen.getByText('components')).toBeInTheDocument();
+    } finally {
+      spy.mockRestore();
+      outside.remove();
+    }
   });
 
   it('is a no-op on flat data even when hasRowClickExpansion is set', async () => {
