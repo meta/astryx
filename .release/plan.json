@@ -1,0 +1,680 @@
+{
+  "schemaVersion": 2,
+  "version": "0.7.24",
+  "branch": "release/v0.7.24",
+  "cutSha": "0c1de68c37116a945cd5ca72482464c9cfe6db50",
+  "changesets": [
+    {
+      "path": ".changeset/astryx-template-name-skeleton-reads-the-page-fro-t8rx.md",
+      "sha256": "eb2d157e8c5c594772f6584ad0bbc9bf1bd4e57050872ce29a13259a0ccb6cda",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`astryx template <name> --skeleton` reads the page's layout from its parsed JSX instead of text lines, so it no longer finds the page by the first `return (`, ends a tag at the first `>`, puts a slot element's props on its parent, or skips a stack for setting no spacing. (#14726)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/build-playbook-flag-checks.md",
+      "sha256": "3a0783ce9a2cc2b5f60f601e35504fce4cb8689bb95a1718cfb6c1387e816cd8",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`astryx build` with no query now refuses an unknown `--type` or a `--limit` that is not a positive integer, as it does with a query and as its exit codes say. Before, `astryx build --type componet` or `astryx build --limit 0` printed the playbook and exited 0, so the typo went unnoticed. The `build()` function does the same: with no query it now throws `ERR_INVALID_ARGUMENT` for those options instead of returning the playbook. A known `--type` and a positive integer `--limit` still give the playbook, which they do not filter.",
+      "contributors": [
+        "dante01yoon"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/callback-prop-docs-types.md",
+      "sha256": "869a7b79c99339b3e188b8ef7dc04643016ff4ed2181f7a6bfa8b3d7dc8dd31f",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "`ChatComposerInput`'s `onKeyDown` and `onPaste` rows type their parameters with React's events (`KeyboardEvent<HTMLDivElement>`; `ClipboardEvent<HTMLDivElement>` and `string`).",
+      "contributors": [
+        "nynexman4464"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/charts-core-internal-entries.md",
+      "sha256": "b23897889e761f912e8027853bdea9c70625503823d91ed9274558df31dba136",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "chore",
+      "headline": "Internal: the headers of the `internal/shared-context` and `internal/committed-ref` entries say that Charts may import them too. A consumer sees no change.",
+      "contributors": [
+        "marie-lucas"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/cli-protected-file-message.md",
+      "sha256": "d75755271a610fdffb1fb5af6ae629760b7f740775edcd648c5bdf8d3dc23c2f",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Config errors from `astryx init` and `astryx experimental icon use`, and upgrade codemod warnings, now show an ignored file as `protected (excluded by .gitignore)` instead of `protected by excluded by .gitignore`. Other protection reasons, such as a symbolic link or a path outside the operation root, read the same way.",
+      "contributors": [
+        "dante01yoon"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/cli-sub-component-examples.md",
+      "sha256": "f5dc1e2defafb5c7586223b2cbf61f5fa3a647c8ac4bea8c71ad8ad3ba2cb7cd",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "The default `astryx component <Name>` answer (`--detail compact`) for a component documented inside another component's doc takes its Usage section from that component's own examples. Before, the scoped doc it read held no examples, so that answer built a line from required props, or printed no Usage section when the component has none. `--detail brief`, `--detail full` and `--json` are unchanged.",
+      "contributors": [
+        "nynexman4464"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/codeblock-upgrade-factory-binding.md",
+      "sha256": "fe46befcf9c55c4667f9c8b1251c754caea4d1b443ac79cb31fa54c74b54592f",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "The `CodeBlock` tokenizer migration generates calls to a value import of `createCodeLanguage` that is visible at the rewritten blocks, even when the file has a type-only import or a shadowed alias.",
+      "contributors": [
+        "jonxsong"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/commentpin-forced-focus-outline.md",
+      "sha256": "72e4a2e93344f0ec085a53f675c2e518bc6d7fb4b8261b92ab9880023dcc4fe0",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A highlighted `CommentPin` shows where keyboard focus is in forced colors, whatever palette the system uses. Before, its focus outline kept the theme's focus color: on a light page under a dark high-contrast palette it was dark gray on a black canvas (1.2:1), and on a dark page under a light palette light gray on white (1.1:1). It now takes the `Highlight` system color, the color the browser gives an unhighlighted pin's focus outline in forced colors. Nothing changes outside forced colors.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/component-compact-list-cli-prefix.md",
+      "sha256": "003b8847bab9b1494be3025f183b25642c5efcecbf072dfec43d91917ac22e63",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`astryx component --list --detail compact` names the commands in a component's description with the project's command, as a read of that component already does. Before, the list printed a bare `astryx …` command, for example `` `astryx hook useCollapsible` `` in `Collapsible`'s description, which does not run in a project without a global `astryx`. Under `--json` the `description` field keeps the bare command, as before.",
+      "contributors": [
+        "dante01yoon"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/component-read-language-commands.md",
+      "sha256": "d2f45347d464c79c56f245f24ad914816b1193bbbb234d4d506cedf07be0c1b7",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A component read with `--zh`, `--dense` or `--lang zh|dense` now keeps the requested language or format in the follow-up commands it prints, when it prints them: the `--props` and `--detail full` commands, and the commands that read the component's pieces, in the default short answer and at `--detail full`. The short answer of a hook documented with props (`hook <name> --zh --detail compact`) does the same. Before, those commands left the option out, so running one as printed gave the default doc.",
+      "contributors": [
+        "dante01yoon"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/discover-nearest-manifest.md",
+      "sha256": "f7a31818e06529b9a1cbf6337ce4f88cc6c0d56c766b47edf45739ba65db43c8",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "When run from a subdirectory, `astryx discover` omits catalog packages declared by name in the nearest `package.json` from its available list.",
+      "contributors": [
+        "jonxsong"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/docs-description-cli-prefix.md",
+      "sha256": "f6c2b55f3db3612abee5ef496a73b0b241f77bec8860e73281156e7b9eb16cee",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`astryx docs` text names the commands in a doc's description with the project's command, as it already did in the doc's body and in namespace summaries: in a topic read, its `--index`, the rows of `astryx docs`, and the suggestions after an unknown topic. Before, these printed a bare `astryx …` command, for example `` `astryx init --to` `` in `docs cli/skill-places`, which does not run in a project without a global `astryx`. Under `--json`, `description` fields and an error's `suggestions` keep the bare command, as before. A skill's text, in `astryx docs skills/<name>` and in the body of each `SKILL.md` that `astryx` writes, now names a command in its doc's description with the project's command, as the body already did. The skill's own `description` keeps the bare command in the `SKILL.md` front matter, the `astryx docs skills` rows and `--json`; in text, the suggestions after an unknown skill name its commands with the project's command.",
+      "contributors": [
+        "dante01yoon"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/docs-image-blocks.md",
+      "sha256": "a4db7956777708cb24df63c5d6030194fb7ddfd7ee873a964ce50dd1894110a2",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "Docs the CLI ships can show pictures: an `image` block in a section, and a picture on a do or don't item (`{text, image}`). `astryx docs`, `--json` and `docs()` print each picture as its text alternative (an `Image: <alt>` line, or an item's text then `(Image: <alt>)`), so their response types and the `ReferenceContentBlock` union are unchanged. `docs(topic, section, {images: true})` returns the pictures themselves, with docsite paths, through its own `…WithImages` response types. An integration's own docs author no images: `astryx doctor integration docs` and `astryx integration check` report `image_in_integration_doc`.",
+      "contributors": [
+        "marie-lucas"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/docs-name-components-as-code-autolink.md",
+      "sha256": "3796f221971d89f95d87e5a31274cb211c2fe736473c01361b60e3472436cfec",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "In the English docs topics, the prose, lists and tables write the component and hook names they refer to as code, such as `Heading` and `useMediaQuery`, so `astryx docs` shows them as code and the docsite links each one to its page. Section titles, headings and code labels, and the `--dense` and `--zh` versions of a topic, are unchanged.",
+      "contributors": [
+        "marie-lucas"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/docs-swatch-tag.md",
+      "sha256": "872b13370e5919de9863367d1abe3e6dcd64c966f85eb0d85861c8dfafea5e27",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "Docs can write a swatch tag, `{@swatch <token> <mode>}`, for a color token's value in light or dark mode. `astryx docs`, `docs()` in text and `--json`, and search show the tag as the color in the neutral theme, such as `#000000`, or `#00000014` when it is translucent. `docs()` with `{swatches: true}` keeps each tag as written, for a surface that draws a swatch. Doctor warns on a tag that names no color token or mode, and `integration verify` warns when an integration that writes tags admits a CLI that shows them as written.",
+      "contributors": [
+        "marie-lucas"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/dropdownmenu-popover-numberinput-treelist-and-dr-74mz.md",
+      "sha256": "1f65fb3a5eb2a32e806440098e821cc909d738e5cfca338908954f0eb9da4448",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "`DropdownMenu`, `Popover`, `NumberInput` and `Drawer` docs match their keyboard and focus behavior: ArrowUp opens an anchored menu on its last enabled row, a sheet popover's fallback close shows when Tab reaches it, `NumberInput`'s step describes the step grid and its edge cases, and the `Drawer` names hasAutoFocus for `TextInput`, `TextArea` and `NumberInput`. (#14764)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/dropdownmenu-resizehandle-usage-docs.md",
+      "sha256": "24b8b7c760c902128cf05d3e8463fafc6de9d30d37ba63e69429f148959874df",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "`DropdownMenu` and `ResizeHandle` each get a short usage example, so the default `astryx component` answer prints a Usage section for them though neither has a required prop. The first sentence of `DropdownMenu`'s `items` row says to pass `items` or compound `children`, not both, and `ResizeHandle`'s `resizable` row says the handle resizes nothing without it, so the CLI's one-sentence summary carries both. `Table`'s `scrollWrapper` row says that a wrapper of your own turns off windowing of rows and columns and loading more rows.",
+      "contributors": [
+        "nynexman4464"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/input-clear-button-docs.md",
+      "sha256": "29d14c794f00a17afe9e5c40cd6b605c8c049cd13db8ab3c3554bfd238eccb77",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "`InputClearButton` now has JSDoc with an example, and its `label`, `onClick` and `xstyle` docs say what the button does: the tooltip always shows the localized \"Clear\", so a label that contains that word, with the same capitalization, keeps the tooltip from also describing the button; Enter and Space call `onClick`; and `xstyle` takes a `stylex.create()` value. Nothing else changes.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/integration-add-option-flag-name.md",
+      "sha256": "f0733c41411c2e7dd5f15c08fdcea7e4587fdd077be584ded196e4bd8da2845b",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`astryx integration add` names the flag you passed, such as `--type`, when it refuses an option another contribution kind takes, instead of its internal name `templateType`.",
+      "contributors": [
+        "dante01yoon"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/lazy-surface-failed-load-keeps-page.md",
+      "sha256": "01e700724b1719d67829e8e134186ad6271eea3002052ee7419e86f38863d9b2",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A part of a component that loads on demand no longer takes the whole app down when its import fails. Before, if the network dropped the code for Timestamp's details card, ProgressBar's mark tooltips, the bottom sheets of DropdownMenu, ContextMenu, Popover, Tokenizer and PowerSearch, or Item's swipe actions, React unmounted every component on the page. Now only that part is missing, and development builds warn once. A sheet that fails to load closes again, so its trigger keeps working, and the next press loads it again. ContextMenu instead gives that next right-click or long press to the browser's own menu or callout, and the one after loads the sheet again. The timestamp stays, and its next hover or focus loads the card again. A ProgressBar mark stays with its label; its tooltip comes back after a page reload. An Item row stays, and its swipe actions load again when the row mounts again.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/list-row-tracker-with-handle.md",
+      "sha256": "66bf35ee9c82e6306d014fce3f1dc363364fbeac0c375ef98f2ee9d0517194a7",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "perf",
+      "headline": "TreeList: a TreeList with no `animatedLayout` handle no longer loads List's layout calls, about 0.2 KB gzip less JavaScript. Lists, and every handle `useAnimatedLayout` makes, are unchanged.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/monthpager-no-effects.md",
+      "sha256": "0c80a302ded5629a102de53479479242b5b029118a2fee306b2e1b81b117fff3",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "chore",
+      "headline": "The touch date fields' month pager measures its width and lands a far jump from ref callbacks, and the pager calls its title follower after it moves for each drag step, instead of four Effects. The title turns on the drag step that crosses half a month, as before; nothing changes for people.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/multiselector-popup-named-by-label.md",
+      "sha256": "bddb3543d3c3a970ef5388a1fb15e8ae021a7eadf4fc076112fb507dd54a94cf",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "MultiSelector: the open popup in the default popover is named by the field's `label`, so a screen reader hears the field's name, not the trigger's value text (\"Select...\") in Chromium or no name in WebKit.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/persian-locale-catalog.md",
+      "sha256": "c6673f10e83d170ebe71bcd5f9a3abe7f9122e997d775dd2a118c80c5b7394e3",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "i18n: Astryx ships a Persian message catalog, `@astryxdesign/core/locales/fa-IR.json`. The other 29 shipped catalogs now cover every current string; before, most of them lacked the strings added since October, which fell back to English. With Persian shipped, a `Calendar` under a Persian locale shows the short weekday names ۱ش to ش in place of single letters.",
+      "contributors": [
+        "nynexman4464"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/prop-drift-callbacks-option.md",
+      "sha256": "0b56a84c63129aed9028253b80ec32f2bbca102b1c00cf269b0c8e6eb29bc449",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "chore",
+      "headline": "Internal: the prop-drift comparison takes a `callbacks` option that Astryx's own repository test sets. `astryx doctor integration components` and `astryx integration check` do not set it, and the `PropDriftFinding` and `PropDriftReport` types `@astryxdesign/cli/api` exports are unchanged.",
+      "contributors": [
+        "nynexman4464"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/resizable-snaps-item-swipe-escape-the-drawer-640-l5y2.md",
+      "sha256": "57e6c12b542671310f80de76753d62fe1ef4895aa47f1e1e337cf20b56d1f66d",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "The component docs and type comments for Resizable snaps, `Item` swipe Escape, the `Drawer` 640px breakpoint, `TimeInput` hasSeconds with native presentation and `DropdownMenu` adaptive presentation now describe the behavior the components have. (#14762)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/scroll-overflow-edge-in-scroll-event.md",
+      "sha256": "c063d60e045d858a0b3b70b4d162bb6808b1abc4c45cdb53e43b6fba396c54c1",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`useScrollOverflow` commits an edge change in the scroll event itself. Before, on a busy page, a scroll arrow whose edge had just run out could stay for one more press, and that press reached neither the arrow nor the item under it. `Carousel`'s edge buttons now stop taking presses in the scroll event that runs their edge out.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/search-no-results-browse-type.md",
+      "sha256": "64d5162da9207e7eea801b929cd906b7d0d684210bf32dd5944ce886165051d6",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`astryx search <query> --type hook`, `--type template`, `--type doc` or `--type theme` that finds nothing now points to that domain's listing (`astryx hook --list`, `astryx template`, `astryx docs` or `astryx theme list`). Before, a no-match search with any `--type` said `Try a broader term, or browse: astryx component --list`. An open search and `--type component` still point to `astryx component --list`, and an open search without `@astryxdesign/core` still points to `astryx docs`.",
+      "contributors": [
+        "dante01yoon"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/selectablecardgroup-anatomy-docs.md",
+      "sha256": "0a84d53d1487a0ca4d950cd9cf930b37c23413eacf773ae079c77a5f392e76fb",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "`SelectableCardGroup`'s docs list its anatomy: the group label, the optional description, the group element that lays out the cards, and the cards, in the English, Chinese and dense docs.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/step-press-and-forced-check.md",
+      "sha256": "7e9c96c9be87ffddfb2d22c5d256fd52a887df039bc080ed47b6b4edc652d045",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A clickable `Step` in a horizontal `Stepper` with separated indicators now shows the press under a finger or a pen, as the other `Stepper` layouts do. Before, on a device whose main pointer is touch, a finger or pen press on it painted nothing, because its button was not part of the shared press feedback. In forced colors, a completed step's check now shows on its disc under both light and dark system palettes. Before, when the page's color mode and the system palette differed, the check took the same color as the disc (1:1 on a light page under a dark palette, 1.4:1 on a dark page under a light palette). Nothing else changes: only forced colors and finger or pen presses (and, on a device whose main pointer is touch, mouse and Space presses) are affected.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/table-cell-actions-padding.md",
+      "sha256": "cbd4b3f111b23dd41c12e0654df06b131c2531a988d7268f4a98eb884382c10a",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`TableCell`: a cell with context actions inside a `Table`, such as every cell in an expandable row, no longer adds the browser's default 1px cell padding around its content. In cells other than a row's first and last, its text now lines up with the column header and with rows that have no actions, and the right-click area spans the cell's full width.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/table-glide-long-table-webkit.md",
+      "sha256": "ba3dd256bd0da52a09a48c70f69f4e617f6fc92e2a7b2c36afabf34216a69c73",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Table: in Safari on iOS, opening a row's detail panel in a long table with `animatedLayout` no longer freezes the page for several seconds before the rows glide. Each moving cell now draws its own part of the row's divider during the glide.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/table-reduced-motion.md",
+      "sha256": "279b3f05de0501fcef94a499a60044f0b83be5e435839970448f0ec5fb3d5c09",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Table: when the person asks for reduced motion, a row's hover fill, a pinned cell's copy of it, and the row-expansion toggle's color now change at once, and with a mouse or trackpad the pinned columns' edge shadow does too. On touch, the edge shadow keeps its short fade. Before, the fills and the toggle faded over the fast duration, and the edge shadow over 150 ms. Without reduced motion, nothing changes.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/table-tree-row-position.md",
+      "sha256": "f1f4d92f421ba1d4529019c96f44d933153b8ad1ce89174deb20322f0776e331",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "`TableTreeRowMeta` takes optional `posInSet` and `setSize`: a tree row's 1-based position in, and the size of, its sibling group. `useTableTreeState` now supplies both, counted after `sortSiblings`, so a tree grid can tell assistive technology where each row sits. Nothing renders them yet, and row meta without them still works.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/tabmenu-reduced-motion.md",
+      "sha256": "66e1b66aeb4458ee0eddf0a38ca7e4f5193f02a24f7bdd4cbdba38fc78a9482a",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "TabMenu: when the person asks for reduced motion, the trigger's label color, its hover fill and an option's hover fill now change at once. Before, they faded over the fast duration. The selected indicator now stays mounted and cross-fades when the selection moves to or from the menu: over the fast duration, and in 200 ms or less under reduced motion, where a part that appears or leaves keeps a short cross-fade. Before, it appeared and vanished at once. An unselected menu trigger now carries an unselected `tab-indicator` (no `data-selected`), as every Tab already does, so a theme that styles that target should key its paint on the `selected` state.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/template-filter-miss-message.md",
+      "sha256": "682de34d660f130a4d62564ca917c65239fc4bfea24156a238feed88d3b52a46",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`astryx template <name>` with `--type page`, `--type block` or `--package` now says when the filter, not the name, left out a template that name selects. Before, `astryx template dashboard --type block` failed with `Unknown template \"dashboard\"` and suggested `dashboard` itself. It now says `No block template \"dashboard\"` and lists the templates of that name the filters left out, with their kind and package: `dashboard (page template in @astryxdesign/core)`. When an integration template replaces that Core id, the list can name the replacement the bare id selects, for example `acme-dashboard (page template in @acme/widgets that replaces dashboard)`. The list follows the shared not-found rule. A component or hook hint (`astryx component …` or `astryx hook …`) goes after the last template suggestion that matches the typed name at least as well under that rule, or first if none does. If the hint would come last, the list stays unchanged; otherwise the last template suggestion drops. So with `acme-table` replacing `table`, `astryx template table --type block` suggests `astryx component Table` instead of `acme-table`. A template whose own id is the typed name keeps its place. A name that no template has, filtered or not, keeps the `Unknown template` message and its suggestions. The error code stays `ERR_UNKNOWN_TEMPLATE`.",
+      "contributors": [
+        "dante01yoon"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/template-name-refuses-unknown-type.md",
+      "sha256": "74dcb925a61fc2891068f3a12aef88e95bb8beee7e0c2117c05d60bb5515fbee",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`astryx template <name>` with a `--type` other than `page` or `block` now refuses the type, as `--list` does, instead of calling an existing template unknown. An empty `--type` is now refused too, where main ignored it: `astryx template dashboard --type \"\"` printed the template and `astryx template --list --type \"\"` listed every template, both with exit 0.",
+      "contributors": [
+        "dante01yoon"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/the-classic-gallery-library-dashboard-comparison-7386.md",
+      "sha256": "30313f07e1f8c88e5816d3b4b16397b80b6a5ae7927224c674993a826f345769",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "The `classic-gallery`, `library`, `dashboard-comparison` and `dashboard-progress` page templates build their frames from `AspectRatio` and `VStack` instead of raw `<div>`s, so they follow the agent docs’ “No `<div>`” rule; each renders pixel-identically. (#14756)",
+      "contributors": [
+        "imdreamrunner"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/theme-list-package-filter-miss.md",
+      "sha256": "3f1b6125ee064e136ff5f111851e8a36c022d04b272c5a3b141aaadca8b8a185",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`astryx theme list --package <package>` and `astryx theme add --list --package <package>` no longer say \"No themes are available in this project.\" when the filter matches no theme. The text says no themes match the `--package` value and names the list command to run without the filter. The JSON stays `data: []` and the exit code stays 0.",
+      "contributors": [
+        "dante01yoon"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/three-new-commandpalette-blocks-filter-chips-tur-dc86.md",
+      "sha256": "3407d28a639ac408c9e75b68ea2efc314e32a182c1551ca8b80fd96ddc980b24",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "Three new `CommandPalette` blocks: Filter Chips turns typed `key:value` filters into removable chips, Drill In opens a result's actions or preview inside the palette, and Ask answers a question in the palette with a streamed reply (#14779)",
+      "contributors": [
+        "ernestt"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/touch-sheet-later-value-month.md",
+      "sha256": "0643b2b7faaa150321c7102ae76d2bcbf97026a35fe5975fbf10159dc27ef022",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`DateInput` and `DateTimeInput` bottom sheets now open on the value's month on every open, with its day selected, or on today's month without a value. A value in a month outside `min` and `max` opens on the nearest bound's month with no day selected; a value in the bound's own month opens on that month. Before, a value that arrived or changed after mount could leave the sheet on its mount-time month, and a reopen showed the month the person last browsed to.",
+      "contributors": [
+        "cr7yash"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/upgrade-list-from-hint.md",
+      "sha256": "713f38747e182638dd41dfc41ff0f4982967ab21705e1142d2840a342ccbb6a3",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`upgrade --list --from` names a migration command that runs as given: it keeps `--path`, `--force`, `--codemod`, `--skip-codemod` and `--integration`, and is left out when `--from` is not a version.",
+      "contributors": [
+        "dante01yoon"
+      ],
+      "body": ""
+    }
+  ]
+}
