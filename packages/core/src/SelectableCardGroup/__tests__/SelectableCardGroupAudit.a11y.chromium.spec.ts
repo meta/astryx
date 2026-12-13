@@ -290,6 +290,7 @@ async function readGroup(page: Page) {
       data: {
         type: group.getAttribute('data-type'),
         orientation: group.getAttribute('data-orientation'),
+        disabled: group.getAttribute('data-disabled'),
       },
       direction: style.direction,
       flexDirection: style.flexDirection,
@@ -350,6 +351,10 @@ function checkSemantics(
   check(
     group.ariaDisabled === (expected.disabled ? 'true' : null),
     `group aria-disabled ${group.ariaDisabled}`,
+  );
+  check(
+    group.data.disabled === (expected.disabled ? 'disabled' : null),
+    `data-disabled ${group.data.disabled}`,
   );
   const inputType = expected.type === 'single' ? 'radio' : 'checkbox';
   check(group.cards.length === 3, `${group.cards.length} cards`);

@@ -280,6 +280,7 @@ export function SelectableCardGroup(props: SelectableCardGroupProps) {
           themeProps('selectable-card-group', {
             orientation,
             type: type ?? 'single',
+            disabled: isDisabled ? 'disabled' : null,
           }),
           stylex.props(
             styles.group,

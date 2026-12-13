@@ -793,6 +793,15 @@
     }
   },
   {
+    "component": "SelectableCardGroup",
+    "storyId": "core-selectablecardgroup--single-choice",
+    "dims": ["D2"],
+    "selectors": {
+      "prev": ".astryx-selectable-card-group .astryx-selectable-card >> nth=0",
+      "next": ".astryx-selectable-card-group .astryx-selectable-card >> nth=1"
+    }
+  },
+  {
     "component": "Selector",
     "storyId": "core-selector--default",
     "dims": ["D4"],
