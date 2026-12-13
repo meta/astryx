@@ -948,7 +948,6 @@ function PopoverFilterTrigger({
   const handleOpen = useCallback(
     (open: boolean) => {
       if (open) {
-        // Seed draft from current value when opening
         setDraft(value ?? null);
       }
       setIsOpen(open);
@@ -1205,13 +1204,11 @@ export function useTableFiltering<T extends Record<string, unknown>>(
           column as TableColumn<Record<string, unknown>>,
         );
 
-        // Resolve field references to concrete OperatorValue
         const operatorValue = rawFilter
           ? resolveFilterConfig(rawFilter, store.getConfig().searchConfig)
           : undefined;
 
         if (variant === 'popover') {
-          // No operator value on this column — nothing to render.
           if (!operatorValue) {
             return props;
           }

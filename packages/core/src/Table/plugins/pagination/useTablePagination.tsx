@@ -236,7 +236,6 @@ export function useTablePagination<T extends Record<string, unknown>>(
     totalPagesProp ??
     (totalItems != null ? Math.ceil(totalItems / pageSize) : undefined);
 
-  // Build Pagination props
   const paginationProps: PaginationProps = {
     page,
     onChange: onPageChange,
