@@ -457,7 +457,7 @@ export interface PowerSearchEditorProps {
   readonly mode: 'create' | 'edit';
   /** Called with the saved filter, or with `null` when the filter is deleted. */
   readonly onSave: (filter: PowerSearchFilter | null) => void;
-  /** Called when Cancel or Escape leaves the editor without saving. */
+  /** Called when Cancel, or Escape pressed inside the editor, leaves it without saving. */
   readonly onCancel: () => void;
   /**
    * Label of the save button.
