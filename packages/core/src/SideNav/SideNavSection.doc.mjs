@@ -100,6 +100,7 @@ export const docsZh = {
       name: 'children',
       type: 'ReactNode',
       description: '分组项目。',
+      required: true,
     },
     {
       name: 'endContent',

@@ -1069,7 +1069,7 @@ describe('the PR report on a deferred push', () => {
         decide.run,
       )[1];
     expect(notice).toContain(
-      'It starts on its own once the review app or an engineering owner approves this exact head and the spec gate passes, while this run is at most six hours old.',
+      'It starts on its own once the review app or an engineering owner approves this exact head (in React Native lab, only an engineering owner for a write-access author who is not one, unless a maintainer admitted the fork with its ci:run label) and the spec gate passes, while this run is at most six hours old.',
     );
     // An older run merges the head with an older main: re-running it would
     // test a different tree, so the notice names the fresh-run paths instead.

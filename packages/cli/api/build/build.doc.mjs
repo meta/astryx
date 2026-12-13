@@ -71,7 +71,7 @@ export const doc = {
   throws: [
     {
       code: 'ERR_INVALID_ARGUMENT',
-      when: 'a query is given and options.type is not a known domain, or options.limit is not a positive integer',
+      when: 'options.type is a non-empty value that is not a known domain, or options.limit is not a positive integer (with or without a query)',
     },
     {
       code: 'ERR_CORE_NOT_FOUND',

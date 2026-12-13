@@ -92,11 +92,12 @@ export const docs = {
           type: 'code',
           lang: 'tsx',
           label: 'Next.js: next/font in app/layout.tsx',
-          code: `import {Geist} from 'next/font/google';
+          code: `import type {ReactNode} from 'react';
+import {Geist} from 'next/font/google';
 
 const geist = Geist({subsets: ['latin'], variable: '--font-geist-sans'});
 
-export default function RootLayout({children}) {
+export default function RootLayout({children}: {children: ReactNode}) {
   return (
     <html lang="en" className={geist.variable}>
       <body>{children}</body>

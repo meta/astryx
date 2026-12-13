@@ -778,8 +778,7 @@ previous behavior everywhere. That release tier is the engineering owner's
 product decision, made with the agreement of `cixzhang`, an owner of
 `spec:AST-017`. Rejected: keeping `popover` as the default, because a
 phone then gets the editor popover under the software keyboard unless the
-caller opts in (`component:Selector` DEC-1 rejects the same default for the
-same reason).
+caller opts in.
 
 The sheet surface: the whole field is one trigger
 with display-only tokens; a Filters sheet lists the filters as rows with

@@ -10,6 +10,13 @@ export default {
   relatedHooks: ['useTableRowExpansion'],
   params: [
     {
+      name: 'config',
+      type: 'UseTableRowExpansionDataSourceConfig<T, D>',
+      description:
+        'The rows and how their details load: the `config.*` fields below.',
+      required: true,
+    },
+    {
       name: 'config.getRowKey',
       type: '(item: T) => string',
       description:

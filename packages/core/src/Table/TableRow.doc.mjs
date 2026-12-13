@@ -37,6 +37,7 @@ export const docsZh = {
       description: '行单元格元素。',
       required: true,
     },
+    {name: 'isHeaderRow', type: 'boolean', description: '将该行标记为标题行。标题行不使用正文行的条纹和悬停样式。', default: 'false'},
   ],
 };
 
@@ -47,5 +48,6 @@ export const docsDense = {
   description: '<tr> wrapper; reads TableContext for striped/hover/divider styles.',
   propDescriptions: {
     children: 'Row cell elements.',
+    isHeaderRow: 'marks the header row; skips body-row stripes and hover',
   },
 };

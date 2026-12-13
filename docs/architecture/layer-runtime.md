@@ -180,10 +180,29 @@ axis; a flip mirrors the insets, margins and self alignment together.
 Clearance is applied to both edges of the placement axis so a flip retains the
 gap.
 
-Known limitation: a trigger inside SVG `<foreignObject>` cannot be a CSS
-anchor in Chromium, so an anchored surface for it opens at the viewport corner.
-Place the trigger in an HTML layer over the SVG, positioned at the node's
-coordinates, and keep the SVG for shapes, edges, and labels.
+INV5 gap: in Firefox, an anchored layer whose direction differs from the
+document root's can land at the far edge of the viewport on the inline axis
+instead of beside its anchor, as a right-to-left submenu flyout under a
+left-to-right root does. Chromium places it beside its anchor. Firefox is in
+the full-support tier (`spec:AST-013` FR1, FR5), so this is a gap in that
+tier, not a reduced-support case.
+
+INV21 gap: in Firefox, after a scroll of the page or of a container around the
+trigger, a layer that its own option places from its anchor at its block-start
+edge, with a block-end inset that is not `auto`, lands one scroll distance
+from its trigger. A layer below its trigger is placed that way: its block-end
+inset meets the viewport edge, so that content taller than either side stays
+inside the viewport (`spec:AST-059` FR4). For example, a DropdownMenu or a
+MoreMenu in a scrolled list can open far above its trigger or off screen, and
+a submenu flyout aligned to its row's top takes the same pair of insets.
+Separately, after such a scroll, a tall Tooltip fitted to the room above its
+trigger on a phone takes the wrong size and position. A layer above its
+trigger at its own size, and a menu flipped to its other side, land beside
+their trigger. Chromium and WebKit resolve every inset against the scrolled
+anchor. As with the INV5 gap, Firefox is in the full-support tier.
+
+INV21 gap: in Chromium, a trigger inside SVG `<foreignObject>` cannot be a
+CSS anchor, so an anchored surface for it opens at the viewport corner.
 
 #### Viewport inset
 
@@ -334,6 +353,14 @@ anchored geometry, or collision fallbacks.
 
 Public docs do not yet state this reduced behavior as a support boundary. The
 accepted support contract and documentation change are owned by `spec:AST-003`.
+
+In the full-support tier, Firefox has two placement gaps that this record
+names under INV5 and INV21: a layer whose direction differs from the document
+root's can land at the far inline edge; and a layer that its own option places
+from its anchor at its block-start edge, with a block-end inset that is not
+`auto`, ignores a scroll of the page or of a container around its trigger,
+and, after such a scroll, a tall Tooltip fitted to the room above its trigger
+on a phone takes the wrong size and position.
 
 ### Current Popover lifecycle and light dismissal
 
@@ -488,7 +515,8 @@ text inheritance and visual appearance.
 
 LayerProvider supplies Toast configuration and an outlet for ToastViewport.
 LayerProvider alone renders no empty viewport; Toast registers its viewport when
-imported. The outlet then renders the viewport after the app, on the client
+the viewport loads, with the first toast or once the page is idle
+(`component:Toast` FR16). The outlet then renders the viewport after the app, on the client
 only, and a toast shown before that waits in the outlet. It is not a general
 portal host for all layers. Without a provider, `useToast` creates a separate
 React root under `document.body` and mirrors root theme attributes onto it.
@@ -608,7 +636,8 @@ layers use Layer rendering without joining Escape/platform dismissal.
 - **INV10 — LayerProvider is configuration, not a universal layer host.** It
   carries Toast configuration and the app-declared viewport inset.
   LayerProvider alone renders no empty viewport; Toast registers its viewport
-  when imported. Trigger-
+  when the viewport loads, with the first toast or once the page is idle
+  (`component:Toast` FR16). Trigger-
   associated layers resolve near their JSX position independently of the
   provider; the inset reaches them as a context value each layer carries on
   itself, never by resolving placement through the provider, and a layer with

@@ -7,14 +7,13 @@ import {
   RENDER_WRITE_EXCEPTIONS,
   SHARED_OWNERS,
   addsDocumentListener,
-  authoredLineCount,
+  authoredChurn,
   changesetFindings,
   effectBody,
   effectFindings,
   mergeFindings,
   recordGapFindings,
   sharedOwnerFindings,
-  sizeAdvice,
 } from './pre-review-findings.mjs';
 import {readDiff} from './review-diff.mjs';
 
@@ -32,7 +31,7 @@ function diffOf(file, added, removed = []) {
   ].join('\n');
 }
 
-const counted = diff => readDiff(diff).changedCountByFile;
+const churnOf = diff => readDiff(diff).churnByFile;
 
 function addedLinesOf(file, lines) {
   return readDiff(diffOf(file, lines)).addedLines;
@@ -40,11 +39,13 @@ function addedLinesOf(file, lines) {
 
 const lines = count => Array.from({length: count}, (_, i) => `line ${i}`);
 
-describe('authoredLineCount', () => {
-  it('counts added and removed lines', () => {
-    expect(authoredLineCount(counted(diffOf('a.ts', lines(3), lines(2))))).toBe(
-      5,
-    );
+describe('authoredChurn', () => {
+  it('counts files, added lines and removed lines', () => {
+    expect(authoredChurn(churnOf(diffOf('a.ts', lines(3), lines(2))))).toEqual({
+      files: 1,
+      added: 3,
+      removed: 2,
+    });
   });
 
   it('leaves out lockfiles, snapshots, and generated files', () => {
@@ -55,26 +56,16 @@ describe('authoredLineCount', () => {
       diffOf('packages/core/src/A/A.tsx', lines(7)),
     ].join('\n');
     expect(
-      authoredLineCount(counted(diff), file => file.endsWith('.generated.ts')),
-    ).toBe(7);
+      authoredChurn(churnOf(diff), file => file.endsWith('.generated.ts')),
+    ).toEqual({files: 1, added: 7, removed: 0});
   });
 
   it('counts a removed line that starts with dashes', () => {
-    expect(authoredLineCount(counted(diffOf('a.md', ['++ b'], ['-- a'])))).toBe(
-      2,
-    );
-  });
-});
-
-describe('sizeAdvice', () => {
-  it('says nothing at the guideline', () => {
-    expect(sizeAdvice(2000)).toBeNull();
-  });
-
-  it('advises a split above the guideline, and is never a finding', () => {
-    expect(sizeAdvice(9000)).toBe(
-      'Over 2,000 authored lines: consider splitting if a smaller change would review more easily.',
-    );
+    expect(authoredChurn(churnOf(diffOf('a.md', ['++ b'], ['-- a'])))).toEqual({
+      files: 1,
+      added: 1,
+      removed: 1,
+    });
   });
 });
 

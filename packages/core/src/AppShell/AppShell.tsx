@@ -244,7 +244,8 @@ export interface AppShellProps extends BaseProps<HTMLDivElement> {
   banner?: ReactNode;
 
   /**
-   * Main content area (rendered as `<main>`).
+   * Main content area, rendered in the main landmark: a div with
+   * `role="main"`, not a `<main>` element.
    */
   children: ReactNode;
 

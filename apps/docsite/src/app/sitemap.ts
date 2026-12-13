@@ -119,7 +119,9 @@ export async function getSitemapPages(): Promise<SitemapPage[]> {
   );
 
   const docTopicEntries: SitemapPage[] = [
-    ...docTopics.map(topic => ({slug: topic.topic, title: topic.title})),
+    ...docTopics
+      .filter(topic => !topic.fixture)
+      .map(topic => ({slug: topic.topic, title: topic.title})),
     ...packages
       .filter(pkg => !isThemePackage(pkg.name))
       .map(pkg => ({

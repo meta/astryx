@@ -252,7 +252,7 @@ useChatComposerTokens useChatComposerTokens Chat/useChatComposerTokens.doc.mjs C
 useChatDictation useChatDictation Chat/useChatDictation.doc.mjs Chat/useChatDictation.ts
 useChatNewMessages useChatNewMessages Chat/useChatNewMessages.doc.mjs Chat/useChatNewMessages.ts
 useChatPasteAsToken useChatPasteAsToken Chat/useChatPasteAsToken.doc.mjs Chat/useChatPasteAsToken.ts
-useChatStreamScroll useChatStreamScroll Chat/Chat.doc.mjs Chat/useChatStreamScroll.ts
+useChatStreamScroll useChatStreamScroll Chat/useChatStreamScroll.doc.mjs Chat/useChatStreamScroll.ts
 useCloseMobileDrawerOnActivate useCloseMobileDrawerOnActivate AppShell/AppShell.doc.mjs AppShell/useCloseMobileDrawerOnActivate.ts
 useComponentTranslator useComponentTranslator i18n/InternationalizationProvider.doc.mjs i18n/useComponentTranslator.ts
 useDirection useDirection i18n/useDirection.doc.mjs i18n/useDirection.ts

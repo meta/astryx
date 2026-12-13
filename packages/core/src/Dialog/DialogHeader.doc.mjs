@@ -77,8 +77,9 @@ export const docs = {
     {
       name: 'hasDivider',
       type: 'boolean',
-      description: 'Adds border at the bottom edge.',
-      default: 'true',
+      description:
+        "Adds a border at the bottom edge. When unset, the parent Layout's defaultHasDividers decides; with no such Layout setting, there is no border.",
+      default: 'false',
     },
   ],
   playground: {
@@ -174,6 +175,7 @@ export const docsZh = {
       name: 'title',
       type: 'ReactNode',
       description: '对话框标题，渲染在可聚焦的 h2 中（打开时获得焦点，其文本内容通过 aria-labelledby 为对话框命名）。请使用非空、非交互的行内内容。',
+      required: true,
     },
     {
       name: 'subtitle',
@@ -203,8 +205,9 @@ export const docsZh = {
     {
       name: 'hasDivider',
       type: 'boolean',
-      description: '在底部边缘添加分隔线。',
-      default: 'true',
+      description:
+        '在底部边缘添加分隔线。未设置时，由父级 Layout 的 defaultHasDividers 决定；父级未设置时不显示分隔线。',
+      default: 'false',
     },
   ],
   theming: {
@@ -241,6 +244,6 @@ export const docsDense = {
     endContent: 'content after title, before close button',
     endContentEdgeCompensation:
       'end-content slot axes: inline | block | all; omit=automatic close-action compensation',
-    hasDivider: 'bottom border',
+    hasDivider: 'bottom border; unset uses the parent Layout defaultHasDividers, else none',
   },
 };

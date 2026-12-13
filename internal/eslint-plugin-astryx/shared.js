@@ -19,7 +19,6 @@ export const COMPONENT_RULE_ALLOWED = new Set([
   'BaseProps',
   // SVG components extend SVGProps, not HTMLAttributes
   'IconProps',
-  'SVGIconProps',
   // Overlay/layer components — no meaningful root DOM element
   'TooltipProps',
   'PopoverProps',

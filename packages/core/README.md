@@ -99,6 +99,8 @@ npx @astryxdesign/cli init   # prints the getting-started steps; saves the Astry
 
 Then pick your setup below based on your framework and styling approach. The setup you pick wires the theme, so it replaces the theme step `init` prints.
 
+The Next.js and Vite setups below wire the theme by hand: your stylesheet imports the theme's `theme.css` and `fonts.css`. If you add the theme with `astryx theme add` instead, its generated `astryx-themes` module already imports both, so leave them out of your stylesheet; two imports register each font face twice. A toolchain that cannot import CSS from a JavaScript module still loads them itself.
+
 ### Next.js (simplest)
 
 The fastest way to get started. No build plugins, no PostCSS, no Babel config — Astryx ships pre-built CSS and JS, so you import four stylesheets (order matters) and wrap your app in a theme provider.

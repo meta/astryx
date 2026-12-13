@@ -59,16 +59,23 @@ function localesDir() {
   return path.dirname(require.resolve('@astryxdesign/core/locales/en.json'));
 }
 
+/** One of core's locale catalogs, parsed, by its file name without `.json`. */
+export function readCoreCatalog(locale) {
+  return JSON.parse(
+    fs.readFileSync(path.join(localesDir(), `${locale}.json`), 'utf8'),
+  );
+}
+
 function quote(text) {
   return `"${text.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
 }
 
 /**
  * The generated `.strings` files, keyed by their path under
- * `core/Resources/`. Core's pseudo-locale is left out.
+ * `core/Resources/`. Core's pseudo-locale is left out. `dir` defaults to
+ * core's published catalogs.
  */
-export function renderSwiftIOSStrings() {
-  const dir = localesDir();
+export function renderSwiftIOSStrings(dir = localesDir()) {
   const locales = fs
     .readdirSync(dir)
     .filter(file => file.endsWith('.json') && file !== 'pseudo.json')

@@ -285,7 +285,7 @@ const CASES = {
         packages: [{}, {name: '@acme/lines'}],
       }),
     values: {
-      set: 'glyphs',
+      selector: 'glyphs',
       'options.backups': ['lines'],
       'options.variant': 'solid',
     },

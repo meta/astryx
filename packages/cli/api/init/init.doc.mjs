@@ -167,7 +167,7 @@ export const doc = {
     {label: 'All features', code: 'await init({all: true});'},
     {label: 'Remove agent docs', code: 'await init({removeAgents: true});'},
     {label: 'The skill in the project skills folders', code: "await init({to: 'skills'});"},
-        {label: 'Agent text for the whole computer', code: 'const r = await init({user: true});\nfor (const w of r.data.warnings) console.warn(w);'},
+        {label: 'Agent text for the whole computer', code: "const r = await init({user: true});\nif (r.type === 'init.user') for (const w of r.data.warnings) console.warn(w);"},
   ],
   command: 'init',
   related: ['doctor', 'upgrade', 'build', 'themeTemplate'],

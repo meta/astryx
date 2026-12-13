@@ -312,6 +312,27 @@ export const samples = {
       isSelected: false,
       onChange: noop,
     }),
+  core__ListInput: ({C, React, Core}) =>
+    React.createElement(C, {
+      label: 'Tags',
+      value: [{id: '1', label: 'Alpha'}],
+      onChange: noop,
+      getItemKey: item => item.id,
+      createItem: () => ({id: String(Date.now()), label: ''}),
+      columns: [
+        {
+          key: 'label',
+          header: 'Label',
+          renderInput: ({item, label, isLabelHidden}) =>
+            React.createElement(Core.TextInput, {
+              label,
+              isLabelHidden,
+              value: item.label,
+              onChange: noop,
+            }),
+        },
+      ],
+    }),
   core__SelectableCardGroup: ({C, React, mod, Pkg}) => {
     const Card = mod.SelectableCard ?? Pkg.SelectableCard;
     return React.createElement(
@@ -499,20 +520,6 @@ export const samples = {
       {data: [], xKey: 't', yKeys: ['v'], xDomain: [0, 10], yDomain: [0, 1]},
       React.createElement(C, {color: '#0064E0'}),
     ),
-  lab__WeightedSVGIcon: ({C, React}) =>
-    React.createElement(C, {
-      icon: {
-        name: 'swizzle-proof-dot',
-        layers: [
-          {
-            from: 300,
-            to: 700,
-            paths: [{d: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16z'}],
-          },
-        ],
-      },
-      'aria-label': 'Dot',
-    }),
   lab__ChatVirtualizer: ({C, React}) =>
     // A fixed-height frame, so the browser step windows real rows.
     React.createElement(
@@ -575,27 +582,6 @@ export const samples = {
     ].join('\n');
     return React.createElement(C, {file: parse(patch)[0]});
   },
-  lab__ListInput: ({C, React, Core}) =>
-    React.createElement(C, {
-      label: 'Tags',
-      value: [{id: '1', label: 'Alpha'}],
-      onChange: noop,
-      getItemKey: item => item.id,
-      createItem: () => ({id: String(Date.now()), label: ''}),
-      columns: [
-        {
-          key: 'label',
-          header: 'Label',
-          renderInput: ({item, label, isLabelHidden}) =>
-            React.createElement(Core.TextInput, {
-              label,
-              isLabelHidden,
-              value: item.label,
-              onChange: noop,
-            }),
-        },
-      ],
-    }),
   lab__LogStream: ({C, React}) =>
     React.createElement(C, {
       entries: [
@@ -757,11 +743,6 @@ export const samples = {
           'Pick ' + value,
         ),
     ),
-  lab__SVGIcon: ({C, React, mod, Pkg}) =>
-    React.createElement(C, {
-      icon: mod.bellIcon ?? Pkg.bellIcon,
-      'aria-label': 'Notifications',
-    }),
   richtext__RichTextEditorToolbar: ({C, React, mod, Pkg}) => {
     const Editor = mod.RichTextEditor ?? Pkg.RichTextEditor;
     return React.createElement(Editor, {
@@ -824,6 +805,19 @@ export const samples = {
         React.createElement('div', null, 'One'),
         React.createElement('div', null, 'Two'),
       );
+    }
+    return React.createElement(Sample);
+  },
+  // The hook returns a Table plugin, so the sample renders a Table with it.
+  lab__useTablePrefetch: ({React, mod, Core}) => {
+    function Sample() {
+      const prefetch = mod.useTablePrefetch({onPrefetch: noop});
+      return React.createElement(Core.Table, {
+        data: [{id: 'a', name: 'Ana'}],
+        columns: [{key: 'name', header: 'Name'}],
+        idKey: 'id',
+        plugins: {prefetch},
+      });
     }
     return React.createElement(Sample);
   },
@@ -994,6 +988,11 @@ export const samples = {
       media: React.createElement('div', {style: {height: 120}}),
     }),
   lab__EmojiPicker: ({C, React}) => React.createElement(C, {onSelect: noop}),
+  lab__IconNext: ({C, React, mod, Pkg}) =>
+    React.createElement(C, {
+      icon: (mod.topoiconStarterGlyphs ?? Pkg.topoiconStarterGlyphs).bell,
+      label: 'Notifications',
+    }),
   lab__LineClamp: ({C, React}) =>
     React.createElement(
       C,

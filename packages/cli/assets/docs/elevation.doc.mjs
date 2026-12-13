@@ -50,23 +50,23 @@ export const docs = {
           rows: [
             [
               'none',
-              'The component is flat and embedded in the surface; it is part of the page, not layered above it. This is the default for every surface except ChatComposer.',
-              'A Card in a grid, an inline Banner, a standard Button',
+              'The component is flat and embedded in the surface; it is part of the page, not layered above it. This is the default for every surface except `ChatComposer`.',
+              'A `Card` in a grid, an inline `Banner`, a standard `Button`',
             ],
             [
               'low',
               'The component is in the normal page flow but should read as distinct from the background. Use for emphasis or to separate the component from the surface behind it; the component still sits on the page, it is not floating over other content.',
-              'A raised Card that needs emphasis, a ChatComposer',
+              'A raised `Card` that needs emphasis, a `ChatComposer`',
             ],
             [
               'med',
               'The component sits over other content on the same page; it floats above nearby elements but not the whole screen.',
-              'A Popover, a floating Banner, a floating action Button',
+              'A `Popover`, a floating `Banner`, a floating action `Button`',
             ],
             [
               'high',
               'The component is placed over the entire UI; it is the topmost layer and typically has a backdrop or takes focus from everything else.',
-              'A modal Dialog, a full-screen overlay surface',
+              'A modal `Dialog`, a full-screen overlay surface',
             ],
           ],
         },
@@ -82,11 +82,11 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Configurable surfaces expose a single `elevation` prop instead of asking consumers to hand-write a box-shadow. It takes the graded enum `none | low | med | high`, narrowed per component to the steps that surface needs: Card, ClickableCard, SelectableCard, Button, IconButton, ButtonGroup, ToggleButton, and Banner expose the full scale, while ChatComposer exposes only `none | low`. `none` is a flat literal (`box-shadow: none`); the other levels map to the `--shadow-*` tokens above, so a surface stays theme-agnostic.',
+          text: 'Configurable surfaces expose a single `elevation` prop instead of asking consumers to hand-write a box-shadow. It takes the graded enum `none | low | med | high`, narrowed per component to the steps that surface needs: `Card`, `ClickableCard`, `SelectableCard`, `Button`, `IconButton`, `ButtonGroup`, `ToggleButton`, and `Banner` expose the full scale, while `ChatComposer` exposes only `none | low`. `none` is a flat literal (`box-shadow: none`); the other levels map to the `--shadow-*` tokens above, so a surface stays theme-agnostic.',
         },
         {
           type: 'prose',
-          text: 'Prop defaults preserve current appearance: every surface defaults to `none` except ChatComposer, which defaults to `low` to keep its raised look. Set `elevation="none"` to flatten it; the flat composer draws a border with the same rest / hover / focus treatment as a text input.',
+          text: 'Prop defaults preserve current appearance: every surface defaults to `none` except `ChatComposer`, which defaults to `low` to keep its raised look. Set `elevation="none"` to flatten it; the flat composer draws a border with the same rest / hover / focus treatment as a text input.',
         },
         {
           type: 'code',
@@ -105,7 +105,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Always float; no prop: intrinsic overlays (Dialog, Popover, Tooltip, Toast, HoverCard, DropdownMenu, and the components that compose them) bake their elevation in and never expose the prop. Flow content (inputs, Text, layout) is never elevated; input fields use inset rings, which are a separate concept from elevation.',
+          text: 'Always float; no prop: intrinsic overlays (`Dialog`, `Popover`, `Tooltip`, `Toast`, `HoverCard`, `DropdownMenu`, and the components that compose them) bake their elevation in and never expose the prop. Flow content (inputs, `Text`, layout) is never elevated; input fields use inset rings, which are a separate concept from elevation.',
         },
       ],
     },

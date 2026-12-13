@@ -191,7 +191,7 @@ export default function InvoicePreviewSplit() {
         {
           name: 'snaps',
           type: 'number[]',
-          description: 'Pixel values to snap to during resize.',
+          description: 'Pixel sizes the region rests at. defaultSize, a restored size, a drag\'s release, a key step and resize() settle on the nearest snap; a snap beyond minSize or maxSize counts as that bound. So defaultSize 250 with snaps [200, 400] renders at 200. A drag moves from snap to snap, except after it catches a pane that is sliding shut: then the edge follows the pointer to the next snap.',
         },
         {
           name: 'shrinkOrder',
@@ -254,6 +254,14 @@ export default function InvoicePreviewSplit() {
       description:
         'Draggable separator between panels. Pill grip: shown at rest unless `isAlwaysVisible` is false; ' +
         'then shown only on hover, keyboard focus and drag. Keyboard-accessible.',
+      examples: [
+        {
+          label: 'Handle beside a panel',
+          code: `const resizable = useResizable({defaultSize: 320});
+
+<ResizeHandle resizable={resizable} label="Resize sidebar" />`,
+        },
+      ],
       props: [
         {
           name: 'direction',
@@ -316,7 +324,7 @@ export default function InvoicePreviewSplit() {
           name: 'resizable',
           type: 'ResizableRegion | ResizableProps',
           description:
-            "The output of useResizable, or its props: connects handle to panel. Carries the region's axis ('horizontal' | 'vertical'), which must match this handle's direction. Without it, the handle is not connected to a panel and resizes nothing.",
+            "The output of useResizable, or its props; without it, the handle resizes nothing. It connects the handle to a panel and carries the region's axis ('horizontal' | 'vertical'), which must match this handle's direction.",
         },
         {
           name: 'children',
@@ -375,7 +383,7 @@ export const docsDense = {
           'live maximum: pixels, exact N%, or percent(value, {min: pixel(value)}) / percent(value, {max: pixel(value)})',
         collapsible: 'region can collapse to size 0?',
         collapsedSize: 'px threshold under which a lift or key step collapses',
-        snaps: 'px values to snap to during resize',
+        snaps: 'px sizes the region rests at; defaultSize, a restored size, a drag\'s release, key steps and resize() settle on the nearest snap (one beyond min/max counts as that bound); a drag moves snap to snap, except after it catches a closing pane, when the edge follows the pointer to the next snap',
         shrinkOrder: 'cascade priority: lower number shrinks first',
         autoSaveId: 'key for persisting sizes + collapse state to localStorage',
         containerRef: 'element a percentage is a share of; omitted = viewport',
@@ -407,6 +415,7 @@ export const docsDense = {
           'which side of divider pill sits on. auto = panel side (derived from isReversed), other side while collapsed; start = left/top, end = right/bottom, center = centered on divider. Moves only the pill (still draggable); grab zone stays on the divider',
         label: 'accessible label for separator',
         resizable: 'useResizable output or its props: connects handle to panel; omitted = resizes nothing',
+        children: 'custom handle content; replaces the default pill + divider',
       },
     },
   ],
