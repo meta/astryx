@@ -677,8 +677,7 @@ function valueEditorKey(filter: {field: string; operator?: string}): string {
   return `${filter.field}\u0000${filter.operator ?? ''}`;
 }
 
-// The value cell's ref callback. Focus moves one frame after the cell mounts,
-// after the value editor's controls are laid out.
+// Focus waits one frame, so the value editor's controls are laid out first.
 function focusFirstControl(container: HTMLDivElement) {
   const frame = requestAnimationFrame(() => {
     container
