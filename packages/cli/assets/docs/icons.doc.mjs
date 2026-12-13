@@ -20,7 +20,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: '`Icon`\'s `icon` prop takes a built-in meaning name or a direct SVG component (`IconType`). So do the icon slots that components render through `Icon`, such as TextInput\'s `startIcon` and a DropdownMenu item\'s `icon`; each component\'s props say which. Button and IconButton take an element, such as `<Icon icon="close" />`. The built-in meanings below are resolved through the global icon registry.',
+          text: '`Icon`\'s `icon` prop takes a built-in meaning name or a direct SVG component (`IconType`). So do the icon slots that components render through `Icon`, such as `TextInput`\'s `startIcon` and a `DropdownMenu` item\'s `icon`; each component\'s props say which. `Button` and `IconButton` take an element, such as `<Icon icon="close" />`. The built-in meanings below are resolved through the global icon registry.',
         },
         {
           type: 'table',
@@ -66,7 +66,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'For icons not in the built-in list, pass an SVG component directly. Any ComponentType<SVGProps<SVGSVGElement>> works; Icon applies size and color styling automatically.',
+          text: 'For icons not in the built-in list, pass an SVG component directly. Any ComponentType<SVGProps<SVGSVGElement>> works; `Icon` applies size and color styling automatically.',
         },
         {
           type: 'code',
@@ -105,7 +105,7 @@ export const brandTheme = defineTheme({
         },
         {
           type: 'prose',
-          text: "An entry can also be a function of the request, so the theme maps Icon's size to its icon library's own props or artwork. `Icon` calls it with `{size, variant}`, where `size` is the size it renders at (`xsm`, `sm`, `md`, or `lg`: an explicit `size`, else the owning component's default, else `md`). Reads that return one node — `getIcon()`, `useIcon()`, `getIconRegistry()`, and the theme's `icons` field — call it with `{size: 'md'}`. The same entry shape works in `registerIcons()`.",
+          text: "An entry can also be a function of the request, so the theme maps `Icon`'s size to its icon library's own props or artwork. `Icon` calls it with `{size, variant}`, where `size` is the size it renders at (`xsm`, `sm`, `md`, or `lg`: an explicit `size`, else the owning component's default, else `md`). Reads that return one node — `getIcon()`, `useIcon()`, `getIconRegistry()`, and the theme's `icons` field — call it with `{size: 'md'}`. The same entry shape works in `registerIcons()`.",
         },
         {
           type: 'code',
@@ -222,7 +222,7 @@ export const brandTheme = defineTheme({
       content: [
         {
           type: 'prose',
-          text: "A component icon slot names why an icon appears in one component, such as `code-block-copy` for CodeBlock's copy button. `defineTheme({componentIcons})` maps a slot to one of the shared icon names. A theme can then change the icon one component uses without changing that name's artwork everywhere; `icons` still chooses the artwork for each name. Each component's docs list its slots, their state, and their fallbacks (`astryx component CodeBlock`).",
+          text: "A component icon slot names why an icon appears in one component, such as `code-block-copy` for `CodeBlock`'s copy button. `defineTheme({componentIcons})` maps a slot to one of the shared icon names. A theme can then change the icon one component uses without changing that name's artwork everywhere; `icons` still chooses the artwork for each name. Each component's docs list its slots, their state, and their fallbacks (`astryx component CodeBlock`).",
         },
         {
           type: 'code',

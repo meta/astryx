@@ -14,9 +14,30 @@ export function isBandScale(scale: ChartScale): scale is ScaleBand<string> {
   return typeof scale === 'function' && 'bandwidth' in scale;
 }
 
+/** Whether a raw x is missing: null, undefined, a boolean or a blank string. */
+export function isMissingX(raw: unknown): boolean {
+  return (
+    raw == null ||
+    typeof raw === 'boolean' ||
+    (typeof raw === 'string' && raw.trim() === '')
+  );
+}
+
+/** The number a continuous x scale places for a raw x, or NaN for none. */
+export function continuousXValue(raw: unknown): number {
+  if (isMissingX(raw)) {
+    return NaN;
+  }
+  const value = typeof raw === 'number' ? raw : Number(raw);
+  // d3 maps an infinite value to a pixel off the range, so it gets no
+  // position either.
+  return Number.isFinite(value) ? value : NaN;
+}
+
 /**
  * Get the x pixel position for a datum using the chart's xKey and xScale.
- * For band scales, returns the center of the band.
+ * For band scales, returns the center of the band. On a continuous scale, an
+ * x without a position gives NaN.
  */
 export function xPixel(
   d: Record<string, unknown>,
@@ -27,12 +48,6 @@ export function xPixel(
   if (isBandScale(xScale)) {
     return (xScale(String(raw)) ?? 0) + xScale.bandwidth() / 2;
   }
-  // Not a band scale → the guard narrows `xScale` to the linear scale, so no
-  // cast is needed. Coerce explicitly: finite numbers pass through, Date/
-  // numeric-string map as d3 would. Anything that coerces to a non-finite value
-  // — a non-numeric (→ NaN) or a raw ±Infinity — collapses to NaN, a single
-  // off-canvas sentinel that marks already skip, rather than a silently wrong
-  // position (d3 maps ±Infinity to an out-of-range pixel, not off-canvas).
-  const value = typeof raw === 'number' ? raw : Number(raw);
+  const value = continuousXValue(raw);
   return Number.isFinite(value) ? xScale(value) : NaN;
 }

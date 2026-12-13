@@ -143,6 +143,62 @@ describe('upgrade --list with --from', () => {
     const listed = await runCli(['--json', 'upgrade', '--list']);
     expect(listed.status).toBe(0);
   });
+
+  it('omits the migration suggestion when --from is not a version', async () => {
+    const {status, stdout} = await runCli([
+      '--json',
+      'upgrade',
+      '--list',
+      '--from',
+      '7',
+    ]);
+    expect(status).toBe(1);
+    const envelope = JSON.parse(stdout);
+    expect(envelope.suggestions).toEqual([
+      {name: 'astryx upgrade --list', reason: 'list the codemods'},
+    ]);
+  });
+
+  it('keeps scoping flags on the migration suggestion and drops --apply', async () => {
+    const {status, stdout} = await runCli([
+      '--json',
+      'upgrade',
+      '--list',
+      '--from',
+      '0.7.5',
+      '--path',
+      'web/src',
+      '--skip-codemod',
+      'a',
+      '--skip-codemod',
+      'b',
+      '--apply',
+    ]);
+    expect(status).toBe(1);
+    const envelope = JSON.parse(stdout);
+    expect(envelope.suggestions).toEqual([
+      {name: 'astryx upgrade --list', reason: 'list the codemods'},
+      {
+        name: 'astryx upgrade --from 0.7.5 --skip-codemod a --skip-codemod b --path web/src',
+        reason: 'show what a migration from that version changes',
+      },
+    ]);
+  });
+
+  it('keeps a --path ./src the user typed', async () => {
+    const {stdout} = await runCli([
+      '--json',
+      'upgrade',
+      '--list',
+      '--from',
+      '0.7.5',
+      '--path',
+      './src',
+    ]);
+    expect(JSON.parse(stdout).suggestions[1].name).toBe(
+      'astryx upgrade --from 0.7.5 --path ./src',
+    );
+  });
 });
 
 describe('template --skeleton with a path', () => {

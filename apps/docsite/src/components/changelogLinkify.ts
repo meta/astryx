@@ -5,11 +5,11 @@
  * into a markdown link before it is handed to a renderer. Kept side-effect-free
  * so they can be unit tested without rendering the component.
  *
- * `linkifyContributors` / `stripTitle` are changelog-specific. The docs pages
- * run `linkifyComponents` over `.doc.mjs` prose before renderInlineMarkdown
- * (see docs/docsLinkify.ts). The changelog links component names and
- * pull-request references in its Markdown instead (changelogComponentLinks.ts,
- * changelogPullRequestLinks.ts).
+ * `linkifyContributors` / `stripTitle` are changelog-specific. The changelog
+ * links component names and pull-request references in its Markdown instead
+ * (changelogComponentLinks.ts, changelogPullRequestLinks.ts);
+ * `componentLinkTargets` below gives the component plugin its name-to-page
+ * rule.
  */
 
 import {GITHUB_REPO} from '../constants';
@@ -34,24 +34,10 @@ export function linkifyContributors(markdown: string): string {
 }
 
 /**
- * Spans the component linkifier copies through verbatim: fenced blocks, inline
- * code spans, and existing markdown links. Whatever sits inside one of those is
- * already deliberate authoring, so rewriting it would either double-link it or
- * splice link syntax into a literal. InlineCode still resolves an exact-name
- * code span to its page (codeLinkifiers.ts); this pass stays out of the span
- * either way.
- *
- * Adjacency lookarounds alone are not enough: they miss `<Theme>` and
- * `packages/core/src/Icon/x.tsx`, where the name is inside the span but not
- * touching its delimiters.
- */
-const OPAQUE_SPAN = /```[\s\S]*?```|`[^`]+`|\[[^\]]*\]\([^)]*\)/g;
-
-/**
  * The page each documented name links to, for the name and its XDS alias, and
  * an alternation that matches any of them, longest first so `TabList` wins
- * over `Tab` at the same position. The docs linker and the changelog's
- * Markdown plugin (changelogComponentLinks.ts) both link through it.
+ * over `Tab` at the same position. The changelog's Markdown plugin
+ * (changelogComponentLinks.ts) links through it.
  */
 export function componentLinkTargets(names: readonly string[]): {
   hrefs: ReadonlyMap<string, string>;
@@ -67,49 +53,6 @@ export function componentLinkTargets(names: readonly string[]): {
     .map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
     .join('|');
   return {hrefs, alternation};
-}
-
-export interface LinkifyComponentsOptions {
-  /**
-   * Emit a backticked label — `` [`Button`](/components/Button) `` — so the
-   * auto-link renders as monospace. Off by default.
-   */
-  monospace?: boolean;
-}
-
-/** Link bare component names (e.g. `Button`, `XDSButton`) to their doc page. */
-export function linkifyComponents(
-  markdown: string,
-  names: string[],
-  options?: LinkifyComponentsOptions,
-): string {
-  if (names.length === 0) {
-    return markdown;
-  }
-
-  const {hrefs: nameToHref, alternation} = componentLinkTargets(names);
-  const pattern = new RegExp(
-    '(?<!`|\\[)\\b(' + alternation + ')\\b(?!`|\\])',
-    'g',
-  );
-
-  const linkify = (text: string): string =>
-    text.replace(pattern, match => {
-      const href = nameToHref.get(match);
-      if (!href) {
-        return match;
-      }
-      const label = options?.monospace === true ? '`' + match + '`' : match;
-      return '[' + label + '](' + href + ')';
-    });
-
-  let out = '';
-  let lastIndex = 0;
-  for (const span of markdown.matchAll(OPAQUE_SPAN)) {
-    out += linkify(markdown.slice(lastIndex, span.index)) + span[0];
-    lastIndex = span.index + span[0].length;
-  }
-  return out + linkify(markdown.slice(lastIndex));
 }
 
 /** The version heading that starts each release in a package's changelog. */

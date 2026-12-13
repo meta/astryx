@@ -13,8 +13,9 @@
  * change and never per frame.
  */
 
-import {centroid, frameAt, loopArea, prepareMorph} from './animator';
+import {frameAt, prepareMorph} from './animator';
 import type {Loop, Point, Surface} from '../format/types';
+import {centroid, loopArea, pointInLoop} from '../generate/geometry';
 
 /** Icon name for each animation key. */
 export const DEFAULT_NAMES = {
@@ -163,27 +164,12 @@ function bbox(loops: Loop[]): Box {
   return b;
 }
 
-function inside(pt: Point, poly: Loop): boolean {
-  let c = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const a = poly[i];
-    const b = poly[j];
-    if (
-      a[1] > pt[1] !== b[1] > pt[1] &&
-      pt[0] < ((b[0] - a[0]) * (pt[1] - a[1])) / (b[1] - a[1]) + a[0]
-    ) {
-      c = !c;
-    }
-  }
-  return c;
-}
-
 /** Groups even-odd loops into surfaces `{outer, holes}` by nesting depth. */
 export function groupSurfaces(loops: Loop[]): Surface[] {
   const info = loops.map((l, i) => {
     const parents: number[] = [];
     loops.forEach((o, j) => {
-      if (j !== i && area(o) > area(l) && inside(l[0], o)) {
+      if (j !== i && area(o) > area(l) && pointInLoop(l[0], o)) {
         parents.push(j);
       }
     });
@@ -362,7 +348,7 @@ function distToBoundary(p: Point, loops: Loop[]): number {
 export function inInk(p: Point, loops: Loop[]): boolean {
   let c = false;
   for (const l of loops) {
-    if (inside(p, l)) {
+    if (pointInLoop(p, l)) {
       c = !c;
     }
   }

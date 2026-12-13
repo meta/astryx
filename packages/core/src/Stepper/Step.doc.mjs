@@ -11,6 +11,32 @@ export const docs = {
   isHiddenFromOverview: true,
   description:
     "Individual step within a Stepper. Renders a progress-bar segment, an indicator, and a label with optional description. Progress (completed/active/not-started) is derived from the parent Stepper's activeStep and this step's step index.",
+  usage: {
+    description:
+      "Use one Step per stage inside a Stepper. Each step reads its progress from its `step` index against the Stepper's `activeStep`; give the Stepper `onStepClick` to make steps buttons that ask to go to their stage (a compact horizontal Stepper renders no step buttons).",
+    bestPractices: [
+      {
+        guidance: true,
+        description:
+          'Keep labels short. A label stays on one line and ellipsizes when its step is narrow; the full label stays in the accessible name.',
+      },
+      {
+        guidance: true,
+        description:
+          "Give a disabled step a `description` that says why. In a clickable Stepper outside compact mode the description describes the step's button, so the reason reaches assistive technology.",
+      },
+      {
+        guidance: false,
+        description:
+          'Do not rely on `status` color with `indicator="number"`, a custom indicator, or `indicator="none"`. Only the default \'auto\' indicator adds a status glyph, and not on the current step, which keeps its ring; there and in the other modes status shows by color or only in the hidden status word.',
+      },
+      {
+        guidance: false,
+        description:
+          "Do not put information a user needs only in `isOptional` or `endContent` of a clickable step. A clickable step's accessible name is its number, label and status word, so the Optional cue and end content do not reach assistive technology.",
+      },
+    ],
+  },
   props: [
     {
       name: 'step',
@@ -48,7 +74,7 @@ export const docs = {
       name: 'indicator',
       type: "'auto' | 'number' | 'none' | ReactNode",
       description:
-        "What to show as the step indicator. 'auto' shows a number until completed then a check, 'number' always shows a numbered badge, 'none' hides it, or pass any ReactNode (e.g. an Icon) for a fully custom indicator.",
+        "What to show as the step indicator. 'auto' shows the step number until the step is reached, a ring on the current step, and a check once it is completed; 'number' always shows a numbered badge; 'none' hides it; or pass any ReactNode (e.g. an Icon) for a fully custom indicator. The indicator is hidden from assistive technology.",
       slotElements: [{__element: 'Icon', props: {icon: 'check', size: 'sm'}}],
       default: "'auto'",
     },
@@ -56,7 +82,7 @@ export const docs = {
       name: 'isDisabled',
       type: 'boolean',
       description:
-        'Disables interaction and dims the step indicator and label.',
+        'Dims the step indicator and label and blocks activation. In a clickable Stepper outside compact mode the step keeps its button, focusable and announced as disabled, so keyboard users still reach it.',
       default: 'false',
     },
     {
@@ -75,7 +101,7 @@ export const docs = {
       name: 'density',
       type: "'compact' | 'balanced' | 'spacious'",
       description:
-        'Controls vertical padding of the step. Falls back to the stepper-level density when unset.',
+        "Controls the step's padding: block padding in every layout, inline padding too for 'spacious' separated steps, and both axes for vertical on-track steps. Falls back to the stepper-level density when unset.",
     },
   ],
   // A Step reads its progress from the parent Stepper's context and throws
@@ -112,7 +138,8 @@ export const docsDense = {
     status:
       "semantic status: 'auto' swaps in a success/warning/error glyph on every step but the current one (accent shows nothing); 'number' fills reached badges in the status color; custom indicators take the color; every mode reads the status (error/warning/completed) to screen readers",
     indicator: "'auto' | 'number' | 'none' | custom node",
-    isDisabled: 'disable interaction',
+    isDisabled:
+      'block activation; a clickable step outside compact mode stays focusable (aria-disabled)',
     isOptional: 'append Optional affordance',
     endContent: 'trailing content in label row',
     density: 'per-step padding override',
@@ -165,7 +192,8 @@ export const docsZh = {
     {
       name: 'isDisabled',
       type: 'boolean',
-      description: '禁用交互并使步骤指示器和标签变暗。',
+      description:
+        '阻止激活并使步骤指示器和标签变暗。在非紧凑模式的可点击步骤器中，步骤仍可获得焦点，并被读作已禁用（aria-disabled）。',
       default: 'false',
     },
     {

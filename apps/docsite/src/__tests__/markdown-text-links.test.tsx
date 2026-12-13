@@ -17,7 +17,6 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {describe, expect, it, vi} from 'vitest';
 import {MarkdownText} from '../components/MarkdownText';
 import {BestPracticesBlock} from '../components/docs/BestPracticesBlock';
-import {linkifyDocSections} from '../components/docs/docsLinkify';
 
 // The docsite's own StyleX is compiled by its Babel build, not by Vitest.
 vi.mock('@stylexjs/stylex', () => ({
@@ -72,26 +71,10 @@ describe('MarkdownText links', () => {
 });
 
 describe('guidance rows on a docs page', () => {
-  it('render each auto-linked component name as one link', () => {
-    const [section] = linkifyDocSections(
-      [
-        {
-          title: 'Anti-Patterns',
-          content: [
-            {
-              type: 'list',
-              style: 'dont',
-              items: ['Badge as decoration. Use StatusDot for status'],
-            },
-          ],
-        },
-      ],
-      ['Badge', 'StatusDot'],
+  it('render each component name written as code as one link', () => {
+    const items = ['`Badge` as decoration. Use `StatusDot` for status'].map(
+      description => ({guidance: false, description}),
     );
-    const items = (section.content[0].items ?? []).map(description => ({
-      guidance: false,
-      description,
-    }));
 
     const html = renderToStaticMarkup(<BestPracticesBlock items={items} />);
     expect(anchors(html)).toEqual([

@@ -351,6 +351,148 @@ describe('analyze-pr component ownership', () => {
   });
 });
 
+describe('analyze-pr Storybook pages', () => {
+  const {storybookLink} = createRequire(import.meta.url)('./lib/pr-status.js');
+
+  /**
+   * Run analyze-pr on a fixture where Chart, ChartTooltip, Core Button and a
+   * Lab ChartBar change, and return each one's stories flag and docs link.
+   * `extraStories` adds story entries: a path maps to a title, or to
+   * `{symlinkTo}` for a story that cannot be read.
+   */
+  function storyPages(extraStories = {}) {
+    const repo = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'astryx-analyze-stories-'),
+    );
+    const write = (file, content) => {
+      fs.mkdirSync(path.dirname(path.join(repo, file)), {recursive: true});
+      fs.writeFileSync(path.join(repo, file), content);
+    };
+    const story = title => `export default {\n  title: '${title}',\n};\n`;
+    const stories = {
+      // The Charts pages live in a nested folder. A top-level Lab page has
+      // the same file name as the Charts Chart page.
+      'Chart.stories.tsx': 'Lab/Chart',
+      'charts/Chart.stories.tsx': 'Charts/Chart',
+      'charts/Tooltip.stories.tsx': 'Charts/Chrome/Tooltip',
+      'Button.stories.tsx': 'Core/Button',
+      'ButtonA11y.stories.tsx': 'A11y/Button',
+      // A Lab file name without the Chart prefix documents no Lab ChartBar.
+      'Bar.stories.tsx': 'Lab/Bar',
+      ...extraStories,
+    };
+    const changed = [
+      'packages/charts/src/Chart.tsx',
+      'packages/charts/src/ChartTooltip.tsx',
+      'packages/core/src/Button/Button.tsx',
+      'packages/lab/src/ChartBar/ChartBar.tsx',
+    ];
+    try {
+      write('package.json', '{}');
+      write(
+        'packages/charts/src/index.ts',
+        "export {Chart} from './Chart';\nexport {ChartTooltip} from './ChartTooltip';\n",
+      );
+      for (const [pkg, name] of [
+        ['core', 'Button'],
+        ['lab', 'ChartBar'],
+      ]) {
+        const dir = `packages/${pkg}/src`;
+        write(`${dir}/index.ts`, `export {${name}} from './${name}';\n`);
+        write(
+          `${dir}/${name}/index.ts`,
+          `export {${name}} from './${name}';\n`,
+        );
+        write(
+          `${dir}/${name}/${name}.doc.mjs`,
+          `export const docs = {\n  name: '${name}',\n};\n`,
+        );
+      }
+      for (const file of changed) {
+        write(file, `export function ${path.basename(file, '.tsx')}() {}\n`);
+      }
+      for (const [file, entry] of Object.entries(stories)) {
+        const target = path.join(repo, 'apps/storybook/stories', file);
+        if (typeof entry === 'string') {
+          write(path.relative(repo, target), story(entry));
+        } else {
+          fs.mkdirSync(path.dirname(target), {recursive: true});
+          fs.symlinkSync(entry.symlinkTo, target);
+        }
+      }
+      git(repo, ['init', '-q', '-b', 'main']);
+      git(repo, ['config', 'user.email', 'test@test.co']);
+      git(repo, ['config', 'user.name', 'Test']);
+      git(repo, ['add', '-A']);
+      git(repo, ['commit', '-qm', 'base']);
+      git(repo, ['checkout', '-q', '-b', 'feature']);
+      for (const file of changed) {
+        fs.appendFileSync(
+          path.join(repo, file),
+          'export const changed = true;\n',
+        );
+      }
+      git(repo, ['commit', '-qam', 'touch the components']);
+
+      const run = spawnSync(
+        process.execPath,
+        [
+          SCRIPT,
+          '--base',
+          'main',
+          '--head',
+          'HEAD',
+          '--output',
+          'analysis.json',
+        ],
+        {cwd: repo, encoding: 'utf8'},
+      );
+      expect(run.status, run.stderr).toBe(0);
+      const {componentStats} = JSON.parse(
+        fs.readFileSync(path.join(repo, 'analysis.json'), 'utf8'),
+      );
+      const pages = Object.fromEntries(
+        ['Chart', 'ChartTooltip', 'Button', 'ChartBar'].map(name => [
+          name,
+          {
+            hasStories: componentStats[name].hasStories,
+            link: storybookLink(
+              'https://preview.test',
+              componentStats[name].storyTitle,
+            ),
+          },
+        ]),
+      );
+      return {pages, stderr: run.stderr};
+    } finally {
+      fs.rmSync(repo, {recursive: true, force: true});
+    }
+  }
+
+  const docs = id => ({
+    hasStories: true,
+    link: `https://preview.test/storybook/?path=/docs/${id}--docs`,
+  });
+  const expectedPages = {
+    Chart: docs('charts-chart'),
+    ChartTooltip: docs('charts-chrome-tooltip'),
+    Button: docs('core-button'),
+    ChartBar: {hasStories: false, link: null},
+  };
+
+  it('links each changed component to the page in its own package, nested story folders included', () => {
+    expect(storyPages().pages).toEqual(expectedPages);
+  });
+
+  it('keeps every other link when one story cannot be read', () => {
+    const {pages, stderr} = storyPages({
+      'Unreadable.stories.tsx': {symlinkTo: 'missing-target.tsx'},
+    });
+    expect(pages).toEqual(expectedPages);
+    expect(stderr).toContain('cannot read story Unreadable.stories.tsx');
+  });
+});
+
 // Where a reach fixture and analyze-pr's own scratch files live. Not
 // os.tmpdir(): every analyze-pr run here bundles with esbuild, which reads the
 // listing of each directory above the files it bundles, and a shared

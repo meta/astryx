@@ -93,6 +93,47 @@ describe('SelectableCardGroup', () => {
     );
   });
 
+  it('reflects its orientation to themes as data-orientation', () => {
+    const {rerender} = render(
+      <SelectableCardGroup label="Plan" value={null} onChange={() => {}}>
+        <SelectableCard value="Basic" label="Basic">
+          Basic
+        </SelectableCard>
+      </SelectableCardGroup>,
+    );
+    const group = screen.getByRole('radiogroup', {name: 'Plan'});
+    expect(group).toHaveAttribute('data-orientation', 'horizontal');
+    rerender(
+      <SelectableCardGroup
+        label="Plan"
+        orientation="vertical"
+        value={null}
+        onChange={() => {}}>
+        <SelectableCard value="Basic" label="Basic">
+          Basic
+        </SelectableCard>
+      </SelectableCardGroup>,
+    );
+    expect(group).toHaveAttribute('data-orientation', 'vertical');
+  });
+
+  it('a visually hidden label still names and describes the group', () => {
+    render(
+      <SelectableCardGroup
+        label="Plan"
+        isLabelHidden
+        description="Billed monthly"
+        value={null}
+        onChange={() => {}}>
+        <SelectableCard value="Basic" label="Basic">
+          Basic
+        </SelectableCard>
+      </SelectableCardGroup>,
+    );
+    const group = screen.getByRole('radiogroup', {name: 'Plan'});
+    expect(group).toHaveAccessibleDescription('Billed monthly');
+  });
+
   it('choosing a card moves the selection and reports its value', () => {
     const onChange = vi.fn();
     render(<Single initial="Basic" onChange={onChange} />);
