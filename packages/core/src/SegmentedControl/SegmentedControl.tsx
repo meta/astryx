@@ -365,7 +365,10 @@ export function SegmentedControl({
       // not disabled by its own isDisabled, else the first.
       tabStopOrder: orderTabStop,
       wrap: true,
-      orientation: 'horizontal',
+      // All four arrows, as the WAI-ARIA radio group pattern binds them (FR2):
+      // ArrowDown acts as next and ArrowUp as previous, in DOM order; the
+      // horizontal pair follows the visual direction.
+      orientation: 'both',
     });
 
   const hint = useKeyboardHint({

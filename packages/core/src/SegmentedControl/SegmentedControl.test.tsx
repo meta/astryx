@@ -676,6 +676,82 @@ describe('SegmentedControl keyboard navigation', () => {
     expect(handleChange).toHaveBeenCalledWith('table');
     expect(screen.getByRole('radio', {name: 'Table'})).toHaveFocus();
   });
+
+  describe('ArrowDown and ArrowUp (WAI-ARIA radio group, #8990)', () => {
+    function renderControl(value: string, handleChange = vi.fn()) {
+      render(
+        <SegmentedControl value={value} onChange={handleChange} label="View">
+          <SegmentedControlItem value="grid" label="Grid" />
+          <SegmentedControlItem value="list" label="List" isDisabled />
+          <SegmentedControlItem value="table" label="Table" />
+          <SegmentedControlItem value="board" label="Board" />
+        </SegmentedControl>,
+      );
+      return handleChange;
+    }
+
+    it('ArrowDown moves to the next enabled segment and selects it', async () => {
+      const user = userEvent.setup();
+      const handleChange = renderControl('grid');
+
+      screen.getByRole('radio', {name: 'Grid'}).focus();
+      await user.keyboard('{ArrowDown}');
+
+      expect(handleChange).toHaveBeenCalledWith('table');
+      expect(screen.getByRole('radio', {name: 'Table'})).toHaveFocus();
+    });
+
+    it('ArrowUp moves to the previous enabled segment and selects it', async () => {
+      const user = userEvent.setup();
+      const handleChange = renderControl('table');
+
+      screen.getByRole('radio', {name: 'Table'}).focus();
+      await user.keyboard('{ArrowUp}');
+
+      expect(handleChange).toHaveBeenCalledWith('grid');
+      expect(screen.getByRole('radio', {name: 'Grid'})).toHaveFocus();
+    });
+
+    it('ArrowDown wraps from the last segment to the first', async () => {
+      const user = userEvent.setup();
+      const handleChange = renderControl('board');
+
+      screen.getByRole('radio', {name: 'Board'}).focus();
+      await user.keyboard('{ArrowDown}');
+
+      expect(handleChange).toHaveBeenCalledWith('grid');
+      expect(screen.getByRole('radio', {name: 'Grid'})).toHaveFocus();
+    });
+
+    it('ArrowUp wraps from the first segment to the last', async () => {
+      const user = userEvent.setup();
+      const handleChange = renderControl('grid');
+
+      screen.getByRole('radio', {name: 'Grid'}).focus();
+      await user.keyboard('{ArrowUp}');
+
+      expect(handleChange).toHaveBeenCalledWith('board');
+      expect(screen.getByRole('radio', {name: 'Board'})).toHaveFocus();
+    });
+
+    it('keeps document order in a right-to-left layout', async () => {
+      const user = userEvent.setup();
+      const handleChange = vi.fn();
+      render(
+        <div dir="rtl">
+          <SegmentedControl value="grid" onChange={handleChange} label="View">
+            <SegmentedControlItem value="grid" label="Grid" />
+            <SegmentedControlItem value="list" label="List" />
+          </SegmentedControl>
+        </div>,
+      );
+
+      screen.getByRole('radio', {name: 'Grid'}).focus();
+      await user.keyboard('{ArrowDown}');
+
+      expect(handleChange).toHaveBeenCalledWith('list');
+    });
+  });
 });
 
 describe('SegmentedControl disabled state', () => {
