@@ -22,6 +22,13 @@ export const doc = {
       required: true,
     },
     {
+      name: 'options',
+      type: 'IntegrationAddCodemodOptions',
+      description:
+        'The version the codemod migrates to and where it is written: the `options.*` fields below.',
+      required: true,
+    },
+    {
       name: 'options.to',
       type: 'string',
       description: 'Exact target semver version.',

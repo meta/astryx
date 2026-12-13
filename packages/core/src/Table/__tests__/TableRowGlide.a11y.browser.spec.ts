@@ -391,6 +391,39 @@ for (const [name, args] of [
   });
 }
 
+test("with a column pinned to the end, a theme's 2 px divider still glides under the scrolling cells", async ({
+  page,
+}) => {
+  await mount(page, 'gliding-rows', '&args=wideBorder:!true;pinEnd:!true');
+  expect(await toggleAndHold(page, 0, 90)).toBeGreaterThan(0);
+  // Between the start-pinned and the end-pinned cell.
+  const {pinnedX, unpinnedX} = await page.evaluate(() => {
+    const row = document.querySelectorAll(
+      '.astryx-table-scroll-wrapper tbody tr',
+    )[4] as HTMLElement;
+    const cells = [...row.children];
+    const start = cells[0].getBoundingClientRect();
+    const end = cells[cells.length - 1].getBoundingClientRect();
+    const scrolling = cells
+      .find(cell => !cell.hasAttribute('data-astryx-table-pinned'))
+      ?.getBoundingClientRect();
+    return {
+      pinnedX: Math.round(start.left + start.width / 2),
+      unpinnedX: Math.round(
+        ((scrolling?.left ?? 0) + Math.min(scrolling?.right ?? 0, end.left)) /
+          2,
+      ),
+    };
+  });
+  const pinned = await greenRowsAt(page, pinnedX);
+  const unpinned = await greenRowsAt(page, unpinnedX);
+  expect(unpinned.length, 'the line under the scrolling cells').toBeGreaterThan(
+    0,
+  );
+  expect(Math.min(...pinned)).toBe(Math.min(...unpinned));
+  expect(Math.max(...pinned)).toBe(Math.max(...unpinned));
+});
+
 for (const edge of ['tbody', 'top'] as const) {
   test(`a divider the collapse takes from ${edge === 'tbody' ? "the body's bottom border" : "the next row's top border"} is drawn once while it glides`, async ({
     page,

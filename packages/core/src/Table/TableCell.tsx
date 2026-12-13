@@ -97,20 +97,27 @@ const densityStyles = stylex.create({
 // When a cell owns a context menu, its padding moves from the `<td>` onto the
 // right-click trigger wrapper so the *entire* cell (padding included) opens the
 // menu. Without this, right-clicking the padding ring near a cell edge falls
-// through to the browser's native menu. Paired with `contextMenuCellStyles` on
-// the `<td>` (font/box-sizing only — no padding).
+// through to the browser's native menu. These styles set the `<td>`'s own
+// padding to 0, so the browser's default cell padding does not add to the
+// trigger's. The container edge styles that follow keep the edge inset.
 const densityTextStyles = stylex.create({
   compact: {
+    paddingBlock: 0,
+    paddingInline: 0,
     fontSize: typeScaleVars['--text-body-size'],
     lineHeight: typeScaleVars['--text-body-leading'],
     boxSizing: 'border-box',
   },
   balanced: {
+    paddingBlock: 0,
+    paddingInline: 0,
     fontSize: typeScaleVars['--text-body-size'],
     lineHeight: typeScaleVars['--text-body-leading'],
     boxSizing: 'border-box',
   },
   spacious: {
+    paddingBlock: 0,
+    paddingInline: 0,
     fontSize: typeScaleVars['--text-body-size'],
     lineHeight: typeScaleVars['--text-body-leading'],
     boxSizing: 'border-box',
@@ -132,9 +139,10 @@ const densityPaddingStyles = stylex.create({
   },
 });
 
-// The trigger wrapper fills the whole cell (a `<td>` child with height:100%
-// stretches to the row height) so a right-click anywhere in the cell opens the
-// menu. It carries the density padding relocated off the `<td>`.
+// The trigger wrapper spans the cell's inline size so a right-click across the
+// cell opens the menu. It carries the density padding relocated off the `<td>`.
+// Its height:100% does not resolve against a row that is taller than the
+// cell's content, so there it keeps its content height.
 const triggerFillStyles = stylex.create({
   fill: {
     display: 'block',
@@ -144,9 +152,6 @@ const triggerFillStyles = stylex.create({
   },
 });
 
-// `height:100%` on the `<td>` is the CSS trick that lets a block child resolve
-// its own `height:100%` against the row height — so the trigger fills the cell
-// vertically (top/bottom padding included) and is fully right-clickable.
 const contextMenuCellStyles = stylex.create({
   cell: {
     blockSize: '100%',

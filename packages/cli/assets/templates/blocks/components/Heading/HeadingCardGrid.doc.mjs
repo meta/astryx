@@ -6,8 +6,7 @@ export const doc = {
   exampleFor: 'Heading',
   name: 'Heading — Card Grid',
   displayName: 'Heading — Card Grid',
-  description:
-    'Responsive card grid with truncated headings and descriptions for uniform layout',
+  description: 'A card with a heading and a description clamped to two lines.',
   isReady: true,
   aspectRatio: 4 / 3,
   componentsUsed: ['Heading', 'Text'],

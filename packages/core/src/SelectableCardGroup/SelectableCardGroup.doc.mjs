@@ -30,23 +30,23 @@ export const docs = {
     },
     {
       name: 'type',
-      type: "'single' | 'multiple'",
+      type: "'single' | 'singleClearable' | 'multiple'",
       description:
-        '`single`: a radio group with one value. `multiple`: a group of checkboxes with any number of values.',
+        '`single`: a radio group with one value. `singleClearable`: the same, and a click, a tap or Space on the chosen card clears it, so `onChange` receives `null`; Enter, the arrow keys and focus never clear. `multiple`: a group of checkboxes with any number of values.',
       default: "'single'",
     },
     {
       name: 'value',
       type: 'string | null | ReadonlyArray<string>',
       description:
-        'The chosen value (`single`, `null` while none is chosen) or values (`multiple`).',
+        'The chosen value (`single` and `singleClearable`, `null` while none is chosen) or values (`multiple`).',
       required: true,
     },
     {
       name: 'onChange',
-      type: '(value: string) => void | (value: string[]) => void',
+      type: '(value: string) => void | (value: string | null) => void | (value: string[]) => void',
       description:
-        'Called with the chosen value (`single`) or the new list of values (`multiple`).',
+        'Called with the chosen value (`single`), the chosen value or `null` when the chosen card is cleared (`singleClearable`), or the new list of values (`multiple`).',
       required: true,
     },
     {
@@ -134,6 +134,32 @@ export const docs = {
   usage: {
     description:
       'Use it for a choice among a few rich options shown as cards: a plan, an appearance, a layout. One choice gives users the radio-group keyboard and the position they expect; use `multiple` when several cards can be on.',
+    anatomy: [
+      {
+        name: 'Group label',
+        required: true,
+        description:
+          'Names the group of cards. Screen readers still read it when isLabelHidden hides it.',
+      },
+      {
+        name: 'Description',
+        required: false,
+        description:
+          'Optional helper text below the group label; it describes the group. isLabelHidden hides it too; screen readers still read it.',
+      },
+      {
+        name: 'Group',
+        required: true,
+        description:
+          'The element that lays out the cards in wrapping rows, or in one column when orientation is vertical: a radio group for one choice, a group of checkboxes for several.',
+      },
+      {
+        name: 'Cards',
+        required: true,
+        description:
+          'The SelectableCards, each with a value. Each card is one radio or checkbox.',
+      },
+    ],
     bestPractices: [
       {
         guidance: true,
@@ -174,22 +200,23 @@ export const docsZh = {
     },
     {
       name: 'type',
-      type: "'single' | 'multiple'",
+      type: "'single' | 'singleClearable' | 'multiple'",
       description:
-        '`single`：单选按钮组，一个值。`multiple`：复选框组，任意多个值。',
+        '`single`：单选按钮组，一个值。`singleClearable`：同上，并且在已选卡片上点击、点按或按 Space 会清除选择，`onChange` 收到 `null`；Enter、方向键和焦点移动不会清除。`multiple`：复选框组，任意多个值。',
       default: "'single'",
     },
     {
       name: 'value',
       type: 'string | null | ReadonlyArray<string>',
       description:
-        '选中的值（`single`，未选择时为 `null`）或值列表（`multiple`）。',
+        '选中的值（`single` 和 `singleClearable`，未选择时为 `null`）或值列表（`multiple`）。',
       required: true,
     },
     {
       name: 'onChange',
-      type: '(value: string) => void | (value: string[]) => void',
-      description: '以选中的值（`single`）或新的值列表（`multiple`）调用。',
+      type: '(value: string) => void | (value: string | null) => void | (value: string[]) => void',
+      description:
+        '以选中的值（`single`），选中的值或清除时的 `null`（`singleClearable`），或新的值列表（`multiple`）调用。',
       required: true,
     },
     {
@@ -272,6 +299,31 @@ export const docsZh = {
   usage: {
     description:
       '用于在少数以卡片呈现的丰富选项中做选择：套餐、外观、布局。单选为用户提供他们预期的单选按钮组键盘操作和位置播报；当可以同时开启多张卡片时，使用 `multiple`。',
+    anatomy: [
+      {
+        name: 'Group label',
+        required: true,
+        description: '为卡片组命名。isLabelHidden 隐藏它时，读屏软件仍会读出。',
+      },
+      {
+        name: 'Description',
+        required: false,
+        description:
+          '组标签下方的可选辅助文字，用于描述该组。isLabelHidden 也会隐藏它；读屏软件仍会读出。',
+      },
+      {
+        name: 'Group',
+        required: true,
+        description:
+          '排列卡片的元素：按行换行排列，orientation 为 vertical 时排成一列。单选时是单选按钮组，多选时是复选框组。',
+      },
+      {
+        name: 'Cards',
+        required: true,
+        description:
+          '带 value 的 SelectableCard 卡片。每张卡片是一个单选按钮或复选框。',
+      },
+    ],
     bestPractices: [
       {
         guidance: true,
@@ -303,6 +355,29 @@ export const docsDense = {
   usage: {
     description:
       'Choice among a few rich options shown as cards: plan, appearance, layout. One choice gets the radio-group keyboard; use `multiple` when several cards can be on.',
+    anatomy: [
+      {
+        name: 'Group label',
+        required: true,
+        description: 'names the group; read even when hidden',
+      },
+      {
+        name: 'Description',
+        required: false,
+        description: 'helper text; describes the group; hidden w/ the label',
+      },
+      {
+        name: 'Group',
+        required: true,
+        description: 'lays out the cards (rows, or a column when vertical)',
+      },
+      {
+        name: 'Cards',
+        required: true,
+        description:
+          'SelectableCards, each w/ a value: one radio or checkbox each',
+      },
+    ],
     bestPractices: [
       {
         guidance: true,
@@ -327,9 +402,11 @@ export const docsDense = {
   },
   propDescriptions: {
     label: "group's visible label and accessible name",
-    type: "'single' (radio group, default) | 'multiple' (checkboxes)",
-    value: 'chosen value (single, null while none) or values (multiple)',
-    onChange: 'called w/ the chosen value (single) or the new list (multiple)',
+    type: "'single' (radio group, default) | 'singleClearable' (same; a click, tap or Space on the chosen card clears it) | 'multiple' (checkboxes)",
+    value:
+      'chosen value (single, singleClearable; null while none) or values (multiple)',
+    onChange:
+      'called w/ the chosen value (single), the value or null on a clear (singleClearable), or the new list (multiple)',
     isLabelHidden: 'hides the label visually; it still names the group',
     description: 'helper text under the label, linked to the group',
     htmlName: 'name the value submits under; default: generated',

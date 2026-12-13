@@ -283,10 +283,10 @@ export const docs = {
       code: `// One value names the open step. Moving on closes one sheet and opens the
 // next in the same update: the next step rises above the current one, which
 // fades once it has arrived. A dismissed step closes the flow.
-const [step, setStep] = useState(null);
-const stepProps = own => ({
+const [step, setStep] = useState<string | null>(null);
+const stepProps = (own: string) => ({
   isOpen: step === own,
-  onOpenChange: isOpen => !isOpen && setStep(current => (current === own ? null : current)),
+  onOpenChange: (isOpen: boolean) => !isOpen && setStep(current => (current === own ? null : current)),
 });
 <>
   <Button label="Start" onClick={() => setStep('details')} />
@@ -301,8 +301,10 @@ const stepProps = own => ({
     },
     {
       label: 'Stacked sheets (drill-in: list, order, edit)',
-      code: `const [isListOpen, setIsListOpen] = useState(false);
-const [orderId, setOrderId] = useState(null);
+      code: `type Order = {id: string; title: string};
+
+const [isListOpen, setIsListOpen] = useState(false);
+const [orderId, setOrderId] = useState<string | null>(null);
 const [isEditing, setIsEditing] = useState(false);
 const closeAll = () => {
   setIsListOpen(false);
@@ -312,7 +314,7 @@ const closeAll = () => {
 <>
   <Button label="Orders" onClick={() => setIsListOpen(true)} />
   <BottomSheet isOpen={isListOpen} onOpenChange={setIsListOpen} label="Orders">
-    {orders.map(order => (
+    {orders.map((order: Order) => (
       <Button key={order.id} label={order.title} onClick={() => setOrderId(order.id)} />
     ))}
   </BottomSheet>
@@ -331,7 +333,9 @@ const closeAll = () => {
     },
     {
       label: 'Detail sheet inside the list sheet that opens it',
-      code: `function PlaceRow({place}) {
+      code: `type Place = {id: string; name: string};
+
+function PlaceRow({place}: {place: Place}) {
   const [isOpen, setIsOpen] = useState(false);
   return (
     <>
@@ -345,7 +349,7 @@ const closeAll = () => {
 }
 
 <BottomSheet isOpen={isListOpen} onOpenChange={setIsListOpen} label="Places">
-  {places.map(place => <PlaceRow key={place.id} place={place} />)}
+  {places.map((place: Place) => <PlaceRow key={place.id} place={place} />)}
 </BottomSheet>`,
     },
     {

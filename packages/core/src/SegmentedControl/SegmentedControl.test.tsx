@@ -1799,7 +1799,7 @@ describe('SegmentedControl target, size and ref (FR1, FR6, FR8)', () => {
   it('puts the segmented-control target and data-size on the radiogroup', () => {
     render(<Control />);
     const group = screen.getByRole('radiogroup', {name: 'View mode'});
-    expect(group.className).toContain('astryx-segmented-control');
+    expect(group).toHaveClass('astryx-segmented-control');
     expect(group).toHaveAttribute('data-size', 'md');
   });
 

@@ -13,6 +13,7 @@ export default {
       type: '{columnIndex: number}',
       description:
         "The zero-based column whose cell sets each row's height. It must be below the columnCount you pass to useTableInfinityVirtualization.",
+      required: true,
     },
   ],
   returns: [

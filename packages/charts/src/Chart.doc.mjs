@@ -227,7 +227,7 @@ export const docs = {
       name: 'tooltip',
       type: "boolean | Omit<ChartTooltipProps, 'series'>",
       description:
-        'Set true for the grouped pointer tooltip, or pass render and presentation options.',
+        'Set true for the pointer tooltip, or pass render and presentation options. On a chart whose primary series are all dot marks (dot, dotGL, dotGLInteractive; utility marks such as referenceLine do not count), a mouse or a hovering pen gets the card of the eligible dot nearest the pointer, within its radius plus 8 px, and no card elsewhere. Charts with any non-dot primary series, touch and a pen in contact get the grouped card.',
       default: 'false',
     },
     {

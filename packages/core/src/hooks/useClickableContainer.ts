@@ -419,6 +419,13 @@ interface ClickableContainerProxyOptions extends UseClickableContainerOptions {
    * container hears the press in the capture phase.
    */
   ignoresPressFrom?: string;
+  /**
+   * Whether a press on `target` belongs to a control inside `container`, so
+   * it does not activate or paint the container. Defaults to
+   * `hasInteractiveAncestor`; a container whose record counts more elements
+   * as nested controls passes a wider test.
+   */
+  belongsToControl?: (target: Element, container: Element) => boolean;
 }
 
 interface ClickableContainerProxyResult extends ClickableContainerResult {
@@ -455,6 +462,7 @@ export function useClickableContainerProxy({
   disabled = false,
   isPaddingTouchOnly = false,
   ignoresPressFrom,
+  belongsToControl = hasInteractiveAncestor,
 }: ClickableContainerProxyOptions): ClickableContainerProxyResult {
   // Where the press that ends in the next click started, and with which
   // pointer.
@@ -510,7 +518,7 @@ export function useClickableContainerProxy({
 
       if (
         eventTarget !== event.currentTarget &&
-        hasInteractiveAncestor(eventTarget, containerEl)
+        belongsToControl(eventTarget, containerEl)
       ) {
         return;
       }
@@ -562,6 +570,7 @@ export function useClickableContainerProxy({
       target,
       disabled,
       isPaddingTouchOnly,
+      belongsToControl,
     ],
   );
 
@@ -589,12 +598,12 @@ export function useClickableContainerProxy({
         href != null &&
         isSafeUrl(href) &&
         (eventTarget === event.currentTarget ||
-          !hasInteractiveAncestor(eventTarget, containerEl))
+          !belongsToControl(eventTarget, containerEl))
       ) {
         window.open(href, '_blank', 'noopener');
       }
     },
-    [containerRef, href, disabled],
+    [containerRef, href, disabled, belongsToControl],
   );
 
   // The press-state counterpart of onClick's rule: a press that would not
@@ -608,9 +617,10 @@ export function useClickableContainerProxy({
         event,
         containerRef.current,
         interactiveRef?.current ?? null,
+        belongsToControl,
       );
     },
-    [containerRef, interactiveRef, disabled],
+    [containerRef, interactiveRef, disabled, belongsToControl],
   );
 
   return {onClick, onMouseUp, onPointerDown, onPointerDownCapture};

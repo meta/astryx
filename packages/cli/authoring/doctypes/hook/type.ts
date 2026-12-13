@@ -17,7 +17,7 @@ import type {
 /**
  * Documentation for a standalone hook's .doc.mjs file.
  *
- * Hooks that are part of a component's API (e.g. useImperativeDialog)
+ * Hooks that are part of a component's API (e.g. useTableSelection)
  * should be documented in the component's MultiComponentDoc.components array.
  *
  * Standalone hooks (e.g. useMediaQuery, useFocusTrap, useOverflow) get

@@ -33,7 +33,7 @@ export const docs = {
         name: 'Container',
         required: true,
         description:
-          'The root wrapper. Accepted source URLs render an anchor; missing or rejected URLs render an inert span.',
+          'The root wrapper. Accepted source URLs render a plain anchor that opens in a new tab (target="_blank", rel="noopener noreferrer"); it does not use LinkProvider. Missing or rejected URLs render an inert span. The source title shows as a native tooltip.',
       },
       {
         name: 'Icon',
@@ -71,7 +71,7 @@ export const docs = {
       name: 'source',
       type: 'CitationSource',
       description:
-        'The citation source object containing title, url, an optional image src, and an optional icon node. The url follows the shared navigation rule described on the Link `href` prop; rejected destinations leave the citation visible without navigation. Image src uses separate resource handling.',
+        'The citation source object containing title, url, an optional image src, and an optional icon node. The url follows the shared navigation rule described on the Link `href` prop; rejected destinations leave the citation visible without navigation. An accepted url always opens in a new tab through a plain anchor, not through LinkProvider. Image src uses separate resource handling.',
       required: true,
     },
     {
@@ -122,7 +122,7 @@ export const docsDense = {
   },
   propDescriptions: {
     source:
-      'citation source with title, url, optional image src, and optional icon. url follows the Link href navigation rule; rejected destinations stay visible without navigation. Image src handling is separate.',
+      'citation source with title, url, optional image src, and optional icon. url follows the Link href navigation rule; rejected destinations stay visible without navigation. Accepted url opens in a new tab via plain <a> (no LinkProvider). Image src handling is separate.',
     number: 'display index for this citation.',
     variant: 'display style: label chip with source title or compact numbered badge.',
   },

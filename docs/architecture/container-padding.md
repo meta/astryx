@@ -432,9 +432,6 @@ without dropping the active theme's Section default.
   that constraint is good"; 04:26:03 PT: "It should not exceed container
   padding".
 
-INV13 gap: under `bleed`, `outset`, `outsetStart` or `outsetEnd`, a clipping
-host cuts an edge tab's standard focus ring (`component:TabList` AR2 gap).
-
 - **INV14 — An edge amount follows the item's own inset, never a spacing
   token.** An edge item moves by the inset its own padding sets at that logical
   edge, including a theme's padding override on its target (DEC-2), so the move
@@ -479,7 +476,10 @@ host cuts an edge tab's standard focus ring (`component:TabList` AR2 gap).
 
 INV14 gap: Banner and Toolbar move their edge items by spacing tokens or by the
 container's padding rather than by each item's own inset, and TabList's edge
-treatment does not follow a theme's tab padding (`component:TabList` FR8 gap).
+treatment does not follow a theme's `padding` shorthand, `paddingLeft` or
+`paddingRight` on its tab, and its root's inset does not follow a
+`paddingInline`, `paddingInlineStart` or `paddingInlineEnd` in a color-mode
+block (`component:TabList` FR8 gap).
 
 INV16 gap: Toolbar and Banner still compensate the marked items in their slots
 themselves, and DialogHeader and DrawerHeader compensate their end slots on the

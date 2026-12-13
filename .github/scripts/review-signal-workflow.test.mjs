@@ -735,6 +735,139 @@ describe('review-signal review-app approval for write-access authors', () => {
   });
 });
 
+describe('review-signal: only an engineering owner clears a change in React Native lab', () => {
+  const APP = 'review-app[bot]';
+  const appApproval = {
+    user: {login: APP, type: 'Bot'},
+    state: 'APPROVED',
+    commit_id: HEAD,
+    submitted_at: REVIEWED_AT,
+  };
+  const ownerApproval = {
+    user: {login: 'engineer'},
+    state: 'APPROVED',
+    commit_id: HEAD,
+    submitted_at: REVIEWED_AT,
+  };
+  const nativeFile = {
+    filename: 'packages/react-native/src/Button/Button.tsx',
+    status: 'modified',
+  };
+  const gateStatus = mutations =>
+    mutations.createCommitStatus.mock.calls.map(([input]) => ({
+      state: input.state,
+      description: input.description,
+    }));
+
+  it("lets an engineering owner's pull request self-serve", async () => {
+    const {mutations} = await runSignal({
+      eventName: 'pull_request_target',
+      author: {login: 'engineer', type: 'User'},
+      files: [nativeFile],
+      reviewApp: APP,
+    });
+
+    expect(gateStatus(mutations)).toEqual([
+      {state: 'success', description: 'No code review required.'},
+    ]);
+  });
+
+  it("keeps a write-access author's pull request pending when only the review app approves", async () => {
+    const {mutations} = await runSignal({
+      eventName: 'pull_request_target',
+      files: [nativeFile],
+      reviews: [appApproval],
+      reviewApp: APP,
+    });
+
+    expect(gateStatus(mutations)).toEqual([
+      {
+        state: 'pending',
+        description: expect.stringContaining('React Native lab'),
+      },
+    ]);
+  });
+
+  it("gates a design owner's change there, which elsewhere self-serves", async () => {
+    const {mutations} = await runSignal({
+      eventName: 'pull_request_target',
+      author: {login: 'designer', type: 'User'},
+      files: [nativeFile],
+    });
+
+    expect(gateStatus(mutations)).toEqual([
+      {
+        state: 'pending',
+        description: 'Waiting on code review: React Native lab',
+      },
+    ]);
+  });
+
+  it('keeps a mixed-path pull request pending when only the review app approves', async () => {
+    const {mutations} = await runSignal({
+      eventName: 'pull_request_target',
+      changedFiles: 2,
+      files: [{filename: 'README.md', status: 'modified'}, nativeFile],
+      reviews: [appApproval],
+      reviewApp: APP,
+    });
+
+    expect(gateStatus(mutations)).toEqual([
+      expect.objectContaining({state: 'pending'}),
+    ]);
+  });
+
+  it("gates a bot's change there, which elsewhere is exempt", async () => {
+    const {mutations} = await runSignal({
+      eventName: 'pull_request_target',
+      author: {login: 'dependabot[bot]', type: 'Bot'},
+      files: [
+        {filename: 'packages/react-native/package.json', status: 'modified'},
+      ],
+      reviewApp: APP,
+    });
+
+    expect(gateStatus(mutations)).toEqual([
+      {
+        state: 'pending',
+        description:
+          'Waiting on code review: public API surface change, React Native lab',
+      },
+    ]);
+    expect(mutations.removeLabel).not.toHaveBeenCalledWith(
+      expect.objectContaining({name: 'needs:code-review'}),
+    );
+  });
+
+  it("clears a bot's change there on an engineering owner's approval", async () => {
+    const {mutations} = await runSignal({
+      eventName: 'pull_request_target',
+      author: {login: 'dependabot[bot]', type: 'Bot'},
+      files: [
+        {filename: 'packages/react-native/package.json', status: 'modified'},
+      ],
+      reviews: [ownerApproval],
+    });
+
+    expect(gateStatus(mutations)).toEqual([
+      {state: 'success', description: 'Cleared by code-owner approval.'},
+    ]);
+  });
+
+  it("clears with an engineering owner's exact-head approval", async () => {
+    const {mutations} = await runSignal({
+      eventName: 'pull_request_target',
+      files: [nativeFile],
+      reviews: [appApproval, ownerApproval],
+      reviewApp: APP,
+    });
+
+    expect(gateStatus(mutations)).toEqual([
+      {state: 'success', description: 'Cleared by code-owner approval.'},
+    ]);
+  });
+});
+
 describe("a fork's held review run blocks nothing the owner command and a dispatch do not repeat (spec:AST-030 FR15)", () => {
   // GitHub can hold a fork's pull_request_review run for approval, and its
   // approve endpoint refuses that run. So every review-signal writer of the
