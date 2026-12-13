@@ -370,9 +370,8 @@ function setInlineSizes(th: HTMLTableCellElement, sizes: InlineSizes) {
 }
 
 /**
- * A resize writes each width as `calc(<px>)`. React writes plain pixels,
- * percentages or `max()`, never that form. So a size that still reads as the
- * resize's own write was not written by React since, even where React wrote
+ * A resize writes each size as `calc(<px>)`, a form React never writes. A size
+ * that still reads as that write is the resize's own, even where React wrote
  * the same pixels.
  */
 function markedWidth(px: string): string {
