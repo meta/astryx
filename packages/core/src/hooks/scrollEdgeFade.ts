@@ -35,13 +35,18 @@ const BAR_X = 'var(--_scroll-bar-x, 0px)';
 const BAR_Y = 'var(--_scroll-bar-y, 0px)';
 const FADE_WIDTH = `calc(100% - ${BAR_X})`;
 
-const KEEP_SCROLLBARS =
-  'linear-gradient(black, black), linear-gradient(black, black)';
+// The fade, then the layers that keep the classic scrollbars: the
+// horizontal one at the block end, the vertical one at the inline end, on
+// the left in RTL.
+const layers = (side: 'right' | 'left', fadeAt: string, barYAt: string) =>
+  `linear-gradient(to ${side}, ${STOPS}) ${fadeAt} / ${FADE_WIDTH} 100% no-repeat, ` +
+  `linear-gradient(black, black) 0 100% / 100% ${BAR_Y} no-repeat, ` +
+  `linear-gradient(black, black) ${barYAt} / ${BAR_X} 100% no-repeat`;
 
 const FADE = {
-  default: `linear-gradient(to right, ${STOPS}), ${KEEP_SCROLLBARS}`,
+  default: layers('right', '0 0', '100% 0'),
   ':dir(rtl)': {
-    default: `linear-gradient(to left, ${STOPS}), ${KEEP_SCROLLBARS}`,
+    default: layers('left', '100% 0', '0 0'),
     ':focus-visible': 'none',
     '@media (forced-colors: active)': 'none',
   },
@@ -56,14 +61,7 @@ const FADE = {
 // The same fade shows under every pointer, so a viewport looks the same on a
 // phone and on a desktop.
 const FADING = {
-  maskImage: FADE,
-  maskSize: `${FADE_WIDTH} 100%, 100% ${BAR_Y}, ${BAR_X} 100%`,
-  // A vertical scrollbar sits at the inline end, on the left in RTL.
-  maskPosition: {
-    default: '0 0, 0 100%, 100% 0',
-    ':dir(rtl)': '100% 0, 0 100%, 0 0',
-  },
-  maskRepeat: 'no-repeat',
+  mask: FADE,
   // Keyboard scrolling brings a focused child clear of the fade.
   scrollPaddingInline: FADED,
 } as const;

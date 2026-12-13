@@ -284,22 +284,28 @@ function writeScrollbarSizes(
   // jsdom and a hidden viewport report no geometry; NaN reads as 0.
   const border = (side: 'Top' | 'Right' | 'Bottom' | 'Left') =>
     parseFloat(computedStyle[`border${side}Width`]) || 0;
-  const x =
-    viewport.offsetWidth -
-    viewport.clientWidth -
-    border('Left') -
-    border('Right');
-  const y =
-    viewport.offsetHeight -
-    viewport.clientHeight -
-    border('Top') -
-    border('Bottom');
+  // Past the client area and the start border: a classic scrollbar and the
+  // border beyond it. With no classic scrollbar only that border is left,
+  // and the size is 0.
+  const strip = (
+    outer: number,
+    inner: number,
+    start: 'Top' | 'Right' | 'Left',
+    end: 'Bottom' | 'Right' | 'Left',
+  ) => {
+    const size = outer - inner - border(start);
+    return size > border(end) ? size : 0;
+  };
   // A vertical scrollbar sits on the left in RTL.
+  const isRtl = computedStyle.direction === 'rtl';
   const sizes = [
-    x > 0
-      ? x + border(computedStyle.direction === 'rtl' ? 'Left' : 'Right')
-      : 0,
-    y > 0 ? y + border('Bottom') : 0,
+    strip(
+      viewport.offsetWidth,
+      viewport.clientWidth,
+      isRtl ? 'Right' : 'Left',
+      isRtl ? 'Left' : 'Right',
+    ),
+    strip(viewport.offsetHeight, viewport.clientHeight, 'Top', 'Bottom'),
   ];
   SCROLLBAR_VARS.forEach((name, index) => {
     const value = `${sizes[index]}px`;
@@ -310,17 +316,8 @@ function writeScrollbarSizes(
 }
 
 /** Inline style text without the scrollbar variables the hook writes. */
-function withoutScrollbarSizes(style: string | null): string {
-  return (style ?? '')
-    .split(';')
-    .map(declaration => declaration.trim())
-    .filter(
-      declaration =>
-        declaration !== '' &&
-        !SCROLLBAR_VARS.some(name => declaration.startsWith(`${name}:`)),
-    )
-    .join(';');
-}
+const withoutScrollbarSizes = (style: string | null) =>
+  (style ?? '').replace(/\s*--_scroll-bar-[xy]:[^;]*;?/g, '').trim();
 
 function clearScrollbarSizes(viewport: HTMLElement): void {
   for (const name of SCROLLBAR_VARS) {
@@ -600,27 +597,26 @@ export function useScrollableArea({
     // A change below the content root, such as a mounted row, is content
     // only. A change to the content root, the viewport or an ancestor can
     // change how mounted content fits.
-    // A viewport style change that only the hook's scrollbar write made
-    // changes nothing to measure. Each record's new text is the next viewport
-    // style record's old text, or the attribute now.
-    const isOwnScrollbarWrite = (record: MutationRecord, next: string | null) =>
-      record.target === viewport &&
-      record.attributeName === 'style' &&
-      withoutScrollbarSizes(record.oldValue) === withoutScrollbarSizes(next);
+    // Viewport style changes that only the hook's scrollbar writes made change
+    // nothing to measure: the batch's first old text and the text now differ
+    // in those variables alone.
     const onMutations = (records: MutationRecord[]) => {
-      let next = viewport.getAttribute('style');
-      const ownWrites = new Set<MutationRecord>();
-      for (let index = records.length - 1; index >= 0; index -= 1) {
-        const record = records[index];
-        if (record.target === viewport && record.attributeName === 'style') {
-          if (isOwnScrollbarWrite(record, next)) {
-            ownWrites.add(record);
-          }
-          next = record.oldValue;
-        }
-      }
+      const viewportStyle = records.find(
+        record =>
+          record.target === viewport && record.attributeName === 'style',
+      );
+      const isOwnWrite =
+        viewportStyle != null &&
+        withoutScrollbarSizes(viewportStyle.oldValue) ===
+          withoutScrollbarSizes(viewport.getAttribute('style'));
       const counted = records.filter(
-        record => !isUnmappedAncestorStyle(record) && !ownWrites.has(record),
+        record =>
+          !isUnmappedAncestorStyle(record) &&
+          !(
+            isOwnWrite &&
+            record.target === viewport &&
+            record.attributeName === 'style'
+          ),
       );
       if (counted.length === 0) {
         return;

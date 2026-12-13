@@ -12,7 +12,9 @@ function fadeLengths(...styles: StyleXStyles[]) {
   const {container} = render(<div {...stylex.props(...styles)} />);
   const style = getComputedStyle(container.firstElementChild!);
   return {
-    mask: style.getPropertyValue('mask-image') !== '',
+    mask:
+      style.getPropertyValue('mask') !== '' ||
+      style.getPropertyValue('mask-image') !== '',
     start: style.getPropertyValue('--_scroll-fade-start-1'),
     end: style.getPropertyValue('--_scroll-fade-end-1'),
   };
