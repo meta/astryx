@@ -313,7 +313,7 @@ const [filters, setFilters] = useState<readonly PowerSearchFilter[]>([]);
       name: "PowerSearchToken",
       displayName: "PowerSearch Token",
       description:
-        "The exported filter token: a pill that shows the filter's field and operator, then its value in bold. Render it from a custom `components.Token` override to start from a working token. Its action and remove buttons are named by all the text it shows. PowerSearch's own token, used for a filter type with no override, is a separate implementation: it writes some values differently (a number with no grouping or units, \"...\" for a cut value, \"{n} items\" for several people), keeps focus where it is during a press, shows a single person's photo, follows PowerSearch's `size`, and says that it opens the editor.",
+        "The exported filter token: a pill that shows the filter's field and operator, then its value in bold. Render it from a custom `components.Token` override to start from a working token. Its action and remove buttons are named by all the text it shows. PowerSearch's own token, used for a filter type with no override, is a separate implementation: it writes some values differently (a number with no grouping or units, \"...\" for a cut value, \"{n} items\" for a long list of people), keeps focus where it is during a press, shows a single person's photo, follows PowerSearch's `size`, and says that it opens the editor.",
       props: [
         {name: "config", type: "PowerSearchConfig", description: "The search configuration.", required: true},
         {name: "filter", type: "PowerSearchFilter", description: "The filter the token shows.", required: true},
@@ -700,7 +700,7 @@ export const docsZh = {
       name: 'PowerSearchToken',
       displayName: 'PowerSearch Token',
       description:
-        '导出的筛选标记：先显示筛选条件的字段和运算符，再以粗体显示值。在自定义 `components.Token` 覆盖中渲染它，可从一个可用的标记开始。它的操作按钮和移除按钮以它显示的全部文本命名。PowerSearch 在没有覆盖的值类型上渲染自己的标记，那是另一套实现：部分值的写法不同（数字不分组、不带单位，截断的值以“...”结尾，多个人员显示为“{n} items”），按下时焦点保持不动，单个人员会显示头像，跟随 PowerSearch 的 `size`，并表明它会打开编辑器。',
+        '导出的筛选标记：先显示筛选条件的字段和运算符，再以粗体显示值。在自定义 `components.Token` 覆盖中渲染它，可从一个可用的标记开始。它的操作按钮和移除按钮以它显示的全部文本命名。PowerSearch 在没有覆盖的值类型上渲染自己的标记，那是另一套实现：部分值的写法不同（数字不分组、不带单位，截断的值以“...”结尾，人员列表过长时显示为“{n} items”），按下时焦点保持不动，单个人员会显示头像，跟随 PowerSearch 的 `size`，并表明它会打开编辑器。',
       props: [
         {name: 'config', type: 'PowerSearchConfig', description: '搜索配置。', required: true},
         {name: 'filter', type: 'PowerSearchFilter', description: '标记显示的筛选条件。', required: true},
@@ -855,7 +855,7 @@ export const docsDense = {
     {
       name: 'PowerSearchToken',
       description:
-        "exported filter token (field and operator, then the value in bold); render it from a custom components.Token override; action and remove buttons are named by all its text; PowerSearch's own token is separate (numbers with no grouping or units, '...' cut, '{n} items' for people, keeps focus on press, a single person's photo, follows size, says it opens the editor)",
+        "exported filter token (field and operator, then the value in bold); render it from a custom components.Token override; action and remove buttons are named by all its text; PowerSearch's own token is separate (numbers with no grouping or units, '...' cut, '{n} items' for a long list of people, keeps focus on press, a single person's photo, follows size, says it opens the editor)",
       propDescriptions: {
         config: 'the search config',
         filter: 'the filter the token shows',
