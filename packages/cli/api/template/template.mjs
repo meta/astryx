@@ -31,7 +31,7 @@ import {
 import {AstryxError} from '../error.mjs';
 import {ERROR_CODES} from '../../foundation/response/error-codes.mjs';
 import {orderByAffinity} from '../../foundation/text/suggest-order.mjs';
-import {templateList} from './list/list.mjs';
+import {assertTemplateType, templateList} from './list/list.mjs';
 import {templateShow} from './show/show.mjs';
 import {templateSkeleton} from './skeleton/skeleton.mjs';
 import {templateCopy} from './copy/copy.mjs';
@@ -156,7 +156,7 @@ async function templateRead(name, options = {}) {
       name ? '<name>' : null,
       list ? '--list' : null,
       skeleton ? '--skeleton' : null,
-      type ? '--type' : null,
+      type != null ? '--type' : null,
       packageFilter ? '--package' : null,
     ].filter(Boolean);
     if (ignored.length > 0) {
@@ -205,6 +205,8 @@ async function templateRead(name, options = {}) {
       cwd,
     });
   }
+
+  if (type != null) assertTemplateType(type);
 
   const templates =
     packageFilter === '@astryxdesign/core'
