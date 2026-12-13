@@ -492,6 +492,20 @@ describe('Tooltip', () => {
     });
   });
 
+  it("renders its content in the inverted surface's media side, as Toast's card does", async () => {
+    render(
+      <Tooltip content={<span>Media content</span>} isOpen delay={0}>
+        <button type="button">Trigger</button>
+      </Tooltip>,
+    );
+    const content = await screen.findByText('Media content', {
+      selector: 'span',
+    });
+    const surface = content.closest('[data-astryx-media]');
+    expect(surface).toHaveAttribute('data-astryx-media', 'dark');
+    expect(surface).toHaveAttribute('data-astryx-media-dark-page', 'light');
+  });
+
   describe('controlled', () => {
     /** Whether the tooltip's layer is open. */
     const isShown = () =>
@@ -1269,7 +1283,10 @@ describe('Tooltip layer mounts at its first show', () => {
         vi.advanceTimersByTime(0);
       });
       expect(holders('Save changes')).toHaveLength(1);
-      expect(describedBy(trigger())).toBe(holders('Save changes')[0]);
+      // The text sits inside the content's media side.
+      expect(describedBy(trigger())).toContainElement(
+        holders('Save changes')[0],
+      );
       expect(describedBy(trigger())?.closest('[role="tooltip"]')).not.toBe(
         null,
       );

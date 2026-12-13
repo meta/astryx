@@ -6,6 +6,9 @@ import {Code} from '@astryxdesign/core/Code';
 import {Text} from '@astryxdesign/core/Text';
 import {Stack} from '@astryxdesign/core/Stack';
 import {Link} from '@astryxdesign/core/Link';
+import {MediaTheme} from '@astryxdesign/core/theme';
+import {useToast} from '@astryxdesign/core/Toast';
+import {useEffect} from 'react';
 
 const meta: Meta<typeof Code> = {
   title: 'Core/Code',
@@ -228,5 +231,53 @@ export const TextSizes: Story = {
       fontSizes.push(codeStyle.fontSize);
     }
     expect(new Set(fontSizes).size).toBeGreaterThan(1);
+  },
+};
+
+/**
+ * Inline code on an inverted surface, as in a Toast: the surface does not
+ * restyle the chip, and `color="inherit"` takes the chip's own primary text.
+ */
+export const InMediaSurface: Story = {
+  render: () => (
+    <div
+      style={{
+        backgroundColor: 'var(--color-background-inverted)',
+        padding: 16,
+        borderRadius: 8,
+      }}>
+      <MediaTheme mode="auto">
+        <Text>
+          Run <Code>pnpm build</Code>, then{' '}
+          <Code color="inherit">pnpm test</Code>
+        </Text>
+      </MediaTheme>
+    </div>
+  ),
+};
+
+/**
+ * The same inline code in a Toast, whose card applies its own media side.
+ */
+export const InToast: Story = {
+  // A toast that stays up would cover the docs page, so it shows only here.
+  tags: ['!autodocs'],
+  render: function InToastStory() {
+    const toast = useToast();
+    useEffect(
+      () =>
+        toast({
+          body: (
+            <Text>
+              Run <Code>pnpm build</Code>, then{' '}
+              <Code color="inherit">pnpm test</Code>
+            </Text>
+          ),
+          isAutoHide: false,
+          uniqueID: 'code-in-toast',
+        }),
+      [toast],
+    );
+    return <Text>A toast holds the code.</Text>;
   },
 };

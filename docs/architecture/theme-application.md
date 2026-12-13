@@ -13,6 +13,7 @@ applies_to:
   [
     packages/core/src/theme/Theme.tsx,
     packages/core/src/theme/MediaTheme.tsx,
+    packages/core/src/theme/MediaThemeSurface.tsx,
     packages/core/src/theme/useTheme.ts,
     packages/core/src/theme/themeRegistry.ts,
     packages/core/src/AppShell/AppShell.tsx,
@@ -192,7 +193,7 @@ which component parts are public theme targets.
   detached consumers, and the shared root-scheme observer that resolves
   `system` (INV7). Its observation and subscription logic stays single-owned;
   extracting another module is not part of this contract.
-- `MediaTheme.tsx` owns local light/dark surface context.
+- `MediaTheme.tsx` owns choosing a local light/dark surface context, measuring the backdrop for `mode="auto"`; `MediaThemeSurface.tsx` applies a chosen side, and Toast renders it directly with the side it resolves for its card, and Tooltip renders it for its content.
 - `AppShell.tsx` consumes the nearest effective width map for mobile navigation.
 - `architecture:theme-compilation` owns the CSS that Theme mounts.
 

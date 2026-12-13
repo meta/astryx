@@ -104,6 +104,57 @@ describe('parseColor', () => {
     expect(parseColor('white')).toEqual({r: 255, g: 255, b: 255, a: 1});
   });
 
+  it('reads hsl() and hsla() colors', () => {
+    expect(parseColor('hsl(0 0% 100%)')).toEqual({
+      r: 255,
+      g: 255,
+      b: 255,
+      a: 1,
+    });
+    expect(parseColor('hsla(120, 100%, 25%, 0.5)')).toEqual({
+      r: 0,
+      g: 127.5,
+      b: 0,
+      a: 0.5,
+    });
+    expect(parseColor('hsl(0.5turn 100% 50% / 50%)')).toEqual({
+      r: 0,
+      g: 255,
+      b: 255,
+      a: 0.5,
+    });
+    expect(parseColor('hsl(200deg 40% 94%)')).not.toBeNull();
+    expect(parseColor('hsl(none 0% 0%)')).toEqual({r: 0, g: 0, b: 0, a: 1});
+    expect(parseColor('hsl(120 none 50%)')).toEqual(
+      parseColor('hsl(0 0% 50%)'),
+    );
+    expect(parseColor('hsl(-120 100% 50%)')).toEqual(
+      parseColor('hsl(240 100% 50%)'),
+    );
+    expect(parseColor('rgb(none 246 248)')).toEqual({
+      r: 0,
+      g: 246,
+      b: 248,
+      a: 1,
+    });
+    expect(parseColor('hsl(+200 40% 94%)')).toEqual(
+      parseColor('hsl(200 40% 94%)'),
+    );
+    expect(parseColor('hsl(2e2 40% 94%)')).toEqual(
+      parseColor('hsl(200 40% 94%)'),
+    );
+    expect(parseColor('hsl(.5turn 40% 94%)')).toEqual(
+      parseColor('hsl(180 40% 94%)'),
+    );
+    const blue = parseColor('hsl(240 100% 50%)');
+    for (const angle of ['4.18879rad', '266.6667grad', '0.6667turn']) {
+      const read = parseColor(`hsl(${angle} 100% 50%)`);
+      expect(read).not.toBeNull();
+      expect(Math.round(read?.b ?? 0)).toBe(Math.round(blue?.b ?? 0));
+      expect(Math.abs((read?.r ?? 0) - (blue?.r ?? 0))).toBeLessThan(1);
+    }
+  });
+
   it('returns null for unsupported colors so callers can preserve them', () => {
     expect(parseColor('var(--color-accent)')).toBeNull();
     expect(parseColor('oklch(0.5 0.1 200)')).toBeNull();

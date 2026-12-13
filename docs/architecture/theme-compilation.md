@@ -343,12 +343,18 @@ var(--text-body-leading)` for its own theme (`component:Theme` FR1), so text
   root color-mode block follows the dark-page side inside the surface the
   same way. The compiler
   picks each side by the rule the painted surface is measured with, from the
-  theme's tokens for each mode, and writes these rules only for a theme whose
-  surfaces take different sides in the two page modes. Toast is the first
-  user: its card's fill is `--color-background-inverted` or
-  `--color-background-error-inverted`, and its attribute's owner is
-  `privateAttributes/mediaDarkPage.ts`, which MediaTheme writes beside its
-  own side when `theme/MediaDarkPage` gives it one.
+  theme's tokens for each mode, and writes the side for each inverted
+  surface, the same side in both modes where the theme's tokens put it there:
+  where a theme puts `--color-background-inverted` on the light side in both
+  page modes, the pair of the dark side and the light dark-page side takes
+  the light side's rules. On an inverted surface, the pair's rules follow the
+  theme's tokens for each page mode, so `data-astryx-media` names the
+  requested side, not the painted one. Toast and Tooltip use these rules:
+  Toast's card's fill is `--color-background-inverted` or
+  `--color-background-error-inverted`, Tooltip's surface is
+  `--color-background-inverted`, and the attribute's owner is
+  `privateAttributes/mediaDarkPage.ts`, which `theme/MediaThemeSurface`
+  writes beside its own side when its caller names a dark-page side. Where a theme's error-inverted surface turns to the light side on a dark page while its inverted surface stays on the dark side there, the pair follows the error surface, so Tooltip content on a dark page draws the light side on a dark surface; no shipped theme has such surfaces. Where a theme's root component rules paint the `tooltip` target's background (`backgroundColor` or `background`, per page mode), the compiler picks Tooltip content's side from that background instead, by the same rule, and writes it for the pair inside the target; a mode it leaves unpainted shows the inverted surface. A repaint inside an adaptation rule is not read: the content keeps the side the root paint gives it, which may not read on the adaptation's surface. The compiler first resolves the paint through the theme's tokens, so a paint that names a token with `var()`, or `light-dark()` of two colors, reads as the color it resolves to. It picks a side only from an opaque base paint that resolves to a form `parseColor` reads (hex, `rgb()`, `hsl()`, `black`, `white`), with or without a trailing `!important`; where the theme's on-colors are in a form it cannot read, white and black stand in for them, so the surface's lightness still picks the side. A surface written any other way (another named color, a `background` shorthand that holds more than the color, an `rgb()` or `hsl()` paint written with relative color syntax (`from`), `calc()` or `var()` inside it, any other color function such as `oklch()`, `oklab()`, `lab()`, `lch()`, `hwb()`, `color()` or `color-mix()`, or a gradient) and a translucent one keep Tooltip content on the dark side, which does not read on a light surface. The compiler reads the paint from `backgroundColor`, else `background`: a paint only in `backgroundImage` counts as no paint, so the content takes the side the inverted surface gives it; a `backgroundImage` drawn over a `backgroundColor` or `background` is not read, so the content takes the covered color's side; and where a theme sets both `backgroundColor` and `background`, it reads `backgroundColor`, which the drawn `background` can cover. The compiler reads the inverted surface from the theme's root tokens: an adaptation that writes `--color-background-inverted` (under a media query such as `prefers-reduced-motion`) is not read, so Tooltip content keeps the root tokens' side there. The compiler reads only the base paint: a paint in a state block such as `:hover` is not read, so a state that repaints the target keeps the base paint's side, or the side the inverted surface gives it where there is no base paint.
 
 This record does not own:
 

@@ -76,10 +76,12 @@ export function parseRgb(value: string): RGBA | null {
   const body = value
     .slice(open + 1, value.lastIndexOf(')'))
     .replace(/\//g, ' ');
+  // `none` reads as zero in any component, as in `parseHsl`.
   const parts = body
     .split(/[\s,]+/)
     .map(p => p.trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .map(p => (p.toLowerCase() === 'none' ? '0' : p));
   if (parts.length < 3) {
     return null;
   }
@@ -107,9 +109,59 @@ export function parseRgb(value: string): RGBA | null {
   return {r, g, b, a};
 }
 
+/** Degrees in one unit of each CSS angle unit. */
+const DEGREES_PER_UNIT: Readonly<Record<string, number>> = {
+  '': 1,
+  deg: 1,
+  grad: 0.9,
+  rad: 180 / Math.PI,
+  turn: 360,
+};
+
+/**
+ * Parse an `hsl()` or `hsla()` color into {@link RGBA}. The hue takes any CSS
+ * angle unit or none; `none` reads as zero in any component. Null when it
+ * cannot be read.
+ */
+function parseHsl(value: string): RGBA | null {
+  const open = value.indexOf('(');
+  const [hue, sat, light, alpha = '1'] = value
+    .slice(open + 1, value.lastIndexOf(')'))
+    .split(/[\s,/]+/)
+    .filter(Boolean)
+    .map(part => (part.toLowerCase() === 'none' ? '0' : part));
+  const angle =
+    /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(deg|grad|rad|turn)?$/i.exec(
+      hue ?? '',
+    );
+  if (angle === null || light === undefined) {
+    return null;
+  }
+  const degrees =
+    parseFloat(angle[1]) * DEGREES_PER_UNIT[(angle[2] ?? '').toLowerCase()];
+  const h = (((degrees % 360) + 360) % 360) / 60;
+  const s = clamp(parseFloat(sat) / 100, 0, 1);
+  const l = clamp(parseFloat(light) / 100, 0, 1);
+  const a = clamp(
+    alpha.endsWith('%') ? parseFloat(alpha) / 100 : parseFloat(alpha),
+    0,
+    1,
+  );
+  if ([s, l, a].some(Number.isNaN)) {
+    return null;
+  }
+  const chroma = (1 - Math.abs(2 * l - 1)) * s;
+  const channel = (n: number): number => {
+    const k = (n + h) % 6;
+    return (l + chroma / 2 - chroma * clamp(Math.min(k, 4 - k), 0, 1)) * 255;
+  };
+  return {r: channel(5), g: channel(3), b: channel(1), a};
+}
+
 /**
  * Parse a concrete CSS color string into {@link RGBA}. Supports hex,
- * `rgb()`/`rgba()`, and the named colors used in token expressions. Returns
+ * `rgb()`/`rgba()`, `hsl()`/`hsla()`, and the named colors used in token
+ * expressions. Returns
  * null for anything it can't evaluate (e.g. `var()`, `oklch()`, unknown names)
  * so callers can preserve the original expression rather than guessing.
  */
@@ -126,6 +178,9 @@ export function parseColor(value: string): RGBA | null {
   }
   if (/^rgba?\(/i.test(trimmed)) {
     return parseRgb(trimmed);
+  }
+  if (/^hsla?\(/i.test(trimmed)) {
+    return parseHsl(trimmed);
   }
   return null;
 }
