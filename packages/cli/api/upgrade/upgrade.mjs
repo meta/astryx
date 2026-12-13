@@ -24,7 +24,11 @@
 import {list} from './list/list.mjs';
 import {registryUpgrade} from './registry/registry.mjs';
 import {run} from './run/run.mjs';
-import {relativeToOrigin, scopeToProject} from './_adapter.mjs';
+import {
+  relativeToOrigin,
+  scopeToProject,
+  upgradeSelectionArgs,
+} from './_adapter.mjs';
 import {isValidSemver} from '../../foundation/env/semver.mjs';
 import {getCliInvocation} from '../../foundation/env/package-manager.mjs';
 import {isOutsideProject} from '../../foundation/env/project-scope.mjs';
@@ -46,21 +50,13 @@ import {quoteCommandArgument} from '../../foundation/env/package-manager.mjs';
  */
 function migrationCommand(options) {
   return [
-    'astryx upgrade --from',
-    quoteCommandArgument(String(options.from)),
-    ...(options.force ? ['--force'] : []),
-    ...(options.codemod
-      ? ['--codemod', quoteCommandArgument(String(options.codemod))]
-      : []),
-    ...[options.skipCodemod ?? []]
-      .flat()
-      .flatMap(name => ['--skip-codemod', quoteCommandArgument(String(name))]),
-    ...[options.integration ?? []]
-      .flat()
-      .flatMap(spec => ['--integration', quoteCommandArgument(String(spec))]),
-    ...(typeof options.path === 'string'
-      ? ['--path', quoteCommandArgument(options.path)]
-      : []),
+    'astryx upgrade',
+    ...[
+      '--from',
+      String(options.from),
+      ...upgradeSelectionArgs(options),
+      ...(typeof options.path === 'string' ? ['--path', options.path] : []),
+    ].map(arg => quoteCommandArgument(arg)),
   ].join(' ');
 }
 
