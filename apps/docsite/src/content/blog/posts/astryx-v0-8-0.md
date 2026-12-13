@@ -28,7 +28,7 @@ With a finger or a pen, a DropdownMenu or MoreMenu now opens as you press its bu
 
 ### Drag a switch or a segmented control
 
-You can now drag a Switch's thumb: it lifts on press and flips once a drag passes halfway. SegmentedControl now tracks a drag across its segments and springs the selection into place. Tapping works as before, and both also work with a mouse and a pen.
+Switch lifts its thumb on press and flips once a drag passes halfway. SegmentedControl tracks a drag across its segments and springs the selection into place. Both also work with a mouse and a pen.
 
 ![A Day, Week, Month and Year to date segmented control on a phone. A finger presses Day and drags right; the selection follows the finger across Week and Month to Year to date, comes back to Month, and stays on Month when the finger lifts. A tap on Day slides the selection back.](/blog/astryx-v0-8-0/segmented-control-drag@2x.webp)
 
