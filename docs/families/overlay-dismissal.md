@@ -13,6 +13,7 @@ review_triggers: [behavior, accessibility]
 verified_by:
   [
     packages/core/src/Layer/useLayerDismissal.test.tsx,
+    packages/core/src/hooks/useHotkeys.test.ts,
     packages/core/src/Layer/layerDismissalInvariants.test.tsx,
     packages/core/src/Layer/layerDismissalFamilies.test.tsx,
     packages/core/src/Layer/useBackdropPress.test.tsx,
@@ -154,6 +155,8 @@ this record's current membership snapshot must be updated with it.
 - `LayerDepthProvider` carries logical nesting through the React tree for members
   that provide it to their descendants. Members without that provider do not
   guarantee nested ordering after descendant content leaves DOM containment.
+- `useHotkeys` owns page and in-layer shortcuts under FR12. It registers no
+  member, and FR12's gap line records what it does today.
 - `useFocusTrap` joins the same stack when it is active and receives an
   `onEscape` callback. A focus trap without `onEscape` is not a dismissible
   surface and does not register.
@@ -262,12 +265,27 @@ this record's current membership snapshot must be updated with it.
   that closes only the layer leaves focus inside the host: where the closed
   layer returns it, or else on the host itself. The rule is the same for a
   mouse, a pen, and a finger.
+- **FR12 — Page shortcuts stand down while a layer is open.** A shortcut that
+  `useHotkeys` registers outside every member does not fire while a member is
+  present in its document (presence follows FR2). A shortcut registered inside
+  a member, in the member's React subtree, fires only while that member is the
+  topmost present member. This holds for modal and non-modal members alike:
+  Dialog, Drawer, BottomSheet, CommandPalette, menus, and popovers. A Tooltip,
+  and a HoverCard shown by hover or by focus on its trigger, does not stop a
+  page shortcut, because the person keeps working in the page while it shows.
+  An Escape that the stack routes to a member is consumed there first (FR2,
+  FR5), so a page `escape` shortcut does not also run. A shortcut's
+  `isDisabled` and `allowInInputs` work as before, and browser and operating
+  system shortcuts are outside this rule (DEC-4).
 
 FR3 gap: a platform close request does not reach a `usePopover` popover with
 `tabBehavior: 'pageOrder'`.
 FR9 gap: an anchored Popover or ContextMenu returns focus to an element that
 takes focus on its own, such as a control or a region with `tabindex`, with a
 plain focus, which the browser scrolls into view as it chooses.
+FR12 gap: `useHotkeys` listens on the window and does not read the dismissal
+stack, so a page shortcut such as `mod+k` or `/` fires behind an open Dialog,
+menu, or popover; its docs show `isDisabled: isModalOpen` as the workaround.
 
 ## Allowed component variation
 
@@ -349,6 +367,7 @@ modality, positioning, outside-dismissal, and open-state contracts.
 | FR8                | Source check over Drawer and MobileNav                                                                          | Drawer and MobileNav rendered from a control in a second document                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | A page-level surface moves into the second document                                                                                                                 |
 | FR10               | `useBackdropPress.test.tsx`; `BackdropPress.a11y.chromium.spec.ts`                                              | Dialog (`purpose="info"`), Drawer scrim, CommandPalette, BottomSheet (`purpose="info"`), and BottomSheetSwitcher step scrim, with a mouse and a finger: a press that starts and ends on the backdrop, one that starts inside and ends on it, one that starts on it and ends inside, a cancelled pointer, and a backdrop start followed by a press inside                                                                                                                                                                                                                                                        | A press that crosses the edge either way dismisses, a cancelled or earlier press carries over, or a press on the backdrop alone does not dismiss                    |
 | FR11               | `useBackdropPress.test.tsx`; `BackdropPress.a11y.chromium.spec.ts`                                              | Dialog (`purpose="info"`), Drawer scrim, BottomSheet (`purpose="info"`), and BottomSheetSwitcher step scrim with a menu open inside, with a mouse and a finger: a backdrop press, then a second one; a Dialog with a Typeahead list, a DateInput calendar, a pinned InfoTip, or a ContextMenu open inside, with a mouse; a DateTimeInput time list whose field blurs at mousedown; a press while a tooltip hides on its own; a press that closes no layer above                                                                                                                                                 | A press that closes the menu also closes the host, or the second press leaves the host open                                                                         |
+| FR12               | `useHotkeys.test.ts`; `layerDismissalInvariants.test.tsx`                                                       | a page shortcut with a Dialog, a DropdownMenu and a Popover open, and with none; a shortcut inside a Dialog with a menu over it; a page `escape` shortcut with a Dialog open                                                                                                                                                                                                                                                                                                                                                                                                                                    | A page shortcut fires while a member is present, or a shortcut in a covered member fires, or a page `escape` shortcut also runs                                     |
 
 ## Decision links
 
@@ -400,6 +419,23 @@ to.
 Rejected: never scrolling on return (a keyboard user lands on a control they
 cannot see), and revealing every return target (WebKit's region jump).
 
+### DEC-4 — Page shortcuts stand down while a layer is open
+
+**Decider:** `<owner>`, `<date>`
+
+A person working in a dialog, a menu, or a popover acts in it. A page shortcut
+that fires behind it, such as `mod+k` opening a command palette or `/` moving
+focus to the page's search, takes the person out of the surface they are using
+and opens something they cannot see. The family already sends Escape, platform
+close requests, and outside presses to the topmost member (FR2, FR3, FR11), so
+shortcuts registered through `useHotkeys` follow the same topmost rule (FR12),
+with no new prop. Tooltip and HoverCard do not hold page shortcuts, because a
+person reads them while still working in the page.
+
+Rejected: standing down only while a modal member is open, which lets an open
+menu or popover pass `mod+k` to the page behind it. Rejected: a per-shortcut
+`scope` option, which is new API with one report and leaves the default wrong.
+
 ## Open questions
 
 None. Focus entry, containment, movement, and the return target, modality,
@@ -411,7 +447,8 @@ contract can claim verified portal coverage.
 ## Content boundary
 
 This file owns family membership, topmost registered Escape and platform-close
-behavior, and the logical-depth and DOM-containment signals currently used to
+behavior, the page shortcuts `useHotkeys` registers while a member is present
+(FR12), and the logical-depth and DOM-containment signals currently used to
 order those requests. A member guarantees descendant depth only when it provides
 `LayerDepthProvider`; this record does not claim verified nesting through a real
 portal. It owns the document a member opens, dismisses, and returns focus in
