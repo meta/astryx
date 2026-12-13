@@ -176,14 +176,17 @@ function attemptFocus(element: HTMLElement): boolean {
  * focus moved. A target the browser refuses (inert behind a modal layered
  * over this region) leaves the press to the browser instead of stranding
  * focus where it was. A target can hand focus on to another element in its
- * own focus handler. That also counts as a move.
+ * own focus handler. That also counts as a move. Returns true when it cancels
+ * the press.
  */
-function wrapFocus(event: KeyboardEvent, target: HTMLElement): void {
+function wrapFocus(event: KeyboardEvent, target: HTMLElement): boolean {
   const doc = target.ownerDocument;
   const before = doc.activeElement;
   if (attemptFocus(target) || doc.activeElement !== before) {
     event.preventDefault();
+    return true;
   }
+  return false;
 }
 
 /**
@@ -456,12 +459,20 @@ export function useFocusRegionContainment(
         );
         const first = stops[0];
         const last = stops[stops.length - 1];
+        const wrapTab = (target: HTMLElement) => {
+          if (wrapFocus(event, target)) {
+            // The press is cancelled, so focus stays in the region. A target
+            // that already has focus gets no focus event to clear the flag,
+            // and a later click outside must not pull focus back in.
+            isKeyboardNavigationRef.current = false;
+          }
+        };
 
         if (doc.activeElement === container) {
           // Programmatic initial focus can sit on the trap container itself
           // (for example a dialog panel with no content controls). Move into
           // the tabbable cycle instead of letting Tab escape to the page.
-          wrapFocus(event, event.shiftKey ? last : first);
+          wrapTab(event.shiftKey ? last : first);
           return;
         }
 
@@ -474,7 +485,7 @@ export function useFocusRegionContainment(
             active === first ||
             (isProgrammaticStop && order.indexOf(active) < order.indexOf(first))
           ) {
-            wrapFocus(event, last);
+            wrapTab(last);
           }
         } else {
           // Tab: if on (or after) the last element, wrap to first
@@ -482,7 +493,7 @@ export function useFocusRegionContainment(
             active === last ||
             (isProgrammaticStop && order.indexOf(active) > order.indexOf(last))
           ) {
-            wrapFocus(event, first);
+            wrapTab(first);
           }
         }
       }

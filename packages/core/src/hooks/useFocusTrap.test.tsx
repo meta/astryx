@@ -522,6 +522,30 @@ describe('useFocusTrap tabbable model (infra-8)', () => {
     );
   });
 
+  it('does not pull in a later outside focus after Tab on the only control', () => {
+    render(
+      <Trap>
+        <button type="button" data-testid="only">
+          Only
+        </button>
+      </Trap>,
+    );
+    const only = screen.getByTestId('only');
+    const outside = screen.getByTestId('outside');
+
+    for (const shiftKey of [false, true]) {
+      only.focus();
+      // Focus wraps to the control that already has it, so no focus event
+      // follows the press.
+      expect(fireEvent.keyDown(only, {key: 'Tab', shiftKey})).toBe(false);
+      expect(only).toHaveFocus();
+
+      // A later move outside (a click on the page) is not an escape.
+      outside.focus();
+      expect(outside).toHaveFocus();
+    }
+  });
+
   it('leaves Tab alone when focus is outside a trap with no tabbable controls', () => {
     render(
       <Trap>
