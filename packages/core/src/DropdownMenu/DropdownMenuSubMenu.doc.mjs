@@ -23,7 +23,7 @@ export const docs = {
       name: 'icon',
       type: 'ReactNode | IconType',
       description:
-        'Icon to display before the label; pass a built-in meaning such as \'search\' (see `astryx docs icons`), an icon component, or an icon element.',
+        "Icon to display before the label; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element.",
     },
     {
       name: 'description',
@@ -124,7 +124,7 @@ export const docsDense = {
     'menu row that reveals a nested flyout of its own children/items (single component, not Sub/SubTrigger/SubContent); drills in on a phone',
   propDescriptions: {
     label: 'primary label text for the trigger row',
-    icon: 'icon before label; built-in meaning OK, e.g. \'search\' (`astryx docs icons`), or icon component/element.',
+    icon: "icon before label; built-in meaning OK, e.g. 'search' (`astryx docs icons`), or icon component/element.",
     description: 'secondary text below label',
     children: 'flyout menu items (same components as top level)',
     isDisabled: 'renders trigger but never opens',
@@ -135,7 +135,8 @@ export const docsDense = {
     presentation:
       "'flyout' beside the row | 'drill-in' replaces the rows + Back row | 'adaptive' (default) drills in when a compact touch display (narrow or short viewport + coarse pointer) opened the menu; drill-in needs a DropdownMenu or ContextMenu root",
     delay: 'hover wait before the flyout opens, ms (default 150)',
-    hideDelay: 'how long the flyout stays after the pointer leaves, ms (default 200)',
+    hideDelay:
+      'how long the flyout stays after the pointer leaves, ms (default 200)',
     header:
       'content above the rows, outside the menu; surface becomes a modal dialog named by the row (Tab wraps, Escape returns to the row)',
     footer: 'content below the rows, outside the menu; same rules as header',
