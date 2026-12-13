@@ -441,8 +441,9 @@ export interface PowerSearchTokenProps {
    * The token's text budget: PowerSearch passes its `maxTokenLength`.
    * PowerSearchToken gives the value what is left after the field and
    * operator labels, and at least 10 characters. A longer text, choice,
-   * absolute date or date range ends in "…", and a list whose text is longer
-   * reads as its count.
+   * absolute date, date range or one-item list ends in "…". A list whose text
+   * is longer, or a choice list of two or more items under an operator that
+   * is not a choice list, reads as its count.
    */
   readonly maxLength: number;
   /**
