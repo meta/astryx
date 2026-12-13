@@ -159,9 +159,7 @@ const styles = stylex.create({
     position: 'sticky',
     zIndex: 1,
   },
-  // Standalone chevron button with no heavy chrome (transparent, borderless,
-  // zero padding) so the icon sits flush with the start of the table while
-  // staying keyboard-operable.
+  // A native button, so the chevron stays keyboard-operable.
   chevron: {
     display: 'inline-flex',
     alignItems: 'center',

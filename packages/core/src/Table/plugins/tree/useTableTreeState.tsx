@@ -163,10 +163,9 @@ export function useTableTreeState<T extends Record<string, unknown>>(
     [isControlled],
   );
 
-  // Flatten: depth-first walk emitting only visible rows, collecting per-row
-  // meta (level, expander, expansion and position) in the same pass. Children
-  // mount only when their parent is expanded, so collapsed subtrees stay
-  // unmounted. A row's position counts its whole sibling group after sorting.
+  // Children mount only when their parent is expanded, so collapsed subtrees
+  // stay unmounted. A row's position counts its whole sibling group after
+  // sorting.
   // When row ids are unique, as idKey requires, the position does not change
   // when a sibling expands or collapses.
   // `path` holds the ids on the current ancestor chain: an edge pointing back
