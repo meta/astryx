@@ -7,7 +7,8 @@
  * `.js` and `.css` outputs `astryx theme build` writes beside their source.
  * Resolution fails closed and never falls back to runtime source or copying.
  *
- * @input A discovered theme, project directory, and owner theme count
+ * @input A discovered theme, project directory, owner theme count, and whether
+ *   a theme from a different owner shares its slug
  * @output Built module/CSS import metadata with absolute files for verification
  * @position packages/cli/foundation/discovery — source-to-built theme boundary
  */
