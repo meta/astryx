@@ -19,7 +19,7 @@ import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import http from 'node:http';
 
-import {afterAll, beforeAll, describe, it, expect} from 'vitest';
+import {afterAll, afterEach, beforeAll, beforeEach, describe, it, expect} from 'vitest';
 import {createRepository} from './lib/git-fixture.mjs';
 
 import {
@@ -987,6 +987,21 @@ const remoteLedger = bare =>
   JSON.parse(git(bare, 'show', 'master:component-scores.json'));
 
 describe("the wiki clone runs the recording checkout's hooks", () => {
+  // Read only the configs these cases write: a developer's global or system
+  // hooks folder must not leak into them.
+  const saved = {};
+  beforeEach(() => {
+    for (const name of ['GIT_CONFIG_GLOBAL', 'GIT_CONFIG_SYSTEM']) {
+      saved[name] = process.env[name];
+      process.env[name] = '/dev/null';
+    }
+  });
+  afterEach(() => {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  });
   const caller = hooksPath => {
     const dir = fs.mkdtempSync(path.join(TEMP_ROOT, 'score-ledger-caller-'));
     git(dir, 'init', '-q');
@@ -995,7 +1010,7 @@ describe("the wiki clone runs the recording checkout's hooks", () => {
   };
   const clonedHooks = clone => {
     try {
-      return git(clone, 'config', '--get', 'core.hooksPath');
+      return git(clone, 'config', '--local', '--get', 'core.hooksPath');
     } catch {
       return null;
     }
@@ -1006,6 +1021,21 @@ describe("the wiki clone runs the recording checkout's hooks", () => {
     const hooks = fs.mkdtempSync(path.join(TEMP_ROOT, 'score-ledger-hooks-'));
     expect(adoptCallerHooks(wiki.clone, caller(hooks))).toBe(hooks);
     expect(clonedHooks(wiki.clone)).toBe(hooks);
+  });
+
+  it('adopts a hooks folder the checkout names with ~/, as git expands it', () => {
+    const wiki = makeWiki(ledgerWith());
+    const home = fs.mkdtempSync(path.join(TEMP_ROOT, 'score-ledger-home-'));
+    fs.mkdirSync(path.join(home, 'hooks'));
+    const previous = process.env.HOME;
+    process.env.HOME = home;
+    try {
+      const adopted = adoptCallerHooks(wiki.clone, caller('~/hooks'));
+      expect(adopted).toBe(path.join(home, 'hooks'));
+      expect(clonedHooks(wiki.clone)).toBe(path.join(home, 'hooks'));
+    } finally {
+      process.env.HOME = previous;
+    }
   });
 
   it("never carries a repository-relative path such as husky's .husky/_", () => {

@@ -1045,7 +1045,14 @@ export function ensureWikiClone(dir = WIKI_CACHE_DIR, remote = WIKI_REMOTE) {
  * null.
  */
 export function adoptCallerHooks(repoDir, callerDir = process.cwd()) {
-  const caller = tryGit(callerDir, 'config', '--get', 'core.hooksPath');
+  // As a path, so git expands a `~/` folder the way it does for the checkout.
+  const caller = tryGit(
+    callerDir,
+    'config',
+    '--type=path',
+    '--get',
+    'core.hooksPath',
+  );
   const hooks = caller.ok ? caller.out : '';
   let adopt = null;
   if (hooks && path.isAbsolute(hooks)) {
