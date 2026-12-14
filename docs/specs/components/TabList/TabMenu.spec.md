@@ -13,6 +13,7 @@ review_triggers: [public-api, behavior, accessibility]
 verified_by:
   [
     packages/core/src/TabList/TabList.test.tsx,
+    packages/core/src/TabList/__tests__/TabMenuReducedMotion.a11y.chromium.spec.ts,
     apps/storybook/stories/TabList.stories.tsx,
     apps/storybook/rtl-audit/targets.json,
   ]
@@ -34,15 +35,15 @@ system_specs: []
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                           |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public contract         | `TabMenu` with `label` and `options` (`{value, label, icon?}`); targets `tab-menu`, `tab-menu-dropdown`, and `tab-menu-item`, plus `tab-indicator` when an option is selected.     |
-| Behavior                | A TabList entry that groups several tab values behind a menu button. Its label shows the selected option, else `label`; choosing an option selects that value and closes the menu. |
-| End-user impact         | Users reach overflow tab values from one entry and see which one is selected; keyboard users get APG menu-button behavior with a single tab stop inside the menu.                  |
-| Builder impact          | None.                                                                                                                                                                              |
-| Compatibility/readiness | Records shipped behavior; no public change. Six implementation gaps (see Current-state impact).                                                                                    |
-| Review checks           | Reject options without `menuitemradio` and `aria-checked`, more than one tab stop in the open menu, or a closed menu that leaves focus stranded.                                   |
-| Governing rules         | `component:TabList` (strip edge geometry); `family:overlay-dismissal`; `architecture:interaction-modality`.                                                                        |
+| Area                    | Contract                                                                                                                                                                                           |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | `TabMenu` with `label` and `options` (`{value, label, icon?}`); targets `tab-menu`, `tab-menu-dropdown`, `tab-menu-item`, and `tab-indicator`, with a `selected` state when an option is selected. |
+| Behavior                | A TabList entry that groups several tab values behind a menu button. Its label shows the selected option, else `label`; choosing an option selects that value and closes the menu.                 |
+| End-user impact         | Users reach overflow tab values from one entry and see which one is selected; keyboard users get APG menu-button behavior with a single tab stop inside the menu.                                  |
+| Builder impact          | None.                                                                                                                                                                                              |
+| Compatibility/readiness | Records shipped behavior; no public change. Five implementation gaps (see Current-state impact).                                                                                                   |
+| Review checks           | Reject options without `menuitemradio` and `aria-checked`, more than one tab stop in the open menu, or a closed menu that leaves focus stranded.                                                   |
+| Governing rules         | `component:TabList` (strip edge geometry); `family:overlay-dismissal`; `architecture:interaction-modality`.                                                                                        |
 
 This table is a review projection; the body below is authoritative.
 
@@ -76,15 +77,11 @@ Consumer migration instructions belong in consumer docs and release notes.
   which the trigger also shows while no option is selected, so that text
   renders twice while the menu is open. `architecture:component-style-authoring`
   INV7 has content render once.
-- **Motion under reduced motion.** The chevron's turn and the trigger and item
-  color and fill transitions still animate when reduced motion is requested;
-  `design:reduced-motion` DR1 and DR2 allow no travel and only a short opacity change, under every pointer.
 - **The `tab-menu` and `tab-menu-item` targets reflect no state.** The trigger
   takes selected styling and a checked option takes medium weight, but neither
   target reflects a state. `architecture:component-theming-surface` INV6 has a
   state that changes paint reflected on the owning target.
-- **Selection mounts extra elements.** The trigger mounts its `tab-indicator`
-  only while an option is selected, and an option mounts its check mark only
+- **Selection mounts extra elements.** An option mounts its check mark only
   while checked. `architecture:component-style-authoring` INV7 has states
   expressed through attributes, classes, and styles on existing elements, never
   through extra elements.
@@ -162,13 +159,14 @@ recorded.
 
 ## Verification map
 
-| Contract     | Verification                                                                                   | Representative states                             | Mutation or failure expectation                                  | Audit section                 |
-| ------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------- |
-| FR1, FR3     | `TabList.test.tsx` TabMenu and host-attribute tests                                            | Closed, open                                      | Lost popup attributes fail.                                      | `audit:TabMenu/accessibility` |
-| FR2, FR4     | `TabList.test.tsx` TabMenu label, heading, and menuitemradio tests                             | Selected and unselected                           | Wrong label or missing `aria-checked` fails.                     | `audit:TabMenu/behavior`      |
-| FR5          | `TabList.test.tsx` TabMenu keyboard navigation tests                                           | ArrowUp, ArrowDown, Home, End, Tab, Escape, Enter | Extra tab stops or a menu left open fails.                       | `audit:TabMenu/accessibility` |
-| FR7          | `TabList.test.tsx` TabMenu suite (touch and mouse slides)                                      | Touch and mouse slides across options             | Removing the adoption fails the slide tests.                     | —                             |
-| RTL relation | RTL audit curated D2 target (`apps/storybook/rtl-audit/targets.json`) on `TabList / With menu` | Menu tab label and its chevron; LTR and RTL       | A label that is not at the inline start of its chevron fails D2. | `audit:TabMenu/i18n-rtl`      |
+| Contract       | Verification                                                                                   | Representative states                             | Mutation or failure expectation                                                                                                                                      | Audit section                 |
+| -------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| FR1, FR3       | `TabList.test.tsx` TabMenu and host-attribute tests                                            | Closed, open                                      | Lost popup attributes fail.                                                                                                                                          | `audit:TabMenu/accessibility` |
+| FR2, FR4       | `TabList.test.tsx` TabMenu label, heading, and menuitemradio tests                             | Selected and unselected                           | Wrong label or missing `aria-checked` fails.                                                                                                                         | `audit:TabMenu/behavior`      |
+| FR5            | `TabList.test.tsx` TabMenu keyboard navigation tests                                           | ArrowUp, ArrowDown, Home, End, Tab, Escape, Enter | Extra tab stops or a menu left open fails.                                                                                                                           | `audit:TabMenu/accessibility` |
+| FR7            | `TabList.test.tsx` TabMenu suite (touch and mouse slides)                                      | Touch and mouse slides across options             | Removing the adoption fails the slide tests.                                                                                                                         | —                             |
+| RTL relation   | RTL audit curated D2 target (`apps/storybook/rtl-audit/targets.json`) on `TabList / With menu` | Menu tab label and its chevron; LTR and RTL       | A label that is not at the inline start of its chevron fails D2.                                                                                                     | `audit:TabMenu/i18n-rtl`      |
+| Reduced motion | `TabMenuReducedMotion.a11y.chromium.spec.ts` (real Chromium)                                   | Reduced motion with a fine and a touch pointer    | A label color, hover fill or option fill that still fades under reduced motion fails, and so does an indicator that does not cross-fade or takes longer than 200 ms. | `audit:TabMenu/behavior`      |
 
 Read from source, with no focused test yet:
 
