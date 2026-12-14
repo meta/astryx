@@ -137,7 +137,13 @@ until it renders. Focus containment counts the focusable content of a closed
 
 `useLayer` keeps a context layer at its JSX position when that position is safe.
 When parsing, interactive-content, or inline-formatting constraints make that
-position unsafe, it portals only beyond the outermost unsafe ancestor. A
+position unsafe, it mounts in the layer host of the nearest `Theme`: one empty
+element each `Theme` renders inside its scope from its first render, so opening
+the layer adds no element to the content around its trigger
+(`architecture:theme-application`). A layer whose nearest `<dialog>` is closer
+than its nearest `Theme` mounts beyond its outermost unsafe ancestor within that
+dialog, so it stays in the modal top layer; with no `Theme` above it, it mounts
+beyond its outermost unsafe ancestor within its nearest `<dialog>`. A
 persistent `<template>` marker preserves the intended position so the host can be
 resolved again when the render call moves. The nearest safe host preserves live
 CSS custom-property inheritance; direction and writing mode are copied only when
@@ -576,9 +582,21 @@ layers use Layer rendering without joining Escape/platform dismissal.
 
 ## Boundaries and invariants
 
-- **INV1 — Corrective portals preserve locality.** A context layer stays inline
-  when safe and otherwise moves only outside the outermost unsafe ancestor
-  (see INV19 for renderer-managed DOM).
+- **INV1 — A layer that leaves its position leaves app structure alone.** A
+  context layer stays inline when its JSX position is safe. One that must leave
+  that position mounts in a host that exists before the layer opens, its nearest
+  `Theme`'s layer host, never as a new child of an element the app renders, so
+  opening or closing it changes no structural selector (`:last-child`,
+  `:nth-child`, `+`) in the content around its trigger. The layer keeps the
+  nearest `Theme`'s scope, and its Tab order follows its trigger through the
+  popover's invoker. A layer inside a `<dialog>` that is closer than its nearest
+  `Theme` stays within that dialog (see INV19 for renderer-managed DOM). (DEC-2)
+
+  INV1 gap: a layer that leaves its position is appended to the parent of its
+  outermost unsafe ancestor, so a hover card opened from a list item becomes a
+  new last child after the list, and a tooltip that stays mounted after its
+  first show keeps that child.
+
 - **INV2 — Hosting and promotion are separate.** A React portal moves DOM. Native
   Popover or modal Dialog APIs control top-layer participation and modal
   boundaries.
@@ -1049,11 +1067,32 @@ transform.
 runtime and must move to `shipped` before its requirements are incorporated into
 this current architecture record.
 
+### DEC-2 — A layer that leaves its position mounts in its Theme's host
+
+**Decider:** `<owner>`, `<date>`
+
+A reader who hovers a name in a list sees the page jump, because the card
+becomes a new last child after the list and the list's bottom spacing returns;
+after a tooltip's first show the page stays moved. No insertion point inside an
+element the app renders is neutral: appending moves `:last-child`, and
+inserting before moves `:first-child` and `+`. A layer that must leave its JSX
+position therefore goes to a host that already exists, the nearest `Theme`'s,
+which keeps the theme scope (`architecture:theme-application` INV1). Every
+layer is a top-layer popover, so its host changes no clipping or stacking, and
+the popover's invoker keeps Tab order after the trigger. A layer that is safe at
+its JSX position stays there.
+
+Rejected: a document-level host, which loses a nested `Theme`'s CSS scope unless
+the layer copies the scope attributes, and still loses `MediaTheme` and other
+ancestor markers. Rejected: documenting the shift, which leaves every app with
+sibling spacing to exclude layers from its selectors.
+
 ## Verification
 
 | Invariant    | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Failure signal                                                                                                                                                                                                                                                                                                                                                                                                               |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | INV1, INV2   | `useLayer.test.tsx` and `layerHost.test.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Invalid DOM, stale host, lost theme/writing context, or portal mistaken for top-layer promotion                                                                                                                                                                                                                                                                                                                              |
+| INV1 host    | `layerHost.test.ts`: a trigger in an `li`, a `p` and a `button` inside a Theme, and inside an Astryx Dialog; a real-browser check of a message whose last block is a list with a bottom margin, opening and closing a HoverCard and a Tooltip, with Tab from the trigger into the open card, in Chromium, WebKit and Firefox                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | The message parent gains a child on open, the message height changes on open or after close, a layer in a Dialog mounts outside it, the theme scope stops reaching the layer, or Tab from the trigger skips the open card                                                                                                                                                                                                    |
 | INV19        | `layerPortalBoundary.test.ts`, `RichTextEditor.portalHost.test.tsx`, and `LayerBoundary.a11y.browser.spec.ts`, `TooltipDecorator.a11y.browser.spec.ts` and `DecoratorPortal.a11y.browser.spec.ts` in Chromium and WebKit                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | A corrected layer whose host is inside an editor-managed root, and that has no nearer layer root, rendered inside that root; a nested layer moved out of its parent layer's root; a layer that is safe inline moved; a moved wrapper whose `dir` differs from its host's                                                                                                                                                     |
 | INV3–INV5    | `useLayer.test.tsx` and `anchorName.test.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | A mode leaks geometry, RTL resolves from the wrong context, fallback clips, or a sibling anchor is lost                                                                                                                                                                                                                                                                                                                      |
 | INV11        | `layerViewportInset.test.ts`, `useLayer.test.tsx`, and the `Core/Layer` viewport-inset stories under the story play guard at a desktop and a phone viewport; `BaseTypeahead.incremental.test.tsx` and the Typeahead incremental-results stories for the `spec:AST-092` FR6 exception                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | A second gutter definition, a `100%`-of-span cap, a layer narrower than its explicit size, a layer box wider than the viewport, a layer inside the gutter, or a layer that slides toward an off-screen anchor; for an open Typeahead popup, a later list for the same query that flips it to the other side or grows it past the room on its side, or a first list for a query that is capped to the span beside the trigger |

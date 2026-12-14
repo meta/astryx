@@ -193,6 +193,9 @@ which component parts are public theme targets.
   `system` (INV7). Its observation and subscription logic stays single-owned;
   extracting another module is not part of this contract.
 - `MediaTheme.tsx` owns local light/dark surface context.
+- `Theme.tsx` also renders the one empty layer host inside its scope that
+  `architecture:layer-runtime` INV1 mounts a layer in when the layer leaves its
+  position.
 - `AppShell.tsx` consumes the nearest effective width map for mobile navigation.
 - `architecture:theme-compilation` owns the CSS that Theme mounts.
 
