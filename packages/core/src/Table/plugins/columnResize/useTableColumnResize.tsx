@@ -368,18 +368,21 @@ function setInlineSizes(th: HTMLTableCellElement, sizes: InlineSizes) {
 
 /**
  * A header cell's sizes during a pointer drag. The drag writes each size as
- * `calc(<n>px)`, so a commit during the drag that writes the same pixels
- * still differs from the drag's own write.
+ * `calc(<n>px)`, so another write during the drag of the same pixels still
+ * differs from the drag's own write.
  */
 interface HeldCell {
   th: HTMLTableCellElement;
-  /** The sizes before the drag, with any value React wrote during it. */
+  /** The sizes before the drag, with any value another writer set during it. */
   restore: InlineSizes;
   /** The drag's last write, or `null` before its first write. */
   written: InlineSizes | null;
 }
 
-/** The sizes to give back on a cancel: React's value wherever React wrote. */
+/**
+ * The sizes to give back on a cancel. A size another writer set during the
+ * drag stays.
+ */
 function restoredSizes(cell: HeldCell): InlineSizes {
   const written = cell.written;
   if (written == null) {
