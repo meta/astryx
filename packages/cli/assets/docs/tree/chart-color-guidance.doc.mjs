@@ -168,7 +168,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: '**Color:** Use [`--color-data-neutral`](/docs/visualization-references#reference) for a target, threshold, or comparison value.',
+          text: '**Color:** Use `--color-data-neutral` for a target, threshold, or comparison value.',
         },
         {
           type: 'heading',
@@ -553,7 +553,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Check custom colors with the same [Accessibility](/docs/visualization-foundations?tab=accessibility) guidance as the supplied colors.',
+          text: 'Check custom colors with the same [color contrast guidance](/docs/visualization-foundations?tab=guidelines#check-color-contrast) guidance as the supplied colors.',
         },
       ],
     },
@@ -753,52 +753,6 @@ export const docs = {
         {
           type: 'prose',
           text: 'The [Recharts XAxis](https://recharts.github.io/en-US/api/XAxis/), [CartesianGrid](https://recharts.github.io/en-US/api/CartesianGrid/), [ReferenceLine](https://recharts.github.io/en-US/api/ReferenceLine/), and [Bar](https://recharts.github.io/en-US/api/Bar/) APIs own these props. `data-colors-in-renderers` covers how data colors reach Recharts.',
-        },
-      ],
-    },
-    {
-      id: 'accessibility-never-rely-on-color-alone',
-      title: 'Never rely on color alone',
-      content: [
-        {
-          type: 'prose',
-          text: 'Pair color with a label, pattern, line style, or marker shape. Use the same cue for the category in the chart, legend, and detail view.',
-        },
-        {
-          type: 'prose',
-          text: 'For colors that represent numeric ranges, show the ranges in a legend.',
-        },
-      ],
-    },
-    {
-      id: 'accessibility-check-color-contrast',
-      title: 'Check color contrast',
-      content: [
-        {
-          type: 'prose',
-          text: 'Check colors against the chart’s actual background. Very light colors can blend into a light background, and very dark colors can blend into a dark background. More colors do not guarantee more visibly distinguishable levels.',
-        },
-        {
-          type: 'prose',
-          text: 'Check text against its actual surface, and meaningful marks against adjacent colors, in each mode you support. [WCAG non-text contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) asks for 3:1 on parts of a graphic needed to understand it, not on every decorative grid line. A tooltip does not excuse an unreadable default view.',
-        },
-        {
-          type: 'prose',
-          text: 'Do not use color alone to distinguish zero, unavailable data, or disabled content. See [Data content](/docs/visualization-layout-and-interactions) for labels and exact-value alternatives.',
-        },
-      ],
-    },
-    {
-      id: 'accessibility-keep-chart-text-readable',
-      title: 'Keep chart text readable',
-      content: [
-        {
-          type: 'prose',
-          text: "Check primary and secondary text against the actual surface at the smallest chart size you support. Token names do not guarantee the finished chart's contrast.",
-        },
-        {
-          type: 'prose',
-          text: 'Do not color tooltip text with the series fill, even when the library does by default. Use a readable text role and a separate swatch.',
         },
       ],
     },

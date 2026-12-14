@@ -29,6 +29,10 @@ vi.mock('../components/docs/DocPageLayout', () => ({
   ),
 }));
 vi.mock('../components/docs/BestPracticesBlock', () => ({
+  guidanceRow: (guidance: boolean, item: string | {text: string}) => ({
+    guidance,
+    description: typeof item === 'string' ? item : item.text,
+  }),
   BestPracticesBlock: ({items}: {items: {description: string}[]}) => (
     <ul>
       {items.map(item => (

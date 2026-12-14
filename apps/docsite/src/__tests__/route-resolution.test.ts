@@ -133,22 +133,20 @@ describe('route resolution', () => {
         'visualization-chart-types-and-anatomy',
         'visualization-foundations',
         'visualization-layout-and-interactions',
-        'visualization-references',
         'working-with-ai',
       ].sort(),
     );
   });
 
-  it('shows data visualization as an overview page with five sub-pages under it', () => {
+  it('shows data visualization as an overview page with four sub-pages under it', () => {
     const root = pageBySlug.get('visualization');
     expect(root?.category).toBe('guide');
     expect(root?.sections.map(section => section.title)).toEqual(['Overview']);
     const subpages = [
       ['visualization-chart-types-and-anatomy', 'Chart types & anatomy'],
-      ['visualization-foundations', 'Colors & styling'],
+      ['visualization-foundations', 'Styling'],
       ['visualization-layout-and-interactions', 'Layout & interactions'],
       ['visualization-accessibility', 'Accessibility'],
-      ['visualization-references', 'References'],
     ];
     for (const [slug, title] of subpages) {
       const page = pageBySlug.get(slug);
@@ -162,6 +160,61 @@ describe('route resolution', () => {
     );
     expect(entry?.children.map(child => child.topic).sort()).toEqual(
       subpages.map(([slug]) => slug).sort(),
+    );
+  });
+
+  it('folds only the palettes into the Colors & styling reference tab', () => {
+    expect(pageBySlug.has('visualization-references')).toBe(false);
+    const sections =
+      pageBySlug.get('visualization-foundations')?.sections ?? [];
+    expect(
+      sections
+        .filter(section => section.id?.startsWith('tokens-'))
+        .map(section => section.id),
+    ).toEqual(['tokens-categorical', 'tokens-sequential', 'tokens-diverging']);
+    expect(
+      sections.some(section => section.id === 'guidelines-chart-styling'),
+    ).toBe(true);
+    expect(
+      sections.filter(section => section.id?.startsWith('accessibility-')),
+    ).toHaveLength(0);
+    expect(pageBySlug.has('visualization-accessibility')).toBe(true);
+    expect(
+      sections
+        .find(section => section.id === 'tokens-categorical')
+        ?.content.some(
+          block =>
+            block.type === 'prose' &&
+            block.text?.includes('tokens/tokens-data'),
+        ),
+    ).toBe(false);
+    const target = '/docs/visualization-foundations?tab=tokens';
+    expect(docRedirects['visualization-references']).toBe(target);
+    for (const id of ['categorical', 'sequential', 'diverging']) {
+      expect(
+        docRedirects['visualization-references-chart-' + id + '-colors'],
+      ).toBe(target + '#' + id);
+    }
+    expect(
+      docRedirects['visualization-references-chart-reference-colors'],
+    ).toBe(
+      '/docs/visualization-foundations?tab=guidelines#color-sets-reference-color',
+    );
+    expect(
+      sections
+        .find(section => section.id === 'guidelines-color-sets')
+        ?.content.some(
+          block =>
+            block.type === 'table' &&
+            block.rows?.some(row =>
+              row.some(cell =>
+                cell.includes('{@swatch --color-data-neutral light}'),
+              ),
+            ),
+        ),
+    ).toBe(true);
+    expect(docRedirects['visualization-references-chart-marks-tokens']).toBe(
+      '/docs/visualization-foundations?tab=guidelines#chart-styling-chart-marks',
     );
   });
 
@@ -198,26 +251,15 @@ describe('route resolution', () => {
         `/docs/visualization-foundations#${anchor}`,
       );
     }
-    const rendererIds = new Set([
-      'choose-a-path',
-      'use-datavars',
-      'use-raw-css-variables',
-      'draw-canvas-with-resolved-colors',
-      'configure-vega-lite',
-    ]);
     const guideAnchors = buildOutline(
-      (foundations?.sections ?? []).filter(section =>
-        rendererIds.has(section.id ?? ''),
-      ),
-    ).sectionIds;
+      foundations?.sections.filter(
+        section =>
+          !/^(guidelines|implementation|accessibility|tokens)-/.test(
+            section.id ?? '',
+          ),
+      ) ?? [],
+    ).sectionIds.filter(id => !id.startsWith('overview'));
     expect(Object.keys(moved).sort()).toEqual(guideAnchors.sort());
-    expect(foundations?.sections.map(section => section.id)).toEqual(
-      expect.arrayContaining([
-        'guidelines-chart-styling',
-        'implementation-style-a-recharts-chart-with-theme-tokens',
-        'accessibility-check-color-contrast',
-      ]),
-    );
     expect(
       pageBySlug
         .get('visualization')
@@ -336,11 +378,14 @@ describe('route resolution', () => {
       expect(pageBySlug.has(slug), `${slug} is a page and a redirect`).toBe(
         false,
       );
-      const [, target, anchor] = /^\/docs\/([^#]+)(?:#(.+))?$/.exec(href) ?? [];
+      const [, target, anchor] =
+        /^\/docs\/([^?#]+)(?:\?[^#]*)?(?:#(.+))?$/.exec(href) ?? [];
       const page = pageBySlug.get(target);
       expect(page, `${slug} -> ${href}`).toBeDefined();
       if (anchor) {
-        expect(buildOutline(page?.sections ?? []).sectionIds).toContain(anchor);
+        expect(
+          buildOutline(page?.sections ?? []).outline.map(item => item.id),
+        ).toContain(anchor);
       }
     }
   });

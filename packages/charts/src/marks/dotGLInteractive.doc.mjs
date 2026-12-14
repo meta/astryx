@@ -9,7 +9,7 @@ export default {
   signature:
     'dotGLInteractive(dataKey: string, options: DotGLInteractiveOptions): SeriesDef',
   description:
-    'Creates a WebGL scatter series like dotGL() that also finds the dot under the pointer and shows a tooltip for it. Like dotGL(), it draws a missing, null or non-numeric value at y = 0.',
+    'Creates a WebGL scatter series like dotGL() whose dots the chart tooltip can pick. It draws no hover of its own: with Chart’s tooltip on, on a chart whose primary series are all dot marks, a mouse or a hovering pen gets the card of the eligible dot nearest the pointer, within its radius plus 8 px. A dot drawn for a missing value is never picked. Like dotGL(), it draws a missing, null or non-numeric value at y = 0.',
   params: [
     {
       name: 'dataKey',
@@ -41,11 +41,6 @@ export default {
       description: 'Opacity from 0 to 1.',
       default: '0.8',
     },
-    {
-      name: 'options.renderTooltip',
-      type: '(datum: Record<string, unknown>, index: number) => ReactNode',
-      description: 'Renders the tooltip content for the hovered row.',
-    },
   ],
   returns: [
     {
@@ -58,7 +53,7 @@ export default {
   relatedComponents: ['Chart'],
   examples: [
     {
-      code: "import {dotGLInteractive} from '@astryxdesign/charts';\n\ndotGLInteractive('latency', {\n  color: '#2563eb',\n  renderTooltip: datum => `${datum.latency} ms`,\n})",
+      code: "import {Chart, dotGLInteractive} from '@astryxdesign/charts';\n\n<Chart\n  data={rows}\n  xKey=\"time\"\n  series={[dotGLInteractive('latency', {color: '#2563eb'})]}\n  tooltip={{render: (x, values) => `${values[0]?.value} ms`}}\n/>;",
     },
   ],
 };

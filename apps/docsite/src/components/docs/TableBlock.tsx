@@ -15,6 +15,8 @@ import {HStack} from '@astryxdesign/core/Layout';
 import {Icon, getIconRegistry} from '@astryxdesign/core/Icon';
 import type {IconName} from '@astryxdesign/core/Icon';
 import {renderInlineMarkdown} from './inlineMarkdown';
+import {findTableModes} from './tableModes';
+import {tableModePlugin} from './tableModePlugin';
 
 const styles = stylex.create({
   tableCard: {maxWidth: 'var(--docs-table-max-width)'},
@@ -30,7 +32,7 @@ function isIconName(value: string): value is IconName {
   return semanticIconNames.has(value as IconName);
 }
 
-function renderCellContent(value: string, header: string, rich?: boolean) {
+function renderCellContent(value: string, header: string) {
   if (header === 'Name' && isIconName(value)) {
     return (
       <HStack gap={2} align="center" xstyle={styles.iconNameCell}>
@@ -42,17 +44,15 @@ function renderCellContent(value: string, header: string, rich?: boolean) {
     );
   }
 
-  return <Text>{renderInlineMarkdown(value, rich)}</Text>;
+  return <Text>{renderInlineMarkdown(value)}</Text>;
 }
 
 export function TableBlock({
   headers,
   rows,
-  rich,
 }: {
   headers: string[];
   rows: string[][];
-  rich?: boolean;
 }) {
   const data = rows.map((row, i) => {
     const obj: Record<string, unknown> = {_idx: i};
@@ -64,21 +64,29 @@ export function TableBlock({
 
   const columns: TableColumn<Record<string, unknown>>[] = headers.map(h => ({
     key: h,
-    header: h,
+    // A header cell can hold a swatch tag, as a body cell can.
+    header: h.includes('{@') ? <>{renderInlineMarkdown(h)}</> : h,
     // Every column gets an explicit width so it has a min-width floor. Without
     // one, text-heavy columns squish to near-zero and character-wrap on narrow
     // viewports; with a floor, the table's horizontal scroll wrapper takes over
     // on mobile instead. The `Name` column is a fixed reference column.
     width: h === 'Name' ? pixel(220) : proportional(1),
     renderCell: (item: Record<string, unknown>) =>
-      renderCellContent((item[h] as string) ?? '', h, rich),
+      renderCellContent((item[h] as string) ?? '', h),
   }));
+
+  const modes = findTableModes(headers, rows);
 
   return (
     <Card xstyle={styles.tableCard}>
       <Table
         data={data}
         columns={columns}
+        plugins={
+          modes == null
+            ? undefined
+            : {modeColumns: tableModePlugin(columns, modes)}
+        }
         density="spacious"
         dividers="rows"
         hasHover

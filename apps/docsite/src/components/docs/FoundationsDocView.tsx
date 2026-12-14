@@ -2,8 +2,9 @@
 
 'use client';
 
-import {Suspense, useSyncExternalStore} from 'react';
+import {Suspense, useEffect, useSyncExternalStore} from 'react';
 import {usePathname, useRouter, useSearchParams} from 'next/navigation';
+import {Text} from '@astryxdesign/core/Text';
 import {Tab, TabList} from '@astryxdesign/core/TabList';
 import type {DocSection} from '../../generated/docsRegistry';
 import {buildOutline} from './docOutline';
@@ -22,7 +23,7 @@ const sectionOverrides: SectionOverrides = {
 const tabs = [
   {id: 'guidelines', label: 'Guidelines'},
   {id: 'implementation', label: 'Implementation'},
-  {id: 'accessibility', label: 'Accessibility'},
+  {id: 'tokens', label: 'Token reference'},
 ] as const;
 
 type TabId = (typeof tabs)[number]['id'];
@@ -36,7 +37,7 @@ function sectionsByTab(sections: DocSection[]): Record<TabId, DocSection[]> {
   const result: Record<TabId, DocSection[]> = {
     guidelines: [],
     implementation: [],
-    accessibility: [],
+    tokens: [],
   };
   for (const section of sections) {
     const tab = tabs.find(({id}) => section.id?.startsWith(`${id}-`));
@@ -75,14 +76,36 @@ function FoundationsTabs({
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const hash = useSyncExternalStore(subscribeToHash, readHash, () => '');
+  const savedHash = useSyncExternalStore(subscribeToHash, readHash, () => '');
   const requested = searchParams.get('tab');
   const tabSections = sectionsByTab(sections);
+  // A redirect from the old Token reference page keeps its fragment. Some of
+  // those fragments now point to Chart styling in Guidelines.
+  const stylingHash =
+    savedHash === 'reference'
+      ? 'color-sets-reference-color'
+      : `chart-styling-${savedHash}`;
+  const hash =
+    requested === 'tokens' &&
+    buildOutline(tabSections.guidelines).outline.some(
+      item => item.id === stylingHash,
+    )
+      ? stylingHash
+      : savedHash;
   const anchoredTab = tabs.find(({id}) =>
     buildOutline(tabSections[id]).outline.some(item => item.id === hash),
   )?.id;
   const tab =
-    tabs.find(item => item.id === requested)?.id ?? anchoredTab ?? 'guidelines';
+    (requested === 'tokens' && anchoredTab === 'guidelines'
+      ? anchoredTab
+      : tabs.find(item => item.id === requested)?.id) ??
+    anchoredTab ??
+    'guidelines';
+  useEffect(() => {
+    if (hash && anchoredTab === tab) {
+      document.getElementById(hash)?.scrollIntoView();
+    }
+  }, [tab, anchoredTab, hash]);
   const selectTab = (value: string) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set('tab', value);
@@ -95,29 +118,49 @@ function FoundationsTabs({
       description={description}
       sections={tabSections[tab]}
       sectionOverrides={sectionOverrides}
-      rich
+      hasTabs
+      richProse={tab !== 'tokens'}
       navigation={
-        <TabList
-          value={tab}
-          onChange={selectTab}
-          role="tablist"
-          aria-label={title}
-          hasDivider>
-          {tabs.map(({id, label}) => (
-            <Tab
-              key={id}
-              id={`foundations-tab-${id}`}
-              value={id}
-              label={label}
-              panelId={id === tab ? `foundations-panel-${id}` : undefined}
-            />
-          ))}
-        </TabList>
+        <>
+          <TabList
+            value={tab}
+            onChange={selectTab}
+            role="tablist"
+            aria-label={title}
+            hasDivider>
+            {tabs.map(({id, label}) => (
+              <Tab
+                key={id}
+                id={`foundations-tab-${id}`}
+                value={id}
+                label={label}
+                panelId={`foundations-panel-${id}`}
+              />
+            ))}
+          </TabList>
+          {tabs
+            .filter(item => item.id !== tab)
+            .map(({id}) => (
+              <div
+                key={id}
+                hidden
+                role="tabpanel"
+                id={`foundations-panel-${id}`}
+                aria-labelledby={`foundations-tab-${id}`}
+              />
+            ))}
+        </>
+      }
+      panelIntro={
+        tab === 'tokens' ? (
+          <Text color="secondary">
+            Colors are shown in the Astryx Neutral theme.
+          </Text>
+        ) : null
       }
       panel={{
         id: `foundations-panel-${tab}`,
         labelledBy: `foundations-tab-${tab}`,
-        anchor: hash,
       }}
     />
   );
@@ -132,7 +175,8 @@ export function FoundationsDocView(props: FoundationsDocViewProps) {
           {...props}
           sections={fallbackSections}
           sectionOverrides={sectionOverrides}
-          rich
+          hasTabs
+          richProse
         />
       }>
       <FoundationsTabs {...props} />

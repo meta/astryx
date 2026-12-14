@@ -106,7 +106,7 @@ export function FoundationsColorSets({
     }
     return (
       <Fragment key={index}>
-        <ContentBlockRenderer block={block} rich />
+        <ContentBlockRenderer block={block} richProse />
       </Fragment>
     );
   };

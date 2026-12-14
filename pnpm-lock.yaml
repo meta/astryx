@@ -123,6 +123,9 @@ importers:
       cldr-misc-full:
         specifier: ^48.2.0
         version: 48.2.0(cldr-core@48.2.0)
+      colorjs.io:
+        specifier: ^0.7.1
+        version: 0.7.1
       dom-accessibility-api:
         specifier: ^0.6.3
         version: 0.6.3
@@ -764,7 +767,7 @@ importers:
   packages/charts:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.23
+        specifier: 0.7.24
         version: link:../core
       '@stylexjs/stylex':
         specifier: '>=0.10.0'
@@ -980,7 +983,7 @@ importers:
   packages/lab:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.23
+        specifier: 0.7.24
         version: link:../core
       '@stylexjs/stylex':
         specifier: '>=0.10.0'
@@ -1053,7 +1056,7 @@ importers:
   packages/richtext:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.23
+        specifier: 0.7.24
         version: link:../core
       '@stylexjs/stylex':
         specifier: '>=0.10.0'
@@ -1144,7 +1147,7 @@ importers:
   packages/themes/butter:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.23
+        specifier: 0.7.24
         version: link:../../core
       lucide-react:
         specifier: ^1.66.0
@@ -1154,13 +1157,13 @@ importers:
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.23
+        specifier: 0.7.24
         version: link:../../cli
 
   packages/themes/chocolate:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.23
+        specifier: 0.7.24
         version: link:../../core
       lucide-react:
         specifier: ^1.66.0
@@ -1170,13 +1173,13 @@ importers:
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.23
+        specifier: 0.7.24
         version: link:../../cli
 
   packages/themes/gothic:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.23
+        specifier: 0.7.24
         version: link:../../core
       lucide-react:
         specifier: ^1.66.0
@@ -1186,13 +1189,13 @@ importers:
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.23
+        specifier: 0.7.24
         version: link:../../cli
 
   packages/themes/matcha:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.23
+        specifier: 0.7.24
         version: link:../../core
       lucide-react:
         specifier: ^1.66.0
@@ -1202,13 +1205,13 @@ importers:
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.23
+        specifier: 0.7.24
         version: link:../../cli
 
   packages/themes/neutral:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.23
+        specifier: 0.7.24
         version: link:../../core
       lucide-react:
         specifier: ^1.66.0
@@ -1218,20 +1221,20 @@ importers:
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.23
+        specifier: 0.7.24
         version: link:../../cli
 
   packages/themes/probe:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.23
+        specifier: 0.7.24
         version: link:../../core
       react:
         specifier: '>=19'
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.23
+        specifier: 0.7.24
         version: link:../../cli
       tsup:
         specifier: ^8.3.0
@@ -1240,7 +1243,7 @@ importers:
   packages/themes/stone:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.23
+        specifier: 0.7.24
         version: link:../../core
       lucide-react:
         specifier: ^1.66.0
@@ -1250,13 +1253,13 @@ importers:
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.23
+        specifier: 0.7.24
         version: link:../../cli
 
   packages/themes/y2k:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.23
+        specifier: 0.7.24
         version: link:../../core
       lucide-react:
         specifier: ^1.66.0
@@ -1266,7 +1269,7 @@ importers:
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.23
+        specifier: 0.7.24
         version: link:../../cli
 
   packages/vega:
@@ -1275,7 +1278,7 @@ importers:
         specifier: 0.1.9
         version: link:../charts
       '@astryxdesign/core':
-        specifier: 0.7.23
+        specifier: 0.7.24
         version: link:../core
       react:
         specifier: '>=19.2.0'
@@ -4401,6 +4404,9 @@ packages:
 
   code-block-writer@13.0.3:
     resolution: {integrity: sha512-Oofo0pq3IKnsFtuHqSF7TqBfr71aeyZDVJ0HpmqB7FBM2qEigL0iPONSCZSO9pE9dZTAxANe5XHG9Uy0YMv8cg==}
+
+  colorjs.io@0.7.1:
+    resolution: {integrity: sha512-LY7OHnJZxHwT5UlzNa9bbhHHDbzB6yE5+3MIPwJEQKRvSCt/T4G7epsj+9j2BExUIIfXFIJGsIXUKdfrK9Q5tA==}
 
   commander@11.1.0:
     resolution: {integrity: sha512-yPVavfyCcRhmorC7rWlkHn15b4wDVgVmBA7kV4QVBsF7kv/9TKJAbAXVTxvTnwP8HHKjRCJDClKbciiYS7p0DQ==}
@@ -10513,6 +10519,8 @@ snapshots:
       - '@types/react-dom'
 
   code-block-writer@13.0.3: {}
+
+  colorjs.io@0.7.1: {}
 
   commander@11.1.0: {}
 

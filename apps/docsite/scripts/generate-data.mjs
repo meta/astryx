@@ -43,6 +43,7 @@ import {
   MOVED_GUIDE_ANCHORS,
   movedAnchorRedirects,
   mergeFlatTopics,
+  mergeVisualizationTokenReference,
   namespacePage,
   rootNamespacePages,
   routeSlug,
@@ -61,7 +62,7 @@ import {
   runWithCliDoor,
 } from './lib/cli-command.mjs';
 import {
-  docs as readDocs,
+  docs as readDocsApi,
   template as queryTemplates,
 } from '@astryxdesign/cli/api';
 import {
@@ -72,6 +73,11 @@ import {
 import {fillTemplatePlaceholders} from '../../../packages/cli/foundation/discovery/template-placeholders.mjs';
 import docsiteConfig from '../astryx.config.mjs';
 import {
+  swatchColorsSource,
+  swatchGrammarSource,
+  swatchProblemsInPages,
+} from './docs-swatches.mjs';
+import {
   integrationContentEnabled,
   integrationPackagesForTarget,
 } from '../src/lib/integrationTargets.mjs';
@@ -81,6 +87,8 @@ import {projectThemingDoc} from './lib/theming-doc.mjs';
 import {searchLinkTables} from '../src/lib/searchLinks.mjs';
 import {exampleAnchorId} from '../src/lib/exampleAnchor.mjs';
 import {collectBlogImages} from './lib/blog-images.mjs';
+import {collectDocImages, docImageUses} from './lib/docs-images.mjs';
+import {docsImagesFixturePage} from './lib/docs-images-fixture.mjs';
 import {
   buildTypeDefinitionIndex,
   collectPropTypeRefs,
@@ -131,6 +139,14 @@ console.log(
 fs.mkdirSync(OUT_DIR, {recursive: true});
 
 // ── Helpers ────────────────────────────────────────────────────────────
+
+/**
+ * Every docs read for the site keeps swatch tags as written: the site draws
+ * each one (InlineSwatch.tsx).
+ * @type {typeof readDocsApi}
+ */
+const readDocs = (topic, section, options = {}) =>
+  readDocsApi(topic, section, {...options, swatches: true});
 
 const COPYRIGHT_HEADER =
   '// Copyright (c) Meta Platforms, Inc. and affiliates.\n\n';
@@ -1970,7 +1986,8 @@ async function docsTreePages() {
           child.route.includes('/') &&
           !held.has(child.route)
         ) {
-          const doc = (await readDocs(child.route)).data;
+          const doc = (await readDocs(child.route, undefined, {images: true}))
+            .data;
           pages.push({
             topic: routeSlug(child.route),
             title: doc.title || child.title,
@@ -2012,7 +2029,7 @@ async function generateDocsRegistry() {
   if (!fs.existsSync(DOCS_DIR)) {
     writeRegistry(
       'docsRegistry.ts',
-      `// Auto-generated — no docs found\nexport const docTopics = [];\nexport const docsCount = 0;\nexport const docsTreeRoutes = [];\nexport const docRedirects = {};\nexport const docAnchorRedirects = {};\n`,
+      `// Auto-generated — no docs found\nexport const docTopics = [];\nexport const docsCount = 0;\nexport const docsTreeRoutes = [];\nexport const docRedirects = {};\nexport const docAnchorRedirects = {};\nexport const docsImageSizes = {};\n`,
     );
     fs.writeFileSync(path.join(OUT_DIR, 'docRedirects.json'), '{}\n');
     return {docTopics: [], docsCount: 0};
@@ -2052,7 +2069,10 @@ async function generateDocsRegistry() {
       // it does in `astryx docs`. Only the CLI's own topics are read here, so
       // the read runs from the CLI package. The docsite renders token tables
       // itself, so a resolved token reference is not copied into the registry.
-      const read = await readDocs(topic, undefined, {cwd: CLI_ROOT});
+      const read = await readDocs(topic, undefined, {
+        cwd: CLI_ROOT,
+        images: true,
+      });
       sections = withoutResolvedTokens(read.data.sections);
     }
 
@@ -2075,7 +2095,14 @@ async function generateDocsRegistry() {
   // redirects to its section there. Guides under GUIDE_PAGE_NAMESPACES keep a
   // flat page whose slug is the route with "/" as "-", so
   // `cli/component-lookups` is /docs/cli-component-lookups.
-  const tree = await docsTreePages();
+  const unmergedTree = await docsTreePages();
+  const tree = {
+    ...unmergedTree,
+    ...mergeVisualizationTokenReference(
+      unmergedTree.pages,
+      unmergedTree.redirects,
+    ),
+  };
   for (const page of tree.pages) {
     if (docTopics.some(topic => topic.topic === page.topic)) {
       throw new Error(
@@ -2084,6 +2111,12 @@ async function generateDocsRegistry() {
     }
     docTopics.push(page);
   }
+  // Canary only: the page the docs images browser check reads.
+  const imagesFixture = await docsImagesFixturePage(readDocs, {
+    canary: DOCSITE_TARGET === 'canary',
+    publicDir: path.join(DOCSITE_ROOT, 'public'),
+  });
+  if (imagesFixture) docTopics.push(imagesFixture);
   applySidebarParents(docTopics);
   const docsTreeRoutes = [...new Set(tree.routes)].sort();
   const docRedirects = Object.fromEntries(
@@ -2116,6 +2149,22 @@ async function generateDocsRegistry() {
   }
 
   docTopics.sort((a, b) => a.topic.localeCompare(b.topic));
+  // Each picture's file must be a still image of a known size, and every file
+  // in public/docs-images must be one a page shows, except a file name the
+  // repository's .gitignore lists (such as .DS_Store); the build fails
+  // otherwise.
+  const docsImageSizes = collectDocImages(
+    path.join(DOCSITE_ROOT, 'public'),
+    docImageUses(docTopics),
+  );
+  const swatchProblems = swatchProblemsInPages(docTopics);
+  if (swatchProblems.length > 0) {
+    throw new Error(
+      `docs: a swatch tag names no color token or mode:\n  ${swatchProblems.join('\n  ')}`,
+    );
+  }
+  writeRegistry('swatchColors.ts', swatchColorsSource(docTopics));
+  writeRegistry('swatchGrammar.ts', swatchGrammarSource());
   // Docs write commands as bare `astryx ...`. The site shows them as
   // `npx @astryxdesign/cli ...`, which runs before any install, and as plain
   // `astryx ...` on the global mode page, whose readers installed it. Each is
@@ -2141,6 +2190,17 @@ async function generateDocsRegistry() {
 
   const content = `// Auto-generated by scripts/generate-data.mjs — do not edit
 
+/** A picture's files and text alternative; the paths are site paths. */
+export interface DocImageSource {
+  src: string;
+  darkSrc?: string;
+  alt?: string;
+  decorative?: true;
+}
+
+/** A do or don't item: its text, or its text and its own picture. */
+export type DocListItem = string | {text: string; image: DocImageSource};
+
 export interface ContentBlock {
   type: string;
   text?: string;
@@ -2150,10 +2210,16 @@ export interface ContentBlock {
   level?: number;
   headers?: string[];
   rows?: string[][];
-  items?: string[];
+  items?: DocListItem[];
   style?: string;
   topic?: string;
   section?: string;
+  /** An image block's files, text alternative and caption. */
+  src?: string;
+  darkSrc?: string;
+  alt?: string;
+  decorative?: true;
+  caption?: string;
 }
 
 export interface DocSection {
@@ -2178,6 +2244,8 @@ export interface DocTopic {
   category: string | null;
   /** Slug of the page the sidebar shows this page under, if any */
   parent?: string;
+  /** A canary-only test page: served, but listed nowhere, not even the sitemap */
+  fixture?: true;
   /** Full doc sections with content blocks */
   sections: DocSection[];
 }
@@ -2199,6 +2267,10 @@ export const docRedirects: Record<string, string> = ${JSON.stringify(docRedirect
  *  anchor to where that section is now. The page forwards them in the
  *  browser, because a server redirect never receives the anchor. */
 export const docAnchorRedirects: Record<string, Record<string, string>> = ${JSON.stringify(docAnchorRedirects, null, 2)};
+
+/** The CSS size of each docs picture, by site path: its pixel size, halved for
+ *  a file whose name ends in @2x. Read from the files at build. */
+export const docsImageSizes: Record<string, {width: number; height: number}> = ${JSON.stringify(docsImageSizes, null, 2)};
 `;
   writeRegistry('docsRegistry.ts', content);
   fs.writeFileSync(

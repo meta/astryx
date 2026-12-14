@@ -5,22 +5,51 @@
 /**
  * @file inlineMarkdown.tsx
  * @input Authored docs prose containing the inline markdown subset.
- * @output React nodes: plain text, code chips via InlineCode, and links
- *   carrying the shared prose-link treatment from proseLink.ts.
+ * @output React nodes: plain text, code chips via InlineCode, links
+ *   carrying the shared prose-link treatment from proseLink.ts, and swatch
+ *   tags via InlineSwatch, in link labels too.
  * @position Inline renderer for /docs page prose, lists, and table cells.
  */
 
 import {Fragment, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {Code} from '@astryxdesign/core/CodeBlock';
-import {Markdown} from '@astryxdesign/core/Markdown';
 import {InlineCode} from '../InlineCode';
+import {Markdown} from '@astryxdesign/core/Markdown';
+import {MARKDOWN_COMPONENTS} from '../MarkdownText';
+import {docsSwatchPlugins} from './docsSwatchPlugins';
+import type {StyleXStyles} from '@stylexjs/stylex';
+import {InlineSwatch} from './InlineSwatch';
 import {proseLinkStyles} from '../proseLink';
-import {tokenizeInline, type InlineToken} from './inlineTokens';
+import {
+  tokenizeInline,
+  tokenizeLinkLabel,
+  type InlineToken,
+  type SwatchTextToken,
+} from './inlineTokens';
 
 type LinkToken = Extract<InlineToken, {type: 'link'}>;
 
-function renderLink(token: LinkToken): ReactNode {
+function renderSwatchText(
+  tokens: SwatchTextToken[],
+  swatchXstyle?: StyleXStyles,
+): ReactNode[] {
+  return tokens.map((token, i) => (
+    <Fragment key={i}>
+      {token.type === 'swatch' ? (
+        <InlineSwatch
+          token={token.token}
+          mode={token.mode}
+          xstyle={swatchXstyle}
+        />
+      ) : (
+        token.value
+      )}
+    </Fragment>
+  ));
+}
+
+function renderLink(token: LinkToken, swatchXstyle?: StyleXStyles): ReactNode {
   const isExternal = /^https?:\/\//.test(token.href);
   return (
     <a
@@ -38,29 +67,45 @@ function renderLink(token: LinkToken): ReactNode {
         // Code's default `primary` would read as body text inside the anchor.
         <Code color="inherit">{token.label}</Code>
       ) : (
-        token.label
+        renderSwatchText(tokenizeLinkLabel(token.label), swatchXstyle)
       )}
     </a>
   );
 }
 
+export function renderRichInlineMarkdown(text: string) {
+  return text.split('\n').map((line, index) => (
+    <Fragment key={index}>
+      {index > 0 ? <br /> : null}
+      <Markdown
+        display="inline"
+        components={MARKDOWN_COMPONENTS}
+        inlinePlugins={docsSwatchPlugins}>
+        {line}
+      </Markdown>
+    </Fragment>
+  ));
+}
+
 // Render a small inline markdown subset for authored docs: code spans, links,
-// and a code span used as a whole link label ([`Name`](href)).
-export function renderInlineMarkdown(text: string, rich = false) {
-  if (rich) {
-    return text.split('\n').map((line, i) => (
-      <Fragment key={i}>
-        {i > 0 ? <br /> : null}
-        <Markdown display="inline">{line}</Markdown>
-      </Fragment>
-    ));
-  }
+// a code span used as a whole link label ([`Name`](href)), and swatch tags.
+// `swatchXstyle` styles each swatch tag, in a link label too.
+export function renderInlineMarkdown(
+  text: string,
+  swatchXstyle?: StyleXStyles,
+) {
   return tokenizeInline(text).map((token, i) => (
     <Fragment key={i}>
       {token.type === 'code' ? (
         <InlineCode>{token.value}</InlineCode>
       ) : token.type === 'link' ? (
-        renderLink(token)
+        renderLink(token, swatchXstyle)
+      ) : token.type === 'swatch' ? (
+        <InlineSwatch
+          token={token.token}
+          mode={token.mode}
+          xstyle={swatchXstyle}
+        />
       ) : (
         token.value
       )}
