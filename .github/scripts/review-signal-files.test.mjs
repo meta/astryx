@@ -203,9 +203,25 @@ describe('readPullRequestFiles', () => {
     await expect(h.read()).rejects.toThrow(
       'git fetch exited 128: fatal: unable to access the remote: the connection was reset',
     );
-    for (const [, , options] of h.exec.getExecOutput.mock.calls.slice(1)) {
+    for (const [, , options] of h.exec.getExecOutput.mock.calls) {
       expect(options).toMatchObject({ignoreReturnCode: true});
     }
+  });
+
+  it("names git's own error when git init fails", async () => {
+    const h = setup({changedFiles: LIST_FILES_LIMIT + 1});
+    h.exec.getExecOutput.mockImplementation(async (command, args) =>
+      args[0] === 'init'
+        ? {
+            exitCode: 128,
+            stdout: '',
+            stderr: 'fatal: cannot mkdir: No space left on device\n',
+          }
+        : {exitCode: 0, stdout: '', stderr: ''},
+    );
+    await expect(h.read()).rejects.toThrow(
+      'git init exited 128: fatal: cannot mkdir: No space left on device',
+    );
   });
 
   it('throws before running git when a commit is not a full SHA', async () => {
