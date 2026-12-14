@@ -299,6 +299,45 @@ describe('Table accessibility slot: activity (FR5)', () => {
     expect(screen.getByRole('grid')).toBeInTheDocument();
     expect(warnings(warn, 'accessible name')).toHaveLength(1);
   });
+
+  it('warns about a missing name beside a warning about disagreeing plugin defaults', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const offersGrid: TablePlugin<Person> = {
+      accessibility: {defaultModule: testGrid},
+    };
+    const offersTree: TablePlugin<Person> = {
+      accessibility: {defaultModule: treeGridLike},
+    };
+    render(
+      <SlotTable
+        plugins={{offersGrid, offersTree}}
+        accessibility="absent"
+        label={null}
+      />,
+    );
+    expect(screen.getByRole('grid')).toBeInTheDocument();
+    expect(warnings(warn, 'different modes')).toHaveLength(1);
+    expect(warnings(warn, 'accessible name')).toHaveLength(1);
+  });
+
+  it('warns about a missing name beside a warning about a malformed prop', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const offersGrid: TablePlugin<Person> = {
+      accessibility: {defaultModule: testGrid},
+    };
+    render(
+      <Table
+        data={people}
+        columns={columns}
+        idKey="id"
+        plugins={{offersGrid}}
+        accessibility={{mode: 'list', plugin: () => ({})} as never}
+      />,
+    );
+    expect(screen.getByRole('grid')).toBeInTheDocument();
+    expect(warnings(warn, 'not a module')).toHaveLength(1);
+    expect(warnings(warn, 'accessible name')).toHaveLength(1);
+  });
 });
 
 describe('Table accessibility slot: pipeline and remounts (FR4)', () => {

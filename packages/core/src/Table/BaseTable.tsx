@@ -99,9 +99,9 @@ import {devError} from '../utils/devWarning';
 import {
   describeTableAccessibilityInertness,
   describeTableAccessibilitySource,
-  isTableAccessibilityAdmitted,
   isTableAccessibilityModule,
   resolveTableAccessibility,
+  useTableAccessibilityDiagnostics,
 } from './tableAccessibility';
 import {useDevWarningPerMessage} from '../hooks/useDevWarning';
 import {EmptyState} from '../EmptyState';
@@ -241,11 +241,6 @@ function applyRowPlugins<
 
 // Stable empty array to avoid creating new reference on each render
 const EMPTY_PLUGINS: TablePlugin<Record<string, unknown>>[] = [];
-
-/** The runtime Table calls when no module is in effect. */
-function noModulePlugin(): null {
-  return null;
-}
 
 interface TableBodyCellProps<T extends Record<string, unknown>> {
   item: T;
@@ -679,26 +674,27 @@ function BaseTableInner<T extends Record<string, unknown>>({
   const t = useComponentTranslator();
   // Use stable empty array when no plugins provided
   const plugins = pluginsProp ?? (EMPTY_PLUGINS as TablePlugin<T>[]);
-  // The module's runtime is a hook. A new mode or runtime remounts this
-  // component (BaseTableMount), so each mount calls the same hooks.
-  /* eslint-disable react-compiler/react-compiler -- the module's runtime is fixed per mount (see BaseTableMount) */
-  const useModulePlugin: () => TablePlugin<T> | null =
-    accessibilityModule?.plugin ?? noModulePlugin;
-  const modulePlugin = useModulePlugin();
-  /* eslint-enable react-compiler/react-compiler */
+  // The module's runtime is a hook. A new mode or runtime, or a module that
+  // comes or goes, remounts this component (BaseTableMount), so each mount
+  // calls the same hooks.
+  const modulePlugin = accessibilityModule?.plugin<T>();
 
   // Admission is resolved before any section renders.
   const runtime = useMemo(() => createTableRuntime(), []);
   const admission = useMemo(() => resolveTableAdmission(plugins), [plugins]);
   const mode = children ? 'children' : 'data';
   const usesCanonicalIdentity = virtualization != null;
+  // A module needs canonical identity to become active. Table checks it
+  // privately: the rows keep their released keys and status.
+  const resolvesCanonicalIdentity =
+    usesCanonicalIdentity || accessibilityModule != null;
   const identityLength = data?.length ?? 0;
   const cachedIdentity = useMemo(
     () =>
-      usesCanonicalIdentity && identityLength > 0
+      resolvesCanonicalIdentity && identityLength > 0
         ? resolveTableIdentity(data ?? [], idKey, true)
         : [],
-    [data, identityLength, idKey, usesCanonicalIdentity],
+    [data, identityLength, idKey, resolvesCanonicalIdentity],
   );
   const identity = usesCanonicalIdentity
     ? cachedIdentity
@@ -804,71 +800,48 @@ function BaseTableInner<T extends Record<string, unknown>>({
     `Windowing disabled: ${windowFallbackReason}. Rendering all rows.`,
     windowFallbackReason != null,
   );
-  const hasCallerRole = rest.role != null;
-  // Table checks the keys privately: the rows keep their released keys and
-  // status.
-  const isModuleActive = useMemo(
-    () =>
-      accessibilityModule != null &&
-      isTableAccessibilityAdmitted(accessibilityModule, {
-        mode,
-        rowModel: admission.rowModel,
-        data: data ?? [],
-        idKey,
-        isRowWindowed: windowAdmitted,
-        hasCallerRole,
-      }),
-    [
-      accessibilityModule,
-      mode,
-      admission.rowModel,
-      data,
-      idKey,
-      windowAdmitted,
-      hasCallerRole,
-    ],
-  );
-  const activeMode = (isModuleActive && accessibilityModule?.mode) || 'default';
-  // An inert module passes every transform through.
-  const elementPlugins = useMemo(
-    () =>
-      isModuleActive && modulePlugin != null
-        ? [...plugins, modulePlugin]
-        : plugins,
-    [isModuleActive, plugins, modulePlugin],
-  );
-  // Admission reads the columns of the named plugins. The module's column
-  // transform applies after admission, as its other transforms do.
-  const moduleTransformColumns = isModuleActive
-    ? modulePlugin?.transformColumns
-    : undefined;
-  const renderedColumns = useMemo(
-    () =>
-      moduleTransformColumns == null
-        ? resolvedColumns
-        : internByIdentity(moduleTransformColumns(resolvedColumns)),
-    [moduleTransformColumns, resolvedColumns],
-  );
+  const isModuleActive =
+    mode === 'data' &&
+    admission.rowModel === 'flat' &&
+    modulePlugin != null &&
+    accessibilityModule?.mode === 'grid' &&
+    rest.role == null &&
+    !windowAdmitted &&
+    idKey != null &&
+    cachedIdentity.every(row => row.identityStatus === 'valid');
+  // An inert module passes every transform through. Admission reads the
+  // columns of the named plugins, so the module's column transform applies
+  // after admission, as its other transforms do.
+  const elementPlugins = isModuleActive
+    ? internByIdentity([...plugins, modulePlugin])
+    : plugins;
+  const renderedColumns = isModuleActive
+    ? internByIdentity(
+        applyPlugins([modulePlugin], p => p.transformColumns, resolvedColumns),
+      )
+    : resolvedColumns;
   // The messages exist only in development, so a production table carries
   // none of their text. The checks stay inline for the bundler.
-  const accessibilityDiagnostic =
+  const accessibilitySourceDiagnostic =
     process.env.NODE_ENV === 'production'
       ? ''
-      : describeTableAccessibilitySource(accessibilityProp, plugins) ||
-        (accessibilityModule != null &&
-        !isModuleActive &&
-        isTableAccessibilityModule(accessibilityProp) &&
-        mode === 'data'
-          ? `The ${accessibilityModule.mode} accessibility module is inert because ${describeTableAccessibilityInertness(accessibilityModule, {mode, rowModel: admission.rowModel, data: data ?? [], idKey, isRowWindowed: windowAdmitted, hasCallerRole})}. The table keeps its native role and Tab order.`
-          : isModuleActive &&
-              rest['aria-label'] == null &&
-              rest['aria-labelledby'] == null
-            ? 'The accessibility module makes the table a composite widget, which needs an accessible name. Pass aria-label or aria-labelledby to Table.'
-            : '');
-  useDevWarningPerMessage(
-    'Table',
-    accessibilityDiagnostic,
-    accessibilityDiagnostic !== '',
+      : describeTableAccessibilitySource(accessibilityProp, plugins);
+  const accessibilityActivityDiagnostic =
+    process.env.NODE_ENV === 'production'
+      ? ''
+      : accessibilityModule != null &&
+          !isModuleActive &&
+          isTableAccessibilityModule(accessibilityProp) &&
+          mode === 'data'
+        ? `The ${accessibilityModule.mode} accessibility module is inert because ${describeTableAccessibilityInertness(accessibilityModule, {rowModel: admission.rowModel, idKey, isRowWindowed: windowAdmitted, hasCallerRole: rest.role != null})}. The table keeps its native role and Tab order.`
+        : isModuleActive &&
+            rest['aria-label'] == null &&
+            rest['aria-labelledby'] == null
+          ? 'The accessibility module makes the table a composite widget, which needs an accessible name. Pass aria-label or aria-labelledby to Table.'
+          : '';
+  useTableAccessibilityDiagnostics(
+    accessibilitySourceDiagnostic,
+    accessibilityActivityDiagnostic,
   );
   const logicalPositionColumns = useMemo(
     () =>
@@ -905,9 +878,10 @@ function BaseTableInner<T extends Record<string, unknown>>({
         logicalRowCount: data?.length ?? 0,
         headerRowCount,
         viewport: runtime.viewport,
-        accessibility: activeMode,
+        // Only a grid module can be active.
+        accessibility: isModuleActive ? 'grid' : 'default',
       }),
-    [mode, admission, data?.length, headerRowCount, runtime, activeMode],
+    [mode, admission, data?.length, headerRowCount, runtime, isModuleActive],
   );
 
   // A loading plugin publishes its request state through `renderState`. Table
@@ -1494,19 +1468,13 @@ function BaseTableMount<T extends Record<string, unknown>>(
     props.plugins ?? (EMPTY_PLUGINS as TablePlugin<T>[]),
   );
   const runtime = accessibilityModule?.plugin;
-  const moduleMode = accessibilityModule?.mode;
-  const [mounted, setMounted] = useState({
-    runtime,
-    moduleMode,
-    generation: 0,
-  });
-  if (mounted.runtime !== runtime || mounted.moduleMode !== moduleMode) {
-    setMounted({runtime, moduleMode, generation: mounted.generation + 1});
+  const [mounted, setMounted] = useState({runtime, generation: 0});
+  if (mounted.runtime !== runtime) {
+    setMounted({runtime, generation: mounted.generation + 1});
   }
-  const generation = mounted.generation;
   return (
     <BaseTableInner
-      key={`${hasRowsWindowing ? 'rows-windowed' : 'rows-unwindowed'}:${generation}`}
+      key={`${hasRowsWindowing ? 'rows-windowed' : 'rows-unwindowed'}:${accessibilityModule?.mode}${mounted.generation}`}
       {...props}
       accessibility={accessibilityModule}
       {...(process.env.NODE_ENV === 'production'

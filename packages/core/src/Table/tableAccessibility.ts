@@ -10,8 +10,12 @@
  *   with their module constants.
  */
 import type {TableAccessibilityModule, TablePlugin} from './types';
-import {resolveTableIdentity} from './tableIdentity';
 import {sharedWeakMap} from '../utils/sharedRealm';
+import {useDevWarningPerMessage} from '../hooks/useDevWarning';
+
+// Bundlers replace this value at build time. The declaration lets a product
+// without Node's types type-check this file.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
 
 // Only development diagnostics read the names.
 const pluginNames = /* @__PURE__ */ sharedWeakMap<object, string>(
@@ -24,20 +28,10 @@ export function nameTablePlugin(plugin: object, name: string): void {
   pluginNames.set(plugin, name);
 }
 
-/** Whether a value has the module shape: a known mode and a runtime. */
-export function isTableAccessibilityModule(
-  value: unknown,
-): value is TableAccessibilityModule {
-  const module = value as Partial<TableAccessibilityModule> | null | undefined;
-  return (
-    typeof module?.plugin === 'function' &&
-    (module.mode === 'grid' || module.mode === 'treeGrid')
-  );
-}
-
 /**
  * The module in effect: the prop's module, then `null` as the default mode,
- * then the first plugin default in plugin order, then the default mode.
+ * then the first plugin default in plugin order, then the default mode. A
+ * module is an object with a known mode and a runtime.
  */
 export function resolveTableAccessibility<T extends Record<string, unknown>>(
   accessibility: unknown,
@@ -46,16 +40,24 @@ export function resolveTableAccessibility<T extends Record<string, unknown>>(
   if (accessibility === null) {
     return null;
   }
-  if (isTableAccessibilityModule(accessibility)) {
-    return accessibility;
-  }
-  for (const plugin of plugins) {
-    const module = plugin.accessibility?.defaultModule;
-    if (isTableAccessibilityModule(module)) {
-      return module;
-    }
-  }
-  return null;
+  const candidates = [
+    accessibility,
+    ...plugins.map(plugin => plugin.accessibility?.defaultModule),
+  ] as (Partial<TableAccessibilityModule> | null | undefined)[];
+  return (
+    (candidates.find(
+      module =>
+        typeof module?.plugin === 'function' &&
+        (module.mode === 'grid' || module.mode === 'treeGrid'),
+    ) as TableAccessibilityModule | undefined) ?? null
+  );
+}
+
+/** Whether a value has the module shape: a known mode and a runtime. */
+export function isTableAccessibilityModule(
+  value: unknown,
+): value is TableAccessibilityModule {
+  return value != null && resolveTableAccessibility(value, []) === value;
 }
 
 /**
@@ -88,59 +90,14 @@ export function describeTableAccessibilitySource<
 
 /** The Table facts that decide whether the module in effect is active. Internal. */
 export interface TableAccessibilityAdmissionInput {
-  readonly mode: 'data' | 'children';
   readonly rowModel: string;
-  readonly data: ReadonlyArray<Record<string, unknown>>;
   readonly idKey: unknown;
   readonly isRowWindowed: boolean;
   readonly hasCallerRole: boolean;
 }
 
 /**
- * Whether every row has a valid key from an explicit `idKey` that no other row
- * renders. Keys count as Table renders them, so `0` and `"0"` are one key.
- * The rows keep their own keys and status.
- */
-export function hasUniqueTableKeys(
-  data: ReadonlyArray<Record<string, unknown>>,
-  idKey: unknown,
-): boolean {
-  if (idKey == null) {
-    return false;
-  }
-  const rows = resolveTableIdentity(
-    data,
-    idKey as Parameters<typeof resolveTableIdentity>[1],
-    true,
-  );
-  return (
-    rows.every(row => row.identityStatus === 'valid') &&
-    new Set(rows.map(row => String(row.key))).size === rows.length
-  );
-}
-
-/**
- * Whether the module in effect is active. A grid needs data mode, the flat row
- * model, no row windowing, no caller role and a unique valid key for every
- * row. A tree grid needs the tree facts of a plugin, and no plugin gives them
- * through this slot, so a tree grid module stays inert.
- */
-export function isTableAccessibilityAdmitted(
-  module: TableAccessibilityModule,
-  facts: TableAccessibilityAdmissionInput,
-): boolean {
-  return (
-    module.mode === 'grid' &&
-    facts.mode === 'data' &&
-    !facts.hasCallerRole &&
-    facts.rowModel === 'flat' &&
-    !facts.isRowWindowed &&
-    hasUniqueTableKeys(facts.data, facts.idKey)
-  );
-}
-
-/**
- * Why the module in effect stays inert in data mode, for the development
+ * Why an inert module stays inert in data mode, for the development
  * diagnostic.
  */
 export function describeTableAccessibilityInertness(
@@ -163,3 +120,26 @@ export function describeTableAccessibilityInertness(
     ? 'the Table has no explicit idKey'
     : 'a row has no unique valid key';
 }
+
+/**
+ * Warns with the source and activity diagnostics, each on its own, so one
+ * never hides the other. A production build calls an empty function.
+ */
+export const useTableAccessibilityDiagnostics: (
+  sourceDiagnostic: string,
+  activityDiagnostic: string,
+) => void =
+  process.env.NODE_ENV === 'production'
+    ? () => {}
+    : (sourceDiagnostic, activityDiagnostic) => {
+        useDevWarningPerMessage(
+          'Table',
+          sourceDiagnostic,
+          sourceDiagnostic !== '',
+        );
+        useDevWarningPerMessage(
+          'Table',
+          activityDiagnostic,
+          activityDiagnostic !== '',
+        );
+      };
