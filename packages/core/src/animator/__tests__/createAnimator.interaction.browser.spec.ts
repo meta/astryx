@@ -12,8 +12,8 @@
  *   of the normal deceleration. `stop` holds the box where it is. `shift`
  *   keeps a gliding box where it is drawn when the layout moves it, and the
  *   glide goes on from there. Under
- *   Reduce Motion, a move cross-fades on a touch screen, and the box jumps
- *   only while transparent. With a mouse, it lands at once.
+ *   Reduce Motion, a move cross-fades on every pointer, and the box jumps
+ *   only while transparent.
  * @position Browser proof for animator/createAnimator.ts, run by
  *   `pnpm test:interaction`; jsdom runs no animations
  */

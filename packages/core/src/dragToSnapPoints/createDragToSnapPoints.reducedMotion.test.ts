@@ -7,9 +7,8 @@
  *   hands its events to the test. Each event names the input that drives
  *   it. Reduce Motion is on, with a fine primary pointer.
  * @output Checks `design:reduced-motion` DR2 and DR3 for the snap-point
- *   drag's release. A touch drag's release cross-fades into the snap point.
- *   A mouse or pen drag's release lands at once, and so does `settleTo` on a
- *   fine pointer.
+ *   drag's release. A touch, mouse or pen drag's release cross-fades into
+ *   the snap point, and so does `settleTo` on a fine pointer.
  * @position Testing; validates createDragToSnapPoints.ts's release plan
  */
 

@@ -11,8 +11,8 @@
  *   animation, the rail's copy is hidden from assistive technology and gone at
  *   rest, the rail ends icons-only or with its labels, a second press mid-motion
  *   stays continuous, an expand whose old wrap is not copied keeps the edges
- *   together, and Reduce Motion cross-fades under a finger (DR2) and changes at
- *   once under a mouse (DR3), also on a loaded machine: those two cases read
+ *   together, and Reduce Motion cross-fades under a finger and under a mouse
+ *   (DR2, DR3), also on a loaded machine: those two cases read
  *   the motion by its own start and end, never at a fixed time. A second press
  *   after a long task starts its fades where the glide carries on.
  * @position Testing; the components' unit cases are

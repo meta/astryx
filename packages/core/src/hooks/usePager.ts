@@ -974,11 +974,9 @@ export function createPager(
 
   /**
    * Plays `curve` on the track. Under Reduce Motion, the animator replaces the
-   * travel. A settle that a touch's release starts (`touchRelease`)
-   * cross-fades on any pointer. Any other motion, such as `goTo` or a mouse's
-   * or a pen's release, cross-fades on a coarse pointer. It lands at once on
-   * any other pointer. `isRelease` marks a release's settle, which a finger
-   * that catches it takes from the content.
+   * travel with a cross-fade, on every pointer: a release's settle, `goTo`,
+   * and any other motion. `isRelease` marks a release's settle, which a
+   * finger that catches it takes from the content.
    */
   function play(
     curve: MotionCurve,

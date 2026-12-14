@@ -9,7 +9,7 @@
  * @output Frame evidence that the collapse's copy of the expanded rail paints at
  *   the rail's own level (a later positioned sibling covers it, as it would
  *   the rail), that the motion's frames are unchanged, and that Reduce Motion
- *   stays instant
+ *   cross-fades on every pointer
  * @position Real-engine proof for component:SideNav FR6; jsdom cannot paint
  */
 

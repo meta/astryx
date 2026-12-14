@@ -1429,9 +1429,8 @@ export class SegmentedSelectionMotion {
    * Under Reduced Motion, the lens lands on `segment` and fades in there, as
    * an animator entrance. The surface on screen fades out in place on the
    * same clock. That surface is the lens when it was carried, else `from`'s
-   * resting surface. The animator decides whether anything fades. On a fine
-   * pointer, both change at once unless a touch released the change
-   * (`touchRelease`).
+   * resting surface. The animator decides whether anything fades: under Reduce
+   * Motion both fade, on every pointer.
    */
   private crossFadeTo(
     segment: HTMLElement,

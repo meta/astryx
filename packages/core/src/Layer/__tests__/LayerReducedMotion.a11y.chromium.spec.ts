@@ -7,10 +7,9 @@
  *   Storybook, Chromium with Reduce Motion emulated, under a finger (phone
  *   profile, coarse pointer) and under a mouse (desktop profile)
  * @output Real-engine proof of the layer entrance under Reduce Motion: under
- *   a finger the tooltip and the hover card fade in with no travel and no
- *   scale, in 200 ms or less (design:reduced-motion DR2); under a mouse they
- *   still appear at once (DR3); without Reduce Motion the entrance is
- *   unchanged
+ *   a finger and under a mouse the tooltip and the hover card fade in with no
+ *   travel and no scale, in 200 ms or less (design:reduced-motion DR2, DR3);
+ *   without Reduce Motion the entrance is unchanged
  * @position Run with `pnpm test:a11y-contract`. Media queries only resolve
  *   in a real engine; the entrance itself is layerAnimations.stylex.ts.
  *   Reduce Motion is emulated per page (`page.emulateMedia`): the project's
