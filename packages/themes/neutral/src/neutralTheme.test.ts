@@ -42,7 +42,6 @@ describe('neutral input and selection colors', () => {
       'complex-selector',
       'typeahead',
       'tokenizer',
-      'power-search-sheet-field',
       'input-group-text',
       'file-input',
     ];

@@ -384,7 +384,6 @@ export const neutralTheme = defineTheme({
     'complex-selector': inputEdge,
     typeahead: inputEdge,
     tokenizer: inputEdge,
-    'power-search-sheet-field': inputEdge,
     'input-group-text': inputEdge,
     // In dark mode, secondary text falls under 4.5:1 on the selected fill
     // and under its hover. Selected rows use the next stop that clears both.
