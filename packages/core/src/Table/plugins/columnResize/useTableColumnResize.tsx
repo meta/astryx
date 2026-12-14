@@ -367,17 +367,19 @@ function setInlineSizes(th: HTMLTableCellElement, sizes: InlineSizes) {
 }
 
 /**
- * A resize writes each size as `calc(<px>)`, a form React never writes. A size
- * that still reads as that write is the resize's own, even where React wrote
- * the same pixels.
+ * A resize writes each size as `calc(<n>px)`. Table writes a pixel size
+ * without `calc()`, so a size in exactly that form is a resize's write, even
+ * where React wrote the same pixels.
  */
 function markedWidth(px: string): string {
   return `calc(${px})`;
 }
 
-/** Whether a resize wrote this size and React has not written over it. */
+const RESIZE_WRITE = /^calc\(-?\d*\.?\d+px\)$/;
+
+/** Whether a size is a resize's write that React has not written over. */
 function isMarked(size: string): boolean {
-  return size.startsWith('calc(');
+  return RESIZE_WRITE.test(size);
 }
 
 /**
@@ -410,30 +412,52 @@ function restoreCommittedSizes(s: ColumnSnapshot) {
   setInlineSizes(s.th, committedSizes(s));
 }
 
+/** A controlled resize that waits for the app's answer. */
+interface HeldResize {
+  snapshots: ReadonlyArray<ColumnSnapshot>;
+  /** The `columnWidths` the app had when the resize ended. */
+  columnWidths: Record<string, number>;
+}
+
 /**
- * Ends a resize. In a controlled table, each header cell gets back the sizes
- * React last wrote. The app's answer then commits through React. A saved
- * column takes its new width, and a column the app does not save keeps its
- * declared sizing. A size an earlier uncontrolled resize left is not React's,
- * so the cell keeps this resize's write there. An uncontrolled table keeps the
- * written sizes, still marked, as its result.
+ * Ends a resize. In a controlled table the header cells keep the resize's
+ * sizes until the app's answer commits a new `columnWidths`
+ * (`releaseHeldResize`), so each column holds its dragged width until the
+ * save arrives. An uncontrolled table keeps the written sizes, still marked,
+ * as its result.
  */
 function settleResize(
   snapshots: ReadonlyArray<ColumnSnapshot>,
-  isControlled: boolean,
+  heldResizeRef: React.RefObject<HeldResize | null>,
+  columnWidths: Record<string, number> | undefined,
 ) {
-  if (!isControlled) {
-    return;
-  }
-  for (const s of snapshots) {
+  heldResizeRef.current =
+    columnWidths === undefined ? null : {snapshots, columnWidths};
+}
+
+/**
+ * Runs when the app's answer to a resize commits. Each header cell gets back
+ * the sizes React last wrote, so a saved column takes its new width and a
+ * column the app does not save keeps its declared sizing. A size an earlier
+ * resize left, which React never wrote, keeps this resize's write. The last
+ * column takes the room the other columns leave and is not reported. When
+ * React gave it pixels, it keeps the resize's width, because a fixed width
+ * there would spread that room over every column.
+ */
+function releaseHeldResize(snapshots: ReadonlyArray<ColumnSnapshot>) {
+  const lastIndex = snapshots.length - 1;
+  snapshots.forEach((s, i) => {
     const committed = committedSizes(s);
+    if (i === lastIndex && committed[0].endsWith('px')) {
+      return;
+    }
     const current = readInlineSizes(s.th);
     setInlineSizes(s.th, [
       isMarked(committed[0]) ? current[0] : committed[0],
       isMarked(committed[1]) ? current[1] : committed[1],
       isMarked(committed[2]) ? current[2] : committed[2],
     ]);
-  }
+  });
 }
 
 interface ColumnSnapshot {
@@ -490,6 +514,7 @@ interface ResizeHandleProps {
   configRef: React.RefObject<UseTableColumnResizeConfig>;
   dragStateRef: React.RefObject<DragState | null>;
   isDraggingRef: React.RefObject<boolean>;
+  heldResizeRef: React.RefObject<HeldResize | null>;
   tableRef: React.RefObject<HTMLTableElement | null>;
 }
 
@@ -503,6 +528,7 @@ function ResizeHandle({
   configRef,
   dragStateRef,
   isDraggingRef,
+  heldResizeRef,
   tableRef,
 }: ResizeHandleProps) {
   const t = useComponentTranslator();
@@ -674,7 +700,11 @@ function ResizeHandle({
 
         // An app that answers in this event commits before the next paint, so
         // no frame shows the restored sizes.
-        settleResize(d.snapshots, configRef.current.columnWidths !== undefined);
+        settleResize(
+          d.snapshots,
+          heldResizeRef,
+          configRef.current.columnWidths,
+        );
 
         if (Object.keys(updates).length > 0) {
           configRef.current.onColumnResizeEnd?.(updates);
@@ -719,6 +749,7 @@ function ResizeHandle({
       getRTLMultiplier,
       dragStateRef,
       isDraggingRef,
+      heldResizeRef,
       tableRef,
       configRef,
       setTableDragging,
@@ -806,13 +837,13 @@ function ResizeHandle({
         updates[s.key] = widths[i];
       });
 
-      settleResize(snapshots, configRef.current.columnWidths !== undefined);
+      settleResize(snapshots, heldResizeRef, configRef.current.columnWidths);
 
       if (Object.keys(updates).length > 0) {
         configRef.current.onColumnResizeEnd?.(updates);
       }
     },
-    [columnKey, neighborKey, minWidth, configRef, tableRef],
+    [columnKey, neighborKey, minWidth, configRef, heldResizeRef, tableRef],
   );
 
   /**
@@ -929,10 +960,22 @@ export function useTableColumnResize<T extends Record<string, unknown>>(
   config: UseTableColumnResizeConfig,
 ): TablePlugin<T> {
   const configRef = useRef(config);
+  const heldResizeRef = useRef<HeldResize | null>(null);
   // Syncs configRef with the committed render. A render that React discards,
-  // as a suspended transition does, must not leave its config behind.
+  // as a suspended transition does, must not leave its config behind. When the
+  // render carries the app's answer to a resize, the header cells take the
+  // sizes it wrote before the frame paints.
   useIsomorphicLayoutEffect(() => {
     configRef.current = config;
+    const held = heldResizeRef.current;
+    if (
+      held != null &&
+      config.columnWidths !== undefined &&
+      config.columnWidths !== held.columnWidths
+    ) {
+      heldResizeRef.current = null;
+      releaseHeldResize(held.snapshots);
+    }
   });
 
   const dragStateRef = useRef<DragState | null>(null);
@@ -1201,6 +1244,7 @@ export function useTableColumnResize<T extends Record<string, unknown>>(
             configRef={configRef}
             dragStateRef={dragStateRef}
             isDraggingRef={isDraggingRef}
+            heldResizeRef={heldResizeRef}
             tableRef={tableRef}
           />
         );

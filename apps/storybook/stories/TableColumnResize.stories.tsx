@@ -368,3 +368,40 @@ export const AllPixelColumns: Story = {
     );
   },
 };
+
+export const AllPixelColumnsInWideContainer: Story = {
+  render: () => {
+    const [columnWidths, setColumnWidths] = useState<Record<string, number>>(
+      {},
+    );
+
+    const resizePlugin = useTableColumnResize<User>({
+      columnWidths,
+      columns: pixelColumns as TableColumn<Record<string, unknown>>[],
+      onColumnResizeEnd: updates => {
+        setColumnWidths(prev => ({...prev, ...updates}));
+      },
+    });
+
+    return (
+      <div style={{maxWidth: 900}}>
+        <p
+          style={{
+            marginBottom: 8,
+            fontSize: 14,
+            color: 'var(--color-text-secondary)',
+          }}>
+          All columns are pixel-width, in a container wider than their sum, so
+          the table spreads the extra room. A resized column renders at the
+          width the app saves.
+        </p>
+        <Table
+          data={users}
+          columns={pixelColumns}
+          idKey="id"
+          plugins={{columnResize: resizePlugin}}
+        />
+      </div>
+    );
+  },
+};

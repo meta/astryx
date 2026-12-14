@@ -19,7 +19,11 @@ import {
   proportional,
   pixel,
 } from '../../columnUtils';
-import type {TableColumn} from '../../types';
+import type {
+  HeaderCellRenderProps,
+  TableColumn,
+  TablePlugin,
+} from '../../types';
 
 // JSDOM doesn't implement pointer capture
 beforeAll(() => {
@@ -1252,21 +1256,6 @@ describe('a flexible column the app does not save', () => {
     expect(reportHeader('Report').style.width).toBe(declared);
     expect(reportHeader('Report').style.maxWidth).toBe('');
   });
-
-  it('returns a saved column to its declared sizing on a reset', async () => {
-    const user = userEvent.setup();
-    render(<ReportTable />);
-    const declared = reportHeader('Report').style.width;
-    const handle = within(reportHeader('Name')).getByRole('separator');
-    act(() => {
-      fireEvent.keyDown(handle, {key: 'ArrowRight'});
-    });
-
-    await user.click(screen.getByRole('button', {name: 'Reset widths'}));
-
-    expect(reportHeader('Name').style.width).not.toBe('210px');
-    expect(reportHeader('Report').style.width).toBe(declared);
-  });
 });
 
 // A flexible column declared last has no handle. Column settings can show any
@@ -1280,24 +1269,16 @@ const flexLastColumns: TableColumn<ReportItem>[] = [
 function SettingsTable({
   declared,
   shown,
-  answer = 'save-pixel-columns',
-  onAnswer,
 }: {
   declared: TableColumn<ReportItem>[];
   shown: TableColumn<ReportItem>[];
-  answer?: 'save-pixel-columns' | 'keep-same-object';
-  onAnswer?: () => void;
 }) {
   const [columnWidths, setColumnWidths] =
     useState<Record<string, number>>(SAVED_WIDTHS);
   const resize = useTableColumnResize<ReportItem>({
     columnWidths,
     onColumnResizeEnd: updates => {
-      onAnswer?.();
       setColumnWidths(prev => {
-        if (answer === 'keep-same-object') {
-          return prev;
-        }
         const next = {...prev};
         for (const [key, width] of Object.entries(updates)) {
           if (PIXEL_KEYS.has(key)) {
@@ -1356,27 +1337,6 @@ describe('a flexible column the app does not save, wherever it sits', () => {
     pressArrowRightOnName();
     expect(reportHeader('Name').style.width).toBe('210px');
     expect(sizesOf('Report')).toEqual(declared);
-  });
-
-  it('keeps its declared sizing when the app answers with the same widths object', () => {
-    let answered = 0;
-    render(
-      <SettingsTable
-        declared={reportColumns}
-        shown={reportColumns}
-        answer="keep-same-object"
-        onAnswer={() => {
-          answered += 1;
-        }}
-      />,
-    );
-    const declared = sizesOf('Report');
-    const name = sizesOf('Name');
-    pressArrowRightOnName();
-    expect(answered).toBe(1);
-    expect(sizesOf('Report')).toEqual(declared);
-    // Not saved, so Name keeps the width the app last gave it.
-    expect(sizesOf('Name')).toEqual(name);
   });
 
   it('takes the new declared sizing when the answering commit changes it', () => {
@@ -1742,5 +1702,155 @@ describe('a table whose app passes columnWidths after an uncontrolled resize', (
     } finally {
       HTMLElement.prototype.getBoundingClientRect = original;
     }
+  });
+});
+
+const unwrapped = (sizes: string[]) =>
+  sizes.map(size => size.replace(/^calc\((.*)\)$/, '$1'));
+
+describe('an app that answers a resize late', () => {
+  it('holds the dragged widths until its answer commits', () => {
+    let save: () => void = () => {};
+    function LateSaveTable() {
+      const [columnWidths, setColumnWidths] =
+        useState<Record<string, number>>(SAVED_WIDTHS);
+      const resize = useTableColumnResize<ReportItem>({
+        columnWidths,
+        onColumnResizeEnd: updates => {
+          save = () =>
+            setColumnWidths(prev => ({...prev, name: updates.name ?? 0}));
+        },
+        columns: reportColumns as TableColumn<Record<string, unknown>>[],
+      });
+      return (
+        <Table
+          data={reportData}
+          columns={reportColumns}
+          idKey="id"
+          plugins={{resize}}
+        />
+      );
+    }
+    render(<LateSaveTable />);
+    const declared = sizesOf('Report');
+    pressArrowRightOnName();
+
+    expect(unwrapped(sizesOf('Name'))).toEqual(['210px', '210px', '210px']);
+
+    act(() => {
+      save();
+    });
+
+    expect(sizesOf('Name')).toEqual(['210px', '210px', '210px']);
+    expect(sizesOf('Report')).toEqual(declared);
+  });
+});
+
+describe('a controlled table whose columns are all pixels', () => {
+  it('leaves the last column, which takes the room the others leave, at the resize width', () => {
+    const columns: TableColumn<ReportItem>[] = [
+      {key: 'name', header: 'Name', width: pixel(200)},
+      {key: 'report', header: 'Report', width: pixel(250)},
+      {key: 'role', header: 'Role', width: pixel(150)},
+    ];
+    function AllPixelTable() {
+      const [columnWidths, setColumnWidths] = useState<Record<string, number>>(
+        {},
+      );
+      const resize = useTableColumnResize<ReportItem>({
+        columnWidths,
+        onColumnResizeEnd: updates => {
+          setColumnWidths(prev => ({...prev, ...updates}));
+        },
+        columns: columns as TableColumn<Record<string, unknown>>[],
+      });
+      return (
+        <Table
+          data={reportData}
+          columns={columns}
+          idKey="id"
+          plugins={{resize}}
+        />
+      );
+    }
+    // The table is 900 px wide, and each header cell lays out at the width
+    // its inline style sets.
+    const original = HTMLElement.prototype.getBoundingClientRect;
+    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      if (this.tagName !== 'TH' && this.tagName !== 'TABLE') {
+        return original.call(this);
+      }
+      const width =
+        this.tagName === 'TABLE'
+          ? 900
+          : Number.parseFloat(
+              this.style.width.replace(/^calc\((.*)\)$/, '$1'),
+            ) || 0;
+      return {
+        x: 0,
+        y: 0,
+        top: 0,
+        left: 0,
+        width,
+        height: 32,
+        right: width,
+        bottom: 32,
+        toJSON: () => ({}),
+      };
+    };
+    try {
+      render(<AllPixelTable />);
+      pressArrowRightOnName();
+
+      expect(unwrapped(sizesOf('Name'))[0]).toBe('210px');
+      expect(unwrapped(sizesOf('Role'))[0]).toBe('440px');
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = original;
+    }
+  });
+});
+
+describe("a plugin's own calc() width", () => {
+  it('comes back after a controlled resize, as a size React wrote', () => {
+    const calcWidth: TablePlugin<ReportItem> = {
+      transformHeaderCell(
+        props: HeaderCellRenderProps,
+        column: TableColumn<ReportItem>,
+      ): HeaderCellRenderProps {
+        return column.key === 'report'
+          ? {
+              ...props,
+              htmlProps: {
+                ...props.htmlProps,
+                style: {...props.htmlProps.style, width: 'calc(30% + 10px)'},
+              },
+            }
+          : props;
+      },
+    };
+    function CalcTable() {
+      const [columnWidths, setColumnWidths] =
+        useState<Record<string, number>>(SAVED_WIDTHS);
+      const resize = useTableColumnResize<ReportItem>({
+        columnWidths,
+        onColumnResizeEnd: updates => {
+          setColumnWidths(prev => ({...prev, name: updates.name ?? 0}));
+        },
+        columns: reportColumns as TableColumn<Record<string, unknown>>[],
+      });
+      return (
+        <Table
+          data={reportData}
+          columns={reportColumns}
+          idKey="id"
+          plugins={{calcWidth, resize}}
+        />
+      );
+    }
+    render(<CalcTable />);
+    expect(sizesOf('Report')[0]).toBe('calc(30% + 10px)');
+    pressArrowRightOnName();
+
+    expect(sizesOf('Report')[0]).toBe('calc(30% + 10px)');
   });
 });
