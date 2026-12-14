@@ -24,7 +24,7 @@ import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
 import {Field, type InputStatus} from '../Field';
 import {SizeProvider, useSize} from '../SizeContext/SizeContext';
-import {mergeProps} from '../utils';
+import {mergeProps} from '../utils/mergeProps';
 import type {BaseProps} from '../BaseProps';
 import {InputGroupContext} from './InputGroupContext';
 import {InputGroupInternalContext} from './InputGroupInternalContext';

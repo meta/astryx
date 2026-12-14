@@ -40,13 +40,13 @@ import {getLocaleDirection} from '../i18n/getLocaleDirection';
 import {localeTextStyles} from '../utils/textDirection';
 import type {ThemeProps} from '../utils/themeProps';
 import {VisuallyHidden} from '../VisuallyHidden';
+import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {
-  focusOutlineStyles,
   formatISOTime,
   isTimeInRange,
   parseISOTime,
   type ISOTimeString,
-} from '../utils';
+} from '../utils/timeParser';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {nativePickerSegmentStyles as styles} from './nativePickerSegmentStyles';
 

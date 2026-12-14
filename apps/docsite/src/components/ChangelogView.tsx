@@ -142,6 +142,11 @@ interface ChangelogNotesProps {
   markdown: string;
   /** Component and hook names that the release notes link to their pages. */
   componentNames: readonly string[];
+  /**
+   * The newest release whose notes link bare component names, or null when
+   * every release links only names marked as code.
+   */
+  bareNameCutoff: string | null;
   page: number;
   pageCount: number;
   slug: string;
@@ -152,17 +157,21 @@ interface ChangelogNotesProps {
 export function ChangelogNotes({
   markdown,
   componentNames,
+  bareNameCutoff,
   page,
   pageCount,
   slug,
   defaultSlug,
 }: ChangelogNotesProps) {
   const plugins = useMemo(() => {
-    const componentLinks = createChangelogComponentLinks(componentNames);
+    const componentLinks = createChangelogComponentLinks(
+      componentNames,
+      bareNameCutoff,
+    );
     return componentLinks == null
       ? [changelogPullRequestLinks]
       : [componentLinks, changelogPullRequestLinks];
-  }, [componentNames]);
+  }, [componentNames, bareNameCutoff]);
   return (
     <VStack gap={8}>
       <Markdown headingLevelStart={2} plugins={plugins}>

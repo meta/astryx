@@ -90,24 +90,31 @@ export interface Master<L = Loop, D = Death> {
 /** A packed master as stored in the model. */
 export type PackedMaster = Master<LoopRef, PackedDeath>;
 
-/** A duotone variant: a base master plus which regions get the wash. */
-export interface Coloring {
+/**
+ * A duotone variant: a base master plus which regions get the wash. `L` is
+ * the wash loop type: packed loop-table indices or points in a model, points
+ * once decoded.
+ */
+export interface Coloring<L = LoopRef | Loop> {
   base: string;
   mode: string | null;
   wash_class: string | null;
   best_rule: string | null;
   /** One flag per hole of the base master, in surface order. */
   holes: boolean[];
-  wash_geometry: {loops: Array<LoopRef | Loop>} | null;
+  wash_geometry: {loops: L[]} | null;
   line_xor_rel?: number;
 }
 
 /** One variant of an icon: a master or a coloring. */
-export type Variant<M = Master> = M | Coloring;
+export type Variant<M = Master, L = LoopRef | Loop> = M | Coloring<L>;
+
+/** A decoded variant: every loop, the wash included, is a point list. */
+export type DecodedVariant = Variant<Master, Loop>;
 
 /** One icon of a model, by variant name (`outline`, `filled`, ...). */
-export interface ModelIcon<M = PackedMaster> {
-  variants: Record<string, Variant<M>>;
+export interface ModelIcon<M = PackedMaster, L = LoopRef | Loop> {
+  variants: Record<string, Variant<M, L>>;
 }
 
 /** Path segment verbs in a binary loop record. */

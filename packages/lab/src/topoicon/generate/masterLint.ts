@@ -21,6 +21,7 @@ import {
   type Segment,
 } from './modulate';
 import type {ExactPath, Point} from '../format/types';
+import {pointInLoop} from './geometry';
 
 export const PARAMS = {
   coincidentEps: {
@@ -302,21 +303,6 @@ function segLength(s: Segment): number {
     l = Math.max(l, dist(s.c2, s.end));
   }
   return l;
-}
-
-function inside(pt: Point, poly: Point[]): boolean {
-  let w = false;
-  for (let i = 0, n = poly.length, j = n - 1; i < n; j = i++) {
-    const a = poly[i];
-    const b = poly[j];
-    if (
-      a[1] > pt[1] !== b[1] > pt[1] &&
-      pt[0] < ((b[0] - a[0]) * (pt[1] - a[1])) / (b[1] - a[1]) + a[0]
-    ) {
-      w = !w;
-    }
-  }
-  return w;
 }
 
 function cross(o: Point, a: Point, b: Point): number {
@@ -680,7 +666,7 @@ export function lintFilled(
         j !== i &&
         o.path === c.path &&
         Math.abs(o.area) > Math.abs(c.area) &&
-        inside(probe, o.pts),
+        pointInLoop(probe, o.pts),
     );
     if (c.rule !== 'evenodd' && parents.length) {
       const parent = parents.reduce((a, b) =>
@@ -691,7 +677,7 @@ export function lintFilled(
           o !== parent &&
           o.path === c.path &&
           Math.abs(o.area) > Math.abs(parent.area) &&
-          inside(parent.pts[0], o.pts),
+          pointInLoop(parent.pts[0], o.pts),
       ).length;
       // A hole (odd depth) must wind against its parent to stay open under nonzero.
       if (
