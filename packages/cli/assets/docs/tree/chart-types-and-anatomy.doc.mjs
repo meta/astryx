@@ -9,7 +9,7 @@ export const docs = {
   type: 'namespace',
   name: 'chart-types-and-anatomy',
   placement: {parent: 'namespace:visualization', slot: 'guides', order: 10},
-  title: 'Chart types & anatomy',
+  title: 'Chart types',
   summary:
     'Decide whether you need a chart, choose the right type, and learn what each part does.',
   slots: {

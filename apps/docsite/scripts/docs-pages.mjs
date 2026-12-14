@@ -40,7 +40,7 @@ export const GUIDE_NAMESPACE_PAGES = new Map();
  * Nested namespaces that have a page of their own instead of a part of their
  * root namespace's page, by root. The root page leaves each one out, and each
  * one is a full page at its route's slug, with `parent` set to the root page's
- * slug so the sidebar shows it under that page.
+ * slug so the sidebar shows it under that page, in the order listed here.
  * @type {Map<string, string[]>}
  */
 export const NESTED_NAMESPACE_PAGES = new Map([
@@ -48,8 +48,8 @@ export const NESTED_NAMESPACE_PAGES = new Map([
     'visualization',
     [
       'visualization/chart-types-and-anatomy',
-      'visualization/foundations',
       'visualization/layout-and-interactions',
+      'visualization/foundations',
       'visualization/accessibility',
       'visualization/references',
     ],
@@ -432,10 +432,13 @@ export async function rootNamespacePages(readDocs, root, options = {}) {
     except: nestedRoutes,
   });
   const nested = [];
-  for (const route of nestedRoutes) {
+  for (const [sidebarOrder, route] of nestedRoutes.entries()) {
     const page = await namespacePage(readDocs, route, {slug: routeSlug(route)});
     if (!page) continue;
-    if (rootPage) page.page.parent = rootPage.page.topic;
+    if (rootPage) {
+      page.page.parent = rootPage.page.topic;
+      page.page.sidebarOrder = sidebarOrder;
+    }
     nested.push(page);
   }
   return {root: rootPage, nested};

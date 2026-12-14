@@ -2,7 +2,7 @@
 
 /**
  * @file `astryx docs visualization/visualization-overview`: the Data
- * visualization overview, which names its five sub-pages.
+ * visualization overview, which names its subpages.
  */
 
 /** @type {import('@astryxdesign/cli/authoring').ReferenceDoc} */
@@ -13,7 +13,7 @@ export const docs = {
   placement: {parent: 'namespace:visualization', slot: 'guides', order: 0},
   category: 'guide',
   description:
-    'The Data visualization pages: chart types and anatomy, styling, layout and interactions, and accessibility.',
+    'The Data visualization pages: chart types, layout and interactions, styling, and accessibility.',
   sections: [
     {
       id: 'overview',
@@ -27,9 +27,9 @@ export const docs = {
           type: 'list',
           style: 'unordered',
           items: [
-            'Chart types & anatomy: {@link namespace:chart-types-and-anatomy}',
-            'Styling: {@link namespace:foundations}',
+            'Chart types: {@link namespace:chart-types-and-anatomy}',
             'Layout & interactions: {@link namespace:layout-and-interactions}',
+            'Styling: {@link namespace:foundations}',
             'Accessibility: {@link namespace:accessibility}',
           ],
         },

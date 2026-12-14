@@ -1472,8 +1472,8 @@
     "children": [
       "visualization/visualization-overview",
       "visualization/chart-types-and-anatomy",
-      "visualization/foundations",
       "visualization/layout-and-interactions",
+      "visualization/foundations",
       "visualization/accessibility",
       "visualization/references"
     ],
