@@ -239,7 +239,7 @@ opaque origin; they do not establish separate playground capability policy:
   readable text can still be selected for manual copying. Dictation remained idle
   while typing worked.
 - **Native pickers:** cross-origin `showPicker()` is restricted for date/time
-  controls; typed entry and Astryx's `nativePicker="never"` surface remain usable.
+  controls; typed entry and Astryx's own picker surfaces remain usable.
   File and color controls have browser-defined exceptions and can still respond
   to a user gesture. The sandbox is not a blanket ban on every native picker.
 - **Navigation:** previewed Astryx links use native anchors instead of inheriting

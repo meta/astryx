@@ -7,11 +7,11 @@
  * @input Uses React, Icon, nativeDateSegments, and DateTimeInput's date state
  *   and native date rejection
  * @output Exports NativeDateSegment — the OS-picker date half of DateTimeInput
- * @position Internal DateTimeInput surface selected by `nativePicker`
+ * @position Internal DateTimeInput surface selected by `presentation`
  *
  * Hands date picking to the platform through `<input type="date">`. Its
  * sibling NativeTimeSegment hands time picking to `<input type="time">`, so
- * both halves of DateTimeInput follow the same `nativePicker` choice.
+ * both halves of DateTimeInput follow the same `presentation` choice.
  *
  * The input is deliberately uncontrolled and observed through native event
  * listeners. On iOS, writing its value while the picker sheet is open can

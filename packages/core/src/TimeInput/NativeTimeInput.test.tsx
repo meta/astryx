@@ -4,7 +4,7 @@
  * @file NativeTimeInput.test.tsx
  * @input Uses vitest, Testing Library, TimeInput, and InputGroup
  * @output Regression tests for TimeInput's browser/OS picker surface
- * @position Testing; covers nativePicker selection and standalone integration
+ * @position Testing; covers native-surface selection and standalone integration
  */
 
 import {afterEach, describe, expect, it, vi} from 'vitest';
@@ -49,7 +49,7 @@ afterEach(() => {
   resetDateSegmentProbe();
 });
 
-describe('TimeInput nativePicker', () => {
+describe('TimeInput native surface', () => {
   it("shows the resting value in the locale's hour cycle", () => {
     stubPointer(true);
     render(
@@ -93,12 +93,12 @@ describe('TimeInput nativePicker', () => {
     expect(document.querySelector('input[type="time"]')).toBeNull();
   });
 
-  it('supports explicit always and never modes', () => {
+  it('supports explicit native and text-input presentations', () => {
     stubPointer(false);
     const {rerender} = render(
       <TimeInput
         label="Start time"
-        nativePicker="always"
+        presentation="native"
         onChange={() => {}}
       />,
     );
@@ -106,7 +106,11 @@ describe('TimeInput nativePicker', () => {
 
     stubPointer(true);
     rerender(
-      <TimeInput label="Start time" nativePicker="never" onChange={() => {}} />,
+      <TimeInput
+        label="Start time"
+        presentation="text-input"
+        onChange={() => {}}
+      />,
     );
     expect(
       screen.getByRole('textbox', {name: 'Start time'}),
@@ -149,23 +153,6 @@ describe('TimeInput nativePicker', () => {
       expect(getNativeTimeInput()).toBeInTheDocument();
     },
   );
-
-  it('deprecated nativePicker="always" keeps released fallbacks (FR2 legacy)', () => {
-    stubPointer(false);
-    render(
-      <TimeInput
-        label="Start time"
-        nativePicker="always"
-        hasSeconds
-        onChange={() => {}}
-      />,
-    );
-
-    expect(
-      screen.getByRole('textbox', {name: 'Start time'}),
-    ).toBeInTheDocument();
-    expect(document.querySelector('input[type="time"]')).toBeNull();
-  });
 
   it('commits native edits and rejects values outside min/max', () => {
     stubPointer(true);
@@ -217,7 +204,7 @@ describe('TimeInput nativePicker', () => {
         <TimeInput
           label="Start time"
           description="Business hours only"
-          nativePicker="always"
+          presentation="native"
           onChange={() => {}}
         />
       </InputGroup>,
@@ -238,7 +225,7 @@ describe('TimeInput nativePicker', () => {
     render(
       <TimeInput
         label="Start time"
-        nativePicker="always"
+        presentation="native"
         isDisabled
         disabledMessage="Time edits are locked"
         onChange={() => {}}
@@ -265,7 +252,7 @@ describe('TimeInput nativePicker', () => {
     render(
       <TimeInput
         label="Start time"
-        nativePicker="always"
+        presentation="native"
         isDisabled
         onClick={onClick}
         onChange={() => {}}
@@ -288,7 +275,7 @@ describe('TimeInput nativePicker', () => {
       <TimeInput
         ref={ref}
         label="Start time"
-        nativePicker="always"
+        presentation="native"
         hasAutoFocus
         onChange={() => {}}
       />,
@@ -305,7 +292,7 @@ describe('TimeInput nativePicker', () => {
       <TimeInput
         label="Start time"
         value={'09:00' as ISOTimeString}
-        nativePicker="always"
+        presentation="native"
         hasClear
         onChange={onChange}
       />,
@@ -326,7 +313,7 @@ describe('TimeInput nativePicker', () => {
     render(
       <TimeInput
         label="Start time"
-        nativePicker="always"
+        presentation="native"
         onChange={() => {}}
       />,
     );

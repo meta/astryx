@@ -6,8 +6,8 @@
  * @output Unit tests for DateTimeInput's native date and time picker segments
  * @position Testing; validates NativeDateSegment, NativeTimeSegment, and surface selection
  *
- * Every test renders through DateTimeInput so the three-value `nativePicker`
- * switch is covered together with both native controls.
+ * Every test renders through DateTimeInput so the `presentation` surface
+ * selection is covered together with both native controls.
  *
  * SYNC: When either native picker segment changes, update these tests
  */
@@ -150,7 +150,7 @@ afterEach(() => {
   resetDateSegmentProbe();
 });
 
-describe('DateTimeInput nativePicker', () => {
+describe('DateTimeInput native surfaces', () => {
   it('renders native date and time controls on touch by default', () => {
     stubPointer(true);
     render(<DateTimeInput label="Meeting" onChange={() => {}} />);
@@ -189,12 +189,12 @@ describe('DateTimeInput nativePicker', () => {
     );
   });
 
-  it('uses Astryx’s coordinated touch sheet on touch when told never', () => {
+  it('uses Astryx’s coordinated touch sheet on touch under adaptive-bottom-sheet', () => {
     stubPointer(true);
     render(
       <DateTimeInput
         label="Meeting"
-        nativePicker="never"
+        presentation="adaptive-bottom-sheet"
         onChange={() => {}}
       />,
     );
@@ -206,12 +206,12 @@ describe('DateTimeInput nativePicker', () => {
     );
   });
 
-  it('uses both native controls on a mouse device when told always', () => {
+  it('uses both native controls on a mouse device under native', () => {
     stubPointer(false);
     render(
       <DateTimeInput
         label="Meeting"
-        nativePicker="always"
+        presentation="native"
         onChange={() => {}}
       />,
     );

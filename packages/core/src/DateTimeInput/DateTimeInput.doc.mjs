@@ -108,7 +108,7 @@ export const docs = {
       name: 'hasSeconds',
       type: 'boolean',
       description:
-        "Include seconds in the time portion. Under presentation 'adaptive-native' on a coarse pointer (and the deprecated nativePicker 'always'), it keeps Astryx's time field, because the iOS time picker has no seconds wheel. presentation=\"native\" keeps the browser/OS time control, which takes no seconds, so seconds cannot be entered there.",
+        "Include seconds in the time portion. Under presentation 'adaptive-native' on a coarse pointer, it keeps Astryx's time field, because the iOS time picker has no seconds wheel. presentation=\"native\" keeps the browser/OS time control, which takes no seconds, so seconds cannot be entered there.",
       default: 'false',
     },
     {
@@ -122,14 +122,14 @@ export const docs = {
       name: 'timeIncrement',
       type: '1 | 5 | 10 | 15 | 30',
       description:
-        "Minute step for arrow keys in Astryx's typed time field. Under presentation 'adaptive-native' on a coarse pointer (and the deprecated nativePicker 'always'), a non-default value keeps the Astryx time field, because iOS treats native step as validation, not picker cadence. presentation=\"native\" ignores it. Ignored by the Astryx touch sheet, which uses wheels.",
+        "Minute step for arrow keys in Astryx's typed time field. Under presentation 'adaptive-native' on a coarse pointer, a non-default value keeps the Astryx time field, because iOS treats native step as validation, not picker cadence. presentation=\"native\" ignores it. Ignored by the Astryx touch sheet, which uses wheels.",
       default: '1',
     },
     {
       name: 'timeOptionInterval',
       type: '5 | 10 | 15 | 30 | 60',
       description:
-        "Minute cadence for the preset-time combobox on Astryx's fine-pointer time field. Under presentation 'adaptive-native' on a coarse pointer (and the deprecated nativePicker 'always'), setting it keeps that Astryx time field, because the OS picker has no equivalent preset list. presentation=\"native\" shows no preset list. The Astryx touch sheet uses wheels.",
+        "Minute cadence for the preset-time combobox on Astryx's fine-pointer time field. Under presentation 'adaptive-native' on a coarse pointer, setting it keeps that Astryx time field, because the OS picker has no equivalent preset list. presentation=\"native\" shows no preset list. The Astryx touch sheet uses wheels.",
     },
     {
       name: 'hasClear',
@@ -216,13 +216,6 @@ export const docs = {
       description:
         "Which surfaces draw the date and time pickers. 'adaptive-native' (the default) uses Astryx's typed fields and popovers on a fine pointer and browser/OS controls on a coarse pointer — with per-segment Astryx fallbacks: hasSeconds, non-default timeIncrement, or timeOptionInterval retain Astryx's time field because iOS cannot express them faithfully; 'native' always uses both browser/OS controls with no fallback; 'adaptive-bottom-sheet' uses popovers on a fine pointer and Astryx's coordinated bottom sheet on a coarse pointer; 'popover' and 'bottom-sheet' force that Astryx surface on every pointer. Every value opens pickers; typed-only fields are TimeInput's alone. Use a non-native presentation when numberOfMonths, weekStartsOn, or visible dateConstraints behavior matters. Constraints are enforced on commit; min/max are forwarded as hints. hourFormat formats the closed time, while the OS picker follows the user's locale. With a calendar other than gregory or iso8601, 'native' and 'adaptive-native' use the popovers on a fine pointer and the bottom sheet on a coarse pointer, and an explicit 'native' warns in development.",
       default: "'adaptive-native'",
-    },
-    {
-      name: 'nativePicker',
-      type: "'touch' | 'always' | 'never'",
-      description:
-        "Deprecated: use presentation ('touch' = 'adaptive-native', 'always' = 'native', 'never' = 'adaptive-bottom-sheet'). Still works exactly as released; presentation wins when both are set. With a calendar other than gregory or iso8601, 'touch' and 'always' use the popovers on a fine pointer and the bottom sheet on a coarse pointer.",
-      default: "'touch'",
     },
     {
       name: 'width',
@@ -378,7 +371,7 @@ export const docs = {
         name: 'Time input',
         required: true,
         description:
-          'The time segment, by surface. On the native surface (presentation="native", and "adaptive-native" on a coarse pointer), a real input type=time; "adaptive-native" and the deprecated nativePicker "always" keep the typed time field instead when seconds, a custom increment, or preset options are requested. On the popover surface ("popover" on every pointer, and a fine pointer under "adaptive-native" and "adaptive-bottom-sheet"), a typed text/combobox time field. On the bottom sheet ("bottom-sheet" on every pointer, "adaptive-bottom-sheet" on a coarse pointer), a read-only segment that opens accessible time wheels. A calendar other than gregory or iso8601 never uses the native surface.',
+          'The time segment, by surface. On the native surface (presentation="native", and "adaptive-native" on a coarse pointer), a real input type=time; "adaptive-native" keeps the typed time field instead when seconds, a custom increment, or preset options are requested. On the popover surface ("popover" on every pointer, and a fine pointer under "adaptive-native" and "adaptive-bottom-sheet"), a typed text/combobox time field. On the bottom sheet ("bottom-sheet" on every pointer, "adaptive-bottom-sheet" on a coarse pointer), a read-only segment that opens accessible time wheels. A calendar other than gregory or iso8601 never uses the native surface.',
       },
       {
         name: 'Clock icon',
@@ -549,7 +542,7 @@ export const docsZh = {
       name: 'hasSeconds',
       type: 'boolean',
       description:
-        "在时间部分包含秒。presentation 为 'adaptive-native' 且在粗指针上时（以及已弃用的 nativePicker 'always'），会保留 Astryx 时间字段，因为 iOS 时间选择器没有秒滚轮。presentation=\"native\" 保留浏览器/操作系统时间控件，该控件不接受秒，因此无法输入秒。",
+        "在时间部分包含秒。presentation 为 'adaptive-native' 且在粗指针上时，会保留 Astryx 时间字段，因为 iOS 时间选择器没有秒滚轮。presentation=\"native\" 保留浏览器/操作系统时间控件，该控件不接受秒，因此无法输入秒。",
       default: 'false',
     },
     {
@@ -563,14 +556,14 @@ export const docsZh = {
       name: 'timeIncrement',
       type: '1 | 5 | 10 | 15 | 30',
       description:
-        "Astryx 可输入时间字段中箭头键的分钟步长。presentation 为 'adaptive-native' 且在粗指针上时（以及已弃用的 nativePicker 'always'），非默认值会保留 Astryx 时间字段，因为 iOS 将原生 step 视为验证规则，而不是选择器步长。presentation=\"native\" 会忽略它。Astryx 触摸面板使用滚轮。",
+        "Astryx 可输入时间字段中箭头键的分钟步长。presentation 为 'adaptive-native' 且在粗指针上时，非默认值会保留 Astryx 时间字段，因为 iOS 将原生 step 视为验证规则，而不是选择器步长。presentation=\"native\" 会忽略它。Astryx 触摸面板使用滚轮。",
       default: '1',
     },
     {
       name: 'timeOptionInterval',
       type: '5 | 10 | 15 | 30 | 60',
       description:
-        "Astryx 精细指针时间字段中预设时间组合框的分钟间隔。presentation 为 'adaptive-native' 且在粗指针上时（以及已弃用的 nativePicker 'always'），设置后会保留该 Astryx 时间字段，因为操作系统选择器没有对应的预设列表。presentation=\"native\" 不显示预设列表。Astryx 触摸面板使用滚轮。",
+        "Astryx 精细指针时间字段中预设时间组合框的分钟间隔。presentation 为 'adaptive-native' 且在粗指针上时，设置后会保留该 Astryx 时间字段，因为操作系统选择器没有对应的预设列表。presentation=\"native\" 不显示预设列表。Astryx 触摸面板使用滚轮。",
     },
     {
       name: 'hasClear',
@@ -656,13 +649,6 @@ export const docsZh = {
       description:
         "选择由哪些界面绘制日期和时间选择器。'adaptive-native'（默认）在精细指针上使用 Astryx 文本字段与弹出层、在粗指针上使用浏览器/操作系统控件，并按段回退：hasSeconds、非默认 timeIncrement 或 timeOptionInterval 会保留 Astryx 时间字段；'native' 始终使用两个原生控件且不回退；'adaptive-bottom-sheet' 在精细指针上用弹出层、在粗指针上用 Astryx 协调底部面板；'popover' 与 'bottom-sheet' 在任何指针上强制使用对应 Astryx 界面。每个值都会打开选择器；仅文本字段的呈现只属于 TimeInput。需要 numberOfMonths、weekStartsOn 或可见 dateConstraints 行为时请使用非原生呈现。约束会在提交时执行，min/max 作为提示传给原生控件。hourFormat 格式化关闭状态的时间，而操作系统选择器遵循用户区域设置。使用 gregory 或 iso8601 以外的历法时，'native' 与 'adaptive-native' 在精细指针上使用弹出层、在粗指针上使用底部面板，显式的 'native' 会在开发环境中发出警告。",
       default: "'adaptive-native'",
-    },
-    {
-      name: 'nativePicker',
-      type: "'touch' | 'always' | 'never'",
-      description:
-        "已弃用：请使用 presentation（'touch'='adaptive-native'、'always'='native'、'never'='adaptive-bottom-sheet'）。仍按已发布行为工作；同时设置时以 presentation 为准。使用 gregory 或 iso8601 以外的历法时，'touch' 与 'always' 在精细指针上使用弹出层、在粗指针上使用底部面板。",
-      default: "'touch'",
     },
     {
       name: 'width',
@@ -803,13 +789,13 @@ export const docsDense = {
     max: 'max selectable datetime (ISO); branded type, cast literals `as ISODateTimeString`',
     dateConstraints: 'custom constraint fns; each returns true for an allowed date; any false disables the date',
     hasSeconds:
-      "include seconds; under 'adaptive-native' on coarse (and deprecated nativePicker 'always') keeps the Astryx time field (iOS has no seconds wheel); presentation=\"native\" keeps the native time control, so no seconds there",
+      "include seconds; under 'adaptive-native' on coarse keeps the Astryx time field (iOS has no seconds wheel); presentation=\"native\" keeps the native time control, so no seconds there",
     hourFormat:
       "display format. '12h' shows the locale's day period; '24h' uses 24-hour. Unset follows the provider locale's hour cycle (a -u-hc- tag carries a user preference)",
     timeIncrement:
-      "minute step for Astryx typed field; under 'adaptive-native' on coarse (and deprecated nativePicker 'always') a non-default value keeps the Astryx time field (iOS step is validation-only); ignored by presentation=\"native\"",
+      "minute step for Astryx typed field; under 'adaptive-native' on coarse a non-default value keeps the Astryx time field (iOS step is validation-only); ignored by presentation=\"native\"",
     timeOptionInterval:
-      "preset-time combobox cadence; under 'adaptive-native' on coarse (and deprecated nativePicker 'always') setting it keeps the Astryx time field (native pickers have no list); no list under presentation=\"native\"",
+      "preset-time combobox cadence; under 'adaptive-native' on coarse setting it keeps the Astryx time field (native pickers have no list); no list under presentation=\"native\"",
     hasClear: 'Shows clear button when datetime is set',
     placeholder: 'date-portion placeholder when empty',
     calendar:
@@ -832,8 +818,6 @@ export const docsDense = {
       'first day of week in Astryx calendars (0=Sunday, or name e.g. "mon"); ignored by native date controls',
     presentation:
       "date+time surfaces: 'adaptive-native' (default) = Astryx popovers fine / browser/OS coarse w/ per-segment fallbacks (seconds/timeIncrement/timeOptionInterval); 'native' = browser/OS always, no fallback; 'adaptive-bottom-sheet' = popovers fine / coordinated sheet coarse; 'popover'/'bottom-sheet' force Astryx. every value opens pickers (no typed-only value; that is TimeInput's). non-gregory/iso8601 calendar: native + adaptive-native become popovers fine / sheet coarse; explicit 'native' warns in dev.",
-    nativePicker:
-      "deprecated, use presentation: 'touch'='adaptive-native', 'always'='native', 'never'='adaptive-bottom-sheet'. still works as released, except that a calendar other than gregory or iso8601 never shows the native control; presentation wins if both set.",
     containerXstyle:
       'Field box (label+control+status); also containerClassName/containerStyle. no effect in InputGroup or horizontal-labels FormLayout',
     containerClassName:

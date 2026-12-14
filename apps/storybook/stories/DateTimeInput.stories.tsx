@@ -87,14 +87,7 @@ const meta: Meta<typeof DateTimeInput> = {
         'adaptive-bottom-sheet',
         'adaptive-native',
       ],
-      description:
-        'Which surfaces draw the pickers (spec:AST-043); nativePicker is deprecated',
-    },
-    nativePicker: {
-      control: 'radio',
-      options: ['touch', 'always', 'never'],
-      description:
-        "Deprecated — use presentation ('touch' → 'adaptive-native', 'always' → 'native', 'never' → 'adaptive-bottom-sheet'); presentation wins when both are set",
+      description: 'Which surfaces draw the pickers (spec:AST-043)',
     },
     numberOfMonths: {
       control: 'radio',
