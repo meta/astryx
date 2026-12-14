@@ -39,6 +39,10 @@ function groupOf(page: DocsNavTopic): Group | null {
 const byTitle = (a: DocsNavTopic, b: DocsNavTopic) =>
   a.title.localeCompare(b.title);
 
+const byChildOrder = (a: DocsNavTopic, b: DocsNavTopic) =>
+  (a.sidebarOrder ?? Number.MAX_SAFE_INTEGER) -
+    (b.sidebarOrder ?? Number.MAX_SAFE_INTEGER) || byTitle(a, b);
+
 /** Foundations: tokens first, then by title. */
 const foundationsOrder = (a: DocsNavTopic, b: DocsNavTopic) => {
   if (a.topic === 'tokens') {
@@ -78,7 +82,9 @@ export function docsSidebarGroups(
       .sort(order)
       .map(page => ({
         page,
-        children: shown.filter(child => parentOf(child) === page).sort(byTitle),
+        children: shown
+          .filter(child => parentOf(child) === page)
+          .sort(byChildOrder),
       }));
   return {
     guide: items('guide', byTitle),

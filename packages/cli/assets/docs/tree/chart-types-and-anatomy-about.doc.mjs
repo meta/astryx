@@ -17,7 +17,7 @@ export const docs = {
     order: 10,
   },
   category: 'guide',
-  description: 'About the Chart types & anatomy page.',
+  description: 'About the Chart types page.',
   sections: [
     {
       id: 'chart-types-and-anatomy-about',

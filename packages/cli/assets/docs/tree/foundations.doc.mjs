@@ -8,7 +8,7 @@
 export const docs = {
   type: 'namespace',
   name: 'foundations',
-  placement: {parent: 'namespace:visualization', slot: 'guides', order: 20},
+  placement: {parent: 'namespace:visualization', slot: 'guides', order: 30},
   title: 'Styling',
   summary:
     'Choose colors that fit your data and style charts for light and dark mode.',

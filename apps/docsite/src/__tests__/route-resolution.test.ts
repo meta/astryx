@@ -143,9 +143,9 @@ describe('route resolution', () => {
     expect(root?.category).toBe('guide');
     expect(root?.sections.map(section => section.title)).toEqual(['Overview']);
     const subpages = [
-      ['visualization-chart-types-and-anatomy', 'Chart types & anatomy'],
-      ['visualization-foundations', 'Styling'],
+      ['visualization-chart-types-and-anatomy', 'Chart types'],
       ['visualization-layout-and-interactions', 'Layout & interactions'],
+      ['visualization-foundations', 'Styling'],
       ['visualization-accessibility', 'Accessibility'],
     ];
     for (const [slug, title] of subpages) {
@@ -158,9 +158,18 @@ describe('route resolution', () => {
     const entry = docsSidebarGroups(docTopics).guide.find(
       ({page}) => page.topic === 'visualization',
     );
-    expect(entry?.children.map(child => child.topic).sort()).toEqual(
-      subpages.map(([slug]) => slug).sort(),
+    expect(entry?.children.map(child => [child.topic, child.title])).toEqual(
+      subpages,
     );
+    const links = root?.sections[0]?.content.find(
+      block => block.type === 'list',
+    );
+    expect(
+      links?.items?.map(item => {
+        const text = typeof item === 'string' ? item : item.text;
+        return text.split(':')[0];
+      }),
+    ).toEqual(subpages.map(([, title]) => title));
   });
 
   it('folds only the palettes into the Colors & styling reference tab', () => {
