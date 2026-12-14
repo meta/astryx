@@ -40,6 +40,11 @@ import {
 import {shadcnInstallCommand} from '../../lib/shadcnRegistry.mjs';
 
 const styles = stylex.create({
+  headerControls: {
+    marginInlineStart: 'auto',
+    minWidth: 0,
+    maxWidth: '100%',
+  },
   // With Core's `overlayPaddingReset` (container padding, Layout insets,
   // Section padding propagation), the layout values the docs card publishes
   // stop at the example, so it renders as it does at a page root: no Layout in
@@ -82,26 +87,33 @@ function ExampleLayoutRoot({children}: {children: ReactNode}) {
 function LivePreview({
   entry,
   componentName,
+  preview,
 }: {
   entry: ExampleEntry;
   componentName: string;
+  preview?: ReactNode;
 }) {
   const [Component, setComponent] = useState<ComponentType | null>(null);
   const [error, setError] = useState(false);
 
+  const hasCustomPreview = preview !== undefined;
+
   useEffect(() => {
+    if (hasCustomPreview) {
+      return;
+    }
     entry
       .load()
       .then(mod => setComponent(() => mod.default))
       .catch(() => setError(true));
-  }, [entry]);
+  }, [entry, hasCustomPreview]);
 
   const previewNavigationProps =
     componentName === 'SideNav'
       ? {onClickCapture: preventPreviewNavigation}
       : {};
 
-  if (error) {
+  if (!hasCustomPreview && error) {
     return (
       <Center style={{minHeight: 200, width: '100%'}}>
         <Text type="supporting" color="secondary">
@@ -111,7 +123,7 @@ function LivePreview({
     );
   }
 
-  if (!Component) {
+  if (!hasCustomPreview && !Component) {
     return (
       <Center style={{minHeight: 200, width: '100%'}}>
         <Spinner size="md" />
@@ -143,7 +155,7 @@ function LivePreview({
       }}
       {...previewNavigationProps}>
       <ExampleLayoutRoot>
-        <Component />
+        {hasCustomPreview ? preview : Component && <Component />}
       </ExampleLayoutRoot>
     </div>
   );
@@ -152,10 +164,22 @@ function LivePreview({
 interface ExampleBlockProps {
   entry: ExampleEntry;
   componentName: string;
+  headerControls?: ReactNode;
+  preview?: ReactNode;
 }
 
-export function ExampleBlock({entry, componentName}: ExampleBlockProps) {
+export function ExampleBlock({
+  entry,
+  componentName,
+  headerControls,
+  preview,
+}: ExampleBlockProps) {
   const [tab, setTab] = useState<string>('description');
+  const title = (
+    <Text type="body" weight="medium">
+      {entry.name}
+    </Text>
+  );
 
   return (
     <ExampleAnchor id={entry.anchorId}>
@@ -165,10 +189,26 @@ export function ExampleBlock({entry, componentName}: ExampleBlockProps) {
               tabs' divider separates the example from the tabs; nothing pads
               the example itself. */}
           <VStack gap={3}>
-            <Text type="body" weight="medium">
-              {entry.name}
-            </Text>
-            <LivePreview entry={entry} componentName={componentName} />
+            {headerControls ? (
+              <HStack
+                gap={3}
+                wrap="wrap"
+                vAlign="center"
+                width="100%"
+                justify="between">
+                {title}
+                <div {...stylex.props(styles.headerControls)}>
+                  {headerControls}
+                </div>
+              </HStack>
+            ) : (
+              title
+            )}
+            <LivePreview
+              entry={entry}
+              componentName={componentName}
+              preview={preview}
+            />
           </VStack>
           <Section variant="muted" padding={1} dividers={['top']}>
             <HStack

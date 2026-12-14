@@ -14,8 +14,8 @@
 import {Fragment, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {Code} from '@astryxdesign/core/CodeBlock';
-import {InlineCode} from '../InlineCode';
 import {Markdown} from '@astryxdesign/core/Markdown';
+import {InlineCode} from '../InlineCode';
 import {MARKDOWN_COMPONENTS} from '../MarkdownText';
 import {docsSwatchPlugins} from './docsSwatchPlugins';
 import type {StyleXStyles} from '@stylexjs/stylex';

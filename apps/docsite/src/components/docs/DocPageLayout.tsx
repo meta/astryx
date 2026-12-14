@@ -127,13 +127,13 @@ export function DocPageLayout({
   title: string;
   description?: string;
   children: ReactNode;
+  navigation?: ReactNode;
   /**
    * Optional on-this-page navigation items. When non-empty, an Outline aside
    * (desktop) or Selector jump menu (mobile) is rendered. Each item id must
    * match a heading/section element id in `children`.
    */
   outline?: OutlineItem[];
-  navigation?: ReactNode;
   hasTabs?: boolean;
 }) {
   const hasOutline = outline != null && outline.length > 0;

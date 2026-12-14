@@ -66,9 +66,7 @@ export function ListBlock({
       {items.map((item, i) => (
         <ListItem
           key={i}
-          label={
-            rich ? renderRichInlineMarkdown(item) : renderInlineMarkdown(item)
-          }
+          label={(rich ? renderRichInlineMarkdown : renderInlineMarkdown)(item)}
         />
       ))}
     </List>

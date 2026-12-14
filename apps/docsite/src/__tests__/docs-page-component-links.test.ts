@@ -23,6 +23,9 @@ vi.mock('../components/docs/PackageStubPage', () => ({
 vi.mock('../components/docs/FoundationsDocView', () => ({
   FoundationsDocView: () => null,
 }));
+vi.mock('../components/docs/LayoutInteractionsDocView', () => ({
+  LayoutInteractionsDocView: () => null,
+}));
 vi.mock('../components/docs/ReferenceDocView', () => ({
   ReferenceDocView: () => null,
 }));

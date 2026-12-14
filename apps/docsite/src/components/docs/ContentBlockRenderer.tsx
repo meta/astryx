@@ -42,7 +42,11 @@ export function ContentBlockRenderer({
       );
     case 'table':
       return (
-        <TableBlock headers={block.headers ?? []} rows={block.rows ?? []} />
+        <TableBlock
+          headers={block.headers ?? []}
+          rows={block.rows ?? []}
+          rich={richProse}
+        />
       );
     case 'list':
       // A do or dont list with a picture shows as guidance rows, as a
@@ -52,8 +56,6 @@ export function ContentBlockRenderer({
         (block.items ?? []).some(item => typeof item !== 'string')
       ) {
         const guidance = block.style === 'do';
-        // Doc pages read their content with swatch tags kept, so the rows
-        // draw them, as every other block here does.
         return (
           <BestPracticesBlock
             items={(block.items ?? []).map(item => guidanceRow(guidance, item))}

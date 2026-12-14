@@ -19,6 +19,7 @@ import {
 import {packages} from '../../../../generated/packageRegistry';
 import {components} from '../../../../generated/componentRegistry';
 import {FoundationsDocView} from '../../../../components/docs/FoundationsDocView';
+import {LayoutInteractionsDocView} from '../../../../components/docs/LayoutInteractionsDocView';
 import {ReferenceDocView} from '../../../../components/docs/ReferenceDocView';
 import {TokensDocView} from '../../../../components/docs/TokensDocView';
 import {PackageStubPage} from '../../../../components/docs/PackageStubPage';
@@ -106,6 +107,15 @@ export default async function DocPage({
     if (topic.topic === 'visualization-foundations') {
       return (
         <FoundationsDocView
+          title={topic.title}
+          description={topic.description}
+          sections={topic.sections}
+        />
+      );
+    }
+    if (topic.topic === 'visualization-layout-and-interactions') {
+      return (
+        <LayoutInteractionsDocView
           title={topic.title}
           description={topic.description}
           sections={topic.sections}
