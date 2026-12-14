@@ -1729,7 +1729,10 @@ describe('derived var expansion', () => {
     });
     expect(inlinePaddingSides('padding', '1px 2px 3px 4px')).toBeNull();
     expect(inlinePaddingSides('paddingLeft', '4px')).toBeNull();
-    expect(inlinePaddingSides('padding', '4px 8px')).toBeNull();
+    expect(inlinePaddingSides('padding', '4px 8px')).toEqual({
+      start: '8px',
+      end: '8px',
+    });
   });
 
   it('reads the corners of a radius as its longhands take them', () => {
