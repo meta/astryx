@@ -317,9 +317,13 @@ const styles = stylex.create({
       [`:active:not(${LAYER_OPEN})`]: {
         default: 'scale(var(--_astryx-press-scale, 0.98))',
         '@media (pointer: coarse)': 'scale(1)',
+        // Under reduced motion a press never scales the trigger.
+        '@media (prefers-reduced-motion: reduce)': 'scale(1)',
       },
-      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]:
-        'scale(var(--_astryx-press-scale, 0.98))',
+      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]: {
+        default: 'scale(var(--_astryx-press-scale, 0.98))',
+        '@media (prefers-reduced-motion: reduce)': 'scale(1)',
+      },
     },
   },
   // Secondary is ghost's chrome with the resting fill of a secondary
@@ -352,9 +356,13 @@ const styles = stylex.create({
       [`:active:not(${LAYER_OPEN})`]: {
         default: 'scale(var(--_astryx-press-scale, 0.98))',
         '@media (pointer: coarse)': 'scale(1)',
+        // Under reduced motion a press never scales the trigger.
+        '@media (prefers-reduced-motion: reduce)': 'scale(1)',
       },
-      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]:
-        'scale(var(--_astryx-press-scale, 0.98))',
+      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]: {
+        default: 'scale(var(--_astryx-press-scale, 0.98))',
+        '@media (prefers-reduced-motion: reduce)': 'scale(1)',
+      },
     },
   },
   triggerGhostDisabled: {
