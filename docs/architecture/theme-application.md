@@ -102,8 +102,10 @@ the toast's scheme against the page root.
 off. Compiled theme CSS uses that marker to switch surface tokens while keeping
 the parent theme's component rules.
 
-`Theme` and `MediaTheme` each render a layer host as the last child of their
-scope, so a layer that leaves its position keeps that scope's tokens;
+`Theme` and `MediaTheme` each render a layer host as the sibling right after
+their scope element, carrying that element's scope attributes and styles, so a
+layer that leaves its position keeps that scope's tokens, inherited values, and
+color scheme, and the content inside the scope keeps its children;
 `architecture:layer-runtime` INV1 owns where a layer mounts. Gap: neither
 renders a layer host (`architecture:layer-runtime` INV1 gap).
 
