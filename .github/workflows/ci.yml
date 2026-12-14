@@ -3188,13 +3188,15 @@ jobs:
             cd .size-base
             pnpm install --frozen-lockfile
             # Core and its build tooling always build: the other component
-            # packages depend on them. Another package builds when any of its
-            # report inputs changed: its directory or one of the shared inputs
-            # below. The API report reads a package the base leaves unbuilt
-            # from the head build only when none of them changed, and
-            # otherwise reports it as unknown, with no rows, so this list is
-            # SHARED_INPUTS in the API report CLI, path for path (a contract
-            # test compares them).
+            # packages depend on them. Without an API surface of this base,
+            # another package builds when any of its report inputs changed:
+            # its directory or one of the shared inputs below. The API report
+            # reads a package the base leaves unbuilt from the head build only
+            # when none of them changed, and otherwise reports it as unknown,
+            # with no rows, so this list is SHARED_INPUTS in the API report
+            # CLI, path for path (a contract test compares them). With the
+            # surface from Main, the base builds only for its sizes, and a
+            # package builds when its source changed.
             shared_inputs=(
               packages/core
               packages/cli
@@ -3209,7 +3211,12 @@ jobs:
             pnpm -F @astryxdesign/build build
             pnpm -F @astryxdesign/core build
             for pkg in lab charts richtext vega; do
-              git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- "packages/$pkg" "${shared_inputs[@]}" || pnpm -F "@astryxdesign/$pkg" build
+              if [ "$NEED_API" = true ]; then
+                inputs=("packages/$pkg" "${shared_inputs[@]}")
+              else
+                inputs=("packages/$pkg/src")
+              fi
+              git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- "${inputs[@]}" || pnpm -F "@astryxdesign/$pkg" build
             done
             # Main kept the sizes of this merge base: keep its record.
             if [ "$NEED_SIZES" = true ]; then

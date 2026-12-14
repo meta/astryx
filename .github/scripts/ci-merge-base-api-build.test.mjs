@@ -87,7 +87,7 @@ const write = (repo, file, text) => {
  * head commit that changes `files`. Runs the workflow's two base-build loops
  * from the base's worktree, as CI does, and returns what built.
  */
-function runBaseBuild(files) {
+function runBaseBuild(files, {needApi = true} = {}) {
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'base-build-'));
   temps.push(repo);
   git(repo, 'init', '-q', '-b', 'main');
@@ -120,13 +120,19 @@ function runBaseBuild(files) {
     `#!/bin/sh\necho "$2" >> "${built}"\n`,
     {mode: 0o755},
   );
-  const script = [sharedBlock.join('\n'), packageLoop, themeLoop].join('\n');
+  // The step runs the theme loop only without Main's API surface.
+  const script = [
+    sharedBlock.join('\n'),
+    packageLoop,
+    needApi ? themeLoop : '',
+  ].join('\n');
   execFileSync('bash', ['-ec', script], {
     cwd: path.join(repo, '.size-base'),
     env: {
       ...process.env,
       BASE_SHA: base,
       HEAD_SHA: head,
+      NEED_API: String(needApi),
       PATH: `${bin}${path.delimiter}${process.env.PATH}`,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -166,6 +172,19 @@ describe('the merge base API build', () => {
       'theme-probe',
       'vega',
     ]);
+  });
+
+  it('keeps the source rule when Main kept the surface and the base builds only for sizes', () => {
+    const core = runBaseBuild(
+      {'packages/core/src/index.ts': 'export const changed = 1;\n'},
+      {needApi: false},
+    );
+    expect(core.built.size).toBe(0);
+    const richtext = runBaseBuild(
+      {'packages/richtext/src/index.ts': 'export const changed = 1;\n'},
+      {needApi: false},
+    );
+    expect([...richtext.built]).toEqual(['richtext']);
   });
 
   it('builds nothing for a change outside every report input', () => {
@@ -213,7 +232,10 @@ describe('the base build and the API report use one rule', () => {
 
   it('diffs each package directory with every shared input', () => {
     expect(packageLoop).toContain(
-      'git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- "packages/$pkg" "${shared_inputs[@]}" ||',
+      'inputs=("packages/$pkg" "${shared_inputs[@]}")',
+    );
+    expect(packageLoop).toContain(
+      'git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- "${inputs[@]}" ||',
     );
     expect(themeLoop).toContain(
       'git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- "$dir" "${shared_inputs[@]}" ||',
