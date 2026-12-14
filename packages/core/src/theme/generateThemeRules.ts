@@ -1290,9 +1290,9 @@ interface ComponentRuleOptions {
 }
 
 /**
- * The declarations that a base block's inline padding, or that of one of its
- * color-mode blocks, gives the root target of its component's
- * `inlineSideVars`, such as TabList's root for a tab.
+ * The declarations that a base block's inline padding gives the root target
+ * of its component's `inlineSideVars`, such as TabList's root for a tab. A
+ * color-mode block of the base block gives them too.
  */
 function rootSideDeclarations(
   component: string,
