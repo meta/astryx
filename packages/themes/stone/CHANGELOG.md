@@ -1,5 +1,9 @@
 # @astryxdesign/theme-stone
 
+# 0.7.25
+
+---
+
 # 0.7.24
 
 ---
