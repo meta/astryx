@@ -138,40 +138,49 @@ until it renders. Focus containment counts the focusable content of a closed
 
 `useLayer` keeps a context layer at its JSX position when that position is safe.
 When parsing, interactive-content, or inline-formatting constraints make that
-position unsafe, it mounts in the layer host of the nearest owner above that
-position, so opening the layer adds no element of its own to the content around
-its trigger. The owners are every `Theme` and `MediaTheme` scope
-(`architecture:theme-application`), every layer root `useLayer` renders, and the
-Dialog, Drawer, BottomSheet, and Lightbox surfaces. A layer host is one empty
-element with `display: contents`, so it creates no box of its own, rendered from
-its owner's first render and never removed while the owner is mounted. A scope
-owner renders its host as the sibling right after its scope element, carrying
-that element's scope attributes and styles, so the content inside the scope keeps
-its children and the host takes the scope's tokens, inherited values, and color
-scheme. A surface owner renders its host as the last child of the surface's own
-element, after the element that holds its content. With no owner above it, a
-layer mounts in one document host, appended to its document's `body` the first
-time a layer needs it and kept for the document's life.
+position unsafe, it mounts in the layer host of the nearest owner above its
+outermost unsafe ancestor, within its nearest `<dialog>`, so opening the layer
+adds no element of its own to the content around its trigger and never lands
+inside a link or control the walk escaped. The owners are every `Theme` and
+`MediaTheme` scope (`architecture:theme-application`), every layer root
+`useLayer` renders, and the Dialog, Drawer, BottomSheet, and Lightbox surfaces.
+A layer host is one empty element with `display: contents`, so it creates no
+box of its own, rendered from its owner's first render and never removed while
+the owner is mounted. A scope owner renders its host as the sibling right after
+its scope element, carrying that element's scope attributes and styles, so the
+content inside the scope keeps its children and the host takes the scope's
+tokens, inherited values, and color scheme. A surface owner renders its host as
+the last child of the surface's own element, after the element that holds its
+content. With no owner above it, a layer mounts in one document host, appended
+to its document's `body` the first time a layer needs it and kept for the
+document's life. A layer in a host inherits from the host's owner, not from the
+elements between that owner and its trigger, so app custom properties and
+inherited values set there do not reach it.
 
 A `<dialog>` bounds the search: a layer inside one mounts in the host of the
-nearest owner inside that dialog, and with no owner inside it, beyond its
-outermost unsafe ancestor within that dialog, so it stays in the dialog's modal
-top layer. A layer also stays beyond its outermost unsafe ancestor within its
-nearest `<dialog>` when its Tab order would depend on a far host: when the
-browser does not order a popover after the element it is shown with (the
-runtime's popover-source check, which also answers no without the Popover API;
-`spec:AST-116` accepts DOM order there), and when its invoker cannot be passed
-as that element, such as an SVG icon trigger. A layer with no invoker, such as a
-Tooltip or a keyboard hint, holds no control and moves. The text-field layers
-(BaseTypeahead's list, DateInput's calendar, DateTimeInput's time list, and
-ChatComposerInput's trigger menu) pass their field as the invoker and move;
-their lists keep focus in the field through `aria-activedescendant`, and the
-calendar holds focus while it is open, so the host sets none of their Tab order.
-A
-persistent `<template>` marker preserves the intended position so the host can be
-resolved again when the render call moves. The nearest safe host preserves live
-CSS custom-property inheritance; direction and writing mode are copied only when
-the portal would otherwise lose them. A copied direction also goes on the
+nearest owner above its outermost unsafe ancestor inside that dialog, and with
+no such owner, beyond its outermost unsafe ancestor within that dialog, so it
+stays in the dialog's modal top layer.
+
+A layer stays beyond its outermost unsafe ancestor within its nearest
+`<dialog>` when its Tab order depends on the browser ordering it after its
+invoker, and the browser does not do that or the invoker cannot be passed. Its
+Tab order depends on it when Tab reaches its controls from the trigger in page
+order: a HoverCard, or a `'pageOrder'` popover (`spec:AST-116` FR12). The
+browser does not do it when the runtime's popover-source check answers no,
+which it also does without the Popover API (`spec:AST-116` accepts DOM order
+there); an invoker that is not an HTML element, such as an SVG icon trigger,
+cannot be passed. Every other layer moves in every browser: one the runtime
+moves focus into and holds, a `'contain'` popover such as DateInput's calendar
+or BaseTypeahead's dialog-role menu; one whose list keeps focus in its field
+through `aria-activedescendant`, such as BaseTypeahead's list, DateTimeInput's
+time list, or ChatComposerInput's trigger menu; and one with no control in the
+Tab order, such as a Tooltip or a keyboard hint.
+
+A persistent `<template>` marker preserves the intended position so the host can be
+resolved again when the render call moves. A layer kept near its trigger keeps
+live CSS custom-property inheritance from its nearest safe ancestor; direction
+and writing mode are copied only when the portal would otherwise lose them. A copied direction also goes on the
 layer's `dir` attribute, so `:dir()` inside the layer agrees with its layout.
 When the caller's own style sets a direction, that style wins and no `dir` is
 added.
@@ -416,7 +425,7 @@ during a press so native light dismissal does not mistake them for outside
 interaction. Their click action is cancelled as an invoker toggle so the control
 can perform its own action without closing the layer.
 
-A text input cannot be an invoker, so BaseTypeahead's list, DateInput's
+A text input cannot be a declarative `popovertarget` invoker, so BaseTypeahead's list, DateInput's
 calendar, DateTimeInput's time list and ChatComposerInput's trigger menu, which
 their text fields own, are manual popovers. A press that starts and ends on the
 field's input or its buttons (and DateInput's label), or in the layer, is
@@ -608,22 +617,21 @@ layers use Layer rendering without joining Escape/platform dismissal.
 
 - **INV1 — A layer that leaves its position leaves app structure alone.** A
   context layer stays inline when its JSX position is safe. One that must leave
-  that position mounts in the layer host of the nearest owner above that
-  position, never as a new child of an element the app renders, so opening or
-  closing it adds or removes no element of the layer's own in the content around
-  its trigger, and no structural selector there (`:last-child`, `:nth-child`,
-  `+`) changes because of it. The nearest theme scope, media surface, or layer
-  surface wins, so the layer keeps that scope's tokens, and its Tab order
-  follows its trigger through the popover's invoker. A `<dialog>` bounds the
-  search: inside one, the layer mounts in the host of the nearest owner inside
-  that dialog, and with none, beyond its outermost unsafe ancestor within that
-  dialog. The layer also stays beyond its outermost unsafe ancestor within its
-  nearest `<dialog>` when the browser does not order a popover after the element
-  it is shown with, and when its invoker cannot be passed as that element; a
-  layer with no invoker moves. Content a component renders in the layer's place
-  until the layer first mounts belongs to that component, not to the layer: a
-  describing Tooltip's hidden description follows `component:Tooltip` AR1 (see
-  INV19 for renderer-managed DOM). (DEC-2)
+  that position mounts in the layer host of the nearest owner above its
+  outermost unsafe ancestor, within its nearest `<dialog>`; a layer that mounts
+  in a host never becomes a new child of an element the app renders, so opening
+  or closing it adds or removes no element of the layer's own in the content
+  around its trigger, and no structural selector there (`:last-child`,
+  `:nth-child`, `+`) changes because of it. The nearest theme scope, media
+  surface, or layer surface wins, so the layer keeps that scope's tokens. Two
+  cases keep the layer beyond its outermost unsafe ancestor within its nearest
+  `<dialog>`, as before: a `<dialog>` with no such owner inside it; and a layer
+  whose Tab order depends on the browser ordering it after its invoker (a
+  HoverCard, a `'pageOrder'` popover) when the browser does not do that or the
+  invoker cannot be passed. Every other layer moves in every browser. Content a
+  component renders in the layer's place until the layer first mounts belongs to
+  that component, not to the layer: a describing Tooltip's hidden description
+  follows `component:Tooltip` AR1 (see INV19 for renderer-managed DOM). (DEC-2)
 
   INV1 gap: no theme scope, layer root, or surface renders a layer host, so a
   layer that leaves its position is appended to the parent of its outermost
@@ -638,8 +646,9 @@ layers use Layer rendering without joining Escape/platform dismissal.
   sits inside DOM a renderer manages (a declared managed root, such as
   RichTextEditor's editable area) portals its surface outside that root, so the
   renderer's reconciliation never meets foreign nodes; a layer nested in
-  another layer mounts in that layer's host, inside its root, unless INV1
-  keeps it near its trigger, and either way stays in that root, which the
+  another layer mounts in the host of the nearest owner above its outermost
+  unsafe ancestor inside that layer's root, unless INV1 keeps it near its
+  trigger, and either way stays in that root, which the
   renderer does not reconcile, even when that root sits inside the managed
   root; an inline layer
   that is safe in place never moves; the moved wrapper mirrors the host's
@@ -1112,17 +1121,22 @@ becomes a new last child after the list and the list's bottom spacing returns;
 after a tooltip's first show the page stays moved. No insertion point inside an
 element the app renders is neutral: appending moves `:last-child`, and
 inserting before moves `:first-child` and `+`. A layer that must leave its JSX
-position therefore goes to a host that already exists: the nearest theme scope's,
-media surface's, or layer surface's, which keeps that scope's tokens
+position therefore goes to a host that already exists: that of the nearest theme
+scope, media surface, or layer surface above its outermost unsafe ancestor, which
+keeps that scope's tokens and never puts the layer back inside a link or control
+the walk escaped
 (`architecture:theme-application` INV1). A scope's host sits right after its
 scope element with the same scope attributes and styles, so the app content
 inside the scope keeps its children. A `<dialog>` bounds the search, so a layer
 never leaves the dialog's modal top layer. A top-layer popover's host changes no
 clipping or stacking, and the popover's invoker keeps Tab order after the
-trigger. Where the browser does not order a popover after that element, or the
-trigger cannot be passed as one, the layer stays near its trigger, because there
-a far host would put its controls at the end of the page's Tab order. A layer
-with no invoker holds no control, so it moves. A layer that is safe at its JSX
+trigger. A layer whose Tab order depends on that ordering (a HoverCard, a
+`'pageOrder'` popover) stays near its trigger where the browser does not order
+a popover after its invoker or the invoker cannot be passed, because there a
+far host would put its controls at the end of the page's Tab order. A layer the
+runtime moves focus into, a list that keeps focus in its field, and a layer with
+no control in the Tab order set no Tab order by their place, so they move in
+every browser. A layer that is safe at its JSX
 position stays there.
 
 Rejected: a document-level host for every layer, which loses a nested `Theme`'s
@@ -1136,7 +1150,7 @@ sibling spacing to exclude layers from its selectors.
 | Invariant    | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Failure signal                                                                                                                                                                                                                                                                                                                                                                                                               |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | INV1, INV2   | `useLayer.test.tsx` and `layerHost.test.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Invalid DOM, stale host, lost theme/writing context, or portal mistaken for top-layer promotion                                                                                                                                                                                                                                                                                                                              |
-| INV1 gap     | `layerHost.test.ts`, which asserts the gap while it stands: a marker in a `p`, a `button`, or a `ul` resolves to the parent of its outermost unsafe ancestor. When a host lands, the same file covers a Theme, a MediaTheme, a layer root, an Astryx Dialog, and a host-less `<dialog>`, a browser that does not read the popover source, an SVG trigger, and a layer with no invoker, beside a real-browser check in Chromium, WebKit, and Firefox                                                                                                                                                                                                                                                                                                                                                                                                                                       | A layer that leaves its position becomes a child of an element the app renders while an owner is above it; a layer leaves its `<dialog>`; the message height changes on open or after close; a layer in a media surface loses that surface's tokens; or Tab from an HTML trigger skips the open layer                                                                                                                        |
+| INV1 gap     | `layerHost.test.ts`, which asserts the gap while it stands: a marker in a `p`, a `button`, or a `ul` resolves to the parent of its outermost unsafe ancestor. When a host lands, the same file covers a Theme, a MediaTheme, a layer root, an Astryx Dialog, a host-less `<dialog>`, an owner inside a link, a HoverCard in a browser that does not read the popover source and with an SVG trigger, a `'contain'` popover, an `aria-activedescendant` list, and a layer with no invoker, beside a real-browser check in Chromium, WebKit, and Firefox                                                                                                                                                                                                                                                                                                                                    | A layer that INV1 mounts in a host becomes a child of an element the app renders, or lands inside a link or control above its trigger; a layer leaves its `<dialog>`; the message height changes on open or after close; a layer in a media surface loses that surface's tokens; or Tab from an HTML trigger skips the open layer                                                                                            |
 | INV19        | `layerPortalBoundary.test.ts`, `RichTextEditor.portalHost.test.tsx`, and `LayerBoundary.a11y.browser.spec.ts`, `TooltipDecorator.a11y.browser.spec.ts` and `DecoratorPortal.a11y.browser.spec.ts` in Chromium and WebKit                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | A corrected layer whose host is inside an editor-managed root, and that has no nearer layer root, rendered inside that root; a nested layer moved out of its parent layer's root; a layer that is safe inline moved; a moved wrapper whose `dir` differs from its host's                                                                                                                                                     |
 | INV3–INV5    | `useLayer.test.tsx` and `anchorName.test.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | A mode leaks geometry, RTL resolves from the wrong context, fallback clips, or a sibling anchor is lost                                                                                                                                                                                                                                                                                                                      |
 | INV11        | `layerViewportInset.test.ts`, `useLayer.test.tsx`, and the `Core/Layer` viewport-inset stories under the story play guard at a desktop and a phone viewport; `BaseTypeahead.incremental.test.tsx` and the Typeahead incremental-results stories for the `spec:AST-092` FR6 exception                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | A second gutter definition, a `100%`-of-span cap, a layer narrower than its explicit size, a layer box wider than the viewport, a layer inside the gutter, or a layer that slides toward an off-screen anchor; for an open Typeahead popup, a later list for the same query that flips it to the other side or grows it past the room on its side, or a first list for a query that is capped to the span beside the trigger |
