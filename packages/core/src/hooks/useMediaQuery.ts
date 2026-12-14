@@ -4,8 +4,8 @@
 
 /**
  * @file useMediaQuery.ts
- * @input Uses React use, useSyncExternalStore, useCallback, watchMediaQuery
- *   (utils/coarsePointer.ts) and ThemeReducesMotionContext
+ * @input Uses React use, useSyncExternalStore, useCallback, subscribeToQuery
+ *   (utils/sharedMediaQuery.ts) and ThemeReducesMotionContext
  *   (privateAttributes/reducedMotion.stylex.ts)
  * @output Exports useMediaQuery hook for responsive breakpoint detection
  * @position Core hook; used by consumers for responsive patterns
@@ -20,41 +20,7 @@
 
 import {use, useCallback, useSyncExternalStore} from 'react';
 import {ThemeReducesMotionContext} from '../privateAttributes/reducedMotion.stylex';
-import {watchMediaQuery} from '../utils/coarsePointer';
-
-interface SharedWatch {
-  readers: Set<() => void>;
-  stop: () => void;
-}
-
-const watches = new Map<string, SharedWatch>();
-
-function subscribeToQuery(query: string, reader: () => void): () => void {
-  // A DOM without `matchMedia`, such as a test DOM, has nothing to watch.
-  if (typeof window.matchMedia !== 'function') {
-    return () => {};
-  }
-  let watch = watches.get(query);
-  if (watch == null) {
-    const readers = new Set<() => void>();
-    const stop = watchMediaQuery(window, query, () => {
-      for (const each of Array.from(readers)) {
-        each();
-      }
-    });
-    watch = {readers, stop};
-    watches.set(query, watch);
-  }
-  const entry = watch;
-  entry.readers.add(reader);
-  return () => {
-    entry.readers.delete(reader);
-    if (entry.readers.size === 0 && watches.get(query) === entry) {
-      entry.stop();
-      watches.delete(query);
-    }
-  };
-}
+import {subscribeToQuery} from '../utils/sharedMediaQuery';
 
 // A query about the Reduce Motion setting, spelled bare or with `reduce`,
 // and its `no-preference` form.

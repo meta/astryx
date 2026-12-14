@@ -19,6 +19,7 @@
 
 import {use, useSyncExternalStore} from 'react';
 import {watchMediaQuery} from '../utils/coarsePointer';
+import {subscribeToQuery} from '../utils/sharedMediaQuery';
 import {createSharedContext} from '../utils/sharedContext';
 
 const REDUCED_MOTION = 'data-astryx-reduced-motion';
@@ -118,10 +119,7 @@ export function useReducesMotion(): boolean {
 // The person's setting for useReducesMotion. This module does not import
 // useMediaQuery: useMediaQuery reads ThemeReducesMotionContext from here.
 function subscribeToSetting(onChange: () => void): () => void {
-  return watchReduceMotionSetting(
-    typeof window === 'undefined' ? null : window,
-    onChange,
-  );
+  return subscribeToQuery(REDUCE_MOTION_QUERY, onChange);
 }
 
 function readSetting(): boolean {
