@@ -55,6 +55,7 @@ import * as stylex from '@stylexjs/stylex';
 import {spacingVars} from '../theme/tokens.stylex';
 import type {
   BaseTableProps,
+  TableAccessibilityModule,
   TableColumn,
   TablePlugin,
   TableRenderProps,
@@ -99,8 +100,6 @@ import {devError} from '../utils/devWarning';
 import {
   describeTableAccessibilityInertness,
   describeTableAccessibilitySource,
-  isTableAccessibilityModule,
-  resolveTableAccessibility,
   useTableAccessibilityDiagnostics,
 } from './tableAccessibility';
 import {useDevWarningPerMessage} from '../hooks/useDevWarning';
@@ -680,17 +679,13 @@ function BaseTableInner<T extends Record<string, unknown>>({
   const admission = useMemo(() => resolveTableAdmission(plugins), [plugins]);
   const mode = children ? 'children' : 'data';
   const usesCanonicalIdentity = virtualization != null;
-  // A module needs canonical identity to become active. Table checks it
-  // privately: the rows keep their released keys and status.
-  const resolvesCanonicalIdentity =
-    usesCanonicalIdentity || accessibilityModule != null;
   const identityLength = data?.length ?? 0;
   const cachedIdentity = useMemo(
     () =>
-      resolvesCanonicalIdentity && identityLength > 0
+      usesCanonicalIdentity && identityLength > 0
         ? resolveTableIdentity(data ?? [], idKey, true)
         : [],
-    [data, identityLength, idKey, resolvesCanonicalIdentity],
+    [data, identityLength, idKey, usesCanonicalIdentity],
   );
   const identity = usesCanonicalIdentity
     ? cachedIdentity
@@ -803,7 +798,11 @@ function BaseTableInner<T extends Record<string, unknown>>({
     rest.role == null &&
     !windowAdmitted &&
     idKey != null &&
-    cachedIdentity.every(row => row.identityStatus === 'valid');
+    // A module needs canonical identity. Table checks it privately: the rows
+    // keep their released keys and status.
+    resolveTableIdentity(data ?? [], idKey, true).every(
+      row => row.identityStatus === 'valid',
+    );
   // An inert module passes every transform through. Admission reads the
   // columns of the named plugins, so the module's column transform applies
   // after admission, as its other transforms do.
@@ -820,7 +819,11 @@ function BaseTableInner<T extends Record<string, unknown>>({
   const accessibilitySourceDiagnostic =
     process.env.NODE_ENV === 'production'
       ? ''
-      : describeTableAccessibilitySource(accessibilityProp, plugins);
+      : describeTableAccessibilitySource(
+          accessibilityProp,
+          plugins,
+          isTableAccessibilityModule,
+        );
   const accessibilityActivityDiagnostic =
     process.env.NODE_ENV === 'production'
       ? ''
@@ -1427,6 +1430,38 @@ function BaseTableInner<T extends Record<string, unknown>>({
 }
 
 /**
+ * The module in effect: the prop's module, then `null` as the default mode,
+ * then the first plugin default in plugin order, then the default mode. A
+ * module is an object with a known mode and a runtime.
+ */
+function resolveTableAccessibility<T extends Record<string, unknown>>(
+  accessibility: unknown,
+  plugins: ReadonlyArray<TablePlugin<T>>,
+): TableAccessibilityModule | null {
+  if (accessibility === null) {
+    return null;
+  }
+  const candidates = [
+    accessibility,
+    ...plugins.map(plugin => plugin.accessibility?.defaultModule),
+  ] as (Partial<TableAccessibilityModule> | null | undefined)[];
+  return (
+    (candidates.find(
+      module =>
+        typeof module?.plugin === 'function' &&
+        (module.mode === 'grid' || module.mode === 'treeGrid'),
+    ) as TableAccessibilityModule | undefined) ?? null
+  );
+}
+
+/** Whether a value has the module shape. Development diagnostics read it. */
+function isTableAccessibilityModule(
+  value: unknown,
+): value is TableAccessibilityModule {
+  return value != null && resolveTableAccessibility(value, []) === value;
+}
+
+/**
  * BaseTable — an unstyled, generic `<table>` component.
  *
  * Supports data-driven rendering (via `data` + `columns`) and children mode.
@@ -1460,13 +1495,15 @@ function BaseTableMount<T extends Record<string, unknown>>(
     props.plugins ?? (EMPTY_PLUGINS as TablePlugin<T>[]),
   );
   const runtime = accessibilityModule?.plugin;
-  const [mounted, setMounted] = useState({runtime, generation: 0});
-  if (mounted.runtime !== runtime) {
-    setMounted({runtime, generation: mounted.generation + 1});
+  const [[mountedRuntime, generation], setMounted] = useState<
+    [typeof runtime, number]
+  >([runtime, 0]);
+  if (mountedRuntime !== runtime) {
+    setMounted([runtime, generation + 1]);
   }
   return (
     <BaseTableInner
-      key={`${hasRowsWindowing ? 'rows-windowed' : 'rows-unwindowed'}:${accessibilityModule?.mode}${mounted.generation}`}
+      key={`${hasRowsWindowing ? 'rows-windowed' : 'rows-unwindowed'}:${accessibilityModule?.mode}${generation}`}
       {...props}
       accessibility={accessibilityModule}
       {...(process.env.NODE_ENV === 'production'

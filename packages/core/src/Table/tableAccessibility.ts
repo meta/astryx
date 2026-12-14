@@ -1,13 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 /**
- * @file Private accessibility slot resolution.
- * @input The `accessibility` prop, the plugins in order, and the Table's mode,
- *   row model, row identity, windowing and role.
- * @output The module in effect, whether it is active, and the development
- *   diagnostics: a malformed prop, plugin defaults that disagree, and why the
- *   module stays inert.
- * @position Shared Table protocol; BaseTable reads it. Module runtimes live
- *   with their module constants.
+ * @file Development diagnostics of the Table accessibility slot.
+ * @input The `accessibility` prop, the plugins in order, the plugin names,
+ *   and the Table facts that keep a module inert.
+ * @output The diagnostics for a malformed prop, plugin defaults that
+ *   disagree, and an inert module, and the hook that warns with them.
+ * @position Private to Table. BaseTable resolves the module in effect and
+ *   decides whether it is active; a production build drops this code.
  */
 import type {TableAccessibilityModule, TablePlugin} from './types';
 import {sharedWeakMap} from '../utils/sharedRealm';
@@ -29,44 +28,18 @@ export function nameTablePlugin(plugin: object, name: string): void {
 }
 
 /**
- * The module in effect: the prop's module, then `null` as the default mode,
- * then the first plugin default in plugin order, then the default mode. A
- * module is an object with a known mode and a runtime.
- */
-export function resolveTableAccessibility<T extends Record<string, unknown>>(
-  accessibility: unknown,
-  plugins: ReadonlyArray<TablePlugin<T>>,
-): TableAccessibilityModule | null {
-  if (accessibility === null) {
-    return null;
-  }
-  const candidates = [
-    accessibility,
-    ...plugins.map(plugin => plugin.accessibility?.defaultModule),
-  ] as (Partial<TableAccessibilityModule> | null | undefined)[];
-  return (
-    (candidates.find(
-      module =>
-        typeof module?.plugin === 'function' &&
-        (module.mode === 'grid' || module.mode === 'treeGrid'),
-    ) as TableAccessibilityModule | undefined) ?? null
-  );
-}
-
-/** Whether a value has the module shape: a known mode and a runtime. */
-export function isTableAccessibilityModule(
-  value: unknown,
-): value is TableAccessibilityModule {
-  return value != null && resolveTableAccessibility(value, []) === value;
-}
-
-/**
  * The development diagnostic for a malformed prop or for plugin defaults of
  * different modes, or an empty string.
  */
 export function describeTableAccessibilitySource<
   T extends Record<string, unknown>,
->(accessibility: unknown, plugins: ReadonlyArray<TablePlugin<T>>): string {
+>(
+  accessibility: unknown,
+  plugins: ReadonlyArray<TablePlugin<T>>,
+  isTableAccessibilityModule: (
+    value: unknown,
+  ) => value is TableAccessibilityModule,
+): string {
   if (accessibility === null || isTableAccessibilityModule(accessibility)) {
     return '';
   }
