@@ -4,7 +4,7 @@
 
 import {Chart, ChartAxis, heatmapGL} from '@astryxdesign/charts';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
-import {Text} from '@astryxdesign/core/Text';
+import {Heading, Text} from '@astryxdesign/core/Text';
 import {useTheme} from '@astryxdesign/core/theme';
 
 const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
@@ -30,8 +30,9 @@ export default function OrdersHeatmap() {
 
   return (
     <VStack gap={3} width="min(560px, calc(100vw - 72px))">
+      <Heading level={3}>Online orders by day and time of day</Heading>
       <Chart
-        title="Online orders by day and time of day"
+        aria-label="Online orders by day and time of day"
         data={data}
         xKey="day"
         height={230}

@@ -23,7 +23,7 @@ const sectionOverrides: SectionOverrides = {
 const tabs = [
   {id: 'guidelines', label: 'Guidelines'},
   {id: 'implementation', label: 'Implementation'},
-  {id: 'tokens', label: 'Token reference'},
+  {id: 'tokens', label: 'Tokens'},
 ] as const;
 
 type TabId = (typeof tabs)[number]['id'];
@@ -81,17 +81,23 @@ function FoundationsTabs({
   const tabSections = sectionsByTab(sections);
   // A redirect from the old Token reference page keeps its fragment. Some of
   // those fragments now point to Chart styling in Guidelines.
-  const stylingHash =
-    savedHash === 'reference'
-      ? 'color-sets-reference-color'
-      : `chart-styling-${savedHash}`;
+  const legacyHash = [
+    'reference',
+    'color-sets-reference-color',
+    'color-sets-compare-revenue-with-a-target',
+  ].includes(savedHash)
+    ? 'chart-styling-chart-marks'
+    : savedHash === 'color-sets-spectrum'
+      ? 'color-sets-multi-hue-ramps'
+      : undefined;
+  const stylingHash = legacyHash ?? `chart-styling-${savedHash}`;
   const hash =
     requested === 'tokens' &&
     buildOutline(tabSections.guidelines).outline.some(
       item => item.id === stylingHash,
     )
       ? stylingHash
-      : savedHash;
+      : (legacyHash ?? savedHash);
   const anchoredTab = tabs.find(({id}) =>
     buildOutline(tabSections[id]).outline.some(item => item.id === hash),
   )?.id;

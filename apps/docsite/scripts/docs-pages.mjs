@@ -527,7 +527,7 @@ export function mergeVisualizationTokenReference(pages, redirects) {
     section => section.id === 'reference',
   );
   const referenceColorTarget =
-    '/docs/visualization-foundations?tab=guidelines#color-sets-reference-color';
+    '/docs/visualization-foundations?tab=guidelines#chart-styling-chart-marks';
   const tokenSections = reference.sections.filter(section =>
     palettes.has(section.id),
   );
@@ -552,17 +552,15 @@ export function mergeVisualizationTokenReference(pages, redirects) {
       `/docs/visualization-foundations?tab=guidelines#chart-styling-${anchor}`;
   }
   const guidance = host.sections.map(section => {
-    if (section.id !== 'guidelines-color-sets' || !referenceColor)
+    if (section.id !== 'guidelines-chart-styling' || !referenceColor)
       return section;
-    const colorHeading = section.content.findIndex(
-      block => block.type === 'heading' && block.text === 'Reference color',
+    const marksHeading = section.content.findIndex(
+      block => block.type === 'heading' && block.text === 'Chart marks',
     );
-    if (colorHeading === -1)
-      throw new Error('docs: missing the Reference color guidance heading.');
-    const example = section.content.findIndex(
-      (block, index) => index > colorHeading && block.type === 'heading',
-    );
-    const at = example === -1 ? section.content.length : example;
+    const table = section.content[marksHeading + 1];
+    if (marksHeading === -1 || table?.type !== 'table')
+      throw new Error('docs: missing the Chart marks guidance table.');
+    const at = marksHeading + 2;
     return {
       ...section,
       content: [

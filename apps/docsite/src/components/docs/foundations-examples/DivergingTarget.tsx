@@ -2,78 +2,115 @@
 
 'use client';
 
-import {
-  bar,
-  Chart,
-  ChartAxis,
-  ChartGrid,
-  referenceLine,
-} from '@astryxdesign/charts';
+import {ChartLegend} from '@astryxdesign/charts';
+import {VStack} from '@astryxdesign/core/Layout';
+import {Heading} from '@astryxdesign/core/Text';
 import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
+import {colorVars} from '@astryxdesign/core/theme/tokens.stylex';
+import {
+  Bar,
+  BarChart,
+  Cell,
+  LabelList,
+  ReferenceLine,
+  ResponsiveContainer,
+  XAxis,
+  YAxis,
+} from 'recharts';
 
-// NASA GISTEMP v4, annual global land–ocean temperature anomalies (°C).
 const data = [
-  {year: '1971', anomaly: -0.08},
-  {year: '1972', anomaly: 0.01},
-  {year: '1973', anomaly: 0.16},
-  {year: '1974', anomaly: -0.07},
-  {year: '1975', anomaly: -0.01},
-  {year: '1976', anomaly: -0.1},
-  {year: '1977', anomaly: 0.18},
-  {year: '1978', anomaly: 0.07},
-  {year: '1979', anomaly: 0.16},
-  {year: '1980', anomaly: 0.26},
+  {department: 'Sales', variance: -15_000},
+  {department: 'Marketing', variance: 12_000},
+  {department: 'R&D', variance: -8_000},
+  {department: 'Operations', variance: 25_000},
+  {department: 'HR', variance: 5_000},
 ];
 
-function formatAnomaly(value: unknown) {
-  const n = Number(value);
-  return `${n < 0 ? '−' : n > 0 ? '+' : ''}${Math.abs(n).toFixed(2)} °C`;
+const under = dataVars['--color-data-shamrock-4'];
+const over = dataVars['--color-data-red-4'];
+const neutral = dataVars['--color-data-neutral'];
+const ticks = [-30_000, -15_000, 0, 15_000, 30_000];
+
+function formatVariance(value: number) {
+  if (value === 0) {
+    return '$0';
+  }
+  const sign = value < 0 ? '−' : '+';
+  return `${sign}$${Math.abs(value) / 1_000}k`;
 }
 
-export default function GlobalTemperatureExample() {
+export default function BudgetVariance() {
   return (
-    <div style={{width: 'min(650px, calc(100vw - 72px))'}}>
-      <Chart
-        data={data}
-        xKey="year"
-        title="Global temperature compared with the 1951–1980 average"
-        height={280}
-        margin={{left: 82}}
-        yDomain={[-0.3, 0.3]}
-        grid={<ChartGrid horizontal />}
-        axes={
-          <>
-            <ChartAxis position="bottom" />
-            <ChartAxis position="left" formatTick={formatAnomaly} />
-          </>
-        }
-        tooltip
-        series={[
-          bar('anomaly', {
-            label: 'Temperature difference',
-            formatValue: formatAnomaly,
-            color: ({anomaly}) => {
-              const n = Number(anomaly);
-              if (n === 0) {
-                return dataVars['--color-data-neutral'];
-              }
-              if (n < 0) {
-                return n <= -0.1
-                  ? dataVars['--color-data-blue-4']
-                  : dataVars['--color-data-blue-3'];
-              }
-              return n >= 0.1
-                ? dataVars['--color-data-red-4']
-                : dataVars['--color-data-red-3'];
-            },
-          }),
-          referenceLine({
-            y: 0,
-            color: dataVars['--color-data-neutral'],
-            strokeDasharray: 'none',
-          }),
+    <VStack gap={3} width="min(640px, calc(100vw - 72px))">
+      <Heading level={3}>Q3 budget variance by department</Heading>
+      <div
+        role="img"
+        aria-label={`Q3 budget variance by department. $0 means on budget. ${data
+          .map(
+            ({department, variance}) =>
+              `${department}: ${formatVariance(variance)}`,
+          )
+          .join('; ')}.`}
+        style={{width: '100%', minWidth: 0}}>
+        <ResponsiveContainer width="100%" height={260}>
+          <BarChart
+            data={data}
+            layout="vertical"
+            margin={{top: 28, right: 14, bottom: 0, left: 0}}
+            accessibilityLayer={false}>
+            <XAxis
+              type="number"
+              domain={[-30_000, 30_000]}
+              ticks={ticks}
+              interval={0}
+              tickFormatter={formatVariance}
+              tick={{fill: colorVars['--color-text-secondary'], fontSize: 11}}
+              tickLine={false}
+              axisLine={{stroke: colorVars['--color-border-emphasized']}}
+            />
+            <YAxis
+              type="category"
+              dataKey="department"
+              width={78}
+              tick={{fill: colorVars['--color-text-secondary'], fontSize: 11}}
+              axisLine={false}
+              tickLine={false}
+            />
+            <ReferenceLine
+              x={0}
+              stroke={neutral}
+              label={{
+                value: '$0 variance',
+                position: 'top',
+                fill: colorVars['--color-text-secondary'],
+                fontSize: 11,
+              }}
+            />
+            <Bar
+              dataKey="variance"
+              barSize={22}
+              isAnimationActive={false}
+              radius={4}>
+              {data.map(({department, variance}) => (
+                <Cell key={department} fill={variance < 0 ? under : over} />
+              ))}
+              <LabelList
+                dataKey="variance"
+                position="right"
+                formatter={value => formatVariance(Number(value))}
+                fill={colorVars['--color-text-primary']}
+                fontSize={11}
+              />
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <ChartLegend
+        items={[
+          {label: 'Under budget', color: under, type: 'bar'},
+          {label: 'Over budget', color: over, type: 'bar'},
         ]}
       />
-    </div>
+    </VStack>
   );
 }

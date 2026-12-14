@@ -207,21 +207,35 @@ describe('route resolution', () => {
     expect(
       docRedirects['visualization-references-chart-reference-colors'],
     ).toBe(
-      '/docs/visualization-foundations?tab=guidelines#color-sets-reference-color',
+      '/docs/visualization-foundations?tab=guidelines#chart-styling-chart-marks',
     );
+    const referenceSwatch = (
+      block: (typeof sections)[number]['content'][number],
+    ) =>
+      block.type === 'table' &&
+      block.rows?.some(row =>
+        row.some(cell => cell.includes('{@swatch --color-data-neutral light}')),
+      );
+    const colorSets = sections.find(
+      section => section.id === 'guidelines-color-sets',
+    );
+    expect(colorSets?.content.some(referenceSwatch)).toBe(false);
+    const styling =
+      sections.find(section => section.id === 'guidelines-chart-styling')
+        ?.content ?? [];
+    const chartMarks = styling.findIndex(block => block.text === 'Chart marks');
+    const swatch = styling.findIndex(referenceSwatch);
+    const legends = styling.findIndex(block => block.text === 'Legends');
+    expect(chartMarks).toBeGreaterThanOrEqual(0);
+    expect(swatch).toBe(chartMarks + 2);
+    expect(legends).toBeGreaterThan(swatch);
     expect(
       sections
-        .find(section => section.id === 'guidelines-color-sets')
-        ?.content.some(
-          block =>
-            block.type === 'table' &&
-            block.rows?.some(row =>
-              row.some(cell =>
-                cell.includes('{@swatch --color-data-neutral light}'),
-              ),
-            ),
+        .flatMap(section => section.content)
+        .some(
+          block => block.type === 'heading' && block.text === 'Reference color',
         ),
-    ).toBe(true);
+    ).toBe(false);
     expect(docRedirects['visualization-references-chart-marks-tokens']).toBe(
       '/docs/visualization-foundations?tab=guidelines#chart-styling-chart-marks',
     );
