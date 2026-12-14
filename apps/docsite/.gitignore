@@ -35,3 +35,7 @@ src/themes/astryx.d.ts
 
 # The MCP endpoint's CLI folder, written by scripts/build-mcp-runtime.mjs
 .mcp-runtime/
+
+# The docs images fixture's files, copied on the canary build only
+# (scripts/lib/docs-images-fixture.mjs).
+public/docs-images/docs-images-fixture/

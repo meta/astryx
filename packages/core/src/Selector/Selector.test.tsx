@@ -4906,6 +4906,114 @@ describe('Selector light dismiss focus (spec:Popover AR4)', () => {
     expect(trigger).toHaveFocus();
   });
 
+  it('returns focus to the trigger when a tap on a focusable container moves focus after the list closed', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={-1} data-testid="container">
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    const container = screen.getByTestId('container');
+    // A busy device: the tap's lift closes the list, and the close's focus
+    // check runs, before the tap's compat mousedown moves focus.
+    fireEvent.pointerDown(container, {pointerType: 'touch', pointerId: 9});
+    fireEvent.pointerUp(container, {pointerType: 'touch', pointerId: 9});
+    closeByLightDismiss();
+    expect(trigger).toHaveFocus();
+    act(() => {
+      container.focus();
+    });
+    fireEvent.click(container, {detail: 1});
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
+    expect(trigger).toHaveFocus();
+  });
+
+  it('returns focus to the trigger when a tapped control moves focus to the container in its click, after the list closed', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={-1} data-testid="container">
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />
+        <button
+          type="button"
+          onClick={() => screen.getByTestId('container').focus()}>
+          Show details
+        </button>
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    const details = screen.getByRole('button', {
+      name: 'Show details',
+      hidden: true,
+    });
+    fireEvent.pointerDown(details, {pointerType: 'touch', pointerId: 9});
+    fireEvent.pointerUp(details, {pointerType: 'touch', pointerId: 9});
+    closeByLightDismiss();
+    act(() => {
+      details.focus();
+    });
+    // The button's click moves focus to the container.
+    fireEvent.click(details, {detail: 1});
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
+    expect(trigger).toHaveFocus();
+  });
+
+  it('leaves focus on the container after a later tap on it, once the list is closed', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={-1} data-testid="container">
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    const container = screen.getByTestId('container');
+    // The tap closes the list and brings no click: the finger slid off.
+    fireEvent.pointerDown(container, {pointerType: 'touch', pointerId: 9});
+    fireEvent.pointerUp(container, {pointerType: 'touch', pointerId: 9});
+    closeByLightDismiss();
+    expect(trigger).toHaveFocus();
+    // A later tap on the container, with no list open, focuses it and clicks.
+    // It is a new press, so the closed list's check does not run for it.
+    fireEvent.pointerDown(container, {pointerType: 'touch', pointerId: 10});
+    fireEvent.pointerUp(container, {pointerType: 'touch', pointerId: 10});
+    act(() => {
+      container.focus();
+    });
+    fireEvent.click(container, {detail: 1});
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
+    expect(container).toHaveFocus();
+  });
+
   it('leaves focus on a field a press moved it to inside the same focusable container', async () => {
     const user = userEvent.setup();
     render(

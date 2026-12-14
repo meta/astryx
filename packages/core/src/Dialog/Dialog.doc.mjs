@@ -121,7 +121,7 @@ export const docs = {
       name: 'purpose',
       type: "'required' | 'form' | 'info'",
       description:
-        'Controls dismissal behavior: required disables Escape and backdrop click; form disables backdrop click after interaction; info allows both.',
+        'Controls dismissal behavior: required disables Escape and backdrop click; form disables backdrop click from the start and keeps Escape; info allows both.',
       default: "'info'",
     },
     {
@@ -217,7 +217,7 @@ export const docs = {
 export const docsZh = {
   usage: {
     description:
-      'Dialog displays a modal overlay that blocks interaction with the page until the user responds. Use it for delete confirmations, edit forms, terms acceptance, or any decision that should not be skipped.',
+      'Dialog 显示一个模态浮层，在用户响应之前阻止与页面的交互。用于删除确认、编辑表单、条款接受，或任何不应跳过的决定。\n\n如果想在不管理打开状态的情况下显示对话框，请使用 `useImperativeDialog` Hook：调用 `dialog.show(content)`，并在组件树中渲染 `dialog.element`。',
     bestPractices: [
       {
         guidance: false,
