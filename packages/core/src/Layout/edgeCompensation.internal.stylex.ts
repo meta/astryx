@@ -14,12 +14,12 @@
 import * as stylex from '@stylexjs/stylex';
 
 /**
- * The default inline inset of a tab stop, at each side: the spacing token as
- * the custom property it compiles to, because `defineConsts` takes static
- * values only. Tab and TabMenu pad by it, and TabList's root reads it for the
- * inset of its stops, so the padding and the edge amount have one source.
- * A theme's padding on `tab` or `tab-menu` replaces it for that stop; only a
- * base `tab` padding also sets the root's inset.
+ * The default inline inset of a tab stop, at each side. `defineConsts` takes
+ * static values only, so this is the custom property that the spacing token
+ * compiles to. Tab and TabMenu pad by it. TabList's root uses it as the inset
+ * of its stops, so the padding and the edge amount have one source. A theme's
+ * padding on `tab` or `tab-menu` replaces it for that stop. Only a base `tab`
+ * padding also sets the root's inset.
  * SYNC: TabList.doc.mjs documents this default.
  */
 const TAB_INSET_DEFAULT = 'var(--spacing-3)';
