@@ -370,7 +370,7 @@ export const docs = {
             ],
             [
               'Reference line',
-              'Use a dashed `--color-data-neutral` line for a target, threshold, or comparison value. Label it with its name and value. If it appears in a legend, match the line style.',
+              'Use a dashed `--color-data-neutral` line for a target, threshold, or comparison value. Label it with its name and value. If it appears in a legend, match the line style. Light: {@swatch --color-data-neutral light}. Dark: {@swatch --color-data-neutral dark}.',
             ],
             [
               'Hover region on bar charts',

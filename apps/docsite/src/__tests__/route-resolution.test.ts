@@ -248,8 +248,20 @@ describe('route resolution', () => {
     const swatch = styling.findIndex(referenceSwatch);
     const legends = styling.findIndex(block => block.text === 'Legends');
     expect(chartMarks).toBeGreaterThanOrEqual(0);
-    expect(swatch).toBe(chartMarks + 2);
+    expect(swatch).toBe(chartMarks + 1);
     expect(legends).toBeGreaterThan(swatch);
+    expect(
+      styling
+        .slice(chartMarks, legends)
+        .filter(block => block.type === 'table'),
+    ).toHaveLength(1);
+    const referenceLine = styling[swatch]?.rows?.find(
+      row => row[0] === 'Reference line',
+    );
+    expect(referenceLine?.[1]).toContain(
+      '{@swatch --color-data-neutral light}',
+    );
+    expect(referenceLine?.[1]).toContain('{@swatch --color-data-neutral dark}');
     expect(
       sections
         .flatMap(section => section.content)

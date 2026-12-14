@@ -522,10 +522,12 @@ export function mergeVisualizationTokenReference(pages, redirects) {
     !host.sections.some(section => section.id === 'guidelines-chart-styling')
   )
     return {pages, redirects};
-  const tokenGuides = new Set(['categorical', 'sequential', 'diverging', 'semantic']);
-  const referenceColor = reference.sections.find(
-    section => section.id === 'reference',
-  );
+  const tokenGuides = new Set([
+    'categorical',
+    'sequential',
+    'diverging',
+    'semantic',
+  ]);
   const referenceColorTarget =
     '/docs/visualization-foundations?tab=guidelines#chart-styling-chart-marks';
   const tokenSections = reference.sections.filter(section =>
@@ -551,25 +553,6 @@ export function mergeVisualizationTokenReference(pages, redirects) {
     moved[`visualization-references-chart-${guide}-tokens`] =
       `/docs/visualization-foundations?tab=guidelines#chart-styling-${anchor}`;
   }
-  const guidance = host.sections.map(section => {
-    if (section.id !== 'guidelines-chart-styling' || !referenceColor)
-      return section;
-    const marksHeading = section.content.findIndex(
-      block => block.type === 'heading' && block.text === 'Chart marks',
-    );
-    const table = section.content[marksHeading + 1];
-    if (marksHeading === -1 || table?.type !== 'table')
-      throw new Error('docs: missing the Chart marks guidance table.');
-    const at = marksHeading + 2;
-    return {
-      ...section,
-      content: [
-        ...section.content.slice(0, at),
-        ...referenceColor.content,
-        ...section.content.slice(at),
-      ],
-    };
-  });
   const sections = tokenSections.map(section => ({
     ...section,
     id: 'tokens-' + section.id,
@@ -584,7 +567,9 @@ export function mergeVisualizationTokenReference(pages, redirects) {
     pages: pages
       .filter(page => page !== reference)
       .map(page =>
-        page === host ? {...page, sections: [...guidance, ...sections]} : page,
+        page === host
+          ? {...page, sections: [...host.sections, ...sections]}
+          : page,
       ),
     redirects: moved,
   };
