@@ -179,9 +179,23 @@ export function inMergeCheckout(job, step) {
   );
 }
 
-/** The text of `run` outside its `shared_inputs=( … )` arrays of compared paths. */
+/**
+ * The text of `run` without its `shared_inputs=( … )` arrays of compared
+ * paths. An array is removed only when every line inside it is one plain path:
+ * a command substitution or other shell syntax inside it runs, so that array
+ * stays and the scan reads it.
+ */
 export function withoutComparedPaths(run) {
-  return run.replace(/^\s*shared_inputs=\(\s*$[\s\S]*?^\s*\)\s*$/gm, '');
+  return run.replace(
+    /^\s*shared_inputs=\(\s*$([\s\S]*?)^\s*\)\s*$/gm,
+    (block, body) =>
+      body
+        .split('\n')
+        .filter(line => line.trim() !== '')
+        .every(line => /^\s*[A-Za-z0-9_./@-]+\s*$/.test(line))
+        ? ''
+        : block,
+  );
 }
 
 export function unguardedScripts(job) {
@@ -326,6 +340,24 @@ describe('pull-request jobs that check out the head', () => {
         ],
       }),
     ).toEqual([]);
+    // Inside an array, a command substitution runs: that array is scanned.
+    const hidden = [
+      'shared_inputs=(',
+      '  packages/core',
+      '  $(node scripts/build-css.mjs)',
+      ')',
+      'git diff --quiet "$A" "$B" -- "${shared_inputs[@]}" || pnpm build',
+    ].join('\n');
+    expect(unguardedScripts({steps: [{name: 'Hidden', run: hidden}]})).toEqual([
+      'Hidden: scripts/build-css.mjs',
+    ]);
+    const backticks = hidden.replace(
+      '$(node scripts/build-css.mjs)',
+      '`node scripts/build-css.mjs`',
+    );
+    expect(
+      unguardedScripts({steps: [{name: 'Backticks', run: backticks}]}),
+    ).toEqual(['Backticks: scripts/build-css.mjs']);
   });
 
   it('catches a newer script with no guard', () => {
