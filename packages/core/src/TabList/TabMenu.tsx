@@ -101,7 +101,8 @@ const styles = stylex.create({
     // The inline inset of each side, one value per side for the padding, the
     // indicator inset and the edge correction (`tabEdgeStop`). A theme
     // sets them too, with `paddingInline` (one value or two),
-    // `paddingInlineStart` or `paddingInlineEnd` on `tab-menu`.
+    // `paddingInlineStart`, `paddingInlineEnd`, or a `padding` shorthand
+    // whose left and right match, on `tab-menu`.
     '--_tab-inset-inline-start': tabInset.inline,
     '--_tab-inset-inline-end': tabInset.inline,
     paddingInline:
