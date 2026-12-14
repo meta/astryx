@@ -369,7 +369,22 @@ jobs:
             // checks out and runs nothing from the pull request.
             const COMPARE_FILES = 300;
             const GITHUB_FILE_LIMIT = 3000;
-            const UNCLASSIFIABLE_MARKER = '<!-- review-signal:above-file-limit -->';
+            // The dependency-free file reader and marker helpers, from the
+            // workflow's own trusted commit.
+            const { data: filesHelperFile } = await github.rest.repos.getContent({
+              owner, repo, ref: context.sha,
+              path: '.github/scripts/review-signal-files.cjs',
+            });
+            const filesHelper = { exports: {} };
+            new Function('module', 'exports', 'require', Buffer.from(
+              filesHelperFile.content,
+              'base64',
+            ).toString('utf8'))(
+              filesHelper,
+              filesHelper.exports,
+              () => { throw new Error('review-signal-files.cjs must stay dependency-free'); },
+            );
+            const UNCLASSIFIABLE_MARKER = filesHelper.exports.UNCLASSIFIABLE_MARKER;
             async function holdUnclassifiable(readError) {
               const counts = `git could not name the files of its ${pr.changed_files} changes`;
               const limit = GITHUB_FILE_LIMIT.toLocaleString('en-US');
@@ -491,19 +506,6 @@ jobs:
                 });
               allFiles = compared.files ?? [];
             } else {
-              const { data: filesHelperFile } = await github.rest.repos.getContent({
-                owner, repo, ref: context.sha,
-                path: '.github/scripts/review-signal-files.cjs',
-              });
-              const filesHelper = { exports: {} };
-              new Function('module', 'exports', 'require', Buffer.from(
-                filesHelperFile.content,
-                'base64',
-              ).toString('utf8'))(
-                filesHelper,
-                filesHelper.exports,
-                () => { throw new Error('review-signal-files.cjs must stay dependency-free'); },
-              );
               // A head that moved can make the read fail; the newer run then
               // decides, so the head is checked before the error counts.
               let readError = null;
@@ -536,35 +538,17 @@ jobs:
                 }
                 throw readError;
               }
-              if (pr.changed_files > GITHUB_FILE_LIMIT) {
-                // Git named every file, so a marker an earlier failed read posted
-                // no longer holds: remove it. Like posting it, no read or delete
-                // of a comment fails this run.
-                try {
-                  const comments = await github.paginate(github.rest.issues.listComments, {
-                    owner, repo, issue_number: pr.number, per_page: 100,
-                  });
-                  const stale = comments.filter((c) =>
-                    c.user?.type === 'Bot' && (c.body || '').startsWith(UNCLASSIFIABLE_MARKER));
-                  for (const marker of stale) {
-                    try {
-                      await github.rest.issues.deleteComment({
-                        owner, repo, comment_id: marker.id,
-                      });
-                    } catch (e) {
-                      if (e.status !== 404) core.warning(`Could not remove the marker comment: ${e.message}`);
-                    }
-                  }
-                } catch (e) {
-                  core.warning(`Could not read the comments; a marker comment may stay: ${e.message}`);
-                }
-              }
             }
             if (allFiles.length !== pr.changed_files) {
               throw new Error(
                 `GitHub returned ${allFiles.length} of ${pr.changed_files} changed files; refusing to classify an incomplete PR.`,
               );
             }
+            // Every file is named, so a marker an earlier failed read posted no
+            // longer holds, at any size the pull request has now.
+            await filesHelper.exports.removeUnclassifiableMarkers({
+              github, core, owner, repo, issueNumber: pr.number,
+            });
             // A change is excluded as a safe-space change only when both its
             // current and previous path are safe. This keeps unsafe→safe and
             // Core→safe renames visible and fail-closed.

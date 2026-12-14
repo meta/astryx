@@ -95,6 +95,8 @@ function harness(
     // The head's names as `git diff --name-status -z` prints them, for a pull
     // request whose list GitHub cannot give in full; null makes git fail.
     gitNameStatus = null,
+    // The pull request's comments.
+    comments = [],
   } = {},
 ) {
   const calls = [];
@@ -181,6 +183,9 @@ function harness(
       issues: {
         addLabels: async input => calls.push({type: 'add-label', input}),
         removeLabel: async input => calls.push({type: 'remove-label', input}),
+        listComments: async () => ({data: comments}),
+        deleteComment: async input =>
+          calls.push({type: 'delete-comment', input}),
       },
       checks: {
         listSuitesForRef: async () => ({
@@ -721,6 +726,33 @@ describe('review-clear: only an engineering owner clears a change in React Nativ
     expect(h.calls).toContain('git-diff');
     expect(statusesOf(h.calls)).toEqual([
       expect.objectContaining({state: 'success', description: APP_CLEARED}),
+    ]);
+  });
+
+  it("removes review-signal's not-classified marker when it clears a held gate", async () => {
+    const paths = manyOutside(3001);
+    const marker = '<!-- review-signal:above-file-limit -->\nNot classified.';
+    const h = harness([appReview('APPROVED')], {
+      reviewApp: APP,
+      changedFiles: paths.length,
+      gitNameStatus: nameStatus(paths),
+      comments: [
+        {
+          id: 7,
+          user: {login: 'github-actions[bot]', type: 'Bot'},
+          body: marker,
+        },
+        {id: 8, user: {login: 'someone', type: 'User'}, body: marker},
+      ],
+    });
+
+    await run(h);
+
+    expect(statusesOf(h.calls)).toEqual([
+      expect.objectContaining({state: 'success', description: APP_CLEARED}),
+    ]);
+    expect(h.calls.filter(call => call?.type === 'delete-comment')).toEqual([
+      {type: 'delete-comment', input: expect.objectContaining({comment_id: 7})},
     ]);
   });
 

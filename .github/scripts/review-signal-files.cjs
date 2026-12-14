@@ -154,9 +154,61 @@ async function readPullRequestFiles(options) {
   return files;
 }
 
+// The comment review-signal posts when it holds a pull request it cannot
+// classify (its files can't be read in full). Every complete read, and every
+// clear of the gate, removes it.
+const UNCLASSIFIABLE_MARKER = '<!-- review-signal:above-file-limit -->';
+
+/**
+ * Removes review-signal's "not classified" marker comments from a pull
+ * request, best effort: a failed read or delete warns and never throws, and a
+ * comment another run removed first (404) is done.
+ */
+async function removeUnclassifiableMarkers({
+  github,
+  core,
+  owner,
+  repo,
+  issueNumber,
+}) {
+  let comments;
+  try {
+    comments = await github.paginate(github.rest.issues.listComments, {
+      owner,
+      repo,
+      issue_number: issueNumber,
+      per_page: 100,
+    });
+  } catch (e) {
+    core?.warning(
+      `Could not read the comments; a marker comment may stay: ${e.message}`,
+    );
+    return;
+  }
+  const stale = comments.filter(
+    c =>
+      c.user?.type === 'Bot' &&
+      (c.body || '').startsWith(UNCLASSIFIABLE_MARKER),
+  );
+  for (const marker of stale) {
+    try {
+      await github.rest.issues.deleteComment({
+        owner,
+        repo,
+        comment_id: marker.id,
+      });
+    } catch (e) {
+      if (e.status !== 404)
+        core?.warning(`Could not remove the marker comment: ${e.message}`);
+    }
+  }
+}
+
 module.exports = {
   LIST_FILES_LIMIT,
+  UNCLASSIFIABLE_MARKER,
   parseNameStatus,
   readFilesFromGit,
   readPullRequestFiles,
+  removeUnclassifiableMarkers,
 };

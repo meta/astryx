@@ -713,6 +713,19 @@ describe("a comment's run, which reports on main's head, never turns it red for 
     expect(gates(read).at(-1).description).not.toMatch(/not classified/);
   });
 
+  it('removes the marker once the pull request drops to 300 files or fewer and is classified', async () => {
+    const failed = await runSignal({eventName: 'issue_comment', ...huge});
+    const body = failed.mutations.createComment.mock.calls[0][0].body;
+    const small = await runSignal({
+      eventName: 'pull_request',
+      comments: [{id: 7, user: bot, body}],
+    });
+    expect(small.core.setFailed).not.toHaveBeenCalled();
+    expect(small.mutations.deleteComment).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({comment_id: 7}),
+    );
+  });
+
   it('never fails the run on main for the comment: a failed post or a failed read warns, and the gate is still pending', async () => {
     for (const fault of [
       {
