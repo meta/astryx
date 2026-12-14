@@ -107,6 +107,63 @@ export function compactNumber(
   return getCompactFormat(locale).format(n);
 }
 
+/** The `Intl.NumberFormat` options that `fullNumber()` takes. */
+type FullNumberOptions = Pick<
+  Intl.NumberFormatOptions,
+  'minimumFractionDigits' | 'maximumFractionDigits'
+>;
+
+/**
+ * Full number formatter factory. Returns a value format function that shows
+ * the unscaled number with the locale's digit grouping, never in compact form
+ * (e.g. 1234567 → "1,234,567", 1234.5 → "1,234.5" in en-US).
+ *
+ * The fraction is rounded as `Intl.NumberFormat` rounds it: by default to at
+ * most three digits (1234.5678 → "1,234.568"). Set `minimumFractionDigits` or
+ * `maximumFractionDigits` to change that. Options that `Intl.NumberFormat`
+ * rejects throw a `RangeError` here, not when a value is formatted. The
+ * returned function needs the locale, which a chart passes. A `null` or
+ * `undefined` value returns `undefined`, and a value that is not a finite
+ * number passes through as text.
+ *
+ * @example
+ * ```
+ * line('visits', {formatValue: fullNumber()})  // 1,234,567
+ * bar('revenue', {formatValue: fullNumber({minimumFractionDigits: 2})})  // 1,234.50
+ * ```
+ */
+export function fullNumber(options: FullNumberOptions = {}): {
+  (value: PresentValue, locale: Locale): string;
+  (value: null | undefined, locale: Locale): undefined;
+  (value: unknown, locale: Locale): string | undefined;
+} {
+  const {minimumFractionDigits, maximumFractionDigits} = options;
+  const getFormat = byLocale(
+    locale =>
+      new Intl.NumberFormat(locale, {
+        minimumFractionDigits,
+        maximumFractionDigits,
+      }),
+  );
+  // Fraction-digit validation does not depend on the locale, so building one
+  // formatter now rejects bad options at the factory call.
+  getFormat('en');
+  function format(value: PresentValue, locale: Locale): string;
+  function format(value: null | undefined, locale: Locale): undefined;
+  function format(value: unknown, locale: Locale): string | undefined;
+  function format(value: unknown, locale: Locale): string | undefined {
+    if (value == null) {
+      return undefined;
+    }
+    const n = Number(value);
+    if (!Number.isFinite(n)) {
+      return String(value);
+    }
+    return getFormat(locale).format(n);
+  }
+  return format;
+}
+
 /**
  * Currency formatter factory. Returns a value format function.
  *
