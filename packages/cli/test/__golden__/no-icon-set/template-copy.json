@@ -50,6 +50,173 @@
       "Dialog",
       "Layout"
     ],
+    "lines": "<text>",
+    "outline": [
+      {
+        "kind": "imports",
+        "start": "<text>",
+        "end": "<text>",
+        "names": []
+      },
+      {
+        "kind": "data",
+        "start": "<text>",
+        "end": "<text>",
+        "names": [
+          "<text>",
+          "<text>",
+          "<text>",
+          "<text>",
+          "<text>",
+          "<text>"
+        ]
+      },
+      {
+        "kind": "styles",
+        "start": "<text>",
+        "end": "<text>",
+        "names": [
+          "<text>",
+          "<text>",
+          "<text>"
+        ]
+      },
+      {
+        "kind": "data",
+        "start": "<text>",
+        "end": "<text>",
+        "names": [
+          "<text>",
+          "<text>",
+          "<text>",
+          "<text>",
+          "<text>",
+          "<text>",
+          "<text>"
+        ]
+      },
+      {
+        "kind": "parts",
+        "start": "<text>",
+        "end": "<text>",
+        "names": [
+          "<text>",
+          "<text>"
+        ]
+      },
+      {
+        "kind": "data",
+        "start": "<text>",
+        "end": "<text>",
+        "names": [
+          "<text>"
+        ]
+      },
+      {
+        "kind": "parts",
+        "start": "<text>",
+        "end": "<text>",
+        "names": [
+          "<text>",
+          "<text>",
+          "<text>",
+          "<text>",
+          "<text>"
+        ]
+      },
+      {
+        "kind": "data",
+        "start": "<text>",
+        "end": "<text>",
+        "names": [
+          "<text>"
+        ]
+      },
+      {
+        "kind": "parts",
+        "start": "<text>",
+        "end": "<text>",
+        "names": [
+          "<text>"
+        ]
+      },
+      {
+        "kind": "data",
+        "start": "<text>",
+        "end": "<text>",
+        "names": [
+          "<text>",
+          "<text>"
+        ]
+      },
+      {
+        "kind": "parts",
+        "start": "<text>",
+        "end": "<text>",
+        "names": [
+          "<text>",
+          "<text>",
+          "<text>"
+        ]
+      },
+      {
+        "kind": "data",
+        "start": "<text>",
+        "end": "<text>",
+        "names": [
+          "<text>",
+          "<text>",
+          "<text>",
+          "<text>",
+          "<text>"
+        ]
+      },
+      {
+        "kind": "parts",
+        "start": "<text>",
+        "end": "<text>",
+        "names": [
+          "<text>",
+          "<text>",
+          "<text>",
+          "<text>",
+          "<text>",
+          "<text>",
+          "<text>",
+          "<text>"
+        ]
+      },
+      {
+        "kind": "data",
+        "start": "<text>",
+        "end": "<text>",
+        "names": [
+          "<text>"
+        ]
+      },
+      {
+        "kind": "parts",
+        "start": "<text>",
+        "end": "<text>",
+        "names": [
+          "<text>",
+          "<text>",
+          "<text>",
+          "<text>",
+          "<text>",
+          "<text>",
+          "<text>"
+        ]
+      },
+      {
+        "kind": "page",
+        "start": "<text>",
+        "end": "<text>",
+        "names": [
+          "<text>"
+        ]
+      }
+    ],
     "isReady": true
   },
   "meta": {

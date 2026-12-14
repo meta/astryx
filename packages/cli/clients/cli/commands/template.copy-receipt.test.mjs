@@ -92,7 +92,7 @@ describe('template copy receipt outlines a long file', () => {
     expect(human.status).toBe(0);
     expect(human.stdout).toContain('Where its parts are, by line');
     const page = data.outline.at(-1);
-    expect(human.stdout).toContain(`  ${page.start}-${page.end}: page`);
+    expect(human.stdout).toMatch(new RegExp(`^- ${page.start}-${page.end}: page `, 'm'));
 
     const small = await runCli(['template', short, './c'], dir);
     expect(small.status).toBe(0);
