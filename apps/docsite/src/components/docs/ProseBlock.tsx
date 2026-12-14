@@ -13,10 +13,10 @@ const styles = stylex.create({
   prose: {maxWidth: layout.proseMaxWidth, marginBlock: 0},
 });
 
-export function ProseBlock({text}: {text: string}) {
+export function ProseBlock({text, rich}: {text: string; rich?: boolean}) {
   return (
     <Text as="p" display="block" xstyle={styles.prose}>
-      {renderInlineMarkdown(text)}
+      {renderInlineMarkdown(text, rich)}
     </Text>
   );
 }

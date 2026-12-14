@@ -78,7 +78,7 @@ function MarkdownInlineCode({children}: {children: string}) {
 // cites doc topics the same way /docs prose does, e.g. "Icon name — see
 // `astryx docs icons`". Route those spans through the same linkifiers, and
 // links through the same treatment.
-const MARKDOWN_COMPONENTS: MarkdownComponents = {
+export const MARKDOWN_COMPONENTS: MarkdownComponents = {
   inlineCode: MarkdownInlineCode,
   link: MarkdownLink,
 };
