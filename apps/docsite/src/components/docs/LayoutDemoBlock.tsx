@@ -153,18 +153,12 @@ export function ProductSeriesDemoBlock({entry}: DemoProps) {
     <ChartDemo
       entry={entry}
       controls={
-        <Selector
-          label="Series grouping"
-          isLabelHidden
+        <Switch
+          label="Group into Other"
+          labelPosition="start"
           size="sm"
-          variant="ghost"
-          width={192}
-          options={[
-            {value: 'all', label: 'All 10 products'},
-            {value: 'grouped', label: 'Group smaller products'},
-          ]}
-          value={groupTail ? 'grouped' : 'all'}
-          onChange={value => setGroupTail(value === 'grouped')}
+          value={groupTail}
+          onChange={setGroupTail}
         />
       }>
       <ProductSeries groupTail={groupTail} />
