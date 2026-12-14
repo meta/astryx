@@ -3,6 +3,6 @@
 '@astryxdesign/cli': patch
 ---
 
-[fix] Butter's field overrides hid its focus and status borders. In the Butter theme, a keyboard-focused text field without a status now shows its focus edge: the border turns the accent color, as in every other theme, where before only a faint inner ring marked it, whether the field was enabled or disabled with a message. A field with an error, warning or success status now draws Butter's own status hue on its border at rest and when focused, where before it drew the plain control edge. Fields with no status look the same at rest.
+[fix] Butter's field targets no longer override the border, so its fields show the same focus and status edges as Core. Before, a Butter text field kept the plain control edge when it had keyboard focus and when it had an error, warning or success status, so only a faint inner ring marked a focused field. Fields with no status look the same at rest.
 
 @cixzhang
