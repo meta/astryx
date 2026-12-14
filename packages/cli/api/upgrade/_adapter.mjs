@@ -367,15 +367,14 @@ export function detectCliBehindCore({
   const runFolder = path.resolve(cwd);
   const folder = physicalFolder(runFolder);
   const scanned = path.join(folder, path.relative(runFolder, sourcePath));
-  const args = ['upgrade', '--from', from, '--path', scanned];
-  if (options.codemod) args.push('--codemod', options.codemod);
-  for (const name of options.skipCodemod ?? []) {
-    args.push('--skip-codemod', name);
-  }
-  for (const spec of options.integration ?? []) {
-    args.push('--integration', spec);
-  }
-  if (options.force) args.push('--force');
+  const args = [
+    'upgrade',
+    '--from',
+    from,
+    '--path',
+    scanned,
+    ...upgradeSelectionArgs(options),
+  ];
   if (options.installDeps) args.push('--install-deps');
   if (options.apply) args.push('--apply');
   const upgrade = [
@@ -383,6 +382,28 @@ export function detectCliBehindCore({
     ...[`${CLI_PACKAGE}@${to}`, ...args].map(arg => quoteCommandArgument(arg)),
   ].join(' ');
   return {cliVersion, command: commandInFolder(folder, upgrade)};
+}
+
+/**
+ * The arguments that pick what an upgrade migrates, as the caller gave them:
+ * `--codemod`, each `--skip-codemod`, each `--integration`, and `--force`.
+ * Every command this module prints for another upgrade run builds them here,
+ * so a new selection option reaches all of them. Values are unquoted; the
+ * caller quotes each argument for its shell.
+ * @param {UpgradeOptions} options
+ * @returns {string[]}
+ */
+export function upgradeSelectionArgs(options) {
+  return [
+    ...(options.codemod ? ['--codemod', String(options.codemod)] : []),
+    ...[options.skipCodemod ?? []]
+      .flat()
+      .flatMap(name => ['--skip-codemod', String(name)]),
+    ...[options.integration ?? []]
+      .flat()
+      .flatMap(spec => ['--integration', String(spec)]),
+    ...(options.force ? ['--force'] : []),
+  ];
 }
 
 /**

@@ -46,7 +46,10 @@ import {composeEventHandlers, mergeProps} from '../utils';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
-import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
+import {
+  reducedMotionFadeConsts,
+  reducedMotionTransform,
+} from '../motion/reducedMotion.stylex';
 
 export interface TabMenuOption {
   value: string;
@@ -76,6 +79,9 @@ export interface TabMenuProps extends Omit<
 // =============================================================================
 // Styles
 // =============================================================================
+
+/** The selection line's fade under reduced motion, never longer than the policy's fade. */
+const INDICATOR_FADE_REDUCED = `min(${durationVars['--duration-fast']}, ${reducedMotionFadeConsts.duration})`;
 
 const styles = stylex.create({
   trigger: {
@@ -112,7 +118,10 @@ const styles = stylex.create({
     },
     textDecoration: 'none',
     transitionProperty: 'color',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: durationVars['--duration-fast'],
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   triggerSelected: {
@@ -149,12 +158,21 @@ const styles = stylex.create({
     borderRadius: radiusVars['--radius-full'],
     pointerEvents: 'none',
     transitionProperty: 'opacity, background-color',
-    transitionDuration: durationVars['--duration-fast'],
+    // Under reduced motion the line still cross-fades, within the fade's
+    // limit. Its color follows the fade.
+    transitionDuration: {
+      default: durationVars['--duration-fast'],
+      '@media (prefers-reduced-motion: reduce)': INDICATOR_FADE_REDUCED,
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   indicatorSelected: {
     backgroundColor: colorVars['--color-icon-primary'],
     opacity: 1,
+  },
+  indicatorUnselected: {
+    backgroundColor: 'transparent',
+    opacity: 0,
   },
   hoverBg: {
     position: 'absolute',
@@ -171,7 +189,10 @@ const styles = stylex.create({
       },
     },
     transitionProperty: 'background-color',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: durationVars['--duration-fast'],
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   chevron: {
@@ -219,7 +240,10 @@ const styles = stylex.create({
       ':is(:disabled,[aria-disabled="true"])': 'default',
     },
     transitionProperty: 'background-color',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: durationVars['--duration-fast'],
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
     backgroundColor: {
       default: 'transparent',
@@ -429,14 +453,21 @@ export function TabMenu({
             xstyle={[styles.chevronIcon, popover.isOpen && styles.chevronOpen]}
           />
         </span>
-        {hasSelectedOption && (
-          <span
-            {...mergeProps(
-              themeProps('tab-indicator', {selected: 'selected'}),
-              stylex.props(styles.indicator, styles.indicatorSelected),
-            )}
-          />
-        )}
+        {/* The line stays mounted so that a selection change cross-fades
+            it, as Tab's line does. */}
+        <span
+          {...mergeProps(
+            themeProps('tab-indicator', {
+              selected: hasSelectedOption ? 'selected' : null,
+            }),
+            stylex.props(
+              styles.indicator,
+              hasSelectedOption
+                ? styles.indicatorSelected
+                : styles.indicatorUnselected,
+            ),
+          )}
+        />
       </button>
       {popover.render(
         <div

@@ -39,6 +39,35 @@ const readJson = file => {
   }
 };
 
+/**
+ * The base's blocking switch. A config the run could not download or parse
+ * reads as unreadable, with the reason, never as "blocking is off".
+ * @param {string | undefined} file
+ * @returns {{enforced: boolean, unreadable: string | null}}
+ */
+export function readBlockingSwitch(file) {
+  if (!file || !fs.existsSync(file))
+    return {
+      enforced: false,
+      unreadable:
+        "curl failed: the base's visual-gate.config.json could not be downloaded",
+    };
+  const notOneObject = {
+    enforced: false,
+    unreadable:
+      "parse failed: the base's visual-gate.config.json is not one JSON object",
+  };
+  let config;
+  try {
+    config = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return notOneObject;
+  }
+  if (config == null || typeof config !== 'object' || Array.isArray(config))
+    return notOneObject;
+  return {enforced: config.prBlocksOwnChanges === true, unreadable: null};
+}
+
 /** @param {string[]} argv @param {NodeJS.ProcessEnv} env */
 export function main(argv = process.argv.slice(2), env = process.env) {
   const arg = name => {
@@ -93,7 +122,14 @@ export function main(argv = process.argv.slice(2), env = process.env) {
     mainBaseline,
     mainReport,
   });
-  const enforced = readJson(arg('base-config'))?.prBlocksOwnChanges === true;
+  const {enforced, unreadable: switchUnreadable} = readBlockingSwitch(
+    arg('base-config'),
+  );
+  // The switch is a main-side read: unreadable, the run reports only.
+  if (switchUnreadable)
+    console.log(
+      `::warning title=Visual blocking state unreadable::Blocking state unreadable (${switchUnreadable}); this run reports only.`,
+    );
   const blocks = blocksWith(decision, failures);
   if (failures.main.length && !failures.own.length)
     console.log(
@@ -117,12 +153,13 @@ export function main(argv = process.argv.slice(2), env = process.env) {
   if (out)
     fs.writeFileSync(
       out,
-      `${JSON.stringify({...decision, blocks, reason, failures, enforced}, null, 2)}\n`,
+      `${JSON.stringify({...decision, blocks, reason, failures, enforced, switchUnreadable}, null, 2)}\n`,
     );
   const summary = blockingSummary(decision, {
     enforced,
     baseUnreadable: baseBaseline == null,
     failures,
+    switchUnreadable,
   });
   process.stdout.write(summary);
   const summaryOutput = arg('summary-output');
