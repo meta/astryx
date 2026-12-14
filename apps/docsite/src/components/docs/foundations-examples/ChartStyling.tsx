@@ -46,7 +46,7 @@ export default function ChartStyling() {
       <Card padding={4}>
         <VStack gap={4}>
           <VStack gap={1}>
-            <Heading level={3}>Share of U.S. retail sales online</Heading>
+            <Heading level={3}>U.S. retail sales: percent sold online</Heading>
             <Text color="secondary">
               2020 · Percentage of total retail sales
             </Text>
@@ -82,7 +82,7 @@ export default function ChartStyling() {
             }}
             series={[
               bar('share', {
-                label: 'Online share',
+                label: 'Percent sold online',
                 color: dataVars['--color-data-categorical-blue'],
                 formatValue: value => `${Number(value).toFixed(1)}%`,
               }),
