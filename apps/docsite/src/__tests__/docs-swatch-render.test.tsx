@@ -145,6 +145,22 @@ describe('a doc page', () => {
     expect(html).toContain('href="/components/Card"');
     expect(drawnValues(html)).toEqual(['#FFFFFF']);
   });
+  it('renders emphasis, component links, and swatches in rich list items', () => {
+    const html = renderToStaticMarkup(
+      <ContentBlockRenderer
+        richProse
+        block={{
+          type: 'list',
+          style: 'unordered',
+          items: [`**Legend:** See \`Card\`. ${DARK}`],
+        }}
+      />,
+    );
+    expect(html).toMatch(/<strong[^>]*>Legend:<\/strong>/);
+    expect(html).toContain('href="/components/Card"');
+    expect(drawnValues(html)).toEqual(['#FFFFFF']);
+  });
+
   it('draws the tags in guidance sections and in guidance beside prose', () => {
     const html = renderToStaticMarkup(
       <ReferenceDocView

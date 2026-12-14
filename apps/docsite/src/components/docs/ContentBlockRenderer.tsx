@@ -67,6 +67,7 @@ export function ContentBlockRenderer({
             typeof item === 'string' ? item : item.text,
           )}
           listStyle={block.style}
+          rich={richProse}
         />
       );
     case 'image':
