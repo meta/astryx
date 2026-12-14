@@ -236,16 +236,6 @@ jobs:
               const { data } = await github.rest.pulls.get({
                 owner, repo, pull_number: context.payload.issue.number,
               });
-              // A comment's run reports on the default branch's head, not on
-              // the pull request. A draft is classified when it becomes ready
-              // (ready_for_review), so a command on it classifies nothing and
-              // leaves that check neutral.
-              if (data.draft) {
-                const why = 'draft: review signals are read when it is ready';
-                core.info(`PR #${data.number}: ${why}.`);
-                if (core.summary) await core.summary.addRaw(`${why} (PR #${data.number})\n`).write();
-                return;
-              }
               prs = [data];
             } else {
               prs = [context.payload.pull_request];
@@ -377,36 +367,88 @@ jobs:
             const UNCLASSIFIABLE_MARKER = '<!-- review-signal:above-file-limit -->';
             async function holdUnclassifiable(listed) {
               const counts = `GitHub returned ${listed} of ${pr.changed_files} changed files`;
+              const limit = GITHUB_FILE_LIMIT.toLocaleString('en-US');
+              // The code half clears only as an engineering owner clears it on
+              // every path (spec:AST-030 FR15): their own pull request, or their
+              // approval of this exact head. The review app's verdict has no
+              // effect without the full file list. The spec half is the
+              // spec-owner job's, which holds an unread list pending.
+              let ownerCleared = authorIsEng;
+              if (!ownerCleared) {
+                try {
+                  const reviews = await github.paginate(github.rest.pulls.listReviews, {
+                    owner, repo, pull_number: pr.number, per_page: 100,
+                  });
+                  const headPushedAt = await reviewDecision.readHeadPushedAt({
+                    github, owner, repo, sha: pr.head.sha,
+                  });
+                  ownerCleared = reviewDecision.resolveReviewApprovals({
+                    reviews,
+                    headSha: pr.head.sha,
+                    headPushedAt,
+                    engOwners,
+                    designOwners,
+                    engineeringOwnerOnly: true,
+                  }).codeApproved;
+                } catch (e) {
+                  core.warning(`Could not resolve exact-head reviews; the code half stays pending: ${e.message}`);
+                }
+              }
               await publishReviewGate(
-                true,
-                `Above GitHub's ${GITHUB_FILE_LIMIT.toLocaleString('en-US')}-file limit; not classified.`,
+                !ownerCleared,
+                ownerCleared
+                  ? (authorIsEng
+                      ? `Engineering-owner PR above GitHub's ${limit}-file limit.`
+                      : reviewDecision.OWNER_CLEARED_TEXT)
+                  : `Above GitHub's ${limit}-file limit; not classified.`,
               );
-              if (!pr.labels.some((l) => l.name === CODE)) {
+              const hasCode = pr.labels.some((l) => l.name === CODE);
+              if (!ownerCleared && !hasCode) {
                 await github.rest.issues.addLabels({
                   owner, repo, issue_number: pr.number, labels: [CODE],
                 });
+              } else if (ownerCleared && hasCode) {
+                try {
+                  await github.rest.issues.removeLabel({
+                    owner, repo, issue_number: pr.number, name: CODE,
+                  });
+                } catch (e) {
+                  core.warning(`Could not remove ${CODE}: ${e.message}`);
+                }
               }
               const body = `${UNCLASSIFIABLE_MARKER}\n` +
                 `Review signals can't be classified for a pull request above GitHub's ` +
-                `${GITHUB_FILE_LIMIT.toLocaleString('en-US')}-file limit (${counts}). ` +
-                '`review-required` stays pending: split the change, or merge it through an ' +
-                'engineering owner.';
+                `${limit}-file limit (${counts}). ` +
+                (ownerCleared
+                  ? 'An engineering owner cleared the code review at this head.'
+                  : '`review-required` stays pending until an engineering owner approves this ' +
+                    'exact head; or split the change.');
+              // One marker: the oldest is kept and updated, and any other (two
+              // commands at once can each post one) is removed. A cleared pull
+              // request gets no new comment.
               const comments = await github.paginate(github.rest.issues.listComments, {
                 owner, repo, issue_number: pr.number, per_page: 100,
               });
-              const marker = comments.find((c) =>
+              const markers = comments.filter((c) =>
                 c.user?.type === 'Bot' && (c.body || '').startsWith(UNCLASSIFIABLE_MARKER));
-              if (!marker) {
-                await github.rest.issues.createComment({
-                  owner, repo, issue_number: pr.number, body,
-                });
-              } else if (marker.body !== body) {
+              if (!markers.length) {
+                if (!ownerCleared) {
+                  await github.rest.issues.createComment({
+                    owner, repo, issue_number: pr.number, body,
+                  });
+                }
+              } else if (markers[0].body !== body) {
                 await github.rest.issues.updateComment({
-                  owner, repo, comment_id: marker.id, body,
+                  owner, repo, comment_id: markers[0].id, body,
+                });
+              }
+              for (const extra of markers.slice(1)) {
+                await github.rest.issues.deleteComment({
+                  owner, repo, comment_id: extra.id,
                 });
               }
               const why = `PR #${pr.number}: ${counts}, above its ${GITHUB_FILE_LIMIT}-file limit; ` +
-                'review signals not classified, and its review-required stays pending.';
+                `review signals not classified; code half ${ownerCleared ? 'cleared by an engineering owner' : 'pending'}.`;
               core.info(why);
               if (core.summary) await core.summary.addRaw(`${why}\n`).write();
             }
@@ -934,7 +976,9 @@ jobs:
 
             // No explanatory comment is posted here on purpose. The label and
             // status are the mechanical signals; reviews provide judgment
-            // separately rather than through a static workflow comment.
+            // separately rather than through a static workflow comment. The one
+            // exception is a pull request above GitHub's file limit, whose
+            // marker comment says why it is not classified (holdUnclassifiable).
 
             // --- The blocking gate: a "review-required" COMMIT STATUS. ---
             // We use a commit STATUS (not a check run) for two reasons:
