@@ -67,6 +67,8 @@ async function runSignal({
   // The pull request's changed files, as both the compare and the file list
   // name them.
   files = [{filename: 'README.md', status: 'modified'}],
+  // The pull request's comments, oldest first.
+  comments = [],
   // The spec-owner job's decision for a PR that changes no spec record.
   specStatuses = [
     {
@@ -93,6 +95,8 @@ async function runSignal({
     requestReviewers: vi.fn(),
     updateCheck: vi.fn(),
     graphql: vi.fn(),
+    createComment: vi.fn(),
+    updateComment: vi.fn(),
   };
   const getContent = vi.fn(async ({path: filePath, ref}) => {
     if (filePath === BACKOFF_PATH) {
@@ -152,6 +156,9 @@ async function runSignal({
       issues: {
         addLabels: mutations.addLabels,
         removeLabel: mutations.removeLabel,
+        listComments: vi.fn(async () => ({data: comments})),
+        createComment: mutations.createComment,
+        updateComment: mutations.updateComment,
         listEventsForTimeline: vi.fn(async () => {
           if (timeline instanceof Error) throw timeline;
           return {data: timeline};
@@ -175,7 +182,15 @@ async function runSignal({
       },
     },
   };
-  const core = {info: vi.fn(), warning: vi.fn(), setFailed: vi.fn()};
+  const summaryLines = [];
+  const summary = {
+    addRaw: vi.fn(text => {
+      summaryLines.push(text);
+      return summary;
+    }),
+    write: vi.fn(async () => summary),
+  };
+  const core = {info: vi.fn(), warning: vi.fn(), setFailed: vi.fn(), summary};
   const execute = new Function(
     'github',
     'context',
@@ -211,7 +226,7 @@ async function runSignal({
     },
     Buffer,
   );
-  return {github, core, mutations, getContent};
+  return {github, core, mutations, getContent, summaryLines};
 }
 
 function expectTrustedHelperRead(getContent) {
@@ -452,6 +467,102 @@ describe("an engineering owner's owner command re-evaluates the code half (spec:
         step => step.uses?.startsWith('actions/checkout@') || step.run,
       ),
     ).toBe(false);
+  });
+});
+
+describe("a comment's run, which reports on main's head, never turns it red for one pull request it can't classify", () => {
+  // GitHub lists at most 3,000 files of a pull request.
+  const listed = Array.from({length: 3000}, (_, i) => ({
+    filename: `packages/core/src/F${i}.tsx`,
+    status: 'modified',
+  }));
+  const huge = {changedFiles: 5118, files: listed};
+
+  it('classifies nothing for a draft, and says it is read when ready', async () => {
+    const h = await runSignal({
+      eventName: 'issue_comment',
+      draft: true,
+      ...huge,
+    });
+    expect(h.core.setFailed).not.toHaveBeenCalled();
+    expect(h.github.rest.pulls.listFiles).not.toHaveBeenCalled();
+    for (const mutation of Object.values(h.mutations)) {
+      expect(mutation).not.toHaveBeenCalled();
+    }
+    expect(h.summaryLines.join('')).toContain(
+      'draft: review signals are read when it is ready (PR #42)',
+    );
+  });
+
+  it("is neutral on main above GitHub's 3,000-file limit, while that pull request's gate stays pending", async () => {
+    const h = await runSignal({eventName: 'issue_comment', ...huge});
+    expect(h.core.setFailed).not.toHaveBeenCalled();
+    const gates = h.mutations.createCommitStatus.mock.calls.map(([s]) => s);
+    expect(gates.length).toBeGreaterThan(0);
+    for (const gate of gates) {
+      expect(gate).toMatchObject({
+        sha: HEAD,
+        context: 'review-required',
+        state: 'pending',
+      });
+    }
+    expect(gates[0].description).toContain("Above GitHub's 3,000-file limit");
+    expect(h.mutations.removeLabel).not.toHaveBeenCalledWith(
+      expect.objectContaining({name: 'needs:code-review'}),
+    );
+    expect(h.mutations.createComment).toHaveBeenCalledOnce();
+    expect(h.mutations.createComment.mock.calls[0][0].body).toContain(
+      'GitHub returned 3000 of 5118 changed files',
+    );
+    expect(h.summaryLines.join('')).toMatch(
+      /PR #42: GitHub returned 3000 of 5118 changed files/,
+    );
+  });
+
+  it('refreshes its one marker comment rather than adding another', async () => {
+    const first = await runSignal({eventName: 'issue_comment', ...huge});
+    const body = first.mutations.createComment.mock.calls[0][0].body;
+    const again = await runSignal({
+      eventName: 'issue_comment',
+      ...huge,
+      changedFiles: 5200,
+      comments: [
+        {id: 7, user: {type: 'Bot', login: 'github-actions[bot]'}, body},
+      ],
+    });
+    expect(again.mutations.createComment).not.toHaveBeenCalled();
+    expect(again.mutations.updateComment).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        comment_id: 7,
+        body: expect.stringContaining('3000 of 5200'),
+      }),
+    );
+    const same = await runSignal({
+      eventName: 'issue_comment',
+      ...huge,
+      comments: [
+        {id: 7, user: {type: 'Bot', login: 'github-actions[bot]'}, body},
+      ],
+    });
+    expect(same.mutations.createComment).not.toHaveBeenCalled();
+    expect(same.mutations.updateComment).not.toHaveBeenCalled();
+  });
+
+  it('keeps every other path as it was: a pull request event above the limit, and a short list below it, still fail closed', async () => {
+    const event = await runSignal({
+      eventName: 'pull_request_target',
+      action: 'synchronize',
+      ...huge,
+    });
+    expect(event.core.setFailed).toHaveBeenCalled();
+    expect(event.mutations.createCommitStatus).not.toHaveBeenCalled();
+    const short = await runSignal({
+      eventName: 'issue_comment',
+      changedFiles: 400,
+      files: listed.slice(0, 399),
+    });
+    expect(short.core.setFailed).toHaveBeenCalled();
+    expect(short.mutations.createComment).not.toHaveBeenCalled();
   });
 });
 

@@ -236,6 +236,16 @@ jobs:
               const { data } = await github.rest.pulls.get({
                 owner, repo, pull_number: context.payload.issue.number,
               });
+              // A comment's run reports on the default branch's head, not on
+              // the pull request. A draft is classified when it becomes ready
+              // (ready_for_review), so a command on it classifies nothing and
+              // leaves that check neutral.
+              if (data.draft) {
+                const why = 'draft: review signals are read when it is ready';
+                core.info(`PR #${data.number}: ${why}.`);
+                if (core.summary) await core.summary.addRaw(`${why} (PR #${data.number})\n`).write();
+                return;
+              }
               prs = [data];
             } else {
               prs = [context.payload.pull_request];
@@ -363,6 +373,43 @@ jobs:
             // larger pull request reads its file list and then confirms that
             // the pull request still points at the event's head.
             const COMPARE_FILES = 300;
+            const GITHUB_FILE_LIMIT = 3000;
+            const UNCLASSIFIABLE_MARKER = '<!-- review-signal:above-file-limit -->';
+            async function holdUnclassifiable(listed) {
+              const counts = `GitHub returned ${listed} of ${pr.changed_files} changed files`;
+              await publishReviewGate(
+                true,
+                `Above GitHub's ${GITHUB_FILE_LIMIT.toLocaleString('en-US')}-file limit; not classified.`,
+              );
+              if (!pr.labels.some((l) => l.name === CODE)) {
+                await github.rest.issues.addLabels({
+                  owner, repo, issue_number: pr.number, labels: [CODE],
+                });
+              }
+              const body = `${UNCLASSIFIABLE_MARKER}\n` +
+                `Review signals can't be classified for a pull request above GitHub's ` +
+                `${GITHUB_FILE_LIMIT.toLocaleString('en-US')}-file limit (${counts}). ` +
+                '`review-required` stays pending: split the change, or merge it through an ' +
+                'engineering owner.';
+              const comments = await github.paginate(github.rest.issues.listComments, {
+                owner, repo, issue_number: pr.number, per_page: 100,
+              });
+              const marker = comments.find((c) =>
+                c.user?.type === 'Bot' && (c.body || '').startsWith(UNCLASSIFIABLE_MARKER));
+              if (!marker) {
+                await github.rest.issues.createComment({
+                  owner, repo, issue_number: pr.number, body,
+                });
+              } else if (marker.body !== body) {
+                await github.rest.issues.updateComment({
+                  owner, repo, comment_id: marker.id, body,
+                });
+              }
+              const why = `PR #${pr.number}: ${counts}, above its ${GITHUB_FILE_LIMIT}-file limit; ` +
+                'review signals not classified, and its review-required stays pending.';
+              core.info(why);
+              if (core.summary) await core.summary.addRaw(`${why}\n`).write();
+            }
             const basehead = `${pr.base.sha}...${pr.head.sha}`;
             let allFiles;
             if (pr.changed_files <= COMPARE_FILES) {
@@ -386,6 +433,18 @@ jobs:
               }
             }
             if (allFiles.length !== pr.changed_files) {
+              // GitHub lists at most GITHUB_FILE_LIMIT files of a pull request.
+              // A comment's run reports on the default branch's head, so such a
+              // pull request must not turn that check red: its own gate stays
+              // pending (never success), and one marker comment says why.
+              if (
+                context.eventName === 'issue_comment' &&
+                pr.changed_files > GITHUB_FILE_LIMIT &&
+                allFiles.length < pr.changed_files
+              ) {
+                await holdUnclassifiable(allFiles.length);
+                return;
+              }
               throw new Error(
                 `GitHub returned ${allFiles.length} of ${pr.changed_files} changed files; refusing to classify an incomplete PR.`,
               );
