@@ -1854,3 +1854,77 @@ describe("a plugin's own calc() width", () => {
     expect(sizesOf('Report')[0]).toBe('calc(30% + 10px)');
   });
 });
+
+describe('two resizes before a late answer', () => {
+  it('give an unsaved column its declared sizing when the answer commits', () => {
+    let save: () => void = () => {};
+    function LateSaveTable() {
+      const [columnWidths, setColumnWidths] =
+        useState<Record<string, number>>(SAVED_WIDTHS);
+      const resize = useTableColumnResize<ReportItem>({
+        columnWidths,
+        onColumnResizeEnd: updates => {
+          save = () =>
+            setColumnWidths(prev => ({...prev, name: updates.name ?? 0}));
+        },
+        columns: reportColumns as TableColumn<Record<string, unknown>>[],
+      });
+      return (
+        <Table
+          data={reportData}
+          columns={reportColumns}
+          idKey="id"
+          plugins={{resize}}
+        />
+      );
+    }
+    render(<LateSaveTable />);
+    const declared = sizesOf('Report');
+    pressArrowRightOnName();
+    pressArrowRightOnName();
+
+    act(() => {
+      save();
+    });
+
+    expect(sizesOf('Report')).toEqual(declared);
+  });
+});
+
+describe('a pixel last column beside a flexible column', () => {
+  it('goes back to its declared width after a controlled resize', () => {
+    // The table is 900 px wide, and each header cell lays out at the width
+    // its inline style sets.
+    const original = HTMLElement.prototype.getBoundingClientRect;
+    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      if (this.tagName !== 'TH' && this.tagName !== 'TABLE') {
+        return original.call(this);
+      }
+      const width =
+        this.tagName === 'TABLE'
+          ? 900
+          : Number.parseFloat(
+              this.style.width.replace(/^calc\((.*)\)$/, '$1'),
+            ) || 0;
+      return {
+        x: 0,
+        y: 0,
+        top: 0,
+        left: 0,
+        width,
+        height: 32,
+        right: width,
+        bottom: 32,
+        toJSON: () => ({}),
+      };
+    };
+    try {
+      render(<ReportTable />);
+      pressArrowRightOnName();
+
+      expect(sizesOf('Role')[0]).toBe('150px');
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = original;
+    }
+  });
+});

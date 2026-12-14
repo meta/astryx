@@ -64,7 +64,11 @@ export interface UseTableColumnResizeConfig {
    * When a column key is present here, it overrides the column's
    * declared `width` (proportional or pixel).
    *
-   * Controlled: consumer owns this state and persists as needed.
+   * Controlled: consumer owns this state and persists as needed. After a
+   * resize, the header cells keep the dragged widths until a commit passes a
+   * different `columnWidths` object. Keep one object until you answer: an
+   * object built on each render ends the hold before the answer, and an answer
+   * with the same object keeps every dragged width.
    */
   columnWidths?: Record<string, number>;
 
@@ -400,6 +404,21 @@ function committedSizes(s: ColumnSnapshot): InlineSizes {
   ];
 }
 
+/**
+ * The sizes React last wrote on a cell, read as a resize starts. A held
+ * resize's writes are not React's, so a cell it holds gives that resize's
+ * record.
+ */
+function recordedSizes(
+  th: HTMLTableCellElement,
+  held: HeldResize | null,
+): InlineSizes {
+  const heldSnapshot = held?.snapshots.find(s => s.th === th);
+  return heldSnapshot != null
+    ? committedSizes(heldSnapshot)
+    : readInlineSizes(th);
+}
+
 /** Writes a resize width on a header cell and keeps what React last wrote. */
 function writeResizeWidth(s: ColumnSnapshot, px: string) {
   s.inlineSizes = committedSizes(s);
@@ -421,10 +440,10 @@ interface HeldResize {
 
 /**
  * Ends a resize. In a controlled table the header cells keep the resize's
- * sizes until the app's answer commits a new `columnWidths`
+ * sizes until a commit passes a different `columnWidths` object
  * (`releaseHeldResize`), so each column holds its dragged width until the
- * save arrives. An uncontrolled table keeps the written sizes, still marked,
- * as its result.
+ * app's answer arrives. An uncontrolled table keeps the written sizes, still
+ * marked, as its result.
  */
 function settleResize(
   snapshots: ReadonlyArray<ColumnSnapshot>,
@@ -436,26 +455,28 @@ function settleResize(
 }
 
 /**
- * Runs when the app's answer to a resize commits. Each header cell gets back
- * the sizes React last wrote, so a saved column takes its new width and a
- * column the app does not save keeps its declared sizing. A size an earlier
- * resize left, which React never wrote, keeps this resize's write. The last
- * column takes the room the other columns leave and is not reported. When
- * React gave it pixels, it keeps the resize's width, because a fixed width
- * there would spread that room over every column.
+ * Runs when a commit passes a different `columnWidths` object. Each header
+ * cell gets back the sizes React last wrote, so a saved column takes its new
+ * width and a column the app does not save keeps its declared sizing. A size
+ * an earlier resize left, which React never wrote, keeps this resize's write.
+ * In a table of pixel columns, the last column takes the room the other
+ * columns leave and is not reported, so it keeps the resize's width: a fixed
+ * width there would spread that room over every column.
  */
 function releaseHeldResize(snapshots: ReadonlyArray<ColumnSnapshot>) {
+  const committed = snapshots.map(committedSizes);
+  const allPixels = committed.every(sizes => sizes[0].endsWith('px'));
   const lastIndex = snapshots.length - 1;
   snapshots.forEach((s, i) => {
-    const committed = committedSizes(s);
-    if (i === lastIndex && committed[0].endsWith('px')) {
+    if (allPixels && i === lastIndex) {
       return;
     }
     const current = readInlineSizes(s.th);
+    const sizes = committed[i];
     setInlineSizes(s.th, [
-      isMarked(committed[0]) ? current[0] : committed[0],
-      isMarked(committed[1]) ? current[1] : committed[1],
-      isMarked(committed[2]) ? current[2] : committed[2],
+      isMarked(sizes[0]) ? current[0] : sizes[0],
+      isMarked(sizes[1]) ? current[1] : sizes[1],
+      isMarked(sizes[2]) ? current[2] : sizes[2],
     ]);
   });
 }
@@ -614,7 +635,7 @@ function ResizeHandle({
           key,
           th: cell,
           initialWidth: override ?? (rendered > 0 ? rendered : 0),
-          inlineSizes: readInlineSizes(cell),
+          inlineSizes: recordedSizes(cell, heldResizeRef.current),
           written: null,
           minWidth: col
             ? resolveColumnMinWidth(col.width, configRef.current.minWidth)
@@ -794,7 +815,7 @@ function ResizeHandle({
           key,
           th: cell,
           initialWidth: override ?? (rendered > 0 ? rendered : 0),
-          inlineSizes: readInlineSizes(cell),
+          inlineSizes: recordedSizes(cell, heldResizeRef.current),
           written: null,
           minWidth: col
             ? resolveColumnMinWidth(col.width, configRef.current.minWidth)
@@ -963,8 +984,8 @@ export function useTableColumnResize<T extends Record<string, unknown>>(
   const heldResizeRef = useRef<HeldResize | null>(null);
   // Syncs configRef with the committed render. A render that React discards,
   // as a suspended transition does, must not leave its config behind. When the
-  // render carries the app's answer to a resize, the header cells take the
-  // sizes it wrote before the frame paints.
+  // render passes a different `columnWidths` object after a resize, the header
+  // cells take the sizes React wrote before the frame paints.
   useIsomorphicLayoutEffect(() => {
     configRef.current = config;
     const held = heldResizeRef.current;
