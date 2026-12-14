@@ -577,9 +577,36 @@ presentation's typeahead, and FR30 the same rows in the sheet's content search. 
 | Clear all confirmation  | A dialog above Filters; confirming keeps read-only filters and leaves Filters open.                                                                                 | PowerSearch source; `component:Dialog` | Prominent      | FR12, AR5               |
 | Value-only match rows   | After the content-search, field, and field-and-operator rows, one flat list of opted-in value rows, field by field, at most three per field, then a "More" row.     | `component:PowerSearch/DEC-8`          | Supporting     | FR29, FR30, AR7         |
 
-DEC-1 and DEC-2 change editor geometry only. The sheet presentation (DEC-3) adds
-no theming target or theme state; the root element keeps the existing
-`power-search` target in both presentations.
+DEC-1 and DEC-2 govern editor geometry. The `power-search` target names the root
+in both presentations. The `power-search-sheet-field` target names the painted
+field surrounding the sheet trigger, not the filter sheets. In the popover
+presentation, Tokenizer owns the field's styling target.
+
+### Theming anatomy
+
+<!-- anatomy-theming:v1 -->
+
+```json
+{
+  "Label": {
+    "delegatesTo": {"owner": "component:Field", "target": "field-label"}
+  },
+  "Filter tokens": {"inherits": "power-search"},
+  "Search input": {
+    "delegatesTo": {"owner": "component:Tokenizer", "target": "tokenizer"}
+  },
+  "Filter editor": {
+    "delegatesTo": {"owner": "component:Popover", "target": "popover"}
+  },
+  "Clear all": {"inherits": "power-search"},
+  "End content": {"inherits": "power-search"},
+  "Sheet field": {"target": "power-search-sheet-field"},
+  "Filter sheets": {
+    "delegatesTo": {"owner": "component:BottomSheet", "target": "bottom-sheet"}
+  },
+  "PowerSearch root": {"target": "power-search"}
+}
+```
 
 ## Family and system relationships
 

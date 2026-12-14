@@ -27,6 +27,95 @@ function contrastRatio(foreground: string, background: string): number {
 const lightDark = (light: string, dark: string) =>
   `light-dark(${light}, ${dark})`;
 
+describe('neutral input and selection colors', () => {
+  it('uses the earlier input edge only on the named input targets', () => {
+    const targets = [
+      'text-input',
+      'text-area',
+      'number-input',
+      'date-input',
+      'date-range-input',
+      'date-time-input',
+      'time-input',
+      'selector',
+      'multi-selector',
+      'complex-selector',
+      'typeahead',
+      'tokenizer',
+      'power-search-sheet-field',
+      'input-group-text',
+      'file-input',
+    ];
+    const property = '--color-border-control';
+    const edge = 'var(--color-border-emphasized)';
+    const overridden = Object.entries(neutralTheme.components ?? {}).filter(
+      ([, rules]) => rules.base?.[property] != null,
+    );
+    expect(overridden.map(([target]) => target).sort()).toEqual(targets.sort());
+    const css = generateThemeCSS(neutralTheme).component;
+    for (const target of targets) {
+      expect(neutralTheme.components?.[target]?.base).toEqual({
+        [property]: edge,
+      });
+      expect(css).toContain(`.astryx-${target} {\n    ${property}: ${edge};`);
+    }
+    expect(neutralTheme.tokens[property]).toBe(lightDark('#848484', '#777777'));
+    expect(neutralTheme.tokens['--color-border-emphasized']).toBe(
+      lightDark('#d4d4d4', '#525252'),
+    );
+  });
+
+  it('measures the subtle input edge and selected fill against Neutral surfaces', () => {
+    const tokens = neutralTheme.tokens;
+    const readPair = (value: unknown) => {
+      const pair = /^light-dark\((#[0-9a-f]{6}), (#[0-9a-f]{6})\)$/i.exec(
+        String(value),
+      );
+      if (pair == null) {
+        throw new Error(`Expected theme color pair, got ${value}`);
+      }
+      return pair.slice(1);
+    };
+    const edge = readPair(tokens['--color-border-emphasized']);
+    const fill = readPair(
+      neutralTheme.components?.item?.selected?.backgroundColor,
+    );
+    const surface = readPair(tokens['--color-background-surface']);
+    const body = readPair(tokens['--color-background-body']);
+    // These measurements identify where the subtle paint cannot be the only cue.
+    const measure = (colors: string[]) =>
+      [surface, body].map(backgrounds =>
+        colors.map((color, mode) =>
+          Number(contrastRatio(color, backgrounds[mode]).toFixed(2)),
+        ),
+      );
+    expect(measure(edge)).toEqual([
+      [1.48, 1.94],
+      [1.31, 2.2],
+    ]);
+    expect(measure(fill)).toEqual([
+      [1.13, 1],
+      [1, 1.14],
+    ]);
+  });
+
+  it('restores only the selected fill on list, tree, and command rows', () => {
+    const fill = lightDark('#f1f1f1', '#262626');
+    for (const target of ['item', 'tree-list-item']) {
+      expect(neutralTheme.components?.[target]?.selected).toEqual({
+        backgroundColor: fill,
+        '--color-text-secondary': lightDark('#474747', '#c6c6c6'),
+      });
+    }
+    expect(neutralTheme.components?.['command-palette-item']?.selected).toEqual(
+      {backgroundColor: fill},
+    );
+    expect(neutralTheme.tokens['--color-accent-muted']).toBe(
+      lightDark('#d4d4d4', '#474747'),
+    );
+  });
+});
+
 describe('neutral theme palette mappings', () => {
   it('keeps semantic and categorical tokens aligned with reviewed stops', () => {
     const mappings = {
@@ -550,7 +639,9 @@ describe('neutral semantic status roles', () => {
       '--color-error': lightDark('#c9303a', '#ff705d'),
     });
     expect(neutralTheme.components).not.toHaveProperty('icon');
-    expect(neutralTheme.components).not.toHaveProperty('text-input');
+    expect(Object.keys(neutralTheme.components?.['text-input'] ?? {})).toEqual([
+      'base',
+    ]);
     expect(neutralTheme.components).not.toHaveProperty('text-area-counter');
     expect(neutralTheme.components?.badge).not.toHaveProperty('variant:info');
     // Status and accent variants read the portable roles, not overrides.
