@@ -80,22 +80,6 @@ function withReduceMotionOn(query: string): string {
 }
 
 /**
- * The answer to a query that asks only about the setting, with the setting
- * on: `true` for `reduce` or the bare feature, `false` for `no-preference`,
- * and `undefined` for any other query.
- */
-function settingOnlyAnswer(query: string): boolean | undefined {
-  const asked = query.trim();
-  if (new RegExp(`^${REDUCE_MOTION_FEATURE.source}$`, 'i').test(asked)) {
-    return true;
-  }
-  if (new RegExp(`^${NO_PREFERENCE_FEATURE.source}$`, 'i').test(asked)) {
-    return false;
-  }
-  return undefined;
-}
-
-/**
  * SSR-safe media query hook.
  * Returns whether the given media query matches. Where the window has no
  * `matchMedia`, as in a test DOM, it returns `serverDefault`. All callers of
@@ -116,7 +100,14 @@ export function useMediaQuery(query: string, serverDefault = false): boolean {
   const askedQuery = reducesMotion ? withReduceMotionOn(query) : query;
   // A query that asks only about the setting has a fixed answer under such a
   // theme, on the server too, so hydration starts from the same answer.
-  const fixedAnswer = reducesMotion ? settingOnlyAnswer(query) : undefined;
+  const asked = askedQuery.trim();
+  const fixedAnswer = !reducesMotion
+    ? undefined
+    : asked === ALWAYS_MATCHES
+      ? true
+      : asked === NEVER_MATCHES
+        ? false
+        : undefined;
 
   const subscribe = useCallback(
     (onStoreChange: () => void) => subscribeToQuery(askedQuery, onStoreChange),
