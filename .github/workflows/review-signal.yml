@@ -400,7 +400,9 @@ jobs:
                   ? (authorIsEng
                       ? `Engineering-owner PR above GitHub's ${limit}-file limit.`
                       : reviewDecision.OWNER_CLEARED_TEXT)
-                  : `Above GitHub's ${limit}-file limit; not classified.`,
+                  // The prefix marks the code half as owed: the spec-owner job
+                  // and review-clear read a pending gate as code review only by it.
+                  : `Waiting on code review: above GitHub's ${limit}-file limit; not classified.`,
               );
               const hasCode = pr.labels.some((l) => l.name === CODE);
               if (!ownerCleared && !hasCode) {
@@ -420,7 +422,7 @@ jobs:
                 `Review signals can't be classified for a pull request above GitHub's ` +
                 `${limit}-file limit (${counts}). ` +
                 (ownerCleared
-                  ? 'An engineering owner cleared the code review at this head.'
+                  ? `An engineering owner cleared the code review at head ${pr.head.sha.slice(0, 7)}.`
                   : '`review-required` stays pending until an engineering owner approves this ' +
                     'exact head; or split the change.');
               // One marker: the oldest is kept and updated, and any other (two
@@ -438,14 +440,24 @@ jobs:
                   });
                 }
               } else if (markers[0].body !== body) {
-                await github.rest.issues.updateComment({
-                  owner, repo, comment_id: markers[0].id, body,
-                });
+                try {
+                  await github.rest.issues.updateComment({
+                    owner, repo, comment_id: markers[0].id, body,
+                  });
+                } catch (e) {
+                  core.warning(`Could not update the marker comment: ${e.message}`);
+                }
               }
+              // Another command's run can remove the same extra first: a 404
+              // is done, and no comment write fails this run on main.
               for (const extra of markers.slice(1)) {
-                await github.rest.issues.deleteComment({
-                  owner, repo, comment_id: extra.id,
-                });
+                try {
+                  await github.rest.issues.deleteComment({
+                    owner, repo, comment_id: extra.id,
+                  });
+                } catch (e) {
+                  if (e.status !== 404) core.warning(`Could not remove a second marker comment: ${e.message}`);
+                }
               }
               const why = `PR #${pr.number}: ${counts}, above its ${GITHUB_FILE_LIMIT}-file limit; ` +
                 `review signals not classified; code half ${ownerCleared ? 'cleared by an engineering owner' : 'pending'}.`;

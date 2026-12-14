@@ -2227,6 +2227,33 @@ describe("a pull request above GitHub's 3,000-file limit", () => {
     );
   });
 
+  it("keeps review-required pending on a decider's /approve-spec while review-signal holds the code half above the limit", async () => {
+    const harness = createHarness({
+      author: 'contributor',
+      changedFiles: listed,
+      changedFileCount: 5118,
+      comments: [
+        {
+          user: {login: 'imdreamrunner'},
+          body: `/approve-spec ${head}`,
+          created_at: '2026-08-30T10:01:00Z',
+        },
+      ],
+      codeGate: {
+        sha: head,
+        context: 'review-required',
+        state: 'pending',
+        description:
+          "Waiting on code review: above GitHub's 3,000-file limit; not classified. (+ spec approval)",
+        creator: {login: 'github-actions[bot]'},
+        created_at: '2026-08-30T09:00:00Z',
+      },
+    });
+    await run(harness, fullPrContext(harness, 100n));
+    expect(latestGateStatus(harness.state)?.state).toBe('success');
+    expect(latestReviewGate(harness.state)).toMatchObject({state: 'pending'});
+  });
+
   it("clears the spec half on a decider's exact-head /approve-spec (a non-author engineering owner)", async () => {
     const harness = createHarness({
       changedFiles: listed,

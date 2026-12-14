@@ -69,6 +69,8 @@ async function runSignal({
   files = [{filename: 'README.md', status: 'modified'}],
   // The pull request's comments, oldest first.
   comments = [],
+  // An Error deleteComment throws (a comment another run removed first).
+  deleteCommentError = null,
   // The spec-owner job's decision for a PR that changes no spec record.
   specStatuses = [
     {
@@ -160,7 +162,10 @@ async function runSignal({
         listComments: vi.fn(async () => ({data: comments})),
         createComment: mutations.createComment,
         updateComment: mutations.updateComment,
-        deleteComment: mutations.deleteComment,
+        deleteComment: vi.fn(async input => {
+          mutations.deleteComment(input);
+          if (deleteCommentError) throw deleteCommentError;
+        }),
         listEventsForTimeline: vi.fn(async () => {
           if (timeline instanceof Error) throw timeline;
           return {data: timeline};
@@ -511,8 +516,8 @@ describe("a comment's run, which reports on main's head, never turns it red for 
       for (const gate of gates(h)) {
         expect(gate).toMatchObject({sha: HEAD, state: 'pending'});
       }
-      expect(gates(h)[0].description).toContain(
-        "Above GitHub's 3,000-file limit",
+      expect(gates(h)[0].description).toMatch(
+        /^Waiting on code review: above GitHub's 3,000-file limit; not classified\./,
       );
       expect(h.mutations.removeLabel).not.toHaveBeenCalledWith(
         expect.objectContaining({name: 'needs:code-review'}),
@@ -613,6 +618,20 @@ describe("a comment's run, which reports on main's head, never turns it red for 
     );
     expect(raced.mutations.deleteComment).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({comment_id: 9}),
+    );
+    // Another run removed the second marker first: its 404 is done, and the run does not fail.
+    const late = await runSignal({
+      eventName: 'issue_comment',
+      ...huge,
+      comments: [
+        {id: 7, user: bot, body},
+        {id: 9, user: bot, body},
+      ],
+      deleteCommentError: Object.assign(new Error('Not Found'), {status: 404}),
+    });
+    expect(late.core.setFailed).not.toHaveBeenCalled();
+    expect(late.core.warning).not.toHaveBeenCalledWith(
+      expect.stringContaining('second marker'),
     );
     const same = await runSignal({
       eventName: 'issue_comment',
