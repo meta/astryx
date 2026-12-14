@@ -334,7 +334,8 @@ if (
 ) {
   main().catch(err => {
     console.error(err?.stack ?? err);
-    // In CI `--changes` is evidence (INV24): report the error, never fail the job.
+    // In CI `--changes` reports the error and never fails its step; a missing
+    // api-changes.json then fails breaking-changeset closed.
     process.exit(process.argv.includes('--changes') ? 0 : 1);
   });
 }

@@ -31,7 +31,7 @@ describe('FieldLabel', () => {
     );
   });
 
-  it('draws the label in the primary text colour and its description in the secondary', () => {
+  it('draws the label, its description and its optionality marker in the secondary text colour', () => {
     render(
       <FieldLabel
         label="Email"
@@ -41,7 +41,7 @@ describe('FieldLabel', () => {
       />,
     );
     const label = screen.getByText('Email').closest('label') as Element;
-    expect(declaredValue(label, 'color')).toBe('var(--color-text-primary)');
+    expect(declaredValue(label, 'color')).toBe('var(--color-text-secondary)');
     expect(
       declaredValue(
         screen.getByText('We never share it').parentElement!,

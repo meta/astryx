@@ -935,12 +935,6 @@
     "spec quote",
     "spec quote"
   ],
-  "packages/core/src/Table/plugins/groupedRows/useTableGroupedRows.tsx": [
-    "#1",
-    "#1",
-    "#2",
-    "#3"
-  ],
   "packages/core/src/Table/plugins/rowExpansion/useTableRowExpansion.tsx": [
     "FR15",
     "FR15",

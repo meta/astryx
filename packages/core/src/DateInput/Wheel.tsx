@@ -44,7 +44,7 @@ import {
   spacingVars,
   durationVars,
 } from '../theme/tokens.stylex';
-import {focusOutlineStyles} from '../utils';
+import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {
   playReducedMotionDip,
   reducedMotionFade,
