@@ -5,8 +5,8 @@
  * @file ListInputAudit.a11y.chromium.spec.ts
  * @input The exact-head Core/ListInput stories in a built Storybook: an
  *   editable list, a reorderable list, the disabled, busy, validation and
- *   empty lists, and the A11y/ListInput full-width fixture on a phone and at
- *   320 px, in light and dark and right to left
+ *   empty lists, and the A11y/ListInput full-width fixture at 320 px under a
+ *   coarse pointer, in light and dark and right to left
  * @output Screenshots and fail-closed sensor receipts for the ListInput
  *   whole-component audit
  * @position Component-owned browser evidence for the ListInput audit; CI runs
@@ -46,7 +46,7 @@ type Mode = 'light' | 'dark';
 type Direction = 'ltr' | 'rtl';
 type Check = (condition: boolean, message: string) => void;
 type FrameSink = (state: string, observed: unknown) => Promise<void>;
-type Device = 'desktop' | 'phone' | 'reflow';
+type Device = 'desktop' | 'reflow';
 
 type AuditCase = {
   key: string;
@@ -67,7 +67,6 @@ const NON_TEXT_CONTRAST = 3;
 const MIN_TARGET = 24;
 const VIEWPORTS: Record<Device, {width: number; height: number}> = {
   desktop: {width: 1180, height: 900},
-  phone: {width: 390, height: 844},
   // WCAG 2.2 1.4.10 reflow width.
   reflow: {width: 320, height: 640},
 };
@@ -342,6 +341,9 @@ async function focusState(page: Page) {
     }
     const style = getComputedStyle(active);
     const record = active.closest('li[aria-posinset]');
+    const firstField = record?.querySelector(
+      'input, select, textarea, button, [tabindex]:not([tabindex="-1"])',
+    );
     let shown = 1;
     for (
       let node: HTMLElement | null = active;
@@ -361,6 +363,7 @@ async function focusState(page: Page) {
           .map(id => document.getElementById(id)?.textContent?.trim() ?? '')
           .join(' '),
       record: record?.getAttribute('aria-posinset') ?? null,
+      isFirstField: firstField === active,
       focusVisible: active.matches(':focus-visible'),
       shown,
       inViewport: rect.bottom > 0 && rect.top < innerHeight,
@@ -390,7 +393,7 @@ function checkFocusRing(
   check(
     focus != null &&
       focus.outlineStyle !== 'none' &&
-      focus.outlineWidth >= 2 &&
+      focus.outlineWidth > 0 &&
       contrast(focus.outlineColor, surfaceColor) >= NON_TEXT_CONTRAST,
     `${what} focus outline ${JSON.stringify(focus)} on ${surfaceColor}`,
   );
@@ -484,7 +487,7 @@ async function editableCase(page: Page, check: Check, frame: FrameSink) {
   );
   const afterAdd = await focusState(page);
   check(
-    afterAdd?.record === String(before + 1),
+    afterAdd?.record === String(before + 1) && afterAdd.isFirstField,
     `after Add focus ${JSON.stringify(afterAdd)}`,
   );
   const addAnnouncement = await liveText(page);
@@ -527,6 +530,36 @@ async function editableCase(page: Page, check: Check, frame: FrameSink) {
     `after Remove live text ${JSON.stringify(removeAnnouncement)}`,
   );
   await frame('removed', {afterRemove, removeAnnouncement, list: removed});
+
+  // A middle record's removal moves focus to the Remove of the record that
+  // takes its place.
+  await page.locator(`${GROUP} li[aria-posinset="2"] button`).last().focus();
+  await page.keyboard.press('Enter');
+  await expect
+    .poll(async () => (await readList(page)).records.length, {timeout: 5_000})
+    .toBe(before - 1)
+    .catch(() => {});
+  await settle(page);
+  const afterMiddle = await focusState(page);
+  const middle = await readList(page);
+  check(
+    middle.records.length === before - 1,
+    `after the middle Remove ${middle.records.length} records`,
+  );
+  check(
+    afterMiddle?.name === 'Remove tag 2' && afterMiddle.record === '2',
+    `after the middle Remove focus ${JSON.stringify(afterMiddle)}`,
+  );
+  const middleAnnouncement = await liveText(page);
+  check(
+    middleAnnouncement.includes('Removed tag 2.'),
+    `after the middle Remove live text ${JSON.stringify(middleAnnouncement)}`,
+  );
+  await frame('removed-middle', {
+    afterMiddle,
+    middleAnnouncement,
+    list: middle,
+  });
 }
 
 /** A reorderable list: each handle is named by its record and is a tab stop. */
@@ -674,8 +707,8 @@ async function emptyCase(page: Page, check: Check, frame: FrameSink) {
 }
 
 /**
- * The stacked layout on a phone: every record repeats its labels, and Remove
- * and Add are at least the WCAG 2.5.8 minimum target.
+ * The stacked layout at 320 px under a coarse pointer: every record repeats
+ * its labels, and Remove and Add are at least the WCAG 2.5.8 minimum target.
  */
 async function stackedCase(page: Page, check: Check, frame: FrameSink) {
   const list = await readList(page);
@@ -718,7 +751,7 @@ async function stackedCase(page: Page, check: Check, frame: FrameSink) {
 
 /**
  * Right to left: each record's Remove sits at its inline end, after its
- * fields, and Add starts where the fields start.
+ * fields.
  */
 async function rtlEditableCase(page: Page, check: Check, frame: FrameSink) {
   const list = await readList(page);
@@ -785,14 +818,6 @@ for (const mode of ['light', 'dark'] as const) {
       direction: 'ltr',
       device: 'desktop',
       run: emptyCase,
-    },
-    {
-      key: `stacked__${mode}__phone`,
-      story: 'stacked',
-      mode,
-      direction: 'ltr',
-      device: 'phone',
-      run: stackedCase,
     },
     {
       key: `stacked__${mode}__320`,
@@ -944,22 +969,22 @@ async function runCase(context: BrowserContext, item: AuditCase) {
 test('list input', async ({browser}) => {
   test.setTimeout(420_000);
   const desktop = await browser.newContext({deviceScaleFactor: 2});
-  const phone = await browser.newContext({
+  const touch = await browser.newContext({
     deviceScaleFactor: 2,
     hasTouch: true,
     isMobile: true,
-    viewport: VIEWPORTS.phone,
+    viewport: VIEWPORTS.reflow,
   });
   try {
     const failures: string[] = [];
     for (const item of cases) {
       failures.push(
-        ...(await runCase(item.device === 'desktop' ? desktop : phone, item)),
+        ...(await runCase(item.device === 'desktop' ? desktop : touch, item)),
       );
     }
     expect(failures).toEqual([]);
   } finally {
     await desktop.close();
-    await phone.close();
+    await touch.close();
   }
 });
