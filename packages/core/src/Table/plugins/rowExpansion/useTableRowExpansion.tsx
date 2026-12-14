@@ -47,7 +47,7 @@ import {iconBoxSizeStyles} from '../../../Icon/IconSize.stylex';
 import {VisuallyHidden} from '../../../VisuallyHidden';
 import {resolveContextActions} from '../../tableContextMenu';
 import {useTableContext} from '../../useTableCellStyles';
-import {rtlStyles} from '../../../utils';
+import {rtlStyles} from '../../../utils/rtlStyles';
 import {
   hasInteractiveAncestor,
   hasTextSelection,

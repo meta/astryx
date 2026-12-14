@@ -1,6 +1,6 @@
 {
   "name": "@astryxdesign/theme-neutral",
-  "version": "0.7.24",
+  "version": "0.7.25",
   "displayName": "Neutral Theme",
   "private": false,
   "description": "Restrained, true-neutral grays. Minimal and quiet, so the content stays the focus.",
@@ -82,11 +82,11 @@
     "lucide-react": "^1.66.0"
   },
   "peerDependencies": {
-    "@astryxdesign/core": "0.7.24",
+    "@astryxdesign/core": "0.7.25",
     "react": ">=19"
   },
   "devDependencies": {
-    "@astryxdesign/cli": "0.7.24"
+    "@astryxdesign/cli": "0.7.25"
   },
   "module": "./dist/source.mjs"
 }

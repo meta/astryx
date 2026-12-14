@@ -176,7 +176,7 @@ export const docs = {
       name: 'components',
       type: 'PowerSearchComponents',
       description:
-        "Per-type overrides for the filter token and the filter editor. Keys are operator value types, such as 'string', 'enum' or 'date_absolute'. An entry's Token replaces the token for filters of that type, and its Editor replaces the editor content. PowerSearchToken and PowerSearchFilterEditor are the defaults.",
+        "Per-type overrides for the filter token and the filter editor. Keys are operator value types, such as 'string', 'enum' or 'date_absolute'. An entry's Token replaces the token for filters of that type, and its Editor replaces the editor content. An override can render the exported PowerSearchToken and PowerSearchFilterEditor; with no override, PowerSearch renders its own token.",
     },
     {
       name: 'tokenOverflowBehavior',
@@ -313,16 +313,16 @@ const [filters, setFilters] = useState<readonly PowerSearchFilter[]>([]);
       name: "PowerSearchToken",
       displayName: "PowerSearch Token",
       description:
-        "The built-in filter token. Render it from a custom `components.Token` override to keep the default pill and change only part of it.",
+        "The exported filter token: a pill that shows the filter's field and operator, then its value in bold (in a locale whose token message is not the label, a space, then the value, the full text as one label). Render it from a custom `components.Token` override to start from a working token. Its action and remove buttons are named by all the text it shows. PowerSearch's own token, used for a filter type with no override, is a separate implementation: it writes some values differently (a number with no grouping or units, \"...\" for a cut value, \"{n} items\" for a long list of people), keeps focus where it is during a press, shows a single person's photo, follows PowerSearch's `size`, and says that it opens the editor.",
       props: [
         {name: "config", type: "PowerSearchConfig", description: "The search configuration.", required: true},
         {name: "filter", type: "PowerSearchFilter", description: "The filter the token shows.", required: true},
         {name: "field", type: "PowerSearchField", description: "The filter field.", required: true},
         {name: "operator", type: "PowerSearchOperator", description: "The filter operator.", required: true},
-        {name: "maxLength", type: "number", description: "Maximum value length before it truncates.", required: true},
-        {name: "onClick", type: "() => void", description: "Called when the token is clicked."},
-        {name: "onRemove", type: "() => void", description: "Called when the token is removed."},
-        {name: "isDisabled", type: "boolean", description: "Whether the token is disabled."},
+        {name: "maxLength", type: "number", description: "The token's text budget (PowerSearch's maxTokenLength). The value gets what is left after the field and operator labels, and at least 10 characters: a longer text, choice, absolute date, date range or one-item list ends in \"…\"; a list whose text is longer, or a choice list under an operator that is not a choice list with two or more items, reads as its count.", required: true},
+        {name: "onClick", type: "() => void", description: "Called when the token is activated. PowerSearch passes its edit handler, which opens the editor, or applies a filter whose operator takes no value; it passes it only for a filter a person can edit. Without it the token has no action."},
+        {name: "onRemove", type: "() => void", description: "Removes the filter. PowerSearch passes it when it passes onClick; without it the token has no remove button."},
+        {name: "isDisabled", type: "boolean", description: "Whether the token is disabled: its action and remove buttons stay focusable and do nothing. PowerSearch passes no onClick or onRemove while it is disabled."},
         {name: "timezoneID", type: "string", description: "The zone the field reads date values in; see PowerSearch timezoneID."},
       ],
     },
@@ -345,7 +345,7 @@ const [filters, setFilters] = useState<readonly PowerSearchFilter[]>([]);
   ],
   usage: {
     description:
-      'PowerSearch is a structured filter bar where each token represents a field, operator, and value. Use it for complex multi-dimensional filtering when users need to combine multiple search criteria. For simple single-field search, use a text input instead. Host `data-*` attributes, `data-testid` included, reach the primary control: the combobox input in the popover presentation and the trigger button in the sheet presentation. The `components.Token` and `components.Editor` defaults, `PowerSearchToken` and `PowerSearchFilterEditor`, pass them to the token and the editor root.',
+      'PowerSearch is a structured filter bar where each token represents a field, operator, and value. Use it for complex multi-dimensional filtering when users need to combine multiple search criteria. For simple single-field search, use a text input instead. Host `data-*` attributes, `data-testid` included, reach the primary control: the combobox input in the popover presentation and the trigger button in the sheet presentation. The exported `PowerSearchToken` and `PowerSearchFilterEditor`, which a `components.Token` or `components.Editor` override can render, pass them to the token and the editor root.',
     anatomy: [
       {
         name: 'Label',
@@ -595,7 +595,7 @@ export const docsZh = {
       name: 'components',
       type: 'PowerSearchComponents',
       description:
-        "按值类型覆盖筛选标记和筛选编辑器。键为运算符的值类型，例如 'string'、'enum' 或 'date_absolute'。条目的 Token 替换该类型筛选的标记，Editor 替换编辑器内容。默认值为 PowerSearchToken 和 PowerSearchFilterEditor。",
+        "按值类型覆盖筛选标记和筛选编辑器。键为运算符的值类型，例如 'string'、'enum' 或 'date_absolute'。条目的 Token 替换该类型筛选的标记，Editor 替换编辑器内容。覆盖可以渲染导出的 PowerSearchToken 和 PowerSearchFilterEditor；没有覆盖时，PowerSearch 渲染自己的标记。",
     },
     {
       name: 'tokenOverflowBehavior',
@@ -700,16 +700,16 @@ export const docsZh = {
       name: 'PowerSearchToken',
       displayName: 'PowerSearch Token',
       description:
-        '内置的筛选标记。在自定义 `components.Token` 覆盖中渲染它，可保留默认胶囊样式，只改其中一部分。',
+        '导出的筛选标记：先显示筛选条件的字段和运算符，再以粗体显示值（在标记消息不是“标签、空格、值”这一形式的语言中，整段文本作为一个标签显示）。在自定义 `components.Token` 覆盖中渲染它，可从一个可用的标记开始。它的操作按钮和移除按钮以它显示的全部文本命名。PowerSearch 在没有覆盖的值类型上渲染自己的标记，那是另一套实现：部分值的写法不同（数字不分组、不带单位，截断的值以“...”结尾，人员列表过长时显示为“{n} items”），按下时焦点保持不动，单个人员会显示头像，跟随 PowerSearch 的 `size`，并表明它会打开编辑器。',
       props: [
         {name: 'config', type: 'PowerSearchConfig', description: '搜索配置。', required: true},
         {name: 'filter', type: 'PowerSearchFilter', description: '标记显示的筛选条件。', required: true},
         {name: 'field', type: 'PowerSearchField', description: '筛选字段。', required: true},
         {name: 'operator', type: 'PowerSearchOperator', description: '筛选运算符。', required: true},
-        {name: 'maxLength', type: 'number', description: '值截断前的最大长度。', required: true},
-        {name: 'onClick', type: '() => void', description: '点击标记时调用。'},
-        {name: 'onRemove', type: '() => void', description: '移除标记时调用。'},
-        {name: 'isDisabled', type: 'boolean', description: '标记是否禁用。'},
+        {name: 'maxLength', type: 'number', description: '标记的文本长度预算（PowerSearch 的 maxTokenLength）。值使用扣除字段和运算符标签后剩余的长度，至少 10 个字符：更长的文本、选项、绝对日期、日期范围或单项列表以“…”结尾；文本更长的列表，或运算符不是选项列表时含两项及以上的选项列表，显示为数量。', required: true},
+        {name: 'onClick', type: '() => void', description: '激活标记时调用。PowerSearch 传入它的编辑处理函数：打开编辑器，或直接应用运算符不需要值的筛选条件；它只为可编辑的筛选条件传入。没有它时标记没有操作。'},
+        {name: 'onRemove', type: '() => void', description: '移除筛选条件。PowerSearch 在传入 onClick 时传入它；没有它时标记没有移除按钮。'},
+        {name: 'isDisabled', type: 'boolean', description: '标记是否禁用：操作按钮和移除按钮仍可获得焦点，但不执行任何操作。PowerSearch 禁用时不传入 onClick 或 onRemove。'},
         {name: 'timezoneID', type: 'string', description: '字段读取日期值所用的时区；见 PowerSearch 的 timezoneID。'},
       ],
     },
@@ -831,7 +831,7 @@ export const docsDense = {
     menuWidth:
       'Main field/search menu width in pixels; never narrower than the input. Excludes value editors.',
     components:
-      'Per-value-type Token/Editor overrides, e.g. {enum: {Token}}. Defaults: PowerSearchToken, PowerSearchFilterEditor.',
+      'Per-value-type Token/Editor overrides, e.g. {enum: {Token}}. An override can render the exported PowerSearchToken, PowerSearchFilterEditor; with none, PowerSearch renders its own token.',
     popoverSaveButtonLabel: 'Label for save button in edit popover.',
     timezoneID:
       'IANA zone a date-only value reads and writes in; unset, its UTC day. Dates show in the provider calendar.',
@@ -855,16 +855,16 @@ export const docsDense = {
     {
       name: 'PowerSearchToken',
       description:
-        'built-in filter token; render it from a custom components.Token override to keep the default pill and change part of it',
+        "exported filter token (field and operator, then the value in bold; one full-text label where the locale's token message is not 'label, space, value'); render it from a custom components.Token override; action and remove buttons are named by all its text; PowerSearch's own token is separate (numbers with no grouping or units, '...' cut, '{n} items' for a long list of people, keeps focus on press, a single person's photo, follows size, says it opens the editor)",
       propDescriptions: {
         config: 'the search config',
         filter: 'the filter the token shows',
         field: 'the filter field',
         operator: 'the filter operator',
-        maxLength: 'max value length before truncation',
-        onClick: 'token clicked',
-        onRemove: 'token removed',
-        isDisabled: 'disabled',
+        maxLength: 'text budget (maxTokenLength); value gets the rest after the labels, min 10; text, choice, absolute date, range or one-item list ends in "…"; a longer list of two or more items, or a choice list under a non-list operator from two items, reads as a count',
+        onClick: 'token activated; PowerSearch passes its edit handler (opens the editor, or applies a no-value filter) for an editable filter only',
+        onRemove: 'removes the filter; passed with onClick',
+        isDisabled: 'buttons stay focusable and inert; PowerSearch passes no onClick/onRemove while disabled',
         timezoneID: 'zone the field reads dates in; see PowerSearch timezoneID',
       },
     },

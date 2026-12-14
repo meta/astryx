@@ -773,6 +773,18 @@ release keep working. Name an id the way the failure prints it, such as
 `themes` or `DoctorCheck.fix`. Catalog values inside those responses, such as template
 slugs and docs routes, are data and may change.
 
+CI also reads the pull request's API changes after it builds the packages. When
+they remove a public export, prop or type member, make an optional member
+required, or add a required component prop,
+and the latest release ships what changes, the pull request needs a `[breaking]`
+Changeset naming that package. API that main added after the latest release is not
+judged: changing it again breaks no released caller. While `0.x`,
+that Changeset merges only once main declares the next minor. Members marked
+experimental are not judged, since experimental changes ship in a patch; members
+marked internal that an entry point reaches are public API and are judged. If
+callers can be rewritten mechanically,
+add a codemod; the check only reminds you.
+
 ### Release versions
 
 - **Main declares the next version.** The fixed group's version in main's

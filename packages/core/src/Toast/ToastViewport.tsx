@@ -32,7 +32,7 @@ import type {ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import * as stylex from '@stylexjs/stylex';
 import {spacingVars, durationVars, easeVars} from '../theme/tokens.stylex';
-import {mergeProps} from '../utils';
+import {mergeProps} from '../utils/mergeProps';
 import {getNodeText} from '../utils/getNodeText';
 import {
   moveFocusLeftBehind,
@@ -425,7 +425,7 @@ function ToastRow({
             onDismiss={reason => onDismiss(entry.id, reason)}
             renderContent={o.renderContent}
             timerKey={entry.id}
-            announce={announce}
+            announce={entry.isAnnounced === true ? undefined : announce}
             isRenderedBodyAnnouncement={
               o.renderContent == null && !isPlainTextBody(o.body)
             }
@@ -619,7 +619,7 @@ export function ToastViewport({
       const {body, renderContent} = entry.options;
       const text =
         renderContent == null && isPlainTextBody(body) ? getNodeText(body) : '';
-      if (text) {
+      if (text && entry.isAnnounced !== true) {
         // Error toasts map to the assertive region (role="alert"); everything
         // else to the polite region (role="status") — mirrors Toast.tsx.
         announce(text, entry.options.type === 'error' ? 'assertive' : 'polite');
