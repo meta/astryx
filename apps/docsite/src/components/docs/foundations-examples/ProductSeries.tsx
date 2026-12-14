@@ -11,6 +11,7 @@ import {
   line,
   useChart,
 } from '@astryxdesign/charts';
+import {useTranslator} from '@astryxdesign/core';
 import {HoverCard} from '@astryxdesign/core/HoverCard';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {Text} from '@astryxdesign/core/Text';
@@ -169,7 +170,7 @@ function MonthlySalesCards({
           touchTrigger="tap"
           style={{pointerEvents: 'auto'}}
           content={
-            <VStack gap={1}>
+            <VStack gap={2}>
               <Text weight="semibold">{month} · Units sold</Text>
               {visible.map(({key, label, color}) => (
                 <VStack key={key} gap={1}>
@@ -230,6 +231,7 @@ function MonthlySalesCards({
 export default function ProductSeries({
   groupTail = false,
 }: {groupTail?: boolean} = {}) {
+  const t = useTranslator();
   const visible = groupTail ? [...leadingProducts, other] : products;
   const [cardHost, setCardHost] = useState<HTMLDivElement | null>(null);
 
@@ -276,7 +278,7 @@ export default function ProductSeries({
           vAlign="center"
           wrap="wrap"
           role="list"
-          aria-label="Chart legend">
+          aria-label={t('@astryx.chartLegend.label')}>
           {leadingProducts.map(({key, label, color}) => (
             <HStack key={key} gap={2} vAlign="center" role="listitem">
               <ChartSwatch color={color} variant="line" />
@@ -287,7 +289,7 @@ export default function ProductSeries({
             <HoverCard
               touchTrigger="tap"
               content={
-                <VStack gap={1}>
+                <VStack gap={2}>
                   <Text weight="semibold">{other.label}</Text>
                   <ul style={{listStyle: 'none', padding: 0, margin: 0}}>
                     {otherProducts.map(({key, label}) => (
