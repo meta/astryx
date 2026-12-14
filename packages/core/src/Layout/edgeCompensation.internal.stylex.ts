@@ -2,7 +2,7 @@
 
 /**
  * @file edgeCompensation.internal.stylex.ts
- * @input StyleX and the spacing token
+ * @input StyleX and the tab stops' default inset
  * @output The edge-compensation styles that components keep internal:
  *   `tabListEdge` for TabList's root and strip, `tabEdgeStop` for its stops
  * @position Layout internals, not a package export. The public
@@ -10,14 +10,14 @@
  */
 
 import * as stylex from '@stylexjs/stylex';
-import {spacingVars} from '../theme/tokens.stylex';
+import {tabInset} from '../TabList/tabInset.stylex';
 
 // TabList's edge values set these variables on its root, per logical side:
 // - `--_tab-host-inset-*`: the host inset that the edge stops move into.
 //   Under an outset value it is capped at the inset of the stops.
-// - `--_tab-list-inset-*`: the inset of the stops. A theme's `paddingInline`
-//   or logical longhand in the base block of `tab` sets it, so the edge math
-//   follows that padding.
+// - `--_tab-list-inset-*`: the inset of the stops. Its default is the stops'
+//   own default (`tabInset`). A theme's `paddingInline` or logical longhand in
+//   the base block of `tab` sets it, so the edge math follows that padding.
 // - `--_tab-reach-*`: how far the strip reaches past the TabList box.
 // The values are string literals, because StyleX compiles this file under an
 // app's Babel config too, where it cannot evaluate a function.
@@ -52,8 +52,8 @@ export const tabListEdge = stylex.create({
     '--_tab-host-inset-end': '0px',
     '--_tab-reach-start': '0px',
     '--_tab-reach-end': '0px',
-    '--_tab-list-inset-start': spacingVars['--spacing-3'],
-    '--_tab-list-inset-end': spacingVars['--spacing-3'],
+    '--_tab-list-inset-start': tabInset.inline,
+    '--_tab-list-inset-end': tabInset.inline,
   },
   // The TabList box reaches the host's padding edges, and the strip gives
   // back what the inset of the stops does not cover.
