@@ -257,11 +257,23 @@ describe('butter progress fills', () => {
 });
 
 describe('butter text fields', () => {
-  it("leave each field's border color to Core, so a focused field shows its focus edge", () => {
-    // Core's field border is the control edge at rest and the accent when
-    // focused. A border color in the theme's field targets wins over both.
-    expect(generateThemeCSS(butterTheme).component).not.toContain(
-      'border-color: var(--color-border-control)',
-    );
+  it("leave each field's border color to Core, so focus and status edges show", () => {
+    // A border color in a field target wins over Core's focus and status
+    // borders.
+    const fields = [
+      'text-input',
+      'text-area',
+      'number-input',
+      'date-input',
+      'time-input',
+      'selector',
+      'multi-selector',
+      'typeahead',
+      'tokenizer',
+    ];
+    for (const field of fields) {
+      const base = butterTheme.components?.[field]?.base ?? {};
+      expect(Object.keys(base), field).not.toContain('borderColor');
+    }
   });
 });

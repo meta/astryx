@@ -807,9 +807,8 @@ export const butterTheme = defineTheme({
       },
     },
 
-    // Inputs: more vertical breathing room. The edge is Core's: the control
-    // edge (--color-border-control) at rest and the accent when focused, so a
-    // theme border color here would hide the focus edge.
+    // Inputs: more vertical breathing room. Core draws the field edge. A border
+    // color here hides its focus and status edges.
     // Status modifiers also remap the semantic tokens locally so the
     // status icon + border read as the same vivid hue as the banner
     // (icons inherit from --color-{success,warning,error}).
