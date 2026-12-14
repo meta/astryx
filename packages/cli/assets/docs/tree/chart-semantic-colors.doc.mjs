@@ -57,10 +57,6 @@ export const docs = {
             ],
           ],
         },
-        {
-          type: 'prose',
-          text: 'Keep a visible Warning label or icon, so color is not the only cue.',
-        },
       ],
     },
   ],
