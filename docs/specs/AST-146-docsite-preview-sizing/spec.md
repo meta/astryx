@@ -3,11 +3,11 @@ schema_version: 4
 template_version: 2
 kind: system-spec
 id: spec:AST-146
-authority: draft
+authority: current
 archive_reason: null
 superseded_by: null
-approved_by: null
-approved_at: null
+approved_by: marie-lucas
+approved_at: 2026-12-14
 phase: accepted
 owners: [marie-lucas]
 affects_architecture: []
