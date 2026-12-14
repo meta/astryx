@@ -10,7 +10,7 @@ extension Theme {
     light: Tokens(
       color: ColorTokens(
         accent: Color(.sRGB, red: 0.10588235294117647, green: 0.10588235294117647, blue: 0.10588235294117647, opacity: 1),
-        accentMuted: Color(.sRGB, red: 0.8313725490196079, green: 0.8313725490196079, blue: 0.8313725490196079, opacity: 1),
+        accentMuted: Color(.sRGB, red: 0.9450980392156862, green: 0.9450980392156862, blue: 0.9450980392156862, opacity: 1),
         backgroundBlue: Color(.sRGB, red: 0.7254901960784313, green: 0.8431372549019608, blue: 1, opacity: 1),
         backgroundBody: Color(.sRGB, red: 0.9450980392156862, green: 0.9450980392156862, blue: 0.9450980392156862, opacity: 1),
         backgroundCard: Color(.sRGB, red: 1, green: 1, blue: 1, opacity: 1),
@@ -30,7 +30,7 @@ extension Theme {
         backgroundYellow: Color(.sRGB, red: 0.9803921568627451, green: 0.8823529411764706, blue: 0.6196078431372549, opacity: 1),
         border: Color(.sRGB, red: 0, green: 0, blue: 0, opacity: 0.0784313725490196),
         borderBlue: Color(.sRGB, red: 0.6313725490196078, green: 0.792156862745098, blue: 1, opacity: 1),
-        borderControl: Color(.sRGB, red: 0.5176470588235295, green: 0.5176470588235295, blue: 0.5176470588235295, opacity: 1),
+        borderControl: Color(.sRGB, red: 0.8313725490196079, green: 0.8313725490196079, blue: 0.8313725490196079, opacity: 1),
         borderCyan: Color(.sRGB, red: 0.5215686274509804, green: 0.8352941176470589, blue: 0.9137254901960784, opacity: 1),
         borderEmphasized: Color(.sRGB, red: 0.8313725490196079, green: 0.8313725490196079, blue: 0.8313725490196079, opacity: 1),
         borderError: Color(.sRGB, red: 0.7529411764705882, green: 0.14901960784313725, blue: 0.17254901960784313, opacity: 1),
@@ -244,7 +244,7 @@ extension Theme {
     dark: Tokens(
       color: ColorTokens(
         accent: Color(.sRGB, red: 0.9450980392156862, green: 0.9450980392156862, blue: 0.9450980392156862, opacity: 1),
-        accentMuted: Color(.sRGB, red: 0.2784313725490196, green: 0.2784313725490196, blue: 0.2784313725490196, opacity: 1),
+        accentMuted: Color(.sRGB, red: 0.14901960784313725, green: 0.14901960784313725, blue: 0.14901960784313725, opacity: 1),
         backgroundBlue: Color(.sRGB, red: 0.1450980392156863, green: 0.23529411764705882, blue: 0.35294117647058826, opacity: 1),
         backgroundBody: Color(.sRGB, red: 0.10588235294117647, green: 0.10588235294117647, blue: 0.10588235294117647, opacity: 1),
         backgroundCard: Color(.sRGB, red: 0.10588235294117647, green: 0.10588235294117647, blue: 0.10588235294117647, opacity: 1),
@@ -264,7 +264,7 @@ extension Theme {
         backgroundYellow: Color(.sRGB, red: 0.27058823529411763, green: 0.22745098039215686, blue: 0.10980392156862745, opacity: 1),
         border: Color(.sRGB, red: 1, green: 1, blue: 1, opacity: 0.10196078431372549),
         borderBlue: Color(.sRGB, red: 0.35294117647058826, green: 0.6274509803921569, blue: 0.9725490196078431, opacity: 1),
-        borderControl: Color(.sRGB, red: 0.4666666666666667, green: 0.4666666666666667, blue: 0.4666666666666667, opacity: 1),
+        borderControl: Color(.sRGB, red: 0.3215686274509804, green: 0.3215686274509804, blue: 0.3215686274509804, opacity: 1),
         borderCyan: Color(.sRGB, red: 0.28627450980392155, green: 0.6784313725490196, blue: 0.7686274509803922, opacity: 1),
         borderEmphasized: Color(.sRGB, red: 0.3215686274509804, green: 0.3215686274509804, blue: 0.3215686274509804, opacity: 1),
         borderError: Color(.sRGB, red: 1, green: 0.6823529411764706, blue: 0.6549019607843137, opacity: 1),
