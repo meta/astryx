@@ -37,16 +37,16 @@ const FADE_WIDTH = `calc(100% - ${BAR_X})`;
 
 // The fade, then the layers that keep the classic scrollbars: the
 // horizontal one at the block end, the vertical one at the inline end, on
-// the left in RTL.
-const layers = (side: 'right' | 'left', fadeAt: string, barYAt: string) =>
-  `linear-gradient(to ${side}, ${STOPS}) ${fadeAt} / ${FADE_WIDTH} 100% no-repeat, ` +
-  `linear-gradient(black, black) 0 100% / 100% ${BAR_Y} no-repeat, ` +
-  `linear-gradient(black, black) ${barYAt} / ${BAR_X} 100% no-repeat`;
+// the left in RTL. These are literals, because an app's own StyleX compiler
+// cannot call a function here.
+const KEEP_BAR_X = `linear-gradient(black, black) 0 100% / 100% ${BAR_Y} no-repeat`;
+const LAYERS_LTR = `linear-gradient(to right, ${STOPS}) 0 0 / ${FADE_WIDTH} 100% no-repeat, ${KEEP_BAR_X}, linear-gradient(black, black) 100% 0 / ${BAR_X} 100% no-repeat`;
+const LAYERS_RTL = `linear-gradient(to left, ${STOPS}) 100% 0 / ${FADE_WIDTH} 100% no-repeat, ${KEEP_BAR_X}, linear-gradient(black, black) 0 0 / ${BAR_X} 100% no-repeat`;
 
 const FADE = {
-  default: layers('right', '0 0', '100% 0'),
+  default: LAYERS_LTR,
   ':dir(rtl)': {
-    default: layers('left', '100% 0', '0 0'),
+    default: LAYERS_RTL,
     ':focus-visible': 'none',
     '@media (forced-colors: active)': 'none',
   },

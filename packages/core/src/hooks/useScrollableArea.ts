@@ -597,9 +597,9 @@ export function useScrollableArea({
     // A change below the content root, such as a mounted row, is content
     // only. A change to the content root, the viewport or an ancestor can
     // change how mounted content fits.
-    // Viewport style changes that only the hook's scrollbar writes made change
-    // nothing to measure: the batch's first old text and the text now differ
-    // in those variables alone.
+    // A style change that only the hook's scrollbar writes made needs no
+    // measurement. Then the batch's first old style text and the current text
+    // differ only in those variables.
     const onMutations = (records: MutationRecord[]) => {
       const viewportStyle = records.find(
         record =>
