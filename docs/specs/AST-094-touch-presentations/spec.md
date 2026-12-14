@@ -120,18 +120,18 @@ a measured, sourced difference exists.
 
   The values this record names for menus under a finger (FR29):
 
-| Value            | Default                                                                                                          | Source                                                                                                                                                                                                                          |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Open delay       | none in a fixed bar; 150 ms with no scroll taking the touch inside a scroll view (the content-touch delay, FR11) | owner decision, 2026-10-24, departing from UIKit on the iOS 26.2 simulator (iPhone 17 Pro), 2026-10-23, which opened a held finger's menu 150–153 ms after touch-down in a fixed position and about 303 ms inside a scroll view |
-| Handoff distance | 10 pt (CSS px), straight-line, from the first position the open menu sees                                        | measured: same setup; moves of (0, 9) and (7, 7) picked nothing, and (0, 10), (10, 0) and (9, 9) picked                                                                                                                         |
-| Drift allowance  | 13 pt (CSS px) of movement on the trigger before the open                                                        | unmeasured, needs a measurement or justification: a 12 pt move still opened the menu and a 14 pt move did not (OQ5)                                                                                                             |
+  | Value            | Default                                                                                                          | Source                                                                                                                                                                                                                          |
+  | ---------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | Open delay       | none in a fixed bar; 150 ms with no scroll taking the touch inside a scroll view (the content-touch delay, FR11) | owner decision, 2026-10-24, departing from UIKit on the iOS 26.2 simulator (iPhone 17 Pro), 2026-10-23, which opened a held finger's menu 150–153 ms after touch-down in a fixed position and about 303 ms inside a scroll view |
+  | Handoff distance | 10 pt (CSS px), straight-line, from the first position the open menu sees                                        | measured: same setup; moves of (0, 9) and (7, 7) picked nothing, and (0, 10), (10, 0) and (9, 9) picked                                                                                                                         |
+  | Drift allowance  | 13 pt (CSS px) of movement on the trigger before the open                                                        | unmeasured, needs a measurement or justification: a 12 pt move still opened the menu and a 14 pt move did not (OQ5)                                                                                                             |
 
-The scroll take distance FR20 names is 10 px (CSS px) of the finger's own
-travel from where it went down: measured along one axis in Mobile Safari
-26.2 on the iOS 26.2 simulator with a slow HID drag on a scrollable page,
-where the last cancelable `touchmove` is at 10 px and `pointercancel` at
-11 px, 2026-10-23. Measuring it straight-line for a diagonal drag is a guess
-until a diagonal drag on the same setup measures it.
+  The scroll take distance FR20 names is 10 px (CSS px) of the finger's own
+  travel from where it went down: measured along one axis in Mobile Safari
+  26.2 on the iOS 26.2 simulator with a slow HID drag on a scrollable page,
+  where the last cancelable `touchmove` is at 10 px and `pointercancel` at
+  11 px, 2026-10-23. Measuring it straight-line for a diagonal drag is a guess
+  until a diagonal drag on the same setup measures it.
 
 - **FR3 — Native physics.** Springs MUST follow UIKit's spring model
   (response and damping ratio, mass, stiffness and damping, and the release
@@ -187,72 +187,72 @@ until a diagonal drag on the same setup measures it.
   `design:motion` DR3 wherever the native motion settles with an overshoot or
   stretches with a rubber band.
 
-| Role                         | Default                             | Source                                                                                                |
-| ---------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `springs.fingerTracking`     | response 0.15 s, damping ratio 0.86 | Apple: SwiftUI `interactiveSpring()`                                                                  |
-| `springs.emphasis`           | duration 0.5 s, bounce 0.3          | Apple: SwiftUI `.bouncy`                                                                              |
-| `springs.settle`             | duration 0.5 s, bounce 0            | Apple: SwiftUI `.smooth`                                                                              |
-| `springs.quickChange`        | duration 0.5 s, bounce 0.15         | Apple: SwiftUI `.snappy`                                                                              |
-| `springs.viewChange`         | mass 3, stiffness 1000, damping 500 | measured: UIKit `UISpringTimingParameters()`, iOS 26.2 simulator, 2026-10-23                          |
-| `springs.timedChange`        | duration 0.5 s, bounce 0            | Apple: UIKit `UIView.animate(springDuration:bounce:)`                                                 |
-| `springs.stateChange`        | response 0.55 s, damping ratio 1    | Apple: SwiftUI `Animation.default`                                                                    |
-| `springs.directChange`       | response 0.5 s, damping ratio 0.825 | Apple: SwiftUI `.spring(response:dampingFraction:)`                                                   |
-| `springs.menuOpen`           | damping ratio 0.8, response 0.32 s  | measured: UIMenu opening, iOS 26.2 simulator, 2026-10-23                                              |
-| `springs.menuClose`          | damping ratio 0.85, response 0.35 s | measured: UIMenu closing, iOS 26.2 simulator, 2026-10-23                                              |
-| `springs.subMenuOpen`        | damping ratio 0.85, response 0.4 s  | measured: UIKit's own spring for UIMenu's sub-menu opening, iOS 26.2 simulator, 2026-10-24            |
-| `springs.subMenuBack`        | damping ratio 1, response 0.4 s     | measured: UIKit's own spring for UIMenu's sub-menu header back, iOS 26.2 simulator, 2026-10-24        |
-| `springs.contextMenuLift`    | damping ratio 0.8, response 0.32 s  | measured: UIContextMenuInteraction's preview lift, iOS 26.2 simulator, 2026-10-23                     |
-| `springs.contextMenuDismiss` | damping ratio 0.85, response 0.35 s | measured: UIContextMenuInteraction's dismissal, iOS 26.2 simulator, 2026-10-23                        |
-| `springs.contextMenuMorph`   | damping ratio 0.8, response 0.3 s   | measured: UIContextMenuInteraction's menu entrance and preview shadow, iOS 26.2 simulator, 2026-10-23 |
-| `segmented.selectionSpring`  | response 0.4 s, damping ratio 0.85  | measured: UISegmentedControl's selection slide, iOS 26.2 simulator, 2026-10-23                        |
-| `segmented.lift`             | response 0.25 s, damping ratio 1    | measured: UISegmentedControl's lens lift and settle under a finger, iOS 26.2 simulator, 2026-10-23    |
-| `timing.stateChangeMs`       | 250 ms                              | measured: Core Animation's implicit transaction, iOS 26.2 simulator, 2026-10-23                       |
-| `timing.curves.viewChange`   | cubic-bezier(0.25, 0.1, 0.25, 1)    | Apple: `CAMediaTimingFunctionName.default`                                                            |
-| `timing.curves.exit`         | cubic-bezier(0.42, 0, 1, 1)         | measured: UIKit's ease-in, iOS 26.2 simulator, 2026-10-23                                             |
-| `timing.curves.entrance`     | cubic-bezier(0, 0, 0.58, 1)         | measured: UIKit's ease-out, iOS 26.2 simulator, 2026-10-23                                            |
-| `timing.curves.move`         | cubic-bezier(0.42, 0, 0.58, 1)      | measured: UIKit's ease-in-out, iOS 26.2 simulator, 2026-10-23                                         |
+  | Role                         | Default                             | Source                                                                                                |
+  | ---------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------- |
+  | `springs.fingerTracking`     | response 0.15 s, damping ratio 0.86 | Apple: SwiftUI `interactiveSpring()`                                                                  |
+  | `springs.emphasis`           | duration 0.5 s, bounce 0.3          | Apple: SwiftUI `.bouncy`                                                                              |
+  | `springs.settle`             | duration 0.5 s, bounce 0            | Apple: SwiftUI `.smooth`                                                                              |
+  | `springs.quickChange`        | duration 0.5 s, bounce 0.15         | Apple: SwiftUI `.snappy`                                                                              |
+  | `springs.viewChange`         | mass 3, stiffness 1000, damping 500 | measured: UIKit `UISpringTimingParameters()`, iOS 26.2 simulator, 2026-10-23                          |
+  | `springs.timedChange`        | duration 0.5 s, bounce 0            | Apple: UIKit `UIView.animate(springDuration:bounce:)`                                                 |
+  | `springs.stateChange`        | response 0.55 s, damping ratio 1    | Apple: SwiftUI `Animation.default`                                                                    |
+  | `springs.directChange`       | response 0.5 s, damping ratio 0.825 | Apple: SwiftUI `.spring(response:dampingFraction:)`                                                   |
+  | `springs.menuOpen`           | damping ratio 0.8, response 0.32 s  | measured: UIMenu opening, iOS 26.2 simulator, 2026-10-23                                              |
+  | `springs.menuClose`          | damping ratio 0.85, response 0.35 s | measured: UIMenu closing, iOS 26.2 simulator, 2026-10-23                                              |
+  | `springs.subMenuOpen`        | damping ratio 0.85, response 0.4 s  | measured: UIKit's own spring for UIMenu's sub-menu opening, iOS 26.2 simulator, 2026-10-24            |
+  | `springs.subMenuBack`        | damping ratio 1, response 0.4 s     | measured: UIKit's own spring for UIMenu's sub-menu header back, iOS 26.2 simulator, 2026-10-24        |
+  | `springs.contextMenuLift`    | damping ratio 0.8, response 0.32 s  | measured: UIContextMenuInteraction's preview lift, iOS 26.2 simulator, 2026-10-23                     |
+  | `springs.contextMenuDismiss` | damping ratio 0.85, response 0.35 s | measured: UIContextMenuInteraction's dismissal, iOS 26.2 simulator, 2026-10-23                        |
+  | `springs.contextMenuMorph`   | damping ratio 0.8, response 0.3 s   | measured: UIContextMenuInteraction's menu entrance and preview shadow, iOS 26.2 simulator, 2026-10-23 |
+  | `segmented.selectionSpring`  | response 0.4 s, damping ratio 0.85  | measured: UISegmentedControl's selection slide, iOS 26.2 simulator, 2026-10-23                        |
+  | `segmented.lift`             | response 0.25 s, damping ratio 1    | measured: UISegmentedControl's lens lift and settle under a finger, iOS 26.2 simulator, 2026-10-23    |
+  | `timing.stateChangeMs`       | 250 ms                              | measured: Core Animation's implicit transaction, iOS 26.2 simulator, 2026-10-23                       |
+  | `timing.curves.viewChange`   | cubic-bezier(0.25, 0.1, 0.25, 1)    | Apple: `CAMediaTimingFunctionName.default`                                                            |
+  | `timing.curves.exit`         | cubic-bezier(0.42, 0, 1, 1)         | measured: UIKit's ease-in, iOS 26.2 simulator, 2026-10-23                                             |
+  | `timing.curves.entrance`     | cubic-bezier(0, 0, 0.58, 1)         | measured: UIKit's ease-out, iOS 26.2 simulator, 2026-10-23                                            |
+  | `timing.curves.move`         | cubic-bezier(0.42, 0, 0.58, 1)      | measured: UIKit's ease-in-out, iOS 26.2 simulator, 2026-10-23                                         |
 
-The three `springs.contextMenu*` rows are measured for ContextMenu's lift,
-and `component:ContextMenu` owns them (DEC-5).
+  The three `springs.contextMenu*` rows are measured for ContextMenu's lift,
+  and `component:ContextMenu` owns them (DEC-5).
 
-In a component whose main interaction is a tap, a role plays only for motion a
-gesture drives: a release's settle, a flick, a pan's or a pinch's settle, a
-rubber band's return, and a follow. In a component whose main interaction is a
-gesture, its roles also settle the moves a tap, a key or the program starts
-(FR45). The theme's `tempo` scales a gesture's spring's duration and its
-`character` offsets the role's measured bounce by the role's fixed weight
-(`spec:AST-108` FR3); the follow itself and the rubber band stay fixed
-(`spec:AST-108` FR4). The rows measured for motion that a tap, a hold, a key
-or the program starts, an exit included (`springs.menuOpen`,
-`springs.menuClose`, `springs.subMenuOpen`, `springs.subMenuBack`, the three
-`springs.contextMenu*` rows, `timing.stateChangeMs`, `timing.curves.entrance`
-and `timing.curves.move`) stay as the measured native reference. No motion
-that a tap, a hold, a key or the program starts in a component whose main
-interaction is a tap plays them: that motion plays the theme's duration and
-easing tokens (FR45), and an exit plays the theme's exit duration and easing
-(FR7). Two approved motions keep their springs until their own records change:
-the animator's `animate` (`spec:AST-107` FR3) and `useDragToSnapPoints`'s
-`settleTo` (`spec:AST-107`). AST-105's glide, swap and edge reveal are
-tap-started layout motion and play the theme's curve tokens, except a
-gesture's release, which settles on its spring (`spec:AST-105` FR4). Reduce
-Motion substitutions and continuous busy loops (such as
-ProgressBar's indeterminate pulse, `component:ProgressBar` FR6) keep their
-named roles; they are neither gesture- nor interaction-started motion. A
-component's own record states which of its roles a gesture drives.
+  In a component whose main interaction is a tap, a role plays only for motion a
+  gesture drives: a release's settle, a flick, a pan's or a pinch's settle, a
+  rubber band's return, and a follow. In a component whose main interaction is a
+  gesture, its roles also settle the moves a tap, a key or the program starts
+  (FR45). The theme's `tempo` scales a gesture's spring's duration and its
+  `character` offsets the role's measured bounce by the role's fixed weight
+  (`spec:AST-108` FR3); the follow itself and the rubber band stay fixed
+  (`spec:AST-108` FR4). The rows measured for motion that a tap, a hold, a key
+  or the program starts, an exit included (`springs.menuOpen`,
+  `springs.menuClose`, `springs.subMenuOpen`, `springs.subMenuBack`, the three
+  `springs.contextMenu*` rows, `timing.stateChangeMs`, `timing.curves.entrance`
+  and `timing.curves.move`) stay as the measured native reference. No motion
+  that a tap, a hold, a key or the program starts in a component whose main
+  interaction is a tap plays them: that motion plays the theme's duration and
+  easing tokens (FR45), and an exit plays the theme's exit duration and easing
+  (FR7). Two approved motions keep their springs until their own records change:
+  the animator's `animate` (`spec:AST-107` FR3) and `useDragToSnapPoints`'s
+  `settleTo` (`spec:AST-107`). AST-105's glide, swap and edge reveal are
+  tap-started layout motion and play the theme's curve tokens, except a
+  gesture's release, which settles on its spring (`spec:AST-105` FR4). Reduce
+  Motion substitutions and continuous busy loops (such as
+  ProgressBar's indeterminate pulse, `component:ProgressBar` FR6) keep their
+  named roles; they are neither gesture- nor interaction-started motion. A
+  component's own record states which of its roles a gesture drives.
 
-The pager's measured settle after a release (DEC-25) is not an exit, so FR4's
-exception does not cover it. It follows the theme's `tempo`: a settle from
-rest keeps its shape and takes tempo times as long, and a release still
-starts at 96 % of the finger's speed, as at tempo 1. Implementation gap: it
-plays UIKit's measured settle without a named role, and it doesn't yet
-follow `character`.
-Implementation gap: the pager is a gesture component, so its animated scroll
-to a page that the program asks for settles on the pager's spring from rest
-(FR45); today it plays a 300 ms scroll on a sinusoidal curve.
+  The pager's measured settle after a release (DEC-25) is not an exit, so FR4's
+  exception does not cover it. It follows the theme's `tempo`: a settle from
+  rest keeps its shape and takes tempo times as long, and a release still
+  starts at 96 % of the finger's speed, as at tempo 1. Implementation gap: it
+  plays UIKit's measured settle without a named role, and it doesn't yet
+  follow `character`.
+  Implementation gap: the pager is a gesture component, so its animated scroll
+  to a page that the program asks for settles on the pager's spring from rest
+  (FR45); today it plays a 300 ms scroll on a sinusoidal curve.
 
-Implementation gap: the sheet picker wheel's snap rate (UIKit's measured
-picker deceleration) plays from an internal constant and is not yet a named
-role; a role kind for rates comes with a later change.
+  Implementation gap: the sheet picker wheel's snap rate (UIKit's measured
+  picker deceleration) plays from an internal constant and is not yet a named
+  role; a role kind for rates comes with a later change.
 
 ### Motion
 
@@ -398,25 +398,25 @@ role; a role kind for rates comes with a later change.
   settle time in a gesture component, or from the main curve's duration and
   easing in a tap component, and never runs on independent timing.
 
-| Main interaction                  | Motion                                                                                                                                                                                                          | Components                                                                                                                                 |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Gesture                           | Springs                                                                                                                                                                                                         | BottomSheet, Drawer, swipeable List rows, Lightbox, the pager and Carousel, ContextMenu's long-press presentation, Slider, pull-to-refresh |
-| Gesture                           | Springs: a tap, key or program turn plays `springs.settle` from rest; the flick coast keeps UIKit's measured deceleration; the slow-release snap stays as recorded                                              | the DateInput and TimeInput wheels                                                                                                         |
-| Tap                               | Curve tokens                                                                                                                                                                                                    | Accordion, Disclosure, Collapsible, DropdownMenu, Popover, Tooltip, HoverCard, Dialog, AlertDialog, Tabs, Checkbox, press feedback         |
-| Gesture-capable                   | Springs under a touch presentation: the thumb drags, so every tap, click, key or value change settles on the same spring; without a touch presentation they keep the theme's curve (owner decision, 2026-11-04) | Switch, SegmentedControl                                                                                                                   |
-| Open (as its record states today) | Theme timing for a tap dismiss; a spring from the release for a swipe                                                                                                                                           | Toast                                                                                                                                      |
+  | Main interaction                  | Motion                                                                                                                                                                                                          | Components                                                                                                                                 |
+  | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+  | Gesture                           | Springs                                                                                                                                                                                                         | BottomSheet, Drawer, swipeable List rows, Lightbox, the pager and Carousel, ContextMenu's long-press presentation, Slider, pull-to-refresh |
+  | Gesture                           | Springs: a tap, key or program turn plays `springs.settle` from rest; the flick coast keeps UIKit's measured deceleration; the slow-release snap stays as recorded                                              | the DateInput and TimeInput wheels                                                                                                         |
+  | Tap                               | Curve tokens                                                                                                                                                                                                    | Accordion, Disclosure, Collapsible, DropdownMenu, Popover, Tooltip, HoverCard, Dialog, AlertDialog, Tabs, Checkbox, press feedback         |
+  | Gesture-capable                   | Springs under a touch presentation: the thumb drags, so every tap, click, key or value change settles on the same spring; without a touch presentation they keep the theme's curve (owner decision, 2026-11-04) | Switch, SegmentedControl                                                                                                                   |
+  | Open (as its record states today) | Theme timing for a tap dismiss; a spring from the release for a swipe                                                                                                                                           | Toast                                                                                                                                      |
 
-Toast keeps the motion its record states today: theme timing for a tap
-dismiss, and a spring from the release for a swipe (`component:Toast` FR5).
-Which main interaction classifies it is open.
+  Toast keeps the motion its record states today: theme timing for a tap
+  dismiss, and a spring from the release for a swipe (`component:Toast` FR5).
+  Which main interaction classifies it is open.
 
-| Spring roles                                                                                                                                                                                                        | Timing tier                                     |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| `springs.menuOpen`, `springs.menuClose`, `springs.contextMenuLift`, `springs.contextMenuDismiss`, `springs.contextMenuMorph`                                                                                        | `--duration-medium-min`                         |
-| `springs.subMenuOpen`, `springs.subMenuBack`, and a sheet's springs                                                                                                                                                 | `--duration-medium`                             |
-| `springs.settle`, `springs.emphasis`                                                                                                                                                                                | `--duration-medium-max`                         |
-| `segmented.selectionSpring`, `springs.directChange`, `springs.quickChange`, `springs.stateChange`, `springs.timedChange`, `springs.viewChange`, `springs.sliderLift`, `springs.sliderDrop`, `springs.sliderRelease` | no tier named yet                               |
-| `springs.fingerTracking`                                                                                                                                                                                            | none; a follow stays fixed (`spec:AST-108` FR4) |
+  | Spring roles                                                                                                                                                                                                        | Timing tier                                     |
+  | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+  | `springs.menuOpen`, `springs.menuClose`, `springs.contextMenuLift`, `springs.contextMenuDismiss`, `springs.contextMenuMorph`                                                                                        | `--duration-medium-min`                         |
+  | `springs.subMenuOpen`, `springs.subMenuBack`, and a sheet's springs                                                                                                                                                 | `--duration-medium`                             |
+  | `springs.settle`, `springs.emphasis`                                                                                                                                                                                | `--duration-medium-max`                         |
+  | `segmented.selectionSpring`, `springs.directChange`, `springs.quickChange`, `springs.stateChange`, `springs.timedChange`, `springs.viewChange`, `springs.sliderLift`, `springs.sliderDrop`, `springs.sliderRelease` | no tier named yet                               |
+  | `springs.fingerTracking`                                                                                                                                                                                            | none; a follow stays fixed (`spec:AST-108` FR4) |
 
 - **FR8 — Reduce Motion.** Under reduced motion, touch presentations follow
   `design:reduced-motion` DR2 and DR4.
