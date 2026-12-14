@@ -7,13 +7,13 @@ neutral yellow "waiting" signal, not a red failure).
 
 ## TL;DR
 
-| Author                            | High-risk code    | Design-affecting change          | Everything else   |
-| --------------------------------- | ----------------- | -------------------------------- | ----------------- |
-| **Eng owner** (`ENGOWNERS`)       | self-serve        | advisory label only              | self-serve        |
-| **Design owner** (`DESIGNOWNERS`) | needs code review | self-serve                       | self-serve        |
-| **Contributor** (anyone else)     | needs code review | needs code review + design label | needs code review |
-| **Bot** (Dependabot, etc.)        | exempt            | exempt                           | exempt            |
-| **The review app** (`REVIEW_APP`) | trainer pass      | trainer pass                     | trainer pass      |
+| Author                            | High-risk code                                  | Design-affecting change                    | Everything else   |
+| --------------------------------- | ----------------------------------------------- | ------------------------------------------ | ----------------- |
+| **Eng owner** (`ENGOWNERS`)       | self-serve                                      | advisory label only                        | self-serve        |
+| **Design owner** (`DESIGNOWNERS`) | needs code review                               | self-serve                                 | self-serve        |
+| **Contributor** (anyone else)     | needs code review                               | needs code review + design label           | needs code review |
+| **Bot** (Dependabot, etc.)        | exempt (in React Native lab: needs code review) | exempt (in React Native lab: design label) | exempt            |
+| **The review app** (`REVIEW_APP`) | trainer pass                                    | trainer pass                               | trainer pass      |
 
 - **The review app's own pull requests** need a trainer pass: an engineering
   owner's approval of the exact head. The app cannot approve its own work.
@@ -39,7 +39,8 @@ neutral yellow "waiting" signal, not a red failure).
   author has write or admin permission on the repository (internal
   contributors, including designers and partners who are not owners), the
   latest approval from the review app named in the `REVIEW_APP` repository
-  variable on the exact current head clears the gate. A later request for
+  variable on the exact current head clears the gate outside React Native lab,
+  where only an engineering owner's approval clears it. A later request for
   changes or dismissal from the app, a new commit, or an engineering owner's
   request for changes on that head makes it pending again. Authors without write
   access, including fork contributors, still need an engineering owner's
@@ -88,12 +89,12 @@ Mixed code/spec changes keep full CI.
 
 ## Sources of truth
 
-| File                             | Meaning                                                                                                                              |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `.github/ENGOWNERS`              | Engineering team. Self-serve **code** and approve every spec kind.                                                                   |
-| `.github/DESIGNOWNERS`           | Design team. Self-serve **design** and approve visual specs. Checked first.                                                          |
-| `.github/CODEOWNERS` (`*` line)  | Who can **clear** the code gate (and native review requirement).                                                                     |
-| `REVIEW_APP` repository variable | The review app (exact `name[bot]` login) whose exact-head approval clears the code gate for write-access authors. Unset disables it. |
+| File                             | Meaning                                                                                                                                                       |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.github/ENGOWNERS`              | Engineering team. Self-serve **code** and approve every spec kind.                                                                                            |
+| `.github/DESIGNOWNERS`           | Design team. Self-serve **design** and approve visual specs. Checked first.                                                                                   |
+| `.github/CODEOWNERS` (`*` line)  | Who can **clear** the code gate (and native review requirement).                                                                                              |
+| `REVIEW_APP` repository variable | The review app (exact `name[bot]` login) whose exact-head approval clears the code gate for write-access authors outside React Native lab. Unset disables it. |
 
 Author bucket is resolved in order: **design owner → eng owner → contributor.**
 A handle in `DESIGNOWNERS` is treated as a design owner even if also an eng
@@ -117,6 +118,7 @@ canary staging, so new components there are expected and never gate.
   tests/docs/stories) — core has high blast radius
 - a public API surface change (a `src/**/index.ts(x)` barrel or a
   `package.json`)
+- any change in React Native lab (below), a bot's included
 - **plus:** _any_ PR from a contributor (see policy note below)
 
 **Design-affecting** (drives the advisory design label):
@@ -126,6 +128,11 @@ canary staging, so new components there are expected and never gate.
 
 **Safe spaces** (never gate): `sandbox`, `storybook`, `lab`.
 **Design spaces** (advisory, not blocking): `themes`, `templates`, `docsite`.
+**React Native lab** (`packages/react-native/`, `packages/react-native-expo/`;
+canary-only, like `lab`, in lab status under `spec:AST-112` FR14): engineering owners self-serve, and a lab-only pull
+request of theirs needs no owner decision (`architecture:knowledge-contracts`
+DEC-25). Every other author's change there is high-risk, and only an
+engineering owner's approval clears it; the review app's approval does not.
 
 ## Policy note — contributors
 
@@ -139,12 +146,13 @@ internal contributors' PRs. Owners still self-serve their own domain.
 ① PR opened / updated  ──pull_request_target──►  review-signal.yml : flag
      the review app (REVIEW_APP)? → pending until an eng owner approves the exact head
        (the trainer pass), then "Cleared by code-owner approval.", stop
-     other bot? → status success, exempt, stop
+     other bot, outside React Native lab? → status success, exempt, stop
      resolve author bucket (DESIGNOWNERS → ENGOWNERS → contributor)
      detect high-risk / design from changed paths (lab filtered out)
      read reviews → codeApproved / designApproved
        (code: ENGOWNER approval, or REVIEW_APP's latest exact-head
-        verdict approving when the author has write/admin permission)
+        verdict approving when the author has write/admin permission,
+        outside React Native lab)
      effective gate = detected/contributor gate AND NOT owner AND NOT approved
        → labels: needs:code-review · needs:design-review (advisory) · community
        → request reviewers: CODEOWNERS (code) · DESIGNOWNERS (design)
@@ -158,7 +166,8 @@ internal contributors' PRs. Owners still self-serve their own domain.
    │ review-clear.yml  (workflow_run, base token) │  ← works for fork PRs
    └─────────────────────────────────────────────┘
      resolve the PR by the run's head_branch (head_sha points at main here)
-     entitled CODEOWNER approved, or REVIEW_APP approved a write-access author?
+     entitled CODEOWNER approved, or REVIEW_APP approved a write-access author
+     whose PR stays outside React Native lab (file list read in full)?
        → drop needs:code-review · status → success 🟢 · neutralize stale check
      effective changes requested / dismissed (owner, or the app for a
      write-access author), or an app-cleared gate no longer qualifies?
@@ -175,8 +184,8 @@ internal contributors' PRs. Owners still self-serve their own domain.
 approving-review count is required, so the status alone is the review gate.
 Because a required check blocks non-admin merges regardless of write access, a
 write-access author who is not an owner still needs an engineering owner's
-approval or the review app's exact-head approval. (Repo admins can still
-bypass.)
+approval or, outside React Native lab, the review app's exact-head approval.
+(Repo admins can still bypass.)
 
 ### The spec decision status
 

@@ -60,7 +60,7 @@ import {getLocaleDirection} from '../i18n/getLocaleDirection';
 import {localeTextStyles} from '../utils/textDirection';
 import {useInputGroup} from '../InputGroup';
 import {useFieldInputStyling} from '../Field/fieldParts';
-import {joinAriaIDs} from '../utils/inputAria';
+import {joinAriaIDs, getInputARIA} from '../utils/inputAria';
 import {groupStyles, inputGroupItemProps} from '../InputGroup/groupStyles';
 import {useSize} from '../SizeContext';
 import {Spinner} from '../Spinner';
@@ -73,17 +73,16 @@ import {
 } from '../theme/tokens.stylex';
 import {useTooltip} from '../Tooltip';
 import {VisuallyHidden} from '../VisuallyHidden';
+import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {
-  focusOutlineStyles,
   formatSharedDate,
-  getInputARIA,
-  mergeProps,
-  parseDateInput,
   plainDateFromISO,
   plainDateToISO,
-  themeProps,
-  type ISODateString,
-} from '../utils';
+} from '../utils/plainDate';
+import {mergeProps} from '../utils/mergeProps';
+import {parseDateInput} from '../utils/dateParser';
+import {themeProps} from '../utils/themeProps';
+import type {ISODateString} from '../utils/dateTypes';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {

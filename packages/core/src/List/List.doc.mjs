@@ -69,6 +69,7 @@ export const docs = {
       name: 'children',
       type: 'ReactNode',
       description: 'List items (ListItem components).',
+      required: true,
       slotElements: [
         {
           __element: 'ListItem',

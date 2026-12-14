@@ -5,8 +5,9 @@
 /**
  * @file inlineMarkdown.tsx
  * @input Authored docs prose containing the inline markdown subset.
- * @output React nodes: plain text, code chips via InlineCode, and links
- *   carrying the shared prose-link treatment from proseLink.ts.
+ * @output React nodes: plain text, code chips via InlineCode, links
+ *   carrying the shared prose-link treatment from proseLink.ts, and swatch
+ *   tags via InlineSwatch, in link labels too.
  * @position Inline renderer for /docs page prose, lists, and table cells.
  */
 
@@ -14,10 +15,28 @@ import {Fragment, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {Code} from '@astryxdesign/core/CodeBlock';
 import {InlineCode} from '../InlineCode';
+import {InlineSwatch} from './InlineSwatch';
 import {proseLinkStyles} from '../proseLink';
-import {tokenizeInline, type InlineToken} from './inlineTokens';
+import {
+  tokenizeInline,
+  tokenizeLinkLabel,
+  type InlineToken,
+  type SwatchTextToken,
+} from './inlineTokens';
 
 type LinkToken = Extract<InlineToken, {type: 'link'}>;
+
+function renderSwatchText(tokens: SwatchTextToken[]): ReactNode[] {
+  return tokens.map((token, i) => (
+    <Fragment key={i}>
+      {token.type === 'swatch' ? (
+        <InlineSwatch token={token.token} mode={token.mode} />
+      ) : (
+        token.value
+      )}
+    </Fragment>
+  ));
+}
 
 function renderLink(token: LinkToken): ReactNode {
   const isExternal = /^https?:\/\//.test(token.href);
@@ -37,14 +56,14 @@ function renderLink(token: LinkToken): ReactNode {
         // Code's default `primary` would read as body text inside the anchor.
         <Code color="inherit">{token.label}</Code>
       ) : (
-        token.label
+        renderSwatchText(tokenizeLinkLabel(token.label))
       )}
     </a>
   );
 }
 
 // Render a small inline markdown subset for authored docs: code spans, links,
-// and a code span used as a whole link label ([`Name`](href)).
+// a code span used as a whole link label ([`Name`](href)), and swatch tags.
 export function renderInlineMarkdown(text: string) {
   return tokenizeInline(text).map((token, i) => (
     <Fragment key={i}>
@@ -52,6 +71,8 @@ export function renderInlineMarkdown(text: string) {
         <InlineCode>{token.value}</InlineCode>
       ) : token.type === 'link' ? (
         renderLink(token)
+      ) : token.type === 'swatch' ? (
+        <InlineSwatch token={token.token} mode={token.mode} />
       ) : (
         token.value
       )}

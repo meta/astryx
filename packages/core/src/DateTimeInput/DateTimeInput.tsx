@@ -82,10 +82,10 @@ import {
   formatISOTime,
   isTimeInRange,
   adjustTime,
-  isImeKeyEvent,
-  mergeProps,
-  isFocusDetached,
-} from '../utils';
+} from '../utils/timeParser';
+import {isImeKeyEvent} from '../utils/ime';
+import {mergeProps} from '../utils/mergeProps';
+import {isFocusDetached} from '../utils/isFocusDetached';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {joinAriaIDs} from '../utils/inputAria';

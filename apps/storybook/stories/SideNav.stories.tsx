@@ -17,6 +17,7 @@ import {MoreMenu} from '@astryxdesign/core/MoreMenu';
 import {NavIcon} from '@astryxdesign/core/NavIcon';
 import {NavHeadingMenu, NavHeadingMenuItem} from '@astryxdesign/core/NavMenu';
 import {Text} from '@astryxdesign/core/Text';
+import {VStack} from '@astryxdesign/core/Stack';
 import {
   HomeIcon,
   FolderIcon,
@@ -756,6 +757,50 @@ export const CollapsibleItems: Story = {
       </SideNavSection>
     </SideNav>
   ),
+};
+
+// =============================================================================
+// Collapsible turned off
+// =============================================================================
+
+/**
+ * An app turns `collapsible` off for a group that was collapsed. The group then
+ * shows its children: `collapsible={false}` always shows them.
+ */
+function CollapsibleTurnedOffDemo() {
+  const [isCollapsible, setIsCollapsible] = useState(true);
+  return (
+    <VStack gap={3}>
+      <Button
+        label={isCollapsible ? 'Turn collapsible off' : 'Turn collapsible on'}
+        onClick={() => setIsCollapsible(current => !current)}
+      />
+      <SideNav
+        header={
+          <SideNavHeading
+            icon={
+              <NavIcon icon={<CubeIcon style={{width: 16, height: 16}} />} />
+            }
+            heading="My App"
+          />
+        }>
+        <SideNavSection title="Projects">
+          <SideNavItem
+            label="Documents"
+            icon={DocumentTextIcon}
+            collapsible={isCollapsible ? {defaultIsCollapsed: true} : false}>
+            <SideNavItem label="Drafts" href="/documents/drafts" />
+            <SideNavItem label="Published" href="/documents/published" />
+          </SideNavItem>
+        </SideNavSection>
+      </SideNav>
+    </VStack>
+  );
+}
+
+export const CollapsibleTurnedOff: Story = {
+  name: 'Collapsible Turned Off',
+  render: () => <CollapsibleTurnedOffDemo />,
 };
 
 // =============================================================================

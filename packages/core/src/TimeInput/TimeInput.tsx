@@ -53,15 +53,14 @@ import {
   type ISOTimeString,
   formatISOTime,
   adjustTime,
-  isImeKeyEvent,
   isTimeInRange,
-  mergeProps,
-  getInputARIA,
-} from '../utils';
+} from '../utils/timeParser';
+import {isImeKeyEvent} from '../utils/ime';
+import {mergeProps} from '../utils/mergeProps';
+import {getInputARIA, joinAriaIDs} from '../utils/inputAria';
 import {type TimeInputEntryError, useTypedTime} from './useTypedTime';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
-import {joinAriaIDs} from '../utils/inputAria';
 import {
   useFieldInputStyling,
   type FieldInputBaseProps,
@@ -273,7 +272,9 @@ export interface TimeInputProps extends Omit<
   max?: ISOTimeString;
 
   /**
-   * Whether to include seconds in the time input.
+   * Whether to include seconds in the time input. `presentation="native"`
+   * keeps the browser/OS time control, which takes no seconds, so seconds
+   * cannot be entered there.
    * @default false
    */
   hasSeconds?: boolean;

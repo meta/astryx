@@ -9,7 +9,7 @@ superseded_by: null
 approved_by: cixzhang
 approved_at: 2026-11-11
 phase: accepted
-owners: [cixzhang]
+owners: [cixzhang, marie-lucas]
 affects_architecture: []
 affects_families: []
 affects_contributing: []
@@ -62,9 +62,9 @@ tooltip, and the table share one default text.
   record and keeps FR9's output.
 - The accessible name of the chart image, which uses series labels and never
   values.
-- Value text for the WebGL marks (`dotGL`, `dotGLInteractive`, `heatmapGL`,
-  `streamGL`), including the hover card that `dotGLInteractive` draws itself
-  (DEC-7). FR14 covers their tooltip rows.
+- Value formats for the WebGL marks (`dotGL`, `dotGLInteractive`, `heatmapGL`,
+  `streamGL`). Their `ChartTooltip` rows show values without a format (FR9,
+  DEC-7). FR14 covers which of them have rows.
 - Equivalent internal implementations remain valid when they satisfy this
   contract.
 
@@ -327,16 +327,17 @@ Rejected: locale-aware defaults, because they group years as `2,025`.
 **Decider:** `cixzhang`, `2026-11-11`
 
 The WebGL marks draw on a canvas and show values differently from the SVG
-marks: `dotGLInteractive` picks a point under the pointer and shows it in its
-own hover card, a heatmap cell's value sets its color rather than a y
-position, and a stream's values live outside the chart data. A format on them would govern text on
-surfaces that no record defines, so they take no `formatValue`, and FR14 keeps
-a series without a value key out of the tooltip and the table. A record that
-defines the WebGL marks' value surfaces gives them the same `formatValue`
-option and `ChartValueFormat` type, so every mark reads values one way.
+marks: a heatmap cell's value sets its color rather than a y position, a
+stream's values live outside the chart data, and the dot marks draw no value
+text on their canvas. They take no `formatValue`. A WebGL dot's row in
+`ChartTooltip`, in the grouped card or as the dot that point mode picks, shows
+its value without a format (FR9), and FR14 keeps a series without a value key
+out of the tooltip and the table. A record that defines the WebGL marks' value
+surfaces, these rows included, gives them the same `formatValue` option and
+`ChartValueFormat` type, so every mark reads values one way.
 
-Rejected: giving `dotGL` and `dotGLInteractive` a `formatValue` and showing it
-in the `dotGLInteractive` hover card.
+Rejected: giving `dotGL` and `dotGLInteractive` a `formatValue` in this record,
+which covers the SVG marks.
 
 ### DEC-8 — Format props are named `format<Thing>`
 
