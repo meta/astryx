@@ -10,10 +10,6 @@
  * @output Exports useMediaQuery hook for responsive breakpoint detection
  * @position Core hook; used by consumers for responsive patterns
  *
- * SSR-safe media query hook that subscribes to window.matchMedia changes
- * via useSyncExternalStore — the canonical React pattern for external
- * browser state. Every caller of a query shares one watch.
- *
  * SYNC: When modified, update:
  * - /packages/core/src/hooks/index.ts
  */
