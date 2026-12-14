@@ -1,5 +1,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
+/**
+ * @file TableBody.test.tsx
+ * @input TableBody in a children-mode Table, with caller props and styling
+ * @output Tests that the `tbody` takes the `ref`, ARIA, data and event props
+ *   and the styling inputs, and adds no role, inline style or class of its own
+ * @position Unit tests for component:TableBody FR1, FR2 and AR1
+ */
+
 import * as stylex from '@stylexjs/stylex';
 import {fireEvent, render, screen} from '@testing-library/react';
 import {describe, expect, it, vi} from 'vitest';
@@ -63,7 +71,10 @@ describe('TableBody', () => {
     );
     const body = screen.getByTestId('body');
     expect(body).toHaveClass('astryx-table-body', 'caller-body');
-    for (const name of stylex.props(callerStyles.body).className!.split(' ')) {
+    const xstyleClasses =
+      stylex.props(callerStyles.body).className?.split(' ') ?? [];
+    expect(xstyleClasses.length).toBeGreaterThan(0);
+    for (const name of xstyleClasses) {
       expect(body).toHaveClass(name);
     }
     expect(body.style.verticalAlign).toBe('middle');

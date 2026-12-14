@@ -90,6 +90,7 @@ async function pageSensors(page: Page) {
       direction: table == null ? null : getComputedStyle(table).direction,
       viewport: {width: innerWidth, height: innerHeight},
       dpr: devicePixelRatio,
+      coarse: matchMedia('(pointer: coarse)').matches,
       fonts: document.fonts.status,
       reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
       storybookError: document.body.classList.contains('sb-show-errordisplay'),
@@ -160,8 +161,8 @@ async function checkPage(page: Page, check: Check) {
       );
     }
   }
-  // The accessibility tree exposes each body section as a row group.
-  const groups = await page.getByRole('rowgroup').count();
+  // Each table section is a row group in the accessibility tree.
+  const groups = await page.locator(ROOT).getByRole('rowgroup').count();
   const sections = await page
     .locator(
       `${ROOT} table > thead, ${ROOT} table > tbody, ${ROOT} table > tfoot`,
@@ -276,6 +277,10 @@ async function runCase(context: BrowserContext, item: AuditCase) {
     check(
       sensors.viewport.width === viewport.width,
       `viewport ${JSON.stringify(sensors.viewport)}`,
+    );
+    check(
+      sensors.coarse === (item.device === 'phone'),
+      `coarse pointer ${sensors.coarse}`,
     );
     check(sensors.fonts === 'loaded', `fonts ${sensors.fonts}`);
     check(sensors.reducedMotion, 'reduced motion');
