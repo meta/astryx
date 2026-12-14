@@ -297,7 +297,8 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
     daylight saving time ends, each of them also shows
     `timeZoneName: 'shortOffset'`, such as `GMT-7`. Other retained ticks can
     read the same short text in different date groups, such as `6:00 AM` on
-    two days.
+    two days. UTC repeats no wall-clock time, so this rule never applies on a
+    time axis in UTC.
   - Other calendars: under a provider calendar other than `gregory`, every
     retained tick shows `year: 'numeric'`, `month: 'short'` and
     `day: 'numeric'` in that calendar, with the era where the locale shows
