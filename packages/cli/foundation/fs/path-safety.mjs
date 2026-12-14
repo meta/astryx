@@ -38,9 +38,9 @@ export class PathSafetyError extends Error {
     super(message);
     this.name = 'PathSafetyError';
     this.code = code;
-    /** True when the path is inside the root and a symlink leads out or cannot be canonicalized. */
+    /** True when the path is inside the root and a symlink leads out or canonicalization cannot complete. */
     this.viaSymlink = viaSymlink;
-    /** True when symlink canonicalization failed rather than resolving outside the root. */
+    /** True when the guard could not canonicalize the path (a symlink loop or unreadable/over-long path) rather than resolving outside the root. */
     this.unresolvableSymlink = unresolvableSymlink;
   }
 }

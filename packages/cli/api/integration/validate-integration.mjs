@@ -451,7 +451,7 @@ async function validateAtPackageDir(
     } catch (err) {
       if (err instanceof PathSafetyError && err.unresolvableSymlink) {
         result.issues.push({
-          code: 'unresolvable_root',
+          code: 'unreadable_root',
           severity: 'error',
           message: `${err.message} Fix: make it readable by the user running astryx.`,
         });

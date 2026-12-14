@@ -155,7 +155,7 @@ function confined(file, cwd, what, fix = 'Write inside the folder you run the co
   } catch (e) {
     if (e instanceof PathSafetyError) {
       const message = e.unresolvableSymlink
-        ? e.message
+        ? `${what} ${shown(cwd, file)} could not be checked (${e.message}); nothing was written.`
         : `${what} ${shown(cwd, file)} is outside the current folder; nothing was written. ${fix}`;
       throw new AstryxError(message, [], ERROR_CODES.ERR_PATH_TRAVERSAL);
     }
