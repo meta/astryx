@@ -29,6 +29,7 @@ import {
   SECTION_IDS,
   applyScorecard,
   ensureWikiClone,
+  adoptCallerHooks,
   auditModePolicy,
   blockLink,
   buildQueue,
@@ -984,6 +985,49 @@ const readLedger = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 /** What the remote actually holds, which is the only thing that counts. */
 const remoteLedger = bare =>
   JSON.parse(git(bare, 'show', 'master:component-scores.json'));
+
+describe("the wiki clone runs the recording checkout's hooks", () => {
+  const caller = hooksPath => {
+    const dir = fs.mkdtempSync(path.join(TEMP_ROOT, 'score-ledger-caller-'));
+    git(dir, 'init', '-q');
+    if (hooksPath) git(dir, 'config', 'core.hooksPath', hooksPath);
+    return dir;
+  };
+  const clonedHooks = clone => {
+    try {
+      return git(clone, 'config', '--get', 'core.hooksPath');
+    } catch {
+      return null;
+    }
+  };
+
+  it('adopts an absolute hooks folder the checkout names', () => {
+    const wiki = makeWiki(ledgerWith());
+    const hooks = fs.mkdtempSync(path.join(TEMP_ROOT, 'score-ledger-hooks-'));
+    expect(adoptCallerHooks(wiki.clone, caller(hooks))).toBe(hooks);
+    expect(clonedHooks(wiki.clone)).toBe(hooks);
+  });
+
+  it("never carries a repository-relative path such as husky's .husky/_", () => {
+    const wiki = makeWiki(ledgerWith());
+    expect(adoptCallerHooks(wiki.clone, caller('.husky/_'))).toBeNull();
+    expect(clonedHooks(wiki.clone)).toBeNull();
+  });
+
+  it('adopts no absolute path that is not a folder', () => {
+    const wiki = makeWiki(ledgerWith());
+    const missing = path.join(TEMP_ROOT, 'no-such-hooks-folder');
+    expect(adoptCallerHooks(wiki.clone, caller(missing))).toBeNull();
+    expect(clonedHooks(wiki.clone)).toBeNull();
+  });
+
+  it('drops a hooks path an earlier run left in the cached clone when the checkout names none', () => {
+    const wiki = makeWiki(ledgerWith());
+    git(wiki.clone, 'config', 'core.hooksPath', '/left/by/an/earlier/run');
+    expect(adoptCallerHooks(wiki.clone, caller(null))).toBeNull();
+    expect(clonedHooks(wiki.clone)).toBeNull();
+  });
+});
 
 describe('the commit message', () => {
   it('names the component, the grade, the score and the rubric version', () => {
