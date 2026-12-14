@@ -27,44 +27,6 @@ function contrastRatio(foreground: string, background: string): number {
 const lightDark = (light: string, dark: string) =>
   `light-dark(${light}, ${dark})`;
 
-describe('neutral input borders', () => {
-  it('restores the earlier border on the mapped input shells only', () => {
-    const targets = [
-      'complex-selector',
-      'date-input',
-      'date-range-input',
-      'date-time-input',
-      'file-input',
-      'input-group-text',
-      'multi-selector',
-      'number-input',
-      'selector',
-      'text-area',
-      'text-input',
-      'time-input',
-      'tokenizer',
-      'typeahead',
-    ];
-    const property = '--color-border-control';
-    const edge = 'var(--color-border-emphasized)';
-    const overrides = Object.entries(neutralTheme.components ?? {}).filter(
-      ([, rules]) => rules.base?.[property] != null,
-    );
-    expect(overrides.map(([target]) => target).sort()).toEqual(targets);
-    const css = generateThemeCSS(neutralTheme).component;
-    for (const target of targets) {
-      expect(neutralTheme.components?.[target]?.base).toEqual({
-        [property]: edge,
-      });
-      expect(css).toContain(`.astryx-${target} {\n    ${property}: ${edge};`);
-    }
-    expect(neutralTheme.tokens[property]).toBe(lightDark('#848484', '#777777'));
-    expect(neutralTheme.tokens['--color-border-emphasized']).toBe(
-      lightDark('#d4d4d4', '#525252'),
-    );
-  });
-});
-
 describe('neutral theme palette mappings', () => {
   it('keeps semantic and categorical tokens aligned with reviewed stops', () => {
     const mappings = {
@@ -588,9 +550,7 @@ describe('neutral semantic status roles', () => {
       '--color-error': lightDark('#c9303a', '#ff705d'),
     });
     expect(neutralTheme.components).not.toHaveProperty('icon');
-    expect(Object.keys(neutralTheme.components?.['text-input'] ?? {})).toEqual([
-      'base',
-    ]);
+    expect(neutralTheme.components).not.toHaveProperty('text-input');
     expect(neutralTheme.components).not.toHaveProperty('text-area-counter');
     expect(neutralTheme.components?.badge).not.toHaveProperty('variant:info');
     // Status and accent variants read the portable roles, not overrides.
