@@ -28,7 +28,7 @@ export class PathSafetyError extends Error {
   /**
    * @param {string} message
    * @param {string} code
-   * @param {{viaSymlink?: boolean}} [details]
+   * @param {{viaSymlink?: boolean, unresolvableSymlink?: boolean}} [details]
    */
   constructor(
     message,
