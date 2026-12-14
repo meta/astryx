@@ -13,6 +13,7 @@
  */
 
 import type {Locale} from '../i18n/types';
+import {plainDateDiffDays, plainDateFromDate} from '../utils/plainDate';
 
 const MINUTE = 60;
 const HOUR = 3600;
@@ -43,16 +44,6 @@ function getFormatter(
     formatters.set(key, formatter);
   }
   return formatter;
-}
-
-/**
- * Whole calendar days from `date` to `now` in the viewer's zone. Rounding
- * absorbs the hour a daylight saving transition adds to or removes from a day.
- */
-function localCalendarDaysBetween(date: Date, now: Date): number {
-  const startOfDay = (d: Date) =>
-    new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  return Math.round((startOfDay(now) - startOfDay(date)) / (DAY * 1000));
 }
 
 /**
@@ -98,13 +89,14 @@ export function formatRelativeTime(
 
   // Intl uses positive values for the future and negative values for the past.
   let value = diffSeconds < 0 ? count : -count;
-  // In the long form, past days count local calendar days rather than 24-hour
-  // blocks, so "yesterday" names the previous calendar day and two instants on
-  // the same day always read the same. On a 25-hour day an instant from
-  // earlier the same day can be over 24 hours old; it stays in hours. The
-  // count never reaches the month tier's boundary.
+  // Past days count local calendar days, not 24-hour blocks. On a 25-hour day
+  // an instant from earlier today can be over 24 hours old. It stays in hours.
+  // The count stays below the month tier.
   if (style === 'long' && unit === 'day' && value < 0) {
-    const calendarDays = localCalendarDaysBetween(date, now);
+    const calendarDays = plainDateDiffDays(
+      plainDateFromDate(date),
+      plainDateFromDate(now),
+    );
     if (calendarDays < 1) {
       unit = 'hour';
       value = -Math.floor(absDiff / HOUR);
