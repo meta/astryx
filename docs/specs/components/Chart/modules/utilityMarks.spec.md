@@ -246,7 +246,7 @@ text.
 Rejected: a `band` option on `line()`, because it duplicates `band()` and cannot keep the band's own paint position.
 Rejected: `key`, `label` or `group` as the link, because none is a unique identity.
 Rejected: an owner registry that `line()` fills, because it would add code to every page that draws a line, linked or not.
-Rejected: any primary series as owner, because accessor, multicolor, WebGL and custom marks paint colors that their definition does not describe.
+Rejected: any primary series as owner, because accessor, multicolor and custom marks paint colors that their definition does not describe.
 Rejected: the line definition itself as `series`, because `band()` then resolves links itself, and every caller of a standalone band pays for that code.
 
 ### DEC-2 — An error bar follows its bar and takes that bar's x
