@@ -354,12 +354,106 @@ const headerCellRelative = stylex.create({
 // Drag State (ref-based, not React state — avoids re-renders during drag)
 // =============================================================================
 
+type InlineSizes = readonly [width: string, minWidth: string, maxWidth: string];
+
+function readInlineSizes(th: HTMLTableCellElement): InlineSizes {
+  return [th.style.width, th.style.minWidth, th.style.maxWidth];
+}
+
+function setInlineSizes(th: HTMLTableCellElement, sizes: InlineSizes) {
+  th.style.width = sizes[0];
+  th.style.minWidth = sizes[1];
+  th.style.maxWidth = sizes[2];
+}
+
+/**
+ * A resize writes each size as `calc(<n>px)`, so a commit during the resize
+ * that writes the same pixels still differs from the resize's own write.
+ */
+function markedWidth(px: string): string {
+  return `calc(${px})`;
+}
+
+/**
+ * The sizes React last wrote on a cell: the recorded sizes, except where the
+ * cell no longer holds the resize's own write. There a React commit wrote a
+ * new value during the resize.
+ */
+function committedSizes(s: ColumnSnapshot): InlineSizes {
+  const written = s.written;
+  if (written == null) {
+    return s.inlineSizes;
+  }
+  const current = readInlineSizes(s.th);
+  return [
+    current[0] === written[0] ? s.inlineSizes[0] : current[0],
+    current[1] === written[1] ? s.inlineSizes[1] : current[1],
+    current[2] === written[2] ? s.inlineSizes[2] : current[2],
+  ];
+}
+
+/** Writes a resize width on a header cell and keeps what React last wrote. */
+function writeResizeWidth(s: ColumnSnapshot, px: string) {
+  s.inlineSizes = committedSizes(s);
+  const marked = markedWidth(px);
+  setInlineSizes(s.th, [marked, marked, marked]);
+  s.written = readInlineSizes(s.th);
+}
+
+function restoreCommittedSizes(s: ColumnSnapshot) {
+  setInlineSizes(s.th, committedSizes(s));
+}
+
+/** Writes the resize's own sizes on a header cell as plain pixels. */
+function unmarkWrittenSizes(s: ColumnSnapshot) {
+  const written = s.written;
+  if (written == null) {
+    return;
+  }
+  const current = readInlineSizes(s.th);
+  setInlineSizes(s.th, [
+    current[0] === written[0] ? unmarked(current[0]) : current[0],
+    current[1] === written[1] ? unmarked(current[1]) : current[1],
+    current[2] === written[2] ? unmarked(current[2]) : current[2],
+  ]);
+}
+
+function unmarked(size: string): string {
+  return size.startsWith('calc(') && size.endsWith(')')
+    ? size.slice('calc('.length, -1)
+    : size;
+}
+
+/**
+ * Ends a resize. A flexible column the resize did not move, and a flexible
+ * last column, get back the sizes React last wrote, so each keeps its share
+ * of the row and the last one takes the room the others leave. Every other
+ * column keeps the resize's width, as plain pixels.
+ */
+function settleResize(drag: DragState) {
+  const lastIndex = drag.snapshots.length - 1;
+  drag.snapshots.forEach((s, i) => {
+    const moved = i === drag.resizeIndex || i === drag.neighborIndex;
+    if (s.flexible && (!moved || i === lastIndex)) {
+      restoreCommittedSizes(s);
+    } else {
+      unmarkWrittenSizes(s);
+    }
+  });
+}
+
 interface ColumnSnapshot {
   key: string;
   th: HTMLTableCellElement;
   initialWidth: number;
   minWidth: number;
   maxWidth: number;
+  /** Whether the column's declared width is proportional or absent. */
+  flexible: boolean;
+  /** The sizes React last wrote on the cell, kept up to date during the resize. */
+  inlineSizes: InlineSizes;
+  /** The sizes the resize last wrote, or `null` before its first write. */
+  written: InlineSizes | null;
 }
 
 interface DragState {
@@ -502,6 +596,9 @@ function ResizeHandle({
           key,
           th: cell,
           initialWidth: override ?? (rendered > 0 ? rendered : 0),
+          flexible: col != null && isProportionalColumn(col.width),
+          inlineSizes: readInlineSizes(cell),
+          written: null,
           minWidth: col
             ? resolveColumnMinWidth(col.width, configRef.current.minWidth)
             : minWidth,
@@ -535,10 +632,7 @@ function ResizeHandle({
       // Apply initial snapshot widths to ALL columns (freezes layout)
       const initialWidths = computeColumnWidths(drag, 0);
       snapshots.forEach((s, i) => {
-        const px = `${initialWidths[i]}px`;
-        s.th.style.width = px;
-        s.th.style.minWidth = px;
-        s.th.style.maxWidth = px;
+        writeResizeWidth(s, `${initialWidths[i]}px`);
       });
       setTableDragging(true);
 
@@ -554,10 +648,7 @@ function ResizeHandle({
         const widths = computeColumnWidths(d, rawDelta);
 
         d.snapshots.forEach((s, i) => {
-          const px = `${widths[i]}px`;
-          s.th.style.width = px;
-          s.th.style.minWidth = px;
-          s.th.style.maxWidth = px;
+          writeResizeWidth(s, `${widths[i]}px`);
         });
       }
 
@@ -590,10 +681,9 @@ function ResizeHandle({
           updates[s.key] = widths[i];
         });
 
-        // Don't clear inline styles — leave them in place so there's no flash
-        // between clearing and React re-rendering with the new columnWidths.
-        // The plugin's transformHeaderCell will set the same pixel values on
-        // the next render, seamlessly replacing these inline styles.
+        // An app that answers in this event commits before the next paint, so
+        // no frame shows the restored sizes.
+        settleResize(d);
 
         if (Object.keys(updates).length > 0) {
           configRef.current.onColumnResizeEnd?.(updates);
@@ -614,12 +704,11 @@ function ResizeHandle({
         dragStateRef.current = null;
         setTableDragging(false);
 
-        // Restore to pre-drag state by clearing all inline styles
-        d.snapshots.forEach(s => {
-          s.th.style.width = '';
-          s.th.style.minWidth = '';
-          s.th.style.maxWidth = '';
-        });
+        // Clearing the sizes would drop the declared width and floor that
+        // React wrote.
+        for (const s of d.snapshots) {
+          restoreCommittedSizes(s);
+        }
       }
 
       function cleanup() {
@@ -683,6 +772,9 @@ function ResizeHandle({
           key,
           th: cell,
           initialWidth: override ?? (rendered > 0 ? rendered : 0),
+          flexible: col != null && isProportionalColumn(col.width),
+          inlineSizes: readInlineSizes(cell),
+          written: null,
           minWidth: col
             ? resolveColumnMinWidth(col.width, configRef.current.minWidth)
             : minWidth,
@@ -711,10 +803,7 @@ function ResizeHandle({
       const widths = computeColumnWidths(drag, delta);
 
       snapshots.forEach((s, i) => {
-        const px = `${widths[i]}px`;
-        s.th.style.width = px;
-        s.th.style.minWidth = px;
-        s.th.style.maxWidth = px;
+        writeResizeWidth(s, `${widths[i]}px`);
       });
 
       // Build updates — all columns except the last (which flexes)
@@ -726,6 +815,8 @@ function ResizeHandle({
         }
         updates[s.key] = widths[i];
       });
+
+      settleResize(drag);
 
       if (Object.keys(updates).length > 0) {
         configRef.current.onColumnResizeEnd?.(updates);

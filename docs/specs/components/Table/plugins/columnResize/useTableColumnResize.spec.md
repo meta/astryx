@@ -41,11 +41,16 @@ callback, and the module's configuration remain uncontracted. This record is the
 canonical owner when they are recorded; today it states only the affordance, its
 extent, and its modality.
 
-Current width behavior is on record as the starting point for that later contract,
-and two parts of it are already known to be wrong: a drag snapshots every column to
-pixel widths, so proportional columns stop being proportional, and a trailing
-proportional column does not absorb the delta when the column before it is resized.
-Both are defects to correct there, not variations this record allows.
+Current width behavior is on record as the starting point for that later contract.
+A drag holds every resizable column at pixel widths while it runs. When it ends, a
+proportional column the drag did not move, and a trailing proportional column, get
+their declared sizing back, so they keep their share of the row. A cancelled drag
+gives every column the sizes it had before the drag.
+
+Two gaps remain. A column the drag moved keeps the drag's pixel widths, even when
+the app does not save that width, so a proportional column a person resized stops
+being proportional. A trailing pixel column keeps, as pixels, the room the other
+columns left it.
 
 ## Compatibility and migration
 
@@ -161,6 +166,11 @@ remain in `useTableColumnResize.doc.mjs`.
 - **PR2 — One measurement path.** Indicator extent reuses the module's existing
   shared resize observation of the table. Disclosure adds no observer, and extent
   measurement MUST NOT observe anything whose size the indicator itself changes.
+- **PR3 — The module keeps its width logic.** Its pointer drag, keyboard
+  resize and width measurement read and write column widths through the
+  header cells' layout. None of the shared engines that
+  `architecture:react-component-runtime` INV19 lists covers that, so the
+  module holds that code itself.
 
 ## Accessibility contract
 
