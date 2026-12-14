@@ -762,11 +762,32 @@ describe('ListInput', () => {
     expect(animate).not.toHaveBeenCalled();
     plain.unmount();
 
+    // The area around the list has room for the added row, so it enters in
+    // view. A row outside the area changes at once.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+      function (this: HTMLElement) {
+        const list = this.closest('ol');
+        if (list != null && this.parentElement === list) {
+          return createRect(Array.from(list.children).indexOf(this) * 40);
+        }
+        return {...createRect(0), bottom: 400, height: 400};
+      },
+    );
     render(<AnimatedList isAnimated />);
     fireEvent.click(screen.getByRole('button', {name: 'Add guest'}));
     await appliedChanges();
     expect(screen.getByDisplayValue('Linus')).toHaveFocus();
     expect(reported).toHaveBeenCalled();
+    // The added record's row enters on the shared layout motion: it fades
+    // in while its parts slide in.
+    const addedRow = screen
+      .getByDisplayValue('Linus')
+      .closest<HTMLElement>('li')!;
+    const addedAnimationIndex = animate.mock.contexts.indexOf(addedRow);
+    expect(addedAnimationIndex).toBeGreaterThanOrEqual(0);
+    expect(animate.mock.calls[addedAnimationIndex][0][0]).toMatchObject({
+      opacity: 0,
+    });
     const afterAdd = reported.mock.calls.length;
     fireEvent.click(screen.getByRole('button', {name: 'Remove guest 1'}));
     expect(reported.mock.calls.length).toBeGreaterThan(afterAdd);
