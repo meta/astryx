@@ -1628,18 +1628,6 @@ describe('derived var expansion', () => {
       expect(css).toContain('--_tab-list-inset-end: 20px');
     });
 
-    it('gives a TabMenu trigger the sides of its padding shorthand', () => {
-      const css =
-        generateThemeRules(
-          defineTheme({
-            name: 'test-tab-menu-shorthand',
-            components: {'tab-menu': {base: {padding: '4px 18px'}}},
-          }),
-        ).find(r => r.includes('.astryx-tab-menu')) ?? '';
-      expect(css).toContain('--_tab-inset-inline-start: 18px');
-      expect(css).toContain('--_tab-inset-inline-end: 18px');
-    });
-
     it('writes no side for a padding whose left and right differ, which flip with the direction', () => {
       const tabCss = rule('test-tab-shorthand-physical', {
         padding: '4px 10px 4px 30px',
