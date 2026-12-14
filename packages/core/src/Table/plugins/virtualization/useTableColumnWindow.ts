@@ -33,6 +33,7 @@ import {
   type TableColumnFocusProps,
   type TableColumnSegment,
 } from '../../tableColumnWindowing';
+import {isTableRowErrorCell} from '../../../privateAttributes/tableRowError.stylex';
 
 export interface UseTableColumnWindowOptions {
   initialViewportWidth: number;
@@ -68,7 +69,12 @@ function getColumnViolation(table: HTMLTableElement): string | undefined {
       continue;
     }
     for (const cell of Array.from(row.cells)) {
-      if (cell.getAttribute('aria-hidden') !== 'true' && cell.colSpan > 1) {
+      // A failed row's one error cell spans the row, as a row gap does.
+      if (
+        cell.getAttribute('aria-hidden') !== 'true' &&
+        !isTableRowErrorCell(cell) &&
+        cell.colSpan > 1
+      ) {
         return 'a cell spans columns';
       }
     }
