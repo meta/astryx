@@ -365,9 +365,8 @@ export function SegmentedControl({
       // not disabled by its own isDisabled, else the first.
       tabStopOrder: orderTabStop,
       wrap: true,
-      // All four arrows, as the WAI-ARIA radio group pattern binds them:
-      // ArrowDown acts as next and ArrowUp as previous, in DOM order; the
-      // horizontal pair follows the visual direction.
+      // The radio role binds all four arrows. The vertical pair keeps DOM
+      // order in right-to-left layouts.
       orientation: 'both',
     });
 
@@ -383,6 +382,14 @@ export function SegmentedControl({
         onKeyDownProp?.(e);
       }
       if (e.defaultPrevented) {
+        return;
+      }
+      // A vertical toolbar moves between its controls with ArrowDown and
+      // ArrowUp, so inside one those keys stay with the toolbar.
+      if (
+        (e.key === 'ArrowDown' || e.key === 'ArrowUp') &&
+        isInVerticalToolbar(e.currentTarget)
+      ) {
         return;
       }
       hint.onKeyDown(e);
@@ -523,4 +530,16 @@ function orderTabStop(list: HTMLElement): ReadonlyArray<HTMLElement> {
   return stop == null
     ? []
     : [stop, ...segments.filter(segment => segment !== stop)];
+}
+
+/**
+ * Whether the nearest toolbar around the control is a vertical one. A popover
+ * ends the search, as it does for Toolbar's own navigation.
+ */
+function isInVerticalToolbar(group: HTMLElement): boolean {
+  const boundary = group.parentElement?.closest('[role="toolbar"], [popover]');
+  return (
+    boundary?.getAttribute('role') === 'toolbar' &&
+    boundary.getAttribute('aria-orientation') === 'vertical'
+  );
 }

@@ -28,6 +28,7 @@ import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 import {SegmentedControl} from './SegmentedControl';
 import {SegmentedControlItem} from './SegmentedControlItem';
 import {SizeProvider} from '../SizeContext/SizeContext';
+import {Toolbar} from '../Toolbar/Toolbar';
 import {
   getAllInjectedCss,
   getForcedColorsRules,
@@ -769,6 +770,41 @@ describe('SegmentedControl keyboard navigation', () => {
       list.focus();
       await user.keyboard('{ArrowUp}');
       expect(handleChange).toHaveBeenLastCalledWith('grid');
+      expect(grid).toHaveFocus();
+    });
+
+    it('leaves ArrowDown and ArrowUp to an enclosing vertical toolbar', async () => {
+      const user = userEvent.setup();
+      render(
+        <Toolbar
+          label="Actions"
+          orientation="vertical"
+          startContent={
+            <>
+              <button type="button">Before</button>
+              <SegmentedControl value="list" onChange={() => {}} label="View">
+                <SegmentedControlItem value="list" label="List" />
+                <SegmentedControlItem value="grid" label="Grid" />
+              </SegmentedControl>
+              <button type="button">After</button>
+            </>
+          }
+        />,
+      );
+      const before = screen.getByRole('button', {name: 'Before'});
+      const list = screen.getByRole('radio', {name: 'List'});
+      const grid = screen.getByRole('radio', {name: 'Grid'});
+      const after = screen.getByRole('button', {name: 'After'});
+
+      before.focus();
+      await user.keyboard('{ArrowDown}');
+      expect(list).toHaveFocus();
+      await user.keyboard('{ArrowDown}');
+      expect(grid).toHaveFocus();
+      // The toolbar moves on past the last segment instead of wrapping.
+      await user.keyboard('{ArrowDown}');
+      expect(after).toHaveFocus();
+      await user.keyboard('{ArrowUp}');
       expect(grid).toHaveFocus();
     });
   });
