@@ -60,7 +60,9 @@ describe("a press scale under a theme with reducedMotion: 'always'", () => {
   for (const source of SOURCES) {
     it(`${source}: every press scale reads the theme's reduced-motion factor`, async () => {
       const scales = (await compiledRules(source)).filter(rule =>
-        rule.includes('var(--_astryx-press-scale,0.98)'),
+        // Every press scale, the old literal included: the minified literal
+        // reads `.98`, so filter on the variable alone.
+        rule.includes('var(--_astryx-press-scale,'),
       );
       expect(scales.length).toBeGreaterThan(0);
       for (const rule of scales) {
