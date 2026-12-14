@@ -14,14 +14,14 @@ import type {ContentBlock} from '../../generated/docsRegistry';
 
 export function ContentBlockRenderer({
   block,
-  rich,
+  richProse,
 }: {
   block: ContentBlock;
-  rich?: boolean;
+  richProse?: boolean;
 }) {
   switch (block.type) {
     case 'prose':
-      return <ProseBlock text={block.text ?? ''} rich={rich} />;
+      return <ProseBlock text={block.text ?? ''} rich={richProse} />;
     case 'heading': {
       const headingBlock = block as ContentBlock & {
         level?: 3 | 4 | 5 | 6;
@@ -45,7 +45,7 @@ export function ContentBlockRenderer({
         <TableBlock
           headers={block.headers ?? []}
           rows={block.rows ?? []}
-          rich={rich}
+          rich={richProse}
         />
       );
     case 'list':
@@ -69,7 +69,7 @@ export function ContentBlockRenderer({
             typeof item === 'string' ? item : item.text,
           )}
           listStyle={block.style}
-          rich={rich}
+          rich={richProse}
         />
       );
     case 'image':

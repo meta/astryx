@@ -13,7 +13,7 @@ export const docs = {
   placement: {parent: 'namespace:visualization', slot: 'guides', order: 0},
   category: 'guide',
   description:
-    'The Data visualization pages: chart types and anatomy, foundations, layout and interactions, accessibility, and references.',
+    'The Data visualization pages: chart types and anatomy, styling, layout and interactions, and accessibility.',
   sections: [
     {
       id: 'overview',
@@ -28,10 +28,9 @@ export const docs = {
           style: 'unordered',
           items: [
             'Chart types & anatomy: {@link namespace:chart-types-and-anatomy}',
-            'Foundations: {@link namespace:foundations}',
+            'Styling: {@link namespace:foundations}',
             'Layout & interactions: {@link namespace:layout-and-interactions}',
             'Accessibility: {@link namespace:accessibility}',
-            'References: {@link namespace:references}',
           ],
         },
       ],

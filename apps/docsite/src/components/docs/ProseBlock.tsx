@@ -4,7 +4,7 @@
 
 import * as stylex from '@stylexjs/stylex';
 import {Text} from '@astryxdesign/core/Text';
-import {renderInlineMarkdown} from './inlineMarkdown';
+import {renderInlineMarkdown, renderRichInlineMarkdown} from './inlineMarkdown';
 import {layout} from '../../layout.stylex';
 
 const styles = stylex.create({
@@ -16,7 +16,7 @@ const styles = stylex.create({
 export function ProseBlock({text, rich}: {text: string; rich?: boolean}) {
   return (
     <Text as="p" display="block" xstyle={styles.prose}>
-      {renderInlineMarkdown(text, rich)}
+      {rich ? renderRichInlineMarkdown(text) : renderInlineMarkdown(text)}
     </Text>
   );
 }

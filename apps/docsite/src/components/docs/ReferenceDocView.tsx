@@ -159,7 +159,9 @@ export function ReferenceDocView({
   movedAnchors,
   navigation,
   panel,
-  rich,
+  hasTabs,
+  panelIntro,
+  richProse,
 }: {
   title: string;
   description: string;
@@ -169,8 +171,10 @@ export function ReferenceDocView({
   emphasizeSubheadings?: boolean;
   movedAnchors?: Record<string, string>;
   navigation?: ReactNode;
-  rich?: boolean;
-  panel?: {id: string; labelledBy: string; anchor: string};
+  hasTabs?: boolean;
+  panelIntro?: ReactNode;
+  richProse?: boolean;
+  panel?: {id: string; labelledBy: string; anchor?: string};
 }) {
   const {sectionIds, blockIds, outline} = buildOutline(sections);
   const headings = showsSectionHeadings(sections);
@@ -325,8 +329,7 @@ export function ReferenceDocView({
                 <ContentBlockRenderer
                   key={blockIndex}
                   block={block}
-
-                  rich={rich}
+                  richProse={richProse}
                 />
               );
             })}
@@ -335,11 +338,11 @@ export function ReferenceDocView({
       </VStack>
     );
   });
-
   return (
     <DocPageLayout
       title={title}
       description={description}
+      hasTabs={hasTabs}
       navigation={navigation}
       outline={
         headings
@@ -374,6 +377,7 @@ export function ReferenceDocView({
           <VStack
             gap={10}
             xstyle={emphasizeSubheadings && styles.sectionSpacing}>
+            {panelIntro}
             {content}
           </VStack>
         </div>

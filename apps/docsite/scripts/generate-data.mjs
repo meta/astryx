@@ -43,6 +43,7 @@ import {
   MOVED_GUIDE_ANCHORS,
   movedAnchorRedirects,
   mergeFlatTopics,
+  mergeVisualizationTokenReference,
   namespacePage,
   rootNamespacePages,
   routeSlug,
@@ -2094,7 +2095,14 @@ async function generateDocsRegistry() {
   // redirects to its section there. Guides under GUIDE_PAGE_NAMESPACES keep a
   // flat page whose slug is the route with "/" as "-", so
   // `cli/component-lookups` is /docs/cli-component-lookups.
-  const tree = await docsTreePages();
+  const unmergedTree = await docsTreePages();
+  const tree = {
+    ...unmergedTree,
+    ...mergeVisualizationTokenReference(
+      unmergedTree.pages,
+      unmergedTree.redirects,
+    ),
+  };
   for (const page of tree.pages) {
     if (docTopics.some(topic => topic.topic === page.topic)) {
       throw new Error(

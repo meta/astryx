@@ -506,3 +506,85 @@ export function mergeFlatTopics(topics) {
   }
   return {topics: topics.filter(topic => !dropped.has(topic.topic)), redirects};
 }
+
+/** Project the CLI's existing palette guides into the Colors & styling tab. */
+export function mergeVisualizationTokenReference(pages, redirects) {
+  const host = pages.find(page => page.topic === 'visualization-foundations');
+  const reference = pages.find(
+    page => page.topic === 'visualization-references',
+  );
+  if (
+    !host ||
+    !reference ||
+    !host.sections.some(section => section.id === 'guidelines-chart-styling')
+  )
+    return {pages, redirects};
+  const palettes = new Set(['categorical', 'sequential', 'diverging']);
+  const referenceColor = reference.sections.find(
+    section => section.id === 'reference',
+  );
+  const referenceColorTarget =
+    '/docs/visualization-foundations?tab=guidelines#color-sets-reference-color';
+  const tokenSections = reference.sections.filter(section =>
+    palettes.has(section.id),
+  );
+  const destination = '/docs/visualization-foundations?tab=tokens';
+  const moved = {...redirects, 'visualization-references': destination};
+  for (const [slug, href] of Object.entries(redirects)) {
+    if (!href.startsWith('/docs/visualization-references#')) continue;
+    const anchor = href.split('#')[1];
+    if (palettes.has(anchor)) moved[slug] = destination + '#' + anchor;
+    if (anchor === 'reference') moved[slug] = referenceColorTarget;
+  }
+  for (const [guide, anchor] of [
+    ['surface', 'chart-surface'],
+    ['typography', 'typography'],
+    ['axes-and-gridlines', 'axes-and-gridlines'],
+    ['marks', 'chart-marks'],
+    ['legends', 'legends'],
+    ['tooltips', 'tooltips'],
+    ['annotations', 'annotations'],
+  ]) {
+    moved[`visualization-references-chart-${guide}-tokens`] =
+      `/docs/visualization-foundations?tab=guidelines#chart-styling-${anchor}`;
+  }
+  const guidance = host.sections.map(section => {
+    if (section.id !== 'guidelines-color-sets' || !referenceColor)
+      return section;
+    const colorHeading = section.content.findIndex(
+      block => block.type === 'heading' && block.text === 'Reference color',
+    );
+    if (colorHeading === -1)
+      throw new Error('docs: missing the Reference color guidance heading.');
+    const example = section.content.findIndex(
+      (block, index) => index > colorHeading && block.type === 'heading',
+    );
+    const at = example === -1 ? section.content.length : example;
+    return {
+      ...section,
+      content: [
+        ...section.content.slice(0, at),
+        ...referenceColor.content,
+        ...section.content.slice(at),
+      ],
+    };
+  });
+  const sections = tokenSections.map(section => ({
+    ...section,
+    id: 'tokens-' + section.id,
+    content: section.content.filter(
+      block =>
+        section.id !== 'categorical' ||
+        block.type !== 'prose' ||
+        !block.text.startsWith('Each token’s light and dark value is in '),
+    ),
+  }));
+  return {
+    pages: pages
+      .filter(page => page !== reference)
+      .map(page =>
+        page === host ? {...page, sections: [...guidance, ...sections]} : page,
+      ),
+    redirects: moved,
+  };
+}

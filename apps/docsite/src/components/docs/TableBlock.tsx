@@ -14,7 +14,9 @@ import {Card} from '@astryxdesign/core/Card';
 import {HStack} from '@astryxdesign/core/Layout';
 import {Icon, getIconRegistry} from '@astryxdesign/core/Icon';
 import type {IconName} from '@astryxdesign/core/Icon';
-import {renderInlineMarkdown} from './inlineMarkdown';
+import {renderInlineMarkdown, renderRichInlineMarkdown} from './inlineMarkdown';
+import {findTableModes} from './tableModes';
+import {tableModePlugin} from './tableModePlugin';
 
 const styles = stylex.create({
   tableCard: {maxWidth: 'var(--docs-table-max-width)'},
@@ -42,7 +44,11 @@ function renderCellContent(value: string, header: string, rich?: boolean) {
     );
   }
 
-  return <Text>{renderInlineMarkdown(value, rich)}</Text>;
+  return (
+    <Text>
+      {(rich ? renderRichInlineMarkdown : renderInlineMarkdown)(value)}
+    </Text>
+  );
 }
 
 export function TableBlock({
@@ -75,11 +81,18 @@ export function TableBlock({
       renderCellContent((item[h] as string) ?? '', h, rich),
   }));
 
+  const modes = findTableModes(headers, rows);
+
   return (
     <Card xstyle={styles.tableCard}>
       <Table
         data={data}
         columns={columns}
+        plugins={
+          modes == null
+            ? undefined
+            : {modeColumns: tableModePlugin(columns, modes)}
+        }
         density="spacious"
         dividers="rows"
         hasHover

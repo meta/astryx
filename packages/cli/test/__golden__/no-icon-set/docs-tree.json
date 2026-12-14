@@ -1510,7 +1510,23 @@
   "visualization/foundations": {
     "type": "docs.node",
     "children": [
-      "visualization/foundations/data-colors-in-renderers"
+      "visualization/foundations/data-colors-in-renderers",
+      "visualization/foundations/chart-color-guidance"
+    ],
+    "mentions": []
+  },
+  "visualization/foundations/chart-color-guidance": {
+    "type": "docs.detail",
+    "sections": [
+      "guidelines-use-colors-across-themes",
+      "guidelines-color-sets",
+      "guidelines-chart-styling",
+      "implementation-use-astryx-data-colors-in-chart-renderers",
+      "implementation-assign-colors-to-series",
+      "implementation-use-your-own-colors",
+      "implementation-assign-colors-to-numeric-ranges",
+      "implementation-apply-the-same-roles-in-other-renderers",
+      "implementation-style-a-recharts-chart-with-theme-tokens"
     ],
     "mentions": []
   },
@@ -1552,14 +1568,38 @@
   "visualization/references": {
     "type": "docs.node",
     "children": [
-      "visualization/references/references-about"
+      "visualization/references/chart-categorical-colors",
+      "visualization/references/chart-sequential-colors",
+      "visualization/references/chart-reference-colors",
+      "visualization/references/chart-diverging-colors"
     ],
     "mentions": []
   },
-  "visualization/references/references-about": {
+  "visualization/references/chart-categorical-colors": {
     "type": "docs.detail",
     "sections": [
-      "references-about"
+      "categorical"
+    ],
+    "mentions": []
+  },
+  "visualization/references/chart-diverging-colors": {
+    "type": "docs.detail",
+    "sections": [
+      "diverging"
+    ],
+    "mentions": []
+  },
+  "visualization/references/chart-reference-colors": {
+    "type": "docs.detail",
+    "sections": [
+      "reference"
+    ],
+    "mentions": []
+  },
+  "visualization/references/chart-sequential-colors": {
+    "type": "docs.detail",
+    "sections": [
+      "sequential"
     ],
     "mentions": []
   },

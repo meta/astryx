@@ -80,7 +80,8 @@ function LayoutInteractionsTabs({
 
       hiddenHeadingId={hiddenHeadings[tab]}
       emphasizeSubheadings
-      rich
+      richProse
+      hasTabs
       navigation={
         <TabList
           value={tab}
@@ -121,7 +122,7 @@ export function LayoutInteractionsDocView(
 
           hiddenHeadingId={hiddenHeadings.guidelines}
           emphasizeSubheadings
-          rich
+          richProse
         />
       }>
       <LayoutInteractionsTabs {...props} />

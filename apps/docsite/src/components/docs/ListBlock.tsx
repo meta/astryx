@@ -5,7 +5,7 @@
 import {Badge} from '@astryxdesign/core/Badge';
 import {Table} from '@astryxdesign/core/Table';
 import {List, ListItem} from '@astryxdesign/core/List';
-import {renderInlineMarkdown} from './inlineMarkdown';
+import {renderInlineMarkdown, renderRichInlineMarkdown} from './inlineMarkdown';
 
 export function ListBlock({
   items,
@@ -64,7 +64,10 @@ export function ListBlock({
   return (
     <List density="compact" listStyle={resolvedListStyle}>
       {items.map((item, i) => (
-        <ListItem key={i} label={renderInlineMarkdown(item, rich)} />
+        <ListItem
+          key={i}
+          label={(rich ? renderRichInlineMarkdown : renderInlineMarkdown)(item)}
+        />
       ))}
     </List>
   );
