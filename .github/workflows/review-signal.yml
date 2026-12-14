@@ -536,6 +536,29 @@ jobs:
                 }
                 throw readError;
               }
+              if (pr.changed_files > GITHUB_FILE_LIMIT) {
+                // Git named every file, so a marker an earlier failed read posted
+                // no longer holds: remove it. Like posting it, no read or delete
+                // of a comment fails this run.
+                try {
+                  const comments = await github.paginate(github.rest.issues.listComments, {
+                    owner, repo, issue_number: pr.number, per_page: 100,
+                  });
+                  const stale = comments.filter((c) =>
+                    c.user?.type === 'Bot' && (c.body || '').startsWith(UNCLASSIFIABLE_MARKER));
+                  for (const marker of stale) {
+                    try {
+                      await github.rest.issues.deleteComment({
+                        owner, repo, comment_id: marker.id,
+                      });
+                    } catch (e) {
+                      if (e.status !== 404) core.warning(`Could not remove the marker comment: ${e.message}`);
+                    }
+                  }
+                } catch (e) {
+                  core.warning(`Could not read the comments; a marker comment may stay: ${e.message}`);
+                }
+              }
             }
             if (allFiles.length !== pr.changed_files) {
               throw new Error(

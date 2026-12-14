@@ -689,6 +689,30 @@ describe("a comment's run, which reports on main's head, never turns it red for 
     expect(same.mutations.deleteComment).not.toHaveBeenCalled();
   });
 
+  it('removes the marker once a later run reads every file from git', async () => {
+    const failed = await runSignal({eventName: 'issue_comment', ...huge});
+    const body = failed.mutations.createComment.mock.calls[0][0].body;
+    const read = await runSignal({
+      eventName: 'issue_comment',
+      changedFiles: 3001,
+      files: listed,
+      gitOutput: Array.from(
+        {length: 3001},
+        (_, i) => `M\0packages/core/src/F${i}.tsx\0`,
+      ).join(''),
+      comments: [
+        {id: 7, user: bot, body},
+        {id: 8, user: {login: 'someone', type: 'User'}, body},
+      ],
+    });
+    expect(read.core.setFailed).not.toHaveBeenCalled();
+    expect(read.mutations.createComment).not.toHaveBeenCalled();
+    expect(read.mutations.deleteComment).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({comment_id: 7}),
+    );
+    expect(gates(read).at(-1).description).not.toMatch(/not classified/);
+  });
+
   it('never fails the run on main for the comment: a failed post or a failed read warns, and the gate is still pending', async () => {
     for (const fault of [
       {
