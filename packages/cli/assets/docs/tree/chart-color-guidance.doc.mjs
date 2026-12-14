@@ -160,7 +160,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Each state’s color shows fictional average weekly sales per store, not total sales across the state. Colors run from pale blue for lower sales to deep violet for higher sales. Gray means no data. Boundaries: [U.S. Atlas](https://github.com/topojson/us-atlas).',
+          text: 'Each state’s color shows fictional average weekly sales per store, not total sales across the state. Colors run from pale blue for lower sales to deep violet for higher sales. Gray means no data. The map uses state boundaries from [U.S. Atlas](https://github.com/topojson/us-atlas).',
         },
         {
           type: 'heading',
@@ -253,7 +253,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'U.S. online retail sales reached 16% of total retail sales in Q2 2020, the highest share that year. The dashed line marks a sample 12% target. Source: [U.S. Census Bureau, via FRED](https://fred.stlouisfed.org/series/ECOMPCTSA).',
+          text: 'In Q2 2020, online sales reached 16% of U.S. retail sales, according to [Census Bureau data published on FRED](https://fred.stlouisfed.org/series/ECOMPCTSA). The dashed line marks an example target of 12%.',
         },
         {
           type: 'heading',
