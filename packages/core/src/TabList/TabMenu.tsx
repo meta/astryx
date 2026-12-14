@@ -40,8 +40,10 @@ import {useMenuOverflow} from '../DropdownMenu/useMenuOverflow';
 import {useTabListContext} from './TabListContext';
 import type {TabListSize} from './TabListContext';
 import {tabScope} from './tab.markers.stylex';
-import {tabEdgeStop} from '../Layout/edgeCompensation.internal.stylex';
-import {tabInset} from './tabInset.stylex';
+import {
+  tabEdgeStop,
+  tabInset,
+} from '../Layout/edgeCompensation.internal.stylex';
 import {tabFocusRing} from './tabFocusRing.stylex';
 import {composeEventHandlers, mergeProps} from '../utils';
 import {useMergedRefs} from '../hooks/useMergedRefs';
