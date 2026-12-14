@@ -44,8 +44,8 @@ extent, and its modality.
 Current width behavior is on record as the starting point for that later contract.
 A drag holds every resizable column at pixel widths while it runs. When it ends, a
 proportional column the drag did not move, and a trailing proportional column, get
-their declared sizing back, so they keep their share of the row. A cancelled drag
-gives every column the sizes it had before the drag.
+their declared sizing back, so they keep their share of the row. A cancelled resize
+restores the sizes from before the drag; it never clears an inline width.
 
 Two gaps remain. A column the drag moved keeps the drag's pixel widths, even when
 the app does not save that width, so a proportional column a person resized stops
