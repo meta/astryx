@@ -70,6 +70,9 @@ async function runSignal({
   files = [{filename: 'README.md', status: 'modified'}],
   // What `git diff --name-status -z` prints for a pull request read from git.
   gitOutput = '',
+  // The error a failing git fetch throws, as @actions/exec does on a nonzero
+  // exit (null: every git call succeeds).
+  gitFetchError = null,
   // The pull request's comments, oldest first.
   comments = [],
   // An Error deleteComment throws (a comment another run removed first).
@@ -217,11 +220,16 @@ async function runSignal({
   };
   const core = {info: vi.fn(), warning: vi.fn(), setFailed: vi.fn(), summary};
   const exec = {
-    getExecOutput: vi.fn(async (command, args) => ({
-      exitCode: 0,
-      stdout: args.includes('diff') ? gitOutput : '',
-      stderr: '',
-    })),
+    getExecOutput: vi.fn(async (command, args) => {
+      if (gitFetchError !== null && args.includes('fetch')) {
+        throw new Error(gitFetchError);
+      }
+      return {
+        exitCode: 0,
+        stdout: args.includes('diff') ? gitOutput : '',
+        stderr: '',
+      };
+    }),
   };
   const execute = new Function(
     'github',
@@ -510,7 +518,12 @@ describe("a comment's run, which reports on main's head, never turns it red for 
     filename: `packages/core/src/F${i}.tsx`,
     status: 'modified',
   }));
-  const huge = {changedFiles: 5118, files: listed};
+  // Git cannot name the files either: the fetch fails.
+  const huge = {
+    changedFiles: 5118,
+    files: listed,
+    gitFetchError: "The process '/usr/bin/git' failed with exit code 128",
+  };
   const ownerApproval = [
     {
       user: {login: 'engineer'},
@@ -550,11 +563,17 @@ describe("a comment's run, which reports on main's head, never turns it red for 
         expect.objectContaining({name: 'needs:code-review'}),
       );
       expect(h.mutations.createComment).toHaveBeenCalledOnce();
-      expect(h.mutations.createComment.mock.calls[0][0].body).toContain(
-        'GitHub returned 3000 of 5118 changed files',
+      const marker = h.mutations.createComment.mock.calls[0][0].body;
+      expect(marker).toContain(
+        'git could not name the files of its 5118 changes',
       );
+      expect(marker).toContain(
+        "The process '/usr/bin/git' failed with exit code 128",
+      );
+      expect(marker).toContain('The next owner command reads the files again.');
+      expect(marker).not.toMatch(/split/);
       expect(h.summaryLines.join('')).toMatch(
-        /PR #42: GitHub returned 3000 of 5118 changed files/,
+        /PR #42: git could not name the files of its 5118 changes/,
       );
     }
   });
@@ -640,7 +659,7 @@ describe("a comment's run, which reports on main's head, never turns it red for 
     expect(raced.mutations.updateComment).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         comment_id: 7,
-        body: expect.stringContaining('3000 of 5200'),
+        body: expect.stringContaining('the files of its 5200 changes'),
       }),
     );
     expect(raced.mutations.deleteComment).toHaveBeenCalledExactlyOnceWith(
