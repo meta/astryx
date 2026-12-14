@@ -154,7 +154,7 @@ export function ProductSeriesDemoBlock({entry}: DemoProps) {
       entry={entry}
       controls={
         <Switch
-          label="Group into Other"
+          label="Group lower-selling products"
           labelPosition="start"
           size="sm"
           value={groupTail}
