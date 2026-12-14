@@ -21,9 +21,7 @@
   "packages/core/src/Switch/useSwitchTouch.ts": [
     "import:gestures/PressTracker"
   ],
-  "packages/core/src/TabList/Tab.tsx": [":active"],
   "packages/core/src/Thumbnail/Thumbnail.tsx": [":active", ":active"],
-  "packages/core/src/TopNav/TopNavItem.tsx": [":active"],
   "packages/core/src/gestures/GestureHost.ts": ["import:gestures/PressTracker"],
   "packages/core/src/gestures/index.ts": [
     "import:gestures/PressTracker",
