@@ -674,7 +674,8 @@ one removal merged ahead of the decision to allow it.
   MUST NOT derive deprecation eligibility, a final-patch-to-minor wait, or an
   exception requirement from it.
 - **FR37 — Every minor has an owner-named target and a manifest generated at the
-  cut.** The owner names the target version on `main` (FR46). The minor's breaking set
+  cut.** The release owner names the exact target version on `main` (FR46); Cindy or
+  Ivor (`@imdreamrunner`) may name that the next plan is a minor (FR51). The minor's breaking set
   is the set of `[breaking]` Changesets merged for it. At the cut the release generates
   its manifest from the consumed Changesets as authored (FR41) — the breaking ones are
   the minor's migration inventory, the rest its compatible fixes — and freezes it with
@@ -744,7 +745,8 @@ one removal merged ahead of the decision to allow it.
   FR11, and applicable registry identity contracts.
 - **FR46 — Main declares the next planned version.** The fixed package group's
   version in main's `package.json` files is the owner-selected next release plan. A
-  release owner may raise or lower it before a cut; after a cut, changing it affects
+  release owner may raise or lower it before a cut, and Cindy or Ivor (`@imdreamrunner`)
+  may raise it to the minor successor (FR51); after a cut, changing it affects
   only main's future plan because the release branch remains bound to its cut
   declaration. Pending Changesets do not derive or promote the version. Pull-request
   lint does not compare main's declaration with the newest stable tag or an active
