@@ -119,10 +119,11 @@ const BUILT_LINE = "Before you deliver a build, run `astryx doctor --built <dir>
 /**
  * The same check where the CLI also exports pages. An exported page carries
  * its own checks, so agents that ran doctor after every export were checking
- * a file the export had already checked.
+ * a file the export had already checked. The first sentence stays as it is,
+ * so a page or a build that is not shared still gets its doctor run.
  */
 const BUILT_AND_SHARED_LINE =
-  "Before you deliver an app build, run `astryx doctor --built <dir>`; don't deliver it if it fails. A page you share with `experimental export` needs no doctor run: the export checks the one file it writes.";
+  "Before you deliver a build, run `astryx doctor --built <dir>`; don't deliver it if it fails. A page you only share as one file with `experimental export` needs no doctor run: the export checks the file it writes.";
 
 const MANAGED_MARKER_TEXT = /(?:ASTRYX|XDS):(START|END)/u;
 

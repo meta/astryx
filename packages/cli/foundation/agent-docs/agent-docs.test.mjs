@@ -103,12 +103,11 @@ describe('generateCompressedIndex', () => {
     expect(result).toContain('<!-- ASTRYX:END -->');
   });
 
-  it('scopes doctor --built to app builds where the CLI exports pages, since an export checks its own file', () => {
+  it('exempts a page only shared with experimental export from doctor --built where the CLI exports pages', () => {
     const block = generateCompressedIndex('0.7.17', {builtCheck: true, exportCheck: true});
     expect(block).toContain(
-      "Before you deliver an app build, run `astryx doctor --built <dir>`; don't deliver it if it fails. A page you share with `experimental export` needs no doctor run: the export checks the one file it writes.",
+      "Before you deliver a build, run `astryx doctor --built <dir>`; don't deliver it if it fails. A page you only share as one file with `experimental export` needs no doctor run: the export checks the file it writes.",
     );
-    expect(block).not.toContain('Before you deliver a build,');
     expect(generateCompressedIndex('0.7.17', {exportCheck: true})).not.toContain('doctor --built');
   });
 
@@ -429,7 +428,7 @@ describe('generateCompressedIndex', () => {
       builtCheck: true,
       exportCheck: true,
     });
-    expect(withDoctor).toContain(`the export checks the one file it writes.\n${share}\n`);
+    expect(withDoctor).toContain(`the export checks the file it writes.\n${share}\n`);
     expect(generateCompressedIndex('1.0.0', {topics: []})).not.toContain(
       'experimental export',
     );
