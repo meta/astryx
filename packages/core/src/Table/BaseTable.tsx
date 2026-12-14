@@ -85,7 +85,7 @@ import {
   bodyRowPlacement,
   TableRowPlacementContext,
 } from './TableRowPlacementContext';
-import {mergeProps} from '../utils';
+import {mergeProps} from '../utils/mergeProps';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {internByIdentity} from './internByIdentity';
 import {

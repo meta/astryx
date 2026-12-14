@@ -52,7 +52,7 @@ import {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {CheckboxInput} from '../../../CheckboxInput';
-import {mergeRefs} from '../../../utils';
+import {mergeRefs} from '../../../utils/mergeRefs';
 import type {TablePlugin, TableColumn, BodyRowRenderProps} from '../../types';
 import {pixel} from '../../columnUtils';
 import {

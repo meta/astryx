@@ -37,7 +37,7 @@ import {
   hasTableContextActions,
   wrapInTableContextMenu,
 } from './tableContextMenu';
-import {mergeProps} from '../utils';
+import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {composeEventHandlers} from '../utils/composeEventHandlers';

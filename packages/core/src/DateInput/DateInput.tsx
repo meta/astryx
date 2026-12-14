@@ -73,7 +73,8 @@ import {
 import {NativeDateField} from './NativeDateField';
 import {TouchDateField} from './TouchDateField';
 import {useTooltip} from '../Tooltip';
-import {getInputARIA, isImeKeyEvent} from '../utils';
+import {getInputARIA, joinAriaIDs} from '../utils/inputAria';
+import {isImeKeyEvent} from '../utils/ime';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import type {CalendarSystem} from '../utils/calendarSystem';
@@ -198,8 +199,8 @@ export type {
 } from '../Field';
 export type {DateInputEntryError} from './useTypedDate';
 export type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
-import {mergeProps, isFocusDetached} from '../utils';
-import {joinAriaIDs} from '../utils/inputAria';
+import {mergeProps} from '../utils/mergeProps';
+import {isFocusDetached} from '../utils/isFocusDetached';
 import {
   useFieldInputStyling,
   type FieldInputBaseProps,

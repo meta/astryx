@@ -48,7 +48,7 @@ import {
 } from '../../../theme/tokens.stylex';
 import {focusOutlineProps} from '../../../utils/focusOutline.stylex';
 import {Icon} from '../../../Icon';
-import {mergeRefs} from '../../../utils';
+import {mergeRefs} from '../../../utils/mergeRefs';
 import {
   hasInteractiveAncestor,
   hasTextSelection,

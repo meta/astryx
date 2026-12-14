@@ -68,13 +68,11 @@ import {
   fontWeightVars,
   typeScaleVars,
 } from '../theme/tokens.stylex';
-import {
-  characterCount,
-  composeEventHandlers,
-  getKey,
-  groupItems,
-  mergeProps,
-} from '../utils';
+import {characterCount} from '../utils/characters';
+import {composeEventHandlers} from '../utils/composeEventHandlers';
+import {getKey} from '../utils/getKey';
+import {groupItems} from '../utils/groupItems';
+import {mergeProps} from '../utils/mergeProps';
 import {warnOnce} from '../utils/devWarning';
 import type {BaseProps} from '../BaseProps';
 import type {SearchContext, SearchableItem, SearchSource} from './types';

@@ -55,8 +55,7 @@ import {
 import {Icon, renderIconSlot, type IconType} from '../Icon';
 import {VisuallyHidden} from '../VisuallyHidden';
 import {useTooltip} from '../Tooltip';
-import {getInputARIA} from '../utils';
-import {joinAriaIDs} from '../utils/inputAria';
+import {getInputARIA, joinAriaIDs} from '../utils/inputAria';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
@@ -225,7 +224,9 @@ export type {
 } from '../Field';
 export type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
 import type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
-import {isImeKeyEvent, mergeProps, mergeRefs} from '../utils';
+import {isImeKeyEvent} from '../utils/ime';
+import {mergeProps} from '../utils/mergeProps';
+import {mergeRefs} from '../utils/mergeRefs';
 import type {BaseProps} from '../BaseProps';
 import {
   type FieldInputBaseProps,
