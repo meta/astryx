@@ -1,0 +1,218 @@
+{
+  "schemaVersion": 2,
+  "version": "0.7.25",
+  "branch": "release/v0.7.25",
+  "cutSha": "f4a172a9b9c83beccc5a9d7dcd9f80254fef3cd3",
+  "changesets": [
+    {
+      "path": ".changeset/doctor-typescript-fix-package-manager.md",
+      "sha256": "8850debbcbd934b530d2646a5fa36b414750e8e84c1f2f219414788b7d71fa95",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`astryx doctor`'s `core-props` check and `astryx experimental export`'s Core prop-name warning name the TypeScript and React types install commands with the project's package manager, such as `pnpm add -D typescript@6`, instead of always npm. When lockfiles of several package managers tie and nothing in the project picks one, they print no command and name the lockfiles instead.",
+      "contributors": [
+        "dante01yoon"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/dropdownmenu-drillin-close-arrow-docs.md",
+      "sha256": "28460768880154c1bac4f739b08b09893d74aa802c2894e4c1a1862edcd94557",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "DropdownMenuSubMenu: the drill-in docs name the close arrow as ArrowLeft, or ArrowRight in right-to-left, as the menu already behaves.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/field-label-secondary-color.md",
+      "sha256": "2c26144419845e9585ce1cd3782222bf6d5bf24a4139dcf1ea7c968fc37ef242",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "An enabled Field label draws in the secondary text colour again, as its description and the Optional or Required marker do; a disabled label keeps the disabled text colour. A recent release drew enabled labels in the primary text colour.",
+      "contributors": [
+        "josephfarina",
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/item-row-label-center.md",
+      "sha256": "f8ed95d4a3dd21b112e70c146858139ced6d32064e562419b910f3b5f927303e",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Item: an `onClick` or `href` row whose button or link is taller than its content, for example under app CSS that sets a minimum button height, now centers its label and description vertically in `align=\"center\"` (#14492)",
+      "contributors": [
+        "AbdulNafay42"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/layer-marker-takes-no-layout.md",
+      "sha256": "243fab8dd4f7143a770a3a40a6d987f9b0c32b3b11c797a6e64922f34b1b7bea",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "An overlay's position marker after its trigger no longer takes spacing, draws an empty chip, or adds page width or click area in a row whose app styles every child, such as `.row > * { display: inline-flex; padding: 4px 8px }`, in any layer, with or without `!important`, unless that rule also sets the marker's own box (its position, inset, size or visibility). Under an ancestor that creates a containing block for fixed elements (for example a transform, filter, perspective, `will-change` or `contain`), the marker is placed in that ancestor, so such a rule can still widen it. Before, the item after a trigger with a hover preview or a popover sat one gap further away than the others, beside an empty chip.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/listinput-core-blocks.md",
+      "sha256": "1b009013841039c0904cc3a2f47107242341078fb01ad64f7e995b65426c5221",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "`astryx template` lists ListInput's blocks among Core's component blocks: the \"Tag options\" showcase and the \"Mailing list\", \"Budget allocation\", and \"Family member declaration\" examples, which import ListInput from `@astryxdesign/core/ListInput`.",
+      "contributors": [
+        "ernestt"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/powersearchtoken-names-by-full-text.md",
+      "sha256": "c936aa616d83a0a24fa5708c47aa97e87b8940d63efd3603e7bbbbbd8081a223",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`PowerSearchToken`'s action and remove buttons are now named by all the text the token shows, its value included (\"Status: is Open\", \"Remove Status: is Open\"), so each button's name has the text its own token shows. In a locale whose token message puts the value first, the token shows that full text in one weight, as PowerSearch's own token does. Its JSDoc and docs now say what each prop does and how it differs from PowerSearch's own token.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/promote-listinput-to-core.md",
+      "sha256": "a82e0edf707b018a6f69f3f89d861359b76d4a539624a63dd61b25370b079db1",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "Promote `ListInput` to Core, imported from `@astryxdesign/core/ListInput` or the package root, with its types `ListInputProps`, `ListInputChange`, `ListInputColumn`, `ListInputRenderContext`, and `ListInputValueContext`. ListInput edits a short, ordered collection of simple records: each record renders each column's `renderInput` control, Add appends a record from `createItem`, Remove deletes one, and `onChange` reports each change with an `add`, `update`, or `remove` descriptor. An add or a removal is announced once the controlled value applies it, and moves focus then unless the user has moved focus to another element in the list's document since (inside a shadow root, a move between its own controls is not seen). Pass an `animatedLayout` handle from `useAnimatedLayout` to animate adds and removals on the same shared layout motion as `List`; without one the list changes at once. For canary users of `@astryxdesign/lab`: Lab no longer exports `ListInput` or its types, so import them from `@astryxdesign/core` or `@astryxdesign/core/ListInput`. Lab's `ListInput` animated without a handle, so a caller that wants the motion passes one. Pass `reorderable={createReorderable({onReorder})}` to give each record a reorder handle; a move goes to `onReorder`, never to `onChange`. As the input fields that follow the shared input-field styling rule do, it takes no root `xstyle`, `className`, or `style`: `containerXstyle`, `containerClassName`, and `containerStyle` style the Field box, and `controlXstyle`, `controlClassName`, and `controlStyle` style the `role=\"group\"` element that holds the records.",
+      "contributors": [
+        "ernestt"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/remove-comments-in-core-s-table-that-restate-the-kjqr.md",
+      "sha256": "dad0c64568852fc2645906a891ba687f6a6c2e2666ca68f24222e682198a1d6d",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "chore",
+      "headline": "Remove comments in Core's Table that restate the code, and review citations. No behavior change.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/table-glide-line-level-webkit.md",
+      "sha256": "fe7b327d0f9f4d43587c35ff7f1777bb308f11eee0847b0f7bbcdcd661f5afae",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Table: in Safari, while rows glide after a row's panel opens, a row's divider no longer steps 1 px between the pinned and the scrolling cells.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/table-page-utils-defining-module-imports.md",
+      "sha256": "b5e5348541096e7d0f3b8bcf85c2e2bae0ab023fa25d77b3be486b4487f9a24b",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "perf",
+      "headline": "Table, its plugins, and the date, time, menu, selector, typeahead, token and toolbar components it reaches import Core's internal utilities from their own modules instead of the `utils` index. A bundler that assigns modules to chunks by reachability, such as esbuild, then no longer counts the date utilities as reached from a table page. No behavior change.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/table-sticky-no-commit-layout.md",
+      "sha256": "4aa44da451c54fbef8770ef449e85b46cefe12d73c80d482b4230e3276543d73",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "perf",
+      "headline": "A Table with pinned columns (`useTableStickyColumns`) no longer reads layout inside each commit of the component that calls the hook, while its scroll container holds the same table. There, two updates in one frame now lay the page out once instead of twice. The edge shadows and the pinned dividers are unchanged.",
+      "contributors": [
+        "cixzhang",
+        "cheema-corellian"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/toast-viewport-loads-with-first-toast.md",
+      "sha256": "3cba822aa9c72c0218f9b0f16a77d55c810a543246692961f1c649b8fd367086",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "perf",
+      "headline": "Toast: the toast viewport, its cards and the swipe load with the first toast, or once the page is idle, instead of with the page. With a bundler that drops the Toast entry's unused `ToastViewport` re-export (Vite and Rolldown, webpack, Turbopack), a page that calls `useToast` loads about 92 KB gzip less up front when it has no other layer code, and about 25 to 27 KB less on a typical app page; esbuild keeps that re-export, so with esbuild the viewport still loads with the page. A toast shown before the viewport loads waits and then shows. If the download fails, toasts show as plain text, announced once, until it loads (inside a Lightbox, a MobileNav or an app's own modal `<dialog>`, which supply no outlet, that text stays on the page behind the modal and its words reach only the page), and the next toast, a retry 1 s and 4 s later, or the network coming back loads it again; with a bundler that loads chunks as native modules (Vite, Rolldown), an older supported browser keeps toasts in that plain form until the page reloads, and a newer one recovers on the next toast. An older copy of Core whose viewport registers after such a failed download announces a waiting toast a second time.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    }
+  ]
+}
