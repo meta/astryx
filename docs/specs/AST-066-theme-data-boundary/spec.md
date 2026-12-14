@@ -33,7 +33,7 @@ CSS contract; theme presence does not control its availability.
 
 ## Intent
 
-Astryx owns one canonical 56-token data palette in the same public StyleX token
+Astryx owns one canonical 57-token data palette in the same public StyleX token
 system as its other design tokens. Components import the public StyleX variable
 object instead of constructing literal `var(--color-data-*)` strings. The
 StyleX compiler emits the canonical group when a source-compiled consumer uses it
@@ -51,15 +51,15 @@ JavaScript marker, and the two global `color-scheme` mode pins remain stable.
 Runtime and built theme compilation produce the same sparse scoped override.
 
 StyleX 0.19 tree-shakes `defineVars` at the module/group boundary, not per
-property. The 56 data variables intentionally form one semantic group: a
+property. The 57 data variables intentionally form one semantic group: a
 graph-based source build emits zero data defaults when the module is unused and
-all 56 when any member is used. The prebuilt Core stylesheet and the
+all 57 when any member is used. The prebuilt Core stylesheet and the
 `@astryxdesign/build` PostCSS integration always include the complete group. The
 contract does not claim token-granular pruning that the compiler does not provide.
 
 ## Non-goals
 
-- Changing the names or values of the 56 canonical data defaults.
+- Renaming or recoloring the categorical or sequential defaults.
 - Adding a separate CSS defaults asset or keeping a parallel plain-JavaScript
   token family as an independent source of truth.
 - Making concrete themes repeat defaults they do not author.
@@ -78,9 +78,13 @@ contract does not claim token-granular pruning that the compiler does not provid
 ### Canonical source, public API, and typing
 
 - **FR1 — The public StyleX source owns every derived view.** The checked-in
-  `dataTokens.stylex.ts` module MUST be the sole canonical source for all 56 names
+  `dataTokens.stylex.ts` module MUST be the sole canonical source for all 57 names
   and default values. It contains the static object literal consumed by
   `stylex.defineVars()` and exports the public `dataVars` object.
+
+  `--color-data-warning` identifies warning marks in charts. Its default matches
+  `--color-data-yellow-4` in each mode. Themes can override the warning role
+  independently of the sequential yellow ramp and categorical orange.
 
   Generation MUST read that `.stylex.ts` source and produce:
 
@@ -118,16 +122,16 @@ contract does not claim token-granular pruning that the compiler does not provid
   source compilation, one that compiles the modules reachable from the
   product's imports, with no value import from the data StyleX subpath MUST emit
   no `--color-data-*` default declarations. A graph that retains any `dataVars`
-  value import MUST emit one canonical StyleX variable group containing all 56
-  defaults. Importing one member is not required to prune the other 55.
+  value import MUST emit one canonical StyleX variable group containing all 57
+  defaults. Importing one member is not required to prune the other 56.
 
   The `@astryxdesign/build` PostCSS integration compiles every module Core
   publishes rather than a reachable graph. Its output MUST contain exactly one
-  canonical 56-variable group, with every canonical name and value, whether or
+  canonical 57-variable group, with every canonical name and value, whether or
   not the product imports `dataVars`.
 
   Core's prebuilt `@astryxdesign/core/astryx.css` MUST contain exactly one
-  canonical 56-variable group even when no Core component consumes it. The
+  canonical 57-variable group even when no Core component consumes it. The
   package's compiled public `dataVars` entry exposes CSS references that this
   stylesheet MUST define; consumer imports cannot trigger extraction from the
   already-compiled entry. This exception applies only to the prebuilt Core
@@ -291,7 +295,7 @@ contract does not claim token-granular pruning that the compiler does not provid
 - **FR15 — Family output contains only member-authored subsets.** One family CSS
   file contains each selected member's explicit data overrides under that
   member's identity. A zero-data-delta member contributes no data declaration.
-  The family file never repeats the canonical 56. Nested members follow FR8,
+  The family file never repeats the canonical 57. Nested members follow FR8,
   switching follows FR10, and the family file emits the global color-scheme
   mode pins at most once.
 
@@ -386,9 +390,9 @@ guarantees. Beyond that guarantee, `spec:AST-080` governs `@astryxdesign/build`.
 
 | Contract  | Verification                                                                                     | Representative states                                                                                                                                                                            | Mutation or failure expectation                                                                                                                                                             |
 | --------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FR1–FR3   | generator drift, public export, graph-aware compiler, PostCSS integration, and package CSS tests | graph-based source graphs without imports; PostCSS build without a `dataVars` import, development and production; prebuilt Core; one retained member; cross-package provider pair; raw/gzip size | plain defaults drift; public key changes; unused graph-based source emits data vars; prebuilt Core or PostCSS build omits or changes any; one use emits fewer/more than 56; duplicate group |
+| FR1–FR3   | generator drift, public export, graph-aware compiler, PostCSS integration, and package CSS tests | graph-based source graphs without imports; PostCSS build without a `dataVars` import, development and production; prebuilt Core; one retained member; cross-package provider pair; raw/gzip size | plain defaults drift; public key changes; unused graph-based source emits data vars; prebuilt Core or PostCSS build omits or changes any; one use emits fewer/more than 57; duplicate group |
 | FR4–FR5   | source audit, compiler fixture, component tests, real Chromium                                   | direct SVG fill/stroke; DOM style; Canvas concrete resolution; explicit props; canonical green/red; authored override                                                                            | literal construction remains; direct CSS value does not retain definitions; Canvas receives `var()`; body paints black or wick disappears                                                   |
-| FR6–FR7   | runtime/static/family structure and layer-order tests                                            | zero/one/many authored names; all 56 canonical names; `:root`/html/body scan; theme CSS before/after component CSS                                                                               | omitted default serialized; authored value outside donut; raw defaults remain; layer order flips                                                                                            |
+| FR6–FR7   | runtime/static/family structure and layer-order tests                                            | zero/one/many authored names; all 57 canonical names; `:root`/html/body scan; theme CSS before/after component CSS                                                                               | omitted default serialized; authored value outside donut; raw defaults remain; layer order flips                                                                                            |
 | FR8–FR11  | real-browser cascade matrix                                                                      | same/different nesting; parent/child subsets; siblings; dynamic switch; light/dark/system/MediaTheme; portals; layered and unlayered source CSS                                                  | omission resets; sibling leaks; order/mode changes winner; unlayered root silently claims override parity                                                                                   |
 | FR12–FR16 | compiler/runtime/build parity and environment-policy tests                                       | no data consumer; retained layered group; runtime and built themes; standalone and family color-scheme composition                                                                               | Theme presence emits defaults; built/runtime differ; family repeats defaults; global policy diverges                                                                                        |
 | FR17–FR20 | Changeset, codemod, CLI check, docs, and regeneration fixtures                                   | literal component/fixture use; raw CSS with/without fallback in prebuilt and source builds; old root artifact; ordinary/family build                                                             | no breaking note; unsafe auto-rewrite; stale artifact passes; raw use fails upgrade; docs claim theme CSS supplies defaults or token-granular pruning                                       |
@@ -413,13 +417,13 @@ pruning. PostCSS integration verification MUST run the documented configuration
 over a product that does not import `dataVars`, in development and production
 modes, and compare the output with the canonical source: every name and value
 exactly once, declared on `:root` inside `@layer astryx-base`. Distribution verification MUST prove Core's
-prebuilt stylesheet defines all 56 canonical values exactly once and a
+prebuilt stylesheet defines all 57 canonical values exactly once and a
 satellite/provider pair does not duplicate the group. A production application
 using only the prebuilt CSS and the compiled public `dataVars` entry MUST paint
 canonical and authored values in both light/dark modes and both stylesheet load
 orders. Report raw and gzip deltas for the retained group.
 
-Theme-output verification MUST enumerate all 56 canonical names and fail if an
+Theme-output verification MUST enumerate all 57 canonical names and fail if an
 un-authored canonical value appears in standalone, multi-file, family, or runtime
 Theme CSS. It MUST fail on any raw `:root` data declaration from theme build and
 on removal of the explicit `reset, astryx-base, astryx-theme` order registration.
@@ -463,7 +467,7 @@ Rejected: preserving `dataTokenDefaults` as an independent CSS generator input.
 That is the parallel metadata architecture that allowed consumers and emitted CSS
 to disagree.
 
-### DEC-2 — Tree-shake one semantic 56-variable group
+### DEC-2 — Tree-shake one semantic 57-variable group
 
 **Reference:** `spec:AST-066/DEC-2`
 **Decider:** `cixzhang`, `2026-10-01`
@@ -471,7 +475,7 @@ to disagree.
 StyleX 0.19 emits a complete `defineVars` group when its module is retained and
 cannot prune individual object properties. One data palette group matches the
 existing `colorVars` model, keeps the public API coherent, and gives an honest
-source-compiled zero-or-56 boundary. Precompiled package CSS remains graph-aware
+source-compiled zero-or-57 boundary. Precompiled package CSS remains graph-aware
 across packages, with the explicit Core distribution exception in FR3; it does
 not use a repository-wide file scan. DEC-10 scopes the boundary to graph-based
 source builds.
@@ -490,7 +494,7 @@ explicit data inputs in the normal donut and never emits a raw root defaults
 block. It preserves a declaration-only layer prelude so removing that block does
 not invert `astryx-base` and `astryx-theme` when CSS load order changes.
 
-Rejected: copying 56 defaults into every theme and keeping one unconditional
+Rejected: copying 57 defaults into every theme and keeping one unconditional
 root block. The former duplicates defaults; the latter makes Theme presence,
 not actual StyleX use, own the palette.
 
@@ -567,9 +571,9 @@ The prebuilt public `dataVars` entry contains CSS `var()` references with no
 surviving `defineVars()` call. A prebuilt-CSS consumer cannot retain defaults by
 importing that already-compiled object. Core's stylesheet therefore includes the
 single canonical group, like its other public token defaults. Graph-based
-source compilation retains the zero-or-56 rule (DEC-10); themes contain only
+source compilation retains the zero-or-57 rule (DEC-10); themes contain only
 authored deltas. The fixed
-cost is one group of 56 declarations, not a second source or a new runtime mode.
+cost is one group of 57 declarations, not a second source or a new runtime mode.
 
 Rejected: requiring prebuilt consumers to compile the source token entry, because
 it defeats the prebuilt-CSS contract and its documented import path.
@@ -582,7 +586,7 @@ it defeats the prebuilt-CSS contract and its documented import path.
 Raw `var(--color-data-*)` strings are the prebuilt path: Core's stylesheet
 defines the group (FR3, DEC-9). A source build reads data colors through
 `dataVars`, which retains the group in a graph-based pipeline and keeps DEC-2's
-zero-or-56 boundary there. The `@astryxdesign/build` PostCSS integration
+zero-or-57 boundary there. The `@astryxdesign/build` PostCSS integration
 compiles every module Core publishes, so its output always carries the complete
 group in `astryx-base`. This decision scopes DEC-2's source boundary and DEC-5's
 unused-graph rule to graph-based source builds. Upgrade tooling requires no

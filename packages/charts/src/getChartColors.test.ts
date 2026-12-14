@@ -243,7 +243,7 @@ describe('semantic and structural', () => {
     expect(getChartColorsFromResolver(byName).semantic).toEqual({
       positive: '--color-data-categorical-green',
       negative: '--color-data-categorical-red',
-      warning: '--color-data-categorical-orange',
+      warning: '--color-data-warning',
       neutral: '--color-data-neutral',
     });
   });
@@ -297,6 +297,23 @@ describe('getChartColors', () => {
     expect(getChartColors(theme, 'dark').categorical(1)).toEqual(['#222222']);
     expect(getChartColors(theme, 'light').sequential.red(5)[0]).toBe('#333333');
     expect(getChartColors(theme, 'dark').sequential.red(5)[0]).toBe('#444444');
+  });
+
+  it('defaults warnings to yellow-4 without changing categorical orange', () => {
+    expect(getChartColors(theme, 'light').semantic.warning).toBe('#D69804');
+    expect(getChartColors(theme, 'dark').semantic.warning).toBe('#D69804');
+    expect(getChartColors(theme).categorical(2)[1]).toBe('#EB6E00');
+  });
+
+  it('resolves independent warning overrides in both modes', () => {
+    const custom = defineTheme({
+      name: 'chart-warning-test',
+      tokens: {'--color-data-warning': ['#AA7700', '#FFCC22']},
+    });
+    expect(getChartColors(custom, 'light').semantic.warning).toBe('#AA7700');
+    expect(getChartColors(custom, 'dark').semantic.warning).toBe('#FFCC22');
+    expect(getChartColors(custom).sequential.yellow(5)[1]).toBe('#D69804');
+    expect(getChartColors(custom).categorical(2)[1]).toBe('#EB6E00');
   });
 
   it('falls back to the default value of a data token the theme does not set', () => {

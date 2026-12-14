@@ -240,7 +240,7 @@ export function getChartColorsFromResolver(
     semantic: {
       positive: resolve('--color-data-categorical-green'),
       negative: resolve('--color-data-categorical-red'),
-      warning: resolve('--color-data-categorical-orange'),
+      warning: resolve('--color-data-warning'),
       neutral: resolve('--color-data-neutral'),
     },
 

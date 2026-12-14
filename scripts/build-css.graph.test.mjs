@@ -110,7 +110,7 @@ describe('build-css dependency extraction', () => {
       }),
       false,
     );
-    expect(providerCSS.match(/--color-data-[\w-]+:/g)).toHaveLength(56);
+    expect(providerCSS.match(/--color-data-[\w-]+:/g)).toHaveLength(57);
     expect(satelliteCSS).not.toContain('--color-data-');
     // Without the provider, a one-member consumer still owns the full group.
     const standaloneCSS = stylexBabelPlugin.processStylexRules(
@@ -120,7 +120,7 @@ describe('build-css dependency extraction', () => {
       }),
       false,
     );
-    expect(standaloneCSS.match(/--color-data-[\w-]+:/g)).toHaveLength(56);
+    expect(standaloneCSS.match(/--color-data-[\w-]+:/g)).toHaveLength(57);
     expect(standaloneCSS).toBe(providerCSS);
   });
 

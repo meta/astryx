@@ -20,6 +20,7 @@ export const dataTokenDefaults = {
   '--color-data-categorical-teal': 'light-dark(#08A3A3, #08A3A3)',
   '--color-data-categorical-brown': 'light-dark(#965E03, #965E03)',
   '--color-data-categorical-indigo': 'light-dark(#6F8AFF, #6F8AFF)',
+  '--color-data-warning': 'light-dark(#D69804, #D69804)',
   '--color-data-neutral': 'light-dark(#8494A3, #8C939B)',
   '--color-data-blue-5': 'light-dark(#02165E, #02165E)',
   '--color-data-blue-4': 'light-dark(#004CBC, #004CBC)',
