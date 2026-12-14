@@ -34,6 +34,7 @@ import {hydrateRoot, type Root} from 'react-dom/client';
 import {renderToString} from 'react-dom/server';
 import {Timestamp} from './Timestamp';
 import {formatInstant} from './formatInstant';
+import {formatRelativeTime} from './formatRelativeTime';
 import {formatTooltipLines} from './tooltipEntries';
 import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
 import {InternationalizationProvider} from '../i18n';
@@ -269,6 +270,46 @@ describe('Timestamp', () => {
     const yesterday = Date.now() / 1000 - 100000;
     render(<Timestamp value={yesterday} format="relative" />);
     expect(screen.getByText('yesterday')).toBeInTheDocument();
+  });
+
+  it('says "yesterday" only for the previous calendar day', () => {
+    // Local-time constructors keep the calendar days fixed in any zone.
+    const now = new Date(2026, 11, 14, 11, 41, 55);
+    // 47h56m back, but two calendar days back.
+    expect(
+      formatRelativeTime(
+        new Date(2026, 11, 12, 11, 45, 38),
+        now,
+        'en-US',
+        'long',
+      ),
+    ).toBe('2 days ago');
+    expect(
+      formatRelativeTime(
+        new Date(2026, 11, 12, 11, 33, 2),
+        now,
+        'en-US',
+        'long',
+      ),
+    ).toBe('2 days ago');
+    // 25h back, on the previous calendar day.
+    expect(
+      formatRelativeTime(
+        new Date(2026, 11, 13, 10, 41, 55),
+        now,
+        'en-US',
+        'long',
+      ),
+    ).toBe('yesterday');
+    // The compact form stays numeric.
+    expect(
+      formatRelativeTime(
+        new Date(2026, 11, 12, 11, 45, 38),
+        now,
+        'en-US',
+        'narrow',
+      ),
+    ).toBe('1d ago');
   });
 
   // --- relative_short format ---

@@ -46,6 +46,16 @@ function getFormatter(
 }
 
 /**
+ * Whole calendar days from `date` to `now` in the viewer's zone. Rounding
+ * absorbs the hour a daylight saving transition adds to or removes from a day.
+ */
+function localCalendarDaysBetween(date: Date, now: Date): number {
+  const startOfDay = (d: Date) =>
+    new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  return Math.round((startOfDay(now) - startOfDay(date)) / (DAY * 1000));
+}
+
+/**
  * Chooses Astryx's existing time tier, then delegates locale-specific wording,
  * plural rules, and word order to the platform's CLDR-backed formatter.
  */
@@ -87,7 +97,15 @@ export function formatRelativeTime(
   }
 
   // Intl uses positive values for the future and negative values for the past.
-  const value = diffSeconds < 0 ? count : -count;
+  let value = diffSeconds < 0 ? count : -count;
+  // "Yesterday" names the previous calendar day, not any instant 24-48 hours
+  // back. An instant two local calendar days back reads "2 days ago" instead.
+  if (style === 'long' && unit === 'day' && value === -1) {
+    const calendarDays = localCalendarDaysBetween(date, now);
+    if (calendarDays > 1) {
+      value = -calendarDays;
+    }
+  }
   // Preserve the long form's existing "yesterday" idiom. The compact form is
   // deliberately numeric, so English remains "1d ago" rather than "yesterday".
   const numeric =
