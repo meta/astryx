@@ -5,8 +5,9 @@
 /**
  * @file TablePlaceholderLine.tsx
  * @input A placeholder cell's column, row and alignment
- * @output The placeholder line of placeholder rows
- * @position Loaded with the loading-state plugin, not with Table
+ * @output The shared placeholder line of placeholder rows and pending cells
+ * @position Loaded with the loading-state and cell-placeholder plugins, not
+ *   with Table
  */
 
 import * as stylex from '@stylexjs/stylex';
