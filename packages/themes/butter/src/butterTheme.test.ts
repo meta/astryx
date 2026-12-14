@@ -255,3 +255,13 @@ describe('butter progress fills', () => {
     },
   );
 });
+
+describe('butter text fields', () => {
+  it("leave each field's border color to Core, so a focused field shows its focus edge", () => {
+    // Core's field border is the control edge at rest and the accent when
+    // focused. A border color in the theme's field targets wins over both.
+    expect(generateThemeCSS(butterTheme).component).not.toContain(
+      'border-color: var(--color-border-control)',
+    );
+  });
+});
