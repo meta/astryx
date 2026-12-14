@@ -516,6 +516,15 @@
   },
   {"component": "List", "storyId": "core-list--interactive", "dims": []},
   {
+    "component": "ListInput",
+    "storyId": "core-listinput--non-reorderable",
+    "dims": ["D2"],
+    "selectors": {
+      "prev": ".astryx-list-input li[aria-posinset=\"1\"] > div > div:first-child",
+      "next": ".astryx-list-input li[aria-posinset=\"1\"] button[aria-label^=\"Remove\"]"
+    }
+  },
+  {
     "component": "ListItem",
     "storyId": "core-list--interactive",
     "dims": ["D2"],
