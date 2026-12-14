@@ -546,22 +546,39 @@ test('under Reduce Motion a keyboard zoom with a fine pointer cross-fades, with 
     await decoded(img);
     await frames(page, 2);
     await dialog.getByRole('button', {name: 'Zoom'}).focus();
+    // The fade lasts about 200 ms, and a slow runner can read after it ends.
+    // So the page reads the photo's animations itself, in the first frame
+    // after the key.
+    await img.evaluate(el => {
+      document.addEventListener(
+        'keydown',
+        () => {
+          requestAnimationFrame(() => {
+            el.dataset.zoomAnimated = el
+              .getAnimations()
+              .flatMap(animation =>
+                (animation.effect as KeyframeEffect)
+                  .getKeyframes()
+                  .flatMap(frame => Object.keys(frame)),
+              )
+              .filter(
+                key =>
+                  !['offset', 'computedOffset', 'easing', 'composite'].includes(
+                    key,
+                  ),
+              )
+              .join(',');
+          });
+        },
+        {capture: true, once: true},
+      );
+    });
     await page.keyboard.press('+');
-    await frames(page, 1);
+    await expect(img).toHaveAttribute('data-zoom-animated');
     // An opacity fade runs, and nothing else: the zoom never scales into place.
-    const animated = await img.evaluate(el =>
-      el
-        .getAnimations()
-        .flatMap(animation =>
-          (animation.effect as KeyframeEffect)
-            .getKeyframes()
-            .flatMap(frame => Object.keys(frame)),
-        )
-        .filter(
-          key =>
-            !['offset', 'computedOffset', 'easing', 'composite'].includes(key),
-        ),
-    );
+    const animated = ((await img.getAttribute('data-zoom-animated')) ?? '')
+      .split(',')
+      .filter(Boolean);
     expect(animated, String(animated)).toContain('opacity');
     expect(
       animated.every(key => key === 'opacity'),
