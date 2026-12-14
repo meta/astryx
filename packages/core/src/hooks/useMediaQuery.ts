@@ -5,7 +5,7 @@
 /**
  * @file useMediaQuery.ts
  * @input Uses React use, useSyncExternalStore, useCallback, subscribeToQuery
- *   (utils/sharedMediaQuery.ts) and ThemeReducesMotionContext
+ *   (utils/coarsePointer.ts) and ThemeReducesMotionContext
  *   (privateAttributes/reducedMotion.stylex.ts)
  * @output Exports useMediaQuery hook for responsive breakpoint detection
  * @position Core hook; used by consumers for responsive patterns
@@ -20,7 +20,7 @@
 
 import {use, useCallback, useSyncExternalStore} from 'react';
 import {ThemeReducesMotionContext} from '../privateAttributes/reducedMotion.stylex';
-import {subscribeToQuery} from '../utils/sharedMediaQuery';
+import {subscribeToQuery} from '../utils/coarsePointer';
 
 // A query about the Reduce Motion setting, spelled bare or with `reduce`,
 // and its `no-preference` form.
@@ -34,8 +34,7 @@ const ALWAYS_MATCHES = '(min-width: 0px)';
 const NEVER_MATCHES = '(not (min-width: 0px))';
 
 /**
- * The query asked under a theme with `reducedMotion: 'always'`, which no
- * shipped theme sets yet. The setting
+ * The query asked under a theme with `reducedMotion: 'always'`. The setting
  * counts as on: its `reduce` feature always matches and `no-preference` never
  * does. Every other feature in the query still decides.
  */
@@ -64,8 +63,9 @@ function withReduceMotionOn(query: string): string {
 export function useMediaQuery(query: string, serverDefault = false): boolean {
   const reducesMotion = use(ThemeReducesMotionContext);
   const askedQuery = reducesMotion ? withReduceMotionOn(query) : query;
-  // A query that asks only about the setting has a fixed answer under such a
-  // theme, on the server too, so hydration starts from the same answer.
+  // Under such a theme, a query that is exactly the `reduce` feature, the bare
+  // feature or the `no-preference` feature has a fixed answer, on the server
+  // too. Any other spelling keeps the server default there.
   const asked = askedQuery.trim();
   const fixedAnswer = !reducesMotion
     ? undefined

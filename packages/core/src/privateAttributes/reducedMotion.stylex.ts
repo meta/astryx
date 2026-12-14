@@ -18,8 +18,7 @@
  */
 
 import {use, useSyncExternalStore} from 'react';
-import {watchMediaQuery} from '../utils/coarsePointer';
-import {subscribeToQuery} from '../utils/sharedMediaQuery';
+import {subscribeToQuery, watchMediaQuery} from '../utils/coarsePointer';
 import {createSharedContext} from '../utils/sharedContext';
 
 const REDUCED_MOTION = 'data-astryx-reduced-motion';
