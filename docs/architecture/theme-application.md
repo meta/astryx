@@ -102,6 +102,11 @@ the toast's scheme against the page root.
 off. Compiled theme CSS uses that marker to switch surface tokens while keeping
 the parent theme's component rules.
 
+`Theme` and `MediaTheme` each render a layer host as the last child of their
+scope, so a layer that leaves its position keeps that scope's tokens;
+`architecture:layer-runtime` INV1 owns where a layer mounts. Gap: neither
+renders a layer host (`architecture:layer-runtime` INV1 gap).
+
 `AppShell` uses the same provider/root-fallback identity path to resolve named
 mobile-navigation width points. The nearest Theme wins; without provider context
 it follows the registered root theme, and without an active theme it uses the
@@ -193,9 +198,6 @@ which component parts are public theme targets.
   `system` (INV7). Its observation and subscription logic stays single-owned;
   extracting another module is not part of this contract.
 - `MediaTheme.tsx` owns local light/dark surface context.
-- `Theme.tsx` also renders the one empty layer host inside its scope that
-  `architecture:layer-runtime` INV1 mounts a layer in when the layer leaves its
-  position.
 - `AppShell.tsx` consumes the nearest effective width map for mobile navigation.
 - `architecture:theme-compilation` owns the CSS that Theme mounts.
 
