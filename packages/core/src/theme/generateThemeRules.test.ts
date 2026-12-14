@@ -1640,6 +1640,26 @@ describe('derived var expansion', () => {
       ).toBe('');
     });
 
+    it('clears the sides when a later physical side follows, so the stop keeps the default inset', () => {
+      const css = rule('test-tab-physical-after', {
+        padding: '6px 20px',
+        paddingRight: '4px',
+      });
+      expect(css).toContain('padding-right: 4px');
+      expect(css).not.toContain('--_tab-inset-inline');
+      expect(
+        rootRule('test-tab-root-physical-after', {
+          tab: {base: {paddingInline: '20px', padding: '6px 4px 6px 20px'}},
+        }),
+      ).toBe('');
+      const later = rule('test-tab-logical-after-physical', {
+        paddingLeft: '30px',
+        paddingInline: '10px',
+      });
+      expect(later).toContain('--_tab-inset-inline-start: 10px');
+      expect(later).toContain('--_tab-inset-inline-end: 10px');
+    });
+
     it('writes a color-mode block padding to the TabList root under the same mode', () => {
       const rules = generateThemeRules(
         defineTheme({

@@ -464,6 +464,21 @@ export function inlinePaddingSides(
   return null;
 }
 
+/**
+ * Whether a padding declaration sets a physical inline side that
+ * `inlinePaddingSides` cannot read: a `paddingLeft` or `paddingRight`, or a
+ * `padding` shorthand whose left and right differ. The side variables then
+ * no longer match the padding, so the declaration clears what an earlier
+ * one in the block gave them.
+ */
+export function setsPhysicalInlineSide(prop: string, value: string): boolean {
+  return (
+    prop === 'paddingLeft' ||
+    prop === 'paddingRight' ||
+    (prop === 'padding' && inlinePaddingSides(prop, value) == null)
+  );
+}
+
 interface ParsedPadding {
   blockStart?: string;
   blockEnd?: string;
@@ -1290,6 +1305,10 @@ function rootSideDeclarations(
   const [startVar, endVar] = root.vars;
   const sides = new Map<string, string>();
   for (const [prop, value] of props) {
+    if (setsPhysicalInlineSide(prop, value)) {
+      sides.clear();
+      continue;
+    }
     const side = inlinePaddingSides(prop, value);
     if (side?.start !== undefined) {
       sides.set(startVar, side.start);
@@ -1690,6 +1709,13 @@ function expandComponentDeclarations(
         const name = `${CONTAINER_RADIUS_VAR}-${RADIUS_CORNER_PROPS[prop]}`;
         cornerProps.delete(name);
         cornerProps.set(name, value);
+      }
+    }
+    if (sideVarPairs.length > 0 && setsPhysicalInlineSide(prop, value)) {
+      for (const pair of sideVarPairs) {
+        for (const sideVar of pair) {
+          sideProps.delete(sideVar);
+        }
       }
     }
     const sides =

@@ -176,8 +176,8 @@ inset lands short of the content line.
 
 FR8 gap: a theme's `paddingLeft` or `paddingRight` on `tab` or `tab-menu`, or
 a `padding` shorthand whose left and right differ, reaches neither TabList's
-edge treatment nor the selected indicator, which then follow the default tab
-inset. `paddingInline`, `paddingInlineStart`, `paddingInlineEnd` and a `padding`
+edge treatment nor the selected indicator. They then follow an inline padding
+that another rule of the theme sets on that stop, else the default tab inset. `paddingInline`, `paddingInlineStart`, `paddingInlineEnd` and a `padding`
 shorthand whose left and right match reach all three, on the base block and in
 its color-mode blocks.
 
