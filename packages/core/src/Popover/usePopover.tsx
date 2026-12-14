@@ -122,9 +122,9 @@ function surfaceEdgeProps(...styles: unknown[]) {
 }
 
 /**
- * The factor a control scales by on a press. Button and the selector
- * triggers fall back to their own scale. Each sets it to `initial` on
- * itself, so a value on a control around it does not reach it.
+ * The factor a control scales by on a press. Button falls back to its own
+ * scale. It sets the factor to `initial` on itself, so a value on a control
+ * around it does not reach it.
  */
 const PRESS_SCALE_PROPERTY = '--_astryx-press-scale';
 

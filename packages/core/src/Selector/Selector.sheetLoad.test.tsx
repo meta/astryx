@@ -6,7 +6,8 @@
  *   frame held until the test releases it, counting each request for it
  * @output Tests that the bottom-sheet frame loads on the trigger's intent and
  *   not before, loads once, and that a tap made before it loads opens the
- *   sheet once, with focus moved in
+ *   sheet once, with focus moved in; the trigger and the box report the open
+ *   state only once the list is shown
  * @position Tests; Selector's touch presentation on first open, alongside
  *   Selector.sheetActiveDescendant.test.tsx
  */
@@ -121,6 +122,9 @@ describe('Selector bottom-sheet load', () => {
     const chevron = () =>
       document.querySelector('.astryx-selector-indicator-icon');
     expect(chevron()).toHaveAttribute('data-state', 'collapsed');
+    // The box's theming state follows the shown list too.
+    const box = () => trigger.closest('.astryx-selector');
+    expect(box()).not.toHaveAttribute('data-expanded');
     expect(frameModule.requests).toBe(1);
     expect(screen.queryByRole('dialog', {hidden: true})).toBeNull();
 
@@ -138,6 +142,7 @@ describe('Selector bottom-sheet load', () => {
     expect(listbox.contains(document.activeElement)).toBe(true);
     expect(trigger).toHaveAttribute('aria-controls', listbox.id);
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(box()).toHaveAttribute('data-expanded', 'expanded');
     expect(chevron()).toHaveAttribute('data-state', 'expanded');
   });
 });
