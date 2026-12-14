@@ -467,8 +467,6 @@ async function editableCase(page: Page, check: Check, frame: FrameSink) {
   await frame('rest', {list, axe});
   const surface = await surfaceOf(page);
 
-  // Keyboard add: Enter on Add appends a record, focuses its first field and
-  // announces it.
   const before = list.records.length;
   await page.locator(GROUP).first().locator(':scope > div > button').focus();
   await settle(page);
@@ -497,7 +495,6 @@ async function editableCase(page: Page, check: Check, frame: FrameSink) {
   await frame('added', {onAdd, afterAdd, addAnnouncement, list: added});
   checkFocusRing(onAdd, surface, check, 'Add');
 
-  // Keyboard reaches the new record's Remove, which shows on focus.
   await page
     .locator(`${GROUP} li[aria-posinset="${before + 1}"] button`)
     .last()
@@ -511,8 +508,6 @@ async function editableCase(page: Page, check: Check, frame: FrameSink) {
   checkFocusRing(onRemove, surface, check, 'Remove');
   await frame('remove-focus', {onRemove});
 
-  // Keyboard remove: Enter removes the last record; focus goes to the Remove
-  // of the record now last, and the removal is announced.
   await page.keyboard.press('Enter');
   await expect
     .poll(async () => (await readList(page)).records.length, {timeout: 5_000})
@@ -534,9 +529,10 @@ async function editableCase(page: Page, check: Check, frame: FrameSink) {
   await frame('removed', {afterRemove, removeAnnouncement, list: removed});
 }
 
-/** A reorderable list: each handle is named and reachable from the keyboard. */
+/** A reorderable list: each handle is named by its record and is a tab stop. */
 async function reorderableCase(page: Page, check: Check, frame: FrameSink) {
   const list = await readList(page);
+  check(list.records.length > 0, 'no records');
   checkRecords(list, check);
   const handles = await page
     .locator(`${GROUP} li[aria-posinset]`)
@@ -548,14 +544,23 @@ async function reorderableCase(page: Page, check: Check, frame: FrameSink) {
             button.closest('[class*="astryx-selector"]') == null &&
             button.getAttribute('aria-haspopup') == null,
         );
-        return handle?.getAttribute('aria-label') ?? null;
+        return handle == null
+          ? null
+          : {
+              name: handle.getAttribute('aria-label'),
+              tabIndex: handle.tabIndex,
+            };
       }),
     );
-  handles.forEach((name, index) => {
+  handles.forEach((handle, index) => {
     check(
-      name === `tag ${index + 1}` ||
-        name?.endsWith(`tag ${index + 1}`) === true,
-      `record ${index + 1} handle named ${JSON.stringify(name)}`,
+      handle?.name === `tag ${index + 1}` ||
+        handle?.name?.endsWith(`tag ${index + 1}`) === true,
+      `record ${index + 1} handle ${JSON.stringify(handle)}`,
+    );
+    check(
+      handle != null && handle.tabIndex >= 0,
+      `record ${index + 1} handle is not a tab stop`,
     );
   });
   const axe = await checkAxe(page, check);
@@ -570,6 +575,7 @@ async function disabledCase(page: Page, check: Check, frame: FrameSink) {
     `group aria-disabled ${list.ariaDisabled}`,
   );
   check(list.state === 'disabled', `group data-state ${list.state}`);
+  check(list.records.length > 0, 'no records');
   for (const record of list.records) {
     check(
       record.remove?.ariaDisabled === 'true' &&
@@ -586,8 +592,8 @@ async function disabledCase(page: Page, check: Check, frame: FrameSink) {
   );
   checkRecords(list, check);
   const axe = await checkAxe(page, check);
-  // A press on unavailable Add adds nothing. The press skips Playwright's
-  // enabled check, which an `aria-disabled` button fails.
+  // Playwright's enabled check fails on an `aria-disabled` button, so the
+  // press skips it.
   await page
     .locator(GROUP)
     .first()
@@ -609,19 +615,31 @@ async function loadingCase(page: Page, check: Check, frame: FrameSink) {
   const list = await readList(page);
   check(list.ariaBusy === 'true', `group aria-busy ${list.ariaBusy}`);
   check(list.state === 'loading', `group data-state ${list.state}`);
+  check(list.records.length > 0, 'no records');
   for (const record of list.records) {
     check(
-      record.remove?.ariaDisabled === 'true' && record.remove.tabIndex >= 0,
+      record.remove?.ariaDisabled === 'true' &&
+        record.remove.tabIndex >= 0 &&
+        !record.remove.disabled,
       `Remove ${JSON.stringify(record.remove)}`,
     );
   }
   check(
-    list.add != null && list.add.tabIndex >= 0,
+    list.add != null &&
+      list.add.tabIndex >= 0 &&
+      !list.add.disabled &&
+      list.add.busy === 'true',
     `Add ${JSON.stringify(list.add)}`,
   );
   const axe = await checkAxe(page, check);
   await frame('rest', {list, axe});
 }
+
+const STATUS_MESSAGES = [
+  'Add at least five tag options.',
+  'Two tags share a colour, which may be hard to tell apart.',
+  'All tag options are valid.',
+];
 
 /** List statuses: each describes its group. */
 async function validationCase(page: Page, check: Check, frame: FrameSink) {
@@ -633,15 +651,14 @@ async function validationCase(page: Page, check: Check, frame: FrameSink) {
         .map(id => document.getElementById(id)?.textContent?.trim() ?? ''),
     })),
   );
-  check(groups.length === 3, `groups ${groups.length}`);
-  for (const group of groups) {
+  check(groups.length === STATUS_MESSAGES.length, `groups ${groups.length}`);
+  groups.forEach((group, index) => {
+    const message = STATUS_MESSAGES[index] ?? '';
     check(
-      group.describedBy.some(
-        text => text.length > 0 && !text.startsWith('Each'),
-      ),
-      `group status not in its description ${JSON.stringify(group)}`,
+      group.describedBy.some(text => text.includes(message)),
+      `group ${index + 1} is not described by ${JSON.stringify(message)}: ${JSON.stringify(group)}`,
     );
-  }
+  });
   const axe = await checkAxe(page, check);
   await frame('rest', {groups, axe});
 }
@@ -662,6 +679,7 @@ async function emptyCase(page: Page, check: Check, frame: FrameSink) {
  */
 async function stackedCase(page: Page, check: Check, frame: FrameSink) {
   const list = await readList(page);
+  check(list.records.length === 2, `records ${list.records.length}`);
   for (const [index, record] of list.records.entries()) {
     check(
       record.cells > 0 && record.labels.length === record.cells,

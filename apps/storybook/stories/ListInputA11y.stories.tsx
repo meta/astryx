@@ -8,7 +8,7 @@
  *   its Remove in the column of every other record's Remove, and that the
  *   records stack and keep their targets on a phone. They are excluded from
  *   the visual matrix
- * @position Browser fixture for ListInput's record columns
+ * @position Browser fixtures for ListInput's record columns and phone layout
  */
 
 import {useMemo, useState} from 'react';
