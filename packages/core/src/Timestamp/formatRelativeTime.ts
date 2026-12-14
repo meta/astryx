@@ -98,12 +98,18 @@ export function formatRelativeTime(
 
   // Intl uses positive values for the future and negative values for the past.
   let value = diffSeconds < 0 ? count : -count;
-  // "Yesterday" names the previous calendar day, not any instant 24-48 hours
-  // back. An instant two local calendar days back reads "2 days ago" instead.
-  if (style === 'long' && unit === 'day' && value === -1) {
+  // In the long form, past days count local calendar days rather than 24-hour
+  // blocks, so "yesterday" names the previous calendar day and two instants on
+  // the same day always read the same. On a 25-hour day an instant from
+  // earlier the same day can be over 24 hours old; it stays in hours. The
+  // count never reaches the month tier's boundary.
+  if (style === 'long' && unit === 'day' && value < 0) {
     const calendarDays = localCalendarDaysBetween(date, now);
-    if (calendarDays > 1) {
-      value = -calendarDays;
+    if (calendarDays < 1) {
+      unit = 'hour';
+      value = -Math.floor(absDiff / HOUR);
+    } else {
+      value = -Math.min(calendarDays, MONTH / DAY - 1);
     }
   }
   // Preserve the long form's existing "yesterday" idiom. The compact form is

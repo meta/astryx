@@ -46,6 +46,15 @@ import {defineTheme} from '../theme/defineTheme';
 import {Theme} from '../theme/Theme';
 import {LinkProvider} from '../Link/LinkProvider';
 
+/** Local midnight that starts the previous calendar day, in seconds. */
+function startOfPreviousLocalDay(): number {
+  const now = new Date();
+  return (
+    new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).getTime() /
+    1000
+  );
+}
+
 let slotThemeCount = 0;
 
 async function openTimestampHoverCard(): Promise<HTMLElement> {
@@ -267,7 +276,7 @@ describe('Timestamp', () => {
   });
 
   it('renders "yesterday" for times ~1 day ago', () => {
-    const yesterday = Date.now() / 1000 - 100000;
+    const yesterday = startOfPreviousLocalDay();
     render(<Timestamp value={yesterday} format="relative" />);
     expect(screen.getByText('yesterday')).toBeInTheDocument();
   });
@@ -301,6 +310,23 @@ describe('Timestamp', () => {
         'long',
       ),
     ).toBe('yesterday');
+    // Two instants on the same calendar day read the same.
+    expect(
+      formatRelativeTime(
+        new Date(2026, 11, 11, 23, 10),
+        new Date(2026, 11, 14, 0, 0),
+        'en-US',
+        'long',
+      ),
+    ).toBe('3 days ago');
+    expect(
+      formatRelativeTime(
+        new Date(2026, 11, 11, 23, 0),
+        new Date(2026, 11, 14, 0, 0),
+        'en-US',
+        'long',
+      ),
+    ).toBe('3 days ago');
     // The compact form stays numeric.
     expect(
       formatRelativeTime(
@@ -310,6 +336,36 @@ describe('Timestamp', () => {
         'narrow',
       ),
     ).toBe('1d ago');
+  });
+
+  it('counts calendar days across daylight-saving changes', () => {
+    const originalTZ = process.env.TZ;
+    process.env.TZ = 'America/New_York';
+    try {
+      // Clocks go back on 1 Nov 2026: 24h30m back, but the same day.
+      expect(
+        formatRelativeTime(
+          new Date(2026, 10, 1, 0, 10),
+          new Date(2026, 10, 1, 23, 40),
+          'en-US',
+          'long',
+        ),
+      ).toBe('24 hours ago');
+      // Clocks go forward on 8 Mar 2026: both instants are on 6 Mar.
+      const now = new Date(2026, 2, 9, 0, 0);
+      expect(
+        formatRelativeTime(new Date(2026, 2, 6, 23, 10), now, 'en-US', 'long'),
+      ).toBe('3 days ago');
+      expect(
+        formatRelativeTime(new Date(2026, 2, 6, 23, 0), now, 'en-US', 'long'),
+      ).toBe('3 days ago');
+    } finally {
+      if (originalTZ === undefined) {
+        delete process.env.TZ;
+      } else {
+        process.env.TZ = originalTZ;
+      }
+    }
   });
 
   // --- relative_short format ---
@@ -496,7 +552,7 @@ describe('Timestamp', () => {
       formatter.format(0, 'second'),
     );
 
-    rerender(timestamp(Date.now() / 1000 - 100000));
+    rerender(timestamp(startOfPreviousLocalDay()));
     expect(screen.getByTestId('ts')).toHaveTextContent(
       formatter.format(-1, 'day'),
     );
