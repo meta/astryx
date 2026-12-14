@@ -5,7 +5,7 @@
  * @input TableBody in a children-mode Table, with caller props and styling
  * @output Tests that the `tbody` takes the `ref`, ARIA, data and event props
  *   and the styling inputs, and adds no role, inline style or class of its own
- * @position Unit tests for component:TableBody FR1, FR2 and AR1
+ * @position Colocated unit tests for TableBody
  */
 
 import * as stylex from '@stylexjs/stylex';
