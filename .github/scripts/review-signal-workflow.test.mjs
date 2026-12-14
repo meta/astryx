@@ -34,6 +34,7 @@ const script = parsed.jobs.flag.steps.find(
 ).with.script;
 const HELPER_PATH = '.github/scripts/review-signal-decision.cjs';
 const BACKOFF_PATH = '.github/scripts/lib/rate-limit-backoff.cjs';
+const FILES_HELPER_PATH = '.github/scripts/review-signal-files.cjs';
 const WORKFLOW_SHA = '1'.repeat(40);
 const OLD_BASE = '2'.repeat(40);
 // Each head was pushed at PUSHED_AT (its first check suite); reviews come after.
@@ -67,6 +68,8 @@ async function runSignal({
   // The pull request's changed files, as both the compare and the file list
   // name them.
   files = [{filename: 'README.md', status: 'modified'}],
+  // What `git diff --name-status -z` prints for a pull request read from git.
+  gitOutput = '',
   // The spec-owner job's decision for a PR that changes no spec record.
   specStatuses = [
     {
@@ -96,6 +99,10 @@ async function runSignal({
   };
   const getContent = vi.fn(async ({path: filePath, ref}) => {
     if (filePath === BACKOFF_PATH) {
+      if (ref !== WORKFLOW_SHA) {
+        throw new Error(`Unexpected content read: ${ref}:${filePath}`);
+      }
+    } else if (filePath === FILES_HELPER_PATH) {
       if (ref !== WORKFLOW_SHA) {
         throw new Error(`Unexpected content read: ${ref}:${filePath}`);
       }
@@ -138,7 +145,9 @@ async function runSignal({
           data: {commit: {committer: {date: '2026-11-19T08:00:00Z'}}},
         }),
         getContent,
-        compareCommitsWithBasehead: vi.fn(async () => ({data: {files}})),
+        compareCommitsWithBasehead: vi.fn(async () => ({
+          data: {files, merge_base_commit: {sha: baseSha}},
+        })),
         createCommitStatus: mutations.createCommitStatus,
         listCommitStatusesForRef: vi.fn(async () => ({
           data:
@@ -176,12 +185,20 @@ async function runSignal({
     },
   };
   const core = {info: vi.fn(), warning: vi.fn(), setFailed: vi.fn()};
+  const exec = {
+    getExecOutput: vi.fn(async (command, args) => ({
+      exitCode: 0,
+      stdout: args.includes('diff') ? gitOutput : '',
+      stderr: '',
+    })),
+  };
   const execute = new Function(
     'github',
     'context',
     'core',
     'process',
     'Buffer',
+    'exec',
     `return (async () => {\n${script}\n})();`,
   );
   await execute(
@@ -210,8 +227,9 @@ async function runSignal({
       },
     },
     Buffer,
+    exec,
   );
-  return {github, core, mutations, getContent};
+  return {github, core, mutations, getContent, exec};
 }
 
 function expectTrustedHelperRead(getContent) {
@@ -1120,6 +1138,57 @@ describe('review-signal reads the event head, not the live pull request', () => 
     ).not.toHaveBeenCalled();
     expect(moved.mutations.createCommitStatus).not.toHaveBeenCalled();
     expect(moved.core.info).toHaveBeenCalledWith(
+      expect.stringContaining('the run for the newer head decides'),
+    );
+  });
+
+  it('names the files of a pull request over the list limit from git, and posts its status', async () => {
+    const files = Array.from({length: 3001}, (_, i) => ({
+      filename: `docs/page-${i}.md`,
+      status: 'added',
+    }));
+    const h = await runSignal({
+      eventName: 'pull_request',
+      changedFiles: files.length,
+      gitOutput: files.map(file => `A\0${file.filename}\0`).join(''),
+    });
+    expect(h.github.rest.pulls.listFiles).not.toHaveBeenCalled();
+    const commands = h.exec.getExecOutput.mock.calls.map(([, args]) => args);
+    expect(commands.find(args => args.includes('diff')).slice(-2)).toEqual([
+      OLD_BASE,
+      HEAD,
+    ]);
+    expect(h.core.setFailed).not.toHaveBeenCalled();
+    expect(h.mutations.createCommitStatus).toHaveBeenCalledWith(
+      expect.objectContaining({context: 'review-required', sha: HEAD}),
+    );
+  });
+
+  it('posts no status when git names fewer files than the pull request', async () => {
+    const h = await runSignal({
+      eventName: 'pull_request',
+      changedFiles: 3002,
+      gitOutput: 'A\0docs/page.md\0',
+    });
+    expect(h.mutations.createCommitStatus).not.toHaveBeenCalled();
+    expect(h.core.warning).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'git named 1 of 3002 changed files; refusing to classify an incomplete PR.',
+      ),
+    );
+    expect(h.core.setFailed).toHaveBeenCalled();
+  });
+
+  it('leaves a pull request read from git to the newer run when the head moved', async () => {
+    const h = await runSignal({
+      eventName: 'pull_request',
+      changedFiles: 3002,
+      gitOutput: 'A\0docs/page.md\0',
+      liveHead: '4'.repeat(40),
+    });
+    expect(h.mutations.createCommitStatus).not.toHaveBeenCalled();
+    expect(h.core.setFailed).not.toHaveBeenCalled();
+    expect(h.core.info).toHaveBeenCalledWith(
       expect.stringContaining('the run for the newer head decides'),
     );
   });
