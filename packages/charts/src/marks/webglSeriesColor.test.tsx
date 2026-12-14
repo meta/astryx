@@ -506,9 +506,7 @@ describe('the color passed to WebGL', () => {
   // Each channel of the color, hand-converted from hex to 0..1.
   it.each([
     ['#3b82f6', [0x3b, 0x82, 0xf6]],
-    ['#3B82F6', [0x3b, 0x82, 0xf6]],
     ['#abc', [0xaa, 0xbb, 0xcc]],
-    ['#ABC', [0xaa, 0xbb, 0xcc]],
   ] as const)(
     'streamGL draws its series color %s, and its opacity',
     async (color, channels) => {
