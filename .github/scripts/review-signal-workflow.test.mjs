@@ -71,6 +71,9 @@ async function runSignal({
   comments = [],
   // An Error deleteComment throws (a comment another run removed first).
   deleteCommentError = null,
+  // Errors the comment read and the comment create throw.
+  listCommentsError = null,
+  createCommentError = null,
   // The spec-owner job's decision for a PR that changes no spec record.
   specStatuses = [
     {
@@ -159,8 +162,14 @@ async function runSignal({
       issues: {
         addLabels: mutations.addLabels,
         removeLabel: mutations.removeLabel,
-        listComments: vi.fn(async () => ({data: comments})),
-        createComment: mutations.createComment,
+        listComments: vi.fn(async () => {
+          if (listCommentsError) throw listCommentsError;
+          return {data: comments};
+        }),
+        createComment: vi.fn(async input => {
+          mutations.createComment(input);
+          if (createCommentError) throw createCommentError;
+        }),
         updateComment: mutations.updateComment,
         deleteComment: vi.fn(async input => {
           mutations.deleteComment(input);
@@ -641,6 +650,32 @@ describe("a comment's run, which reports on main's head, never turns it red for 
     expect(same.mutations.createComment).not.toHaveBeenCalled();
     expect(same.mutations.updateComment).not.toHaveBeenCalled();
     expect(same.mutations.deleteComment).not.toHaveBeenCalled();
+  });
+
+  it('never fails the run on main for the comment: a failed post or a failed read warns, and the gate is still pending', async () => {
+    for (const fault of [
+      {
+        createCommentError: Object.assign(new Error('Server Error'), {
+          status: 502,
+        }),
+      },
+      {
+        listCommentsError: Object.assign(new Error('Server Error'), {
+          status: 502,
+        }),
+      },
+    ]) {
+      const h = await runSignal({
+        eventName: 'issue_comment',
+        ...huge,
+        ...fault,
+      });
+      expect(h.core.setFailed).not.toHaveBeenCalled();
+      expect(h.core.warning).toHaveBeenCalledWith(
+        expect.stringMatching(/marker comment/),
+      );
+      expect(gates(h).at(-1)).toMatchObject({sha: HEAD, state: 'pending'});
+    }
   });
 
   it('keeps every other path as it was: a pull request event above the limit, and a short list at or below it, still fail closed', async () => {

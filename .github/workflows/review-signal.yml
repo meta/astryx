@@ -428,16 +428,29 @@ jobs:
               // One marker: the oldest is kept and updated, and any other (two
               // commands at once can each post one) is removed. A cleared pull
               // request gets no new comment.
-              const comments = await github.paginate(github.rest.issues.listComments, {
-                owner, repo, issue_number: pr.number, per_page: 100,
-              });
-              const markers = comments.filter((c) =>
-                c.user?.type === 'Bot' && (c.body || '').startsWith(UNCLASSIFIABLE_MARKER));
-              if (!markers.length) {
+              // The comment is advice: no read or write of it fails this run on
+              // main, and the gate above is already written.
+              let markers = null;
+              try {
+                const comments = await github.paginate(github.rest.issues.listComments, {
+                  owner, repo, issue_number: pr.number, per_page: 100,
+                });
+                markers = comments.filter((c) =>
+                  c.user?.type === 'Bot' && (c.body || '').startsWith(UNCLASSIFIABLE_MARKER));
+              } catch (e) {
+                core.warning(`Could not read the comments; the marker comment is not written: ${e.message}`);
+              }
+              if (!markers) {
+                // Nothing to post or refresh without the comment list.
+              } else if (!markers.length) {
                 if (!ownerCleared) {
-                  await github.rest.issues.createComment({
-                    owner, repo, issue_number: pr.number, body,
-                  });
+                  try {
+                    await github.rest.issues.createComment({
+                      owner, repo, issue_number: pr.number, body,
+                    });
+                  } catch (e) {
+                    core.warning(`Could not post the marker comment: ${e.message}`);
+                  }
                 }
               } else if (markers[0].body !== body) {
                 try {
@@ -450,7 +463,7 @@ jobs:
               }
               // Another command's run can remove the same extra first: a 404
               // is done, and no comment write fails this run on main.
-              for (const extra of markers.slice(1)) {
+              for (const extra of (markers ?? []).slice(1)) {
                 try {
                   await github.rest.issues.deleteComment({
                     owner, repo, comment_id: extra.id,
