@@ -2084,4 +2084,33 @@ describe('SegmentedControl focus handlers cannot cancel built-in focus behavior 
     act(() => screen.getByText('before').focus());
     expect(hintIsOpen()).toBe(false);
   });
+
+  it('closes the keyboard hint on an arrow press the enclosing vertical toolbar handles', async () => {
+    treatFocusAsKeyboardFocus();
+    const user = userEvent.setup();
+    render(
+      <Toolbar
+        label="Actions"
+        orientation="vertical"
+        startContent={
+          <>
+            <button type="button">Before</button>
+            <SegmentedControl value="list" onChange={() => {}} label="View">
+              <SegmentedControlItem value="list" label="List" />
+              <SegmentedControlItem value="grid" label="Grid" />
+              <SegmentedControlItem value="table" label="Table" />
+            </SegmentedControl>
+            <button type="button">After</button>
+          </>
+        }
+      />,
+    );
+    screen.getByRole('button', {name: 'Before'}).focus();
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('radio', {name: 'List'})).toHaveFocus();
+    expect(hintIsOpen()).toBe(true);
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('radio', {name: 'Grid'})).toHaveFocus();
+    expect(hintIsOpen()).toBe(false);
+  });
 });

@@ -384,6 +384,7 @@ export function SegmentedControl({
       if (e.defaultPrevented) {
         return;
       }
+      hint.onKeyDown(e);
       // A vertical toolbar moves between its controls with ArrowDown and
       // ArrowUp, so inside one those keys stay with the toolbar.
       if (
@@ -392,7 +393,6 @@ export function SegmentedControl({
       ) {
         return;
       }
-      hint.onKeyDown(e);
       handleKeyDown(e);
     },
     [selection, isDisabled, onKeyDownProp, hint, handleKeyDown],
