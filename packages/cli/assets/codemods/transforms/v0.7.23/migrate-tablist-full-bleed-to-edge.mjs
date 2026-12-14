@@ -21,7 +21,9 @@
  * writes `isFullBleed` is not evidence of use, so it stays unchanged
  * (`spec:AST-040` FR1). ScrollableArea's own `isFullBleed` is not deprecated
  * and stays. Comments are the codemod's only report channel (`api.report` is
- * a stub), and each is added once, so a second run changes nothing.
+ * a stub), and each is added once, so a second run changes nothing. The
+ * release that removes the prop runs the same rewrite with its own TODO text
+ * (`createTabListFullBleedTransformer`).
  */
 
 import {transformProp} from '../../transform-prop.mjs';
@@ -46,19 +48,28 @@ const CORE_IMPORT_RE = /^@(astryxdesign|xds)\/core(?:\/|$)/;
 
 const COMPONENT_PROPS = new Map([['TabList', new Set([OLD_NAME])]]);
 
-const DYNAMIC_COMMENT =
-  ' TODO(astryx upgrade): isFullBleed is deprecated. Replace it with ' +
-  'edge="bleed" where it is true, by hand; this value is computed. ';
-const BOTH_SET_COMMENT =
-  ' TODO(astryx upgrade): isFullBleed is deprecated. edge is also set ' +
-  'here, but it may be undefined, and then isFullBleed still applies. Make ' +
-  'edge default to "bleed" where isFullBleed is true, then remove ' +
-  'isFullBleed. ';
-const SPREAD_COMMENT =
-  ' TODO(astryx upgrade): isFullBleed is deprecated, but this TabList also ' +
-  'spreads props that may set edge, so it was left unchanged. Replace ' +
-  'isFullBleed with edge="bleed" by hand, after checking which edge the ' +
-  'spread passes. ';
+/**
+ * The TODO text for each site the rewrite cannot prove, and the earlier TODO
+ * texts that each of them replaces.
+ * @typedef {{dynamic: string, bothSet: string, spread: string, replaces?: string[]}} FullBleedTodos
+ */
+
+/** @type {FullBleedTodos} */
+export const DEPRECATION_TODOS = {
+  dynamic:
+    ' TODO(astryx upgrade): isFullBleed is deprecated. Replace it with ' +
+    'edge="bleed" where it is true, by hand; this value is computed. ',
+  bothSet:
+    ' TODO(astryx upgrade): isFullBleed is deprecated. edge is also set ' +
+    'here, but it may be undefined, and then isFullBleed still applies. Make ' +
+    'edge default to "bleed" where isFullBleed is true, then remove ' +
+    'isFullBleed. ',
+  spread:
+    ' TODO(astryx upgrade): isFullBleed is deprecated, but this TabList also ' +
+    'spreads props that may set edge, so it was left unchanged. Replace ' +
+    'isFullBleed with edge="bleed" by hand, after checking which edge the ' +
+    'spread passes. ',
+};
 
 const TYPE_WRAPPERS = new Set([
   'TSAsExpression',
@@ -126,12 +137,18 @@ function attributeValue(attribute) {
 
 /**
  * Attach a comment to a node once, so re-running the codemod adds nothing.
+ * A comment whose text `replaces` lists is removed first.
  * @param {any} j @param {any} node @param {string} text
+ * @param {string[]} [replaces]
  */
-function addComment(j, node, text) {
-  node.comments ??= [];
+function addComment(j, node, text, replaces = []) {
+  const comments = node.comments ?? [];
+  node.comments = comments.filter(
+    (/** @type {any} */ c) => !replaces.includes(c.value),
+  );
+  const removed = node.comments.length !== comments.length;
   if (node.comments.some((/** @type {any} */ c) => c.value === text)) {
-    return false;
+    return removed;
   }
   node.comments.push(j.commentBlock(text, true, false));
   return true;
@@ -145,11 +162,30 @@ function firstSpread(attributes) {
 }
 
 /**
+ * The rewrite, with `todos` as the text of each TODO it leaves.
+ * @param {FullBleedTodos} todos
+ */
+export function createTabListFullBleedTransformer(todos) {
+  /**
+   * @param {import('../../../../authoring/codemod/type').AstryxCodemodFile} file
+   * @param {import('../../../../authoring/codemod/type').CodemodTransformApi} api
+   * @returns {string | null | undefined}
+   */
+  function transformer(file, api) {
+    return transformWith(todos, file, api);
+  }
+  return transformer;
+}
+
+export default createTabListFullBleedTransformer(DEPRECATION_TODOS);
+
+/**
+ * @param {FullBleedTodos} todos
  * @param {import('../../../../authoring/codemod/type').AstryxCodemodFile} file
  * @param {import('../../../../authoring/codemod/type').CodemodTransformApi} api
  * @returns {string | null | undefined}
  */
-export default function transformer(file, api) {
+function transformWith(todos, file, api) {
   const j = api.jscodeshift;
   const root = j(file.source);
   let hasChanges = false;
@@ -192,7 +228,8 @@ export default function transformer(file, api) {
         if (isProven) {
           removeProp();
         } else {
-          hasChanges = addComment(j, prop, BOTH_SET_COMMENT) || hasChanges;
+          hasChanges =
+            addComment(j, prop, todos.bothSet, todos.replaces) || hasChanges;
         }
         return;
       }
@@ -201,7 +238,8 @@ export default function transformer(file, api) {
       // new `edge` would override, and one after it may override either
       // prop. The old prop keeps working, so it stays, with a TODO.
       if (firstSpread(attributes)) {
-        hasChanges = addComment(j, prop, SPREAD_COMMENT) || hasChanges;
+        hasChanges =
+          addComment(j, prop, todos.spread, todos.replaces) || hasChanges;
         return;
       }
       const value = knownBoolean(prop);
@@ -213,7 +251,8 @@ export default function transformer(file, api) {
         // `false` is the default, `padded`, so the prop goes.
         removeProp();
       } else {
-        hasChanges = addComment(j, prop, DYNAMIC_COMMENT) || hasChanges;
+        hasChanges =
+          addComment(j, prop, todos.dynamic, todos.replaces) || hasChanges;
       }
     },
   );

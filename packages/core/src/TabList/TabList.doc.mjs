@@ -115,12 +115,6 @@ export const docs = {
       default: "'padded'",
     },
     {
-      name: 'isFullBleed',
-      type: 'boolean',
-      description:
-        'Deprecated (DEP-0019): use edge="bleed", which this sets. It still works, and edge wins when both are set. `astryx upgrade` rewrites existing usage.',
-    },
-    {
       name: 'role',
       type: 'AriaRole',
       description:

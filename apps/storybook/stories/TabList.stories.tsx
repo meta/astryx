@@ -138,9 +138,6 @@ const resolvedPx = (element: HTMLElement, name: string) => {
  * `TabList edge="bleed"` — the shape the `detail-page` template ships — so the
  * whole seam is measured, publisher included.
  *
- * The `alias` fixture keeps the deprecated `isFullBleed` and must match the
- * `hug` fixture exactly.
- *
  * Enforced by `.github/scripts/story-play-guard.js` in the `pr-a11y` job —
  * the play assertions below fail required CI, not just a local canvas.
  */
@@ -157,18 +154,6 @@ export const FullBleedGeometry: Story = {
             onChange={setValue}
             aria-label="Hug full-bleed geometry"
             edge="bleed">
-            <Tab value="home" label="Home" />
-            <Tab value="projects" label="Projects" />
-          </TabList>
-        </div>
-        <div
-          data-full-bleed-fixture="alias"
-          style={fullBleedFixtureStyle(FULL_BLEED_FIXTURE_PADDING)}>
-          <TabList
-            isFullBleed
-            value={value}
-            onChange={setValue}
-            aria-label="Deprecated alias full-bleed geometry">
             <Tab value="home" label="Home" />
             <Tab value="projects" label="Projects" />
           </TabList>
@@ -402,30 +387,6 @@ export const FullBleedGeometry: Story = {
       'last stop content end',
       lastStopRect.right - lastStopPadding,
       contentEnd,
-    );
-
-    // The deprecated alias takes the same geometry as `edge="bleed"`.
-    const aliasStrip = canvasElement.querySelector<HTMLElement>(
-      '[data-full-bleed-fixture="alias"] .astryx-tab-strip',
-    );
-    const aliasLabel = aliasStrip?.querySelector<HTMLElement>(
-      '[data-tab-value="home"] span span',
-    );
-    if (!aliasStrip || !aliasLabel) {
-      throw new Error('alias fixture did not render as expected');
-    }
-    const aliasStripRect = aliasStrip.getBoundingClientRect();
-    assertGeometry('alias strip start', aliasStripRect.left, stripRect.left);
-    assertGeometry('alias strip end', aliasStripRect.right, stripRect.right);
-    assertGeometry(
-      'alias strip padding',
-      Number.parseFloat(getComputedStyle(aliasStrip).paddingInlineStart),
-      stripPadding,
-    );
-    assertGeometry(
-      'alias first label start',
-      aliasLabel.getBoundingClientRect().left,
-      firstLabelRect.left,
     );
 
     // Far side of the clamp: at 8px container padding the strip still bleeds
