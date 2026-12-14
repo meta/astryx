@@ -20,8 +20,10 @@
  * checkout, whose sparse directories hold it, directly or through a copy an
  * earlier step made in `$RUNNER_TEMP`), the step runs in the job's merge
  * checkout before its head checkout replaces the workspace, or the step checks
- * for it itself (`[ ! -f ... ]`). A job that does not measure the head takes the default
- * merge checkout instead, and this test does not apply to it.
+ * for it itself (`[ ! -f ... ]`). A path listed in a step's `shared_inputs=( … )`
+ * array is a path git compares, not a script the step runs. A job that does not
+ * measure the head takes the default merge checkout instead, and this test does
+ * not apply to it.
  *
  * Scope: `.js`, `.mjs` and `.cjs` scripts named in a step's `run:`.
  */
@@ -177,6 +179,11 @@ export function inMergeCheckout(job, step) {
   );
 }
 
+/** The text of `run` outside its `shared_inputs=( … )` arrays of compared paths. */
+export function withoutComparedPaths(run) {
+  return run.replace(/^\s*shared_inputs=\(\s*$[\s\S]*?^\s*\)\s*$/gm, '');
+}
+
 export function unguardedScripts(job) {
   const scope = (job.steps ?? []).find(step =>
     String(step.uses ?? '').includes('test-scope'),
@@ -186,7 +193,7 @@ export function unguardedScripts(job) {
   for (const step of job.steps ?? []) {
     const condition = String(step.if ?? '');
     const run = String(step.run ?? '');
-    for (const [script] of run.matchAll(SCRIPT)) {
+    for (const [script] of withoutComparedPaths(run).matchAll(SCRIPT)) {
       if (ESTABLISHED.has(script)) continue;
       if (condition.includes(`hashFiles('${script}') != ''`)) continue;
       // Loaded from the workflow's own commit, not the head.
@@ -298,6 +305,27 @@ describe('pull-request jobs that check out the head', () => {
     expect(unguardedScripts({steps: [{name: 'Mixed step', run}]})).toEqual([
       'Mixed step: .github/scripts/other-new.mjs',
     ]);
+  });
+
+  it('reads a path in a shared_inputs array as compared, not run', () => {
+    const run = [
+      'shared_inputs=(',
+      '  packages/core',
+      '  scripts/build-css.mjs',
+      ')',
+      'git diff --quiet "$A" "$B" -- "${shared_inputs[@]}" || pnpm build',
+      'node scripts/build-css.mjs',
+    ].join('\n');
+    expect(unguardedScripts({steps: [{name: 'Compare', run}]})).toEqual([
+      'Compare: scripts/build-css.mjs',
+    ]);
+    expect(
+      unguardedScripts({
+        steps: [
+          {name: 'Only compared', run: run.split('\n').slice(0, 5).join('\n')},
+        ],
+      }),
+    ).toEqual([]);
   });
 
   it('catches a newer script with no guard', () => {

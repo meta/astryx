@@ -842,10 +842,9 @@ describe('Node-tooling CI routing', () => {
       // them the API changes report the CLI as unknown.
       const {builds} = runBaseBuild({needApi: true, changed});
       expect(builds).toContain('-F @astryxdesign/cli sync:api-types');
-      // A theme still builds only when its own directory changes.
-      expect(builds.includes('-F ./packages/themes/neutral/ build')).toBe(
-        changed.includes('packages/themes/neutral'),
-      );
+      // A theme builds when its own directory or a shared report input
+      // (Core and the CLI among them) changes, as the API report counts it.
+      expect(builds).toContain('-F ./packages/themes/neutral/ build');
     },
   );
 
