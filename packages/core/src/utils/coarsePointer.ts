@@ -3,15 +3,13 @@
 /**
  * @file coarsePointer.ts
  * @input A window
- * @output Exports isCoarsePointer, matchesMediaQuery, watchCoarsePointer,
- *   watchMediaQuery and subscribeToQuery: whether the primary pointer is
- *   coarse (TOUCH_QUERY) or any media query matches, when either changes, and
- *   one shared watch per query for useSyncExternalStore readers
+ * @output Exports isCoarsePointer, matchesMediaQuery, watchCoarsePointer and
+ *   watchMediaQuery: whether the primary pointer is coarse (TOUCH_QUERY) or
+ *   any media query matches, and when either changes
  * @position The coarse-pointer gate of packages/core/src/gestures and of
  *   the press controller (pressFeedback.ts): touch-only work registers only
  *   while it holds. useMediaQuery and the presentation resolvers read and
- *   watch through matchesMediaQuery and watchMediaQuery; useMediaQuery and
- *   useReducesMotion share each query's watch through subscribeToQuery
+ *   watch through matchesMediaQuery and watchMediaQuery
  *
  * Under a coarse primary pointer, a phone's touch work stays registered: the
  * gesture host's page listeners, the page hold and the finger scroll. Under a
@@ -63,44 +61,6 @@ export function watchMediaQuery(
   // Safari before 14 only has the older pair.
   list.addListener(onChange);
   return () => list.removeListener(onChange);
-}
-
-interface SharedWatch {
-  readers: Set<() => void>;
-  stop: () => void;
-}
-
-const watches = new Map<string, SharedWatch>();
-
-/** Subscribes `reader` to `query`'s changes. Returns the stop. */
-export function subscribeToQuery(
-  query: string,
-  reader: () => void,
-): () => void {
-  // A DOM without `matchMedia`, such as a test DOM, has nothing to watch.
-  if (typeof window.matchMedia !== 'function') {
-    return () => {};
-  }
-  let watch = watches.get(query);
-  if (watch == null) {
-    const readers = new Set<() => void>();
-    const stop = watchMediaQuery(window, query, () => {
-      for (const each of Array.from(readers)) {
-        each();
-      }
-    });
-    watch = {readers, stop};
-    watches.set(query, watch);
-  }
-  const entry = watch;
-  entry.readers.add(reader);
-  return () => {
-    entry.readers.delete(reader);
-    if (entry.readers.size === 0 && watches.get(query) === entry) {
-      entry.stop();
-      watches.delete(query);
-    }
-  };
 }
 
 /**
