@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] Under a theme with `reducedMotion: 'always'`, and every theme nested in one, `useMediaQuery('(prefers-reduced-motion: reduce)')` now matches with the person's Reduce Motion setting off, on the server too, and a `no-preference` query does not. Any other feature in a combined query still decides. App code that gates its own animation on the hook now stops moving under such a theme, as Core's components do.
+[internal] `useMediaQuery` reads the theme's reduced-motion signal, so once a theme can set `reducedMotion: 'always'`, a `(prefers-reduced-motion: reduce)` query matches under it, on the server too, and a `no-preference` query does not. No shipped theme sets it yet, so nothing changes for any app today.
 
 @cixzhang

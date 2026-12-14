@@ -32,7 +32,6 @@ export const docs = {
     bestPractices: [
       { guidance: true, description: 'Use for responsive layout switching based on viewport width, color scheme, or motion preferences.' },
       { guidance: true, description: 'Prefer Astryx responsive tokens and component props over manual breakpoint logic when possible.' },
-      { guidance: true, description: "Ask `(prefers-reduced-motion: reduce)` through this hook. Under a theme with `reducedMotion: 'always'`, and every theme nested in one, it matches with the person's setting off, on the server too, and `(prefers-reduced-motion: no-preference)` does not." },
       { guidance: false, description: 'Rely on it for server-rendered content that must match on first paint; the server cannot read the media query, so the hook returns `serverDefault` until hydration ends.' },
     ],
   },
@@ -57,7 +56,6 @@ export const docsDense = {
     bestPractices: [
       { guidance: true, description: 'Use for responsive layout switching based on viewport width, color scheme, or motion preferences.' },
       { guidance: true, description: 'Prefer Astryx responsive tokens + component props over manual breakpoint logic when possible.' },
-      { guidance: true, description: "Ask `(prefers-reduced-motion: reduce)` here. Under a theme with `reducedMotion: 'always'` (or nested in one) it matches with setting off, on server too; `no-preference` does not." },
       { guidance: false, description: 'Rely on it for server-rendered content that must match on first paint; hook returns `serverDefault` until hydration ends.' },
     ],
   },

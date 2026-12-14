@@ -6,7 +6,8 @@
  * @file privateAttributes/reducedMotion.stylex.ts
  * @input Whether a theme reduces motion for everyone
  * @output reducedMotionMarkProps and setRootReducedMotionMark, which write the
- *   mark, themeReducesMotion, which reads it, and the script readers' rule:
+ *   mark, themeReducesMotion, which reads it, ThemeReducesMotionContext, the
+ *   same fact for a hook that holds no element, and the script readers' rule:
  *   reducesMotion(element) and useReducesMotion(), the person's setting or a
  *   theme's 'always'. It loads no animator, theme or StyleX module, so a
  *   reader on every page adds almost nothing at first load.
@@ -16,8 +17,9 @@
  *   the person's Reduce Motion setting. No package entry exports it.
  */
 
-import {useMediaQuery} from '../hooks/useMediaQuery';
+import {use, useSyncExternalStore} from 'react';
 import {watchMediaQuery} from '../utils/coarsePointer';
+import {createSharedContext} from '../utils/sharedContext';
 
 const REDUCED_MOTION = 'data-astryx-reduced-motion';
 const REDUCE_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
@@ -53,6 +55,20 @@ export function themeReducesMotion(
 ): boolean {
   return element?.closest?.(`[${REDUCED_MOTION}]`) != null;
 }
+
+/**
+ * True under a theme with `reducedMotion: 'always'` and under every theme
+ * nested in one: the mark only adds, so a nested theme does not take it away.
+ * Theme provides it beside the DOM mark; useReducesMotion and useMediaQuery
+ * read it for a hook that holds no element. It lives here, beside the mark, so the motion
+ * foundation reads it without loading a theme or a StyleX module.
+ */
+export const ThemeReducesMotionContext = createSharedContext<boolean>(
+  'ThemeReducesMotionContext',
+  1,
+  false,
+);
+ThemeReducesMotionContext.displayName = 'ThemeReducesMotionContext';
 
 /**
  * Whether motion is reduced for `element`: the person's Reduce Motion setting,
@@ -91,6 +107,30 @@ export function watchReduceMotionSetting(
  * with `reducedMotion: 'always'`.
  */
 export function useReducesMotion(): boolean {
-  // useMediaQuery counts a theme's 'always' as the setting.
-  return useMediaQuery(REDUCE_MOTION_QUERY);
+  const isSettingOn = useSyncExternalStore(
+    subscribeToSetting,
+    readSetting,
+    readNoSetting,
+  );
+  return isSettingOn || use(ThemeReducesMotionContext);
+}
+
+// The person's setting for useReducesMotion. This module does not import
+// useMediaQuery: useMediaQuery reads ThemeReducesMotionContext from here.
+function subscribeToSetting(onChange: () => void): () => void {
+  return watchReduceMotionSetting(
+    typeof window === 'undefined' ? null : window,
+    onChange,
+  );
+}
+
+function readSetting(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    window.matchMedia?.(REDUCE_MOTION_QUERY).matches === true
+  );
+}
+
+function readNoSetting(): boolean {
+  return false;
 }

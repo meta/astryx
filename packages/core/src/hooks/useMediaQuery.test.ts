@@ -15,7 +15,7 @@ import {renderToString} from 'react-dom/server';
 import {createElement} from 'react';
 import type {ReactNode} from 'react';
 import {useMediaQuery} from './useMediaQuery';
-import {ThemeReducesMotionContext} from '../theme/themeReducesMotionContext';
+import {ThemeReducesMotionContext} from '../privateAttributes/reducedMotion.stylex';
 
 // Mock matchMedia
 function createMockMatchMedia(matches: boolean) {
@@ -336,6 +336,37 @@ describe("useMediaQuery under a theme with reducedMotion: 'always'", () => {
       ),
     );
     expect(html).toContain('true');
+  });
+
+  it('answers no to a no-preference query in a server render', () => {
+    vi.stubGlobal('matchMedia', undefined);
+    function Probe() {
+      return createElement(
+        'span',
+        null,
+        String(useMediaQuery('(prefers-reduced-motion: no-preference)', true)),
+      );
+    }
+    const html = renderToString(
+      createElement(
+        ThemeReducesMotionContext,
+        {value: true},
+        createElement(Probe),
+      ),
+    );
+    expect(html).toContain('false');
+  });
+
+  it('keeps the server default for any query outside such a theme', () => {
+    vi.stubGlobal('matchMedia', undefined);
+    function Probe() {
+      return createElement(
+        'span',
+        null,
+        String(useMediaQuery('(min-width: 0px)', false)),
+      );
+    }
+    expect(renderToString(createElement(Probe))).toContain('false');
   });
 
   it('leaves every query as it is outside such a theme', () => {
