@@ -113,6 +113,17 @@ export const REMOVE_LINE =
 const SHARE_LINE =
   'When asked to share a page as one file, run `astryx experimental export <page.tsx>`: the file opens anywhere and its controls work; `--reverse` gets the source back.';
 
+/** The check before an agent delivers a build. */
+const BUILT_LINE = "Before you deliver a build, run `astryx doctor --built <dir>`; don't deliver it if it fails.";
+
+/**
+ * The same check where the CLI also exports pages. An exported page carries
+ * its own checks, so agents that ran doctor after every export were checking
+ * a file the export had already checked.
+ */
+const BUILT_AND_SHARED_LINE =
+  "Before you deliver an app build, run `astryx doctor --built <dir>`; don't deliver it if it fails. A page you share with `experimental export` needs no doctor run: the export checks the one file it writes.";
+
 const MANAGED_MARKER_TEXT = /(?:ASTRYX|XDS):(START|END)/u;
 
 /** @param {unknown} value @returns {string} */
@@ -734,7 +745,7 @@ export function generateCompressedIndex(
   // whose install then brings an older CLI, which rejects the option. The computer-level
   // skill names only entry points every release keeps (AST-081 FR8).
   if (builtCheck) {
-    lines.push("Before you deliver a build, run `astryx doctor --built <dir>`; don't deliver it if it fails.");
+    lines.push(exportCheck ? BUILT_AND_SHARED_LINE : BUILT_LINE);
   }
   // Only for a project whose installed CLI has the command, as for the
   // doctor line above.
