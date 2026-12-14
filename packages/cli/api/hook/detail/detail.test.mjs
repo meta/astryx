@@ -50,4 +50,25 @@ describe('hook.detail leaf', () => {
     expect(err.message).toBe('No hook named "useNope"');
     expect(Array.isArray(err.suggestions)).toBe(true);
   }, SLOW);
+
+  it('throws ERR_UNKNOWN_HOOK instead of falling back for near hook names', async () => {
+    let modalErr;
+    try {
+      await detail('useModal', {cwd: REPO});
+    } catch (e) {
+      modalErr = e;
+    }
+    expect(modalErr).toBeDefined();
+    expect(modalErr.code).toBe('ERR_UNKNOWN_HOOK');
+
+    let layersErr;
+    try {
+      await detail('useLayers', {cwd: REPO});
+    } catch (e) {
+      layersErr = e;
+    }
+    expect(layersErr).toBeDefined();
+    expect(layersErr.code).toBe('ERR_UNKNOWN_HOOK');
+    expect(layersErr.suggestions[0]?.name).toBe('useLayer');
+  }, SLOW);
 });

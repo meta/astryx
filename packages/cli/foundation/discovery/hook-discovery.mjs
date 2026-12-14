@@ -8,7 +8,6 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {listDir, listDirEntries, pathExists} from '../fs/listing-cache.mjs';
 import {existsCaseExact} from '../fs/paths.mjs';
-import {levenshteinDistance} from '../text/string-utils.mjs';
 import {compareText} from '../text/compare-text.mjs';
 
 /** The folders the hook lookup never enters, at any depth of `src`. */
@@ -212,7 +211,7 @@ function readHookKeywords(docPath) {
 /**
  * Find the .doc.mjs file for a hook by name.
  * Searches hooks/ directory and component directories.
- * Matches both exact name and with 'use' prefix stripped.
+ * Matches only exact, case-folded, or `use`-prefix variants; returns null otherwise.
  *
  * @param {string | null} coreDir null in a run that reads no Core
  * @param {string} name - Hook name (e.g. 'useMediaQuery', 'MediaQuery', 'mediaquery')
@@ -258,25 +257,6 @@ export function findHookDoc(coreDir, name) {
       const found = searchDirForHookDoc(path.join(srcDir, entry.name), uniqueCandidates);
       if (found) return found;
     }
-  }
-
-  // 4. Fuzzy fallback: levenshtein distance on discovered hooks
-  const allHooks = discoverHooks(coreDir);
-  const allNames = Object.values(allHooks).flat();
-  const needle = name.toLowerCase();
-
-  let bestMatch = null;
-  let bestDist = Infinity;
-  for (const hookName of allNames) {
-    const dist = levenshteinDistance(needle, hookName.toLowerCase());
-    if (dist < bestDist) {
-      bestDist = dist;
-      bestMatch = hookName;
-    }
-  }
-
-  if (bestMatch && bestDist <= 3) {
-    return findHookDoc(coreDir, bestMatch);
   }
 
   return null;

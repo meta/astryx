@@ -4,7 +4,8 @@
  * @file Colocated tests for hook-discovery, run against the real
  * @astryxdesign/core source tree plus throwaway fixtures. Pins the
  * category grouping, the missing-src guarding (which differs from
- * component-discovery), and the Levenshtein fuzzy-fallback in findHookDoc.
+ * component-discovery), and strict name resolution (no fuzzy fallback) in
+ * findHookDoc.
  * Also gates the index against the hooks barrel: every hook the built barrel
  * exports must be discoverable, so adding a hook without a doc fails here.
  */
@@ -166,19 +167,22 @@ describe('findHookDoc (real core)', () => {
   });
 });
 
-describe('findHookDoc fuzzy Levenshtein fallback (pinned current behavior)', () => {
+describe('findHookDoc refuses near-name fallbacks', () => {
   it(
-    'auto-resolves a typo within edit distance 3',
+    'returns null for near-names that are not real hooks',
     () => {
-      expect(getAllHookNames(CORE)).not.toContain('useLayers');
-      expect(getAllHookNames(CORE)).toContain('useLayer');
-      expect(findHookDoc(CORE, 'useLayers')).toMatch(/useLayer\.doc\.mjs$/);
+      const names = getAllHookNames(CORE);
+      expect(names).not.toContain('useLayers');
+      expect(names).toContain('useLayer');
+      expect(names).not.toContain('useModal');
+      expect(findHookDoc(CORE, 'useLayers')).toBeNull();
+      expect(findHookDoc(CORE, 'useModal')).toBeNull();
     },
     SLOW,
   );
 
   it(
-    'returns null when the closest hook is farther than distance 3',
+    'returns null for distant unknown names',
     () => {
       expect(findHookDoc(CORE, 'useZzzzzz')).toBeNull();
       expect(findHookDoc(CORE, 'zzzzzzzzzz')).toBeNull();
