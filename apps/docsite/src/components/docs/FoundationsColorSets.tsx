@@ -15,16 +15,12 @@ const exampleLoaders: Record<string, () => Promise<{default: ComponentType}>> =
     'Chart styling in practice': () =>
       import('./foundations-examples/ChartStyling'),
     'Compare revenue and costs': () => import('./FoundationsRevenueExample'),
-    'Performance table': () =>
-      import('./foundations-examples/PerformanceTable'),
-    'Share of U.S. retail sales online': () =>
+    'Sequential colors by age': () =>
       import('./foundations-examples/UsageTiers'),
-    'Compare revenue with a target': () =>
-      import('./foundations-examples/RevenueTarget'),
-    'Global temperature above and below average': () =>
+    'Compare spending with budget': () =>
       import('./foundations-examples/DivergingTarget'),
-    'Hourly electricity use by building': () =>
-      import('./foundations-examples/Electricity'),
+    'Store sales by state': () =>
+      import('./foundations-examples/StoreSalesMap'),
     'Online orders by day and time of day': () =>
       import('./foundations-examples/Heatmap'),
   };

@@ -28,7 +28,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'To use colors from your theme’s palette in charts, assign them to data tokens. The palette does not make those assignments for you. See [Use your own colors](/docs/visualization-foundations?tab=implementation#use-your-own-colors) for setup and [Token reference](/docs/visualization-references) for light and dark values.',
+          text: 'To use colors from your theme’s palette in charts, assign them to data tokens. The palette does not make those assignments for you. See [Use your own colors](/docs/visualization-foundations?tab=implementation#use-your-own-colors) for setup. The [Tokens](/docs/visualization-foundations?tab=tokens) tab shows Astryx Neutral values for light and dark mode. Your chart’s values can differ if the active theme overrides those data tokens.',
         },
       ],
     },
@@ -51,14 +51,6 @@ export const docs = {
             [
               'Compare values above and below a midpoint',
               '[Diverging](/docs/visualization-foundations?tab=guidelines#color-sets-diverging)',
-            ],
-            [
-              'Show a target, threshold, or comparison value',
-              '[Reference color](/docs/visualization-foundations?tab=guidelines#color-sets-reference-color)',
-            ],
-            [
-              'Show an ordered range using multiple hues',
-              '[Spectrum](/docs/visualization-foundations?tab=guidelines#color-sets-spectrum)',
             ],
             [
               'Show values across a table or grid',
@@ -92,11 +84,11 @@ export const docs = {
           type: 'code',
           lang: 'tsx',
           label: 'Compare revenue and costs',
-          code: "'use client';\n\nimport {bar, Chart, ChartAxis, ChartGrid} from '@astryxdesign/charts';\nimport {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';\n\nconst data = [\n  {quarter: 'Q1', revenue: 128, costs: 82},\n  {quarter: 'Q2', revenue: 156, costs: 94},\n  {quarter: 'Q3', revenue: 143, costs: 88},\n  {quarter: 'Q4', revenue: 184, costs: 102},\n];\n\nexport default function FoundationsRevenueExample() {\n  return (\n    <div style={{width: 'min(400px, calc(100vw - 64px))'}}>\n      <Chart\n        data={data}\n        xKey=\"quarter\"\n        title=\"Quarterly revenue and costs\"\n        height={240}\n        grid={<ChartGrid horizontal />}\n        axes={\n          <>\n            <ChartAxis position=\"bottom\" />\n            <ChartAxis position=\"left\" />\n          </>\n        }\n        legend\n        series={[\n          bar('revenue', {\n            label: 'Revenue',\n            color: dataVars['--color-data-categorical-blue'],\n          }),\n          bar('costs', {\n            label: 'Costs',\n            color: dataVars['--color-data-categorical-orange'],\n          }),\n        ]}\n      />\n    </div>\n  );\n}",
+          code: "'use client';\n\nimport {bar, Chart, ChartAxis, ChartGrid} from '@astryxdesign/charts';\nimport {VStack} from '@astryxdesign/core/Layout';\nimport {Heading} from '@astryxdesign/core/Text';\nimport {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';\n\nconst data = [\n  {quarter: 'Q1', revenue: 128, costs: 82},\n  {quarter: 'Q2', revenue: 156, costs: 94},\n  {quarter: 'Q3', revenue: 143, costs: 88},\n  {quarter: 'Q4', revenue: 184, costs: 102},\n];\n\nexport default function FoundationsRevenueExample() {\n  return (\n    <VStack gap={3} width=\"min(400px, calc(100vw - 64px))\">\n      <Heading level={3}>Quarterly revenue and costs</Heading>\n      <Chart\n        data={data}\n        xKey=\"quarter\"\n        aria-label=\"Quarterly revenue and costs\"\n        height={240}\n        grid={<ChartGrid horizontal />}\n        axes={\n          <>\n            <ChartAxis position=\"bottom\" />\n            <ChartAxis position=\"left\" />\n          </>\n        }\n        legend\n        series={[\n          bar('revenue', {\n            group: 'quarterly-finances',\n            label: 'Revenue',\n            color: dataVars['--color-data-categorical-blue'],\n          }),\n          bar('costs', {\n            group: 'quarterly-finances',\n            label: 'Costs',\n            color: dataVars['--color-data-categorical-pink'],\n          }),\n        ]}\n      />\n    </VStack>\n  );\n}",
         },
         {
           type: 'prose',
-          text: 'Revenue and costs keep their assigned colors across charts, filtering, and reordering.',
+          text: 'Use different colors to tell the series apart. Here, blue shows revenue and pink shows costs, side by side on the same baseline.',
         },
         {
           type: 'heading',
@@ -105,7 +97,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Use one sequential ramp, not separate categorical colors, to show one measure from low to high, such as page-load times or the share of retail sales made online.',
+          text: 'Use one sequential ramp, not separate categorical colors, to show one measure from low to high, such as age groups ordered from youngest to oldest.',
         },
         {
           type: 'prose',
@@ -126,64 +118,49 @@ export const docs = {
         {
           type: 'heading',
           level: 5,
-          text: 'Performance table',
+          text: 'Sequential colors by age',
         },
         {
           type: 'code',
           lang: 'tsx',
-          label: 'Performance table',
-          code: '\'use client\';\n\nimport {Table, proportional} from \'@astryxdesign/core/Table\';\nimport {HStack, VStack} from \'@astryxdesign/core/Layout\';\nimport {Text} from \'@astryxdesign/core/Text\';\nimport {dataVars} from \'@astryxdesign/core/theme/dataTokens.stylex\';\n\nconst colors = [dataVars[\'--color-data-blue-1\'], dataVars[\'--color-data-blue-2\'], dataVars[\'--color-data-blue-3\'], dataVars[\'--color-data-blue-4\'], dataVars[\'--color-data-blue-5\']];\nconst boundaries = [\n  500,\n  1000,\n  1500,\n  2000\n];\nconst ranges = [\n  "0–500",\n  "500–1000",\n  "1000–1500",\n  "1500–2000",\n  "2000+"\n];\nconst data = [\n  {\n    "name": "Homepage",\n    "p75": 320\n  },\n  {\n    "name": "Search",\n    "p75": 1100\n  },\n  {\n    "name": "Details",\n    "p75": 1850\n  },\n  {\n    "name": "Checkout",\n    "p75": 2400\n  }\n];\nconst measures = [\n  "p75"\n] as const;\n\nexport default function Example() {\n  return (\n    <VStack gap={3} width="min(640px, calc(100vw - 72px))">\n      <Table\n        aria-label="Performance table"\n        data={data}\n        columns={[\n          {key: \'name\', header: \'Page\', width: proportional(1), renderCell: row => row.name},\n          ...measures.map(key => ({\n            key,\n            header: key,\n            width: proportional(1),\n            renderCell: (row: (typeof data)[number]) => {\n              const value = row[key];\n              const bin = boundaries.findIndex(boundary => value < boundary);\n              return <HStack gap={2} vAlign="center">\n                <span aria-hidden="true" style={{display: \'inline-block\', flexShrink: 0, width: 14, height: 14, backgroundColor: colors[bin < 0 ? colors.length - 1 : bin]}} />\n                <Text>{value} ms</Text>\n              </HStack>;\n            },\n          })),\n        ]}\n      />\n      <div aria-label="Color ranges in ms" style={{display: \'flex\', flexWrap: \'wrap\', gap: \'0.5rem 1rem\'}}>\n        {ranges.map((range, i) => (\n          <HStack key={range} gap={1} vAlign="center">\n            <span aria-hidden="true" style={{display: \'inline-block\', width: 14, height: 14, backgroundColor: colors[i]}} />\n            <Text type="supporting">{range}</Text>\n          </HStack>\n        ))}\n      </div>\n    </VStack>\n  );\n}',
+          label: 'Sequential colors by age',
+          code: "'use client';\n\nimport {HStack, VStack} from '@astryxdesign/core/Layout';\nimport {Heading, Text} from '@astryxdesign/core/Text';\nimport {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';\nimport {\n  Bar,\n  BarChart,\n  Rectangle,\n  ResponsiveContainer,\n  XAxis,\n  YAxis,\n} from 'recharts';\n\n// Percentages are estimated from the widths in the reference illustration.\nconst ageGroups = [\n  {range: '18–24', percent: 5, color: dataVars['--color-data-blue-1']},\n  {range: '25–34', percent: 21, color: dataVars['--color-data-blue-2']},\n  {range: '35–44', percent: 48, color: dataVars['--color-data-blue-3']},\n  {range: '45–54', percent: 21, color: dataVars['--color-data-blue-4']},\n  {range: '55–64', percent: 5, color: dataVars['--color-data-blue-5']},\n];\n\nconst data = [\n  {\n    group: 'People by age group',\n    ...Object.fromEntries(\n      ageGroups.map(({range, percent}) => [range, percent]),\n    ),\n  },\n];\n\nexport default function AgeDistribution() {\n  return (\n    <VStack gap={3} width=\"min(640px, calc(100vw - 72px))\">\n      <Heading level={3}>People by age group</Heading>\n      <div aria-hidden=\"true\" style={{width: '100%', minWidth: 0}}>\n        <ResponsiveContainer width=\"100%\" height={40}>\n          <BarChart\n            data={data}\n            layout=\"vertical\"\n            margin={{top: 0, right: 0, bottom: 0, left: 0}}\n            accessibilityLayer={false}>\n            <XAxis type=\"number\" domain={[0, 100]} hide />\n            <YAxis type=\"category\" dataKey=\"group\" hide />\n            {ageGroups.map(({range, color}, index) => {\n              const first = index === 0;\n              const last = index === ageGroups.length - 1;\n              return (\n                <Bar\n                  key={range}\n                  dataKey={range}\n                  stackId=\"ages\"\n                  fill={color}\n                  barSize={40}\n                  isAnimationActive={false}\n                  shape={({x = 0, y = 0, width = 0, height = 0}) => (\n                    <Rectangle\n                      x={x + (first ? 0 : 1)}\n                      y={y}\n                      width={Math.max(0, width - (first || last ? 1 : 2))}\n                      height={height}\n                      fill={color}\n                      radius={first ? [6, 0, 0, 6] : last ? [0, 6, 6, 0] : 0}\n                    />\n                  )}\n                />\n              );\n            })}\n          </BarChart>\n        </ResponsiveContainer>\n      </div>\n      <ul\n        aria-label=\"Approximate percentages by age group\"\n        style={{\n          display: 'flex',\n          flexWrap: 'wrap',\n          gap: '8px 16px',\n          listStyle: 'none',\n          margin: 0,\n          padding: 0,\n        }}>\n        {ageGroups.map(({range, percent, color}) => (\n          <li key={range}>\n            <HStack gap={1} vAlign=\"center\">\n              <span\n                aria-hidden=\"true\"\n                style={{width: 12, height: 12, backgroundColor: color}}\n              />\n              <Text type=\"supporting\">\n                {range} · {percent}%\n              </Text>\n            </HStack>\n          </li>\n        ))}\n      </ul>\n    </VStack>\n  );\n}",
         },
         {
           type: 'prose',
-          text: 'Color shows page-load time, with larger values in later bins. Show the time and unit. Slower is a numeric direction, not a pass/fail color.',
+          text: 'Wider segments represent more people. Darker blue marks older age groups. The percentages are approximate.',
+        },
+        {
+          type: 'heading',
+          level: 4,
+          text: 'Multi-hue ramps',
+        },
+        {
+          type: 'prose',
+          text: 'Use a sequence of multiple hues to show values progressing from low to high.',
+        },
+        {
+          type: 'prose',
+          text: '**Legend:** Arrange the colors from low to high. Use a continuous color strip for a smooth scale or separate bands for grouped values. Label the strip with numeric values or each band with its range, and include the unit. Don’t label the hues themselves.',
+        },
+        {
+          type: 'prose',
+          text: '**Color:** See [Multi-hue ramps in Tokens](/docs/visualization-foundations?tab=tokens#sequential-multi-hue-ramps).',
         },
         {
           type: 'heading',
           level: 5,
-          text: 'Share of U.S. retail sales online',
+          text: 'Store sales by state',
         },
         {
           type: 'code',
           lang: 'tsx',
-          label: 'Share of U.S. retail sales online',
-          code: "'use client';\n\nimport {bar, Chart, ChartAxis, ChartGrid} from '@astryxdesign/charts';\nimport {HStack, VStack} from '@astryxdesign/core/Layout';\nimport {Text} from '@astryxdesign/core/Text';\nimport {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';\n\n// U.S. Census Bureau, via FRED (ECOMPCTSA), seasonally adjusted.\nconst data = [\n  {quarter: '2019 Q1', share: 9.9},\n  {quarter: '2019 Q2', share: 10.1},\n  {quarter: '2019 Q3', share: 10.6},\n  {quarter: '2019 Q4', share: 10.9},\n  {quarter: '2020 Q1', share: 11.7},\n  {quarter: '2020 Q2', share: 16.0},\n  {quarter: '2020 Q3', share: 14.5},\n  {quarter: '2020 Q4', share: 14.7},\n];\n\nconst ranges = [\n  {upper: 10, label: 'Under 10%', color: dataVars['--color-data-blue-2']},\n  {upper: 12, label: '10% to <12%', color: dataVars['--color-data-blue-3']},\n  {upper: 15, label: '12% to <15%', color: dataVars['--color-data-blue-4']},\n  {upper: Infinity, label: '15% or more', color: dataVars['--color-data-blue-5']},\n];\n\nexport default function OnlineRetailShare() {\n  return (\n    <VStack gap={3} width=\"min(640px, calc(100vw - 72px))\">\n      <Chart\n        aria-label=\"Online share of U.S. retail sales by quarter, 2019–2020\"\n        data={data}\n        xKey=\"quarter\"\n        yDomain={[0, 20]}\n        height={240}\n        margin={{left: 64}}\n        grid={<ChartGrid horizontal />}\n        axes={\n          <>\n            <ChartAxis position=\"bottom\" />\n            <ChartAxis position=\"left\" formatTick={value => `${value}%`} />\n          </>\n        }\n        tooltip\n        series={[\n          bar('share', {\n            label: 'Share of retail sales online',\n            formatValue: value => `${Number(value).toFixed(1)}%`,\n            color: row => ranges.find(range => Number(row.share) < range.upper)?.color ?? ranges[0].color,\n          }),\n        ]}\n      />\n      <div style={{display: 'flex', flexWrap: 'wrap', columnGap: 16, rowGap: 8}}>\n        {ranges.map(({label, color}) => (\n          <HStack key={label} gap={1} vAlign=\"center\">\n            <span aria-hidden=\"true\" style={{width: 12, height: 12, backgroundColor: color}} />\n            <Text type=\"supporting\">{label}</Text>\n          </HStack>\n        ))}\n      </div>\n    </VStack>\n  );\n}",
+          label: 'Store sales by state',
+          code: "'use client';\n\nimport {useState} from 'react';\nimport {ChartLegend} from '@astryxdesign/charts';\nimport {VStack} from '@astryxdesign/core/Layout';\nimport {Heading, Text} from '@astryxdesign/core/Text';\nimport {useTheme} from '@astryxdesign/core/theme';\nimport {VegaChart, type VegaLiteSpec} from '@astryxdesign/vega';\n\n// U.S. Atlas republishes Census Bureau cartographic boundaries.\nconst boundaries =\n  'https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/states-10m.json';\n\n// Illustrative average weekly sales per store, keyed by state FIPS code.\nconst weeklySales = {\n  '01': 12_500,\n  '02': 12_000,\n  '04': 20_000,\n  '05': 11_500,\n  '06': 28_400,\n  '08': 22_500,\n  '09': 21_100,\n  '10': 15_500,\n  '12': 23_100,\n  '13': 20_400,\n  '15': 17_300,\n  '16': 8_400,\n  '17': 19_900,\n  '18': 14_400,\n  '19': 9_800,\n  '20': 13_800,\n  '21': 12_400,\n  '22': 13_000,\n  '24': 18_600,\n  '25': 26_100,\n  '26': 21_000,\n  '27': 17_800,\n  '28': 8_900,\n  '29': 15_800,\n  '30': 8_500,\n  '31': 10_200,\n  '32': 24_600,\n  '33': 12_700,\n  '34': 26_400,\n  '35': 9_600,\n  '36': 27_600,\n  '37': 22_200,\n  '39': 18_700,\n  '40': 14_400,\n  '41': 18_800,\n  '42': 21_800,\n  '44': 16_700,\n  '45': 16_700,\n  '47': 19_000,\n  '48': 27_200,\n  '49': 16_000,\n  '51': 24_700,\n  '53': 26_000,\n  '54': 9_400,\n  '55': 18_100,\n};\n\nconst ranges = [\n  {upper: 10_000, label: 'Under $10k', token: '--color-data-blue-1'},\n  {upper: 15_000, label: '$10k to <$15k', token: '--color-data-blue-2'},\n  {upper: 20_000, label: '$15k to <$20k', token: '--color-data-purple-3'},\n  {upper: 25_000, label: '$20k to <$25k', token: '--color-data-purple-4'},\n  {upper: Infinity, label: '$25k or more', token: '--color-data-purple-5'},\n] as const;\nconst noData = 'No data';\nconst dollars = new Intl.NumberFormat('en-US', {\n  style: 'currency',\n  currency: 'USD',\n  maximumFractionDigits: 0,\n});\nconst sales = Object.entries(weeklySales).map(([id, value]) => ({\n  id,\n  band: ranges.find(({upper}) => value < upper)?.label,\n  amount: dollars.format(value),\n}));\n\nexport default function StoreSalesMap() {\n  const {token} = useTheme();\n  const [failed, setFailed] = useState(false);\n  const legend = [\n    ...ranges.map(range => ({label: range.label, color: token(range.token)})),\n    {label: noData, color: token('--color-data-neutral')},\n  ];\n  const spec = {\n    $schema: 'https://vega.github.io/schema/vega-lite/v6.json',\n    width: 'container',\n    height: 320,\n    projection: {type: 'albersUsa'},\n    data: {url: boundaries, format: {type: 'topojson', feature: 'states'}},\n    transform: [\n      {\n        lookup: 'id',\n        from: {data: {values: sales}, key: 'id', fields: ['band', 'amount']},\n      },\n      {calculate: \"isValid(datum.band) ? datum.band : 'No data'\", as: 'range'},\n      {\n        calculate: \"isValid(datum.amount) ? datum.amount : 'No data'\",\n        as: 'displaySales',\n      },\n      {\n        calculate: \"datum.properties.name + ': ' + datum.displaySales\",\n        as: 'stateLabel',\n      },\n    ],\n    mark: {\n      type: 'geoshape',\n      stroke: token('--color-text-secondary'),\n      strokeWidth: 0.65,\n    },\n    encoding: {\n      color: {\n        field: 'range',\n        type: 'nominal',\n        scale: {\n          domain: legend.map(item => item.label),\n          range: legend.map(item => item.color),\n        },\n        legend: null,\n      },\n      description: {field: 'stateLabel', type: 'nominal'},\n      tooltip: [\n        {field: 'properties.name', type: 'nominal', title: 'State'},\n        {\n          field: 'displaySales',\n          type: 'nominal',\n          title: 'Average weekly sales per store',\n        },\n      ],\n    },\n  } satisfies VegaLiteSpec & {$schema: string};\n\n  return (\n    <VStack gap={3} width=\"min(640px, calc(100vw - 72px))\">\n      <Heading level={3}>Average weekly sales per store by state</Heading>\n      {failed ? (\n        <Text color=\"secondary\">\n          The map could not load its state boundaries.\n        </Text>\n      ) : (\n        <VegaChart\n          aria-label=\"Map of fictional average weekly sales per store by U.S. state\"\n          spec={spec}\n          style={{width: '100%', minWidth: 0}}\n          onError={() => setFailed(true)}\n        />\n      )}\n      <ChartLegend items={legend.map(item => ({...item, type: 'bar'}))} />\n    </VStack>\n  );\n}",
         },
         {
           type: 'prose',
-          text: 'Each bar shows the percentage of U.S. retail sales made online in one quarter. Darker blue marks a higher share. In Q2 2020, online sales accounted for 16% of retail sales. Source: [U.S. Census Bureau, via FRED](https://fred.stlouisfed.org/series/ECOMPCTSA), seasonally adjusted.',
-        },
-        {
-          type: 'heading',
-          level: 3,
-          text: 'Reference color',
-        },
-        {
-          type: 'prose',
-          text: 'Draw reference lines dashed and label their values.',
-        },
-        {
-          type: 'prose',
-          text: '**Legend:** Label a reference line directly with its name and value. If it appears in a legend, use a key with the same line treatment.',
-        },
-        {
-          type: 'prose',
-          text: '**Color:** Use `--color-data-neutral` for a target, threshold, or comparison value.',
-        },
-        {
-          type: 'heading',
-          level: 5,
-          text: 'Compare revenue with a target',
-        },
-        {
-          type: 'code',
-          lang: 'tsx',
-          label: 'Compare revenue with a target',
-          code: '\'use client\';\n\nimport {bar, Chart, ChartAxis, ChartGrid, referenceLine} from \'@astryxdesign/charts\';\nimport {dataVars} from \'@astryxdesign/core/theme/dataTokens.stylex\';\n\nconst data = [\n  {\n    "quarter": "Q1",\n    "revenue": 128\n  },\n  {\n    "quarter": "Q2",\n    "revenue": 156\n  },\n  {\n    "quarter": "Q3",\n    "revenue": 143\n  },\n  {\n    "quarter": "Q4",\n    "revenue": 184\n  }\n];\n\nexport default function Example() {\n  return (\n    <div style={{width: \'min(560px, calc(100vw - 72px))\'}}>\n      <Chart\n        data={data}\n        xKey="quarter"\n        title="Compare revenue with a target"\n        height={260}\n        grid={<ChartGrid horizontal />}\n        axes={<><ChartAxis position="bottom" /><ChartAxis position="left" /></>}\n        series={[\n          bar(\'revenue\', {label: \'Revenue\', color: dataVars[\'--color-data-categorical-blue\']}),\n          referenceLine({y: 150, label: \'Target 150\', color: dataVars[\'--color-data-neutral\']}),\n        ]}\n      />\n    </div>\n  );\n}',
-        },
-        {
-          type: 'prose',
-          text: 'A dashed neutral line reads “Target 150” beside the revenue bars.',
+          text: 'Each state’s color shows fictional average weekly sales per store, not total sales across the state. Colors run from pale blue for lower sales to deep violet for higher sales. Gray means no data. The map uses state boundaries from [U.S. Atlas](https://github.com/topojson/us-atlas).',
         },
         {
           type: 'heading',
@@ -192,7 +169,11 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Choose two distinct color families to show values on either side of a meaningful midpoint, such as zero or a target. Use stronger colors farther from the midpoint.',
+          text: 'Choose two distinct color families to show values on either side of a meaningful midpoint, such as zero or a target. In a graded ramp, use stronger colors farther from the midpoint.',
+        },
+        {
+          type: 'prose',
+          text: 'Use red and green when they reinforce a meaningful distinction, such as over and under budget. Show that distinction through position or labels as well as color. The meaning of the outcome matters more than the sign: a positive budget variance can mean overspending.',
         },
         {
           type: 'prose',
@@ -205,49 +186,17 @@ export const docs = {
         {
           type: 'heading',
           level: 5,
-          text: 'Global temperature above and below average',
+          text: 'Compare spending with budget',
         },
         {
           type: 'code',
           lang: 'tsx',
-          label: 'Global temperature above and below average',
-          code: "'use client';\n\nimport {bar, Chart, ChartAxis, ChartGrid, referenceLine} from '@astryxdesign/charts';\nimport {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';\n\n// NASA GISTEMP v4, annual global land–ocean temperature anomalies (°C).\nconst data = [\n  {year: '1971', anomaly: -0.08},\n  {year: '1972', anomaly: 0.01},\n  {year: '1973', anomaly: 0.16},\n  {year: '1974', anomaly: -0.07},\n  {year: '1975', anomaly: -0.01},\n  {year: '1976', anomaly: -0.10},\n  {year: '1977', anomaly: 0.18},\n  {year: '1978', anomaly: 0.07},\n  {year: '1979', anomaly: 0.16},\n  {year: '1980', anomaly: 0.26},\n];\n\nfunction formatAnomaly(value: unknown) {\n  const n = Number(value);\n  return `${n < 0 ? '−' : n > 0 ? '+' : ''}${Math.abs(n).toFixed(2)} °C`;\n}\n\nexport default function GlobalTemperatureExample() {\n  return (\n    <div style={{width: 'min(650px, calc(100vw - 72px))'}}>\n      <Chart\n        data={data}\n        xKey=\"year\"\n        title=\"Global temperature compared with the 1951–1980 average\"\n        height={280}\n        margin={{left: 82}}\n        yDomain={[-0.3, 0.3]}\n        grid={<ChartGrid horizontal />}\n        axes={\n          <>\n            <ChartAxis position=\"bottom\" />\n            <ChartAxis position=\"left\" formatTick={formatAnomaly} />\n          </>\n        }\n        tooltip\n        series={[\n          bar('anomaly', {\n            label: 'Temperature difference',\n            formatValue: formatAnomaly,\n            color: ({anomaly}) => {\n              const n = Number(anomaly);\n              if (n === 0) return dataVars['--color-data-neutral'];\n              if (n < 0) {\n                return n <= -0.1 ? dataVars['--color-data-blue-4'] : dataVars['--color-data-blue-3'];\n              }\n              return n >= 0.1 ? dataVars['--color-data-red-4'] : dataVars['--color-data-red-3'];\n            },\n          }),\n          referenceLine({\n            y: 0,\n            color: dataVars['--color-data-neutral'],\n            strokeDasharray: 'none',\n          }),\n        ]}\n      />\n    </div>\n  );\n}",
+          label: 'Compare spending with budget',
+          code: "'use client';\n\nimport {ChartLegend} from '@astryxdesign/charts';\nimport {VStack} from '@astryxdesign/core/Layout';\nimport {Heading} from '@astryxdesign/core/Text';\nimport {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';\nimport {colorVars} from '@astryxdesign/core/theme/tokens.stylex';\nimport {\n  Bar,\n  BarChart,\n  Cell,\n  LabelList,\n  ReferenceLine,\n  ResponsiveContainer,\n  XAxis,\n  YAxis,\n} from 'recharts';\n\nconst data = [\n  {department: 'Sales', variance: -15_000},\n  {department: 'Marketing', variance: 12_000},\n  {department: 'R&D', variance: -8_000},\n  {department: 'Operations', variance: 25_000},\n  {department: 'HR', variance: 5_000},\n];\n\nconst under = dataVars['--color-data-shamrock-4'];\nconst over = dataVars['--color-data-red-4'];\nconst neutral = dataVars['--color-data-neutral'];\nconst ticks = [-30_000, -15_000, 0, 15_000, 30_000];\n\nfunction formatVariance(value: number) {\n  if (value === 0) {\n    return '$0';\n  }\n  const sign = value < 0 ? '−' : '+';\n  return `${sign}$${Math.abs(value) / 1_000}k`;\n}\n\nexport default function BudgetVariance() {\n  return (\n    <VStack gap={3} width=\"min(640px, calc(100vw - 72px))\">\n      <Heading level={3}>Q3 budget variance by department</Heading>\n      <div\n        role=\"img\"\n        aria-label={`Q3 budget variance by department. $0 means on budget. ${data\n          .map(\n            ({department, variance}) =>\n              `${department}: ${formatVariance(variance)}`,\n          )\n          .join('; ')}.`}\n        style={{width: '100%', minWidth: 0}}>\n        <ResponsiveContainer width=\"100%\" height={260}>\n          <BarChart\n            data={data}\n            layout=\"vertical\"\n            margin={{top: 28, right: 14, bottom: 0, left: 0}}\n            accessibilityLayer={false}>\n            <XAxis\n              type=\"number\"\n              domain={[-30_000, 30_000]}\n              ticks={ticks}\n              interval={0}\n              tickFormatter={formatVariance}\n              tick={{fill: colorVars['--color-text-secondary'], fontSize: 11}}\n              tickLine={false}\n              axisLine={{stroke: colorVars['--color-border-emphasized']}}\n            />\n            <YAxis\n              type=\"category\"\n              dataKey=\"department\"\n              width={78}\n              tick={{fill: colorVars['--color-text-secondary'], fontSize: 11}}\n              axisLine={false}\n              tickLine={false}\n            />\n            <ReferenceLine\n              x={0}\n              stroke={neutral}\n              label={{\n                value: '$0 variance',\n                position: 'top',\n                fill: colorVars['--color-text-secondary'],\n                fontSize: 11,\n              }}\n            />\n            <Bar\n              dataKey=\"variance\"\n              barSize={22}\n              isAnimationActive={false}\n              radius={4}>\n              {data.map(({department, variance}) => (\n                <Cell key={department} fill={variance < 0 ? under : over} />\n              ))}\n              <LabelList\n                dataKey=\"variance\"\n                position=\"right\"\n                formatter={value => formatVariance(Number(value))}\n                fill={colorVars['--color-text-primary']}\n                fontSize={11}\n              />\n            </Bar>\n          </BarChart>\n        </ResponsiveContainer>\n      </div>\n      <ChartLegend\n        items={[\n          {label: 'Under budget', color: under, type: 'bar'},\n          {label: 'Over budget', color: over, type: 'bar'},\n        ]}\n      />\n    </VStack>\n  );\n}",
         },
         {
           type: 'prose',
-          text: 'Blue bars extend below zero for cooler years; red bars extend above zero for warmer years. Zero is the 1951–1980 global average. Source: [NASA GISTEMP v4](https://data.giss.nasa.gov/gistemp/data_v4.html), annual global land–ocean temperatures for 1971–1980.',
-        },
-        {
-          type: 'heading',
-          level: 3,
-          text: 'Spectrum',
-        },
-        {
-          type: 'prose',
-          text: 'Use a sequence of multiple hues to show values progressing from low to high.',
-        },
-        {
-          type: 'prose',
-          text: '**Legend:** Arrange the colors from low to high. Use a continuous color strip for a smooth scale or separate bands for grouped values. Label the strip with numeric values or each band with its range, and include the unit. Don’t label the hues themselves.',
-        },
-        {
-          type: 'prose',
-          text: '**Color:** Use a [multi-hue sequential ramp](/docs/visualization-references#sequential).',
-        },
-        {
-          type: 'heading',
-          level: 5,
-          text: 'Hourly electricity use by building',
-        },
-        {
-          type: 'code',
-          lang: 'tsx',
-          label: 'Hourly electricity use by building',
-          code: '\'use client\';\n\nimport {Table, proportional} from \'@astryxdesign/core/Table\';\nimport {HStack, VStack} from \'@astryxdesign/core/Layout\';\nimport {Text} from \'@astryxdesign/core/Text\';\nimport {dataVars} from \'@astryxdesign/core/theme/dataTokens.stylex\';\n\nconst colors = [dataVars[\'--color-data-yellow-1\'], dataVars[\'--color-data-yellow-2\'], dataVars[\'--color-data-orange-2\'], dataVars[\'--color-data-orange-3\'], dataVars[\'--color-data-categorical-orange\'], dataVars[\'--color-data-orange-4\'], dataVars[\'--color-data-red-4\'], dataVars[\'--color-data-red-5\']];\nconst boundaries = [\n  10,\n  20,\n  30,\n  40,\n  50,\n  60,\n  70\n];\nconst ranges = [\n  "0–10",\n  "10–20",\n  "20–30",\n  "30–40",\n  "40–50",\n  "50–60",\n  "60–70",\n  "70+"\n];\nconst data = [\n  {\n    "name": "North",\n    "08:00": 8,\n    "09:00": 14,\n    "10:00": 28,\n    "11:00": 36,\n    "12:00": 44,\n    "13:00": 55,\n    "14:00": 64,\n    "15:00": 74\n  },\n  {\n    "name": "South",\n    "08:00": 6,\n    "09:00": 12,\n    "10:00": 23,\n    "11:00": 39,\n    "12:00": 48,\n    "13:00": 54,\n    "14:00": 61,\n    "15:00": 68\n  }\n];\nconst measures = [\n  "08:00",\n  "09:00",\n  "10:00",\n  "11:00",\n  "12:00",\n  "13:00",\n  "14:00",\n  "15:00"\n] as const;\n\nexport default function Example() {\n  return (\n    <VStack gap={3} width="min(640px, calc(100vw - 72px))">\n      <Table\n        aria-label="Hourly electricity use by building"\n        data={data}\n        columns={[\n          {key: \'name\', header: \'Building\', width: proportional(1), renderCell: row => row.name},\n          ...measures.map(key => ({\n            key,\n            header: key,\n            width: proportional(1),\n            renderCell: (row: (typeof data)[number]) => {\n              const value = row[key];\n              const bin = boundaries.findIndex(boundary => value < boundary);\n              return <HStack gap={2} vAlign="center">\n                <span aria-hidden="true" style={{display: \'inline-block\', flexShrink: 0, width: 14, height: 14, backgroundColor: colors[bin < 0 ? colors.length - 1 : bin]}} />\n                <Text>{value} kWh</Text>\n              </HStack>;\n            },\n          })),\n        ]}\n      />\n      <div aria-label="Color ranges in kWh" style={{display: \'flex\', flexWrap: \'wrap\', gap: \'0.5rem 1rem\'}}>\n        {ranges.map((range, i) => (\n          <HStack key={range} gap={1} vAlign="center">\n            <span aria-hidden="true" style={{display: \'inline-block\', width: 14, height: 14, backgroundColor: colors[i]}} />\n            <Text type="supporting">{range}</Text>\n          </HStack>\n        ))}\n      </div>\n    </VStack>\n  );\n}',
-        },
-        {
-          type: 'prose',
-          text: 'A grid compares hourly electricity use across office buildings during one day. Yellow–orange–red bands show energy use in kilowatt-hours. The stepped legend labels eight ranges: 0–10, 10–20, 20–30, 30–40, 40–50, 50–60, 60–70, and 70+ kWh. Each boundary starts the next range.',
+          text: 'Zero means spending matched the budget. Green bars extend left for departments that spent less than planned; red bars extend right for departments that spent more. The labels show the difference in dollars.',
         },
         {
           type: 'heading',
@@ -275,7 +224,7 @@ export const docs = {
           type: 'code',
           lang: 'tsx',
           label: 'Online orders by day and time of day',
-          code: "'use client';\n\nimport {Chart, ChartAxis, heatmapGL} from '@astryxdesign/charts';\nimport {HStack, VStack} from '@astryxdesign/core/Layout';\nimport {Text} from '@astryxdesign/core/Text';\nimport {useTheme} from '@astryxdesign/core/theme';\n\nconst days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];\nconst rows = [\n  {window: 'Morning', orders: [24, 32, 29, 39, 52]},\n  {window: 'Afternoon', orders: [48, 57, 51, 65, 84]},\n  {window: 'Evening', orders: [31, 38, 44, 59, 96]},\n];\nconst data = rows.flatMap(({window, orders}) =>\n  orders.map((count, index) => ({day: days[index], window, count})),\n);\nconst domain: [number, number] = [0, 100];\n\nexport default function OrdersHeatmap() {\n  const {token} = useTheme();\n  const colorRange = [\n    token('--color-data-blue-1'),\n    token('--color-data-blue-2'),\n    token('--color-data-blue-3'),\n    token('--color-data-blue-4'),\n    token('--color-data-blue-5'),\n  ];\n\n  return (\n    <VStack gap={3} width=\"min(560px, calc(100vw - 72px))\">\n      <Chart\n        title=\"Online orders by day and time of day\"\n        data={data}\n        xKey=\"day\"\n        height={230}\n        margin={{left: 92}}\n        axes={\n          <>\n            <ChartAxis position=\"bottom\" />\n            <ChartAxis position=\"left\" />\n          </>\n        }\n        series={[\n          heatmapGL({xKey: 'day', yKey: 'window', valueKey: 'count', colorRange, domain}),\n        ]}\n      />\n      <VStack gap={1}>\n        <div aria-hidden=\"true\" style={{height: 12, background: `linear-gradient(90deg in srgb, ${colorRange.join(', ')})`}} />\n        <HStack justify=\"between\">\n          <Text type=\"supporting\">0 orders</Text>\n          <Text type=\"supporting\">50 orders</Text>\n          <Text type=\"supporting\">100 orders</Text>\n        </HStack>\n      </VStack>\n      <details>\n        <summary>View exact order counts</summary>\n        <table>\n          <caption>Sample online orders by day and time of day</caption>\n          <thead>\n            <tr>\n              <th scope=\"col\">Time of day</th>\n              {days.map(day => <th key={day} scope=\"col\">{day}</th>)}\n            </tr>\n          </thead>\n          <tbody>\n            {rows.map(({window, orders}) => (\n              <tr key={window}>\n                <th scope=\"row\">{window}</th>\n                {orders.map((count, index) => <td key={days[index]}>{count}</td>)}\n              </tr>\n            ))}\n          </tbody>\n        </table>\n      </details>\n    </VStack>\n  );\n}",
+          code: "'use client';\n\nimport {Chart, ChartAxis, heatmapGL} from '@astryxdesign/charts';\nimport {HStack, VStack} from '@astryxdesign/core/Layout';\nimport {Heading, Text} from '@astryxdesign/core/Text';\nimport {useTheme} from '@astryxdesign/core/theme';\n\nconst days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];\nconst rows = [\n  {window: 'Morning', orders: [24, 32, 29, 39, 52]},\n  {window: 'Afternoon', orders: [48, 57, 51, 65, 84]},\n  {window: 'Evening', orders: [31, 38, 44, 59, 96]},\n];\nconst data = rows.flatMap(({window, orders}) =>\n  orders.map((count, index) => ({day: days[index], window, count})),\n);\nconst domain: [number, number] = [0, 100];\n\nexport default function OrdersHeatmap() {\n  const {token} = useTheme();\n  const colorRange = [\n    token('--color-data-blue-1'),\n    token('--color-data-blue-2'),\n    token('--color-data-blue-3'),\n    token('--color-data-blue-4'),\n    token('--color-data-blue-5'),\n  ];\n\n  return (\n    <VStack gap={3} width=\"min(560px, calc(100vw - 72px))\">\n      <Heading level={3}>Online orders by day and time of day</Heading>\n      <Chart\n        aria-label=\"Online orders by day and time of day\"\n        data={data}\n        xKey=\"day\"\n        height={230}\n        margin={{left: 92}}\n        axes={\n          <>\n            <ChartAxis position=\"bottom\" />\n            <ChartAxis position=\"left\" />\n          </>\n        }\n        series={[\n          heatmapGL({\n            xKey: 'day',\n            yKey: 'window',\n            valueKey: 'count',\n            colorRange,\n            domain,\n          }),\n        ]}\n      />\n      <VStack gap={1}>\n        <div\n          aria-hidden=\"true\"\n          style={{\n            height: 12,\n            background: `linear-gradient(90deg in srgb, ${colorRange.join(', ')})`,\n          }}\n        />\n        <HStack justify=\"between\">\n          <Text type=\"supporting\">0 orders</Text>\n          <Text type=\"supporting\">50 orders</Text>\n          <Text type=\"supporting\">100 orders</Text>\n        </HStack>\n      </VStack>\n      <details>\n        <summary>View exact order counts</summary>\n        <table>\n          <caption>Sample online orders by day and time of day</caption>\n          <thead>\n            <tr>\n              <th scope=\"col\">Time of day</th>\n              {days.map(day => (\n                <th key={day} scope=\"col\">\n                  {day}\n                </th>\n              ))}\n            </tr>\n          </thead>\n          <tbody>\n            {rows.map(({window, orders}) => (\n              <tr key={window}>\n                <th scope=\"row\">{window}</th>\n                {orders.map((count, index) => (\n                  <td key={days[index]}>{count}</td>\n                ))}\n              </tr>\n            ))}\n          </tbody>\n        </table>\n      </details>\n    </VStack>\n  );\n}",
         },
         {
           type: 'prose',
@@ -300,11 +249,11 @@ export const docs = {
           type: 'code',
           lang: 'tsx',
           label: 'Chart styling in practice',
-          code: "'use client';\n\nimport * as stylex from '@stylexjs/stylex';\nimport {\n  bar,\n  Chart,\n  ChartAxis,\n  ChartGrid,\n  referenceLine,\n} from '@astryxdesign/charts';\nimport {Card} from '@astryxdesign/core/Card';\nimport {HStack, VStack} from '@astryxdesign/core/Layout';\nimport {Heading, Text} from '@astryxdesign/core/Text';\nimport {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';\nimport {\n  colorVars,\n  radiusVars,\n  shadowVars,\n} from '@astryxdesign/core/theme/tokens.stylex';\n\nconst styles = stylex.create({\n  tooltip: {\n    backgroundColor: colorVars['--color-background-surface'],\n    borderWidth: 'var(--border-width)',\n    borderStyle: 'solid',\n    borderColor: colorVars['--color-border'],\n    borderRadius: radiusVars['--radius-container'],\n    boxShadow: shadowVars['--shadow-med'],\n  },\n});\n\n// U.S. Census Bureau, via FRED (ECOMPCTSA), seasonally adjusted.\nconst data = [\n  {quarter: 'Q1', share: 11.7},\n  {quarter: 'Q2', share: 16},\n  {quarter: 'Q3', share: 14.5},\n  {quarter: 'Q4', share: 14.7},\n];\nconst target = 12;\n\nexport default function ChartStyling() {\n  return (\n    <VStack width=\"min(560px, calc(100vw - 72px))\">\n      <Card padding={4}>\n        <VStack gap={4}>\n          <VStack gap={1}>\n            <Heading level={3}>Share of U.S. retail sales online</Heading>\n            <Text color=\"secondary\">\n              2020 · Percentage of total retail sales\n            </Text>\n          </VStack>\n          <Chart\n            data={data}\n            xKey=\"quarter\"\n            yDomain={[0, 20]}\n            height={235}\n            margin={{left: 56}}\n            grid={<ChartGrid horizontal />}\n            axes={\n              <>\n                <ChartAxis position=\"bottom\" />\n                <ChartAxis position=\"left\" formatTick={value => `${value}%`} />\n              </>\n            }\n            legend\n            tooltip={{\n              render: (quarter, values) => (\n                <Card padding={3} xstyle={styles.tooltip}>\n                  <VStack gap={2}>\n                    <Text weight=\"semibold\">{String(quarter)} 2020</Text>\n                    {values.map(({label, formattedValue}) => (\n                      <HStack key={label} gap={3} justify=\"between\">\n                        <Text color=\"secondary\">{label}</Text>\n                        <Text weight=\"semibold\">{formattedValue}</Text>\n                      </HStack>\n                    ))}\n                  </VStack>\n                </Card>\n              ),\n            }}\n            series={[\n              bar('share', {\n                label: 'Online share',\n                color: dataVars['--color-data-categorical-blue'],\n                formatValue: value => `${Number(value).toFixed(1)}%`,\n              }),\n              referenceLine({\n                y: target,\n                label: 'Example target: 12%',\n                color: dataVars['--color-data-neutral'],\n              }),\n            ]}\n          />\n        </VStack>\n      </Card>\n    </VStack>\n  );\n}",
+          code: "'use client';\n\nimport * as stylex from '@stylexjs/stylex';\nimport {\n  bar,\n  Chart,\n  ChartAxis,\n  ChartGrid,\n  referenceLine,\n} from '@astryxdesign/charts';\nimport {Card} from '@astryxdesign/core/Card';\nimport {HStack, VStack} from '@astryxdesign/core/Layout';\nimport {Heading, Text} from '@astryxdesign/core/Text';\nimport {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';\nimport {\n  colorVars,\n  radiusVars,\n  shadowVars,\n} from '@astryxdesign/core/theme/tokens.stylex';\n\nconst styles = stylex.create({\n  tooltip: {\n    backgroundColor: colorVars['--color-background-surface'],\n    borderWidth: 'var(--border-width)',\n    borderStyle: 'solid',\n    borderColor: colorVars['--color-border'],\n    borderRadius: radiusVars['--radius-container'],\n    boxShadow: shadowVars['--shadow-med'],\n  },\n});\n\n// U.S. Census Bureau, via FRED (ECOMPCTSA), seasonally adjusted.\nconst data = [\n  {quarter: 'Q1', share: 11.7},\n  {quarter: 'Q2', share: 16},\n  {quarter: 'Q3', share: 14.5},\n  {quarter: 'Q4', share: 14.7},\n];\nconst target = 12;\n\nexport default function ChartStyling() {\n  return (\n    <VStack width=\"min(560px, calc(100vw - 72px))\">\n      <Card padding={4}>\n        <VStack gap={4}>\n          <VStack gap={1}>\n            <Heading level={3}>U.S. retail sales: percent sold online</Heading>\n            <Text color=\"secondary\">\n              2020 · Percentage of total retail sales\n            </Text>\n          </VStack>\n          <Chart\n            data={data}\n            xKey=\"quarter\"\n            yDomain={[0, 20]}\n            height={235}\n            margin={{left: 56}}\n            grid={<ChartGrid horizontal />}\n            axes={\n              <>\n                <ChartAxis position=\"bottom\" />\n                <ChartAxis position=\"left\" formatTick={value => `${value}%`} />\n              </>\n            }\n            legend\n            tooltip={{\n              render: (quarter, values) => (\n                <Card padding={3} xstyle={styles.tooltip}>\n                  <VStack gap={2}>\n                    <Text weight=\"semibold\">{String(quarter)} 2020</Text>\n                    {values.map(({label, formattedValue}) => (\n                      <HStack key={label} gap={3} justify=\"between\">\n                        <Text color=\"secondary\">{label}</Text>\n                        <Text weight=\"semibold\">{formattedValue}</Text>\n                      </HStack>\n                    ))}\n                  </VStack>\n                </Card>\n              ),\n            }}\n            series={[\n              bar('share', {\n                label: 'Percent sold online',\n                color: dataVars['--color-data-categorical-blue'],\n                formatValue: value => `${Number(value).toFixed(1)}%`,\n              }),\n              referenceLine({\n                y: target,\n                label: 'Example target: 12%',\n                color: dataVars['--color-data-neutral'],\n              }),\n            ]}\n          />\n        </VStack>\n      </Card>\n    </VStack>\n  );\n}",
         },
         {
           type: 'prose',
-          text: 'U.S. online retail sales reached 16% of total retail sales in Q2 2020, the highest share that year. The dashed line marks a sample 12% target. Source: [U.S. Census Bureau, via FRED](https://fred.stlouisfed.org/series/ECOMPCTSA).',
+          text: 'In Q2 2020, online sales reached 16% of U.S. retail sales, according to [Census Bureau data published on FRED](https://fred.stlouisfed.org/series/ECOMPCTSA). The dashed line marks an example target of 12%.',
         },
         {
           type: 'heading',
@@ -424,6 +373,10 @@ export const docs = {
               'Fill with the series color at 30% opacity, or fade from 30% at the top to transparent at the baseline. Outline the top edge only in the series color.',
             ],
             [
+              'Reference line',
+              'Use a dashed `--color-data-neutral` line for a target, threshold, or comparison value. Label it with its name and value. If it appears in a legend, match the line style. Light: {@swatch --color-data-neutral light}. Dark: {@swatch --color-data-neutral dark}.',
+            ],
+            [
               'Hover region on bar charts',
               'Use `--color-overlay-hover` and `--radius-none` to highlight the band without changing the series color.',
             ],
@@ -501,10 +454,6 @@ export const docs = {
           headers: ['Part', 'Appearance'],
           rows: [
             [
-              'Target, threshold, or reference line',
-              'Use `--color-data-neutral` and a distinct line style. Label the target or threshold value. See [Reference guidance](/docs/visualization-foundations?tab=guidelines#color-sets-reference-color) for usage and [Reference colors](/docs/visualization-references#reference) for the token.',
-            ],
-            [
               'Annotation labels',
               'Use `--color-text-secondary`. Put reference line labels inside the plot at the end of the line. See [Typography](/docs/visualization-foundations?tab=guidelines#chart-styling-typography).',
             ],
@@ -553,7 +502,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Check custom colors with the same [color contrast guidance](/docs/visualization-foundations?tab=guidelines#check-color-contrast) guidance as the supplied colors.',
+          text: 'Check custom colors against the same [contrast guidance for chart marks](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) as the supplied colors.',
         },
       ],
     },
