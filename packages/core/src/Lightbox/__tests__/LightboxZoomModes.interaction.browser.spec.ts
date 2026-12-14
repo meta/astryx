@@ -584,14 +584,18 @@ test('under Reduce Motion a keyboard zoom with a fine pointer cross-fades, with 
       animated.every(key => key === 'opacity'),
       String(animated),
     ).toBe(true);
+    // The fade is two animations, a dip then a rise. Between them none may
+    // be running while the photo is still dim, so the wait is for no
+    // animation at all and the photo back at full opacity.
     await expect
       .poll(async () =>
         img.evaluate(
           el =>
-            el.getAnimations().filter(a => a.playState === 'running').length,
+            el.getAnimations().length === 0 &&
+            getComputedStyle(el).opacity === '1',
         ),
       )
-      .toBe(0);
+      .toBe(true);
     const now = await img.evaluate(el => ({
       scale: parseFloat(getComputedStyle(el).scale),
       opacity: parseFloat(getComputedStyle(el).opacity),
