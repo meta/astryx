@@ -30,12 +30,18 @@ export class PathSafetyError extends Error {
    * @param {string} code
    * @param {{viaSymlink?: boolean}} [details]
    */
-  constructor(message, code = 'PATH_UNSAFE', {viaSymlink = false} = {}) {
+  constructor(
+    message,
+    code = 'PATH_UNSAFE',
+    {viaSymlink = false, unresolvableSymlink = false} = {},
+  ) {
     super(message);
     this.name = 'PathSafetyError';
     this.code = code;
     /** True when the path is inside the root and a symlink leads out or cannot be canonicalized. */
     this.viaSymlink = viaSymlink;
+    /** True when symlink canonicalization failed rather than resolving outside the root. */
+    this.unresolvableSymlink = unresolvableSymlink;
   }
 }
 
@@ -134,7 +140,7 @@ export function assertWithin(targetPath, rootDir, options = {}) {
     throw new PathSafetyError(
       `Invalid ${label} "${targetPath}": could not verify canonical path (${err instanceof Error ? err.message : String(err)}).`,
       ERROR_CODES.ERR_PATH_TRAVERSAL,
-      {viaSymlink: true},
+      {viaSymlink: true, unresolvableSymlink: true},
     );
   }
 

@@ -449,7 +449,7 @@ async function validateAtPackageDir(
     try {
       return assertWithin(value, packageDir, {label: kind});
     } catch (err) {
-      if (err instanceof PathSafetyError && err.viaSymlink) {
+      if (err instanceof PathSafetyError && err.unresolvableSymlink) {
         result.issues.push({
           code: 'root_outside_package',
           severity: 'error',
