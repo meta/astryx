@@ -94,12 +94,13 @@ async function readFilesFromGit({
     silent: true,
   });
   await git(['remote', 'add', 'origin', `${serverUrl}/${owner}/${repo}.git`]);
-  // A stalled transfer stops instead of holding the job.
+  // A stalled transfer stops instead of holding the job: set in the
+  // repository's own config, so the fetch below and the blob fetch that the
+  // rename detection in `git diff` starts in this blob-less repository both
+  // read it.
+  await git(['config', 'http.lowSpeedLimit', '1000']);
+  await git(['config', 'http.lowSpeedTime', '60']);
   await git([
-    '-c',
-    'http.lowSpeedLimit=1000',
-    '-c',
-    'http.lowSpeedTime=60',
     'fetch',
     '--quiet',
     '--no-tags',

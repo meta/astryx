@@ -112,6 +112,33 @@ describe('readPullRequestFiles', () => {
       'origin',
       'https://github.com/meta/astryx.git',
     ]);
+    // The low-speed stop is in the repository's config, set before any
+    // transfer, so the diff's own blob fetch reads it too.
+    const configIndex = name =>
+      commands.findIndex(
+        args => args.includes('config') && args.includes(name),
+      );
+    const fetchIndex = commands.findIndex(args => args.includes('fetch'));
+    const diffIndex = commands.findIndex(args => args.includes('diff'));
+    expect(commands[configIndex('http.lowSpeedLimit')]).toEqual([
+      '--git-dir',
+      '/tmp/files.git',
+      'config',
+      'http.lowSpeedLimit',
+      '1000',
+    ]);
+    expect(commands[configIndex('http.lowSpeedTime')]).toEqual([
+      '--git-dir',
+      '/tmp/files.git',
+      'config',
+      'http.lowSpeedTime',
+      '60',
+    ]);
+    for (const name of ['http.lowSpeedLimit', 'http.lowSpeedTime']) {
+      expect(configIndex(name)).toBeGreaterThan(0);
+      expect(configIndex(name)).toBeLessThan(fetchIndex);
+      expect(configIndex(name)).toBeLessThan(diffIndex);
+    }
     const fetch = commands.find(args => args.includes('fetch'));
     expect(fetch).toEqual(
       expect.arrayContaining([
