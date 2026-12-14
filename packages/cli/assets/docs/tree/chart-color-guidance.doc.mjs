@@ -169,7 +169,11 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Choose two distinct color families to show values on either side of a meaningful midpoint, such as zero or a target. Use stronger colors farther from the midpoint.',
+          text: 'Choose two distinct color families to show values on either side of a meaningful midpoint, such as zero or a target. In a graded ramp, use stronger colors farther from the midpoint.',
+        },
+        {
+          type: 'prose',
+          text: 'Use red and green when they reinforce a meaningful distinction, such as over and under budget. Show that distinction through position or labels as well as color. The meaning of the outcome matters more than the sign: a positive budget variance can mean overspending.',
         },
         {
           type: 'prose',
