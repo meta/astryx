@@ -195,6 +195,24 @@ describe('playground-scope', () => {
     expect(scopeContent).toContain('useRef');
   });
 
+  it('serves the translated legend, data colors, and portal used by chart examples', () => {
+    expect(scopeContent).toContain("import {createPortal} from 'react-dom';");
+    expect(scopeContent).toContain("'react-dom': {createPortal},");
+    expect(scopeContent).toContain(
+      "import {useTranslator} from '@astryxdesign/core/i18n';",
+    );
+    const barrel = scopeContent
+      .split("'@astryxdesign/core': {", 2)[1]
+      ?.split('},', 1)[0];
+    expect(barrel).toContain('useTranslator,');
+    expect(scopeContent).toContain(
+      "import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';",
+    );
+    expect(scopeContent).toContain(
+      "'@astryxdesign/core/theme/dataTokens.stylex': {dataVars},",
+    );
+  });
+
   it('includes stylex mock under both specifiers', () => {
     expect(scopeContent).toContain("'@stylexjs/stylex':");
     expect(scopeContent).toContain('stylex:');
