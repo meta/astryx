@@ -100,7 +100,7 @@ export const doc = {
     },
     {
       code: 'ERR_UNKNOWN_HOOK',
-      when: 'name is not a string or names no known hook (case and the `use` prefix aside); a near name is not read as the hook, it is listed in the suggestions',
+      when: 'name is not a string or names no hook (case and the `use` prefix aside); a near name or the name of a component is not read as a hook',
     },
   ],
   examples: [

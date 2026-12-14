@@ -161,6 +161,18 @@ describe('findHookDoc (real core)', () => {
     SLOW,
   );
 
+  it(
+    "never reads a component's doc as a hook",
+    () => {
+      // `Layer` is both a component (Layer.doc.mjs) and the bare name of
+      // useLayer; `Button` is only a component.
+      expect(findHookDoc(CORE, 'Layer')).toMatch(/useLayer\.doc\.mjs$/);
+      expect(findHookDoc(CORE, 'layer')).toMatch(/useLayer\.doc\.mjs$/);
+      expect(findHookDoc(CORE, 'Button')).toBeNull();
+    },
+    SLOW,
+  );
+
   it('returns null when src/ is missing (guarded)', () => {
     const core = mkTmp('as-fhd-nosrc-');
     expect(findHookDoc(core, 'useFoo')).toBeNull();

@@ -71,4 +71,18 @@ describe('hook.detail leaf', () => {
     expect(layersErr.code).toBe('ERR_UNKNOWN_HOOK');
     expect(layersErr.suggestions[0]?.name).toBe('useLayer');
   }, SLOW);
+
+  it('throws ERR_UNKNOWN_HOOK for a component name instead of answering with its doc', async () => {
+    let err;
+    try {
+      await detail('Button', {cwd: REPO});
+    } catch (e) {
+      err = e;
+    }
+    expect(err).toBeDefined();
+    expect(err.code).toBe('ERR_UNKNOWN_HOOK');
+
+    const res = await detail('Layer', {cwd: REPO});
+    expect(res.data.name).toBe('useLayer');
+  }, SLOW);
 });
