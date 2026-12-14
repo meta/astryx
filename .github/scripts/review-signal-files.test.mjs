@@ -188,6 +188,26 @@ describe('readPullRequestFiles', () => {
     await expect(h.read()).rejects.toThrow('git failed');
   });
 
+  it("names git's own error when a git command exits nonzero", async () => {
+    const h = setup({changedFiles: LIST_FILES_LIMIT + 1});
+    h.exec.getExecOutput.mockImplementation(async (command, args) =>
+      args.includes('fetch')
+        ? {
+            exitCode: 128,
+            stdout: '',
+            stderr:
+              'remote: Internal error\nfatal: unable to access the remote: the connection was reset\n',
+          }
+        : {exitCode: 0, stdout: '', stderr: ''},
+    );
+    await expect(h.read()).rejects.toThrow(
+      'git fetch exited 128: fatal: unable to access the remote: the connection was reset',
+    );
+    for (const [, , options] of h.exec.getExecOutput.mock.calls.slice(1)) {
+      expect(options).toMatchObject({ignoreReturnCode: true});
+    }
+  });
+
   it('throws before running git when a commit is not a full SHA', async () => {
     const h = setup({changedFiles: LIST_FILES_LIMIT + 1});
     h.github.rest.repos.compareCommitsWithBasehead.mockResolvedValueOnce({

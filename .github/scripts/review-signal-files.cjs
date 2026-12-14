@@ -88,8 +88,24 @@ async function readFilesFromGit({
     per_page: 1,
   });
   const mergeBase = requireSha(compared?.merge_base_commit?.sha, 'merge base');
-  const git = args =>
-    exec.getExecOutput('git', ['--git-dir', gitDir, ...args], {silent: true});
+  // A failing git command throws with git's own last line of stderr, so a
+  // held pull request's marker can say what failed.
+  const git = async args => {
+    const result = await exec.getExecOutput(
+      'git',
+      ['--git-dir', gitDir, ...args],
+      {
+        silent: true,
+        ignoreReturnCode: true,
+      },
+    );
+    if (result.exitCode !== 0) {
+      const last =
+        (result.stderr || '').trim().split('\n').pop() || 'no output';
+      throw new Error(`git ${args[0]} exited ${result.exitCode}: ${last}`);
+    }
+    return result;
+  };
   await exec.getExecOutput('git', ['init', '--quiet', '--bare', gitDir], {
     silent: true,
   });

@@ -222,7 +222,7 @@ async function runSignal({
   const exec = {
     getExecOutput: vi.fn(async (command, args) => {
       if (gitFetchError !== null && args.includes('fetch')) {
-        throw new Error(gitFetchError);
+        return {exitCode: 128, stdout: '', stderr: `${gitFetchError}\n`};
       }
       return {
         exitCode: 0,
@@ -522,7 +522,8 @@ describe("a comment's run, which reports on main's head, never turns it red for 
   const huge = {
     changedFiles: 5118,
     files: listed,
-    gitFetchError: "The process '/usr/bin/git' failed with exit code 128",
+    gitFetchError:
+      'fatal: unable to access the remote: the connection was reset',
   };
   const ownerApproval = [
     {
@@ -568,7 +569,7 @@ describe("a comment's run, which reports on main's head, never turns it red for 
         'git could not name the files of its 5118 changes',
       );
       expect(marker).toContain(
-        "The process '/usr/bin/git' failed with exit code 128",
+        'git fetch exited 128: fatal: unable to access the remote: the connection was reset',
       );
       expect(marker).toContain('The next owner command reads the files again.');
       expect(marker).not.toMatch(/split/);
