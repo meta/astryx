@@ -401,7 +401,7 @@ header; binary files come from the header. So no case asks the builder to
 build hunks and lines, and the public surface stays one component, one
 function, and the callback anchor.
 
-"Unified diff" names the format exactly, as git and POSIX `diff -u` do, so
+The term _unified diff_ names the format exactly, as git and POSIX `diff -u` do, so
 the function says what it reads and what it does: `splitUnifiedDiff`.
 
 Rejected: a public `CodeDiffFile` model with `createCodeDiffFile` (two steps
