@@ -172,7 +172,7 @@ describe('route resolution', () => {
     ).toEqual(subpages.map(([, title]) => title));
   });
 
-  it('folds only the palettes into the Colors & styling reference tab', () => {
+  it('puts the palettes and semantic examples in the Styling Tokens tab', () => {
     expect(pageBySlug.has('visualization-references')).toBe(false);
     const sections =
       pageBySlug.get('visualization-foundations')?.sections ?? [];
@@ -180,7 +180,12 @@ describe('route resolution', () => {
       sections
         .filter(section => section.id?.startsWith('tokens-'))
         .map(section => section.id),
-    ).toEqual(['tokens-categorical', 'tokens-sequential', 'tokens-diverging']);
+    ).toEqual([
+      'tokens-categorical',
+      'tokens-sequential',
+      'tokens-semantic',
+      'tokens-diverging',
+    ]);
     expect(
       sections.some(section => section.id === 'guidelines-chart-styling'),
     ).toBe(true);
@@ -197,9 +202,25 @@ describe('route resolution', () => {
             block.text?.includes('tokens/tokens-data'),
         ),
     ).toBe(false);
+    const statusTable = sections
+      .find(section => section.id === 'tokens-semantic')
+      ?.content.find(block => block.type === 'table');
+    expect(statusTable?.headers).toEqual(['Token', 'Role', 'Light', 'Dark']);
+    expect(statusTable?.rows?.map(row => row[1])).toEqual([
+      'Positive',
+      'Warning',
+      'Negative',
+      'Neutral',
+    ]);
+    expect(statusTable?.rows?.[1]).toEqual([
+      '`--color-data-yellow-4`',
+      'Warning',
+      '{@swatch --color-data-yellow-4 light}',
+      '{@swatch --color-data-yellow-4 dark}',
+    ]);
     const target = '/docs/visualization-foundations?tab=tokens';
     expect(docRedirects['visualization-references']).toBe(target);
-    for (const id of ['categorical', 'sequential', 'diverging']) {
+    for (const id of ['categorical', 'sequential', 'diverging', 'semantic']) {
       expect(
         docRedirects['visualization-references-chart-' + id + '-colors'],
       ).toBe(target + '#' + id);

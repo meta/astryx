@@ -1571,6 +1571,7 @@
       "visualization/references/chart-categorical-colors",
       "visualization/references/chart-sequential-colors",
       "visualization/references/chart-reference-colors",
+      "visualization/references/chart-semantic-colors",
       "visualization/references/chart-diverging-colors"
     ],
     "mentions": []
@@ -1593,6 +1594,13 @@
     "type": "docs.detail",
     "sections": [
       "reference"
+    ],
+    "mentions": []
+  },
+  "visualization/references/chart-semantic-colors": {
+    "type": "docs.detail",
+    "sections": [
+      "semantic"
     ],
     "mentions": []
   },
