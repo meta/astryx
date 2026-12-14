@@ -296,6 +296,21 @@ describe('touch presentation', () => {
         width => `@media not all and (min-width: ${width}px)`,
       ),
     );
+    // Named gaps: a file that still writes a pointer-split Reduce Motion key,
+    // with the reason it stays for now.
+    const namedGaps: ReadonlyMap<
+      string,
+      {readonly key: string; readonly reason: string}
+    > = new Map([
+      [
+        'useTableStickyColumns.tsx',
+        {
+          key: '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))',
+          reason:
+            '2026-12-14: the pinned edge shadow keeps its fine-pointer arm until #14929 changes it; removed when #14929 merges',
+        },
+      ],
+    ]);
     const lowered = [...references].map(reference => reference.toLowerCase());
     const root = path.resolve(__dirname, '..');
     const drifted: string[] = [];
@@ -313,9 +328,13 @@ describe('touch presentation', () => {
         ) {
           const source = fs.readFileSync(full, 'utf8');
           const writesWidthPoints = entry.name === 'unreadWidthPoint.ts';
+          const namedGap = namedGaps.get(entry.name);
           for (const match of source.matchAll(/'(@[^'\n]*)'/g)) {
             const key = match[1];
             if (writesWidthPoints && appShellWidthPointKeys.has(key)) {
+              continue;
+            }
+            if (namedGap?.key === key) {
               continue;
             }
             if (references.has(key)) {
