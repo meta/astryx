@@ -35,7 +35,7 @@ system_specs: [spec:AST-002/DEC-1, spec:AST-002/DEC-2, spec:AST-017/DEC-1]
 | Behavior                | `padded` applies no edge compensation. `outset` moves the first tab's label and indicator, and the last tab's when the tabs reach the strip's end, out by that tab's own inset, capped at the host's padding, so the labels sit on the content line when that padding is at least that inset, while the box and divider stay on it (FR7). `bleed` takes the box and divider to the host's padding edge (FR1). No edge value moves paint past the host's padding edge. Both preserve tab interaction padding, focus-ring room, overflow controls, selection-indicator geometry, and the optional divider rail, and use List's edge amounts. |
 | End-user impact         | A tab bar lines up with the heading above it and the content below it, and its edge tabs remain fully interactive without clipped focus, selection, overflow, or divider treatment.                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Builder impact          | One `edge` value replaces hand-written edge alignment. Existing `isFullBleed` callsites keep working during the deprecation window and migrate mechanically to `edge="bleed"`.                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| Compatibility/readiness | `edge` is additive and the omitted default is unchanged, except that a theme `paddingInline`, `paddingInlineStart` or `paddingInlineEnd` on `tab` or `tab-menu` also insets the selected indicator (FR8); removing the released legacy prop is a separately implemented breaking change in the next minor release (DEP-0019, CLN-0031).                                                                                                                                                                                                                                                                                                    |
+| Compatibility/readiness | `edge` is additive and the omitted default is unchanged, except that a theme `paddingInline`, `paddingInlineStart`, `paddingInlineEnd` or matching-side `padding` on `tab` or `tab-menu` also insets the selected indicator (FR8); removing the released legacy prop is a separately implemented breaking change in the next minor release (DEP-0019, CLN-0031).                                                                                                                                                                                                                                                                           |
 | Review checks           | Reject a behavior change disguised as a rename, an `outset` amount taken from a spacing token instead of the tab's own inset, paint past the host's padding edge, `flush` without overflow/indicator proof, or early removal of the legacy prop.                                                                                                                                                                                                                                                                                                                                                                                           |
 | Governing rules         | `architecture:container-padding/DEC-1`, `DEC-2`, `DEC-4`, `DEC-5`, `INV9–INV11`, `INV13`, `INV14`, `INV16`; `spec:AST-002/DEC-1–DEC-2`; `spec:AST-017/DEC-1`, `FR28`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
@@ -61,11 +61,12 @@ names `bleed`.
 ## Compatibility and migration
 
 - Released default preserved: `yes`; omission keeps current TabList geometry,
-  except that a theme `paddingInline`, `paddingInlineStart` or
-  `paddingInlineEnd` on `tab` or `tab-menu` also insets the selected indicator
-  (FR8).
-- Visual default: a theme that sets `paddingInline`, `paddingInlineStart` or
-  `paddingInlineEnd` on `tab` or `tab-menu` also
+  except that a theme `paddingInline`, `paddingInlineStart`,
+  `paddingInlineEnd` or a `padding` shorthand whose left and right match on
+  `tab` or `tab-menu` also insets the selected indicator (FR8).
+- Visual default: a theme that sets `paddingInline`, `paddingInlineStart`,
+  `paddingInlineEnd` or a `padding` shorthand whose left and right match on
+  `tab` or `tab-menu` also
   insets each selected indicator by that padding (FR8), and under `bleed` and
   `isFullBleed` each edge label follows its own stop's padding rather than the
   default tab inset, so it reaches the content line when the host's padding is
@@ -173,17 +174,12 @@ TabList place their first tab differently.
 FR7 gap: an edge tab whose state, size or TabMenu padding is wider than the base
 inset lands short of the content line.
 
-FR8 gap: a theme's `padding` shorthand, `paddingLeft` or `paddingRight` on
-`tab` or `tab-menu` reaches neither TabList's edge treatment nor the selected
-indicator, which then follow the default tab inset. A `paddingInline`,
-`paddingInlineStart` or `paddingInlineEnd` in a color-mode block of the base
-`tab` target sets that tab's own inset and selected indicator but not the
-TabList root's inset, so under the outset
-values a color-mode padding wider than the root's inset lands its edge label
-the difference inside the content line, as FR7's gap does for a wider state
-padding.
-`paddingInline`, `paddingInlineStart` and `paddingInlineEnd` on the base block
-reach all three.
+FR8 gap: a theme's `paddingLeft` or `paddingRight` on `tab` or `tab-menu`, or
+a `padding` shorthand whose left and right differ, reaches neither TabList's
+edge treatment nor the selected indicator, which then follow the default tab
+inset. `paddingInline`, `paddingInlineStart`, `paddingInlineEnd` and a `padding`
+shorthand whose left and right match reach all three, on the base block and in
+its color-mode blocks.
 
 FR9 gap: an explicit `outset` on a TabList in a Toolbar or Banner slot looks
 as `padded` does, because the slot aligns it.
@@ -212,7 +208,7 @@ as `padded` does, because the slot aligns it.
 | Default in a Toolbar                             | A default TabList looks exactly as it does in a Toolbar today; an opted-in `edge` is applied once (FR9).                                                          | Start or end slot; LTR/RTL.                                                                             |
 | `outset` beside other content                    | Nothing outside the TabList takes presses in the host's padding; content next to the TabList stays fully clickable (FR7).                                         | A TabList that shares a row with other content.                                                         |
 | `outset` and a Toolbar's start slot              | The first and last tab's label position, indicator position and width, and paint reach equal those of the same TabList in a Toolbar's start slot (FR7).           | Card and Section hosts; LTR/RTL.                                                                        |
-| Theme tab inset                                  | Edge content and each selected indicator follow the tab's own inset.                                                                                              | A theme `paddingInline` or its logical longhands on `tab` or `tab-menu`.                                |
+| Theme tab inset                                  | Edge content and each selected indicator follow the tab's own inset.                                                                                              | A theme `paddingInline`, its logical longhands or a matching-side `padding` on `tab` or `tab-menu`.     |
 | Divider                                          | Under `bleed`, the `hasDivider` rail spans the expanded outer inline width; under `outset`, it stays on the content line (FR1, FR7).                              | Fitting or overflowing strips.                                                                          |
 | Legacy alias                                     | `isFullBleed={true}` matches canonical `bleed` geometry during the compatibility window.                                                                          | The canonical prop may also be present.                                                                 |
 | Overflowing strip                                | Scroll access, edge fades, controls, and selected-tab reveal remain correct.                                                                                      | Start/end overflow independently.                                                                       |

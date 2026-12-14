@@ -416,14 +416,19 @@ export function radiusCorners(value: string): string[] | null {
  * The inline sides that a padding declaration gives, for a component whose
  * parts read each side on its own (`inlineSideVars`). A `paddingInline` of one value
  * gives both sides, and one of two values gives each. `paddingInlineStart`
- * and `paddingInlineEnd` give their own side. Any other declaration gives
- * none, and so does a `paddingInline` of more than two values. A side
- * reaches a length calculation, where a unitless zero is a number and not
- * a length, so a zero side is written as `0px`.
+ * and `paddingInlineEnd` give their own side. A `padding` shorthand gives
+ * both sides when its left and right are the same, because then they are
+ * the same in either direction. Any other declaration gives none: a
+ * `paddingInline` of more than two values, and a physical left or right
+ * that differs from the other side, which is the start side in one
+ * direction and the end side in the other. A side reaches a length
+ * calculation, where a unitless zero is a number and not a length, so a
+ * zero side is written as `0px`.
  *
  * @example inlinePaddingSides('paddingInline', '8px 16px') -> {start: '8px', end: '16px'}
  * @example inlinePaddingSides('paddingInline', '0 16px') -> {start: '0px', end: '16px'}
  * @example inlinePaddingSides('paddingInlineEnd', '4px') -> {end: '4px'}
+ * @example inlinePaddingSides('padding', '4px 20px') -> {start: '20px', end: '20px'}
  */
 export function inlinePaddingSides(
   prop: string,
@@ -436,6 +441,15 @@ export function inlinePaddingSides(
   }
   if (prop === 'paddingInlineEnd') {
     return {end: length(value)};
+  }
+  if (prop === 'padding') {
+    const box = splitTopLevelWhitespace(value.trim()).map(length);
+    if (box.length < 1 || box.length > 4) {
+      return null;
+    }
+    const right = box[1] ?? box[0];
+    const left = box[3] ?? right;
+    return left === right ? {start: left, end: left} : null;
   }
   if (prop !== 'paddingInline') {
     return null;
@@ -1261,8 +1275,9 @@ interface ComponentRuleOptions {
 }
 
 /**
- * The declarations that a base block's inline padding gives the root target
- * of its component's `inlineSideVars`, such as TabList's root for a tab.
+ * The declarations that a base block's inline padding, or that of one of its
+ * color-mode blocks, gives the root target of its component's
+ * `inlineSideVars`, such as TabList's root for a tab.
  */
 function rootSideDeclarations(
   component: string,
@@ -1317,6 +1332,7 @@ function generateComponentRules(
         location: string,
         wrap: (rule: string) => string,
         withModes: boolean,
+        rootSelector?: string,
       ): void => {
         const props: [string, string][] = [];
         const nested: [string, StyleBlock][] = [];
@@ -1355,24 +1371,20 @@ function generateComponentRules(
           );
           parts.push(wrap(`  ${selector} {\n${declarations}\n  }`));
         }
-        // The base block's inline padding also reaches the root target whose
-        // edge math reads it.
+        // The base block's inline padding, and that of its color-mode blocks,
+        // also reaches the root target whose edge math reads it.
         const root =
-          withModes && key === 'base'
+          rootSelector !== undefined && key === 'base'
             ? rootSideDeclarations(component, props)
             : null;
-        if (root) {
+        if (root && rootSelector !== undefined) {
           const declarations = joinDeclarations(
             root.declarations,
             location,
             sink,
             toKebabCase,
           );
-          parts.push(
-            wrap(
-              `  ${componentSelector(root.target, '', surface)} {\n${declarations}\n  }`,
-            ),
-          );
+          parts.push(wrap(`  ${rootSelector} {\n${declarations}\n  }`));
         }
         for (const [pseudo, pseudoStyles] of nested) {
           // A pseudo-class block expands like its resting rule. A hovered
@@ -1435,29 +1447,36 @@ function generateComponentRules(
           if (!modeStyles) {
             continue;
           }
-          const modeEmit = (at: string, modeWrap: (rule: string) => string) =>
+          // `at` builds the mode's selector from a resting one, so the root
+          // target's rule takes the same mode condition as the component's.
+          const modeEmit = (
+            at: (resting: string) => string,
+            modeWrap: (rule: string) => string,
+          ) =>
             emit(
               modeStyles,
-              at,
+              at(selector),
               `${location}[${JSON.stringify(`@${name}`)}]`,
               modeWrap,
               false,
+              rootSelector === undefined ? undefined : at(rootSelector),
             );
           if (surface) {
             // A media surface fixes the mode: only its own block applies.
             if (sideOf(surface) === name) {
-              modeEmit(selector, wrap);
+              modeEmit(resting => resting, wrap);
             }
             continue;
           }
           // The theme root decides outside media surfaces. Inside them, the
           // nearest surface decides, by ancestor conditions at the root's
           // weight (no scope proximity).
-          const inside = (ancestor: string) =>
-            `:is(${selector}):where(${ancestor} *)`;
+          const inside = (resting: string, ancestor: string) =>
+            `:is(${resting}):where(${ancestor} *)`;
           const outsideSurfaces = `:where(:not(:scope [data-${dataAttrNamespace}-media] *))`;
           modeEmit(
-            `${inside(`:scope[${THEME_MODE_ATTR}="${name}"]`)}${outsideSurfaces}`,
+            resting =>
+              `${inside(resting, `:scope[${THEME_MODE_ATTR}="${name}"]`)}${outsideSurfaces}`,
             wrap,
           );
           // A system root under no forced mode draws in the page's scheme.
@@ -1468,17 +1487,25 @@ function generateComponentRules(
           const forcedAround = `:is([${THEME_MODE_ATTR}="light"], [${THEME_MODE_ATTR}="dark"])`;
           const preference = (rule: string) =>
             wrap(`  @media (prefers-color-scheme: ${name}) {\n${rule}\n  }`);
-          const unforcedSystem = `${inside(`${system}:not(${forcedAround} *)`)}${outsideSurfaces}`;
-          modeEmit(`${unforcedSystem}:where(${rootSchemeIs(name)} *)`, wrap);
+          const unforcedSystem = (resting: string) =>
+            `${inside(resting, `${system}:not(${forcedAround} *)`)}${outsideSurfaces}`;
           modeEmit(
-            `${unforcedSystem}:where(${ROOT_SCHEME_UNNAMED} *)`,
+            resting =>
+              `${unforcedSystem(resting)}:where(${rootSchemeIs(name)} *)`,
+            wrap,
+          );
+          modeEmit(
+            resting =>
+              `${unforcedSystem(resting)}:where(${ROOT_SCHEME_UNNAMED} *)`,
             preference,
           );
           modeEmit(
-            `${inside(`${forcedAround} ${system}`)}${outsideSurfaces}`,
+            resting =>
+              `${inside(resting, `${forcedAround} ${system}`)}${outsideSurfaces}`,
             preference,
           );
-          const nearest = `:is(${selector}):where(${nearestSurfaceIs(name).join(', ')})`;
+          const nearest = (resting: string) =>
+            `:is(${resting}):where(${nearestSurfaceIs(name).join(', ')})`;
           // A surface that takes another side on a dark page draws
           // that side's block inside it there, and not this one, before any
           // script names its side in `data-astryx-media`. A surface nested
@@ -1495,34 +1522,43 @@ function generateComponentRules(
           } else {
             const plain = others.flatMap(side => onDarkPage(side, false));
             const preferred = others.flatMap(side => onDarkPage(side, true));
-            modeEmit(`${nearest}:where(:not(${plain.join(', ')}))`, rule =>
-              wrap(
-                `  @media not all and (prefers-color-scheme: dark) {\n${rule}\n  }`,
-              ),
+            modeEmit(
+              resting => `${nearest(resting)}:where(:not(${plain.join(', ')}))`,
+              rule =>
+                wrap(
+                  `  @media not all and (prefers-color-scheme: dark) {\n${rule}\n  }`,
+                ),
             );
             modeEmit(
-              `${nearest}:where(:not(${[...plain, ...preferred].join(', ')}))`,
+              resting =>
+                `${nearest(resting)}:where(:not(${[...plain, ...preferred].join(', ')}))`,
               byPreference,
             );
           }
           if (darkPageSides.has(name)) {
             modeEmit(
-              `:is(${selector}):where(${onDarkPage(name, false).join(', ')})`,
+              resting =>
+                `:is(${resting}):where(${onDarkPage(name, false).join(', ')})`,
               wrap,
             );
             modeEmit(
-              `:is(${selector}):where(${onDarkPage(name, true).join(', ')})`,
+              resting =>
+                `:is(${resting}):where(${onDarkPage(name, true).join(', ')})`,
               byPreference,
             );
           }
         }
       };
+      const rootTarget = inlineSideVars[component]?.root?.target;
       emit(
         styles,
         componentSelector(component, parseStyleKey(key), surface),
         componentLocation(locationPrefix, component, key),
         rule => rule,
         true,
+        rootTarget === undefined
+          ? undefined
+          : componentSelector(rootTarget, '', surface),
       );
     }
   }
