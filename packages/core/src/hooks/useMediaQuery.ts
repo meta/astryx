@@ -4,8 +4,8 @@
 
 /**
  * @file useMediaQuery.ts
- * @input Uses React useSyncExternalStore, useCallback, and watchMediaQuery
- *   (utils/coarsePointer.ts)
+ * @input Uses React use, useSyncExternalStore, useCallback, watchMediaQuery
+ *   (utils/coarsePointer.ts) and ThemeReducesMotionContext
  * @output Exports useMediaQuery hook for responsive breakpoint detection
  * @position Core hook; used by consumers for responsive patterns
  *
@@ -17,7 +17,8 @@
  * - /packages/core/src/hooks/index.ts
  */
 
-import {useCallback, useSyncExternalStore} from 'react';
+import {use, useCallback, useSyncExternalStore} from 'react';
+import {ThemeReducesMotionContext} from '../theme/themeReducesMotionContext';
 import {watchMediaQuery} from '../utils/coarsePointer';
 
 interface SharedWatch {
@@ -54,11 +55,38 @@ function subscribeToQuery(query: string, reader: () => void): () => void {
   };
 }
 
+// A query about the Reduce Motion setting, spelled bare or with `reduce`,
+// and its `no-preference` form.
+const REDUCE_MOTION_FEATURE =
+  /\(\s*prefers-reduced-motion\s*(?::\s*reduce\s*)?\)/gi;
+const NO_PREFERENCE_FEATURE =
+  /\(\s*prefers-reduced-motion\s*:\s*no-preference\s*\)/gi;
+// Conditions that always and never match in a window. They stand in for the
+// setting's answer inside a longer query.
+const ALWAYS_MATCHES = '(min-width: 0px)';
+const NEVER_MATCHES = '(not (min-width: 0px))';
+
+/**
+ * The query a theme with `reducedMotion: 'always'` asks instead. The setting
+ * counts as on: its `reduce` feature always matches and `no-preference` never
+ * does. Every other feature in the query still decides.
+ */
+function withReduceMotionOn(query: string): string {
+  return query
+    .replace(NO_PREFERENCE_FEATURE, NEVER_MATCHES)
+    .replace(REDUCE_MOTION_FEATURE, ALWAYS_MATCHES);
+}
+
 /**
  * SSR-safe media query hook.
  * Returns whether the given media query matches. Where the window has no
  * `matchMedia`, as in a test DOM, it returns `serverDefault`. All callers of
  * the same query share one listener.
+ *
+ * Under a theme with `reducedMotion: 'always'`, and every theme nested in one,
+ * the person's Reduce Motion setting counts as on: a
+ * `(prefers-reduced-motion: reduce)` query matches, on the server too, and a
+ * `no-preference` query does not.
  *
  * @param query - CSS media query string
  * @param serverDefault - Value to return during SSR. Pass a server-side hint
@@ -71,20 +99,34 @@ function subscribeToQuery(query: string, reader: () => void): () => void {
  * ```
  */
 export function useMediaQuery(query: string, serverDefault = false): boolean {
+  const reducesMotion = use(ThemeReducesMotionContext);
+  const askedQuery = reducesMotion ? withReduceMotionOn(query) : query;
+  // A query that asks only about the setting has a fixed answer under such a
+  // theme, on the server too, so hydration starts from the same answer.
+  const fixedAnswer = askedQuery.trim() === ALWAYS_MATCHES ? true : undefined;
+
   const subscribe = useCallback(
-    (onStoreChange: () => void) => subscribeToQuery(query, onStoreChange),
-    [query],
+    (onStoreChange: () => void) => subscribeToQuery(askedQuery, onStoreChange),
+    [askedQuery],
   );
 
   const getSnapshot = useCallback(
     () =>
       typeof window.matchMedia === 'function'
-        ? window.matchMedia(query).matches
+        ? window.matchMedia(askedQuery).matches
         : serverDefault,
-    [query, serverDefault],
+    [askedQuery, serverDefault],
   );
 
-  const getServerSnapshot = useCallback(() => serverDefault, [serverDefault]);
+  const getServerSnapshot = useCallback(
+    () => fixedAnswer ?? serverDefault,
+    [fixedAnswer, serverDefault],
+  );
 
-  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const matches = useSyncExternalStore(
+    subscribe,
+    getSnapshot,
+    getServerSnapshot,
+  );
+  return fixedAnswer ?? matches;
 }
