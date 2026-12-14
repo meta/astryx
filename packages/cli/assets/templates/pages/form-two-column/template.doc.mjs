@@ -6,7 +6,7 @@ export const doc = {
   name: 'Two-column Form',
   displayName: 'Two-column Form',
   description:
-    'Form split into two columns beneath a hero header: inputs on one flank, a persistent context panel opposite that stays put while the fields scroll. Flat, single submit, no steps.',
+    'Form split into two columns: a heading, blurb and illustration on one flank beside the form card on the other, stacked on narrow screens. Flat, single submit, no steps.',
   keywords: [
     'contact',
     'lead capture',

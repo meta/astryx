@@ -10,13 +10,17 @@
  *   record's approved-hook list before it gains one.
  * @input `--base <sha>` (the merge base) and `--head <sha>` in a Git checkout
  *   that has both; `--record <file>` (the base's react-component-runtime
- *   record, for the approved hooks); `--summary`; `--out` (a JSON record of the
- *   flagged sites); `--typescript <dir>` (where to resolve the parser from).
+ *   record) and `--record-main <file>` (the same record at main's tip), whose
+ *   approved hooks together form the list; `--summary`; `--out` (a JSON record
+ *   of the flagged sites); `--typescript <dir>` (where to resolve the parser
+ *   from).
  * @output Exit 1 when a flagged site does not pass; `::error::` annotations and
  *   a summary list each flagged site.
  * @position ci.yml `no-new-effects`, run from the base's checkout. A pull
  *   request that leaves the workflow unchanged cannot change the check or the
- *   approved list that judge it.
+ *   approved list that judge it: the list comes from the base and from main's
+ *   tip, never from the head. Main's tip is read because a release branch is
+ *   cut from an older commit and can lack an approval main already has.
  */
 
 import {execFileSync} from 'node:child_process';
@@ -623,7 +627,7 @@ export function main(argv = process.argv.slice(2), env = process.env) {
   const head = arg('head');
   if (!base || !head) {
     console.error(
-      'usage: no-new-effects.mjs --base <sha> --head <sha> [--record f] [--summary f] [--out f] [--typescript <dir>] [--cwd <dir>] [--bootstrap]',
+      'usage: no-new-effects.mjs --base <sha> --head <sha> [--record f] [--record-main f] [--summary f] [--out f] [--typescript <dir>] [--cwd <dir>] [--bootstrap]',
     );
     return 2;
   }
@@ -631,10 +635,13 @@ export function main(argv = process.argv.slice(2), env = process.env) {
     path.join(path.resolve(arg('typescript') ?? '.'), 'index.js'),
   );
   const ts = requireFrom('typescript');
-  const record = arg('record');
-  const approved = approvedHooks(
-    record && fs.existsSync(record) ? fs.readFileSync(record, 'utf8') : '',
-  );
+  const read = file =>
+    file && fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  // An unreadable record approves nothing, so the check gets stricter.
+  const approved = new Set([
+    ...approvedHooks(read(arg('record'))),
+    ...approvedHooks(read(arg('record-main'))),
+  ]);
   const flagged = newEffects(ts, {
     cwd: arg('cwd') ?? process.cwd(),
     base,

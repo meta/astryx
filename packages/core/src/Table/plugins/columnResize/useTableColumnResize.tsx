@@ -69,14 +69,15 @@ export interface UseTableColumnResizeConfig {
   columnWidths?: Record<string, number>;
 
   /**
-   * Called when a resize operation completes (pointerup / Enter key).
-   * Consumer updates their `columnWidths` state here.
-   */
-  /**
-   * Called when a resize operation completes (pointerup / Enter key).
-   * Receives a map of ALL column keys that changed width — the resized column
-   * plus any other columns that were committed to pixel widths to prevent
-   * layout shift. Consumer should merge these into their columnWidths state.
+   * Called on pointerup after a drag, and on each ArrowLeft, ArrowRight, Home
+   * or End keypress (End only when `maxWidth` is finite). A cancelled drag
+   * calls nothing.
+   * Receives the pixel widths of every resizable header column Table has
+   * rendered except the last of them, which flexes: every rendered header
+   * column the `columns` config does not mark `resizable: false`, including a
+   * column a plugin adds; with column virtualization, only mounted columns. When that leaves no
+   * column, nothing is called. Consumer should merge these into their
+   * columnWidths state.
    */
   onColumnResizeEnd?: (updates: Record<string, number>) => void;
 
@@ -187,16 +188,13 @@ function computeColumnWidths(drag: DragState, delta: number): number[] {
     const neighbor = snapshots[neighborIndex];
     const self = snapshots[resizeIndex];
 
-    // Clamp: neighbor can't go below its min
     const maxDelta = neighbor.initialWidth - neighbor.minWidth;
-    // Clamp: self can't go below its min
     const minDelta = self.minWidth - self.initialWidth;
     const clampedDelta = Math.max(minDelta, Math.min(delta, maxDelta));
 
     widths[neighborIndex] = neighbor.initialWidth - clampedDelta;
     widths[resizeIndex] = self.initialWidth + clampedDelta;
   } else {
-    // Direct resize: clamp to min/max
     const self = snapshots[resizeIndex];
     const newWidth = Math.min(
       self.maxWidth,
@@ -511,7 +509,6 @@ function ResizeHandle({
         });
       }
 
-      // Find our column and neighbor in the snapshots by key
       const resizeIndex = snapshots.findIndex(s => s.key === columnKey);
       let neighborIdx: number | null = null;
       if (neighborKey) {
@@ -544,8 +541,6 @@ function ResizeHandle({
         s.th.style.maxWidth = px;
       });
       setTableDragging(true);
-
-      // --- Window-level listeners ---
 
       function onMove(ev: PointerEvent) {
         const d = dragStateRef.current;
@@ -715,7 +710,6 @@ function ResizeHandle({
 
       const widths = computeColumnWidths(drag, delta);
 
-      // Apply computed widths to DOM
       snapshots.forEach((s, i) => {
         const px = `${widths[i]}px`;
         s.th.style.width = px;
@@ -1056,14 +1050,12 @@ export function useTableColumnResize<T extends Record<string, unknown>>(
         props: HeaderCellRenderProps,
         column: TableColumn<T>,
       ): HeaderCellRenderProps {
-        // Skip columns that opt out of resizing
         if (column.resizable === false) {
           return props;
         }
 
         const overrideWidth = columnWidths?.[column.key];
 
-        // Derive per-column min width from the column's own width config
         const effectiveMinWidth = resolveColumnMinWidth(
           column.width,
           globalMinWidth,

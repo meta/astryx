@@ -105,7 +105,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Hide a Spinner with aria-hidden when it sits inside a control that already reports that it is busy, so a screen reader does not announce the work twice.',
+          'A standalone Spinner announces its name through a polite live region when it appears, or when its label changes, after the page loads. It stays silent with aria-hidden, with a role other than progressbar, inside an element that is already a live region, and when a Core component renders it. Hide it with aria-hidden when it sits inside a control that already reports that it is busy, so a screen reader does not announce the work twice.',
       },
       {
         guidance: false,
@@ -212,7 +212,7 @@ export const docsZh = {
       {
         guidance: true,
         description:
-          'Hide a Spinner with aria-hidden when it sits inside a control that already reports that it is busy, so a screen reader does not announce the work twice.',
+          '独立的 Spinner 在页面加载后出现或标签变化时，会通过礼貌（polite）实时区域播报其名称。设置 aria-hidden、使用 progressbar 以外的 role、位于已是实时区域的元素内，或由 Core 组件渲染时，它保持静默。当它位于已报告忙碌状态的控件内时，用 aria-hidden 隐藏它，以免屏幕阅读器重复播报。',
       },
       {
         guidance: false,
@@ -247,7 +247,7 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'Hide a Spinner with aria-hidden when it sits inside a control that already reports that it is busy, so a screen reader does not announce the work twice.',
+          'A standalone Spinner announces its name through a polite live region when it appears, or when its label changes, after the page loads. It stays silent with aria-hidden, with a role other than progressbar, inside an element that is already a live region, and when a Core component renders it. Hide it with aria-hidden when it sits inside a control that already reports that it is busy, so a screen reader does not announce the work twice.',
       },
       {
         guidance: false,

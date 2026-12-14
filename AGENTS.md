@@ -234,14 +234,14 @@ Documentation lives in two places:
 
 Astryx CLI|Run from repo root. Load agent docs before any component work.
 astryx() { node packages/cli/clients/cli/bin/astryx.mjs "$@"; }
-BOOTSTRAP (run every branch, <500ms):
+BOOTSTRAP (run on every branch):
 astryx help # discover all commands and options
 astryx docs # list available doc topics
 astryx docs principles --dense # design rules, anti-patterns, xstyle, tokens
-astryx docs tokens --dense # spacing, color, radius, typography, shadow
+astryx docs tokens # spacing, color, radius, typography, shadow
 astryx docs theme --dense # theme provider, light/dark, overrides
-astryx component --list # all components grouped by category
-astryx template --list # available page templates
+astryx component --list # every component's name and import
+astryx template # page and block template ids, one line per category
 ON DEMAND:
 astryx docs <topic> --index # section index: one line per section, with its key
 astryx docs <topic> <section> # one section, by key or title
@@ -250,7 +250,7 @@ astryx template <name> # emit full page source
 astryx template <name> --skeleton # layout skeleton with spatial annotations
 astryx swizzle <Name> # eject component source for deep customization
 astryx upgrade --from <old version> --apply # run version migration codemods
-OPTIONS: --detail compact|brief less output | --dense token-efficient | --zh Chinese
+OPTIONS: --detail brief|compact|full for component, hook and docs reads (lists, and each doc below a docs <namespace> --depth read, default to brief; a component read to compact; other reads to full) | --zh for component, hook and docs reads and --dense for component and docs reads, where the doc has that variant
 RULE: always run bootstrap on each branch — docs reflect the branch's actual API
 RULE: always run astryx component <Name> --dense before modifying a component
 RULE: after @astryxdesign/core bump, always run astryx upgrade --from <old version> --apply
