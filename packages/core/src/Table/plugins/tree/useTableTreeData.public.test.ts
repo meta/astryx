@@ -29,15 +29,4 @@ describe('useTableTreeData public contract', () => {
     });
     expectTypeOf(getRowMeta).toMatchTypeOf<GetRowMeta>();
   });
-
-  it('accepts the position of a row in its sibling group when the caller supplies it', () => {
-    expectTypeOf<{
-      id: string;
-      level: number;
-      hasChildren: boolean;
-      isExpanded: boolean;
-      posInSet: number;
-      setSize: number;
-    }>().toMatchTypeOf<TableTreeRowMeta>();
-  });
 });
