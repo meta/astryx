@@ -10,9 +10,11 @@ import {renderInlineMarkdown} from './inlineMarkdown';
 export function ListBlock({
   items,
   listStyle,
+  rich,
 }: {
   items: string[];
   listStyle?: string;
+  rich?: boolean;
 }) {
   if (listStyle === 'do-dont-merged') {
     const data = items.map((item, i) => {
@@ -62,7 +64,7 @@ export function ListBlock({
   return (
     <List density="compact" listStyle={resolvedListStyle}>
       {items.map((item, i) => (
-        <ListItem key={i} label={renderInlineMarkdown(item)} />
+        <ListItem key={i} label={renderInlineMarkdown(item, rich)} />
       ))}
     </List>
   );

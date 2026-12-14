@@ -121,10 +121,12 @@ export function DocPageLayout({
   description,
   children,
   outline,
+  navigation,
 }: {
   title: string;
   description?: string;
   children: ReactNode;
+  navigation?: ReactNode;
   /**
    * Optional on-this-page navigation items. When non-empty, an Outline aside
    * (desktop) or Selector jump menu (mobile) is rendered. Each item id must
@@ -190,7 +192,7 @@ export function DocPageLayout({
               {description}
             </Text>
           ) : null}
-          <Divider xstyle={hasOutline && styles.titleDivider} />
+          {navigation ?? <Divider xstyle={hasOutline && styles.titleDivider} />}
         </VStack>
         {showSelector ? (
           <div ref={selectorRef} {...stylex.props(styles.mobileOutline)}>

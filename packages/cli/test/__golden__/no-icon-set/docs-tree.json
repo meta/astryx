@@ -1535,7 +1535,17 @@
   "visualization/layout-and-interactions/layout-and-interactions-about": {
     "type": "docs.detail",
     "sections": [
-      "layout-and-interactions-about"
+      "guidelines-layout-responsiveness",
+      "guidelines-data-content",
+      "guidelines-states",
+      "guidelines-interactions",
+      "guidelines-rtl",
+      "implementation-overview",
+      "implementation-layout-and-updates",
+      "implementation-details-and-controls",
+      "implementation-accessible-names-and-descriptions",
+      "implementation-motion",
+      "implementation-example-walkthrough"
     ],
     "mentions": []
   },
