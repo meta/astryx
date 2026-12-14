@@ -20,6 +20,7 @@ modules:
   [
     module:Chart/axisTitle,
     module:Chart/referenceLine,
+    module:Chart/timeScale,
     module:Chart/trendLine,
     module:Chart/utilityMarks,
     module:Chart/webglSeriesColor,

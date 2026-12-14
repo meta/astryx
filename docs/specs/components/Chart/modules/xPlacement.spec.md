@@ -102,7 +102,8 @@ Consumer migration instructions belong in consumer docs and release notes.
   `component:Chart`; uncontracted here.
 - Which x values make the scale continuous, and the x domain — owned by
   `component:Chart`.
-- A date scale, or placing only numbers — uncontracted; this record keeps
+- A date scale — owned by `module:Chart/timeScale`, which places x with this
+  record's conversion. Placing only numbers — uncontracted; this record keeps
   the `Number` conversion of every x that is not missing.
 - Reference line placement — owned by `module:Chart/referenceLine` FR2.
 - Point-pick eligibility — owned by `module:ChartTooltip/pointMode` FR3, which

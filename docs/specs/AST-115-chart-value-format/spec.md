@@ -45,7 +45,8 @@ values read, for example
 data table that screen reader users hear both show that text. A revenue chart
 does not announce `152300` while its tooltip says `$152K`, and a missing value
 reads the same on both surfaces. Without a declared format, axis ticks, the
-tooltip, and the table share one default text.
+tooltip, and the table share one default text; the ticks of a time axis read
+dates instead (FR17).
 
 ## Non-goals
 
@@ -59,7 +60,8 @@ tooltip, and the table share one default text.
   value's own text.
 - Locale-aware default text, such as grouped numbers or localized dates, for a
   present value that has no declared format. That default is outside this
-  record and keeps FR9's output.
+  record and keeps FR9's output. A tick on a time axis is the one exception
+  (FR17).
 - The accessible name of the chart image, which uses series labels and never
   values.
 - Value formats for the WebGL marks (`dotGL`, `dotGLInteractive`, `heatmapGL`,
@@ -174,7 +176,8 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
   without `formatTick` shows each continuous-scale tick value as
   `String(value)`, the same default that FR9 gives the tooltip and the data
   table. The three surfaces use one shared default, so they cannot drift
-  apart. A band-scale tick keeps its category string. An explicit
+  apart. A band-scale tick keeps its category string. A tick on a time axis
+  (`module:Chart/timeScale`) shows FR17's date text instead. An explicit
   `formatTick` wins over the default (DEC-2). Compatibility: this is a
   default change, visible to every caller who sets no `formatTick` on a
   continuous axis. Digit grouping, the typographic minus, and d3's shared
@@ -188,9 +191,9 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
 - **FR15 — Axis ticks take the same format type.** `ChartAxis` accepts an
   optional `formatTick: ChartValueFormat` for its tick text. It is called with
   the tick value and the locale and calendar that FR4 describes. A result of
-  `null` or `undefined` shows the default tick text (FR13), and a returned
-  string is shown as given, before `truncate` and, on a category axis, the
-  label fit of `module:ChartAxis/labelFit` apply. Every value format,
+  `null` or `undefined` shows the default tick text (FR13, or FR17 on a time
+  axis), and a returned string is shown as given, before `truncate` and, on a
+  category axis, the label fit of `module:ChartAxis/labelFit` apply. Every value format,
   the built-in formatters included, works as a `formatTick` without a wrapper,
   and a function of `(value) => string` stays a valid `formatTick`.
 - **FR16 — `fullNumber()` shows a number without compact notation.**
@@ -261,6 +264,38 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
   `12,345,678,901,234,567,000` with `fullNumber()`. `shortDate` and
   `monthYear` show a blank string as given and a boolean as `String(value)`.
 
+- **FR17 — A time axis reads dates by default.** On a time axis
+  (`module:Chart/timeScale`), a tick without `formatTick`, or whose
+  `formatTick` returns `null` or `undefined`, shows date text for the tick
+  instant. The text is the output of `Intl.DateTimeFormat` for the provider
+  locale and calendar (FR4), the axis timezone
+  (`module:Chart/timeScale` FR5), the locale's default hour cycle, and exactly
+  the fields below, in the locale's order and punctuation.
+  - Granularity is the unit of the tick step (`module:Chart/timeScale` FR4):
+    year steps give year; 1- and 3-month steps give month; 1- and 2-day and
+    week steps give day; hour and minute steps give minute; second steps give
+    second; millisecond steps give millisecond.
+  - Each granularity shows its own fields: year shows the year (`numeric`);
+    month the month (`short`); day the month (`short`) and the day
+    (`numeric`); minute the hour (`numeric`) and the minute (`2-digit`);
+    second the hour, the minute and the second (`2-digit`); millisecond the
+    hour, the minute, the second and three fractional second digits.
+  - Context: ticks are taken in ascending time order, also on a descending
+    domain, and only ticks that ChartAxis shows after thinning count. The
+    first shown tick also shows every larger date field: the year for month
+    and day granularity, and the month (`short`), the day (`numeric`) and the
+    year for minute, second and millisecond granularity. Every later shown
+    tick also shows the larger date fields that differ from the previous
+    shown tick: the year when the year differs, and, for minute, second and
+    millisecond granularity, the month and the day when the date differs.
+  - Under a provider calendar other than `gregory`, every shown tick shows the
+    year, the month (`short`) and the day (`numeric`) in that calendar, plus
+    the time fields of its granularity, with no context rule.
+  - Two shown ticks read the same text only when the axis timezone repeats a
+    wall-clock time, as when daylight saving time ends.
+  - `truncate` applies after this text. Tooltip and table text keep FR9, and
+    ticks on other axes keep FR13.
+
 ### Platform support
 
 - Supported feature/engine floor: the `Intl` and `Temporal` support that
@@ -286,7 +321,7 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
   translator description (`architecture:internationalization` INV6).
 - `component:ChartAxis` uses the shared default text for continuous ticks
   without `formatTick` (FR13) and takes `formatTick` (FR15); its record's FR3
-  defers to both.
+  defers to both. On a time axis it shows FR17's date text.
 - The `Chart`, `ChartTooltip`, and `ChartAxis` consumer docs and the formatter
   docs show the declaration once, with a mixed-unit example and an
   empty-value example.
@@ -314,6 +349,7 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
 | FR18     | `compactNumber`, `percent`, `currency()`, and `fullNumber()` unit tests with literal `en-US` text and expected strings from platform `Intl` with `signDisplay: 'negative'`; a `Chart` test that reads one value in the tooltip, the data table, and an axis tick | `-0`; for each built-in, a negative value that rounds to zero and the negative value nearest it that keeps a non-zero digit; `fullNumber()` with `minimumFractionDigits: 2`; `currency()` with a factory locale and a call-time locale; `en-US`, `de-DE`, and `ar-EG`; `0` and a positive value                                                                                                                                                                                 | a value that reads as zero shows a minus sign or a locale minus mark, a value with a non-zero shown digit loses its sign, or the text of `0` or a positive value changes                                                                                                                                                                                                   |
 | FR19     | `currency()` unit tests with literal `en-US` text and expected strings from platform `Intl`; type tests; a `Chart` test with a full-amount `formatValue` beside a compact `formatTick`                                                                           | `1234567`, `1234.5`, `-1234.5`, `999.9996`, and an amount that rounds to zero; each fraction-digit option alone and both; options that `Intl.NumberFormat` rejects, at the factory call; `de-DE` and `fr-FR` call-time locales; no options, a locale string, and `compact` set to `true`; `null`, `NaN`, and non-numeric text                                                                                                                                                   | the full form shows compact notation, loses a group separator, rounds other than the options say, or puts the sign after the symbol; rejected options pass or fail only at format time; the compact default or a locale string call changes output; or an unsupported option key, or a fraction-digit option without `compact: false`, type-checks                         |
 | FR20     | Built-in formatter unit tests with literal `en-US` text; a `Chart` test with the expected phrase read from the catalog                                                                                                                                           | `''`, `' '`, a tab, a non-breaking space, `true`, and `false` into `compactNumber`, `percent`, `currency('$')`, and `fullNumber()`; `0`, `'0'`, `'1234'`, `new Boolean(true)`, `[5]`, and a `BigInt` beyond `Number.MAX_SAFE_INTEGER`; `shortDate` and `monthYear` with `''` and `true`; a chart row with a blank and a boolean value under a built-in format, in the tooltip and the data table                                                                                | a blank string or a boolean reads digits; `0`, `'0'`, a non-blank string, a boxed value, or an array reads the default text; or the output of `shortDate` or `monthYear` changes                                                                                                                                                                                           |
+| FR17     | `ChartAxis` tests with expected strings from platform `Intl` for the same fields and timezone, under two process timezones | each granularity; a span across a year end; a day span across a month end; a first tick at minute granularity; thinned ticks; a descending domain; `fr` locale; a `persian` provider calendar; a `formatTick` that returns `null`; the tooltip and the table on the same chart | a tick that shows a field its granularity and context do not name, omits one they name, reads in another timezone or calendar, or a tooltip or table cell that changes, fails                                 |
 
 ## Decision log
 
@@ -515,6 +551,22 @@ FR2).
 
 Rejected: making these values empty for every chart (FR8), because that also
 changes charts that use no built-in format.
+
+### DEC-10 — A time axis reads dates by default
+
+**Reference:** `spec:AST-115/DEC-10`
+**Decider:** `<pending>`
+
+A time axis exists to read dates, and `String(value)` of a date reads as a
+long, timezone-labelled string such as `Mon Jan 01 2024 00:00:00 GMT-0800`.
+So a tick on a time axis shows the date fields its step needs, in the provider
+locale and calendar, and adds a larger field only where it changes. DEC-6
+holds for every other value: numbers, tooltip rows and table cells keep
+`String(value)`, and a caller who wants the same date text on every surface
+passes `formatXValue`.
+
+Rejected: keeping `String(value)` on a time axis, because its ticks would be unreadable.
+Rejected: one fixed date format for every step, because a day-long axis then repeats the same date on every tick.
 
 ## Open questions
 
