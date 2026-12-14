@@ -97,9 +97,8 @@ function withReduceMotionOn(query: string): string {
 export function useMediaQuery(query: string, serverDefault = false): boolean {
   const reducesMotion = use(ThemeReducesMotionContext);
   const askedQuery = reducesMotion ? withReduceMotionOn(query) : query;
-  // Under such a theme, a query that is exactly the `reduce` feature, the bare
-  // feature or the `no-preference` feature has a fixed answer, on the server
-  // too. Any other spelling keeps the server default there.
+  // Under such a theme, a query that the rewrite turns into one stand-in has a
+  // fixed answer. The server gives it too, so hydration does not change.
   const asked = askedQuery.trim();
   const fixedAnswer = !reducesMotion
     ? undefined
