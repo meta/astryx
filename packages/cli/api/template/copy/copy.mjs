@@ -27,6 +27,7 @@ import {
   replaceTemplateDemos,
 } from '../../../foundation/discovery/template-adapter.mjs';
 import {analyzeTemplateNeeds} from '../../../foundation/discovery/template-needs.mjs';
+import {templateOutline} from '../../../foundation/discovery/template-outline.mjs';
 import {templateDestination} from '../../../foundation/discovery/template-destination.mjs';
 import {CORE_PACKAGE_NAME} from '../../../foundation/identity/package-names.mjs';
 import {nearestFolder} from '../_adapter.mjs';
@@ -250,6 +251,8 @@ export function templateCopy(
       missingPackages: missing,
       installCommand,
       components: answeredComponentsInSource(outputSource, components),
+      lines: outputSource.split('\n').length - (outputSource.endsWith('\n') ? 1 : 0),
+      outline: templateOutline(outputSource),
       ...(installGuidance ? {installGuidance} : {}),
       ...(path.isAbsolute(targetPath) && !scratch
         ? {givenPath: targetPath}
