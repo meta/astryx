@@ -114,10 +114,11 @@ shared icon names under FR17.
   - `@astryxdesign/react-native` imports nothing from Expo or from
     `@astryxdesign/react-native-expo`, and declares neither as a dependency.
     `@astryxdesign/react-native-expo` reads only the package's declaration
-    data (`./declarations/*`, FR5) and adds no capability.
+    data (its declaration entries, FR5) and adds no capability.
 
-  FR2 gap: `@astryxdesign/react-native-expo` also calls the configuration
-  plugin's implementation through `./internal/config-plugin`.
+  FR2 gap: `@astryxdesign/react-native-expo` also calls an internal tooling
+  entry of `@astryxdesign/react-native`, the one that holds the configuration
+  plugin's implementation.
 
 - **FR3 — Astryx's components link by default; an app opts in to each device
   feature.** The core, with the native half of every library component, links
@@ -161,15 +162,15 @@ shared icon names under FR17.
     plugin (FR11). Generated projects are a supported path, and the Expo
     wrapper is optional. Both write the same host declarations, from
     build-system-neutral data that `@astryxdesign/react-native` provides per
-    capability (`./declarations/*`, FR5) and that `astryx rn apply` also writes
+    capability (its declaration entries, FR5) and that `astryx rn apply` also writes
     into an app's own projects. They always write the core's host declarations, and from the app's list of capabilities they
     write the opt-in (FR3) and the host declarations each listed capability
     needs (permissions, usage descriptions, manifest entries, background
     modes). Every usage description has a default that the app can override,
     and nothing is written for a capability the app does not list. A listed
     capability's own option in the same field adds the declarations of the
-    part of the feature it turns on: the camera's `videoAudio` option, for
-    video that records sound, adds the microphone's usage description and
+    part of the feature it turns on; for example, the camera's option for
+    video that records sound adds the microphone's usage description and
     permission.
   - Native projects come from the build system. Generated native projects are
     the default path, and a JavaScript-only app is the recommended one.
@@ -220,13 +221,20 @@ shared icon names under FR17.
 
 - **FR5 — The public surface is deliberate.** Each package declares its entries
   in its `exports` map, and an import outside the map is unsupported. While the
-  package is in lab (FR14), its public entries, `./testing` included, may
-  change in any canary (`spec:AST-140/FR5`).
+  package is in lab (FR14), its public entries, the testing entries included,
+  may change in any canary (`spec:AST-140/FR5`).
+  - The `exports` map is the authoritative list of the package's entries, and
+    the committed public-exports snapshot (`public-exports.json`) is the
+    authoritative list of the names each TypeScript entry exports; a check
+    fails when the snapshot and the sources disagree. This requirement names
+    no individual entry: it states the kinds of entry and what each kind
+    meets.
   - How native modules and native components are exposed to JavaScript is
     `spec:AST-140/FR1`'s; this requirement owns the package's entries.
-  - `.` is the app API: the library layer's components, themes, and hooks,
-    and the platform core's always-present objects and result vocabulary. It
-    holds no router and no optional capability's objects or views.
+  - The root entry is the app API: the library layer's components, themes,
+    and hooks, and the platform core's always-present objects and result
+    vocabulary. It holds no router and no optional capability's objects or
+    views.
   - App-facing components are Core components: their props are the core
     contract plus a platform contract (`spec:AST-082/FR3`, `spec:AST-082/FR5`
     to `spec:AST-082/FR8`). Platform props are typed per platform under
@@ -235,17 +243,16 @@ shared icon names under FR17.
     contracts (FR4). The native controls and hosts are internal
     implementation behind those components; no entry exports one as a
     separate public view.
-  - `./storage` (storage) and `./controls` (below) hold the rest of the core's app API; the navigation hosts are
-    reached through the Astryx router.
-  - `./navigation` holds the Astryx router (DEC-9), and `./unstable/navigation`
-    holds the stack navigator's names (FR23).
-  - `./theme`, `./styles`, `./i18n`, and `./markdown` hold the theme objects,
-    the style helpers, the strings, and the Markdown parser.
-  - `./camera`, `./media`, `./microphone`, `./pdf`, `./photos`, and `./web` are
-    the opt-in capabilities' entries. `./controls`, part of the core,
-    holds the library's components whose native half is a native control or a
-    gesture view; the controls and views
-    themselves stay internal.
+  - Further app entries each hold one part of the core's app API that the
+    root entry does not, such as storage, the Astryx router (DEC-9), the theme
+    objects, the style helpers, the strings, or the Markdown parser. One of
+    them holds the library's components whose native half is a native control
+    or a gesture view; the controls and views themselves stay internal, and
+    the navigation hosts are reached through the router.
+  - Each opt-in capability (FR3) has one entry of its own, which holds its
+    objects and views. The capability's native code, and the permissions and
+    usage strings that come with it, reach an app only when the app opts the
+    capability in (FR3, FR4).
   - Apart from the Jest setup file, no entry installs a global when it is
     imported (DEC-10).
   - Every component renders and works on a runtime without `Intl`. There,
@@ -253,12 +260,12 @@ shared icon names under FR17.
     is installed (DEC-10).
   - The package's own code reads no global `crypto` and does not depend on
     `fetch`'s `redirect: 'error'` or `redirect: 'manual'` modes.
-  - `./testing` is the testing surface: mocks of every native module in its
-    absent, older, and current shapes, event emitters, the Debug-only frame
-    recorder (`recordFrames` and `isFrameRecorderAvailable`,
-    `spec:AST-140/FR7`), and a Jest setup file
-    (`./testing/jest-setup`), the package's only module with side effects. It
-    is public and documented.
+  - The testing entries are the testing surface for an app's tests: mocks of
+    every native module in its absent, older, and current shapes, event
+    emitters, the Debug-only frame recorder (`recordFrames` and
+    `isFrameRecorderAvailable`, `spec:AST-140/FR7`), and a Jest setup file,
+    the package's only module with side effects. They are public and
+    documented.
   - The package has three API tiers, in lab and out of it. Public entries carry
     the compatibility promise once the package leaves lab (FR14); while it is in
     lab, no entry carries one. One `./unstable/*` namespace holds names that may
@@ -280,32 +287,29 @@ shared icon names under FR17.
     keeps each contract, style rule, and shared behavior in one place for
     every component. Core's modules cannot serve as that base: they are web
     code, and the package reads core only as `spec:AST-082/FR16` allows (FR2).
-    - The root entry `.` re-exports none of these modules. `./styles` holds
-      `createStyles` as a public style helper, and `./markdown` names the
-      Markdown parser's functions and its link and image-source checks as
-      public API.
-    - From outside the package, the internal base is reachable as a whole
-      only through `./internal`, and the contract base only through
-      `./contract`. Both are internal entries.
+    - The root entry re-exports none of these modules. The style helpers'
+      entry names the styles factory as a public style helper, and the
+      Markdown parser's entry names the parser's functions and its link and
+      image-source checks as public API.
+    - From outside the package, the internal base and the contract base are
+      each reachable as a whole only through an internal entry of its own.
     - A component's own internal and styles modules are reachable through no
       other entry.
-  - `./commands` is the Node-only entry of the React Native commands
-    (`spec:AST-142`).
-  - `./declarations` lists the core and every capability that has host
-    declarations, and `./declarations/*` holds each one's host declarations,
-    which `astryx rn shell`, `astryx rn apply`, and the Expo package's plugin
-    write (FR4).
-  - `./host` is an internal entry that holds the plumbing that the components
-    and the capabilities share, for host implementers.
-  - The tooling entries serve an app's build rather than its code: `./babel`
-    and `./babel/config` hold the import rewrite for the app's Babel
-    configuration, `./shell` holds the font registry that the generated
-    pre-entry imports before the app's entry, `./internal/config-plugin` is an
-    internal entry that holds the configuration plugin's implementation, and
-    `./package.json` is the package manifest.
-  - `@astryxdesign/react-native-expo` exports its configuration plugin as
-    `./app.plugin.js`, so an Expo app names that package in its plugin list.
-    `@astryxdesign/react-native` exports no `./app.plugin.js`.
+  - Tooling entries serve an app's build, its generated native projects, or
+    the Astryx CLI, and host-implementer entries serve a host that implements
+    the package's seams; neither kind is an app API.
+    - The commands' entry is a Node-only tooling entry that only the Astryx
+      CLI loads (`spec:AST-142` FR1).
+    - Tooling entries hold the host declarations: one lists the core and
+      every capability that has them, and one more each holds the core's
+      and each capability's, which `astryx rn shell`, `astryx rn apply`, and
+      the Expo package's plugin write (FR4).
+    - Host-implementer entries, and a tooling entry that holds another
+      package's seam into this one, are internal entries.
+  - `@astryxdesign/react-native-expo` exports its configuration plugin where
+    Expo's plugin resolution finds a package's plugin, so an Expo app names
+    that package in its plugin list. `@astryxdesign/react-native` exports no
+    plugin there.
   - While in lab, the packages carry no deprecated aliases: a canary renames
     or drops a name outright (FR14).
 
@@ -316,12 +320,12 @@ shared icon names under FR17.
   FR5 gap: without `Intl.Segmenter`, Avatar's initials fall back to code
   points, which splits a grapheme cluster.
 
-  FR5 gap: the commands' Node-only entry is `./cli`, the bin's dispatcher,
-  rather than `./commands` (`spec:AST-142` FR1).
+  FR5 gap: the commands' tooling entry is the bin's dispatcher, under a name
+  other than the one `spec:AST-142` FR1 gives it.
 
-  FR5 gap: no documentation of the `./unstable/navigation` names carries
-  `stability: 'experimental'`; `src/navigation/README.md` marks them unstable
-  in prose only.
+  FR5 gap: the documentation of the lab entries' names carries no
+  `stability: 'experimental'` field; `src/navigation/README.md` marks them
+  unstable in prose only.
 
 - **FR7 — One capability shape.**
   - Every capability object has `isAvailable(): boolean` (synchronous, cheap,
@@ -439,8 +443,8 @@ shared icon names under FR17.
     following start then, with their details decided as part of leaving lab;
     none of them applies while the package is in lab:
     - Public entries carry the compatibility promise (FR5); `./unstable/*`
-      names stay experimental and internal entries such as `./internal`
-      carry none, as in lab.
+      names stay experimental and internal entries carry none, as in
+      lab.
     - A renamed or dropped public name follows `spec:AST-017` FR28 and FR31,
       as for every published package.
     - Each release's changelog comes from its release branch
@@ -513,8 +517,8 @@ shared icon names under FR17.
     generates a size table per capability, and a check fails when the table is
     missing a capability.
 
-  FR20 gap: no Astryx component or `create` template uses the `microphone` or
-  `pdf` capability.
+  FR20 gap: the package carries opt-in capabilities that no Astryx component
+  or `create` template uses.
 
 - **FR23 — NavigationStack starts in the lab.** The React Native
   `NavigationStack`, with `Screen`, `useScreenScrollProps()`, and the stack
@@ -525,10 +529,10 @@ shared icon names under FR17.
   request that changes the lab folder is routed as any other change to the
   package (`spec:AST-030` FR33).
 
-  FR23 gap: the lab folder holds only the entry of `./unstable/navigation`,
-  `lab/navigation/index.ts`. The stack navigator (`createStack()`, which
-  returns its `Screen`), `useScreenScrollProps()`, and the other names that
-  entry exports are modules under `src/navigation/`, which the entry
+  FR23 gap: the lab entry's implementation lives outside the lab folder. The
+  folder holds only the entry's own file, and the stack navigator (whose
+  `Screen` comes with it), `useScreenScrollProps()`, and the entry's other
+  names come from modules under `src/navigation/`, which the entry
   re-exports.
 
 ### Platform support
@@ -599,7 +603,7 @@ shared icon names under FR17.
 | FR2      | Package-boundary, source, and dependency check                                                                                                                                                                                                                                                                                                                                                     | the platform's source and tests; the library and platform layers; the core and each capability; the package's dependencies; `@astryxdesign/react-native-expo`                                                                                        | An import from the library in the platform, a capability import in the core outside its loader, an import between capabilities, a third-party native or navigation dependency in `@astryxdesign/react-native`, a third-party dependency of `@astryxdesign/react-native-expo` other than `expo`, a peer dependency outside Astryx other than React, React Native and, for `@astryxdesign/react-native-expo`, `expo`, or an import of Expo or of `@astryxdesign/react-native-expo` in `@astryxdesign/react-native`                                                                                                                                                |
 | FR3      | Built app with the core only, compared with one per opted-in capability: binary symbols and the merged manifest; unit tests of each capability's `isAvailable()` and a call's reason                                                                                                                                                                                                               | the native half of each library component; a capability's native module, frameworks, dependencies, permissions; an opted-out capability; a missing module of an opted-in one; a binary that records no list                                          | A core-only app that lacks a library component's native half, an app that did not opt a capability in links any of its native code or declarations, `isAvailable()` answers true for it, a call resolves a reason other than `not-linked`, or a missing module of an opted-in capability, or one on a binary that records no list, resolves a reason other than `no-module`                                                                                                                                                                                                                                                                                     |
 | FR4      | `npm pack` file list; a sample app's projects generated by `astryx rn shell` and by Expo's prebuild from configuration with a capability list; an existing app's own projects after `astryx rn apply` with the same list; the contracts drift check; a dependency check of every published package; a web page's bundle size; a source check of the core for framework-specific names and branches | the package's files; the sample's iOS and Android projects from each generator; an app's own projects before and after `astryx rn apply`; a default and an overridden usage description; the committed Swift and Kotlin against `packages/contracts` | Native code outside the platform layer, the package manifests declare a permission, the sample needs a manual native edit, `astryx rn shell`, Expo's prebuild, and `astryx rn apply` write different declarations or opt-ins, `astryx rn apply` writes Astryx native code into the app, the generated project lacks the core's declarations, it writes a usage description other than the default or the app's override, committed Swift or Kotlin that differs from what the contracts generate, a published package that depends on `packages/contracts`, a web page that gains bytes from it, or an Expo-named symbol or an Expo-specific branch in the core |
-| FR5      | `exports` map and public-entry name check; package-boundary check of `./unstable/*` imports; source check of global reads                                                                                                                                                                                                                                                                          | `.`, `./storage`, `./theme`, `./styles`, `./i18n`, each capability entry, `./testing`, `./testing/jest-setup`, `./unstable/*`, `./declarations/*`, the Expo package's `./app.plugin.js`, `./internal`, `./contract`                                  | A private name on `.`, a deep import resolving, an entry outside the three tiers, an `./unstable/*` name without `@experimental` in its declaration or `stability: 'experimental'` in its docs, a public addition without review, a router or optional capability exported from `.`, a deprecated alias of the package's own while it is in lab, a `./app.plugin.js` in `@astryxdesign/react-native`, a module with side effects other than the Jest setup, an import other than the Jest setup that installs a global, package code that reads the global `crypto`, package code that depends on `fetch`'s redirect modes, or an entry that changes `fetch`    |
+| FR5      | `exports` map and public-entry name check; package-boundary check of `./unstable/*` imports; source check of global reads; the public-exports snapshot check; review of each entry's kind                                                                                                                                                                                                          | the root entry; each app entry; each opt-in capability's entry; the testing entries; each `./unstable/*` entry; each tooling and host-implementer entry; each internal entry; the Expo package's plugin entry                                        | A private name on `.`, a deep import resolving, an entry outside the three tiers, an `./unstable/*` name without `@experimental` in its declaration or `stability: 'experimental'` in its docs, a public addition without review, a router or optional capability exported from `.`, a deprecated alias of the package's own while it is in lab, a plugin entry in `@astryxdesign/react-native`, a module with side effects other than the Jest setup, an import other than the Jest setup that installs a global, package code that reads the global `crypto`, package code that depends on `fetch`'s redirect modes, or an entry that changes `fetch`         |
 | FR7      | Unit tests of each capability's probes, permissions, and hook cleanup                                                                                                                                                                                                                                                                                                                              | an older binary; a view mounted without permission; unmount                                                                                                                                                                                          | A silent no-op, a prompt on mount, or work that outlives its component                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | FR9      | Source check of platform public types; library tests of the mappings and the default hosts                                                                                                                                                                                                                                                                                                         | an icon name; a feedback moment; a theme change                                                                                                                                                                                                      | Astryx vocabulary in a generic capability type, or the app root without hosts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | FR10     | Token comparison between the library and core's theme; a name check of each component against core; a type check of the native controls against the contracts' generated Swift and Kotlin; review of each component's record against its core contract                                                                                                                                             | every token; each component; each native control                                                                                                                                                                                                     | A token value that differs from core's, a component name that differs from core's, a native control whose types differ from the contracts', or a component that differs from its core contract with no gap line in its record                                                                                                                                                                                                                                                                                                                                                                                                                                   |
