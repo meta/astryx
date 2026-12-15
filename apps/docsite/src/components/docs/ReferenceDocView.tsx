@@ -3,6 +3,8 @@
 'use client';
 
 import * as stylex from '@stylexjs/stylex';
+import {lazy, Suspense} from 'react';
+import {Card} from '@astryxdesign/core/Card';
 import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {VStack} from '@astryxdesign/core/Layout';
 import {ExampleBlock} from '../component-detail/ExampleBlock';
@@ -33,6 +35,8 @@ import {
 } from './docOutline';
 import type {DocSection} from '../../generated/docsRegistry';
 import type {ReactNode} from 'react';
+
+const ChartAnatomy = lazy(() => import('./foundations-examples/ChartAnatomy'));
 
 const loadRelatedCharts = () => import('./foundations-examples/RelatedCharts');
 
@@ -210,6 +214,15 @@ export function ReferenceDocView({
                 {...stylex.props(hideHeading && styles.hiddenSectionAnchor)}
               />
             )}
+            {section.id === 'anatomy' && (
+              <Card id="annotated-chart">
+                <VStack gap={3} hAlign="center" padding={4}>
+                  <Suspense fallback={null}>
+                    <ChartAnatomy />
+                  </Suspense>
+                </VStack>
+              </Card>
+            )}
             {section.content.map((block, blockIndex) => {
               const chartType =
                 block.type === 'code' && block.label
@@ -293,7 +306,8 @@ export function ReferenceDocView({
                 );
               }
               if (
-                section.id === 'guidelines-data-content' &&
+                (section.id === 'guidelines-data-content' ||
+                  section.id === 'how-many-series') &&
                 block.type === 'code' &&
                 block.label === 'Keep product series consistent'
               ) {
@@ -351,7 +365,11 @@ export function ReferenceDocView({
                 <ContentBlockRenderer
                   key={blockIndex}
                   block={block}
-                  richProse={richProse}
+                  richProse={
+                    richProse ||
+                    (block.type === 'list' &&
+                      (section.id === 'anatomy' || section.id === 'tooltips'))
+                  }
                 />
               );
             })}

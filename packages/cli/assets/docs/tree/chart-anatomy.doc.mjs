@@ -30,14 +30,14 @@ export const docs = {
           type: 'list',
           style: 'ordered',
           items: [
-            "Title: names the chart. It is also the chart's accessible name.",
-            'Subtitle: describes the chart.',
-            'Axes: measures the values and places each category or point in time.',
-            'Grid lines: help readers estimate values between axis labels.',
-            "Legend: maps each series' color and shape to its name.",
-            'Tooltip: shows exact values at the position being read.',
-            'Annotation: adds context, such as reference lines, confidence bands, or error bars.',
-            'Data marks: the bars, lines, areas, or dots.',
+            "**Title:** names the chart. It is also the chart's accessible name.",
+            '**Subtitle:** describes the chart.',
+            '**Axes:** measures the values and places each category or point in time.',
+            '**Grid lines:** help readers estimate values between axis labels.',
+            "**Legend:** maps each series' color and shape to its name.",
+            '**Tooltip:** shows exact values where the crosshair marks the active point.',
+            '**Annotation:** adds context, such as reference lines, confidence bands, or error bars.',
+            '**Data marks:** the bars, lines, areas, or dots.',
           ],
         },
       ],
@@ -76,7 +76,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'For a small chart, use a data table: one row per x value, one column per series, and a caption. A tooltip is not a text alternative. `@astryxdesign/charts` renders a visually hidden data table when data rows × distinct data keys (annotations excluded) is 100 or less. For large data, see Layout & interactions › Large datasets and alternatives.',
+          text: 'For a small chart, use a data table: one row per x value, one column per series, and a caption. A tooltip is not a text alternative. `@astryxdesign/charts` renders a visually hidden data table when data rows × distinct data keys (annotations excluded) is 100 or less. For larger charts, see **how to provide a text alternative** (see {@link generic:layout-and-interactions-about}).',
         },
         {
           type: 'table',
@@ -126,11 +126,11 @@ export const docs = {
             ],
             [
               'Zero line',
-              'When the y-axis range spans zero, show a zero line so marks grow up and down from it. Its position follows the data, and its style is in Styling › Chart styling › Axes and gridlines.',
+              'When the y-axis range spans zero, show a zero line so marks grow up and down from it. Its position follows the data. Follow the **axis and gridline styling guidance** (see {@link generic:chart-color-guidance}).',
             ],
             [
               'Tick labels',
-              "Labels need room to stay readable. When they don't fit, follow Layout & interactions › Labels and available space, which covers fewer ticks, shorter or wrapped labels, truncation, and rotation as a fallback.",
+              "Labels need room to stay readable. When they don't fit, **make room for labels** (see {@link generic:layout-and-interactions-about}) before rotating them.",
             ],
             [
               'Units and formats',
@@ -193,17 +193,17 @@ export const docs = {
             ],
             [
               'Annotations',
-              'Annotations do not need to be shown in the legend as they carry their own labels. When a key helps, add a reference key with the same line treatment. See the reference line in Styling › Chart styling › Chart marks for details.',
+              'Annotations do not need to be shown in the legend as they carry their own labels. When a key helps, add a reference key with the same line treatment. See **how to style reference marks** (see {@link generic:chart-color-guidance}).',
             ],
             [
               'Color ramps',
-              'Show a legend when using sequential ramps on a single series. See Styling › Color sets › Sequential.',
+              'Show a legend when using sequential ramps on a single series. See **how to use sequential colors** (see {@link generic:chart-color-guidance}).',
             ],
           ],
         },
         {
           type: 'prose',
-          text: 'See Styling › Chart styling › Legends for more information on positioning, shape, and styling.',
+          text: 'Use the **legend styling guidance** (see {@link generic:chart-color-guidance}) for placement and swatches.',
         },
         {
           type: 'heading',
@@ -232,12 +232,12 @@ export const docs = {
           type: 'list',
           style: 'unordered',
           items: [
-            'Grouped: Show one tooltip for every visible series at the hovered x value: the x value as its heading, then one row per series. With a single series, it shows the value alone.',
-            'Nearest by x: Snap the tooltip to the x value nearest the pointer. The whole column above an x value is its hover area, so readers need not hit a thin line or a small dot.',
-            'Hover indicator: On bars along a category axis, show a translucent band to highlight the hovered column. On lines and areas, use a vertical crosshair to mark the hovered x.',
-            "Hover dots: On lines and areas, a dot marks each series' value at the hovered x. Bars get no dots. See Styling › Chart styling.",
-            "Placement: Snap and fix the tooltip to avoid unnecessary motion from following the pointer. Vertically align it to a point, crosshair or center of a bar and anchor it horizontally. Flip it near the chart's edge.",
-            'Focus: The tooltip never takes focus. It is a description of the current position, not a control.',
+            '**Grouped:** Show one tooltip for every visible series at the hovered x value: the x value as its heading, then one row per series. With a single series, it shows the value alone.',
+            '**Nearest by x:** Snap the tooltip to the x value nearest the pointer. The whole column above an x value is its hover area, so readers need not hit a thin line or a small dot.',
+            '**Hover indicator:** On bars along a category axis, show a translucent band to highlight the hovered column. On lines and areas, use a vertical crosshair to mark the hovered x.',
+            "**Hover dots:** On lines and areas, a dot marks each series' value at the hovered x. Bars get no dots. See the **hover styling guidance** (see {@link generic:chart-color-guidance}).",
+            "**Placement:** Snap and fix the tooltip to avoid unnecessary motion from following the pointer. Vertically align it to a point, crosshair or center of a bar and anchor it horizontally. Flip it near the chart's edge.",
+            '**Focus:** The tooltip never takes focus. It is a description of the current position, not a control.',
           ],
         },
         {
@@ -303,7 +303,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: "In general, keep annotations out of the legend, the tooltip's series rows, and the series color order. Show a text label with its meaning and value inside the plot. Refer to Styling › Chart styling › Annotations for details on styling and labeling annotations.",
+          text: "In general, keep annotations out of the legend, the tooltip's series rows, and the series color order. Show a text label with its meaning and value inside the plot. See **how to style and label reference marks** (see {@link generic:chart-color-guidance}).",
         },
         {
           type: 'heading',

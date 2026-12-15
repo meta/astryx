@@ -48,6 +48,7 @@ import {
   rootNamespacePages,
   routeSlug,
   sectionAnchors,
+  visualizationOverviewLinks,
   withCliCommands,
   withoutResolvedTokens,
 } from './docs-pages.mjs';
@@ -2183,7 +2184,13 @@ async function generateDocsRegistry() {
         // The CLI rendered the doc tokens as it compiled the doc (for npm,
         // under runWithDocPackageManager below), so only bare commands are
         // prefixed here.
-        prefixCliCommands(text, stem, lang),
+        prefixCliCommands(
+          topic.topic === 'visualization' && lang == null
+            ? visualizationOverviewLinks(text)
+            : text,
+          stem,
+          lang,
+        ),
       stem,
     );
   }
