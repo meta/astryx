@@ -18,8 +18,7 @@ import {
 import {flattenedStyle, renderWithTheme} from '../../test/render';
 import {renderEveryExample, storyCount} from '../../test/renderEveryExample';
 import {findByTestID} from '../../test/tree';
-import {NavigationRoot, useScreenInsets} from '../navigation';
-import {createStack} from '../navigation/stack/createStack';
+import {NavigationRoot, createStack, useScreenInsets} from '../navigation';
 import {ChromeInsetReportProvider, InsetsProvider} from '../platform/insets';
 import {
   KeyboardOverlapModeProvider,

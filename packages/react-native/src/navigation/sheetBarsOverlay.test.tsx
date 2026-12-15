@@ -43,8 +43,12 @@ import {neutralTheme} from '../theme/generated/neutralTheme';
 import {Toast} from '../Toast/Toast';
 import {useScreenInsets} from './core/insets';
 import {CENTRED_SHEET, presentedInsets} from './stack/modals';
-import {NavigationRoot, createNavigationRef, createTabs} from './index';
-import {createStack} from './stack/createStack';
+import {
+  NavigationRoot,
+  createNavigationRef,
+  createStack,
+  createTabs,
+} from './index';
 import type {NavigatorState} from './router/types';
 
 const WINDOW: Insets4 = {top: 47, right: 0, bottom: 34, left: 0};

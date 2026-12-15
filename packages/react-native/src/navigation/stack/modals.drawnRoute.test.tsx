@@ -28,8 +28,7 @@ import type {NavigationHostsMock} from '../../../platform/src/testing';
 import {flattenedStyle} from '../../../test/render';
 import {SHEET_HEIGHT_FRACTION} from '../../BottomSheet/BottomSheet.styles';
 import {findByTestID} from '../../../test/tree';
-import {NavigationRoot, createNavigationRef} from '../index';
-import {createStack} from './createStack';
+import {NavigationRoot, createNavigationRef, createStack} from '../index';
 import type {StackOptions} from './options';
 
 let hosts: NavigationHostsMock;

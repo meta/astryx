@@ -11,10 +11,11 @@ import type {
   CompositeScreenProps,
   NavigationProp,
   NavigatorScreenParams,
+  StackNavigationProp,
+  StackScreenProps,
   TabScreenProps,
   TabsNavigationProp,
 } from './index';
-import type {StackNavigationProp, StackScreenProps} from './core/types';
 
 type Tabs = {Feed: undefined; Search: {q: string}};
 type Root = {
@@ -98,7 +99,7 @@ export const typecheckElements = [
 ];
 
 // ---- Bar items: an icon-only item needs an accessibilityLabel ----
-import type {BarItem} from './stack/options';
+import type {BarItem} from './index';
 const named: BarItem[] = [
   {label: 'Edit'},
   {icon: {sf: 'square.and.arrow.up'}, accessibilityLabel: 'Share'},

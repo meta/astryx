@@ -25,11 +25,14 @@ import {deliverBarEdgeForTesting} from '../chrome/barEdge';
 import * as glassEngine from '../../platform/capabilities/glassEngine';
 import {AstryxPlatformInfo} from '../../../platform/src/index';
 import {isSearchActive} from '../chrome/searchActive';
-import {NavigationRoot, useNavigation, useScreenInsets} from '../index';
-import {ScreenScroll} from '../chrome/screen';
-import {createStack} from './createStack';
-import type {ScreenProps} from '../index';
-import type {StackOptions} from './options';
+import {
+  NavigationRoot,
+  ScreenScroll,
+  createStack,
+  useNavigation,
+  useScreenInsets,
+} from '../index';
+import type {ScreenProps, StackOptions} from '../index';
 import {NATIVE_SEARCH_REVISION} from './hostProps';
 import {
   LARGE_TITLE_TRAVEL,

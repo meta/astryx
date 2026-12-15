@@ -102,7 +102,6 @@ export type NavigationEventMap = {
  * not ask for (system back, the back gesture, the header's back button), before the pop's transition begins; a cancelled
  * gesture then gets `gestureCancel`. `source`: `gesture` (the back gesture's start), `key` (system back without a gesture,
  * iOS's VoiceOver escape) or `button` (the header's back button). An older binary (and a drawn stack) never sends it.
- * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
  */
 export type StackEventMap = NavigationEventMap & {
   transitionStart: {closing: boolean};
@@ -304,7 +303,6 @@ export type Descriptor<Options extends object = object> = {
 
 // Named helpers, so screens keep today's typing after the import swap.
 
-/** @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release. */
 export type StackActionsProp<ParamList extends ParamListBase> = {
   push<Name extends keyof ParamList>(
     ...args: NavigateArgs<ParamList, Name>
@@ -325,10 +323,7 @@ export type TabsActionsProp<ParamList extends ParamListBase> = {
   ): void;
 };
 
-/**
- * A stack screen's navigation: the common surface, push/pop/popTo/popToTop/replace, and stack events.
- * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
- */
+/** A stack screen's navigation: the common surface, push/pop/popTo/popToTop/replace, and stack events. */
 export type StackNavigationProp<
   ParamList extends ParamListBase = RootParamList,
   Options extends object = object,
@@ -349,10 +344,7 @@ export type AnyNavigationProp = NavigationProp<
   StackActionsProp<ParamListBase> &
   TabsActionsProp<ParamListBase>;
 
-/**
- * Props of a stack screen component: `function Viewer({navigation, route}: StackScreenProps<Root, 'Viewer'>)`.
- * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
- */
+/** Props of a stack screen component: `function Viewer({navigation, route}: StackScreenProps<Root, 'Viewer'>)`. */
 export type StackScreenProps<
   ParamList extends ParamListBase,
   Name extends keyof ParamList = keyof ParamList,

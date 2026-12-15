@@ -59,11 +59,9 @@ import {ScreenStickyHeader} from './stickyHeader';
  * part: nothing changes there. These two keys win over yours (a larger `minHeight` of yours is kept); every other key
  * is yours. useScreenContentStyle reads the frame its screen's useScreenScrollProps reported, so it fills only inside a
  * stack screen. One screen scroll view per screen reports it (the last layout wins), as with the screen's scroll target.
- * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
  */
 export type ScreenScrollFill = 'none' | 'visible';
 
-/** @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release. */
 export type ScreenScrollOptions = {
   /** Default `none`. */
   fill?: ScreenScrollFill;
@@ -333,7 +331,6 @@ function withFill(style: ViewStyle, fill: ViewStyle | undefined): ViewStyle {
   };
 }
 
-/** @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release. */
 export type ScreenRefresh = {
   /** Whether a refresh is running (the indicator shows). */
   isRefreshing: boolean;
@@ -346,7 +343,6 @@ export type ScreenRefresh = {
  * source): spread these on the screen's MAIN scroll view so the native bar collapses its large title, draws scroll-edge
  * effects and the tab bar minimizes / scrolls to top with it. An `onLayout` / `onContentSizeChange` of your own composes
  * with these (call both), never replaces them: the size reports feed the chrome and `fill: 'visible'`'s frame.
- * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
  */
 export type ScreenScrollProps = {
   nativeID: string;
@@ -390,7 +386,6 @@ export type ScreenScrollProps = {
  * that stays put on a pull (`progressViewOffset`): a drawn header on both platforms, and on Android the search row too.
  * On iOS the search row moves down with the pull and UIKit draws the spinner above the large title (simulator, iOS
  * 26.2), so the row adds nothing there.
- * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
  */
 export function useScreenScrollProps(
   refresh?: ScreenRefresh,
@@ -629,7 +624,6 @@ function useScreenContentPadding(key: FrameKey | null): ViewStyle | undefined {
  * const contentStyle = useScreenContentStyle(styles.list);
  * return <FlatList {...scroll} contentContainerStyle={contentStyle} … />;
  * ```
- * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
  */
 export function useScreenContentStyle(
   yours?: StyleProp<ViewStyle>,
@@ -655,7 +649,6 @@ function useRevealTopInset(): number {
   return useScreenInsets().top;
 }
 
-/** @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release. */
 export type ScreenScrollComponentProps = ScrollViewProps & {
   refresh?: ScreenRefresh;
   /** How the content container fills the scroll view (`ScreenScrollFill`); default `none`. */
@@ -665,7 +658,6 @@ export type ScreenScrollComponentProps = ScrollViewProps & {
 /**
  * A ScrollView with a stack screen's insets (large-title collapse, bars, drawn chrome) and optional refresh. Not for an
  * inverted list: its top padding would land at the list's visual bottom (see useScreenScrollProps).
- * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
  */
 export function ScreenScroll({
   refresh,
@@ -800,7 +792,6 @@ export function ScreenFill({
   );
 }
 
-/** @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release. */
 export type ScreenViewProps = {
   /** Stack options for this screen (title, search bar, header items …), applied before paint and on change. */
   options?: StackOptions;
@@ -812,7 +803,6 @@ export type ScreenViewProps = {
  * Sets the screen's options from the screen itself and fills it with the page colour. Draws no header. Options are set
  * when they change: a new object whose values equal the last one set (shallow, `Object.is` per key) sets nothing, so an
  * inline `options={{…}}` re-rendering with the screen does not reach the navigator.
- * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
  */
 export function ScreenView({
   options,
