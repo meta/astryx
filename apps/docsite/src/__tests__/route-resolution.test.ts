@@ -196,7 +196,22 @@ describe('route resolution', () => {
     ).toBe(true);
     const anatomy = root?.sections.find(section => section.id === 'anatomy');
     expect(anatomy?.content.map(block => block.type)).toEqual(['list']);
-    expect(anatomy?.content[0]?.items?.[0]).toMatch(/^\*\*Title:\*\*/);
+    expect(
+      anatomy?.content[0]?.items?.map(item =>
+        typeof item === 'string'
+          ? /^\*\*(.+?):\*\*/.exec(item)?.[1]
+          : undefined,
+      ),
+    ).toEqual([
+      'Title',
+      'Subtitle',
+      'Axes',
+      'Grid lines',
+      'Legend',
+      'HoverCard',
+      'Annotation',
+      'Data marks',
+    ]);
     // The sidebar lists the sub-pages under the overview.
     const entry = docsSidebarGroups(docTopics).guide.find(
       ({page}) => page.topic === 'visualization',

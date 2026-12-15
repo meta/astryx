@@ -15,16 +15,17 @@ import {
   ChartAxis,
   ChartGrid,
   ChartLegend,
+  ChartSwatch,
   line,
   referenceLine,
   useChart,
   useChartColors,
 } from '@astryxdesign/charts';
-import {Button} from '@astryxdesign/core/Button';
+import {useState} from 'react';
 import {HoverCard} from '@astryxdesign/core/HoverCard';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {Text} from '@astryxdesign/core/Text';
-import {colorVars} from '@astryxdesign/core/theme/tokens.stylex';
+import {colorVars, focusVars} from '@astryxdesign/core/theme/tokens.stylex';
 
 const title = 'Weekly orders by sales channel';
 const subtitle = 'June 1–28 · Weekly target: 80 orders per channel';
@@ -36,7 +37,40 @@ const data = [
 ];
 const detailIndex = 2;
 const target = 80;
+const plotHeight = 238;
+const margin = {left: 64, right: 42, top: 20, bottom: 32};
+const leaderGap = 6;
 const styles = stylex.create({
+  plot: {position: 'relative', width: '100%'},
+  hitTargets: {
+    position: 'absolute',
+    left: margin.left,
+    right: margin.right,
+    top: margin.top,
+    bottom: margin.bottom,
+    display: 'grid',
+    gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+    direction: 'ltr',
+  },
+  week: {
+    appearance: 'none',
+    position: 'relative',
+    cursor: 'crosshair',
+    borderWidth: 0,
+    backgroundColor: 'transparent',
+    padding: 0,
+    outlineOffset: -2,
+    outlineColor: focusVars['--focus-outline-color'],
+    outlineStyle: {
+      default: 'none',
+      ':focus-visible': focusVars['--focus-outline-style'],
+    },
+    outlineWidth: {
+      default: 0,
+      ':focus-visible': focusVars['--focus-outline-width'],
+    },
+  },
+  cursor: {stroke: colorVars['--color-text-secondary'], strokeWidth: 1},
   overlay: {pointerEvents: 'none'},
   leader: {stroke: colorVars['--color-error'], strokeWidth: 2},
   badge: {fill: colorVars['--color-error']},
@@ -68,7 +102,7 @@ function LabelMark({number}: {number: number}) {
   );
 }
 
-function PlotCallouts() {
+function PlotCallouts({activeWeek}: {activeWeek: string | null}) {
   const {width, height, xScale, yScale} = useChart();
   if (width < 100 || !('bandwidth' in xScale)) {
     return null;
@@ -78,25 +112,36 @@ function PlotCallouts() {
     px: center(data[detailIndex].week),
     py: yScale(data[detailIndex].store),
   };
+  const activeX = activeWeek === null ? null : center(activeWeek);
   const markX = center(data[0].week);
   const markY = yScale(data[0].online);
   const right = width + 22;
   const callouts = [
-    {number: 3, x: -47, y: height - 12, px: 0, py: height},
-    {number: 4, x: right, y: yScale(60), px: width - 8, py: yScale(60)},
-    {number: 6, x: right, y: detail.py, px: detail.px, py: detail.py},
-    {number: 7, x: right, y: yScale(target), px: width - 4, py: yScale(target)},
-    {number: 8, x: -47, y: markY, px: markX, py: markY},
+    {number: 3, x: right, y: height, targetX: width, gap: leaderGap},
+    {number: 4, x: right, y: yScale(60), targetX: width, gap: leaderGap},
+    {number: 6, x: right, y: detail.py, targetX: detail.px, gap: leaderGap + 3},
+    {number: 7, x: right, y: yScale(target), targetX: width, gap: leaderGap},
+    {number: 8, x: -47, y: markY, targetX: markX, gap: leaderGap},
   ];
   return (
     <g aria-hidden="true" {...stylex.props(styles.overlay)}>
-      {callouts.map(({number, x, y, px, py}) => (
+      {activeX !== null && (
+        <line
+          x1={activeX}
+          x2={activeX}
+          y1={0}
+          y2={height}
+          strokeDasharray="3 3"
+          {...stylex.props(styles.cursor)}
+        />
+      )}
+      {callouts.map(({number, x, y, targetX, gap}) => (
         <g key={number}>
           <line
             x1={x}
             y1={y}
-            x2={px}
-            y2={py}
+            x2={targetX + Math.sign(x - targetX) * gap}
+            y2={y}
             {...stylex.props(styles.leader)}
           />
           <g transform={`translate(${x},${y})`}>
@@ -108,10 +153,52 @@ function PlotCallouts() {
   );
 }
 
+function WeekDetails({
+  row,
+  onlineColor,
+  storeColor,
+  onOpenChange,
+}: {
+  row: (typeof data)[number];
+  onlineColor: string;
+  storeColor: string;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <HoverCard
+      touchTrigger="tap"
+      placement="above"
+      delay={0}
+      onOpenChange={onOpenChange}
+      content={
+        <VStack gap={2}>
+          <HStack gap={2} vAlign="center">
+            <LabelMark number={6} />
+            <Text weight="semibold">Week of {row.week}</Text>
+          </HStack>
+          <HStack gap={2} vAlign="center">
+            <ChartSwatch color={onlineColor} variant="line" />
+            <Text>Online: {row.online} orders</Text>
+          </HStack>
+          <HStack gap={2} vAlign="center">
+            <ChartSwatch color={storeColor} variant="line" />
+            <Text>In-store: {row.store} orders</Text>
+          </HStack>
+        </VStack>
+      }>
+      <button
+        type="button"
+        aria-label={`Week of ${row.week} order details`}
+        {...stylex.props(styles.week)}
+      />
+    </HoverCard>
+  );
+}
+
 export default function ChartAnatomy() {
+  const [activeWeek, setActiveWeek] = useState<string | null>(null);
   const colors = useChartColors();
   const [onlineColor, storeColor] = colors.categorical(2);
-  const detail = data[detailIndex];
 
   return (
     <VStack gap={3} width="min(540px, calc(100vw - 88px))">
@@ -127,56 +214,57 @@ export default function ChartAnatomy() {
           <Text type="supporting">{subtitle}</Text>
         </HStack>
       </VStack>
-      <Chart
-        aria-label={`${title}. ${subtitle}`}
-        data={data}
-        xKey="week"
-        height={238}
-        margin={{left: 64, right: 42, top: 20, bottom: 32}}
-        yDomain={[0, 100]}
-        grid={<ChartGrid horizontal />}
-        axes={
-          <>
-            <ChartAxis position="left" tickCount={5} />
-            <ChartAxis position="bottom" />
-          </>
-        }
-        series={[
-          line('online', {label: 'Online', color: onlineColor}),
-          line('store', {label: 'In-store', color: storeColor, dots: true}),
-          referenceLine({
-            y: target,
-            label: 'Target: 80 orders',
-            color: colors.semantic.neutral,
-            strokeDasharray: '4 4',
-          }),
-        ]}>
-        <PlotCallouts />
-      </Chart>
-      <HStack gap={3} wrap="wrap" vAlign="center" justify="between">
-        <HStack gap={2} vAlign="center">
-          <LabelMark number={5} />
-          <ChartLegend
-            items={[
-              {label: 'Online', color: onlineColor, type: 'line'},
-              {label: 'In-store', color: storeColor, type: 'line'},
-            ]}
-          />
-        </HStack>
-        <HoverCard
-          touchTrigger="tap"
-          content={
-            <VStack gap={1}>
-              <HStack gap={2} vAlign="center">
-                <LabelMark number={6} />
-                <Text weight="semibold">Week of June 15</Text>
-              </HStack>
-              <Text>Online: {detail.online} orders</Text>
-              <Text>In-store: {detail.store} orders</Text>
-            </VStack>
-          }>
-          <Button label="June 15 details" size="sm" variant="ghost" />
-        </HoverCard>
+      <div {...stylex.props(styles.plot)}>
+        <Chart
+          aria-label={`${title}. ${subtitle}`}
+          data={data}
+          xKey="week"
+          height={plotHeight}
+          margin={margin}
+          yDomain={[0, 100]}
+          grid={<ChartGrid horizontal />}
+          axes={
+            <>
+              <ChartAxis position="left" tickCount={5} />
+              <ChartAxis position="bottom" />
+            </>
+          }
+          series={[
+            line('online', {label: 'Online', color: onlineColor}),
+            line('store', {label: 'In-store', color: storeColor, dots: true}),
+            referenceLine({
+              y: target,
+              label: 'Target: 80 orders',
+              color: colors.semantic.neutral,
+              strokeDasharray: '4 4',
+            }),
+          ]}>
+          <PlotCallouts activeWeek={activeWeek} />
+        </Chart>
+        <div {...stylex.props(styles.hitTargets)}>
+          {data.map(row => (
+            <WeekDetails
+              key={row.week}
+              row={row}
+              onlineColor={onlineColor}
+              storeColor={storeColor}
+              onOpenChange={open =>
+                setActiveWeek(current =>
+                  open ? row.week : current === row.week ? null : current,
+                )
+              }
+            />
+          ))}
+        </div>
+      </div>
+      <HStack gap={2} vAlign="center">
+        <LabelMark number={5} />
+        <ChartLegend
+          items={[
+            {label: 'Online', color: onlineColor, type: 'line'},
+            {label: 'In-store', color: storeColor, type: 'line'},
+          ]}
+        />
       </HStack>
     </VStack>
   );
