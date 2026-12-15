@@ -8,6 +8,7 @@ import {Button} from '@astryxdesign/core/Button';
 import {Card} from '@astryxdesign/core/Card';
 import {VStack} from '@astryxdesign/core/Layout';
 import {Text} from '@astryxdesign/core/Text';
+import {VisuallyHidden} from '@astryxdesign/core/VisuallyHidden';
 
 const states = [
   'Initial loading',
@@ -32,6 +33,8 @@ export default function OrderStates({
 }: {initialState?: OrderChartState; onRetry?: () => void} = {}) {
   const [state, setState] = useState(initialState);
   const [filtered, setFiltered] = useState(true);
+  // The status region mounts empty, so a screen reader announces each change.
+  const [announcement, setAnnouncement] = useState('');
   const noResults = state === 'No matching results' && filtered;
   const chart =
     state === 'Refreshing' ||
@@ -60,15 +63,23 @@ export default function OrderStates({
           <Text type="supporting">
             Jun 1–5 · {noResults ? 'Region: West' : 'All regions'} · Sample data
           </Text>
-          <Text role="status">{message}</Text>
+          <Text>{message}</Text>
+          <VisuallyHidden role="status">{announcement}</VisuallyHidden>
           {noResults && (
-            <Button label="Clear filters" onClick={() => setFiltered(false)} />
+            <Button
+              label="Clear filters"
+              onClick={() => {
+                setFiltered(false);
+                setAnnouncement('Showing all regions.');
+              }}
+            />
           )}
           {state === 'Error' && (
             <Button
               label="Retry"
               onClick={() => {
                 setState('Initial loading');
+                setAnnouncement('Loading weekly orders…');
                 onRetry?.();
               }}
             />

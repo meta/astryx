@@ -23,6 +23,7 @@ import {Selector} from '@astryxdesign/core/Selector';
 import {Table} from '@astryxdesign/core/Table';
 import {Text} from '@astryxdesign/core/Text';
 import {Toolbar} from '@astryxdesign/core/Toolbar';
+import {VisuallyHidden} from '@astryxdesign/core/VisuallyHidden';
 import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 
 const weeks = ['Jun 1–7', 'Jun 8–14', 'Jun 15–21'];
@@ -58,6 +59,8 @@ export default function ExploreOrders({
   const [week, setWeek] = useState<number | null>(null);
   const [daily, setDaily] = useState(false);
   const [showStore, setShowStore] = useState(true);
+  // The status region mounts empty, so a screen reader announces each change.
+  const [announcement, setAnnouncement] = useState('');
   const dailyRows = regions[region].map((counts, index) =>
     counts.map((online, day) => ({
       period: `Jun ${1 + index * 7 + day}`,
@@ -116,8 +119,12 @@ export default function ExploreOrders({
                 }))}
                 value={week === null ? undefined : String(week)}
                 onChange={value => {
-                  setWeek(Number(value));
+                  const index = Number(value);
+                  setWeek(index);
                   setDaily(false);
+                  setAnnouncement(
+                    `Selected: ${weeklyRows[index].period} · ${sum([weeklyRows[index]], showStore)} orders`,
+                  );
                 }}
               />
             )
@@ -139,19 +146,23 @@ export default function ExploreOrders({
                 label="Clear selection"
                 variant="ghost"
                 aria-disabled={week === null}
-                onClick={() => setWeek(null)}
+                onClick={() => {
+                  setWeek(null);
+                  setAnnouncement('No week selected.');
+                }}
               />
             ) : undefined
           }
         />
       )}
       {lesson === 'selection' && (
-        <Text as="div" type="supporting" role="status">
+        <Text as="div" type="supporting">
           {selectedWeek
             ? `Selected: ${selectedWeek.period} · ${sum([selectedWeek], showStore)} orders`
             : 'No week selected.'}
         </Text>
       )}
+      <VisuallyHidden role="status">{announcement}</VisuallyHidden>
       <Chart
         title={isDaily ? 'Daily orders' : 'Weekly orders'}
         subtitle={`${context} · Sample order counts`}
