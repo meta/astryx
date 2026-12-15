@@ -154,7 +154,7 @@ export function prBody({runs, lines}) {
 
 /** The interaction spec files git tracks. */
 function trackedSpecs() {
-  return execFileSync('git', ['ls-files'], {cwd: ROOT, encoding: 'utf8'})
+  return execFileSync('git', ['ls-files'], {maxBuffer: 1 << 28, cwd: ROOT, encoding: 'utf8'})
     .split('\n')
     .filter(isInteractionSpec);
 }

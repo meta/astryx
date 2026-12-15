@@ -143,7 +143,7 @@ export const docsZh = {
   name: 'Heading',
   displayName: 'Heading',
   description:
-    '语义化标题组件，渲染带主题样式的 h1–h6 元素，支持可选的编辑风格比例和行截断。',
+    '语义化标题组件，渲染带主题样式的 h1–h6 元素，通过字体比例令牌实现主题化尺寸，并支持行截断。',
   props: [
     {
       name: 'level',

@@ -238,7 +238,12 @@ describe('where runs wait', () => {
       /^(always\(\) && )?\(?github\.event_name == 'workflow_dispatch' && inputs\.operation == '(release-check|webkit-weekly)'/;
     // Its every step after the runner pick reads native-swift-runner's
     // `applies`, empty when that job skipped behind admission.
-    const NO_WORK_ALONE = ['test-native-swift'];
+    const NO_WORK_ALONE = [
+      'test-native-swift',
+      'test-react-native',
+      'test-react-native-ios',
+      'test-react-native-android',
+    ];
     expect(ADMITTED.test(String(ci.jobs['run-labels'].if))).toBe(true);
     expect(String(ci.jobs['run-labels'].if)).toContain(
       "needs.admission.result == 'success'",

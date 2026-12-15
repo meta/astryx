@@ -10,10 +10,11 @@
  * @position Popover emoji grid for chat reactions; wraps a trigger button
  *
  * Renders a Popover around a trigger element: a shortname filter input over
- * a fixed 8-column emoji grid. Arrow keys move focus through the grid
- * (left/right by one, up/down by a row) via useGridFocus; picking an emoji
- * calls onSelect and closes the popover, which restores focus to the
- * trigger. Ships with a small default emoji set; pass `emojis` to override.
+ * a fixed 8-column emoji grid. The grid is one Tab stop: arrow keys move
+ * focus and that stop through it (left/right by one, up/down by a row) via
+ * useGridFocus. Picking an emoji calls onSelect and closes the popover,
+ * which restores focus to the trigger. Ships with a small default emoji
+ * set; pass `emojis` to override.
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/lab/src/Chat/index.ts (exports)
@@ -174,6 +175,43 @@ const styles = stylex.create({
 // Component
 // =============================================================================
 
+// The grid is its own component so that its roving tab stop is stamped when
+// the popover mounts the grid, not only when the picker renders again.
+function ChatEmojiGrid({
+  options,
+  onSelect,
+}: {
+  options: readonly ChatEmojiOption[];
+  onSelect: (emoji: string) => void;
+}) {
+  const {gridRef, handleKeyDown, handleFocus} = useGridFocus<HTMLDivElement>({
+    columns: GRID_COLUMNS,
+    hasRovingTabIndex: true,
+  });
+
+  return (
+    <div
+      ref={gridRef}
+      role="group"
+      aria-label="Emoji"
+      onKeyDown={handleKeyDown}
+      onFocus={handleFocus}
+      {...stylex.props(styles.grid)}>
+      {options.map(option => (
+        <button
+          key={option.emoji}
+          type="button"
+          data-emoji={option.emoji}
+          aria-label={`React with ${option.name}`}
+          onClick={() => onSelect(option.emoji)}
+          {...stylex.props(focusOutlineStyles.focusVisible, styles.cell)}>
+          <span aria-hidden="true">{option.emoji}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /**
  * Popover emoji grid with shortname filtering and arrow-key navigation.
  *
@@ -202,10 +240,6 @@ export function ChatEmojiPicker({
 }: ChatEmojiPickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const {gridRef, handleKeyDown} = useGridFocus<HTMLDivElement>({
-    columns: GRID_COLUMNS,
-  });
-
   const trimmed = query.trim().toLowerCase();
   const visible =
     trimmed === ''
@@ -259,27 +293,7 @@ export function ChatEmojiPicker({
               No emoji match “{query.trim()}”.
             </div>
           ) : (
-            <div
-              ref={gridRef}
-              role="group"
-              aria-label="Emoji"
-              onKeyDown={handleKeyDown}
-              {...stylex.props(styles.grid)}>
-              {visible.map(option => (
-                <button
-                  key={option.emoji}
-                  type="button"
-                  data-emoji={option.emoji}
-                  aria-label={`React with ${option.name}`}
-                  onClick={() => handleSelect(option.emoji)}
-                  {...stylex.props(
-                    focusOutlineStyles.focusVisible,
-                    styles.cell,
-                  )}>
-                  <span aria-hidden="true">{option.emoji}</span>
-                </button>
-              ))}
-            </div>
+            <ChatEmojiGrid options={visible} onSelect={handleSelect} />
           )}
         </div>
       }>
