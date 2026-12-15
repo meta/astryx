@@ -1,5 +1,20 @@
 # @astryxdesign/cli
 
+# 0.7.26
+
+#### Fixes
+
+- `astryx init --features` now skips empty items from a stray comma (such as `agents,`) instead of failing with an unknown feature that has an empty name. A list of only commas and spaces (such as `,`) is refused with ERR_INVALID_ARGUMENT instead of ERR_UNKNOWN_FEATURE.
+- When `theme add`, `theme remove` or `theme use` refuses an added theme whose package is not installed, or doctor's theme-owners check reports one, and a local theme or another package has the same name, the `theme add` command in that hint now includes `--package <package>`, so following it adds the package theme instead of the shadowing local theme (or, when two packages share the name, being refused as ambiguous).
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @dante01yoon
+
+---
+
 # 0.7.25
 
 #### Fixes
