@@ -3188,15 +3188,35 @@ jobs:
             cd .size-base
             pnpm install --frozen-lockfile
             # Core and its build tooling always build: the other component
-            # packages depend on them. Another package builds only when the
-            # pull request changes its source. A published package the base
-            # leaves unbuilt is reported from the head build only when none of
-            # its report inputs changed (SHARED_INPUTS in the API report CLI);
-            # otherwise it is reported as unknown, with no rows.
+            # packages depend on them. Without an API surface of this base,
+            # another package builds when any of its report inputs changed:
+            # its directory or one of the shared inputs below. The API report
+            # reads a package the base leaves unbuilt from the head build only
+            # when none of them changed, and otherwise reports it as unknown,
+            # with no rows, so this list is SHARED_INPUTS in the API report
+            # CLI, path for path (a contract test compares them). With the
+            # surface from Main, the base builds only for its sizes, and a
+            # package builds when its source changed.
+            shared_inputs=(
+              packages/core
+              packages/cli
+              internal/eslint-plugin-astryx/no-raw-private-attribute.js
+              tsconfig.json
+              pnpm-lock.yaml
+              scripts/build-css.mjs
+              packages/build/src/source-stylesheet.js
+              scripts/stylex-module-resolution.cjs
+              scripts/add-declaration-extensions.mjs
+            )
             pnpm -F @astryxdesign/build build
             pnpm -F @astryxdesign/core build
             for pkg in lab charts richtext vega; do
-              git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- "packages/$pkg/src" || pnpm -F "@astryxdesign/$pkg" build
+              if [ "$NEED_API" = true ]; then
+                inputs=("packages/$pkg" "${shared_inputs[@]}")
+              else
+                inputs=("packages/$pkg/src")
+              fi
+              git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- "${inputs[@]}" || pnpm -F "@astryxdesign/$pkg" build
             done
             # Main kept the sizes of this merge base: keep its record.
             if [ "$NEED_SIZES" = true ]; then
@@ -3205,7 +3225,7 @@ jobs:
             if [ "$NEED_API" = true ]; then
               {
                 for dir in packages/themes/*/; do
-                  git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- "$dir" || pnpm -F "./$dir" build
+                  git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- "$dir" "${shared_inputs[@]}" || pnpm -F "./$dir" build
                 done
                 # The CLI publishes declarations generated from its JSDoc.
                 # The head build always writes them, and the CLI report also
