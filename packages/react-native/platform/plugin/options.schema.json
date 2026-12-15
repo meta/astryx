@@ -13,7 +13,7 @@
       }
     },
     "permissions": {
-      "description": "Purpose strings by option name (`camera`, `localNetwork`, `microphone`, `photoLibraryAdd`: each capability's `ios.usageStrings[].option`), overriding the declaration's default and the app's own Info.plist value. A string per key; `{default, locales}` is reserved for a later release.",
+      "description": "Purpose strings by option name (`camera`, `localNetwork`, `microphone`: each capability's `ios.usageStrings[].option`), overriding the declaration's default and the app's own Info.plist value. A string per key; `{default, locales}` is reserved for a later release.",
       "type": "object",
       "additionalProperties": {
         "type": "string",
@@ -45,17 +45,6 @@
       "properties": {
         "videoAudio": {
           "description": "Video records sound: `true` has the plugin write the microphone's declarations (iOS NSMicrophoneUsageDescription, `permissions.microphone` overriding the default text; Android `android.permission.RECORD_AUDIO`) and the camera's own switch (Info.plist `AstryxCameraVideoAudio`; the `<application>` meta-data `org.astryx.platform.camera.videoAudio`), so `recordVideo()` records sound unless `isMuted`. Unset or `false` (the default): no microphone key, no prompt, and every recording is silent (never `microphone-required`).",
-          "type": "boolean"
-        }
-      }
-    },
-    "photos": {
-      "description": "The photos capability's options (ignored, with a warning, when `photos` is not listed).",
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "saveToLibrary": {
-          "description": "The add-only save (`AstryxPhotoLibrary.saveToLibrary`): `true` has the plugin write its declarations (iOS NSPhotoLibraryAddUsageDescription, `permissions.photoLibraryAdd` overriding the default text; Android `android.permission.WRITE_EXTERNAL_STORAGE` with maxSdkVersion 28) and the save's own switch on Android (the `<application>` meta-data `org.astryx.platform.photos.saveToLibrary`). Unset or `false` (the default): no add key, no write permission, and `saveToLibrary` answers `not-declared` without writing.",
           "type": "boolean"
         }
       }

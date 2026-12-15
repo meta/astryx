@@ -134,7 +134,7 @@
   UIView *strayProjectView = [UIView new];
   UIView *appView = [UIView new];
   registry.namespaceForView = ^NSString *_Nullable(UIView *view) {
-    return view == appView ? @"app" : @"preview-0123456789abcdef";
+    return view == appView ? @"app" : @"project-0123456789abcdef";
   };
   BOOL refuse = YES;
   XCTAssertEqual(AstryxPresentationOwnerForView(projectView, &refuse), boundary);
@@ -217,9 +217,9 @@
 - (void)testAProjectRuntimeWithoutItsSurfaceNeverGetsTheWindowsTopMostController
 {
   UIViewController *owner = [UIViewController new];
-  XCTAssertNil(AstryxPresenterForSurfaceInNamespace(nil, nil, @"preview-0123456789abcdef", &owner));
+  XCTAssertNil(AstryxPresenterForSurfaceInNamespace(nil, nil, @"project-0123456789abcdef", &owner));
   XCTAssertNil(owner);
-  XCTAssertNil(AstryxPresenterForSurfaceInNamespace(nil, @0, @"preview-0123456789abcdef", NULL));
+  XCTAssertNil(AstryxPresenterForSurfaceInNamespace(nil, @0, @"project-0123456789abcdef", NULL));
 }
 
 @end

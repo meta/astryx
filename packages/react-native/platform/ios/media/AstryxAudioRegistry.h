@@ -34,7 +34,7 @@ FOUNDATION_EXPORT NSNotificationName const AstryxAudioPlayersDidChangeNotificati
 FOUNDATION_EXPORT AVPlayer *_Nullable AstryxAudioPlayerForId(NSString *playerId);
 /**
  * The open player named `playerId` when the module that opened it serves the runtime namespace `ns` (`app`, or a
- * project's `preview-…`; AstryxStorageNamespace), else nil: the one lookup a view uses, so another runtime's player
+ * project's `project-…`; AstryxStorageNamespace), else nil: the one lookup a view uses, so another runtime's player
  * under that id (the app's, from a hosted project) is never attached.
  */
 FOUNDATION_EXPORT AVPlayer *_Nullable AstryxAudioPlayerForIdInNamespace(NSString *playerId, NSString *ns);

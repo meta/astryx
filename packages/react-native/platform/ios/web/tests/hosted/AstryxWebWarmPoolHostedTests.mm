@@ -192,10 +192,10 @@ static NSString *const kBundle = @"warm-test";
   XCTAssertEqualObjects(AstryxWebWarmPrewarm(kBundle, @"/../x", 1, @"app")[@"reason"], @"invalid-config");
   XCTAssertEqualObjects(AstryxWebWarmPrewarm(kBundle, @"/index.html", 0, @"app")[@"reason"], @"invalid-config");
   // A hosted project's runtime keeps no warm pages (its code would run hidden in the app's window): not-allowed, nothing held.
-  AstryxWebBundleRegister(kBundle, _root, @"preview-0123456789abcdef");
-  XCTAssertEqualObjects(AstryxWebWarmPrewarm(kBundle, @"/index.html", 1, @"preview-0123456789abcdef")[@"reason"], @"not-allowed");
+  AstryxWebBundleRegister(kBundle, _root, @"project-0123456789abcdef");
+  XCTAssertEqualObjects(AstryxWebWarmPrewarm(kBundle, @"/index.html", 1, @"project-0123456789abcdef")[@"reason"], @"not-allowed");
   XCTAssertEqual(AstryxWebWarmHeldViewsForTesting().count, 0u);
-  AstryxWebBundleRemove(kBundle, @"preview-0123456789abcdef");
+  AstryxWebBundleRemove(kBundle, @"project-0123456789abcdef");
   // The runtime going releases its pools.
   AstryxWebWarmPrewarm(kBundle, @"/index.html", 1, @"app");
   XCTAssertEqual(AstryxWebWarmHeldViewsForTesting().count, 1u);

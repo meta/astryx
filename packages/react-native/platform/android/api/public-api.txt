@@ -194,8 +194,6 @@ class org.astryx.platform.seam.AstryxPhotoLibrarySeamPhotoExportResult  # native
 class org.astryx.platform.seam.AstryxPhotoLibrarySeamPhotoExportedFile  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 class org.astryx.platform.seam.AstryxPhotoLibrarySeamPhotoListRequest  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 class org.astryx.platform.seam.AstryxPhotoLibrarySeamPhotoListResult  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
-class org.astryx.platform.seam.AstryxPhotoLibrarySeamPhotoSaveRequest  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
-class org.astryx.platform.seam.AstryxPhotoLibrarySeamPhotoSaveResult  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 class org.astryx.platform.seam.AstryxPlatformInfoSeamConstants  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 class org.astryx.platform.seam.AstryxPlatformInfoSeamConstantsApp  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 class org.astryx.platform.seam.AstryxPlatformInfoSeamPlatformCompatCheck  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
@@ -599,7 +597,6 @@ fun org.astryx.platform.seam.AstryxPhotoLibraryModule.listAlbums  # native seam,
 fun org.astryx.platform.seam.AstryxPhotoLibraryModule.listAssets  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 fun org.astryx.platform.seam.AstryxPhotoLibraryModule.presentLimitedPicker  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 fun org.astryx.platform.seam.AstryxPhotoLibraryModule.requestAccess  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
-fun org.astryx.platform.seam.AstryxPhotoLibraryModule.saveToLibrary  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 fun org.astryx.platform.seam.AstryxPhotoLibraryModuleEvents.onExportProgress  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 fun org.astryx.platform.seam.AstryxPhotoLibraryModuleEvents.onLibraryChange  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 fun org.astryx.platform.seam.AstryxPhotoThumbnailViewEvents.onThumbnailError  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
@@ -1795,13 +1792,6 @@ val org.astryx.platform.seam.AstryxPhotoLibrarySeamPhotoListResult.message  # na
 val org.astryx.platform.seam.AstryxPhotoLibrarySeamPhotoListResult.nextCursor  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 val org.astryx.platform.seam.AstryxPhotoLibrarySeamPhotoListResult.reason  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 val org.astryx.platform.seam.AstryxPhotoLibrarySeamPhotoListResult.status  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
-val org.astryx.platform.seam.AstryxPhotoLibrarySeamPhotoSaveRequest.mediaType  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
-val org.astryx.platform.seam.AstryxPhotoLibrarySeamPhotoSaveRequest.uri  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
-val org.astryx.platform.seam.AstryxPhotoLibrarySeamPhotoSaveResult.idField  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
-val org.astryx.platform.seam.AstryxPhotoLibrarySeamPhotoSaveResult.mediaType  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
-val org.astryx.platform.seam.AstryxPhotoLibrarySeamPhotoSaveResult.message  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
-val org.astryx.platform.seam.AstryxPhotoLibrarySeamPhotoSaveResult.reason  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
-val org.astryx.platform.seam.AstryxPhotoLibrarySeamPhotoSaveResult.status  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 val org.astryx.platform.seam.AstryxPhotoThumbnailViewSeamContentMode.wire  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 val org.astryx.platform.seam.AstryxPlatformInfoSeamConstants.app  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 val org.astryx.platform.seam.AstryxPlatformInfoSeamConstants.capabilities  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds

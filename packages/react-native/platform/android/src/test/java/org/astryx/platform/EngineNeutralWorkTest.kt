@@ -181,7 +181,7 @@ class EngineNeutralWorkTest {
   }
 
   private companion object {
-    /** A hosted project's namespace, as StorageSpace.forBundleUrl writes one (`preview-` and 16 hex digits). */
-    const val PROJECT = "preview-0123456789abcdef"
+    /** A hosted project's namespace, as StorageSpace.forBundleUrl writes one (`project-` and 16 hex digits). */
+    const val PROJECT = "project-0123456789abcdef"
   }
 }

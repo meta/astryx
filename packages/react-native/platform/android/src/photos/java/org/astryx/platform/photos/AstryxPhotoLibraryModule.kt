@@ -30,8 +30,6 @@ import org.astryx.platform.seam.AstryxPhotoLibrarySeamPhotoExportRequest as Expo
 import org.astryx.platform.seam.AstryxPhotoLibrarySeamPhotoExportResult as ExportResult
 import org.astryx.platform.seam.AstryxPhotoLibrarySeamPhotoListRequest as ListRequest
 import org.astryx.platform.seam.AstryxPhotoLibrarySeamPhotoListResult as ListResult
-import org.astryx.platform.seam.AstryxPhotoLibrarySeamPhotoSaveRequest as SaveRequest
-import org.astryx.platform.seam.AstryxPhotoLibrarySeamPhotoSaveResult as SaveResult
 import org.astryx.platform.seam.AstryxPhotoLibraryModule as PhotoLibrarySeam
 
 /** Public: the React Native module `AstryxPhotoLibrary`, created by name through the package; its contract is the JavaScript spec. */
@@ -99,9 +97,6 @@ public class AstryxPhotoLibraryModule(reactContext: ReactApplicationContext) : N
           SeamGlue.resultPromise(promise) { encode(it) })
 
   override fun cancelExport(request: ReadableMap, promise: Promise): Unit = seam.cancelExport(CancelRequest(requestId = request.text("requestId") ?: ""), SeamGlue.resultPromise(promise) { encode(it) })
-
-  override fun saveToLibrary(request: ReadableMap, promise: Promise): Unit =
-      seam.saveToLibrary(SaveRequest(uri = request.text("uri") ?: "", mediaType = request.text("mediaType") ?: ""), SeamGlue.resultPromise(promise) { encode(it) })
 
   private fun ReadableMap.text(key: String): String? = if (hasKey(key) && !isNull(key)) getString(key) else null
 
@@ -194,8 +189,6 @@ public class AstryxPhotoLibraryModule(reactContext: ReactApplicationContext) : N
       }
 
   private fun encode(r: CancelResult): WritableMap = header(r.status, r.reason, r.message)
-
-  private fun encode(r: SaveResult): WritableMap = header(r.status, r.reason, r.message).apply { putString("id", r.idField); putString("mediaType", r.mediaType) }
 
   override fun onHostResume(): Unit = work.onHostResume()
 

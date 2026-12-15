@@ -38,7 +38,7 @@ internal interface AstryxModuleHost {
   val runtime: Any
 
   /**
-   * The storage namespace of that runtime (StorageSpace): `app` for the app's own runtime, `preview-<hash>` for a
+   * The storage namespace of that runtime (StorageSpace): `app` for the app's own runtime, `project-<hash>` for a
    * Hosted project, `unbound-<hash>` for a runtime nobody registered (every storage call answers `no-namespace`).
    */
   val namespace: String

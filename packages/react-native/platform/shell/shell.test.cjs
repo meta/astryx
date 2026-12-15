@@ -255,7 +255,7 @@ test('iOS: the template project with the manifest, the launch keys, the fonts, t
   // without the opt-in it is the app's own Apple key.
   const plugin = require('../plugin');
   const micKey = {...MANIFEST.shell, ios: {...MANIFEST.shell.ios, infoPlist: {NSMicrophoneUsageDescription: 'Talk to the app.'}}};
-  assert.throws(() => manifestModule.normalizeShell(micKey, {capabilities: ['camera'], options: plugin.normalize({capabilities: ['camera'], camera: {videoAudio: true}})}), /written by the config plugin for a capability this app links: set it through astryx.web \/ astryx.camera \/ astryx.photos \/ astryx.permissions/);
+  assert.throws(() => manifestModule.normalizeShell(micKey, {capabilities: ['camera'], options: plugin.normalize({capabilities: ['camera'], camera: {videoAudio: true}})}), /written by the config plugin for a capability this app links: set it through astryx.web \/ astryx.camera \/ astryx.permissions/);
   assert.equal(manifestModule.normalizeShell(micKey, {capabilities: ['camera'], options: plugin.normalize({capabilities: ['camera']})}).ios.infoPlist.NSMicrophoneUsageDescription, 'Talk to the app.');
   assert.throws(() => manifestModule.normalizeShell({...MANIFEST.shell, ios: {...MANIFEST.shell.ios, infoPlist: {AstryxCameraVideoAudio: true}}}, {capabilities: ['camera'], options: plugin.normalize({capabilities: ['camera']})}), /written by the config plugin/);
   // CFBundleName: the template's $(PRODUCT_NAME) unless the app sets its own; the display name stays the manifest's.

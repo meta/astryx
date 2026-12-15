@@ -5,7 +5,7 @@
 // cannot ask for another project's or the app's data.
 //
 // A runtime's namespace is a registration (the consolidated review's F1, W2):
-// - A runtime the project host started (AstryxRegisterProjectBundleURL before the host loads it): `preview-` and the
+// - A runtime the project host started (AstryxRegisterProjectBundleURL before the host loads it): `project-` and the
 //   first 16 hex digits of SHA-256 over the bundle URL's scheme, host, port and path. The query is left out: the host
 //   rewrites it (dev=false&minify=true in Release, React Native's own dev flags in Debug) and it names no project.
 //   Two projects served from the same address and path are one project to this rule. These values are unchanged.
@@ -123,9 +123,11 @@ static BOOL AstryxIsEmbeddedBundle(NSURL *bundleURL)
   return [file hasPrefix:prefix];
 }
 
+NSString *const AstryxProjectNamespacePrefix = @"project-";
+
 static NSString *AstryxIsolatedNamespace(NSString *key)
 {
-  return [@"preview-" stringByAppendingString:[AstryxSHA256Hex(key) substringToIndex:16]];
+  return [AstryxProjectNamespacePrefix stringByAppendingString:[AstryxSHA256Hex(key) substringToIndex:16]];
 }
 
 static NSString *AstryxNamespaceFor(NSURL *_Nullable bundleURL, BOOL lookup)

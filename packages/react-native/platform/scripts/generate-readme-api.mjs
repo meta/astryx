@@ -72,7 +72,7 @@ export const BLOCKS = {
   PdfView: [['pdf/types.ts', 'PdfViewProps'], ['pdf/types.ts', 'PdfViewHandle'], ['pdf/types.ts', 'PdfViewReason']],
   AstryxPdfModule: [['pdf/types.ts', 'AstryxPdfModuleApi'], ['pdf/types.ts', 'PdfRenderPageOptions'], ['pdf/types.ts', 'PdfPagePicture'], ['pdf/types.ts', 'PdfRenderPageReason']],
   AstryxAudioRecorder: [['microphone/types.ts', 'AstryxAudioRecorderApi'], ['microphone/types.ts', 'AudioRecordingOptions'], ['microphone/types.ts', 'AudioRecording'], ['microphone/types.ts', 'AudioRecordingStatus'], ['microphone/types.ts', 'AudioRecordingLevel'], ['microphone/types.ts', 'AudioRecordingFile'], ['microphone/types.ts', 'AudioRecorderReason']],
-  AstryxPhotoLibrary: [['photos/types.ts', 'AstryxPhotoLibraryApi'], ['photos/types.ts', 'PhotoAccessState'], ['photos/types.ts', 'ListPhotosOptions'], ['photos/types.ts', 'PhotoAsset'], ['photos/types.ts', 'ExportPhotosOptions'], ['photos/types.ts', 'ExportedPhoto'], ['photos/types.ts', 'PhotoExportItemReason'], ['photos/types.ts', 'PhotoLibraryReason'], ['photos/types.ts', 'SaveToLibraryOptions'], ['photos/types.ts', 'SavedToLibrary'], ['photos/types.ts', 'SaveToLibraryReason']],
+  AstryxPhotoLibrary: [['photos/types.ts', 'AstryxPhotoLibraryApi'], ['photos/types.ts', 'PhotoAccessState'], ['photos/types.ts', 'ListPhotosOptions'], ['photos/types.ts', 'PhotoAsset'], ['photos/types.ts', 'ExportPhotosOptions'], ['photos/types.ts', 'ExportedPhoto'], ['photos/types.ts', 'PhotoExportItemReason'], ['photos/types.ts', 'PhotoLibraryReason']],
   PhotoThumbnail: [['photos/types.ts', 'PhotoThumbnailProps'], ['photos/types.ts', 'PhotoThumbnailReason']],
   SymbolView: [['symbols/SymbolView.tsx', 'SymbolViewProps']],
   MaterialView: [['material/MaterialView.tsx', 'MaterialViewProps']],

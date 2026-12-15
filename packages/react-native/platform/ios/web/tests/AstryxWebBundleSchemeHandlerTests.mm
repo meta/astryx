@@ -549,7 +549,7 @@
   XCTAssertNotNil(bundle);
   XCTAssertEqualObjects(AstryxWebBundleResolveResource(@"web/viewer", @"app", bundle).lastPathComponent, @"viewer");
   XCTAssertEqualObjects(AstryxWebBundleResolveResource(@"web", @"app", bundle).lastPathComponent, @"web");
-  XCTAssertNil(AstryxWebBundleResolveResource(@"web/viewer", @"preview-0123456789abcdef", bundle), @"a hosted project never serves the host's folders");
+  XCTAssertNil(AstryxWebBundleResolveResource(@"web/viewer", @"project-0123456789abcdef", bundle), @"a hosted project never serves the host's folders");
   XCTAssertNil(AstryxWebBundleResolveResource(@"", @"app", bundle), @"the bundle root itself is never served");
   XCTAssertNil(AstryxWebBundleResolveResource(@".", @"app", bundle));
   XCTAssertNil(AstryxWebBundleResolveResource(@"web/..", @"app", bundle));
@@ -634,7 +634,7 @@
   AstryxRecordingSchemeTask *task = [[AstryxRecordingSchemeTask alloc] initWithURL:@"astryx-bundle://viewer/_app/render-info" headers:@{}];
   [_handler webView:_webView startURLSchemeTask:task];
   NSString *requestId = self.lastEvent[@"requestId"];
-  NSDictionary *wrong = AstryxWebBundleRespond(@{@"requestId" : requestId, @"contentType" : @"application/json", @"text" : @"{}"}, @"preview-0123456789abcdef");
+  NSDictionary *wrong = AstryxWebBundleRespond(@{@"requestId" : requestId, @"contentType" : @"application/json", @"text" : @"{}"}, @"project-0123456789abcdef");
   XCTAssertEqualObjects(wrong[@"reason"], @"no-request", @"another runtime cannot answer the app's request");
   XCTAssertFalse(task.finished);
   NSDictionary *right = AstryxWebBundleRespond(@{@"requestId" : requestId, @"contentType" : @"application/json", @"text" : @"{\"a\":1}"}, @"app");

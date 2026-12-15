@@ -94,7 +94,6 @@ src/main/java/org/astryx/platform/selectableText/SpanRecorder.kt
 src/main/java/org/astryx/platform/selectableText/AstryxTypefaces.kt
 src/main/java/org/astryx/platform/DetachedTextView.kt
 
-# Photo library: the module work, its paging rules and its save rules
+# Photo library: the module work and its paging rules
 src/photos/java/org/astryx/platform/photos/AstryxPhotoLibraryWork.kt
 src/photos/java/org/astryx/platform/photos/PhotoPages.kt
-src/photos/java/org/astryx/platform/photos/PhotoSave.kt

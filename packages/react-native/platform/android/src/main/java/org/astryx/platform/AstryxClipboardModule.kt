@@ -5,7 +5,7 @@
 // `clipboard-write`
 // (allowed by default; refused: nothing is copied), `getString` needs `clipboard-read` (asks the person first;
 // refused: the promise rejects with code `not-allowed`, which the JavaScript wrapper turns into
-// `{ok: false, reason: 'not-allowed'}`; the host's onPreviewCapabilityDenied carries the refusal too). Version 2:
+// `{ok: false, reason: 'not-allowed'}`; the host's capability-denied event carries the refusal too). Version 2:
 // `write({text})` resolves whether it copied (`not-allowed` when refused, `unavailable` without a clipboard service).
 // Version 3: `detectPatterns` reads only the clip's description (Android 12+ URL confidence), never the clip.
 package org.astryx.platform

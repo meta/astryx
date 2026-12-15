@@ -265,18 +265,18 @@ static NSString *_Nullable AstryxPackageSuffixTable(void)
   XCTAssertEqualObjects(AstryxStorageNamespaceForBundleURL(ota), @"app");
   XCTAssertEqualObjects(AstryxStorageNamespaceForBundleURL(nil), @"app");
   NSString *before = AstryxStorageNamespaceLookup(project);
-  XCTAssertTrue([before hasPrefix:@"preview-"]);
+  XCTAssertTrue([before hasPrefix:AstryxProjectNamespacePrefix]);
   XCTAssertTrue(AstryxRegisterProjectBundleURL(project));
   XCTAssertFalse(AstryxRegisterProjectBundleURL(ota), @"a URL an app runtime resolved as app is never a project");
   NSString *registered = AstryxStorageNamespaceForBundleURL([NSURL URLWithString:@"http://192.168.1.20:8081/apps/hello/index.bundle?platform=ios&dev=false&minify=true"]);
   XCTAssertEqualObjects(registered, before);
-  XCTAssertEqual(registered.length, @"preview-".length + 16);
+  XCTAssertEqual(registered.length, AstryxProjectNamespacePrefix.length + 16);
 }
 
 - (void)testAProjectsIconViewDrawsOnlyMasksItMayRead
 {
   // AstryxIconSourceTest.kt's vectors: the app any mask; a project no remote mask and only files it may read.
-  NSString *ns = @"preview-0123456789abcdef";
+  NSString *ns = @"project-0123456789abcdef";
   NSURL *caches = [NSFileManager.defaultManager URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask].firstObject;
   NSString *own = [[[caches URLByAppendingPathComponent:@"AstryxFiles"] URLByAppendingPathComponent:ns] URLByAppendingPathComponent:@"close.png"].path;
   NSString *app = [NSBundle.mainBundle.bundleURL URLByAppendingPathComponent:@"assets/close.png"].path;
@@ -289,7 +289,7 @@ static NSString *_Nullable AstryxPackageSuffixTable(void)
     XCTAssertTrue([AstryxIconCache mayLoadURI:uri inNamespace:ns], @"%@", uri);
   }
   // A bare name resolves inside the app package only: a relative traversal out of it draws nothing in a project.
-  NSString *traversal = [NSString stringWithFormat:@"../../Library/Caches/AstryxFiles/%@/close.png", @"preview-fedcba9876543210"];
+  NSString *traversal = [NSString stringWithFormat:@"../../Library/Caches/AstryxFiles/%@/close.png", @"project-fedcba9876543210"];
   for (NSString *uri in @[ @"../Info.plist", traversal ]) {
     XCTAssertFalse([AstryxIconCache mayLoadURI:uri inNamespace:ns], @"%@", uri);
     XCTAssertTrue([AstryxIconCache mayLoadURI:uri inNamespace:@"app"], @"%@", uri);
@@ -303,7 +303,7 @@ static NSString *_Nullable AstryxPackageSuffixTable(void)
 {
   // The module's spec methods are declared in its class extension (AstryxFiles.mm): reached through the protocol.
   id<NativeAstryxFilesSpec> files = (id<NativeAstryxFilesSpec>)[AstryxFiles new];
-  NSString *ns = @"preview-0123456789abcdef";
+  NSString *ns = @"project-0123456789abcdef";
   AstryxSetStorageNamespaceForModule(files, ns);
   for (NSString *name in @[ @"../app/astryx-bundled-boundary-probe.jsbundle", @"/var/tmp/astryx-bundled-boundary-probe.jsbundle", @".hidden", @"app/x", @".." ]) {
     __block NSDictionary *answer = nil;
@@ -334,7 +334,7 @@ static NSString *_Nullable AstryxPackageSuffixTable(void)
 
 - (void)testAProjectReadsOnlyItsOwnFiles
 {
-  NSString *ns = @"preview-0123456789abcdef";
+  NSString *ns = @"project-0123456789abcdef";
   NSURL *caches = [NSFileManager.defaultManager URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask].firstObject;
   NSURL *own = [[[caches URLByAppendingPathComponent:@"AstryxFiles"] URLByAppendingPathComponent:ns] URLByAppendingPathComponent:@"a.png"];
   NSURL *others = [[[caches URLByAppendingPathComponent:@"AstryxFiles"] URLByAppendingPathComponent:@"app"] URLByAppendingPathComponent:@"a.png"];
@@ -367,13 +367,13 @@ static NSString *_Nullable AstryxPackageSuffixTable(void)
   // No mode, no Origin; self is the URL's origin (the port only when not the default); project the
   // recorded trust origin, none without one.
   NSURL *url = [NSURL URLWithString:@"https://app.example.com:8443/x"];
-  XCTAssertNil(AstryxProjectRequestOrigin(url, nil, @"preview-0123456789abcdef"));
-  XCTAssertNil(AstryxProjectRequestOrigin(url, @"other", @"preview-0123456789abcdef"));
-  XCTAssertEqualObjects(AstryxProjectRequestOrigin(url, @"self", @"preview-0123456789abcdef"), @"https://app.example.com:8443");
+  XCTAssertNil(AstryxProjectRequestOrigin(url, nil, @"project-0123456789abcdef"));
+  XCTAssertNil(AstryxProjectRequestOrigin(url, @"other", @"project-0123456789abcdef"));
+  XCTAssertEqualObjects(AstryxProjectRequestOrigin(url, @"self", @"project-0123456789abcdef"), @"https://app.example.com:8443");
   XCTAssertEqualObjects(AstryxProjectRequestOrigin([NSURL URLWithString:@"wss://h:443/s"], @"self", @"app"), @"https://h");
-  XCTAssertNil(AstryxProjectRequestOrigin(url, @"project", @"preview-unrecorded00000"));
-  AstryxSetProjectTrustOrigin(@"preview-feedfacefeedface", @"http://127.0.0.1:8082");
-  XCTAssertEqualObjects(AstryxProjectRequestOrigin(url, @"project", @"preview-feedfacefeedface"), @"http://127.0.0.1:8082");
+  XCTAssertNil(AstryxProjectRequestOrigin(url, @"project", @"project-unrecorded00000"));
+  AstryxSetProjectTrustOrigin(@"project-feedfacefeedface", @"http://127.0.0.1:8082");
+  XCTAssertEqualObjects(AstryxProjectRequestOrigin(url, @"project", @"project-feedfacefeedface"), @"http://127.0.0.1:8082");
   AstryxSetProjectTrustOrigin(@"app", @"http://127.0.0.1:1");
   XCTAssertNil(AstryxProjectTrustOriginForNamespace(@"app"), @"the app has no trust origin");
 }

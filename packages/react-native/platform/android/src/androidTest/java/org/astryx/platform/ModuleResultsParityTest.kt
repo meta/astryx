@@ -164,7 +164,7 @@ internal class ModuleResultsParityTest {
 
   private companion object {
     const val TAG = "M5F-PARITY"
-    const val PROJECT = "preview-0123456789abcdef"
+    const val PROJECT = "project-0123456789abcdef"
     val VOLATILE = setOf("publicKey", "csr", "signature", "sha256", "notBefore", "notAfter")
 
     /** JSON with sorted keys; a volatile value shows only whether it is set. */

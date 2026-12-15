@@ -509,8 +509,7 @@
         "onExportProgress",
         "onLibraryChange",
         "presentLimitedPicker",
-        "requestAccess",
-        "saveToLibrary"
+        "requestAccess"
       ],
       "moduleVersion": 1,
       "name": "AstryxPhotoLibrary",
@@ -524,8 +523,8 @@
         "ios": 1
       },
       "spec": "platform/src/specs/photos/NativeAstryxPhotoLibrary.ts",
-      "specHash": "sha256:1967b87aaf4bcfb5394c6a3309f87247c087b393ddcf0f7f309befd83138c300",
-      "typesHash": "sha256:008a129981c293e79cbc79bdd8414f79cb493adbd066de8b437f69a7f0f556ed"
+      "specHash": "sha256:6804fadee77722724822bda81c162910fe0950922b6572a0ef6c943f85132844",
+      "typesHash": "sha256:b70acb2dec965f87388802bb39743b3d62e9f797c8aaa8324ec26e9b04cf9857"
     },
     "module:AstryxPlatformInfo": {
       "capability": "core",

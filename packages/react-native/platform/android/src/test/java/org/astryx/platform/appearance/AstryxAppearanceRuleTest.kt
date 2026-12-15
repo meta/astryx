@@ -51,7 +51,7 @@ class AstryxAppearanceRuleTest {
   @Test
   fun onlyTheAppRuntimeMaySetIt() {
     assertTrue(AstryxAppearanceRule.allowed("app"))
-    assertFalse(AstryxAppearanceRule.allowed("preview-0123456789abcdef"))
+    assertFalse(AstryxAppearanceRule.allowed("project-0123456789abcdef"))
     assertFalse(AstryxAppearanceRule.allowed("unbound-0123456789abcdef"))
     assertFalse(AstryxAppearanceRule.allowed(""))
   }

@@ -27,7 +27,7 @@
   [NSFileManager.defaultManager createDirectoryAtURL:[_package URLByAppendingPathComponent:@"assets/src" isDirectory:YES] withIntermediateDirectories:YES attributes:nil error:nil];
   [@"{\"probe\":1}" writeToURL:[_package URLByAppendingPathComponent:@"assets/src/data.json"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
   [@"secret" writeToURL:[_root URLByAppendingPathComponent:@"outside.txt"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
-  _project = [@"preview-test" stringByAppendingString:[NSUUID.UUID.UUIDString substringToIndex:8]];
+  _project = [@"project-test" stringByAppendingString:[NSUUID.UUID.UUIDString substringToIndex:8]];
 }
 
 - (void)tearDown
@@ -101,7 +101,7 @@
   XCTAssertEqualObjects([self read:_project uri:[NSBundle.mainBundle.bundleURL URLByAppendingPathComponent:@"Info.plist"].absoluteString encoding:nil bundle:nil][@"reason"], @"not-allowed");
   XCTAssertEqualObjects([self read:_project uri:[_package URLByAppendingPathComponent:@"assets/none.json"].absoluteString encoding:nil bundle:nil][@"reason"], @"not-allowed");
   // Another project's cache is not its own.
-  NSURL *other = [AstryxFilesCacheDirectoryForNamespace(@"preview-other") URLByAppendingPathComponent:@"x.json"];
+  NSURL *other = [AstryxFilesCacheDirectoryForNamespace(@"project-other") URLByAppendingPathComponent:@"x.json"];
   XCTAssertEqualObjects([self read:_project uri:other.absoluteString encoding:nil bundle:nil][@"reason"], @"not-allowed");
 }
 
@@ -115,7 +115,7 @@
   XCTAssertEqualObjects([self read:_project uri:[directory URLByAppendingPathComponent:@"none.json"].absoluteString encoding:nil bundle:nil][@"reason"], @"missing-file");
   // Its sealed files from its own table; the app runtime and another project get none.
   XCTAssertEqualObjects([self read:_project uri:@"astryx-sealed://project/assets/sealed.json" encoding:nil bundle:nil][@"data"], @"sealed");
-  XCTAssertEqualObjects([self read:@"preview-other" uri:@"astryx-sealed://project/assets/sealed.json" encoding:nil bundle:nil][@"reason"], @"missing-file");
+  XCTAssertEqualObjects([self read:@"project-other" uri:@"astryx-sealed://project/assets/sealed.json" encoding:nil bundle:nil][@"reason"], @"missing-file");
   XCTAssertEqualObjects([self read:@"app" uri:@"astryx-sealed://project/assets/sealed.json" encoding:nil bundle:nil][@"reason"], @"not-allowed");
 }
 

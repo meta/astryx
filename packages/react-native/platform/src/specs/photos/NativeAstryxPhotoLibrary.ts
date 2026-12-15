@@ -44,23 +44,6 @@
  * - `cancelExport({requestId})` stops that export: queued assets never start, the one in flight stops and deletes what
  *   it wrote; the export resolves `cancelled`, keeping the files already written in `files`. `not-found` when nothing
  *   of that id runs.
- * - `saveToLibrary({uri, mediaType})` (named feature `save-to-library`) adds one image or video file the app holds to the
- *   person's photo library with the narrowest access each platform has, never read access: iOS asks PHPhotoLibrary for
- *   `PHAccessLevelAddOnly` (the add-only prompt, once) and writes a PHAssetCreationRequest from the file (copied, never
- *   moved); Android inserts a MediaStore row (API 29+: `IS_PENDING` while the bytes are written into Pictures or Movies,
- *   no permission; API 24–28: WRITE_EXTERNAL_STORAGE, asked through the engine's prompter, the file written into the
- *   public Pictures or Movies folder and its row inserted). `uri` is a `file://` URI (Android also a `content://` URI the
- *   app can read); `mediaType` is `image`, `video` or '' (from the file's type). It answers `id` (iOS the new asset's
- *   PhotoKit local identifier, Android its MediaStore content URI; '' when the platform gives none) and the `mediaType`
- *   written. Reasons: `not-declared` (the app did not opt the save in: iOS Info.plist has no
- *   NSPhotoLibraryAddUsageDescription; Android the `<application>` meta-data `org.astryx.platform.photos.saveToLibrary`
- *   is absent, or on API 28 and below the merged manifest lacks WRITE_EXTERNAL_STORAGE — the config plugin writes them
- *   with `photos.saveToLibrary`), `denied` (the person refused, or a device policy forbids it), `unsupported-type`
- *   (neither an image nor a video, or a file the library refuses), `not-found` (no readable file at `uri`),
- *   `invalid-option`, `no-space`, `io`, `not-allowed` (a hosted project's runtime), `unavailable` (the module was torn
- *   down, or on Android no activity to show the write prompt over) and `error` (the platform failed otherwise). Saves
- *   asked while Android's write prompt shows wait for its one answer. Nothing is left behind on a failure (Android
- *   deletes its pending row).
  * - `onLibraryChange` fires when the visible library changes (an asset added, removed or edited; a new limited selection;
  *   access turned on or off in Settings), at most about once a second, after the first `getAccess`, `requestAccess` or
  *   `listAssets` of the runtime.
@@ -79,8 +62,7 @@
  * during a reload), `no-space`, `io`, and the common `not-allowed`. An iCloud download that makes no progress for ten
  * minutes fails that asset `download-failed`.
  *
- * Version history: 1 — initial. Named features since (platform/contracts/features.json): `albums`, `asset-info`,
- * `save-to-library`.
+ * Version history: 1 — initial. Named features since (platform/contracts/features.json): `albums`, `asset-info`.
  */
 import {TurboModuleRegistry} from 'react-native';
 import type {CodegenTypes, TurboModule} from 'react-native';
@@ -224,24 +206,6 @@ export type PhotoCancelExportResult = {
   message: string;
 };
 
-export type PhotoSaveRequest = {
-  /** A `file://` URI (Android: also a `content://` URI the app can read). */
-  uri: string;
-  /** `image`, `video`, or '' (from the file's type). */
-  mediaType: string;
-};
-
-export type PhotoSaveResult = {
-  /** `ok` or `error` (`not-declared`, `denied`, `unsupported-type`, `not-found`, `invalid-option`, `no-space`, `io`). */
-  status: string;
-  reason: string;
-  message: string;
-  /** The new asset's id (iOS a PhotoKit local identifier, Android a MediaStore content URI); '' when none. */
-  id: string;
-  /** `image` or `video`: what was written. */
-  mediaType: string;
-};
-
 export type PhotoLibraryChange = {
   /** `library` (assets changed) or `access` (the access changed). */
   reason: string;
@@ -271,7 +235,6 @@ export interface Spec extends TurboModule {
   cancelExport?(
     request: PhotoCancelExportRequest,
   ): Promise<PhotoCancelExportResult>;
-  saveToLibrary?(request: PhotoSaveRequest): Promise<PhotoSaveResult>;
   readonly onLibraryChange: CodegenTypes.EventEmitter<PhotoLibraryChange>;
   readonly onExportProgress: CodegenTypes.EventEmitter<PhotoExportProgress>;
 }

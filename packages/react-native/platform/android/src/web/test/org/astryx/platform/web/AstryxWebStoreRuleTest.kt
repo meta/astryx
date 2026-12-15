@@ -14,7 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** A project runtime's namespace: its web profile is the namespace with the platform's `astryx-` prefix. */
-private const val PROJECT = "preview-0123456789abcdef"
+private const val PROJECT = "project-0123456789abcdef"
 
 class AstryxWebStoreRuleTest {
   @Test
@@ -38,8 +38,8 @@ class AstryxWebStoreRuleTest {
   @Test
   fun projectViewsKeepTheirProfileAndRefuseWithoutProfiles() {
     assertEquals("astryx-$PROJECT", AstryxWebStoreRule.profileFor(PROJECT, multiProfile = false))
-    assertTrue(AstryxWebStoreRule.refusesWithoutProfiles("preview-0123456789abcdef"))
-    assertFalse(AstryxWebStoreRule.isFallback("preview-0123456789abcdef", multiProfile = false))
+    assertTrue(AstryxWebStoreRule.refusesWithoutProfiles("project-0123456789abcdef"))
+    assertFalse(AstryxWebStoreRule.isFallback("project-0123456789abcdef", multiProfile = false))
   }
 
   @Test
@@ -81,7 +81,7 @@ class AstryxWebStoreRuleTest {
   @Test
   fun aProjectClearIsItsOwnProfileOnly() {
     for (multi in listOf(true, false)) {
-      val plan = AstryxWebStoreRule.clearPlan("preview-0123456789abcdef", multi)
+      val plan = AstryxWebStoreRule.clearPlan("project-0123456789abcdef", multi)
       assertEquals("astryx-$PROJECT", plan.profile)
       assertFalse(plan.defaultData)
       assertFalse(plan.defaultCookies)
@@ -91,7 +91,7 @@ class AstryxWebStoreRuleTest {
 
   @Test
   fun noPlanEverTouchesTheDefaultProfilesCookies() {
-    for (namespace in listOf("app", "preview-0123456789abcdef", "unbound-0123456789abcdef")) {
+    for (namespace in listOf("app", "project-0123456789abcdef", "unbound-0123456789abcdef")) {
       for (multi in listOf(true, false)) assertFalse(AstryxWebStoreRule.clearPlan(namespace, multi).defaultCookies)
     }
   }

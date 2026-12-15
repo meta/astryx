@@ -111,7 +111,7 @@ internal class AstryxWebDataLifetime(
   }
 
   companion object {
-    /** A namespace is `app` or `preview-<16 hex>`: a safe file name; anything else is refused (JVM-tested). */
+    /** A namespace is `app` or `project-<16 hex>`: a safe file name; anything else is refused (JVM-tested). */
     fun isFileName(namespace: String): Boolean = namespace.isNotEmpty() && namespace.length <= 64 && namespace.all { it in 'a'..'z' || it in '0'..'9' || it == '-' }
   }
 }

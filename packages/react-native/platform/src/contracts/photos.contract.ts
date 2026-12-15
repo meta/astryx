@@ -4,9 +4,8 @@
  * The `./photos` contract: the thumbnail view's probe is a boolean and the view is a component (its behaviour is a view
  * test's); `AstryxPhotoLibrary` has the capability shape, `canPresentLimitedPicker()` is a boolean, `getAccess()` answers
  * one of the five access states without asking (`not-allowed` in a hosted project), a bad option is `invalid-option`
- * before anything crosses (a save's non-file URI too), an aborted signal is `cancelled`, and a change listener can be
- * removed — each a result, never a rejection. Nothing here asks the person for access, adds to the library or opens a
- * picker (the device runner runs it unattended).
+ * before anything crosses, an aborted signal is `cancelled`, and a change listener can be removed — each a result,
+ * never a rejection. Nothing here asks the person for access or opens a picker (the device runner runs it unattended).
  */
 import type {PhotosCapabilityModule} from '../capabilities';
 import {jestHarness} from './types';
@@ -81,17 +80,6 @@ export function describeContract(
       {signal: aborted},
     );
     expect(cancelled.ok ? '' : cancelled.reason).toBe('cancelled');
-  });
-
-  test('photo library: saveToLibrary refuses a URI that is not a file as invalid-option before anything is written', async () => {
-    for (const uri of [
-      '',
-      'https://example.com/contract.jpg',
-      '/tmp/contract.jpg',
-    ]) {
-      const result = await AstryxPhotoLibrary.saveToLibrary(uri);
-      expect(result.ok ? '' : result.reason).toBe('invalid-option');
-    }
   });
 
   test('photo library: a change listener can be removed', () => {

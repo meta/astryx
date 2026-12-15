@@ -81,7 +81,7 @@
 - (void)testAHostedProjectsRuntimeIsRefusedTheHostsNumbers
 {
   AstryxPlatformInfo *module = [AstryxPlatformInfo new];
-  AstryxSetStorageNamespaceForModule(module, @"preview-0123456789abcdef");
+  AstryxSetStorageNamespaceForModule(module, @"project-0123456789abcdef");
   NSDictionary *constants = (NSDictionary *)[module getConstants];
   XCTAssertNil(constants[@"launch"]);
   for (NSNumber *bundle in @[ @NO, @YES ]) {

@@ -748,7 +748,7 @@ static NSString *AstryxDownloadKey(NSString *ns, NSString *downloadId)
   }
   // A hosted project exports only files under its own cache folder: any other path in the app's container (the app's
   // storage, another project's cache) would leave through the picker or share sheet.
-  if ([[self storageNamespace] hasPrefix:@"preview-"]) {
+  if ([[self storageNamespace] hasPrefix:AstryxProjectNamespacePrefix]) {
     NSString *root = [[self cacheDirectory].URLByResolvingSymlinksInPath.path stringByAppendingString:@"/"];
     NSString *path = source.URLByResolvingSymlinksInPath.URLByStandardizingPath.path;
     if (![path hasPrefix:root]) {

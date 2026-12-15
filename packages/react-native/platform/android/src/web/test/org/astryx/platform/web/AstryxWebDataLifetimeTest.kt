@@ -105,14 +105,14 @@ class AstryxWebDataLifetimeTest {
   @Test
   fun namespacesAreCountedApart() {
     rule.setPolicy(true, "app")
-    rule.setPolicy(true, "preview-0123456789abcdef")
+    rule.setPolicy(true, "project-0123456789abcdef")
     rule.viewOpened("app")
-    rule.viewOpened("preview-0123456789abcdef")
-    rule.viewClosed("preview-0123456789abcdef")
+    rule.viewOpened("project-0123456789abcdef")
+    rule.viewClosed("project-0123456789abcdef")
     runScheduled()
-    assertEquals("the app's view is still up: only the project's store is cleared", listOf("preview-0123456789abcdef"), clears)
+    assertEquals("the app's view is still up: only the project's store is cleared", listOf("project-0123456789abcdef"), clears)
     assertEquals(1, rule.liveViews("app"))
-    assertEquals(listOf("mark:app", "mark:preview-0123456789abcdef", "unmark:preview-0123456789abcdef"), marks)
+    assertEquals(listOf("mark:app", "mark:project-0123456789abcdef", "unmark:project-0123456789abcdef"), marks)
   }
 
   @Test
@@ -151,15 +151,15 @@ class AstryxWebDataLifetimeTest {
   @Test
   fun startSweepClearsPendingNamespacesWithoutALiveView() {
     rule.viewOpened("app")
-    rule.sweepPending(listOf("app", "preview-0123456789abcdef"))
-    assertEquals("the app has a view up already: left to its own close", listOf("preview-0123456789abcdef"), clears)
-    assertEquals(listOf("unmark:preview-0123456789abcdef"), marks)
+    rule.sweepPending(listOf("app", "project-0123456789abcdef"))
+    assertEquals("the app has a view up already: left to its own close", listOf("project-0123456789abcdef"), clears)
+    assertEquals(listOf("unmark:project-0123456789abcdef"), marks)
   }
 
   @Test
   fun markFileNamesAreTheNamespacesOnly() {
     assertTrue(AstryxWebDataLifetime.isFileName("app"))
-    assertTrue(AstryxWebDataLifetime.isFileName("preview-0123456789abcdef"))
+    assertTrue(AstryxWebDataLifetime.isFileName("project-0123456789abcdef"))
     assertFalse(AstryxWebDataLifetime.isFileName(""))
     assertFalse(AstryxWebDataLifetime.isFileName("../app"))
     assertFalse(AstryxWebDataLifetime.isFileName("App"))

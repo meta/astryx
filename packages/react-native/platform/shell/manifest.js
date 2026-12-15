@@ -58,7 +58,11 @@ const PLATFORM_OWNED_KEYS = new Set([
 /** Core's launch keys (read by AstryxSceneDelegate); the manifest sets them through `entry` and `launchModule(s)`. */
 const SHELL_KEYS_IOS = ['AstryxLaunchModule', 'AstryxLaunchModules', 'AstryxLaunchModuleArguments', 'AstryxBundleRoot', 'AstryxMetroPort', 'AstryxBackup', 'AstryxHTTPCache', 'AstryxLaunchFonts'];
 /** The `<application>` meta-data names the platform reads from an app's manifest (its process-start hooks' opt-outs). */
-const DECLARED_META_DATA = ['org.astryx.platform.cleartextPolicy', 'org.astryx.platform.fontScale', 'org.astryx.platform.imagePipeline', 'org.astryx.platform.preview.imagePipeline'];
+const DECLARED_META_DATA = [
+  'org.astryx.platform.cleartextPolicy',
+  'org.astryx.platform.fontScale',
+  'org.astryx.platform.imagePipeline',
+];
 /** The meta-data names the generator writes (the launch keys, read by AstryxReactActivity; the HTTP cache policy, by AstryxPlatformInitializer). */
 const SHELL_META_DATA = ['org.astryx.platform.launchModule', 'org.astryx.platform.launchModules', 'org.astryx.platform.launchModuleExtras', 'org.astryx.platform.bundleRoot', 'org.astryx.platform.httpCache'];
 
@@ -113,8 +117,7 @@ function declaredShellKeys() {
  * manifest's `web` / `permissions` options set them. `capabilities` (lower-case names) limits the set to the linked
  * capabilities: a usage string a capability the app does not link would write (the camera's NSCameraUsageDescription in
  * an app with the media capability's picker only) is the app's own Apple key then, set through `ios.infoPlist`. An entry
- * behind an option (`when`: the camera's NSMicrophoneUsageDescription with `camera.videoAudio`, the photo library's
- * NSPhotoLibraryAddUsageDescription with `photos.saveToLibrary`) is the plugin's only when
+ * behind an option (`when`: the camera's NSMicrophoneUsageDescription with `camera.videoAudio`) is the plugin's only when
  * `options` (the plugin's normalized options) turn it on.
  */
 function declaredPluginKeys(capabilities, options) {
@@ -150,7 +153,7 @@ function checkInfoPlist(infoPlist, where, {inProfile = false, capabilities, opti
     // that leaves it out — never carries it.
     if (profileOnly.has(key) && !inProfile) fail(`${where}.${key} may be set only in a profile (astryx.shell.profiles.<name>.ios.infoPlist): it is a test build's key`);
     if (PLATFORM_OWNED_KEYS.has(key) || SHELL_KEYS_IOS.includes(key) || declaredShellKeys().has(key)) fail(`${where}.${key} is written by the generator (set it through the manifest's own fields: name, displayName, version, build, entry, launchModule, links, fonts, localizations, orientation, ios.backup, ios.httpCache)`);
-    if (pluginKeys.has(key)) fail(`${where}.${key} is written by the config plugin for a capability this app links: set it through astryx.web / astryx.camera / astryx.photos / astryx.permissions`);
+    if (pluginKeys.has(key)) fail(`${where}.${key} is written by the config plugin for a capability this app links: set it through astryx.web / astryx.camera / astryx.permissions`);
     if (key === 'UIRequiresFullScreen' || key === 'UIRequiresFullScreenIgnoredStartingWithVersion') fail(`${where}.${key}: a generated shell is resizable by construction (one scene, every tablet orientation); the full-screen opt-out is not written`);
     if (!APPLE_KEY.test(key) && !appKeys.has(key)) fail(`${where}.${key} is not an Apple key nor one the platform declares as the app's (${[...appKeys].sort().join(', ') || 'none'})`);
     checkPlistValue(value, `${where}.${key}`);

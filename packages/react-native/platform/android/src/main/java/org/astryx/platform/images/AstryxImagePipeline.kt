@@ -74,12 +74,16 @@ public object AstryxImagePipeline {
   /** The app's manifest meta-data that opts out of the set-up (`disabled`); absent means on. */
   public const val META_DATA: String = "org.astryx.platform.imagePipeline"
 
-  /** The key before the set-up moved to core, read for one minor (the 0.x rename rule; CHANGELOG): `disabled` opts out too. */
-  internal val previousMetaData: String = listOf("org.astryx.platform", "preview", "imagePipeline").joinToString(".")
 
-  /** Whether `setUp` sets up the pipeline, for the app's manifest meta-data (null when a key is absent): `disabled` under either key opts out. */
+  /** The meta-data keys whose `disabled` opts out of the set-up. */
+  private val optOutKeys: List<String> =
+      listOf(
+          META_DATA,
+      )
+
+  /** Whether `setUp` sets up the pipeline, for the app's manifest meta-data (null when a key is absent): `disabled` under any opt-out key opts out. */
   @JvmStatic
-  public fun setsUp(metaData: (String) -> String?): Boolean = metaData(META_DATA)?.trim()?.lowercase() != "disabled" && metaData(previousMetaData)?.trim()?.lowercase() != "disabled"
+  public fun setsUp(metaData: (String) -> String?): Boolean = optOutKeys.none { metaData(it)?.trim()?.lowercase() == "disabled" }
 
   /**
    * Sets up the app's image pipeline with this configuration, once per process: SoLoader (React Native's merged mapping),

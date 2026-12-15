@@ -19,7 +19,7 @@ class PdfProjectConfinementTest {
     val root = Files.createTempDirectory("pdf-confinement").toFile()
     try {
       val appCache = File(root, "cache").apply { mkdirs() }
-      val projectCache = File(appCache, "AstryxFiles/preview-0123456789abcdef").apply { mkdirs() }
+      val projectCache = File(appCache, "AstryxFiles/project-0123456789abcdef").apply { mkdirs() }
       val appFile = File(root, "files/app-private.pdf").apply {
         parentFile.mkdirs()
         writeText("%PDF-1.4 not really")

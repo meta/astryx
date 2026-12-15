@@ -9,7 +9,7 @@
  * Stability: lab.
  *
  * Namespaces: every call works in the calling runtime's namespace, decided natively, never by JavaScript — the app's
- * own runtime is `app`; a project run by a project host (iOS) is `preview-<hash of its bundle URL's origin and
+ * own runtime is `app`; a project run by a project host (iOS) is `project-<hash of its bundle URL's origin and
  * path>`, so projects cannot read each other's data or the app's. Values are strings (the wrapper offers JSON helpers).
  *
  * What it carries: The first release; `clearProjectData` (the app's runtime only: removes everything one hosted
@@ -65,7 +65,7 @@ export type StorageKeysResult = {
 
 export type StorageInfoResult = {
   status: string;
-  /** `app`, or `preview-<hash>` for a hosted project's runtime. */
+  /** `app`, or `project-<hash>` for a hosted project's runtime. */
   namespace: string;
   /** The keys stored (the `.key` files). */
   keyCount: number;
@@ -89,7 +89,7 @@ export type ProjectDataRequest = {
 export type ProjectDataResult = {
   /** `ok` or `error`. */
   status: string;
-  /** The namespace that was cleared (`preview-…`). */
+  /** The namespace that was cleared (`project-…`). */
   namespace: string;
   /**
    * For `ok` (0.1, an optional result key: a binary built before it leaves it out): whether the project's web view data

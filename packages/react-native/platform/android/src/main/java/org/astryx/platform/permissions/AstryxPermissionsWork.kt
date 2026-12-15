@@ -109,7 +109,7 @@ internal class AstryxPermissionsWork(private val host: AstryxModuleHost) : Permi
    * Runs `work` once the project boundary allows the camera for this runtime (core's AstryxCapabilityGate over the
    * registry's capability policy, which the project host's package sets: the table, the project's overrides and trusted
    * origins, a remembered answer, else its consent sheet), else resolves `not-allowed`; a refusal is reported to the
-   * project's host (onPreviewCapabilityDenied). The app's own runtime, and every runtime in an app without a policy,
+   * project's host (its capability-denied event). The app's own runtime, and every runtime in an app without a policy,
    * pass straight through (as iOS).
    */
   private fun whenAllowed(kind: AstryxPermissionKind, promise: AstryxSeamPromise<AstryxPermissionsSeamPermissionResult>, work: () -> Unit) {

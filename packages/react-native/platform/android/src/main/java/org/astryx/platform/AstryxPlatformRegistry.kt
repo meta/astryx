@@ -195,7 +195,7 @@ public interface CapabilityPolicy {
    * or [deny] runs, once, on the main thread (`deny(blocked)`: true for a block, false for a refused or unasked consent).
    * [request] is what the sheet adds (a destination origin, a host set); [ask] false never shows a sheet. The default
    * asks [decide] and, for ASK, [requestConsent]; the project host's policy overrides it (remembered answers,
-   * trusted origins, remembered grants, the host's onPreviewCapabilityDenied). AstryxCapabilityGate calls it.
+   * trusted origins, remembered grants, the host's capability-denied event). AstryxCapabilityGate calls it.
    */
   public fun check(context: ReactContext, capability: String, namespace: String, request: ConsentRequest, ask: Boolean, proceed: () -> Unit, deny: (blocked: Boolean) -> Unit) {
     val main = Handler(Looper.getMainLooper())

@@ -637,10 +637,6 @@ export type {
   PhotoPageResult,
   PhotoThumbnailProps,
   PhotoThumbnailReason,
-  SavedToLibrary,
-  SaveToLibraryOptions,
-  SaveToLibraryReason,
-  SaveToLibraryResult,
 } from './photos/types';
 
 // ---- Objects for direct use ----------------------------------------------------------------------------------------------

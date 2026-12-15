@@ -36,7 +36,7 @@ test('get() reads the info once and keeps it; supports() reads a feature (null w
   const getInfo = jest.fn(async () => ({
     status: 'ok',
     platform: 'android',
-    namespace: 'preview-0123456789abcdef',
+    namespace: 'project-0123456789abcdef',
     components: [{name: 'AstryxWebView', revision: 4}],
     features: [
       {
@@ -68,7 +68,7 @@ test('get() reads the info once and keeps it; supports() reads a feature (null w
     ok: true,
     info: {
       platform: 'android',
-      namespace: 'preview-0123456789abcdef',
+      namespace: 'project-0123456789abcdef',
       components: {AstryxWebView: 4},
     },
   });

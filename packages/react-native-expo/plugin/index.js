@@ -76,7 +76,7 @@ function withAstryxExpo(config, options) {
   const context = {projectRoot: config?._internal?.projectRoot ?? process.cwd()};
   // The installed library of the same version (core.js): its pure functions do the writing, as its shell generator's do.
   const host = library(context.projectRoot);
-  const {normalize, declarations, applyInfoPlist, applyPrivacyManifest, applyPodfile, applyGradleProperties, applyAndroidManifest, extensionNotices, packageOptions, NETWORK_CONFIG, NETWORK_CONFIG_XML} = host.plugin;
+  const {normalize, declarations, applyInfoPlist, applyPrivacyManifest, applyPodfile, applyGradleProperties, applyAndroidManifest, extensionNotices, packageOptions} = host.plugin;
   // An app.json entry with no options (the bare plugin name, or `{}`) reads them from package.json `astryx`, so an app
   // keeps one declaration; options given in app.json are used as given.
   if (options == null || (typeof options === 'object' && !Array.isArray(options) && !Object.keys(options).length)) options = packageOptions(context.projectRoot) ?? options;
@@ -234,18 +234,6 @@ function withAstryxExpo(config, options) {
     }
     return next;
   });
-  if (checked.capabilities.includes('preview')) {
-    config = withDangerousMod(config, [
-      'android',
-      async next => {
-        const dir = path.join(next.modRequest.platformProjectRoot, 'app/src/main/res/xml');
-        fs.mkdirSync(dir, {recursive: true});
-        const file = path.join(dir, `${NETWORK_CONFIG}.xml`);
-        if (!fs.existsSync(file)) fs.writeFileSync(file, NETWORK_CONFIG_XML);
-        return next;
-      },
-    ]);
-  }
   return config;
 }
 

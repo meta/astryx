@@ -105,41 +105,6 @@ test('camera.videoAudio: the microphone keys and the camera switch only with the
   assert.ok(!permissions(applyAndroidManifest(manifest(), {capabilities: ['media']})).includes('android.permission.RECORD_AUDIO'));
 });
 
-test('photos.saveToLibrary: the add-only keys and the save switch only with the opt-in; permissions.photoLibraryAdd sets the text', () => {
-  // Default off: a photos app reads the library and carries no add key, no write permission and no switch.
-  const off = applyInfoPlist({}, {capabilities: ['photos']});
-  assert.equal(off.NSPhotoLibraryUsageDescription, 'Allow $(PRODUCT_NAME) to show your photos so you can choose ones to use.');
-  assert.equal(off.NSPhotoLibraryAddUsageDescription, undefined);
-  assert.equal(applyInfoPlist({}, {capabilities: ['photos'], photos: {saveToLibrary: false}}).NSPhotoLibraryAddUsageDescription, undefined);
-  const offManifest = applyAndroidManifest(manifest(), {capabilities: ['photos']});
-  assert.ok(!permissions(offManifest).includes('android.permission.WRITE_EXTERNAL_STORAGE'));
-  assert.equal(applicationMeta(offManifest, 'org.astryx.platform.photos.saveToLibrary'), undefined);
-  // Opted in: the add usage string (its default, or permissions.photoLibraryAdd), the write permission up to API 28 only,
-  // and the switch the module reads. The read keys stay as they were.
-  const on = applyInfoPlist({}, {capabilities: ['photos'], photos: {saveToLibrary: true}});
-  assert.equal(on.NSPhotoLibraryAddUsageDescription, 'Allow $(PRODUCT_NAME) to save photos and videos to your photo library.');
-  assert.equal(on.NSPhotoLibraryUsageDescription, off.NSPhotoLibraryUsageDescription);
-  assert.equal(applyInfoPlist({}, {capabilities: ['photos'], photos: {saveToLibrary: true}, permissions: {photoLibraryAdd: 'Save your edits'}}).NSPhotoLibraryAddUsageDescription, 'Save your edits');
-  assert.equal(applyInfoPlist({NSPhotoLibraryAddUsageDescription: 'The app’s own words'}, {capabilities: ['photos'], photos: {saveToLibrary: true}}).NSPhotoLibraryAddUsageDescription, 'The app’s own words');
-  const onManifest = applyAndroidManifest(manifest(), {capabilities: ['photos'], photos: {saveToLibrary: true}});
-  const write = onManifest.manifest['uses-permission'].filter(node => node.$['android:name'] === 'android.permission.WRITE_EXTERNAL_STORAGE');
-  assert.equal(write.length, 1);
-  assert.equal(String(write[0].$['android:maxSdkVersion']), '28');
-  assert.equal(applicationMeta(onManifest, 'org.astryx.platform.photos.saveToLibrary'), 'on');
-  // Idempotent: a second run changes nothing.
-  assert.deepEqual(applyAndroidManifest(onManifest, {capabilities: ['photos'], photos: {saveToLibrary: true}}), onManifest);
-  assert.deepEqual(applyInfoPlist(on, {capabilities: ['photos'], photos: {saveToLibrary: true}}), on);
-  // The option without photos listed writes nothing and warns; permissions.photoLibraryAdd without the opt-in is ignored, with a warning.
-  assert.equal(applyInfoPlist({}, {capabilities: ['camera'], photos: {saveToLibrary: true}}).NSPhotoLibraryAddUsageDescription, undefined);
-  assert.ok(!permissions(applyAndroidManifest(manifest(), {capabilities: ['camera'], photos: {saveToLibrary: true}})).includes('android.permission.WRITE_EXTERNAL_STORAGE'));
-  assert.ok(normalize({capabilities: ['camera'], photos: {saveToLibrary: true}}).warnings.some(warning => warning.includes('photos options are set')));
-  assert.ok(normalize({capabilities: ['photos'], permissions: {photoLibraryAdd: 'x'}}).warnings.some(warning => warning.startsWith('permissions.photoLibraryAdd is set')));
-  assert.deepEqual(normalize({capabilities: ['photos'], photos: {saveToLibrary: true}, permissions: {photoLibraryAdd: 'x'}}).warnings, []);
-  assert.equal(normalize({capabilities: ['photos'], photos: {saveToLibrary: true}}).photos.saveToLibrary, true);
-  assert.equal(normalize({capabilities: ['camera'], photos: {saveToLibrary: true}}).photos.saveToLibrary, false);
-  assert.throws(() => normalize({capabilities: ['photos'], photos: {save: true}}), /photos has unknown keys save/);
-});
-
 test('microphone: the usage string and RECORD_AUDIO only when listed; permissions.microphone sets the text', () => {
   const plist = applyInfoPlist({}, {capabilities: ['microphone']});
   assert.equal(plist.NSMicrophoneUsageDescription, 'Allow $(PRODUCT_NAME) to use the microphone to record audio.');
@@ -788,7 +753,7 @@ test('the options are checked against options.schema.json: unknown keys name the
   const schema = require('./options.schema.json');
   assert.deepEqual(validate(schema, {capabilities: ['camera'], permissions: {camera: 'Scan'}, web: {privateHardening: true}, android: {fontScaleInPlace: true}}, 'options'), []);
   assert.throws(() => normalize('camera'), /options must be an object/);
-  assert.throws(() => normalize({capabilities: ['camera'], extra: 1}), /options has unknown keys extra \(the keys are capabilities, permissions, privacy, web, camera, photos, ios, android, appearance, extensions\)/);
+  assert.throws(() => normalize({capabilities: ['camera'], extra: 1}), /options has unknown keys extra \(the keys are capabilities, permissions, privacy, web, camera, ios, android, appearance, extensions\)/);
   const webKeys = [];
   webKeys.push('privateHardening');
   assert.throws(() => normalize({web: {callbakScheme: 'x'}}), new RegExp(`web has unknown keys callbakScheme \\(the keys are ${webKeys.join(', ')}\\)`));

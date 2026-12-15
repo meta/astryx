@@ -129,7 +129,7 @@ static UIViewController *_Nullable AstryxOwnerPresentedOn(UIViewController *pres
   [self showProjectWindow];
   __block UIView *projectEngineView = nil;
   AstryxPlatformRegistry.shared.namespaceForView = ^NSString *_Nullable(UIView *view) {
-    return view != nil && view == projectEngineView ? @"preview-0123456789abcdef" : nil;
+    return view != nil && view == projectEngineView ? @"project-0123456789abcdef" : nil;
   };
   UIView *engine = nil;
   AstryxPresentationHostSurfaceView *surface = [self sheetHostIn:_boundary.view wrapped:YES engineView:&engine];

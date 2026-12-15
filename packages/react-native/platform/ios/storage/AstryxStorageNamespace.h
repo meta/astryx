@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // Lab code: not a support claim. The storage namespace of the runtime a module serves (AstryxStorage,
-// AstryxFiles' cache and the other per-runtime stores): `preview-<hash>` for a hosted project (a
+// AstryxFiles' cache and the other per-runtime stores): `project-<hash>` for a hosted project (a
 // registration), `app` for every other runtime.
 // See AstryxStorageNamespace.mm.
 #import <Foundation/Foundation.h>
@@ -30,14 +30,14 @@ static inline NSString *AstryxStoreIdentifier(NSString *suffix)
 FOUNDATION_EXPORT BOOL AstryxRegisterProjectBundleURL(NSURL *bundleURL);
 
 /**
- * The namespace for a runtime that loaded `bundleURL` (its RCTBundleManager's): the project's `preview-<hash>` when the
+ * The namespace for a runtime that loaded `bundleURL` (its RCTBundleManager's): the project's `project-<hash>` when the
  * Project host registered that URL, else `app` (an over-the-air update and a dev-server bundle included; see the .mm).
  */
 FOUNDATION_EXPORT NSString *AstryxStorageNamespaceForBundleURL(NSURL *_Nullable bundleURL);
 
 /**
  * The namespace a URL names when no runtime of this call loaded it (AstryxStorage.clearProjectData): the project's
- * `preview-<hash>` for any URL but the app's own package bundle (`app`), registered or not.
+ * `project-<hash>` for any URL but the app's own package bundle (`app`), registered or not.
  */
 FOUNDATION_EXPORT NSString *AstryxStorageNamespaceLookup(NSURL *_Nullable bundleURL);
 
@@ -70,5 +70,8 @@ FOUNDATION_EXPORT BOOL AstryxNamespaceMayPreempt(NSString *_Nullable caller, NSS
 
 /** SHA-256 of `string`'s UTF-8 bytes, as lower-case hex. */
 FOUNDATION_EXPORT NSString *AstryxSHA256Hex(NSString *string);
+
+/** The prefix of a hosted project's namespace: the prefix, then 16 hex characters of the project's key. */
+FOUNDATION_EXPORT NSString *const AstryxProjectNamespacePrefix;
 
 NS_ASSUME_NONNULL_END

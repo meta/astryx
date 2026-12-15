@@ -40,7 +40,7 @@ class AstryxRuntimeTwoHostsTest {
 
   @Test
   fun eachHostKeepsItsOwnNamespaceAndAViewContextFindsItsHosts() {
-    val project = "preview-0123456789abcdef"
+    val project = "project-0123456789abcdef"
     StorageNamespace.register(hosts.app, StorageNamespace.APP)
     StorageNamespace.register(hosts.project, project)
     assertEquals(StorageNamespace.APP, StorageNamespace.of(hosts.app))
@@ -61,7 +61,7 @@ class AstryxRuntimeTwoHostsTest {
     assertNotEquals(StorageNamespace.APP, namespace)
     assertEquals(namespace, StorageNamespace.of(hosts.viewContext(stranger)))
     // Registering the project later never changes the app's answer.
-    StorageNamespace.register(hosts.project, "preview-fedcba9876543210")
+    StorageNamespace.register(hosts.project, "project-fedcba9876543210")
     assertEquals(StorageNamespace.APP, StorageNamespace.of(hosts.app))
   }
 }

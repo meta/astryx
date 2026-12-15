@@ -13,8 +13,6 @@
 //   babel/import-map.json            every value the root barrel exports → the package-relative module that declares
 //                                    it, `module#name` when declared under another name (the Babel import rewrite,
 //                                    babel/index.js, reads it)
-//   src/preview/host.generated.ts    the project host table (ASTRYX_HOST, ASTRYX_HOST_FONTS): scripts/preview-host/generate.mjs
-//   platform/src/preview/prelude/prelude.generated.ts   the project host prelude (its function text, the host table, the fonts): the same generator
 // Deterministic and sorted. `--check` writes nothing and fails on any difference.
 // Parsing is static (TypeScript AST from the app's toolchain): examples files must declare
 // name/status/gaps/platforms/covers (and `catalog` when set) and example ids as literals.

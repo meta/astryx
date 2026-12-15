@@ -23,7 +23,6 @@ internal class AstryxPlatformPhotosPackage : BaseReactPackage() {
     // Named contract features the photo library gained after its revision-1 baseline (platform/contracts/features.json).
     AstryxPlatformRegistry.register(AstryxPlatformRegistry.Kind.CONTRACT_FEATURE, ContractFeature("AstryxPhotoLibrary", "albums"))
     AstryxPlatformRegistry.register(AstryxPlatformRegistry.Kind.CONTRACT_FEATURE, ContractFeature("AstryxPhotoLibrary", "asset-info"))
-    AstryxPlatformRegistry.register(AstryxPlatformRegistry.Kind.CONTRACT_FEATURE, ContractFeature("AstryxPhotoLibrary", "save-to-library"))
   }
 
   override fun getModule(name: String, reactContext: ReactApplicationContext): NativeModule? =

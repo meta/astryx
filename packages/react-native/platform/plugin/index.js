@@ -10,7 +10,6 @@
 //     "privacy": {"displaysAvailableBytes": true},
 //     "web": {"privateHardening": true},
 //     "camera": {"videoAudio": true},
-//     "photos": {"saveToLibrary": true},
 //     "android": {"fontScaleInPlace": false, "cleartextPolicy": true, "imagePipeline": true},
 //     "ios": {"prebuiltCore": false, "hermes": "tuned"},
 //     "appearance": {"launchLinkParameter": "mode"},
@@ -46,11 +45,6 @@
 // (the microphone's usage string and RECORD_AUDIO in declarations/camera.json) is written only when it is true, and so
 // are the camera's own switches (Info.plist `AstryxCameraVideoAudio`, the `<application>` meta-data
 // `org.astryx.platform.camera.videoAudio`) the view reads: without them every take is silent.
-//
-// `photos.saveToLibrary` (optional boolean): the add-only save. The entries carrying `when: "photos.saveToLibrary"` (iOS
-// NSPhotoLibraryAddUsageDescription, Android WRITE_EXTERNAL_STORAGE up to API 28, in declarations/photos.json) are written
-// only when it is true, and so is the save's Android switch (the `<application>` meta-data
-// `org.astryx.platform.photos.saveToLibrary`); without them `saveToLibrary` answers `not-declared`.
 //
 // `android.cleartextPolicy` and `android.imagePipeline` (optional booleans): the install
 // hooks' `<application>` meta-data opt-outs (README "Install hooks") — `false` writes `disabled`, `true` writes `on`, unset
@@ -95,8 +89,6 @@ const IMAGE_PIPELINE_META = 'org.astryx.platform.imagePipeline';
 /** The camera's video-sound switch (AstryxCameraVideoAudio.mm / CameraVideoAudio.kt): present, video records sound. */
 const CAMERA_VIDEO_AUDIO_KEY = 'AstryxCameraVideoAudio';
 const CAMERA_VIDEO_AUDIO_META = 'org.astryx.platform.camera.videoAudio';
-/** The photo library's add-only save switch on Android (AstryxPhotoLibraryWork.kt; iOS reads the usage string itself). */
-const PHOTOS_SAVE_TO_LIBRARY_META = 'org.astryx.platform.photos.saveToLibrary';
 
 /** One capability's declarations (format version 1; keys the plugin does not read are ignored: the format is versioned). */
 function declarations(name) {
@@ -144,9 +136,6 @@ function normalize(options, context = {}) {
     capabilities.includes('camera') &&
     (camera.videoAudio === true ||
       false);
-  const photos = given.photos ?? {};
-  if (Object.keys(photos).length && !capabilities.includes('photos')) warnings.push('photos options are set but the photos capability is not listed: they are ignored');
-  const photosSaveToLibrary = capabilities.includes('photos') && photos.saveToLibrary === true;
   // The extensions: each a package name or an app-relative directory (the schema: non-empty strings), its declaration
   // read and validated; a declaration that fails validation, a package that is not an extension and two packages
   // declaring one extension name fail.
@@ -193,7 +182,7 @@ function normalize(options, context = {}) {
     // option (`camera:camera.videoAudio`) counts when its capability is listed and the option is on.
     const active = owner => {
       const [name, when] = owner.startsWith('ext:') ? [owner] : owner.split(':');
-      return name === 'core' || owner.startsWith('ext:') || (capabilities.includes(name) && (!when || optionOn({capabilities, camera: {videoAudio: cameraVideoAudio}, photos: {saveToLibrary: photosSaveToLibrary}}, when)));
+      return name === 'core' || owner.startsWith('ext:') || (capabilities.includes(name) && (!when || optionOn({capabilities, camera: {videoAudio: cameraVideoAudio}}, when)));
     };
     const label = owner => (owner.startsWith('ext:') || !owner.includes(':') ? owner : `${owner.split(':')[0]} (with ${owner.split(':')[1]})`);
     if (!owners.some(active)) warnings.push(`permissions.${key} is set but ${owners.map(label).join(' / ')} is not ${owners.some(owner => !owner.startsWith('ext:') && owner.includes(':')) ? 'on' : 'listed'}: it is ignored`);
@@ -236,8 +225,6 @@ function normalize(options, context = {}) {
     ios: {prebuiltCore: ios.prebuiltCore === true, hermes: ios.hermes === 'stock' ? 'stock' : 'tuned'},
     /** The camera's options: `videoAudio`, video records sound (the camera listed and the option on). */
     camera: {videoAudio: cameraVideoAudio},
-    /** The photos capability's options: `saveToLibrary`, the add-only save (photos listed and the option on). */
-    photos: {saveToLibrary: photosSaveToLibrary},
     /** The launch link's query parameter (AstryxAppearance), or null: not opted in (the app's own entry stays). */
     appearance: {launchLinkParameter: appearance.launchLinkParameter ?? null},
     android: {
@@ -522,13 +509,6 @@ function applyAndroidManifest(manifestRoot, rawOptions, context) {
     const node = named(application['meta-data'], CAMERA_VIDEO_AUDIO_META);
     if (node) node.$['android:value'] = 'on';
     else application['meta-data'].push({$: {'android:name': CAMERA_VIDEO_AUDIO_META, 'android:value': 'on'}});
-  }
-  // The photo library's add-only save: the switch the module reads, with WRITE_EXTERNAL_STORAGE above (`when`).
-  if (options.photos.saveToLibrary) {
-    application['meta-data'] = (application['meta-data'] ?? []).map(node => ({...node, $: {...node.$}}));
-    const node = named(application['meta-data'], PHOTOS_SAVE_TO_LIBRARY_META);
-    if (node) node.$['android:value'] = 'on';
-    else application['meta-data'].push({$: {'android:name': PHOTOS_SAVE_TO_LIBRARY_META, 'android:value': 'on'}});
   }
   // The launch link's appearance (AstryxAppearance): the query parameter's name, set exactly when given.
   if (options.appearance.launchLinkParameter) {

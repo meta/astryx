@@ -15,7 +15,7 @@
 #import <AstryxPlatform/AstryxVectorImage.h>
 #import <AstryxPlatform/AstryxPlatformRegistry.h>
 
-NSString *const AstryxNavigationUnresolvedProject = @"preview-unresolved";
+NSString *const AstryxNavigationUnresolvedProject = @"project-unresolved";
 
 NSString *AstryxNavigationRuntimeNamespace(UIView *view)
 {

@@ -24,8 +24,8 @@ import {platformInfoOverride} from './platformInfo/platformInfo';
  */
 export type CapabilityLinkState = 'linked' | 'not-linked' | 'no-module';
 
-/** A name the binary's `capabilities` constant can carry: the opt-in capabilities and the host app's `preview`. */
-export type LinkableCapabilityName = AstryxCapabilityName | 'preview';
+/** A name the binary's `capabilities` constant can carry: the opt-in capabilities. */
+export type LinkableCapabilityName = AstryxCapabilityName;
 
 /** What `AstryxPlatform.linkState(name)` takes: a linkable capability, or `core` (linked wherever core's native code is). */
 export type LinkStateName = LinkableCapabilityName | 'core';

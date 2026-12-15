@@ -21,7 +21,7 @@ export type ClipboardWriteResult = {
   status: string;
   /**
    * For `error`: `not-allowed` (a hosted project whose `clipboard-write` the app blocked: nothing was copied, and the
-   * host's onPreviewCapabilityDenied carries the refusal), `unavailable` (no pasteboard on this device) or `error`.
+   * host's capability-denied event carries the refusal), `unavailable` (no pasteboard on this device) or `error`.
    */
   reason: string;
   message: string;

@@ -166,7 +166,7 @@ internal object AstryxProjectNetworking {
   /**
    * The project boundary on a project's own requests (W2b, core AstryxCapabilityGate.kt): with `network` blocked
    * for the project, every request and socket handshake fails at once (`not-allowed: …`, which React Native reports as
-   * a failed request or socket) and the host fires onPreviewCapabilityDenied. The network modules stay present (React
+   * a failed request or socket) and the host fires its capability-denied event. The network modules stay present (React
    * Native requires them at startup), so a refusal never leaves the project without its fetch.
    */
   private fun boundaryInterceptor(namespace: String) = okhttp3.Interceptor { chain ->

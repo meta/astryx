@@ -161,7 +161,7 @@ describe('NativeIconView', () => {
   });
 
   it('a remote mask takes the view only in the app runtime: in a project (or before the runtime is known) it is an Image, through the project image loader', async () => {
-    registerIconView('preview-0123456789abcdef');
+    registerIconView('project-0123456789abcdef');
     const before = mount(<NativeIconView uri={URI} />);
     expect(hostViews(before)).toHaveLength(0);
     expect(images(before)[0]?.props.source).toEqual({uri: URI, scale: 1});

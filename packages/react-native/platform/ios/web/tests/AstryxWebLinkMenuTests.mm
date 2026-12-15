@@ -17,7 +17,7 @@
 #import "AstryxWebView.h"
 #import <react/renderer/components/AstryxPlatformSpec/Props.h>
 
-static NSString *const kLinkMenuProject = @"preview-project-a";
+static NSString *const kLinkMenuProject = @"project-project-a";
 
 @interface AstryxWebLinkMenuTests : XCTestCase
 @end

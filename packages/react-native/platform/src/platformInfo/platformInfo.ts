@@ -45,7 +45,7 @@ export type {
 
 export interface PlatformInfo {
   readonly platform: 'ios' | 'android';
-  /** `app`, or a hosted project's namespace (`preview-…`); '' when the binary named none (an unbound runtime is never dressed as the app). */
+  /** `app`, or a hosted project's namespace (`project-…`); '' when the binary named none (an unbound runtime is never dressed as the app). */
   readonly namespace: string;
   /**
    * Native component name → its behaviour revision in this binary. A name is present only where its view is registered in

@@ -42,7 +42,7 @@ internal object AstryxCapabilityGate {
     return policy.permitsWithoutAsking(capability.token, namespace, rememberKey)
   }
 
-  /** Reports a refusal a native path decided itself (the host fires onPreviewCapabilityDenied). */
+  /** Reports a refusal a native path decided itself (the host fires its capability-denied event). */
   fun reportDenied(namespace: String, capability: ProjectCapability, reason: ProjectDenial) {
     if (namespace == StorageNamespace.APP) return
     AstryxPlatformRegistry.capabilityPolicy()?.reportDenied(capability.token, namespace, reason == ProjectDenial.BLOCKED)

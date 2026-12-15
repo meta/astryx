@@ -8,7 +8,7 @@
 // AstryxFiles cache directory, which the harness reads and writes through `AstryxFiles` (`readCache`, `writeCache`;
 // `listCache().directory` is the directory's file URL). Platform-private header.
 //
-// - `-astryxForceProjectNamespace preview-<id>`: every component view the registry resolves to the app resolves to that
+// - `-astryxForceProjectNamespace project-<id>`: every component view the registry resolves to the app resolves to that
 //   project's namespace instead, so the app's own views load their icons, images and pages under a project's rules. It
 //   only ever restricts: a view the project host's pod already gives a project keeps its own project; nothing gains the app's
 //   access. Wired through the registry's own slot (AstryxPlatformRegistry.forcedNamespaceForAppViews), so the project host

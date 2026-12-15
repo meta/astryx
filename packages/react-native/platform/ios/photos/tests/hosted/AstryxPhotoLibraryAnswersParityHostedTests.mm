@@ -15,7 +15,7 @@
 
 #import "../../AstryxPhotoLibrary.h"
 
-static NSString *const AstryxParityProject = @"preview-0123456789abcdef";
+static NSString *const AstryxParityProject = @"project-0123456789abcdef";
 
 @interface AstryxPhotoLibraryAnswersParityHostedTests : XCTestCase
 @end

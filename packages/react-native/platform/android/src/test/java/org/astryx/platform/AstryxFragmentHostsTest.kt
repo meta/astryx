@@ -18,12 +18,12 @@ class AstryxFragmentHostsTest {
   fun anOlderOwnersUnregisterLeavesTheNewerRegistration() {
     val first = Any()
     val second = Any()
-    AstryxFragmentHosts.register("preview-1", first) { null }
-    AstryxFragmentHosts.register("preview-1", second) { null }
-    AstryxFragmentHosts.unregister("preview-1", first)
-    assertTrue(AstryxFragmentHosts.hosts("preview-1"))
-    AstryxFragmentHosts.unregister("preview-1", second)
-    assertFalse(AstryxFragmentHosts.hosts("preview-1"))
+    AstryxFragmentHosts.register("project-1", first) { null }
+    AstryxFragmentHosts.register("project-1", second) { null }
+    AstryxFragmentHosts.unregister("project-1", first)
+    assertTrue(AstryxFragmentHosts.hosts("project-1"))
+    AstryxFragmentHosts.unregister("project-1", second)
+    assertFalse(AstryxFragmentHosts.hosts("project-1"))
     // The app's runtime never registers: its root stacks use the activity's manager.
     assertFalse(AstryxFragmentHosts.hosts("app"))
   }

@@ -173,7 +173,7 @@ static NSURL *AstryxWebDataPendingDirectory(void)
   return [[support URLByAppendingPathComponent:@"AstryxWebData" isDirectory:YES] URLByAppendingPathComponent:@"pending" isDirectory:YES];
 }
 
-/** A namespace is `app` or `preview-<16 hex>`: a safe file name; anything else is refused. */
+/** A namespace is `app` or `project-<16 hex>`: a safe file name; anything else is refused. */
 static BOOL AstryxWebDataNamespaceIsFileName(NSString *ns)
 {
   if (ns.length == 0 || ns.length > 64) return NO;

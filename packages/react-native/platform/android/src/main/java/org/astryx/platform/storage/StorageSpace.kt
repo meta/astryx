@@ -47,8 +47,11 @@ internal object StorageSpace {
     return "$scheme://$host$port${uri.encodedPath ?: ""}".lowercase()
   }
 
-  /** The namespace of a project bundle URL (`preview-<16 hex>`). */
-  fun forBundleUrl(bundleUrl: String): String = "preview-" + sha256(projectKey(bundleUrl)).take(16)
+  /** The prefix of a hosted project's namespace: the prefix, then 16 hex characters of the project's key. */
+  const val PROJECT_PREFIX: String = "project-"
+
+  /** The namespace of a project bundle URL (`project-<16 hex>`). */
+  fun forBundleUrl(bundleUrl: String): String = PROJECT_PREFIX + sha256(projectKey(bundleUrl)).take(16)
 
   /** The namespace of a runtime nobody registered (`unbound-<16 hex>` of `identity`): nothing is stored under it. */
   fun unbound(identity: String): String = UNBOUND_PREFIX + sha256(identity).take(16)

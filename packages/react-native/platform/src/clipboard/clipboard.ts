@@ -5,7 +5,7 @@
  * reads the current text (`value: null` for an empty or non-text pasteboard). Both answer `not-allowed` (a common
  * reason) in a hosted project the policy refused: a read the person declined, or a write the app's block override
  * dropped — on a Clipboard 1 binary a dropped write still reads `ok` (its native write is void; the host alone learns
- * of it through onPreviewCapabilityDenied), which Clipboard 2's `write` fixes. Reading shows the system's paste notice
+ * of it through its capability-denied event), which Clipboard 2's `write` fixes. Reading shows the system's paste notice
  * on iOS 16+ and Android 12+; apps read only on a person's action (the library's copy buttons never read). Without the
  * module (web, Jest, an app without the package) every call answers `no-module`; with the module linked but
  * `isSupported()` false (no pasteboard on this device or build) it answers `unavailable` (src/result.ts: linked and

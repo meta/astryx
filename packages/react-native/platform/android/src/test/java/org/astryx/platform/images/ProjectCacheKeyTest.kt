@@ -16,8 +16,8 @@ import org.junit.Test
 
 class ProjectCacheKeyTest {
   private val url = "http://127.0.0.1:8095/icon.png"
-  private val a = "preview-aaaaaaaaaaaaaaaa"
-  private val b = "preview-bbbbbbbbbbbbbbbb"
+  private val a = "project-aaaaaaaaaaaaaaaa"
+  private val b = "project-bbbbbbbbbbbbbbbb"
 
   @Test
   fun appAndProjectKeysForOneImageNeverMatch() {

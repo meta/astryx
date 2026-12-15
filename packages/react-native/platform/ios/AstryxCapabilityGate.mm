@@ -39,7 +39,7 @@ void AstryxCapabilityRequestScoped(NSString *capability, NSString *ns, NSString 
     });
     return;
   }
-  // A namespace is never empty (AstryxStorageNamespace answers `app` or `preview-…`): an empty one fails closed.
+  // A namespace is never empty (AstryxStorageNamespace answers `app` or `project-…`): an empty one fails closed.
   AstryxCapabilityDecision decision = ns.length == 0 ? AstryxCapabilityDecisionDeny : [policy decideCapability:capability namespace:ns];
   if (decision == AstryxCapabilityDecisionAllow) {
     AstryxOnMain(^{

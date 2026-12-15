@@ -4,7 +4,6 @@
 // over the `/testing` fake (scripted assets, access states, paging, export, cancel, change events). What PhotoKit and
 // MediaStore answer on a device is simulator and emulator evidence (XCTest AstryxPhotoLibraryTests; the Android JVM
 // suite PhotoPagesTest).
-import {Platform} from 'react-native';
 import {AstryxPhotoLibrary, accessResult, assetFrom} from './photoLibrary';
 import type {Spec} from '../specs/photos/NativeAstryxPhotoLibrary';
 import {
@@ -12,7 +11,6 @@ import {
   mockPhotoLibrary,
   mockPlatform,
   photoExports,
-  photoSaves,
   resetPlatformForTesting,
   scriptPhotoLibrary,
   setPhotoLibraryModuleForTesting,
@@ -469,146 +467,5 @@ test('albums and asset info read defensively: an unknown kind or a missing id is
     name: 'IMG.jpg',
     mimeType: null,
     size: null,
-  });
-});
-
-test('save to library: an image or a video file added, its new id answered and listed; the media type from the file or the caller', async () => {
-  mockPhotoLibrary();
-  scriptPhotoLibrary({assets: [{id: 'a', creationDate: 1_000}]});
-  expect(
-    await AstryxPhotoLibrary.saveToLibrary('file:///tmp/camera/photo-1.jpg'),
-  ).toEqual({ok: true, id: 'saved-1', mediaType: 'image'});
-  expect(
-    await AstryxPhotoLibrary.saveToLibrary('file:///tmp/camera/take.MOV'),
-  ).toEqual({ok: true, id: 'saved-2', mediaType: 'video'});
-  expect(
-    await AstryxPhotoLibrary.saveToLibrary('file:///tmp/download', {
-      mediaType: 'image',
-    }),
-  ).toEqual({ok: true, id: 'saved-3', mediaType: 'image'});
-  expect(photoSaves().map(entry => [entry.mediaType, entry.status])).toEqual([
-    ['', 'ok'],
-    ['', 'ok'],
-    ['image', 'ok'],
-  ]);
-  const page = await AstryxPhotoLibrary.listAssets();
-  expect(page.ok && page.assets.map(asset => asset.id)).toEqual(
-    expect.arrayContaining(['a', 'saved-1', 'saved-2', 'saved-3']),
-  );
-});
-
-test('save to library: named failures, never a silent success', async () => {
-  mockPhotoLibrary();
-  scriptPhotoLibrary({missingFiles: ['file:///tmp/gone.jpg']});
-  const reason = async (
-    uri: string,
-    options?: {mediaType?: 'image' | 'video'},
-  ) => {
-    const result = await AstryxPhotoLibrary.saveToLibrary(uri, options);
-    return result.ok ? 'ok' : result.reason;
-  };
-  expect(await reason('file:///tmp/gone.jpg')).toBe('not-found');
-  expect(await reason('file:///tmp/notes.pdf')).toBe('unsupported-type');
-  expect(await reason('file:///tmp/notes.pdf', {mediaType: 'image'})).toBe(
-    'ok',
-  );
-  scriptPhotoLibrary({addAccess: 'denied'});
-  expect(await reason('file:///tmp/photo.jpg')).toBe('denied');
-  // The add-only access is its own: no read access is needed or asked.
-  scriptPhotoLibrary({access: 'undetermined'});
-  expect(await reason('file:///tmp/photo.jpg')).toBe('ok');
-  expect((await AstryxPhotoLibrary.getAccess()).ok && 'undetermined').toBe(
-    'undetermined',
-  );
-  scriptPhotoLibrary({saveDeclared: false});
-  expect(await reason('file:///tmp/photo.jpg')).toBe('not-declared');
-});
-
-test('save to library: bad requests are invalid-option before anything crosses; content:// is Android only', async () => {
-  mockPhotoLibrary();
-  const before = photoSaves().length;
-  for (const uri of [
-    '',
-    '/tmp/photo.jpg',
-    'https://example.com/a.jpg',
-    'content://media/external/images/media/1',
-  ]) {
-    const result = await AstryxPhotoLibrary.saveToLibrary(uri);
-    expect(result.ok ? '' : result.reason).toBe('invalid-option');
-  }
-  const typed = await AstryxPhotoLibrary.saveToLibrary('file:///tmp/a.jpg', {
-    mediaType: 'audio' as never,
-  });
-  expect(typed.ok ? '' : typed.reason).toBe('invalid-option');
-  expect(photoSaves().length).toBe(before);
-  const os = Platform.OS;
-  Object.defineProperty(Platform, 'OS', {value: 'android', configurable: true});
-  try {
-    expect(
-      await AstryxPhotoLibrary.saveToLibrary(
-        'content://com.example.provider/shared/photo.png',
-      ),
-    ).toMatchObject({ok: true, mediaType: 'image'});
-  } finally {
-    Object.defineProperty(Platform, 'OS', {value: os, configurable: true});
-  }
-});
-
-test('save to library: without the module no-module, a binary without it unsupported, native answers read defensively', async () => {
-  setPhotoLibraryModuleForTesting(null);
-  expect(
-    await AstryxPhotoLibrary.saveToLibrary('file:///tmp/a.jpg'),
-  ).toMatchObject({ok: false, reason: 'no-module'});
-  setPhotoLibraryModuleForTesting({
-    getConstants: () => ({version: 1}),
-  } as unknown as Spec);
-  expect(
-    await AstryxPhotoLibrary.saveToLibrary('file:///tmp/a.jpg'),
-  ).toMatchObject({ok: false, reason: 'unsupported'});
-  const requests: unknown[] = [];
-  let answer: Record<string, unknown> = {};
-  setPhotoLibraryModuleForTesting({
-    getConstants: () => ({version: 1}),
-    saveToLibrary: async (request: unknown) => {
-      requests.push(request);
-      return answer;
-    },
-  } as unknown as Spec);
-  answer = {status: 'ok', reason: '', message: '', id: '', mediaType: 'video'};
-  expect(await AstryxPhotoLibrary.saveToLibrary('file:///tmp/a.mp4')).toEqual({
-    ok: true,
-    id: null,
-    mediaType: 'video',
-  });
-  expect(requests).toEqual([{uri: 'file:///tmp/a.mp4', mediaType: ''}]);
-  answer = {status: 'ok', reason: '', message: '', id: 'x', mediaType: 'audio'};
-  expect(
-    await AstryxPhotoLibrary.saveToLibrary('file:///tmp/a.mp4'),
-  ).toMatchObject({ok: false, reason: 'error'});
-  answer = {status: 'error', reason: 'something-new', message: 'm'};
-  expect(
-    await AstryxPhotoLibrary.saveToLibrary('file:///tmp/a.mp4'),
-  ).toMatchObject({ok: false, reason: 'error', message: 'm'});
-  for (const known of [
-    'not-declared',
-    'denied',
-    'unsupported-type',
-    'not-found',
-    'no-space',
-    'io',
-    'invalid-option',
-    'not-allowed',
-    'unavailable',
-    'error',
-  ]) {
-    answer = {status: 'error', reason: known, message: ''};
-    const result = await AstryxPhotoLibrary.saveToLibrary('file:///tmp/a.mp4');
-    expect(result.ok ? '' : result.reason).toBe(known);
-  }
-  answer = {status: 'ok', reason: '', message: '', id: 'x', mediaType: 'image'};
-  await AstryxPhotoLibrary.saveToLibrary('file:///tmp/a', {mediaType: 'image'});
-  expect(requests[requests.length - 1]).toEqual({
-    uri: 'file:///tmp/a',
-    mediaType: 'image',
   });
 });

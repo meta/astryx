@@ -2,7 +2,7 @@
   "$schema": "./schema.json",
   "schemaVersion": 1,
   "capability": "photos",
-  "summary": "AstryxPhotoLibrary (photo access, newest-first pages, export to files, change events, an add-only save: PhotoKit on iOS, MediaStore on Android) and PhotoThumbnail (a natively decoded, cached thumbnail per asset).",
+  "summary": "AstryxPhotoLibrary (photo access, newest-first pages, export to files, change events: PhotoKit on iOS, MediaStore on Android) and PhotoThumbnail (a natively decoded, cached thumbnail per asset).",
   "testing": {
     "interface": {
       "entry": "./photos",
@@ -30,13 +30,6 @@
         "key": "NSPhotoLibraryUsageDescription",
         "option": "photoLibrary",
         "default": "Allow $(PRODUCT_NAME) to show your photos so you can choose ones to use.",
-        "owner": "plugin"
-      },
-      {
-        "key": "NSPhotoLibraryAddUsageDescription",
-        "option": "photoLibraryAdd",
-        "default": "Allow $(PRODUCT_NAME) to save photos and videos to your photo library.",
-        "when": "photos.saveToLibrary",
         "owner": "plugin"
       }
     ],
@@ -69,27 +62,9 @@
         "maxSdkVersion": 32,
         "owner": "plugin",
         "note": "Android 12 and older: the media read permission."
-      },
-      {
-        "name": "android.permission.WRITE_EXTERNAL_STORAGE",
-        "maxSdkVersion": 28,
-        "when": "photos.saveToLibrary",
-        "owner": "plugin",
-        "note": "Android 9 and older: the save's write, asked when the app calls AstryxPhotoLibrary.saveToLibrary(); Android 10+ saves through MediaStore with no permission."
       }
     ],
     "components": [],
-    "features": [],
-    "manifestEntries": [
-      {
-        "kind": "meta-data",
-        "name": "org.astryx.platform.photos.saveToLibrary",
-        "on": "application",
-        "value": "on",
-        "option": "photos.saveToLibrary",
-        "owner": "plugin",
-        "note": "Absent: saveToLibrary answers not-declared and writes nothing (as iOS does without NSPhotoLibraryAddUsageDescription). Written with WRITE_EXTERNAL_STORAGE (maxSdkVersion 28) only through the option."
-      }
-    ]
+    "features": []
   }
 }

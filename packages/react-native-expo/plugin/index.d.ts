@@ -30,8 +30,7 @@ declare namespace withAstryxExpo {
     | 'web';
 
   /** A `permissions` key: the usage-string option a capability declares (`ios.usageStrings[].option`). */
-  type PermissionOption =
-    'camera' | 'microphone' | 'photoLibrary' | 'photoLibraryAdd';
+  type PermissionOption = 'camera' | 'microphone' | 'photoLibrary';
 
   /** A `privacy` key: an app-reason option a capability declares (`ios.privacy.accessedApiTypes[].appReasons[].option`). */
   type PrivacyOption = 'displaysAvailableBytes';
@@ -70,7 +69,6 @@ declare namespace withAstryxExpo {
 
   /** The plugin's options: `["@astryxdesign/react-native", options]` in app.json / app.config. */
   interface AstryxPluginOptions {
-    /** The capabilities the app opts in (order and case do not matter). `preview` is host-only (the host app's project host): another app listing it is warned. */
     capabilities?: Capability[];
     /**
      * Purpose strings by option name, overriding the declaration's default and the app's own Info.plist value. The keys
@@ -86,7 +84,6 @@ declare namespace withAstryxExpo {
     privacy?: Partial<Record<PrivacyOption, boolean>>;
     web?: WebOptions;
     camera?: CameraOptions;
-    photos?: PhotosOptions;
     ios?: IosOptions;
     android?: AndroidOptions;
     appearance?: AppearanceOptions;
@@ -107,18 +104,6 @@ declare namespace withAstryxExpo {
      * records sound unless `isMuted`. Unset or `false` (the default): no microphone key, no prompt, every take silent.
      */
     videoAudio?: boolean;
-  }
-
-  /** The photos capability's options (ignored, with a warning, when `photos` is not listed). */
-  interface PhotosOptions {
-    /**
-     * The add-only save (`AstryxPhotoLibrary.saveToLibrary`): `true` writes its declarations (iOS
-     * `NSPhotoLibraryAddUsageDescription`, its text from `permissions.photoLibraryAdd`; Android `WRITE_EXTERNAL_STORAGE`
-     * with maxSdkVersion 28) and the save's Android switch (`<application>` meta-data
-     * `org.astryx.platform.photos.saveToLibrary`). Unset or `false` (the default): no add key, no write permission, and
-     * `saveToLibrary` answers `not-declared` without writing.
-     */
-    saveToLibrary?: boolean;
   }
 
   /** The appearance override's options (core: AstryxAppearance). */
@@ -176,8 +161,6 @@ declare namespace withAstryxExpo {
     };
     /** The camera's options: `videoAudio`, video records sound (the camera listed and the option on). */
     camera: {videoAudio: boolean};
-    /** The photos capability's options: `saveToLibrary`, the add-only save (photos listed and the option on). */
-    photos: {saveToLibrary: boolean};
     /** null: not opted in (the app's own entry stays). */
     appearance: {launchLinkParameter: string | null};
   }

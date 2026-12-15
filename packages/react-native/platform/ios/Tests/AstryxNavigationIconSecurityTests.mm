@@ -16,7 +16,7 @@
 #import "AstryxVectorImage.h"
 #import "AstryxPlatformRegistry.h"
 
-static NSString *const kProject = @"preview-0123456789abcdef";
+static NSString *const kProject = @"project-0123456789abcdef";
 
 /** A 40×40 PNG (larger than the 28 pt bar side, so fitting shows). */
 static NSData *AstryxTestPNG(void)

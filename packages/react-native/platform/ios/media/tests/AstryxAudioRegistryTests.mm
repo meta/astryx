@@ -215,15 +215,15 @@ static void testAViewResolvesOnlyItsOwnRuntimesPlayer(void)
   EXPECT([registry addPlayer:appsPlayer forId:@"main" owner:app namespace:@"app"], @"the app opens `main`");
   // The app's view (its runtime is `app`) attaches it; a project's view naming the same id gets nothing.
   EXPECT([registry playerForId:@"main" namespace:@"app"] == appsPlayer, @"the app's view resolves its runtime's player");
-  EXPECT([registry playerForId:@"main" namespace:@"preview-0123456789abcdef"] == nil, @"a project's view never sees the app's player");
+  EXPECT([registry playerForId:@"main" namespace:@"project-0123456789abcdef"] == nil, @"a project's view never sees the app's player");
   EXPECT([registry playerForId:@"main"] == appsPlayer, @"the process-wide question still finds it");
   // The app closes it and the project opens its own `main`: the roles swap by runtime, not by id.
   [registry removePlayerForId:@"main" owner:app];
   AVPlayer *projectsPlayer = [AVPlayer new];
-  EXPECT([registry addPlayer:projectsPlayer forId:@"main" owner:project namespace:@"preview-0123456789abcdef"], @"the project opens `main`");
-  EXPECT([registry playerForId:@"main" namespace:@"preview-0123456789abcdef"] == projectsPlayer, @"the project's view resolves its own");
+  EXPECT([registry addPlayer:projectsPlayer forId:@"main" owner:project namespace:@"project-0123456789abcdef"], @"the project opens `main`");
+  EXPECT([registry playerForId:@"main" namespace:@"project-0123456789abcdef"] == projectsPlayer, @"the project's view resolves its own");
   EXPECT([registry playerForId:@"main" namespace:@"app"] == nil, @"the app's view never shows a project's player");
-  EXPECT([registry playerForId:@"main" namespace:@"preview-fedcba9876543210"] == nil, @"another project's view sees nothing either");
+  EXPECT([registry playerForId:@"main" namespace:@"project-fedcba9876543210"] == nil, @"another project's view sees nothing either");
   // A player registered with no namespace (the namespace-less form) answers no view at all: fail closed.
   AVPlayer *anonymous = [AVPlayer new];
   EXPECT([registry addPlayer:anonymous forId:@"legacy" owner:app], @"registered without a namespace");

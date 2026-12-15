@@ -69,7 +69,7 @@ export type PlatformInfoResult = {
   status: string;
   /** `ios` or `android`. */
   platform: string;
-  /** The calling runtime's namespace: `app`, or a hosted project's (`preview-…`). */
+  /** The calling runtime's namespace: `app`, or a hosted project's (`project-…`). */
   namespace: string;
   components: ReadonlyArray<PlatformComponent>;
   features: ReadonlyArray<PlatformFeature>;

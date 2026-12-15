@@ -51,7 +51,7 @@ typedef NS_ENUM(NSInteger, AstryxCapabilityDecision) {
 @optional
 /**
  * A use the policy refused (W2b): `reason` is `blocked` (the decision is Deny) or `consent-refused` (the person said no,
- * now or earlier). The policy reports it to whoever owns `ns` (the project host's `onPreviewCapabilityDenied`). Any
+ * now or earlier). The policy reports it to whoever owns `ns` (the project host's capability-denied event). Any
  * thread. `origin` and `displayName` passed as '' to `requestConsent…` mean "the policy's own record for `ns`".
  */
 - (void)capabilityDenied:(NSString *)capability namespace:(NSString *)ns reason:(NSString *)reason;

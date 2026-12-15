@@ -156,45 +156,6 @@ export interface PhotoExportItemFailure {
   readonly message?: string;
 }
 
-/** `saveToLibrary`'s options. */
-export interface SaveToLibraryOptions {
-  /** What the file holds; absent = from the file's type (its extension, or an Android content URI's type). */
-  readonly mediaType?: PhotoMediaType;
-}
-
-/** What `saveToLibrary` wrote. */
-export interface SavedToLibrary {
-  /**
-   * The new asset's id: iOS a PhotoKit local identifier, Android a MediaStore content URI — the id `listAssets` answers
-   * for it (reading it back needs read access). null when the platform gives none.
-   */
-  readonly id: string | null;
-  readonly mediaType: PhotoMediaType;
-}
-
-/**
- * `saveToLibrary`'s reasons besides the common ones (src/result.ts): `not-declared` (the app did not opt the save in:
- * the config plugin's `photos.saveToLibrary`), `denied` (the person refused the add prompt, or a device policy forbids
- * it), `unsupported-type` (neither an image nor a video, or a file the library refuses), `not-found` (no readable file at
- * the URI), `invalid-option` (a URI or option the platform does not take, caught before anything is written where it
- * can be), `unavailable` (the module was torn down during a reload, or on Android no activity to show the write prompt
- * over), `no-space`, `io`; and of the common ones `not-allowed` (a hosted project's runtime) and `error`.
- */
-export type SaveToLibraryReason =
-  | 'not-declared'
-  | 'denied'
-  | 'unsupported-type'
-  | 'not-found'
-  | 'invalid-option'
-  | 'unavailable'
-  | 'no-space'
-  | 'io';
-
-export type SaveToLibraryResult = AstryxResult<
-  SavedToLibrary,
-  SaveToLibraryReason
->;
-
 /**
  * The library's reasons besides the common ones (src/result.ts): `denied` (no photo access), `invalid-option` (a bad
  * option, caught before anything crosses), `stale-cursor` (`listAssets`: the library changed since that cursor's page —
@@ -242,8 +203,7 @@ export interface PhotoLibraryChangeEvent {
 }
 
 /**
- * `AstryxPhotoLibrary` (`@astryxdesign/react-native/photos`): the person's photo library, read, and an add-only save
- * (`saveToLibrary`). Every call resolves an
+ * `AstryxPhotoLibrary` (`@astryxdesign/react-native/photos`): the person's photo library, read. Every call resolves an
  * `AstryxResult`, never rejects: `no-module` / `not-linked` without the photos capability's native code, `unsupported`
  * on a binary without the method, `not-allowed` in a hosted project, and the reasons of `PhotoLibraryReason`.
  */
@@ -271,18 +231,6 @@ export interface AstryxPhotoLibraryApi extends AstryxCapability {
     ids: readonly string[],
     options?: ExportPhotosOptions,
   ): Promise<ExportPhotosResult>;
-  /**
-   * Adds one image or video file the app holds (a `file://` URI — a captured photo or video, an exported or downloaded
-   * file; on Android also a `content://` URI the app can read) to the person's photo library with add-only access: iOS
-   * asks for add-only photo access (its own prompt, once) and never for read access; Android writes through MediaStore
-   * (no permission from Android 10; WRITE_EXTERNAL_STORAGE, asked here, on Android 7–9). The app opts in with the config
-   * plugin's `photos.saveToLibrary`; without it the call answers `not-declared` and writes nothing (contract feature
-   * `save-to-library`).
-   */
-  saveToLibrary(
-    uri: string,
-    options?: SaveToLibraryOptions,
-  ): Promise<SaveToLibraryResult>;
   /** Called when the visible library or the access changes; restart paging from the newest. */
   addChangeListener(listener: (event: PhotoLibraryChangeEvent) => void): {
     remove(): void;

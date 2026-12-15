@@ -8,7 +8,7 @@
 #import "AstryxSceneWindows.h"
 #import "AstryxSystemMenuPreviewGate.h"
 
-static NSString *const kProject = @"preview-project-a";
+static NSString *const kProject = @"project-project-a";
 
 @interface AstryxSystemMenuPreviewGateTests : XCTestCase
 @end

@@ -29,7 +29,7 @@
 //   then `AVCaptureDevice authorizationStatusForMediaType:` — not determined asks once (the app's
 //   NSCameraUsageDescription), denied or restricted reports `denied`.
 //   In a hosted project the policy's `camera` consent comes first (W2b; README § project boundary): refused or blocked
-//   reports `denied` with the view dark, and the host fires `onPreviewCapabilityDenied`.
+//   reports `denied` with the view dark, and the host fires its capability-denied event.
 // - Photo: `takePhoto(requestId)` captures a JPEG (HEVC is not asked for, so any viewer opens it), oriented for the
 //   interface orientation (iOS 17's rotation coordinator, else the portrait video orientation), front photos mirrored as
 //   the preview shows them (as Android saves them), written to

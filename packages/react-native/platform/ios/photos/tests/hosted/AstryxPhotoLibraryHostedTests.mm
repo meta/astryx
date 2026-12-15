@@ -266,7 +266,7 @@ static UIImage *AstryxSolidImage(UIColor *color, CGSize size)
 
 - (void)testAHostedProjectIsNotAllowed
 {
-  AstryxPhotoLibrary *module = [self moduleInNamespace:@"preview-project-test"];
+  AstryxPhotoLibrary *module = [self moduleInNamespace:@"project-project-test"];
   NSDictionary *answer = [self list:module cursor:@"" pageSize:2];
   XCTAssertEqualObjects(answer[@"status"], @"error");
   XCTAssertEqualObjects(answer[@"reason"], @"not-allowed");

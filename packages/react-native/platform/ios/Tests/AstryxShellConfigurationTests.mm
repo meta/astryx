@@ -95,15 +95,15 @@
   UIView *appView = [UIView new];
   UIView *projectView = [UIView new];
   registry.namespaceForView = ^NSString *_Nullable(UIView *view) {
-    return view == projectView ? @"preview-theirs" : nil;
+    return view == projectView ? @"project-theirs" : nil;
   };
   registry.forcedNamespaceForAppViews = nil;
   XCTAssertNil(registry.namespaceForView(appView));
-  registry.forcedNamespaceForAppViews = @"preview-forced";
-  XCTAssertEqualObjects(registry.namespaceForView(appView), @"preview-forced");
-  XCTAssertEqualObjects(registry.namespaceForView(projectView), @"preview-theirs", @"the resolver's own answer wins");
+  registry.forcedNamespaceForAppViews = @"project-forced";
+  XCTAssertEqualObjects(registry.namespaceForView(appView), @"project-forced");
+  XCTAssertEqualObjects(registry.namespaceForView(projectView), @"project-theirs", @"the resolver's own answer wins");
   registry.namespaceForView = nil;
-  XCTAssertEqualObjects(registry.namespaceForView(appView), @"preview-forced", @"without a resolver every view is forced");
+  XCTAssertEqualObjects(registry.namespaceForView(appView), @"project-forced", @"without a resolver every view is forced");
   registry.forcedNamespaceForAppViews = forcedBefore;
   registry.namespaceForView = before;
 }
