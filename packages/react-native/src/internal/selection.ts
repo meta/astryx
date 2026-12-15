@@ -7,9 +7,8 @@ import type {Astryx} from '../theme/useAstryx';
 /**
  * The fill of a selected row, chip or preset: the theme's selection colour (`accentMuted`, core's), or the pressed
  * overlay where that colour paints exactly the page or the surface it sits on, so a selection never vanishes into its
- * backdrop. The overlay is translucent, so it reads on both. No published theme needs the overlay today (Neutral's
- * accentMuted left the page and the surface in 0.7.25: #d4d4d4 light, #474747 dark); a theme that sets it to its page
- * or surface colour does.
+ * backdrop. The overlay is translucent, so it reads on both. A theme can set `accentMuted` to its page or surface
+ * colour. Then the fill is the pressed overlay.
  */
 export function selectionFill(a: {
   readonly tokens: {
