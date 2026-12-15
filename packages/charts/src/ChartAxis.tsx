@@ -35,6 +35,8 @@ import type {ScaleLinear, ScaleTime} from 'd3-scale';
 export interface ChartAxisProps {
   /** Which edge to render the axis on */
   position: 'top' | 'right' | 'bottom' | 'left';
+  /** Show the entire axis, including its labels, ticks, and line. Default: `true`. */
+  visible?: boolean;
   /** Number of ticks (approximate — d3 decides final count) */
   tickCount?: number;
   /**
@@ -61,6 +63,10 @@ export interface ChartAxisProps {
    * corresponding side axis to keep the visual edge grounded.
    */
   showAxisLine?: boolean;
+  /** Width of the axis line in CSS pixels. Does not affect tick marks. Default: `1`. */
+  axisLineWidth?: number;
+  /** Use the emphasized gridline color for an interior zero baseline, without changing its width. Default: `false`. */
+  emphasizeZeroBaseline?: boolean;
   /** Show perpendicular tick marks at each tick label. Default: `false`. */
   showTicks?: boolean;
 }
@@ -68,7 +74,12 @@ export interface ChartAxisProps {
 const styles = stylex.create({
   axisLine: {
     stroke: colorVars['--color-text-primary'],
-    strokeWidth: 1,
+  },
+  zeroBaseline: {
+    stroke: `var(--astryx-chart-grid-preview-stroke, ${colorVars['--color-text-primary']})`,
+  },
+  emphasizedZeroBaseline: {
+    stroke: `var(--astryx-chart-grid-emphasized-preview-stroke, var(--astryx-chart-grid-preview-stroke, ${colorVars['--color-text-primary']}))`,
   },
   tickMark: {
     stroke: colorVars['--color-text-primary'],
@@ -119,7 +130,11 @@ function thinTicks<T>(ticks: T[], cap: number): T[] {
  * <ChartAxis position="left" showAxisLine showTicks />
  * ```
  */
-export function ChartAxis({
+export function ChartAxis({visible = true, ...props}: ChartAxisProps) {
+  return visible ? <ChartAxisContent {...props} /> : null;
+}
+
+function ChartAxisContent({
   position,
   tickCount = 5,
   maxTicks,
@@ -127,6 +142,8 @@ export function ChartAxis({
   truncate,
   animated = true,
   showAxisLine = position === 'bottom',
+  axisLineWidth = 1,
+  emphasizeZeroBaseline = false,
   showTicks = false,
 }: ChartAxisProps) {
   // Tick marks need an axis line to anchor against; force it on when ticks
@@ -219,21 +236,19 @@ export function ChartAxis({
         ? `translate(${width},0)`
         : undefined;
 
-  // For the bottom axis, draw the axis line at y=0 when the domain spans
-  // negative values (so the axis line still represents zero, not the chart edge).
-  const axisLineY = (() => {
-    // Categorical y (e.g. heatmap rows): there is no meaningful zero, and the
-    // linear yScale is degenerate — anchor the bottom edge line to the plot edge
-    // so it frames the grid instead of cutting across the cells.
-    if (position !== 'bottom' || yBandScale) {
-      return 0;
-    }
-    const domain = yScale.domain();
-    if (domain[0] < 0 && domain[1] > 0) {
-      return yScale(0) - height;
-    }
-    return 0;
-  })();
+  // A mixed-sign bottom axis doubles as the zero guide. Categorical y has no
+  // meaningful zero, so its bottom axis stays at the plot edge.
+  const [yMin, yMax] = yScale.domain();
+  const isZeroBaseline =
+    position === 'bottom' && !yBandScale && yMin < 0 && yMax > 0;
+  const axisLineY = isZeroBaseline ? yScale(0) - height : 0;
+  const resolvedAxisLineWidth =
+    Number.isFinite(axisLineWidth) && axisLineWidth > 0 ? axisLineWidth : 1;
+  const axisLineStyle = !isZeroBaseline
+    ? styles.axisLine
+    : emphasizeZeroBaseline
+      ? styles.emphasizedZeroBaseline
+      : styles.zeroBaseline;
 
   const tickTransition = animated
     ? 'transform 150ms linear, opacity 150ms ease'
@@ -247,7 +262,8 @@ export function ChartAxis({
           x2={isHorizontal ? width : 0}
           y1={isHorizontal ? axisLineY : 0}
           y2={isHorizontal ? axisLineY : height}
-          {...stylex.props(styles.axisLine)}
+          strokeWidth={resolvedAxisLineWidth}
+          {...stylex.props(axisLineStyle)}
         />
       )}
       {ticks.map(({value, offset, label}) => {

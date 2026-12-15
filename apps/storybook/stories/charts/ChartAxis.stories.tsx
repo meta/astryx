@@ -1,13 +1,20 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import type {Meta, StoryObj} from '@storybook/react';
-import {Chart, ChartAxis, bar} from '@astryxdesign/charts';
+import {Chart, ChartAxis, ChartGrid, bar} from '@astryxdesign/charts';
 
 const DATA = [
   {month: 'January', value: 18},
   {month: 'February', value: 31},
   {month: 'March', value: 24},
   {month: 'April', value: 42},
+];
+
+const MONTHLY_PROFIT = [
+  {month: 'January', profit: -12},
+  {month: 'February', profit: 8},
+  {month: 'March', profit: -5},
+  {month: 'April', profit: 16},
 ];
 
 const GRAPHEME_DATA = [
@@ -29,9 +36,15 @@ const meta = {
   tags: ['autodocs'],
   args: {
     position: 'bottom',
+    visible: true,
   },
   argTypes: {
     formatTick: {control: false},
+    axisLineWidth: {control: {type: 'range', min: 1, max: 4, step: 0.5}},
+    visible: {
+      control: 'boolean',
+      description: 'Show this axis, its labels, ticks, and line.',
+    },
   },
   render: args => (
     <Chart
@@ -90,6 +103,116 @@ export const GraphemeTruncation: Story = {
       series={[bar('value')]}
       axes={<ChartAxis {...args} />}
       height={300}
+    />
+  ),
+};
+
+const AXIS_VISIBILITY_OPTIONS = [
+  'Labels and line',
+  'Labels only',
+  'Hidden',
+] as const;
+type AxisVisibility = (typeof AXIS_VISIBILITY_OPTIONS)[number];
+
+/** Control labels and the line separately for each axis, without changing the grid. */
+export const AxisHidden: StoryObj<{
+  xAxis: AxisVisibility;
+  yAxis: AxisVisibility;
+}> = {
+  name: 'Axis Visibility',
+  args: {xAxis: 'Labels and line', yAxis: 'Labels only'},
+  argTypes: {
+    xAxis: {
+      name: 'X-axis',
+      control: 'select',
+      options: AXIS_VISIBILITY_OPTIONS,
+    },
+    yAxis: {
+      name: 'Y-axis',
+      control: 'select',
+      options: AXIS_VISIBILITY_OPTIONS,
+    },
+  },
+  parameters: {controls: {include: ['xAxis', 'yAxis']}},
+  render: ({xAxis, yAxis}) => (
+    <Chart
+      data={DATA}
+      xKey="month"
+      series={[bar('value')]}
+      title="Monthly value"
+      grid={<ChartGrid />}
+      axes={
+        <>
+          <ChartAxis
+            position="bottom"
+            visible={xAxis !== 'Hidden'}
+            showAxisLine={xAxis === 'Labels and line'}
+          />
+          <ChartAxis
+            position="left"
+            visible={yAxis !== 'Hidden'}
+            showAxisLine={yAxis === 'Labels and line'}
+          />
+        </>
+      }
+      height={300}
+    />
+  ),
+};
+
+type BaselineComparison = {
+  label: string;
+  width: number;
+  emphasizeZeroBaseline?: boolean;
+};
+
+function CompareBaselines({variants}: {variants: BaselineComparison[]}) {
+  return (
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
+        gap: 24,
+      }}>
+      {variants.map(({label, width, emphasizeZeroBaseline}) => (
+        <Chart
+          key={label}
+          data={MONTHLY_PROFIT}
+          xKey="month"
+          yDomain={[-20, 20]}
+          title={`Monthly profit: ${label}`}
+          height={260}
+          grid={<ChartGrid />}
+          axes={
+            <>
+              <ChartAxis
+                position="bottom"
+                axisLineWidth={width}
+                emphasizeZeroBaseline={emphasizeZeroBaseline}
+              />
+              <ChartAxis position="left" formatTick={value => `$${value}K`} />
+            </>
+          }
+          series={[bar('profit', {label: 'Profit ($ thousands)'})]}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** Use the default zero line unless zero marks an important split, such as profit versus loss. */
+export const ZeroBaseline: Story = {
+  parameters: {controls: {disable: true}},
+  render: () => (
+    <CompareBaselines
+      variants={[
+        {label: 'Default zero line · 1 px', width: 1},
+        {
+          label: 'Emphasized zero line · 2 px',
+          width: 2,
+          emphasizeZeroBaseline: true,
+        },
+      ]}
     />
   ),
 };

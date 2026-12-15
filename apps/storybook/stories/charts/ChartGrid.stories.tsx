@@ -21,10 +21,10 @@ const REQUESTS_BY_HOUR = [
 ];
 
 /**
- * `ChartGrid` draws horizontal and vertical guide lines behind the marks. This
- * page has a Playground, and compares vertical grid lines on a categorical and
- * a continuous x axis. Put it in the `grid` slot of `Chart`, with `ChartAxis`
- * beside it.
+ * `ChartGrid` draws horizontal and vertical guide lines behind the marks. Use
+ * the Playground to try the controls, or compare preset directions and
+ * densities. The last stories show how density works on different x scales.
+ * Put `ChartGrid` in the `grid` slot of `Chart`, with `ChartAxis` beside it.
  */
 const meta = {
   title: 'Charts/Chrome/ChartGrid',
@@ -59,8 +59,43 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Drive horizontal, vertical, combined, empty, and density states. */
+/** Change either direction and try any density from zero to ten. */
 export const Playground: Story = {};
+
+/** Horizontal guides are on by default when ChartGrid is present. */
+export const HorizontalOnly: Story = {
+  args: {horizontal: true, vertical: false},
+};
+
+/** With a categorical x-axis, each vertical guide runs through a bar center. */
+export const VerticalOnly: Story = {
+  args: {horizontal: false, vertical: true},
+};
+
+/** Show both sets of guides on the same plot. */
+export const BothDirections: Story = {
+  args: {horizontal: true, vertical: true},
+};
+
+/** Turn off both directions. The bars and axes still render. */
+export const NoGrid: Story = {
+  args: {horizontal: false, vertical: false},
+};
+
+/** A lower tick count requests fewer horizontal guides. It is not an exact count. */
+export const SparseGrid: Story = {
+  args: {horizontal: true, vertical: false, tickCount: 2},
+};
+
+/** A higher tick count requests more guides without changing the scale or bars. */
+export const DenseGrid: Story = {
+  args: {horizontal: true, vertical: false, tickCount: 10},
+};
+
+/** Zero removes guides on the continuous y-scale. Categorical x guides remain. */
+export const ZeroContinuousTicks: Story = {
+  args: {horizontal: true, vertical: true, tickCount: 0},
+};
 
 /**
  * Requests per minute in the 24 hours after a launch, one bar every 4 hours.
@@ -89,7 +124,6 @@ export const CategoricalX: Story = {
       height={300}
     />
   ),
-  parameters: {controls: {disable: true}},
 };
 
 /**
@@ -98,7 +132,6 @@ export const CategoricalX: Story = {
  * need not match the data points. Categorical X uses the same rows.
  */
 export const ContinuousX: Story = {
-  parameters: {controls: {disable: true}},
   args: {
     horizontal: false,
     vertical: true,

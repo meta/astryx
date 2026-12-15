@@ -17,6 +17,8 @@ import {Profiler, createRef, useLayoutEffect, useState} from 'react';
 import {describe, it, expect, beforeEach, afterEach, vi} from 'vitest';
 import {render, screen, act, within, fireEvent} from '@testing-library/react';
 import {Chart} from './Chart';
+import {ChartAxis} from './ChartAxis';
+import {ChartGrid} from './ChartGrid';
 import {observeResize} from '@astryxdesign/core/utils';
 import {useChart} from './ChartContext';
 import {bar, dot, line} from './marks';
@@ -598,6 +600,55 @@ describe('Chart render delegation', () => {
     expect(strokes[1]).toBeTruthy();
     expect(strokes[0]).not.toBe(strokes[1]);
   });
+});
+
+describe('ChartAxis visibility', () => {
+  it.each(['left', 'bottom'] as const)(
+    'toggles the %s axis without changing the other axis, grid, or bars',
+    position => {
+      const other = position === 'left' ? 'bottom' : 'left';
+      function example(visible?: boolean) {
+        return (
+          <Chart
+            data={data}
+            xKey="month"
+            series={[bar('revenue')]}
+            grid={<ChartGrid />}
+            axes={
+              <>
+                <ChartAxis position={position} visible={visible} showTicks />
+                <ChartAxis position={other} />
+              </>
+            }
+          />
+        );
+      }
+      const {container, rerender} = render(example());
+      reportWidth(600);
+      const axis = (edge: string) =>
+        container.querySelector(`g[aria-label="${edge} axis"]`);
+      const plot = () => container.querySelector('g[clip-path]');
+      const grid = () => plot()?.previousElementSibling;
+      expect(axis(position)?.querySelector('text')).toBeInTheDocument();
+      expect(axis(position)?.querySelector('line')).toBeInTheDocument();
+      const otherMarkup = axis(other)?.outerHTML;
+      const gridMarkup = grid()?.outerHTML;
+      const plotMarkup = plot()?.outerHTML;
+      expect(otherMarkup).toBeDefined();
+      expect(grid()?.querySelector('line')).toBeInTheDocument();
+      expect(plot()?.querySelectorAll('path')).toHaveLength(3);
+
+      rerender(example(false));
+      expect(axis(position)).toBeNull();
+      expect(axis(other)?.outerHTML).toBe(otherMarkup);
+      expect(grid()?.outerHTML).toBe(gridMarkup);
+      expect(plot()?.outerHTML).toBe(plotMarkup);
+      expect(screen.getByRole('table')).toBeInTheDocument();
+
+      rerender(example(true));
+      expect(axis(position)).toBeInTheDocument();
+    },
+  );
 });
 
 describe('Chart legend slot', () => {

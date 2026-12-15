@@ -29,7 +29,7 @@ export interface ChartGridProps {
 
 const styles = stylex.create({
   gridLine: {
-    stroke: colorVars['--color-border-emphasized'],
+    stroke: `var(--astryx-chart-grid-preview-stroke, ${colorVars['--color-border-emphasized']})`,
     strokeWidth: 1,
   },
 });

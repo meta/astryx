@@ -122,11 +122,32 @@ export const docs = {
       default: 'true',
     },
     {
+      name: 'visible',
+      type: 'boolean',
+      description:
+        'Set false to hide this entire axis: its labels, tick marks, and line. Other axes, the grid, and the chart scale stay unchanged. If only the line should be hidden, use showAxisLine and leave showTicks off.',
+      default: 'true',
+    },
+    {
       name: 'showAxisLine',
       type: 'boolean',
       description:
         'Whether to draw the edge line. Tick marks force the line on so they remain grounded.',
       default: 'true for bottom; false for top, right, and left',
+    },
+    {
+      name: 'axisLineWidth',
+      type: 'number',
+      description:
+        'Width of the axis line in CSS pixels. It does not change the line color, tick marks, gridlines, or whether the line is shown. Non-positive or non-finite values fall back to 1.',
+      default: '1',
+    },
+    {
+      name: 'emphasizeZeroBaseline',
+      type: 'boolean',
+      description:
+        "Use the theme's emphasized gridline color, when available, instead of the regular gridline color when the bottom axis crosses zero. Use with axisLineWidth: 2 when the zero line needs more emphasis. This option does not change the line width or affect other axes.",
+      default: 'false',
     },
     {
       name: 'showTicks',

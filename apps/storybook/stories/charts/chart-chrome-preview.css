@@ -1,0 +1,14 @@
+/* Neutral chart chrome proposal. This is Storybook-only, not a theme export. */
+[data-astryx-theme='neutral'] {
+  --astryx-theme-neutral-color-grid-lines: light-dark(#949494, #777777);
+  --astryx-theme-neutral-color-grid-lines-emphasized: light-dark(
+    #000000,
+    #ffffff
+  );
+  --astryx-chart-grid-preview-stroke: var(
+    --astryx-theme-neutral-color-grid-lines
+  );
+  --astryx-chart-grid-emphasized-preview-stroke: var(
+    --astryx-theme-neutral-color-grid-lines-emphasized
+  );
+}
