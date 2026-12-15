@@ -327,7 +327,7 @@ describe('route resolution', () => {
     expect(examples).toEqual(
       Object.entries(chartTypeExamples).map(([name, entry]) => [
         name,
-        entry.section,
+        entry?.section,
       ]),
     );
     const {outline} = buildOutline(sections);

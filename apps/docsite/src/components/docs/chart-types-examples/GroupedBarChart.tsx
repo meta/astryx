@@ -30,7 +30,9 @@ const data = [
 ];
 
 export default function GroupedBarChart() {
-  const [lastYear, thisYear] = useChartColors().categorical(2);
+  const blues = useChartColors().sequential.blue(5);
+  const lastYear = blues[3];
+  const thisYear = blues[1];
   return (
     <VStack width="min(540px, calc(100vw - 88px))">
       <Chart

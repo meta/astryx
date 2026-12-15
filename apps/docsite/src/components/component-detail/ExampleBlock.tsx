@@ -188,6 +188,7 @@ interface ExampleBlockProps {
   componentName: string;
   headerControls?: ReactNode;
   preview?: ReactNode;
+  showDescription?: boolean;
 }
 
 export function ExampleBlock({
@@ -195,8 +196,13 @@ export function ExampleBlock({
   componentName,
   headerControls,
   preview,
+  showDescription = true,
 }: ExampleBlockProps) {
-  const [tab, setTab] = useState<string>('description');
+  const [selectedTab, setTab] = useState<string>(
+    showDescription ? 'description' : '',
+  );
+  const tab =
+    !showDescription && selectedTab === 'description' ? '' : selectedTab;
   const title = (
     <Text type="body" weight="medium">
       {entry.name}
@@ -239,13 +245,25 @@ export function ExampleBlock({
                 justifyContent: 'space-between',
                 alignItems: 'center',
               }}>
-              <TabList value={tab} onChange={setTab} size="sm">
-                <Tab value="description" label="Description" />
-                <Tab value="code" label="Code" />
-                {entry.registryItemPath && (
-                  <Tab value="install" label="Install" />
-                )}
-              </TabList>
+              {showDescription || entry.registryItemPath ? (
+                <TabList value={tab} onChange={setTab} size="sm">
+                  {showDescription && (
+                    <Tab value="description" label="Description" />
+                  )}
+                  <Tab value="code" label="Code" />
+                  {entry.registryItemPath && (
+                    <Tab value="install" label="Install" />
+                  )}
+                </TabList>
+              ) : (
+                <Button
+                  label="Code"
+                  size="sm"
+                  variant="ghost"
+                  aria-expanded={tab === 'code'}
+                  onClick={() => setTab(tab === 'code' ? '' : 'code')}
+                />
+              )}
               {entry.source && (
                 <Button
                   label="Open in Playground"
@@ -265,39 +283,41 @@ export function ExampleBlock({
               )}
             </HStack>
           </Section>
-          <Section variant="muted" padding={tab === 'code' ? 0 : 4}>
-            {tab === 'description' ? (
-              <MarkdownText type="body">
-                {entry.description || 'No description available.'}
-              </MarkdownText>
-            ) : tab === 'code' ? (
-              <CodeExampleBlock
-                code={entry.source}
-                language="tsx"
-                hasCopyButton
-                container="section"
-                width="100%"
-              />
-            ) : entry.registryItemPath ? (
-              <VStack gap={2}>
-                {shadcnRegistryIsPreview && (
-                  <Text type="supporting" color="secondary">
-                    This install URL expires with the draft preview.
-                  </Text>
-                )}
+          {tab && (
+            <Section variant="muted" padding={tab === 'code' ? 0 : 4}>
+              {tab === 'description' ? (
+                <MarkdownText type="body">
+                  {entry.description || 'No description available.'}
+                </MarkdownText>
+              ) : tab === 'code' ? (
                 <CodeExampleBlock
-                  code={shadcnInstallCommand(
-                    entry.registryItemPath,
-                    shadcnRegistryOrigin,
-                  )}
-                  language="bash"
+                  code={entry.source}
+                  language="tsx"
                   hasCopyButton
                   container="section"
                   width="100%"
                 />
-              </VStack>
-            ) : null}
-          </Section>
+              ) : entry.registryItemPath ? (
+                <VStack gap={2}>
+                  {shadcnRegistryIsPreview && (
+                    <Text type="supporting" color="secondary">
+                      This install URL expires with the draft preview.
+                    </Text>
+                  )}
+                  <CodeExampleBlock
+                    code={shadcnInstallCommand(
+                      entry.registryItemPath,
+                      shadcnRegistryOrigin,
+                    )}
+                    language="bash"
+                    hasCopyButton
+                    container="section"
+                    width="100%"
+                  />
+                </VStack>
+              ) : null}
+            </Section>
+          )}
         </Card>
       </ComponentPreviewTheme>
     </ExampleAnchor>

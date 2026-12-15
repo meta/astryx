@@ -21,10 +21,10 @@ const data = [
   },
   {
     product: 'Jackets',
-    online: 47,
-    store: 34,
-    previousOnline: 40,
-    previousStore: 33,
+    online: 54,
+    store: 26,
+    previousOnline: 34,
+    previousStore: 46,
   },
   {
     product: 'Bags',
@@ -36,7 +36,9 @@ const data = [
 ];
 
 export default function GroupedStackedBarChart() {
-  const [online, store] = useChartColors().categorical(2);
+  const blues = useChartColors().sequential.blue(5);
+  const online = blues[1];
+  const store = blues[3];
   return (
     <VStack width="min(540px, calc(100vw - 88px))">
       <Chart

@@ -2,7 +2,13 @@
 
 'use client';
 
-import {Chart, ChartAxis, ChartGrid, bar} from '@astryxdesign/charts';
+import {
+  Chart,
+  ChartAxis,
+  ChartGrid,
+  bar,
+  useChartColors,
+} from '@astryxdesign/charts';
 import {VStack} from '@astryxdesign/core/Layout';
 
 const data = [
@@ -24,6 +30,9 @@ const data = [
 ];
 
 export default function StackedBarChart() {
+  const blues = useChartColors().sequential.blue(5);
+  const online = blues[1];
+  const store = blues[3];
   return (
     <VStack width="min(540px, calc(100vw - 88px))">
       <Chart
@@ -42,8 +51,8 @@ export default function StackedBarChart() {
         }
         legend
         series={[
-          bar('online', {label: 'Online', stack: 'orders'}),
-          bar('store', {label: 'In store', stack: 'orders'}),
+          bar('online', {label: 'Online', stack: 'orders', color: online}),
+          bar('store', {label: 'In store', stack: 'orders', color: store}),
         ]}
       />
     </VStack>
