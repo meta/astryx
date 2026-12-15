@@ -58,10 +58,12 @@ record of its own that builds on this one.
     host app's runtime namespaces. The package reaches them only through
     plug-in points (FR2).
 
-  FR1 gap: the package's core carries a network layer, per-namespace HTTP
-  state (cookie jar, URL cache, sessions, and request handler) for a Preview
-  project's runtime with its cookie and cross-origin rules, and the Preview
-  boundary's capability gate, on iOS and on Android.
+  FR1 gap: on iOS and on Android, the package's core carries a network layer,
+  per-namespace HTTP state (cookie jar, URL cache, sessions, and request
+  handler) for a Preview project's runtime with its cookie and cross-origin
+  rules, and the Preview boundary's capability gate, and its storage modules
+  and file caches keep their data by the runtime's namespace, the app's or a
+  Preview project's.
 
 - **FR2 — Outside data and behavior enter through plug-in points named for
   their purpose.**
@@ -81,9 +83,8 @@ record of its own that builds on this one.
   FR2 gap: no record describes the plug-in points of the package's native
   registry: the namespace clearers, the client certificate provider, the
   external link handler, and the capability policy on iOS and on Android, and
-  on iOS also the namespace of a view, the namespace forced on the app's views,
-  the opened-URL claimer, the check for live Preview hosts, and the sealed
-  asset data.
+  on iOS also the namespace of a view, the opened-URL claimer, the check for
+  live Preview hosts, and the sealed asset data.
 
 - **FR3 — An add-on is a package of its own.**
   - An add-on is a separate package that brings native code, or a concern that
@@ -114,9 +115,10 @@ record of its own that builds on this one.
   - The package depends on no add-on, as it depends on no module package
     (`spec:AST-112/FR20`).
 
-  FR3 gap: the extension declaration format carries an add-on's usage strings
-  and Android permissions only, and the routes write nothing else for an
-  add-on.
+  FR3 gap: the extension declaration format holds no Info.plist key other than
+  usage strings, and the routes write an add-on's usage strings and Android
+  permissions only; its manifest components and `uses-feature` entries are
+  documentation that no route writes.
 
 - **FR4 — An app configures the platform API in JavaScript first.**
   - An app configures the package and its plug-in points from JavaScript,
@@ -144,14 +146,16 @@ record of its own that builds on this one.
 
 - This record adds the platform API's scope, plug-in point, add-on, and
   configuration rules on top of `spec:AST-112` FR5, FR20, and DEC-25 and
-  `spec:AST-140` FR1, FR9, and FR11, which stay as they are.
+  `spec:AST-140` FR1 and FR11, which stay as they are, and `spec:AST-140/FR9`
+  apart from the claims the next item names.
 - When this record ships, these current claims change, because FR1 places
   their concerns in add-ons or in the app: `spec:AST-140/FR9`'s bullet on the
   HTTP cache guarantees of clear on sign-out and its bullet on the MetricKit
   subscriber, the matching states of `spec:AST-140`'s FR9 and DEC-10
   verification rows, and `spec:AST-140/DEC-10`.
 - The code this record governs that differs from it: the package's network
-  layer and the Preview boundary's capability gate (FR1 gap), the host
+  layer, the Preview boundary's capability gate, and the runtime namespaces of
+  its storage modules and file caches (FR1 gap), the host
   services provider and the native registry's plug-in points (FR2 gaps), and
   the extension declaration format (FR3 gap).
 - A record that specifies a plug-in point or an add-on builds on this record.
