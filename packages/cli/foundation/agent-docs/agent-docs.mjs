@@ -115,7 +115,7 @@ export const REMOVE_LINE =
  * page or a build that is not shared still gets its doctor run.
  */
 const SHARE_LINE =
-  'When asked to share a page as one file, run `astryx experimental export <page.tsx>`: the file opens anywhere and its controls work; `--reverse` gets the source back. The export checks the file it writes, so a page you only share this way needs no doctor run.';
+  'When asked to share a page as one file, read `astryx experimental export --help` first, then run `astryx experimental export <page.tsx>`: the file opens anywhere and its controls work; `--reverse` gets the source back. The export checks the file it writes, so a page you only share this way needs no doctor run.';
 
 const MANAGED_MARKER_TEXT = /(?:ASTRYX|XDS):(START|END)/u;
 

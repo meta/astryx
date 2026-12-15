@@ -423,7 +423,7 @@ describe('generateCompressedIndex', () => {
 
   it('names the one-file share route after the workflow, only when the CLI has it', () => {
     const share =
-      'When asked to share a page as one file, run `astryx experimental export <page.tsx>`: the file opens anywhere and its controls work; `--reverse` gets the source back. The export checks the file it writes, so a page you only share this way needs no doctor run.';
+      'When asked to share a page as one file, read `astryx experimental export --help` first, then run `astryx experimental export <page.tsx>`: the file opens anywhere and its controls work; `--reverse` gets the source back. The export checks the file it writes, so a page you only share this way needs no doctor run.';
     const block = generateCompressedIndex('1.0.0', {topics: [], exportCheck: true});
     expect(block).toContain(share);
     expect(block.indexOf(share)).toBeLessThan(block.indexOf('RULES:'));
