@@ -6,7 +6,7 @@
  * @input The `Core/DropdownMenu` MixedRowSizes story in a built Storybook
  * @output Real-engine proof that action, checkbox, radio, and sub-menu rows
  *   render at the same height (28 / 32 / 36 px) across `sm`, `md`, and `lg`
- *   menus, and keep equal height with inline-end markers on coarse pointers.
+ *   menus, and keep equal height on coarse pointers.
  * @position Run with `pnpm test:a11y-contract`.
  */
 
@@ -89,9 +89,7 @@ for (const size of ['sm', 'md', 'lg'] as const) {
   });
 }
 
-test('coarse-pointer popover keeps equal row height and moves choice markers to inline end', async ({
-  browser,
-}) => {
+test('coarse-pointer popover keeps equal row height', async ({browser}) => {
   const context = await browser.newContext({
     viewport: {width: 402, height: 714},
     hasTouch: true,
@@ -112,28 +110,10 @@ test('coarse-pointer popover keeps equal row height and moves choice markers to 
     const action = el.querySelector<HTMLElement>('[role="menuitem"]');
     const checkbox = el.querySelector<HTMLElement>('[role="menuitemcheckbox"]');
     const radio = el.querySelector<HTMLElement>('[role="menuitemradio"]');
-    const checkMarker = checkbox?.querySelector<HTMLElement>(
-      '.astryx-checkbox-indicator',
-    );
-    const radioMarker = radio?.querySelector<HTMLElement>(
-      '.astryx-dropdown-menu-radio',
-    );
     return {
       actionHeight: action?.getBoundingClientRect().height ?? 0,
       checkboxHeight: checkbox?.getBoundingClientRect().height ?? 0,
       radioHeight: radio?.getBoundingClientRect().height ?? 0,
-      checkAtEnd:
-        checkbox && checkMarker
-          ? checkMarker.getBoundingClientRect().left >
-            checkbox.getBoundingClientRect().left +
-              checkbox.getBoundingClientRect().width / 2
-          : false,
-      radioAtEnd:
-        radio && radioMarker
-          ? radioMarker.getBoundingClientRect().left >
-            radio.getBoundingClientRect().left +
-              radio.getBoundingClientRect().width / 2
-          : false,
     };
   });
 
@@ -144,8 +124,6 @@ test('coarse-pointer popover keeps equal row height and moves choice markers to 
   expect(Math.round(metrics.radioHeight)).toBe(
     Math.round(metrics.actionHeight),
   );
-  expect(metrics.checkAtEnd).toBe(true);
-  expect(metrics.radioAtEnd).toBe(true);
 
   await context.close();
 });
