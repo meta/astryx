@@ -57,6 +57,12 @@ export const docs = {
       default: 'true',
     },
     {
+      name: 'startContent',
+      type: 'ReactNode',
+      description:
+        'Extra items at the start of the toolbar, before the undo and redo controls and a divider, such as an AI or insert control the editor puts first. The items sit inside the toolbar, so the arrow keys reach them with every other control.',
+    },
+    {
       name: 'endContent',
       type: 'ReactNode',
       description:

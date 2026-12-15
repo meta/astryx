@@ -2636,3 +2636,72 @@ describe('RichTextEditorToolbar end content', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('RichTextEditorToolbar start content', () => {
+  it('renders start content inside the toolbar, ahead of undo', () => {
+    render(
+      <RichTextEditor
+        label="Notes"
+        toolbar={
+          <RichTextEditorToolbar
+            startContent={<button type="button">Write with AI</button>}
+          />
+        }
+      />,
+    );
+    const toolbar = screen.getByRole('toolbar', {name: 'Text formatting'});
+    const start = screen.getByRole('button', {name: 'Write with AI'});
+    expect(toolbar).toContainElement(start);
+    const buttons = within(toolbar).getAllByRole('button');
+    expect(buttons.indexOf(start)).toBeLessThan(
+      buttons.indexOf(screen.getByRole('button', {name: 'Undo'})),
+    );
+  });
+
+  it('adds one divider after the start content', () => {
+    const separators = () =>
+      within(
+        screen.getByRole('toolbar', {name: 'Text formatting'}),
+      ).queryAllByRole('separator').length;
+    const {unmount} = render(
+      <RichTextEditor label="Notes" toolbar={<RichTextEditorToolbar />} />,
+    );
+    const withoutStart = separators();
+    unmount();
+    render(
+      <RichTextEditor
+        label="Notes"
+        toolbar={
+          <RichTextEditorToolbar
+            startContent={<button type="button">Write with AI</button>}
+          />
+        }
+      />,
+    );
+    expect(separators()).toBe(withoutStart + 1);
+  });
+
+  it.each([
+    ['an empty string', ''],
+    ['false', false],
+    ['true', true],
+    ['null', null],
+  ])('adds no divider for %s', (_name, value) => {
+    const separators = () =>
+      within(
+        screen.getByRole('toolbar', {name: 'Text formatting'}),
+      ).queryAllByRole('separator').length;
+    const {unmount} = render(
+      <RichTextEditor
+        label="Notes"
+        toolbar={<RichTextEditorToolbar startContent={value as ReactNode} />}
+      />,
+    );
+    const withStart = separators();
+    unmount();
+    render(
+      <RichTextEditor label="Notes" toolbar={<RichTextEditorToolbar />} />,
+    );
+    expect(withStart).toBe(separators());
+  });
+});

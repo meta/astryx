@@ -552,6 +552,17 @@ export interface RichTextEditorToolbarProps extends BaseProps<HTMLDivElement> {
    */
   hasNewTabLinks?: boolean;
   /**
+   * Extra items rendered at the start of the toolbar, before the undo and redo
+   * controls and a divider. The counterpart to `endContent`, for a
+   * product-specific control that belongs at the head of the row, such as an
+   * AI or insert action an editor's own design puts first.
+   *
+   * The items render inside the toolbar, so they join its roving tab stop and
+   * the arrow keys reach them like every other control. An item placed beside
+   * the toolbar instead becomes a second Tab stop.
+   */
+  startContent?: ReactNode;
+  /**
    * Extra items rendered at the end of the toolbar (after a divider). Use this
    * to compose product-specific controls (e.g. mentions, AI) alongside the
    * default formatting buttons.
@@ -586,6 +597,7 @@ export function RichTextEditorToolbar({
   hasLink = true,
   promptForUrl,
   hasNewTabLinks = true,
+  startContent,
   endContent,
   xstyle,
   ref,
@@ -782,6 +794,15 @@ export function RichTextEditorToolbar({
             role="group"
             aria-label={t('@astryx.richTextEditor.toolbar.actions')}
             xstyle={toolbarScrollStyles.actions}>
+            {isRenderable(startContent) && (
+              <>
+                {startContent}
+                <Divider
+                  orientation="vertical"
+                  xstyle={toolbarDividerStyles.vertical}
+                />
+              </>
+            )}
             <IconButton
               label={t('@astryx.richTextEditor.toolbar.undo')}
               icon={<DirectionalGlyph>{icon('undo')}</DirectionalGlyph>}
