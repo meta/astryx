@@ -713,7 +713,7 @@ marked _type_. `__tests__/navigation-readme.test.ts` fails when an export has no
 | `TabActions`      | `jumpTo`                                                                                     |
 | `NavigateOptions` | _type_ `navigate`'s third argument: `merge`, `pop`                                           |
 | `stackRouter`     | The stack's pure reducer, for tests and router adapters                                      |
-| `tabsRouter`      | The tabs' pure reducer                                                                       |
+| `tabsRouter`      | _Experimental._ The tabs' pure reducer                                                       |
 
 ### Types
 

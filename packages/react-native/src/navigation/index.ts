@@ -173,6 +173,7 @@ export {CommonActions, StackActions, TabActions} from './router/actions';
 export type {NavigateOptions} from './router/actions';
 /** The pure reducers, for tests and router adapters; apps use the navigators. */
 export {stackRouter} from './router/stackRouter';
+/** @experimental */
 export {tabsRouter} from './router/tabsRouter';
 
 // Types
