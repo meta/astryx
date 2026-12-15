@@ -17,7 +17,7 @@
  * - /packages/core/src/CodeDiff/CodeDiff.tsx (the caller)
  */
 
-import {editScript} from './diffTexts';
+import {MAX_EDIT_DISTANCE, editScript} from './diffTexts';
 
 /** Half-open `[start, end)` character range within one line. */
 export type InlineRange = readonly [start: number, end: number];
@@ -165,6 +165,12 @@ export function diffInlineRanges(
     b.map(piece => piece.text),
   );
   if (script.isReplacedBlock) {
+    return EMPTY;
+  }
+  // A one-sided middle skips the edit limit in `editScript`, so the limit is
+  // also checked here.
+  const kept = script.ops.filter(op => op.kind === 'context').length;
+  if (n + m - 2 * kept > MAX_EDIT_DISTANCE) {
     return EMPTY;
   }
   const oldChanged = new Array<boolean>(n).fill(true);

@@ -1094,6 +1094,42 @@ describe('CodeDiff', () => {
       expect(screen.getByText('a.ts → b.ts')).toBeInTheDocument();
     });
 
+    it('shows and infers from `path` for a deleted file with another oldPath', () => {
+      const texts = render(
+        <CodeDiff
+          source={{
+            before: 'const a = 1;\n',
+            after: null,
+            path: 'y.ts',
+            oldPath: 'z.md',
+          }}
+        />,
+      );
+      expect(statusOf()).toEqual(['Deleted']);
+      expect(screen.getByText('y.ts')).toBeInTheDocument();
+      expect(screen.queryByText('z.md')).toBeNull();
+      expect(
+        texts.container.querySelector('.astryx-token-keyword'),
+      ).not.toBeNull();
+      texts.unmount();
+      const patch = [
+        'diff --git a/z.md b/z.md',
+        'deleted file mode 100644',
+        '--- a/z.md',
+        '+++ /dev/null',
+        '@@ -1 +0,0 @@',
+        '-const a = 1;',
+        '',
+      ].join('\n');
+      const {container} = render(
+        <CodeDiff source={{patch, path: 'y.ts', oldPath: 'z.md'}} />,
+      );
+      expect(statusOf()).toEqual(['Deleted']);
+      expect(screen.getByText('y.ts')).toBeInTheDocument();
+      expect(screen.queryByText('z.md')).toBeNull();
+      expect(container.querySelector('.astryx-token-keyword')).not.toBeNull();
+    });
+
     it('reads a patch as written, without diffing it again', () => {
       const {container} = render(
         <CodeDiff

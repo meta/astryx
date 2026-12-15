@@ -1420,7 +1420,8 @@ export function CodeDiff({
       }),
     [before, after, patch, sourcePath, sourceOldPath, contextLines],
   );
-  const path = file.newPath ?? file.oldPath;
+  // The source's `path` wins. A deleted file's model keeps only its old path.
+  const path = sourcePath ?? file.newPath ?? file.oldPath;
   const language = languageProp ?? inferLanguage(path, codeLanguages);
   const displayPath =
     file.status === 'renamed' && file.oldPath != null && file.newPath != null

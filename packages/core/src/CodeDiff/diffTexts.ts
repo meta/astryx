@@ -55,7 +55,7 @@ function splitLines(value: string): string[] {
  * middle is shown as one replaced block. The search keeps a few arrays the
  * size of the input, so its memory does not grow with this limit.
  */
-const MAX_EDIT_DISTANCE = 10_000;
+export const MAX_EDIT_DISTANCE = 10_000;
 
 /**
  * Most search work, counted as changed-middle lines times edits. The search

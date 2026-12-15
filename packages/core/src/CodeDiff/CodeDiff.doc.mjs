@@ -30,7 +30,7 @@ const anatomy = [
     name: 'File path',
     required: false,
     description:
-      'The new path, the old path of a deleted file, or "old → new" for a renamed file. It reads left to right in every page direction.',
+      'The given `path`, else the new path, else the old path (a deleted file with no `path`), or "old → new" for a rename. It reads left to right in every page direction.',
   },
   {
     name: 'Status token',
