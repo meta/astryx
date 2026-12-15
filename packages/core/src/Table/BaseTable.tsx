@@ -790,6 +790,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
     `Windowing disabled: ${windowFallbackReason}. Rendering all rows.`,
     windowFallbackReason != null,
   );
+  const renderedKeys = new Set<string>();
   const isModuleActive =
     mode === 'data' &&
     admission.rowModel === 'flat' &&
@@ -799,9 +800,12 @@ function BaseTableInner<T extends Record<string, unknown>>({
     !windowAdmitted &&
     idKey != null &&
     // A module needs canonical identity. Table checks it privately: the rows
-    // keep their released keys and status.
+    // keep their released keys and status. A function key keeps its type, but
+    // React compares keys as strings, so 0 and "0" are one key.
     resolveTableIdentity(data ?? [], idKey, true).every(
-      row => row.identityStatus === 'valid',
+      row =>
+        row.identityStatus === 'valid' &&
+        renderedKeys.size < renderedKeys.add(`${row.key}`).size,
     );
   // An inert module passes every transform through. Admission reads the
   // columns of the named plugins, so the module's column transform applies
@@ -815,32 +819,27 @@ function BaseTableInner<T extends Record<string, unknown>>({
       )
     : resolvedColumns;
   // The messages exist only in development, so a production table carries
-  // none of their text. The checks stay inline for the bundler.
-  const accessibilitySourceDiagnostic =
-    process.env.NODE_ENV === 'production'
-      ? ''
-      : describeTableAccessibilitySource(
-          accessibilityProp,
-          plugins,
-          isTableAccessibilityModule,
-        );
-  const accessibilityActivityDiagnostic =
-    process.env.NODE_ENV === 'production'
-      ? ''
-      : accessibilityModule != null &&
-          !isModuleActive &&
-          isTableAccessibilityModule(accessibilityProp) &&
-          mode === 'data'
+  // none of their text and calls no diagnostic hook.
+  if (process.env.NODE_ENV !== 'production') {
+    // eslint-disable-next-line @eslint-react/rules-of-hooks, react-compiler/react-compiler -- the build sets the branch once, so every render calls the same hooks
+    useTableAccessibilityDiagnostics(
+      describeTableAccessibilitySource(
+        accessibilityProp,
+        plugins,
+        isTableAccessibilityModule,
+      ),
+      accessibilityModule != null &&
+        !isModuleActive &&
+        isTableAccessibilityModule(accessibilityProp) &&
+        mode === 'data'
         ? `The ${accessibilityModule.mode} accessibility module is inert because ${describeTableAccessibilityInertness(accessibilityModule, {rowModel: admission.rowModel, idKey, isRowWindowed: windowAdmitted, hasCallerRole: rest.role != null})}. The table keeps its native role and Tab order.`
         : isModuleActive &&
             rest['aria-label'] == null &&
             rest['aria-labelledby'] == null
           ? 'The accessibility module makes the table a composite widget, which needs an accessible name. Pass aria-label or aria-labelledby to Table.'
-          : '';
-  useTableAccessibilityDiagnostics(
-    accessibilitySourceDiagnostic,
-    accessibilityActivityDiagnostic,
-  );
+          : '',
+    );
+  }
   const logicalPositionColumns = useMemo(
     () =>
       new Set(
@@ -1503,7 +1502,7 @@ function BaseTableMount<T extends Record<string, unknown>>(
   }
   return (
     <BaseTableInner
-      key={`${hasRowsWindowing ? 'rows-windowed' : 'rows-unwindowed'}:${accessibilityModule?.mode}${generation}`}
+      key={`${hasRowsWindowing}:${accessibilityModule?.mode}:${generation}`}
       {...props}
       accessibility={accessibilityModule}
       {...(process.env.NODE_ENV === 'production'

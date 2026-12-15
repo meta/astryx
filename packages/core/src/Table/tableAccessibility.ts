@@ -12,10 +12,6 @@ import type {TableAccessibilityModule, TablePlugin} from './types';
 import {sharedWeakMap} from '../utils/sharedRealm';
 import {useDevWarningPerMessage} from '../hooks/useDevWarning';
 
-// Bundlers replace this value at build time. The declaration lets a product
-// without Node's types type-check this file.
-declare const process: {readonly env: {readonly NODE_ENV?: string}};
-
 // Only development diagnostics read the names.
 const pluginNames = /* @__PURE__ */ sharedWeakMap<object, string>(
   'table/table-accessibility/plugin-names',
@@ -61,7 +57,7 @@ export function describeTableAccessibilitySource<
   return '';
 }
 
-/** The Table facts that decide whether the module in effect is active. Internal. */
+/** The Table facts the inert-module diagnostic names. Internal. */
 export interface TableAccessibilityAdmissionInput {
   readonly rowModel: string;
   readonly idKey: unknown;
@@ -96,23 +92,16 @@ export function describeTableAccessibilityInertness(
 
 /**
  * Warns with the source and activity diagnostics, each on its own, so one
- * never hides the other. A production build calls an empty function.
+ * never hides the other. Only a development build calls it.
  */
-export const useTableAccessibilityDiagnostics: (
+export function useTableAccessibilityDiagnostics(
   sourceDiagnostic: string,
   activityDiagnostic: string,
-) => void =
-  process.env.NODE_ENV === 'production'
-    ? () => {}
-    : (sourceDiagnostic, activityDiagnostic) => {
-        useDevWarningPerMessage(
-          'Table',
-          sourceDiagnostic,
-          sourceDiagnostic !== '',
-        );
-        useDevWarningPerMessage(
-          'Table',
-          activityDiagnostic,
-          activityDiagnostic !== '',
-        );
-      };
+): void {
+  useDevWarningPerMessage('Table', sourceDiagnostic, sourceDiagnostic !== '');
+  useDevWarningPerMessage(
+    'Table',
+    activityDiagnostic,
+    activityDiagnostic !== '',
+  );
+}

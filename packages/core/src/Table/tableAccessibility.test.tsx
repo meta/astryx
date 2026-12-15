@@ -243,6 +243,41 @@ describe('Table accessibility slot: activity (FR5)', () => {
     expect(warnings(warn, 'a row has no unique valid key')).toHaveLength(1);
   });
 
+  it('counts function keys as the Table renders them: 0 and "0" are one key', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <Table
+        data={[
+          {id: 0, name: 'Alice'},
+          {id: '0', name: 'Bob'},
+        ]}
+        columns={[{key: 'name', header: 'Name'}]}
+        idKey={item => item.id}
+        aria-label="People"
+        accessibility={testGrid}
+      />,
+    );
+    expect(screen.queryByRole('grid')).toBeNull();
+    expect(warnings(warn, 'a row has no unique valid key')).toHaveLength(1);
+  });
+
+  it('turns a module on for unique number keys from a function idKey', () => {
+    render(
+      <Table
+        data={[
+          {id: 0, name: 'Alice'},
+          {id: 1, name: 'Bob'},
+        ]}
+        columns={[{key: 'name', header: 'Name'}]}
+        idKey={item => item.id}
+        aria-label="People"
+        accessibility={testGrid}
+      />,
+    );
+    expect(screen.getByRole('grid')).toBeInTheDocument();
+  });
+
   it('keeps a module inert in children mode, without a diagnostic', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     render(
