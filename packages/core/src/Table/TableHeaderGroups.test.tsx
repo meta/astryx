@@ -80,6 +80,11 @@ function styledWidth(col: HTMLTableColElement): string {
   );
 }
 
+/** A width a pointer drag holds, written as `calc(<n>px)`, as plain pixels. */
+function heldWidth(element: HTMLElement): string {
+  return element.style.width.replace(/^calc\((.*)\)$/, '$1');
+}
+
 describe('Table column header groups', () => {
   it('renders one group header row above the column header row', () => {
     render(
@@ -253,12 +258,106 @@ describe('Table column header groups', () => {
         bubbles: true,
       }),
     );
-    expect(cols[0].style.width).toBe('240px');
+    expect(heldWidth(cols[0])).toBe('240px');
     window.dispatchEvent(
       new PointerEvent('pointercancel', {pointerId: 1, bubbles: true}),
     );
     expect(cols[0].style.width).toBe('');
     expect(styledWidth(cols[0])).toBe('210px');
+  });
+
+  describe('a pointer drag in an uncontrolled table', () => {
+    const resizableColumns = quarterColumns.map(column => ({
+      ...column,
+      width: pixel(100),
+    }));
+    function Uncontrolled() {
+      const resize = useTableColumnResize<Sale>({
+        columns: resizableColumns as TableColumn<Record<string, unknown>>[],
+      });
+      return (
+        <GroupedTable
+          data={sales}
+          columns={resizableColumns}
+          aria-label="Sales"
+          plugins={{resize}}
+        />
+      );
+    }
+    function columnHeaders(): HTMLTableCellElement[] {
+      return Array.from(headerRows().at(-1)?.cells ?? []);
+    }
+    function regionHandle(): HTMLElement {
+      return within(columnHeaders()[0]).getByRole('separator');
+    }
+    function startDrag() {
+      fireEvent.pointerDown(regionHandle(), {clientX: 200, pointerId: 1});
+      window.dispatchEvent(
+        new PointerEvent('pointermove', {clientX: 260, pointerId: 1}),
+      );
+    }
+
+    it('holds each col with its header cell, and a cancel gives every col back its width, an earlier resize included', () => {
+      render(<Uncontrolled />);
+      act(() => {
+        fireEvent.keyDown(regionHandle(), {key: 'ArrowRight'});
+      });
+      const cols = columnElements();
+      const before = cols.map(col => col.style.width);
+      expect(before[0]).toMatch(/px$/);
+
+      startDrag();
+      const held = columnHeaders().flatMap((th, index) =>
+        th.style.width.startsWith('calc(') ? [index] : [],
+      );
+      expect(held.length).toBeGreaterThan(1);
+      for (const index of held) {
+        expect(cols[index].style.width).toBe(
+          columnHeaders()[index].style.width,
+        );
+      }
+
+      act(() => {
+        window.dispatchEvent(new PointerEvent('pointercancel', {pointerId: 1}));
+      });
+      expect(cols.map(col => col.style.width)).toEqual(before);
+    });
+
+    it("leaves each held col at its header cell's plain pixels on release", () => {
+      render(<Uncontrolled />);
+      const cols = columnElements();
+      startDrag();
+      act(() => {
+        window.dispatchEvent(
+          new PointerEvent('pointerup', {clientX: 260, pointerId: 1}),
+        );
+      });
+      const widths = cols.map(col => col.style.width).filter(Boolean);
+      expect(widths.length).toBeGreaterThan(1);
+      for (const [index, col] of cols.entries()) {
+        if (col.style.width !== '') {
+          expect(col.style.width).toMatch(/^\d+(\.\d+)?px$/);
+          expect(col.style.width).toBe(columnHeaders()[index].style.width);
+        }
+      }
+    });
+
+    it('keeps a col width a keyboard resize wrote during the drag', () => {
+      render(<Uncontrolled />);
+      const cols = columnElements();
+      startDrag();
+      act(() => {
+        fireEvent.keyDown(within(columnHeaders()[1]).getByRole('separator'), {
+          key: 'ArrowRight',
+        });
+      });
+      const written = cols.map(col => col.style.width);
+      act(() => {
+        window.dispatchEvent(new PointerEvent('pointercancel', {pointerId: 1}));
+      });
+      expect(cols.map(col => col.style.width)).toEqual(written);
+      expect(written.filter(Boolean).length).toBeGreaterThan(1);
+    });
   });
 
   it('puts a filler above a column a plugin adds, and keeps controls in the column header row', () => {
