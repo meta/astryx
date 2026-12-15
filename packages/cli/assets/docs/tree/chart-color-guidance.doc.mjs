@@ -415,8 +415,8 @@ export const docs = {
           headers: ['Part', 'Appearance'],
           rows: [
             [
-              'Tooltip card',
-              'Show the tooltip as a card above the chart. Use an Astryx `Card` with `--color-background-surface`, `--color-border`, `--radius-container`, and `--shadow-med` for the same surface treatment as `HoverCard`.',
+              'Hover card',
+              'Use an Astryx `HoverCard` for chart details. Open it above the chart on hover or keyboard focus, and make it available on tap.',
             ],
             [
               'Text',
