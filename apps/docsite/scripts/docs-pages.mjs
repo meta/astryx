@@ -619,24 +619,19 @@ export function mergeVisualizationTokenReference(pages, redirects) {
     !host.sections.some(section => section.id === 'guidelines-chart-styling')
   )
     return {pages, redirects};
-  const tokenGuides = new Set([
-    'categorical',
-    'sequential',
-    'diverging',
-    'semantic',
-  ]);
   const referenceColorTarget =
     '/docs/visualization-foundations?tab=guidelines#chart-styling-chart-marks';
-  const tokenSections = reference.sections.filter(section =>
-    tokenGuides.has(section.id),
-  );
   const destination = '/docs/visualization-foundations?tab=tokens';
-  const moved = {...redirects, 'visualization-references': destination};
+  const moved = {
+    ...redirects,
+    'visualization-references': destination,
+    // The Reference guide is gone; its color is described under Chart marks.
+    'visualization-references-chart-reference-colors': referenceColorTarget,
+  };
   for (const [slug, href] of Object.entries(redirects)) {
     if (!href.startsWith('/docs/visualization-references#')) continue;
     const anchor = href.split('#')[1];
-    if (tokenGuides.has(anchor)) moved[slug] = destination + '#' + anchor;
-    if (anchor === 'reference') moved[slug] = referenceColorTarget;
+    moved[slug] = destination + '#' + anchor;
   }
   for (const [guide, anchor] of [
     ['surface', 'chart-surface'],
@@ -650,15 +645,9 @@ export function mergeVisualizationTokenReference(pages, redirects) {
     moved[`visualization-references-chart-${guide}-tokens`] =
       `/docs/visualization-foundations?tab=guidelines#chart-styling-${anchor}`;
   }
-  const sections = tokenSections.map(section => ({
+  const sections = reference.sections.map(section => ({
     ...section,
     id: 'tokens-' + section.id,
-    content: section.content.filter(
-      block =>
-        section.id !== 'categorical' ||
-        block.type !== 'prose' ||
-        !block.text.startsWith('Each token’s light and dark value is in '),
-    ),
   }));
   return {
     pages: pages

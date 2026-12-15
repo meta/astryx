@@ -63,11 +63,11 @@ const weeklySales = {
 };
 
 const ranges = [
-  {upper: 10_000, label: 'Under $10k', token: '--color-data-blue-1'},
-  {upper: 15_000, label: '$10k to <$15k', token: '--color-data-blue-2'},
-  {upper: 20_000, label: '$15k to <$20k', token: '--color-data-purple-3'},
-  {upper: 25_000, label: '$20k to <$25k', token: '--color-data-purple-4'},
-  {upper: Infinity, label: '$25k or more', token: '--color-data-purple-5'},
+  {upper: 10_000, label: 'Under $10k', token: '--color-data-yellow-1'},
+  {upper: 15_000, label: '$10k to <$15k', token: '--color-data-shamrock-2'},
+  {upper: 20_000, label: '$15k to <$20k', token: '--color-data-teal-3'},
+  {upper: 25_000, label: '$20k to <$25k', token: '--color-data-blue-3'},
+  {upper: Infinity, label: '$25k or more', token: '--color-data-blue-4'},
 ] as const;
 const noData = 'No data';
 const dollars = new Intl.NumberFormat('en-US', {

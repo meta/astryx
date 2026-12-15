@@ -10,7 +10,7 @@ export const docs = {
   name: 'layout-and-interactions',
   placement: {parent: 'namespace:visualization', slot: 'guides', order: 20},
   title: 'Layout & interactions',
-  summary: 'Keep charts readable as their container size, data, and input methods change.',
+  summary: 'How charts adapt to space, data and input.',
   slots: {
     guides: {title: 'Guides', accepts: {kinds: ['generic']}},
   },
