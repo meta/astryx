@@ -27,15 +27,21 @@ export const docs = {
       title: 'Anatomy',
       content: [
         {
+          type: 'code',
+          lang: 'tsx',
+          label: 'Annotated chart',
+          code: "'use client';\n\n/**\n * @file Pairs the numbered anatomy key with a real chart and its details.\n * @input Illustrative weekly orders and a reference target.\n * @output A chart with anchored callouts and an accessible detail trigger.\n * @position Live example in the Data visualization anatomy guide.\n */\n\nimport * as stylex from '@stylexjs/stylex';\nimport {\n  Chart,\n  ChartAxis,\n  ChartGrid,\n  ChartLegend,\n  bar,\n  line,\n  referenceLine,\n  useChart,\n  useChartColors,\n} from '@astryxdesign/charts';\nimport {Button} from '@astryxdesign/core/Button';\nimport {HoverCard} from '@astryxdesign/core/HoverCard';\nimport {HStack, VStack} from '@astryxdesign/core/Layout';\nimport {Text} from '@astryxdesign/core/Text';\nimport {colorVars} from '@astryxdesign/core/theme/tokens.stylex';\n\nconst title = 'Weekly orders by sales channel';\nconst subtitle = 'June 1–28 · Weekly target: 80 orders per channel';\nconst data = [\n  {week: 'Jun 1', online: 35, store: 23},\n  {week: 'Jun 8', online: 47, store: 39},\n  {week: 'Jun 15', online: 66, store: 45},\n  {week: 'Jun 22', online: 71, store: 59},\n];\nconst detailIndex = 2;\nconst target = 80;\nconst styles = stylex.create({\n  overlay: {pointerEvents: 'none'},\n  leader: {stroke: colorVars['--color-text-accent'], strokeWidth: 1},\n  pin: {fill: colorVars['--color-text-accent']},\n  badge: {\n    fill: colorVars['--color-background-surface'],\n    stroke: colorVars['--color-text-accent'],\n    strokeWidth: 1.5,\n  },\n  digit: {\n    fill: colorVars['--color-text-accent'],\n    fontSize: 12,\n    fontWeight: 600,\n    textAnchor: 'middle',\n  },\n});\n\nfunction NumberMark({number}: {number: number}) {\n  return (\n    <>\n      <circle r={10} {...stylex.props(styles.badge)} />\n      <text y={4} {...stylex.props(styles.digit)}>\n        {number}\n      </text>\n    </>\n  );\n}\n\nfunction LabelMark({number}: {number: number}) {\n  return (\n    <svg aria-hidden=\"true\" width={24} height={24} viewBox=\"-12 -12 24 24\">\n      <NumberMark number={number} />\n    </svg>\n  );\n}\n\nfunction PlotCallouts() {\n  const {width, height, xScale, yScale} = useChart();\n  if (width < 100 || !('bandwidth' in xScale)) {\n    return null;\n  }\n  const center = (week: string) => (xScale(week) ?? 0) + xScale.bandwidth() / 2;\n  const detail = {\n    px: center(data[detailIndex].week),\n    py: yScale(data[detailIndex].store),\n  };\n  const mark = {px: center(data[1].week), py: yScale(data[1].online)};\n  const gridX = Math.max(10, width * 0.1);\n  const targetX = Math.max(36, width * 0.32);\n  const callouts = [\n    {number: 3, x: 19, y: height - 20, px: 0, py: height},\n    {number: 4, x: gridX, y: yScale(60) - 23, px: gridX, py: yScale(60)},\n    {\n      number: 6,\n      x: detail.px + 24,\n      y: detail.py + 23,\n      px: detail.px,\n      py: detail.py,\n    },\n    {\n      number: 7,\n      x: targetX,\n      y: yScale(target) - 23,\n      px: targetX,\n      py: yScale(target),\n    },\n    {number: 8, x: mark.px - 19, y: mark.py + 27, px: mark.px, py: mark.py + 8},\n  ];\n  return (\n    <g aria-hidden=\"true\" {...stylex.props(styles.overlay)}>\n      {callouts.map(({number, x, y, px, py}) => (\n        <g key={number}>\n          <line\n            x1={x}\n            y1={y}\n            x2={px}\n            y2={py}\n            {...stylex.props(styles.leader)}\n          />\n          <circle cx={px} cy={py} r={2} {...stylex.props(styles.pin)} />\n          <g transform={`translate(${x},${y})`}>\n            <NumberMark number={number} />\n          </g>\n        </g>\n      ))}\n    </g>\n  );\n}\n\nexport default function ChartAnatomy() {\n  const colors = useChartColors();\n  const [onlineColor, storeColor] = colors.categorical(2);\n  const detail = data[detailIndex];\n\n  return (\n    <VStack gap={3} width=\"min(540px, calc(100vw - 88px))\">\n      <VStack gap={1}>\n        <HStack gap={2} vAlign=\"center\">\n          <LabelMark number={1} />\n          <Text type=\"body\" weight=\"semibold\">\n            {title}\n          </Text>\n        </HStack>\n        <HStack gap={2} vAlign=\"center\">\n          <LabelMark number={2} />\n          <Text type=\"supporting\">{subtitle}</Text>\n        </HStack>\n      </VStack>\n      <Chart\n        aria-label={`${title}. ${subtitle}`}\n        data={data}\n        xKey=\"week\"\n        height={220}\n        yDomain={[0, 100]}\n        grid={<ChartGrid horizontal />}\n        axes={\n          <>\n            <ChartAxis position=\"left\" tickCount={5} />\n            <ChartAxis position=\"bottom\" />\n          </>\n        }\n        series={[\n          bar('online', {label: 'Online', color: onlineColor}),\n          line('store', {label: 'In-store', color: storeColor, dots: true}),\n          referenceLine({\n            y: target,\n            label: 'Target: 80 orders',\n            color: colors.semantic.neutral,\n            strokeDasharray: '4 4',\n          }),\n        ]}>\n        <PlotCallouts />\n      </Chart>\n      <HStack gap={3} wrap=\"wrap\" vAlign=\"center\" justify=\"between\">\n        <HStack gap={2} vAlign=\"center\">\n          <LabelMark number={5} />\n          <ChartLegend\n            items={[\n              {label: 'Online', color: onlineColor, type: 'bar'},\n              {label: 'In-store', color: storeColor, type: 'line'},\n            ]}\n          />\n        </HStack>\n        <HoverCard\n          touchTrigger=\"tap\"\n          content={\n            <VStack gap={1}>\n              <HStack gap={2} vAlign=\"center\">\n                <LabelMark number={6} />\n                <Text weight=\"semibold\">Week of June 15</Text>\n              </HStack>\n              <Text>Online: {detail.online} orders</Text>\n              <Text>In-store: {detail.store} orders</Text>\n            </VStack>\n          }>\n          <Button label=\"June 15 details\" size=\"sm\" variant=\"ghost\" />\n        </HoverCard>\n      </HStack>\n    </VStack>\n  );\n}",
+        },
+        {
           type: 'list',
           style: 'ordered',
           items: [
-            "Title: names the chart. It is also the chart's accessible name.",
+            "**Title:** names the chart. It is also the chart's accessible name.",
             'Subtitle: describes the chart.',
             'Axes: measures the values and places each category or point in time.',
             'Grid lines: help readers estimate values between axis labels.',
             "Legend: maps each series' color and shape to its name.",
-            'Tooltip: shows exact values at the position being read.',
+            'HoverCard: shows the exact values for a point in the chart.',
             'Annotation: adds context, such as reference lines, confidence bands, or error bars.',
             'Data marks: the bars, lines, areas, or dots.',
           ],
@@ -76,7 +82,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'For a small chart, use a data table: one row per x value, one column per series, and a caption. A tooltip is not a text alternative. `@astryxdesign/charts` renders a visually hidden data table when data rows × distinct data keys (annotations excluded) is 100 or less. For large data, see Layout & interactions › Large datasets and alternatives.',
+          text: 'For a small chart, use a data table: one row per x value, one column per series, and a caption. A tooltip is not a text alternative. `@astryxdesign/charts` renders a visually hidden data table when data rows × distinct data keys (annotations excluded) is 100 or less. For larger charts, see [how to provide a text alternative](/docs/visualization-layout-and-interactions?tab=guidelines#data-content-large-datasets-and-alternatives).',
         },
         {
           type: 'table',
@@ -126,11 +132,11 @@ export const docs = {
             ],
             [
               'Zero line',
-              'When the y-axis range spans zero, show a zero line so marks grow up and down from it. Its position follows the data, and its style is in Foundations › Axes and gridlines.',
+              'When the y-axis range spans zero, show a zero line so marks grow up and down from it. Its position follows the data. Follow the [axis and gridline styling guidance](/docs/visualization-foundations?tab=guidelines#chart-styling-axes-and-gridlines).',
             ],
             [
               'Tick labels',
-              "Labels need room to stay readable. When they don't fit, follow Layout & interactions › Labels and available space, which covers fewer ticks, shorter or wrapped labels, truncation, and rotation as a fallback.",
+              "Labels need room to stay readable. When they don't fit, [make room for labels](/docs/visualization-layout-and-interactions?tab=guidelines#layout-responsiveness-labels-and-available-space) before rotating them.",
             ],
             [
               'Units and formats',
@@ -193,17 +199,17 @@ export const docs = {
             ],
             [
               'Annotations',
-              'Annotations do not need to be shown in the legend as they carry their own labels. When a key helps, add a reference key with the same line treatment. See Foundations › Reference for details.',
+              'Annotations do not need to be shown in the legend as they carry their own labels. When a key helps, add a reference key with the same line treatment. See [how to style reference marks](/docs/visualization-foundations?tab=guidelines#chart-styling-chart-marks).',
             ],
             [
               'Color ramps',
-              'Show a legend when using sequential ramps on a single series. See Foundations › Sequential.',
+              'Show a legend when using sequential ramps on a single series. See [how to use sequential colors](/docs/visualization-foundations?tab=guidelines#color-sets-sequential).',
             ],
           ],
         },
         {
           type: 'prose',
-          text: 'See Foundations › Chart styling › Legends for more information on positioning, shape, and styling.',
+          text: 'Use the [legend styling guidance](/docs/visualization-foundations?tab=guidelines#chart-styling-legends) for placement and swatches.',
         },
         {
           type: 'heading',
@@ -235,7 +241,7 @@ export const docs = {
             'Grouped: Show one tooltip for every visible series at the hovered x value: the x value as its heading, then one row per series. With a single series, it shows the value alone.',
             'Nearest by x: Snap the tooltip to the x value nearest the pointer. The whole column above an x value is its hover area, so readers need not hit a thin line or a small dot.',
             'Hover indicator: On bars along a category axis, show a translucent band to highlight the hovered column. On lines and areas, use a vertical crosshair to mark the hovered x.',
-            "Hover dots: On lines and areas, a dot marks each series' value at the hovered x. Bars get no dots. See Foundations styling guidelines.",
+            "Hover dots: On lines and areas, a dot marks each series' value at the hovered x. Bars get no dots. See the [hover styling guidance](/docs/visualization-foundations?tab=guidelines#chart-styling).",
             "Placement: Snap and fix the tooltip to avoid unnecessary motion from following the pointer. Vertically align it to a point, crosshair or center of a bar and anchor it horizontally. Flip it near the chart's edge.",
             'Focus: The tooltip never takes focus. It is a description of the current position, not a control.',
           ],
@@ -303,7 +309,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: "In general, keep annotations out of the legend, the tooltip's series rows, and the series color order. Show a text label with its meaning and value inside the plot. Refer to Foundations for details on styling and labeling annotations.",
+          text: "In general, keep annotations out of the legend, the tooltip's series rows, and the series color order. Show a text label with its meaning and value inside the plot. See [how to style and label reference marks](/docs/visualization-foundations?tab=guidelines#chart-styling-chart-marks).",
         },
         {
           type: 'heading',

@@ -38,6 +38,13 @@ const loadRelatedCharts = () => import('./foundations-examples/RelatedCharts');
 const loadProductSeries = () => import('./foundations-examples/ProductSeries');
 
 const layoutExamples = {
+  'Annotated chart': {
+    section: 'anatomy',
+    anchorId: 'annotated-chart',
+    description:
+      'Match the numbers on the chart to the key below. Hover over, tab to, or tap June 15 details to see the exact counts for both channels.',
+    load: () => import('./foundations-examples/ChartAnatomy'),
+  },
   'Legend placement': {
     section: 'guidelines-layout-responsiveness',
     anchorId: 'legend-placement',
@@ -271,7 +278,8 @@ export function ReferenceDocView({
                 );
               }
               if (
-                section.id === 'guidelines-data-content' &&
+                (section.id === 'guidelines-data-content' ||
+                  section.id === 'how-many-series') &&
                 block.type === 'code' &&
                 block.label === 'Keep product series consistent'
               ) {
@@ -329,7 +337,10 @@ export function ReferenceDocView({
                 <ContentBlockRenderer
                   key={blockIndex}
                   block={block}
-                  richProse={richProse}
+                  richProse={
+                    richProse ||
+                    (section.id === 'anatomy' && block.type === 'list')
+                  }
                 />
               );
             })}

@@ -145,7 +145,6 @@ describe('route resolution', () => {
     expect(root?.sections.map(section => section.title)).toEqual([
       'Overview',
       'Choose a chart',
-      'Do you need a chart?',
       'Match the data to a chart type',
       'How many series',
       'Anatomy',
@@ -168,6 +167,40 @@ describe('route resolution', () => {
       expect(page?.category, slug).toBe('guide');
       expect(page?.parent, slug).toBe('visualization');
     }
+    const overviewLinks = root?.sections[0]?.content.find(
+      block => block.type === 'list',
+    );
+    expect(overviewLinks?.items).toEqual(
+      subpages.map(([slug, title]) => `[${title}](/docs/${slug})`),
+    );
+    const choose = root?.sections.find(
+      section => section.id === 'choose-a-chart',
+    );
+    expect(
+      choose?.content.some(
+        block =>
+          block.type === 'list' &&
+          block.items?.some(
+            item => typeof item === 'string' && item.includes('use a table'),
+          ),
+      ),
+    ).toBe(true);
+    expect(
+      root?.sections
+        .find(section => section.id === 'how-many-series')
+        ?.content.some(
+          block =>
+            block.type === 'code' &&
+            block.label === 'Keep product series consistent',
+        ),
+    ).toBe(true);
+    expect(
+      root?.sections
+        .find(section => section.id === 'anatomy')
+        ?.content.some(
+          block => block.type === 'code' && block.label === 'Annotated chart',
+        ),
+    ).toBe(true);
     // The sidebar lists the sub-pages under the overview.
     const entry = docsSidebarGroups(docTopics).guide.find(
       ({page}) => page.topic === 'visualization',
@@ -175,15 +208,6 @@ describe('route resolution', () => {
     expect(entry?.children.map(child => [child.topic, child.title])).toEqual(
       subpages,
     );
-    const links = root?.sections[0]?.content.find(
-      block => block.type === 'list',
-    );
-    expect(
-      links?.items?.map(item => {
-        const text = typeof item === 'string' ? item : item.text;
-        return text.split(':')[0];
-      }),
-    ).toEqual(subpages.map(([, title]) => title));
   });
 
   it('puts the palettes and semantic examples in the Styling Tokens tab', () => {

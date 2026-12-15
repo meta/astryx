@@ -1597,7 +1597,6 @@
     "type": "docs.detail",
     "sections": [
       "choose-a-chart",
-      "do-you-need-a-chart",
       "match-the-data-to-a-chart-type",
       "how-many-series"
     ],

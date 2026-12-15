@@ -4,6 +4,12 @@
  * @file `astryx docs visualization/choose-a-chart`: decide whether you need a chart, match the data to a chart type, and keep the number of series readable.
  */
 
+import {docs as layoutGuide} from './layout-and-interactions-about.doc.mjs';
+
+const groupedProducts = layoutGuide.sections
+  .flatMap(section => section.content)
+  .find(block => block.type === 'code' && block.label === 'Keep product series consistent');
+
 /** @type {import('@astryxdesign/cli/authoring').ReferenceDoc} */
 export const docs = {
   type: 'generic',
@@ -29,12 +35,6 @@ export const docs = {
           type: 'prose',
           text: 'Start from the question your reader is asking. Do they want to compare values, see change over time, see how two measures relate, or see how parts make up a whole? Then match the shape of your data to a chart type.',
         },
-      ],
-      id: 'choose-a-chart',
-    },
-    {
-      title: 'Do you need a chart?',
-      content: [
         {
           type: 'prose',
           text: 'Use a chart when the reader needs to see a pattern: a trend, a comparison, a distribution, or a relationship.',
@@ -48,7 +48,7 @@ export const docs = {
           ],
         },
       ],
-      id: 'do-you-need-a-chart',
+      id: 'choose-a-chart',
     },
     {
       title: 'Match the data to a chart type',
@@ -57,36 +57,36 @@ export const docs = {
           type: 'table',
           headers: ['What you want to show', 'Use'],
           rows: [
-            ['Compare values across a few categories', 'Bar chart'],
+            ['Compare values across a few categories', '[Bar chart](/docs/visualization-chart-types#bar-charts)'],
             [
               'A part-to-whole split across categories',
-              'Stacked bar chart, with few segments',
+              '[Stacked bar chart](/docs/visualization-chart-types#bar-charts-stacked-bar-chart), with few segments',
             ],
-            ['Compare sub-groups within each category', 'Grouped bar chart'],
-            ['Values on both sides of zero', 'Bar chart with negative values'],
-            ['A trend over time or another ordered x', 'Line chart'],
-            ['Cumulative or stacked volume over time', 'Stacked area chart'],
-            ['The relationship between two measures', 'Scatter chart'],
+            ['Compare sub-groups within each category', '[Grouped bar chart](/docs/visualization-chart-types#bar-charts-grouped-bar-chart)'],
+            ['Values on both sides of zero', '[Bar chart with negative values](/docs/visualization-chart-types#bar-charts)'],
+            ['A trend over time or another ordered x', '[Line chart](/docs/visualization-chart-types#line-charts)'],
+            ['Cumulative or stacked volume over time', '[Stacked area chart](/docs/visualization-chart-types#area-charts)'],
+            ['The relationship between two measures', '[Scatter chart](/docs/visualization-chart-types#scatter-charts)'],
             [
               'The distribution of one measure within categories',
-              'Scatter chart with points spread sideways within each category',
+              '[Scatter chart with points spread sideways](/docs/visualization-chart-types#scatter-charts) within each category',
             ],
             [
               'Uncertainty around values',
-              'A confidence band around a line, or error bars on bars or points',
+              '[A confidence band around a line or error bars on bars or points](/docs/visualization-chart-types#combining-marks-annotations)',
             ],
-            ['A target or threshold', 'A reference line or reference range'],
+            ['A target or threshold', '[A reference line or reference range](/docs/visualization-chart-types#combining-marks-annotations)'],
             [
               'Two measures with the same unit',
-              'Bars and a line on one y scale',
+              '[Bars and a line on one y scale](/docs/visualization-chart-types#combining-marks-bars-and-lines-on-one-y-scale)',
             ],
             [
               'Two measures with different units',
-              'Two aligned charts that share the x-axis (see Chart types › Combining marks: {@link generic:common-chart-types})',
+              '[Two aligned charts that share the x-axis](/docs/visualization-chart-types#combining-marks)',
             ],
-            ['Open, high, low, and close prices', 'Candlestick chart'],
-            ['Values that arrive live', 'Streaming line chart'],
-            ['Exact values to look up', 'A table'],
+            ['Open, high, low, and close prices', '[Candlestick chart](https://github.com/meta/astryx/blob/main/packages/charts/src/marks/candlestick.doc.mjs)'],
+            ['Values that arrive live', '[Streaming line chart](/docs/visualization-chart-types#line-charts)'],
+            ['Exact values to look up', '[A table](/components/Table)'],
           ],
         },
       ],
@@ -101,8 +101,9 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'See Foundations › Assign colors to series for additional details on series colors, their order, and what happens after the last color.',
+          text: 'When you need several series, learn how to [assign colors that stay consistent](/docs/visualization-foundations?tab=implementation#assign-colors-to-series).',
         },
+        ...(groupedProducts ? [groupedProducts] : []),
       ],
       id: 'how-many-series',
     },
