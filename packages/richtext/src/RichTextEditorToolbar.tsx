@@ -557,9 +557,11 @@ export interface RichTextEditorToolbarProps extends BaseProps<HTMLDivElement> {
    * product-specific control that belongs at the head of the row, such as an
    * AI or insert action an editor's own design puts first.
    *
-   * The items render inside the toolbar, so they join its roving tab stop and
-   * the arrow keys reach them like every other control. An item placed beside
-   * the toolbar instead becomes a second Tab stop.
+   * The items render inside the toolbar. A button, a link, an input or an
+   * element with a `tabindex` joins the toolbar's roving tab stop, so the
+   * arrow keys reach it like every other control; a select, a textarea or an
+   * editable region keeps a Tab stop of its own. An item rendered beside the
+   * toolbar is always a second Tab stop.
    */
   startContent?: ReactNode;
   /**
