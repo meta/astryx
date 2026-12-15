@@ -96,7 +96,8 @@ permissions: {}
 # (chore/merge-v*), and the build and audit jobs of a release-check a person or
 # the release tooling dispatches (one dispatched by github-actions[bot] stays
 # on standard runners, a cut-evidence run included). The release-check's short gating and join jobs
-# (release-authority, pr-a11y, a11y-contracts, pr-rtl) stay on ubuntu-slim. Arm jobs stay arm and x64 stay x64 on
+# (release-authority, pr-a11y, a11y-contracts, pr-rtl and release-check itself) take the same pool on that
+# dispatch, so the release-check needs no slim job. Arm jobs stay arm and x64 stay x64 on
 # both pools, so visual baselines and native builds see the same architecture.
 # GitHub runs only a few ubuntu-slim jobs at once, and other workflows fill
 # them. So every job behind a required context (build, test, docsite-test,
@@ -104,8 +105,7 @@ permissions: {}
 # take ubuntu-latest, which costs this public repository nothing. On a release
 # merge-back (chore/merge-v*), the required joins, the admission jobs and the
 # scope jobs take 4-core-ubuntu instead, so a release is not queued behind the
-# standard pool; the release-check's last job takes it on the release-check
-# dispatch, as its build and audit jobs do (required-context-runners.test.mjs).
+# standard pool (required-context-runners.test.mjs).
 #
 # One group per pull request (a fork's branch name can repeat across forks),
 # so a new push cancels the superseded run. Merge-queue entries and dispatches
@@ -495,7 +495,7 @@ jobs:
   release-authority:
     needs: [admission]
     if: github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check'
-    runs-on: ubuntu-slim
+    runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check' && github.triggering_actor != 'github-actions[bot]') && '4-core-ubuntu' || 'ubuntu-latest' }}
     permissions:
       contents: read
     outputs:
@@ -4730,7 +4730,7 @@ jobs:
   pr-a11y:
     needs: [pr-a11y-guards, pr-a11y-plan, pr-a11y-specs, run-labels]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (always() && ((github.event_name == 'pull_request' && needs.run-labels.outputs.a11y == 'true') || (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check'))) }}
-    runs-on: ubuntu-slim
+    runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check' && github.triggering_actor != 'github-actions[bot]') && '4-core-ubuntu' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -4895,7 +4895,7 @@ jobs:
     name: Accessibility spec-test contracts
     needs: [build-storybook, a11y-contracts-shard]
     if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check' }}
-    runs-on: ubuntu-slim
+    runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check' && github.triggering_actor != 'github-actions[bot]') && '4-core-ubuntu' || 'ubuntu-latest' }}
     permissions: {}
     steps:
       - name: Require every contract shard
@@ -7599,7 +7599,7 @@ jobs:
   pr-rtl:
     needs: [pr-rtl-shard, pr-rtl-merge, run-labels]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (always() && !cancelled() && ((github.event_name == 'pull_request' && needs.run-labels.outputs.rtl == 'true') || (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check'))) }}
-    runs-on: ubuntu-slim
+    runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check' && github.triggering_actor != 'github-actions[bot]') && '4-core-ubuntu' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       contents: read

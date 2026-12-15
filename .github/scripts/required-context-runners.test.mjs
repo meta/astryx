@@ -7,8 +7,9 @@
  *   docsite-test, and review-required through heavy-ci) and no admission job
  *   can run on ubuntu-slim; that the required joins, the admission jobs and the
  *   scope jobs take ubuntu-latest on a pull request and 4-core-ubuntu on a
- *   release merge-back; and that the release-check's last job and the release
- *   re-check take 4-core-ubuntu on a person's release dispatch
+ *   release merge-back; and that no job the release-check needs runs on
+ *   ubuntu-slim, its joins and the release re-check taking 4-core-ubuntu on a
+ *   person's release dispatch
  * @position Workflow contract test beside ci.yml's runner note. GitHub runs
  *   only a few ubuntu-slim jobs at once, and other workflows fill them, so a
  *   required check on slim waits behind them.
@@ -82,8 +83,23 @@ describe('required-context runners', () => {
     }
   });
 
-  it("runs the release-check's last job and the release re-check on 4-core-ubuntu for a person's release dispatch", () => {
-    expect(ci.jobs['release-check']['runs-on']).toBe(RELEASE_DISPATCH_RUNNER);
+  it('runs no job the release-check needs on ubuntu-slim', () => {
+    const onSlim = behind(ci.jobs, ['release-check']).filter(id =>
+      JSON.stringify(ci.jobs[id]['runs-on']).includes('ubuntu-slim'),
+    );
+    expect(onSlim).toEqual([]);
+  });
+
+  it("runs the release-check's joins and the release re-check on 4-core-ubuntu for a person's release dispatch", () => {
+    for (const id of [
+      'release-authority',
+      'pr-a11y',
+      'a11y-contracts',
+      'pr-rtl',
+      'release-check',
+    ]) {
+      expect(ci.jobs[id]['runs-on'], id).toBe(RELEASE_DISPATCH_RUNNER);
+    }
     for (const [id, job] of Object.entries(
       workflow('release-recheck.yml').jobs,
     )) {

@@ -90,6 +90,10 @@ const RELEASE_CHECK_JOBS = [
   'pr-visual',
   'pr-rtl-shard',
   'pr-rtl-merge',
+  'release-authority',
+  'pr-a11y',
+  'a11y-contracts',
+  'pr-rtl',
   'release-check',
 ];
 const RELEASE_GATE =
