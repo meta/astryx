@@ -14,10 +14,40 @@ export const docs = {
   ],
   params: [
     {
-      name: 'refs',
-      type: 'Array<Ref<T> | undefined>',
-      description: 'Up to six refs that should all receive the same element.',
-      required: true,
+      name: 'refA',
+      type: 'Ref<T>',
+      description: 'First ref to receive the element, usually the forwarded ref.',
+      required: false,
+    },
+    {
+      name: 'refB',
+      type: 'Ref<T>',
+      description: 'Second ref to receive the element, usually a local ref.',
+      required: false,
+    },
+    {
+      name: 'refC',
+      type: 'Ref<T>',
+      description: 'Optional third ref.',
+      required: false,
+    },
+    {
+      name: 'refD',
+      type: 'Ref<T>',
+      description: 'Optional fourth ref.',
+      required: false,
+    },
+    {
+      name: 'refE',
+      type: 'Ref<T>',
+      description: 'Optional fifth ref.',
+      required: false,
+    },
+    {
+      name: 'refF',
+      type: 'Ref<T>',
+      description: 'Optional sixth ref.',
+      required: false,
     },
   ],
   returns: [
@@ -30,7 +60,7 @@ export const docs = {
   ],
   usage: {
     description:
-      'Combines multiple object or callback refs into one stable callback ref. Use it when a component must forward a consumer ref while also attaching internal refs. Unlike calling mergeRefs during render, the callback identity stays stable across unrelated rerenders, so React does not detach and reattach the element.',
+      'Combines up to six object or callback refs, passed as separate arguments, into one stable callback ref: `const ref = useMergedRefs(forwardedRef, localRef)`. Each argument may be undefined; do not pass an array. Use it when a component must forward a consumer ref while also attaching internal refs. Unlike calling mergeRefs during render, the callback identity stays stable across unrelated rerenders, so React does not detach and reattach the element.',
     bestPractices: [
       {
         guidance: true,
@@ -53,9 +83,14 @@ export const docs = {
 /** @type {import('@astryxdesign/cli/authoring').HookTranslationDoc} */
 export const docsDense = {
   description:
-    'Combines object/callback refs into one stable callback ref. Identity changes only when an input ref changes, avoiding detach/attach churn from inline mergeRefs calls.',
+    'Combines up to six object/callback refs, passed as separate args (`useMergedRefs(forwardedRef, localRef)`, not an array), into one stable callback ref. Identity changes only when an input ref changes, avoiding detach/attach churn from inline mergeRefs calls.',
   paramDescriptions: {
-    refs: 'refs that should all receive the same element.',
+    refA: 'first ref, usually forwarded ref.',
+    refB: 'second ref, usually local ref.',
+    refC: 'optional third ref.',
+    refD: 'optional fourth ref.',
+    refE: 'optional fifth ref.',
+    refF: 'optional sixth ref.',
   },
   returnDescriptions: {
     ref: 'stable merged callback ref; changes only when an input ref changes.',

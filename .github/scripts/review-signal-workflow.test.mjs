@@ -67,6 +67,13 @@ async function runSignal({
   // The pull request's changed files, as both the compare and the file list
   // name them.
   files = [{filename: 'README.md', status: 'modified'}],
+  // The pull request's comments, oldest first.
+  comments = [],
+  // An Error deleteComment throws (a comment another run removed first).
+  deleteCommentError = null,
+  // Errors the comment read and the comment create throw.
+  listCommentsError = null,
+  createCommentError = null,
   // The spec-owner job's decision for a PR that changes no spec record.
   specStatuses = [
     {
@@ -93,6 +100,9 @@ async function runSignal({
     requestReviewers: vi.fn(),
     updateCheck: vi.fn(),
     graphql: vi.fn(),
+    createComment: vi.fn(),
+    updateComment: vi.fn(),
+    deleteComment: vi.fn(),
   };
   const getContent = vi.fn(async ({path: filePath, ref}) => {
     if (filePath === BACKOFF_PATH) {
@@ -152,6 +162,19 @@ async function runSignal({
       issues: {
         addLabels: mutations.addLabels,
         removeLabel: mutations.removeLabel,
+        listComments: vi.fn(async () => {
+          if (listCommentsError) throw listCommentsError;
+          return {data: comments};
+        }),
+        createComment: vi.fn(async input => {
+          mutations.createComment(input);
+          if (createCommentError) throw createCommentError;
+        }),
+        updateComment: mutations.updateComment,
+        deleteComment: vi.fn(async input => {
+          mutations.deleteComment(input);
+          if (deleteCommentError) throw deleteCommentError;
+        }),
         listEventsForTimeline: vi.fn(async () => {
           if (timeline instanceof Error) throw timeline;
           return {data: timeline};
@@ -175,7 +198,15 @@ async function runSignal({
       },
     },
   };
-  const core = {info: vi.fn(), warning: vi.fn(), setFailed: vi.fn()};
+  const summaryLines = [];
+  const summary = {
+    addRaw: vi.fn(text => {
+      summaryLines.push(text);
+      return summary;
+    }),
+    write: vi.fn(async () => summary),
+  };
+  const core = {info: vi.fn(), warning: vi.fn(), setFailed: vi.fn(), summary};
   const execute = new Function(
     'github',
     'context',
@@ -211,7 +242,7 @@ async function runSignal({
     },
     Buffer,
   );
-  return {github, core, mutations, getContent};
+  return {github, core, mutations, getContent, summaryLines};
 }
 
 function expectTrustedHelperRead(getContent) {
@@ -452,6 +483,216 @@ describe("an engineering owner's owner command re-evaluates the code half (spec:
         step => step.uses?.startsWith('actions/checkout@') || step.run,
       ),
     ).toBe(false);
+  });
+});
+
+describe("a comment's run, which reports on main's head, never turns it red for a pull request above GitHub's 3,000-file limit", () => {
+  // GitHub lists at most 3,000 files of a pull request.
+  const listed = Array.from({length: 3000}, (_, i) => ({
+    filename: `packages/core/src/F${i}.tsx`,
+    status: 'modified',
+  }));
+  const huge = {changedFiles: 5118, files: listed};
+  const ownerApproval = [
+    {
+      user: {login: 'engineer'},
+      state: 'APPROVED',
+      commit_id: HEAD,
+      submitted_at: REVIEWED_AT,
+    },
+  ];
+  const gates = h =>
+    h.mutations.createCommitStatus.mock.calls
+      .map(([status]) => status)
+      .filter(status => status.context === 'review-required');
+  const bot = {type: 'Bot', login: 'github-actions[bot]'};
+
+  it("still re-evaluates a draft's code half, so an owner's exact-head approval plus the command clears it (spec:AST-030 FR15)", async () => {
+    const h = await runSignal({
+      eventName: 'issue_comment',
+      draft: true,
+      reviews: ownerApproval,
+    });
+    expect(h.core.setFailed).not.toHaveBeenCalled();
+    expect(gates(h).at(-1)).toMatchObject({sha: HEAD, state: 'success'});
+  });
+
+  it("is neutral on main above the limit, while that pull request's gate stays pending, a draft's included", async () => {
+    for (const draft of [false, true]) {
+      const h = await runSignal({eventName: 'issue_comment', draft, ...huge});
+      expect(h.core.setFailed).not.toHaveBeenCalled();
+      expect(gates(h).length).toBeGreaterThan(0);
+      for (const gate of gates(h)) {
+        expect(gate).toMatchObject({sha: HEAD, state: 'pending'});
+      }
+      expect(gates(h)[0].description).toMatch(
+        /^Waiting on code review: above GitHub's 3,000-file limit; not classified\./,
+      );
+      expect(h.mutations.removeLabel).not.toHaveBeenCalledWith(
+        expect.objectContaining({name: 'needs:code-review'}),
+      );
+      expect(h.mutations.createComment).toHaveBeenCalledOnce();
+      expect(h.mutations.createComment.mock.calls[0][0].body).toContain(
+        'GitHub returned 3000 of 5118 changed files',
+      );
+      expect(h.summaryLines.join('')).toMatch(
+        /PR #42: GitHub returned 3000 of 5118 changed files/,
+      );
+    }
+  });
+
+  it("clears the code half above the limit on an engineering owner's exact-head approval, and only the code half", async () => {
+    const cleared = await runSignal({
+      eventName: 'issue_comment',
+      reviews: ownerApproval,
+      ...huge,
+    });
+    expect(cleared.core.setFailed).not.toHaveBeenCalled();
+    expect(gates(cleared).at(-1)).toMatchObject({sha: HEAD, state: 'success'});
+    expect(cleared.mutations.removeLabel).toHaveBeenCalledWith(
+      expect.objectContaining({name: 'needs:code-review'}),
+    );
+    expect(cleared.mutations.createComment).not.toHaveBeenCalled();
+    // The spec half is still waiting (no exact-head /approve-spec): the gate stays pending.
+    const specWaiting = await runSignal({
+      eventName: 'issue_comment',
+      reviews: ownerApproval,
+      ...huge,
+      specStatuses: [
+        {
+          context: 'spec-owner-approval',
+          state: 'pending',
+          description: 'Mirrors review-required · spec waiting (eng)',
+          creator: {login: 'github-actions[bot]'},
+        },
+      ],
+    });
+    for (const gate of gates(specWaiting)) {
+      expect(gate).toMatchObject({sha: HEAD, state: 'pending'});
+    }
+    // An approval of an older head clears nothing.
+    const older = await runSignal({
+      eventName: 'issue_comment',
+      reviews: [{...ownerApproval[0], commit_id: OLD_BASE}],
+      ...huge,
+    });
+    expect(gates(older).at(-1)).toMatchObject({state: 'pending'});
+  });
+
+  it("clears an engineering owner's own pull request, and gives the review app no effect above the limit", async () => {
+    const own = await runSignal({
+      eventName: 'issue_comment',
+      author: {login: 'engineer', type: 'User'},
+      ...huge,
+    });
+    expect(gates(own).at(-1)).toMatchObject({sha: HEAD, state: 'success'});
+    const app = await runSignal({
+      eventName: 'issue_comment',
+      reviewApp: 'review-app[bot]',
+      permission: 'write',
+      reviews: [
+        {
+          user: {login: 'review-app[bot]', type: 'Bot'},
+          state: 'APPROVED',
+          commit_id: HEAD,
+          submitted_at: REVIEWED_AT,
+        },
+      ],
+      ...huge,
+    });
+    for (const gate of gates(app)) {
+      expect(gate).toMatchObject({state: 'pending'});
+    }
+  });
+
+  it('keeps one marker comment: refreshes it in place, and removes a second one two racing commands posted', async () => {
+    const first = await runSignal({eventName: 'issue_comment', ...huge});
+    const body = first.mutations.createComment.mock.calls[0][0].body;
+    const raced = await runSignal({
+      eventName: 'issue_comment',
+      ...huge,
+      changedFiles: 5200,
+      comments: [
+        {id: 7, user: bot, body},
+        {id: 8, user: {login: 'someone', type: 'User'}, body},
+        {id: 9, user: bot, body},
+      ],
+    });
+    expect(raced.mutations.createComment).not.toHaveBeenCalled();
+    expect(raced.mutations.updateComment).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        comment_id: 7,
+        body: expect.stringContaining('3000 of 5200'),
+      }),
+    );
+    expect(raced.mutations.deleteComment).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({comment_id: 9}),
+    );
+    // Another run removed the second marker first: its 404 is done, and the run does not fail.
+    const late = await runSignal({
+      eventName: 'issue_comment',
+      ...huge,
+      comments: [
+        {id: 7, user: bot, body},
+        {id: 9, user: bot, body},
+      ],
+      deleteCommentError: Object.assign(new Error('Not Found'), {status: 404}),
+    });
+    expect(late.core.setFailed).not.toHaveBeenCalled();
+    expect(late.core.warning).not.toHaveBeenCalledWith(
+      expect.stringContaining('second marker'),
+    );
+    const same = await runSignal({
+      eventName: 'issue_comment',
+      ...huge,
+      comments: [{id: 7, user: bot, body}],
+    });
+    expect(same.mutations.createComment).not.toHaveBeenCalled();
+    expect(same.mutations.updateComment).not.toHaveBeenCalled();
+    expect(same.mutations.deleteComment).not.toHaveBeenCalled();
+  });
+
+  it('never fails the run on main for the comment: a failed post or a failed read warns, and the gate is still pending', async () => {
+    for (const fault of [
+      {
+        createCommentError: Object.assign(new Error('Server Error'), {
+          status: 502,
+        }),
+      },
+      {
+        listCommentsError: Object.assign(new Error('Server Error'), {
+          status: 502,
+        }),
+      },
+    ]) {
+      const h = await runSignal({
+        eventName: 'issue_comment',
+        ...huge,
+        ...fault,
+      });
+      expect(h.core.setFailed).not.toHaveBeenCalled();
+      expect(h.core.warning).toHaveBeenCalledWith(
+        expect.stringMatching(/marker comment/),
+      );
+      expect(gates(h).at(-1)).toMatchObject({sha: HEAD, state: 'pending'});
+    }
+  });
+
+  it('keeps every other path as it was: a pull request event above the limit, and a short list at or below it, still fail closed', async () => {
+    const event = await runSignal({
+      eventName: 'pull_request_target',
+      action: 'synchronize',
+      ...huge,
+    });
+    expect(event.core.setFailed).toHaveBeenCalled();
+    expect(event.mutations.createCommitStatus).not.toHaveBeenCalled();
+    const short = await runSignal({
+      eventName: 'issue_comment',
+      changedFiles: 400,
+      files: listed.slice(0, 399),
+    });
+    expect(short.core.setFailed).toHaveBeenCalled();
+    expect(short.mutations.createComment).not.toHaveBeenCalled();
   });
 });
 
@@ -731,6 +972,139 @@ describe('review-signal review-app approval for write-access authors', () => {
     ).not.toHaveBeenCalled();
     expect(gateStatus(mutations)).toEqual([
       expect.objectContaining({state: 'pending'}),
+    ]);
+  });
+});
+
+describe('review-signal: only an engineering owner clears a change in React Native lab', () => {
+  const APP = 'review-app[bot]';
+  const appApproval = {
+    user: {login: APP, type: 'Bot'},
+    state: 'APPROVED',
+    commit_id: HEAD,
+    submitted_at: REVIEWED_AT,
+  };
+  const ownerApproval = {
+    user: {login: 'engineer'},
+    state: 'APPROVED',
+    commit_id: HEAD,
+    submitted_at: REVIEWED_AT,
+  };
+  const nativeFile = {
+    filename: 'packages/react-native/src/Button/Button.tsx',
+    status: 'modified',
+  };
+  const gateStatus = mutations =>
+    mutations.createCommitStatus.mock.calls.map(([input]) => ({
+      state: input.state,
+      description: input.description,
+    }));
+
+  it("lets an engineering owner's pull request self-serve", async () => {
+    const {mutations} = await runSignal({
+      eventName: 'pull_request_target',
+      author: {login: 'engineer', type: 'User'},
+      files: [nativeFile],
+      reviewApp: APP,
+    });
+
+    expect(gateStatus(mutations)).toEqual([
+      {state: 'success', description: 'No code review required.'},
+    ]);
+  });
+
+  it("keeps a write-access author's pull request pending when only the review app approves", async () => {
+    const {mutations} = await runSignal({
+      eventName: 'pull_request_target',
+      files: [nativeFile],
+      reviews: [appApproval],
+      reviewApp: APP,
+    });
+
+    expect(gateStatus(mutations)).toEqual([
+      {
+        state: 'pending',
+        description: expect.stringContaining('React Native lab'),
+      },
+    ]);
+  });
+
+  it("gates a design owner's change there, which elsewhere self-serves", async () => {
+    const {mutations} = await runSignal({
+      eventName: 'pull_request_target',
+      author: {login: 'designer', type: 'User'},
+      files: [nativeFile],
+    });
+
+    expect(gateStatus(mutations)).toEqual([
+      {
+        state: 'pending',
+        description: 'Waiting on code review: React Native lab',
+      },
+    ]);
+  });
+
+  it('keeps a mixed-path pull request pending when only the review app approves', async () => {
+    const {mutations} = await runSignal({
+      eventName: 'pull_request_target',
+      changedFiles: 2,
+      files: [{filename: 'README.md', status: 'modified'}, nativeFile],
+      reviews: [appApproval],
+      reviewApp: APP,
+    });
+
+    expect(gateStatus(mutations)).toEqual([
+      expect.objectContaining({state: 'pending'}),
+    ]);
+  });
+
+  it("gates a bot's change there, which elsewhere is exempt", async () => {
+    const {mutations} = await runSignal({
+      eventName: 'pull_request_target',
+      author: {login: 'dependabot[bot]', type: 'Bot'},
+      files: [
+        {filename: 'packages/react-native/package.json', status: 'modified'},
+      ],
+      reviewApp: APP,
+    });
+
+    expect(gateStatus(mutations)).toEqual([
+      {
+        state: 'pending',
+        description:
+          'Waiting on code review: public API surface change, React Native lab',
+      },
+    ]);
+    expect(mutations.removeLabel).not.toHaveBeenCalledWith(
+      expect.objectContaining({name: 'needs:code-review'}),
+    );
+  });
+
+  it("clears a bot's change there on an engineering owner's approval", async () => {
+    const {mutations} = await runSignal({
+      eventName: 'pull_request_target',
+      author: {login: 'dependabot[bot]', type: 'Bot'},
+      files: [
+        {filename: 'packages/react-native/package.json', status: 'modified'},
+      ],
+      reviews: [ownerApproval],
+    });
+
+    expect(gateStatus(mutations)).toEqual([
+      {state: 'success', description: 'Cleared by code-owner approval.'},
+    ]);
+  });
+
+  it("clears with an engineering owner's exact-head approval", async () => {
+    const {mutations} = await runSignal({
+      eventName: 'pull_request_target',
+      files: [nativeFile],
+      reviews: [appApproval, ownerApproval],
+      reviewApp: APP,
+    });
+
+    expect(gateStatus(mutations)).toEqual([
+      {state: 'success', description: 'Cleared by code-owner approval.'},
     ]);
   });
 });

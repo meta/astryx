@@ -8,7 +8,8 @@
 #   needs:code-review   — HIGH-RISK code areas: a new package, a new
 #                         component/module (in core — NOT lab, which is the
 #                         canary staging area), any runtime change under
-#                         core/src, or public API surface, NOT confined to
+#                         core/src, public API surface, or any change in
+#                         React Native lab, NOT confined to
 #                         low-risk areas (themes, templates, sandbox, storybook,
 #                         docsite). Requests review from CODEOWNERS. ENGOWNERS
 #                         self-serve code. A DESIGNOWNER author also self-serves
@@ -33,7 +34,8 @@
 # owner approves (code → CODEOWNER; design → DESIGNOWNER
 # or CODEOWNER). For an author with write or admin permission, the review
 # app named in vars.REVIEW_APP also clears the code gate with its latest
-# approval on the exact head. Code detection is path-based and deterministic; design adds a
+# approval on the exact head outside React Native lab, where only an
+# engineering owner's approval clears it. Code detection is path-based and deterministic; design adds a
 # content-based diff score (deterministic too — same diff, same score).
 #
 # HARD GATE (code review only): this emits a "review-required" COMMIT STATUS.
@@ -281,7 +283,8 @@ jobs:
             // Bots (Dependabot, github-actions, etc.) are our own automation,
             // not community contributors, and their PRs (dep bumps, chores) are
             // mechanical and CI-gated. Exempt them from both the review gates
-            // and the community label entirely.
+            // and the community label. In React Native lab only an engineering
+            // owner clears a change, a bot's included (below).
             const authorIsBot = pr.user.type === 'Bot' || /\[bot\]$/.test(author);
 
             // --- Owner sets come from repo VARIABLES (vars.ENGOWNERS /
@@ -352,11 +355,185 @@ jobs:
               return gate;
             }
 
+            // --- Changed files, at the event's head. ---
+            // The status and its diff always describe the event's head: the
+            // compare of the event's base and head SHAs names that head's
+            // files, while the pull request's own lists can already show a
+            // newer push. A compare names at most COMPARE_FILES files, so a
+            // larger pull request reads its file list and then confirms that
+            // the pull request still points at the event's head.
+            const COMPARE_FILES = 300;
+            const GITHUB_FILE_LIMIT = 3000;
+            const UNCLASSIFIABLE_MARKER = '<!-- review-signal:above-file-limit -->';
+            async function holdUnclassifiable(listed) {
+              const counts = `GitHub returned ${listed} of ${pr.changed_files} changed files`;
+              const limit = GITHUB_FILE_LIMIT.toLocaleString('en-US');
+              // The code half clears only as an engineering owner clears it on
+              // every path (spec:AST-030 FR15): their own pull request, or their
+              // approval of this exact head. The review app's verdict has no
+              // effect without the full file list. The spec half is the
+              // spec-owner job's, which holds an unread list pending.
+              let ownerCleared = authorIsEng;
+              if (!ownerCleared) {
+                try {
+                  const reviews = await github.paginate(github.rest.pulls.listReviews, {
+                    owner, repo, pull_number: pr.number, per_page: 100,
+                  });
+                  const headPushedAt = await reviewDecision.readHeadPushedAt({
+                    github, owner, repo, sha: pr.head.sha,
+                  });
+                  ownerCleared = reviewDecision.resolveReviewApprovals({
+                    reviews,
+                    headSha: pr.head.sha,
+                    headPushedAt,
+                    engOwners,
+                    designOwners,
+                    engineeringOwnerOnly: true,
+                  }).codeApproved;
+                } catch (e) {
+                  core.warning(`Could not resolve exact-head reviews; the code half stays pending: ${e.message}`);
+                }
+              }
+              await publishReviewGate(
+                !ownerCleared,
+                ownerCleared
+                  ? (authorIsEng
+                      ? `Engineering-owner PR above GitHub's ${limit}-file limit.`
+                      : reviewDecision.OWNER_CLEARED_TEXT)
+                  // The prefix marks the code half as owed: the spec-owner job
+                  // and review-clear read a pending gate as code review only by it.
+                  : `Waiting on code review: above GitHub's ${limit}-file limit; not classified.`,
+              );
+              const hasCode = pr.labels.some((l) => l.name === CODE);
+              if (!ownerCleared && !hasCode) {
+                await github.rest.issues.addLabels({
+                  owner, repo, issue_number: pr.number, labels: [CODE],
+                });
+              } else if (ownerCleared && hasCode) {
+                try {
+                  await github.rest.issues.removeLabel({
+                    owner, repo, issue_number: pr.number, name: CODE,
+                  });
+                } catch (e) {
+                  core.warning(`Could not remove ${CODE}: ${e.message}`);
+                }
+              }
+              const body = `${UNCLASSIFIABLE_MARKER}\n` +
+                `Review signals can't be classified for a pull request above GitHub's ` +
+                `${limit}-file limit (${counts}). ` +
+                (ownerCleared
+                  ? `An engineering owner cleared the code review at head ${pr.head.sha.slice(0, 7)}.`
+                  : '`review-required` stays pending until an engineering owner approves this ' +
+                    'exact head; or split the change.');
+              // One marker: the oldest is kept and updated, and any other (two
+              // commands at once can each post one) is removed. A cleared pull
+              // request gets no new comment.
+              // The comment is advice: no read or write of it fails this run on
+              // main, and the gate above is already written.
+              let markers = null;
+              try {
+                const comments = await github.paginate(github.rest.issues.listComments, {
+                  owner, repo, issue_number: pr.number, per_page: 100,
+                });
+                markers = comments.filter((c) =>
+                  c.user?.type === 'Bot' && (c.body || '').startsWith(UNCLASSIFIABLE_MARKER));
+              } catch (e) {
+                core.warning(`Could not read the comments; the marker comment is not written: ${e.message}`);
+              }
+              if (!markers) {
+                // Nothing to post or refresh without the comment list.
+              } else if (!markers.length) {
+                if (!ownerCleared) {
+                  try {
+                    await github.rest.issues.createComment({
+                      owner, repo, issue_number: pr.number, body,
+                    });
+                  } catch (e) {
+                    core.warning(`Could not post the marker comment: ${e.message}`);
+                  }
+                }
+              } else if (markers[0].body !== body) {
+                try {
+                  await github.rest.issues.updateComment({
+                    owner, repo, comment_id: markers[0].id, body,
+                  });
+                } catch (e) {
+                  core.warning(`Could not update the marker comment: ${e.message}`);
+                }
+              }
+              // Another command's run can remove the same extra first: a 404
+              // is done, and no comment write fails this run on main.
+              for (const extra of (markers ?? []).slice(1)) {
+                try {
+                  await github.rest.issues.deleteComment({
+                    owner, repo, comment_id: extra.id,
+                  });
+                } catch (e) {
+                  if (e.status !== 404) core.warning(`Could not remove a second marker comment: ${e.message}`);
+                }
+              }
+              const why = `PR #${pr.number}: ${counts}, above its ${GITHUB_FILE_LIMIT}-file limit; ` +
+                `review signals not classified; code half ${ownerCleared ? 'cleared by an engineering owner' : 'pending'}.`;
+              core.info(why);
+              if (core.summary) await core.summary.addRaw(`${why}\n`).write();
+            }
+            const basehead = `${pr.base.sha}...${pr.head.sha}`;
+            let allFiles;
+            if (pr.changed_files <= COMPARE_FILES) {
+              const { data: compared } =
+                await github.rest.repos.compareCommitsWithBasehead({
+                  owner, repo, basehead,
+                });
+              allFiles = compared.files ?? [];
+            } else {
+              allFiles = await github.paginate(github.rest.pulls.listFiles, {
+                owner, repo, pull_number: pr.number, per_page: 100,
+              });
+              const { data: current } = await github.rest.pulls.get({
+                owner, repo, pull_number: pr.number,
+              });
+              if (current.head.sha !== pr.head.sha) {
+                core.info(
+                  `PR #${pr.number} moved from ${pr.head.sha} to ${current.head.sha} while its files were read; the run for the newer head decides.`,
+                );
+                return;
+              }
+            }
+            if (allFiles.length !== pr.changed_files) {
+              // GitHub lists at most GITHUB_FILE_LIMIT files of a pull request.
+              // A comment's run reports on the default branch's head, so such a
+              // pull request must not turn that check red: its own gate stays
+              // pending (never success), and one marker comment says why.
+              if (
+                context.eventName === 'issue_comment' &&
+                pr.changed_files > GITHUB_FILE_LIMIT &&
+                allFiles.length < pr.changed_files
+              ) {
+                await holdUnclassifiable(allFiles.length);
+                return;
+              }
+              throw new Error(
+                `GitHub returned ${allFiles.length} of ${pr.changed_files} changed files; refusing to classify an incomplete PR.`,
+              );
+            }
+            // A change is excluded as a safe-space change only when both its
+            // current and previous path are safe. This keeps unsafe→safe and
+            // Core→safe renames visible and fail-closed.
+            const {files, hasSafeBoundaryRename, paths} =
+              reviewDecision.classifyReviewSignalPaths(allFiles);
+            const isSafeSpace = reviewDecision.isSafeSpace;
+
             // Bot PRs: no gate, no community label. Set the check to success so
             // a required "review-required" doesn't block them, drop any stray
             // gate/community labels, and stop. A pull request the review app
-            // opens instead waits for a trainer pass (spec:AST-030 FR15).
-            if (authorIsBot) {
+            // opens instead waits for a trainer pass (spec:AST-030 FR15). In
+            // React Native lab only an engineering owner clears a change, so a
+            // bot's change there takes the gate below.
+            const botNeedsEngineeringOwner =
+              authorIsBot &&
+              !reviewDecision.needsTrainerPass({author, reviewApp: process.env.REVIEW_APP}) &&
+              reviewDecision.touchesReactNativeLab(paths);
+            if (authorIsBot && !botNeedsEngineeringOwner) {
               core.info(`@${author} is a bot — exempt from review gates.`);
               const current = pr.labels.map((l) => l.name);
               for (const name of [CODE, DESIGN, COMMUNITY]) {
@@ -395,49 +572,6 @@ jobs:
               await publishReviewGate(false, 'Automated (bot) PR — exempt from code review.');
               return;
             }
-
-
-            // --- Changed files, at the event's head. ---
-            // The status and its diff always describe the event's head: the
-            // compare of the event's base and head SHAs names that head's
-            // files, while the pull request's own lists can already show a
-            // newer push. A compare names at most COMPARE_FILES files, so a
-            // larger pull request reads its file list and then confirms that
-            // the pull request still points at the event's head.
-            const COMPARE_FILES = 300;
-            const basehead = `${pr.base.sha}...${pr.head.sha}`;
-            let allFiles;
-            if (pr.changed_files <= COMPARE_FILES) {
-              const { data: compared } =
-                await github.rest.repos.compareCommitsWithBasehead({
-                  owner, repo, basehead,
-                });
-              allFiles = compared.files ?? [];
-            } else {
-              allFiles = await github.paginate(github.rest.pulls.listFiles, {
-                owner, repo, pull_number: pr.number, per_page: 100,
-              });
-              const { data: current } = await github.rest.pulls.get({
-                owner, repo, pull_number: pr.number,
-              });
-              if (current.head.sha !== pr.head.sha) {
-                core.info(
-                  `PR #${pr.number} moved from ${pr.head.sha} to ${current.head.sha} while its files were read; the run for the newer head decides.`,
-                );
-                return;
-              }
-            }
-            if (allFiles.length !== pr.changed_files) {
-              throw new Error(
-                `GitHub returned ${allFiles.length} of ${pr.changed_files} changed files; refusing to classify an incomplete PR.`,
-              );
-            }
-            // A change is excluded as a safe-space change only when both its
-            // current and previous path are safe. This keeps unsafe→safe and
-            // Core→safe renames visible and fail-closed.
-            const {files, hasSafeBoundaryRename, paths} =
-              reviewDecision.classifyReviewSignalPaths(allFiles);
-            const isSafeSpace = reviewDecision.isSafeSpace;
 
             // Two DIFFERENT categories — do not conflate them:
             //
@@ -500,6 +634,10 @@ jobs:
             if (apiSurface && !newPackage && !newComponent) {
               codeReasons.push('public API surface change');
             }
+            // In React Native lab only an engineering owner clears a change, so
+            // a change there is high-risk whatever it changes.
+            const engineeringOwnerOnly = reviewDecision.touchesReactNativeLab(paths);
+            if (engineeringOwnerOnly) codeReasons.push('React Native lab');
             const coreChange = paths.some(isCoreRuntime);
 
             // ============ DESIGN-AFFECTING ============
@@ -645,7 +783,7 @@ jobs:
             // appearance-only exception below is available only to a DESIGNOWNER;
             // external contributors stay in the normal contribution flow.
             const authorIsOwner = authorIsEng || authorIsDesign;
-            if (!authorIsOwner) codeReasons.push('community contribution');
+            if (!authorIsOwner && !authorIsBot) codeReasons.push('community contribution');
 
             const onlyCoreVisualChange =
               codeReasons.length === 1 && codeReasons[0] === 'core visual change';
@@ -674,7 +812,9 @@ jobs:
             // as satisfied when an entitled owner has approved:
             //   code gate   → an ENGOWNER approval, or — for an author with
             //                 write or admin permission — the review app's
-            //                 (vars.REVIEW_APP) latest verdict, when it approves
+            //                 (vars.REVIEW_APP) latest verdict, when it approves,
+            //                 outside React Native lab, where only an ENGOWNER
+            //                 approval clears
             //   design gate → a DESIGNOWNER approval
             // Only reviews whose commit_id equals this current PR head count.
             // Within that head, each reviewer's latest APPROVED /
@@ -716,6 +856,7 @@ jobs:
                   designOwners,
                   reviewApp,
                   authorHasWrite,
+                  engineeringOwnerOnly,
                 }));
             } catch (e) {
               core.warning(`Could not resolve exact-head reviews: ${e.message}`);
@@ -788,7 +929,7 @@ jobs:
             // on the eng or design team, so the contribution queue is filterable
             // (label:community) separately from the review gates. Absence = team.
             // (authorIsOwner is defined above.)
-            if (!authorIsOwner && !current.includes(COMMUNITY)) toAdd.push(COMMUNITY);
+            if (!authorIsOwner && !authorIsBot && !current.includes(COMMUNITY)) toAdd.push(COMMUNITY);
             if (toAdd.length) {
               await github.rest.issues.addLabels({
                 owner, repo, issue_number: pr.number, labels: toAdd,
@@ -860,7 +1001,9 @@ jobs:
 
             // No explanatory comment is posted here on purpose. The label and
             // status are the mechanical signals; reviews provide judgment
-            // separately rather than through a static workflow comment.
+            // separately rather than through a static workflow comment. The one
+            // exception is a pull request above GitHub's file limit, whose
+            // marker comment says why it is not classified (holdUnclassifiable).
 
             // --- The blocking gate: a "review-required" COMMIT STATUS. ---
             // We use a commit STATUS (not a check run) for two reasons:

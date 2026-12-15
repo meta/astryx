@@ -9,13 +9,14 @@
  *   cell from branded Chrome (Playwright's `chrome` channel), after the cell's
  *   scripted steps when it has them and only when its expectFocus target then
  *   has focus, and the Chrome version; `report`: a Markdown and JSON record of the head, the base, macOS,
- *   Chrome and each cell's result
+ *   Chrome and each cell's result; `stillsKey`: the dispatch's dedupe key
  * @position The helper of .github/workflows/chrome-macos-stills.yml, taken
  *   from the workflow's own ref, not from the pull request under test, so a
  *   head that predates it still runs.
  */
 
 import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import {createRequire} from 'node:module';
@@ -24,6 +25,56 @@ import {pathToFileURL} from 'node:url';
 
 /** The report's first line: what the stills are, and what they are not. */
 export const TITLE = 'Branded Chrome on macOS (Playwright chrome channel)';
+
+/** A value with every object's keys in sorted order, so equal values serialize alike. */
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map(key => [key, canonical(value[key])]),
+    );
+  }
+  return value;
+}
+
+/**
+ * The dedupe key of a dispatch: the same key means the same stills. It covers
+ * every input that changes a capture (the pull request, its head, the base as
+ * given, the cells and whether they publish) and the blob of this workflow
+ * and of this script, so a change to either captures again. Cells that parse
+ * as JSON key by their value: not their spacing, and not their key order.
+ * @param {{pr: string, headSha: string, baseSha: string, cells: string,
+ *   publish: boolean | string, workflowBlob: string, scriptBlob: string}} input
+ * @returns {string} sha256, hex
+ */
+export function stillsKey({
+  pr,
+  headSha,
+  baseSha,
+  cells,
+  publish,
+  workflowBlob,
+  scriptBlob,
+}) {
+  let cellValue = cells;
+  try {
+    cellValue = canonical(JSON.parse(cells));
+  } catch {
+    // A cell list that does not parse fails its own check later; it keys as given.
+  }
+  const fields = [
+    String(pr),
+    String(headSha),
+    String(baseSha ?? ''),
+    cellValue,
+    String(publish) === 'true',
+    String(workflowBlob),
+    String(scriptBlob),
+  ];
+  return createHash('sha256').update(JSON.stringify(fields)).digest('hex');
+}
 
 /** The most cells one dispatch captures. */
 export const MAX_CELLS = 24;
@@ -46,6 +97,10 @@ const THEMES = new Set([
 ]);
 const MODES = new Set(['light', 'dark']);
 const DIRS = new Set(['ltr', 'rtl']);
+/** A coarse cell captures as under a finger: touch input and a mobile viewport, so `(pointer: coarse)` matches. */
+const POINTERS = new Set(['fine', 'coarse']);
+/** Stills capture under reduced motion, which stops or slows the animations that honour it; `full` keeps motion a look depends on, such as a scroll-driven tilt. */
+const MOTIONS = new Set(['reduce', 'full']);
 
 /** Scripted steps per cell: data from the dispatch input, checked against these lists; never script text. */
 export const MAX_STEPS = 12;
@@ -233,6 +288,8 @@ export function parseCells(text) {
           'theme',
           'mode',
           'dir',
+          'pointer',
+          'motion',
           'state',
           'steps',
           'expectFocus',
@@ -253,6 +310,8 @@ export function parseCells(text) {
       ['theme', THEMES],
       ['mode', MODES],
       ['dir', DIRS],
+      ['pointer', POINTERS],
+      ['motion', MOTIONS],
     ])
       if (cell[field] !== undefined && !allowed.has(cell[field]))
         throw new Error(
@@ -272,15 +331,27 @@ export function parseCells(text) {
       throw new Error(
         `${where}: state must be a string of 1-24 lowercase letters or digits`,
       );
-    // A state named like a theme, mode or direction would share that variant's key.
+    // A state named like a theme, mode, direction, `coarse` or `full` would share that variant's key.
     if (
       scripted.length &&
-      (THEMES.has(cell.state) || MODES.has(cell.state) || DIRS.has(cell.state))
+      (THEMES.has(cell.state) ||
+        MODES.has(cell.state) ||
+        DIRS.has(cell.state) ||
+        cell.state === 'coarse' ||
+        cell.state === 'full')
     )
       throw new Error(
-        `${where}: state ${cell.state} names a theme, mode or direction; pick another name`,
+        `${where}: state ${cell.state} names a theme, mode or direction, or a pointer or motion that reaches a key; pick another name`,
       );
     const steps = scripted.length ? parseSteps(cell.steps, where) : undefined;
+    // Click, hover and pointerDown go through the mouse, so a coarse cell would show mouse behaviour.
+    const mouseStep = steps?.find(st =>
+      ['click', 'hover', 'pointerDown'].includes(st.kind),
+    );
+    if (cell.pointer === 'coarse' && mouseStep)
+      throw new Error(
+        `${where}: a coarse cell's steps may only press keys or focus; ${mouseStep.kind} uses the mouse`,
+      );
     const expectFocus = scripted.length
       ? parseTarget(cell.expectFocus, `${where} expectFocus`, {allowBody: true})
       : undefined;
@@ -302,6 +373,9 @@ export function parseCells(text) {
       cell.theme,
       cell.mode,
       cell.dir,
+      // The default, fine pointer adds nothing, so existing keys stay the same.
+      cell.pointer === 'coarse' ? 'coarse' : undefined,
+      cell.motion === 'full' ? 'full' : undefined,
       cell.state,
     ]
       .filter(Boolean)
@@ -318,6 +392,8 @@ export function parseCells(text) {
       theme: cell.theme,
       mode: cell.mode,
       dir: cell.dir,
+      ...(cell.pointer === 'coarse' ? {pointer: 'coarse'} : {}),
+      ...(cell.motion === 'full' ? {motion: 'full'} : {}),
       ...(steps ? {state: cell.state, steps, expectFocus} : {}),
       ...(baseExpectFocus ? {baseExpectFocus} : {}),
     };
@@ -545,9 +621,12 @@ async function capture({dist, cells, out, side = 'head'}) {
       let page;
       try {
         const story = resolveStory(cell.story, storyIds);
+        const coarse = cell.pointer === 'coarse';
         page = await browser.newPage({
           viewport: {width: cell.width, height: cell.height},
-          reducedMotion: 'reduce',
+          reducedMotion: cell.motion === 'full' ? 'no-preference' : 'reduce',
+          hasTouch: coarse,
+          isMobile: coarse,
         });
         await page.goto(origin + storyPath({...cell, story}), {
           waitUntil: 'networkidle',
@@ -557,10 +636,17 @@ async function capture({dist, cells, out, side = 'head'}) {
         await page.evaluate(() => document.fonts.ready);
         if (cell.steps) await runSteps(page, cell, {side});
         await settle(page, cell, {side});
+        // A coarse still is never a mouse still by mistake: check before the image is written.
+        const pointerCoarse = await page.evaluate(
+          () => matchMedia('(pointer: coarse)').matches,
+        );
+        if (coarse && !pointerCoarse)
+          throw new Error('the page did not report (pointer: coarse)');
         await page.screenshot({path: path.join(out, `${cell.key}.png`)});
         results.push({
           key: cell.key,
           result: 'captured',
+          pointerCoarse,
           ...(story !== cell.story && {story}),
         });
       } catch (error) {

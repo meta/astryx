@@ -37,6 +37,7 @@ import {solveSpring, solveSpringTowardRamp, toSpring} from './spring';
 import {scroll} from './uikit/scroll';
 import {springs} from './uikit/springs';
 import {timing} from './uikit/timing';
+import {realmValue, sharedKey} from '../utils/sharedRealm';
 
 interface Recorded {
   element: Element;
@@ -3313,6 +3314,25 @@ describe('finished', () => {
     await expect(handle.finished).resolves.toBe(false);
     expect(recorded.every(a => a.cancelled)).toBe(true);
     expect(animator.element).toBeNull();
+  });
+});
+
+describe('curve ends: the map that the input hold reads (spec:AST-094 FR35)', () => {
+  /** The curve-end map, read by its registered name as the input hold reads it. */
+  const curveEndsByName = () =>
+    realmValue(
+      sharedKey('motion/curve-ends/curve-ends', 1),
+      () => new WeakMap<object, number>(),
+    );
+
+  it("writes a run's curve end, and a handle's once its start is known, into the map that the input hold reads by name", async () => {
+    const {animator} = setup();
+    const handle = animator.animate({x: 40}, {spring: springs.quickChange});
+    await commitFrame(clock);
+    const start = await handle.started;
+    const [run] = live('translate');
+    expect(curveEndsByName().get(run)).toBeGreaterThan(start);
+    expect(curveEndsByName().get(handle)).toBeGreaterThan(start);
   });
 });
 

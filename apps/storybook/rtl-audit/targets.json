@@ -433,6 +433,12 @@
     }
   },
   {
+    "component": "InputClearButton",
+    "storyId": "core-textinput--clearable",
+    "dims": ["D2"],
+    "selectors": {"prev": "input", "next": ".astryx-input-clear-button"}
+  },
+  {
     "component": "InputGroup",
     "storyId": "core-inputgroup--with-prefix",
     "dims": []
@@ -509,6 +515,15 @@
     }
   },
   {"component": "List", "storyId": "core-list--interactive", "dims": []},
+  {
+    "component": "ListInput",
+    "storyId": "core-listinput--non-reorderable",
+    "dims": ["D2"],
+    "selectors": {
+      "prev": ".astryx-list-input li[aria-posinset=\"1\"] > div > div:first-child",
+      "next": ".astryx-list-input li[aria-posinset=\"1\"] button[aria-label^=\"Remove\"]"
+    }
+  },
   {
     "component": "ListItem",
     "storyId": "core-list--interactive",
@@ -656,6 +671,11 @@
   },
   {
     "component": "PowerSearch",
+    "storyId": "core-powersearch--default-token-override",
+    "dims": []
+  },
+  {
+    "component": "PowerSearch",
     "storyId": "core-powersearch--with-date-filters",
     "dims": ["D2"],
     "setup": {
@@ -667,6 +687,15 @@
     "selectors": {
       "prev": "button[aria-label=\"Previous month\"]",
       "next": "button[aria-label=\"Next month\"]"
+    }
+  },
+  {
+    "component": "PowerSearchToken",
+    "storyId": "core-powersearch--default-token-override",
+    "dims": ["D2"],
+    "selectors": {
+      "prev": ".astryx-power-search .astryx-token > button:first-of-type >> nth=0",
+      "next": ".astryx-power-search .astryx-token > button:first-of-type + span >> nth=0"
     }
   },
   {"component": "RadioList", "storyId": "core-radiolist--default", "dims": []},
@@ -1000,6 +1029,11 @@
     }
   },
   {
+    "component": "TextInput",
+    "storyId": "core-textinput--clearable",
+    "dims": []
+  },
+  {
     "component": "Thumbnail",
     "storyId": "core-thumbnail--with-remove",
     "dims": ["D4"],
@@ -1140,7 +1174,7 @@
   },
   {
     "component": "TransferList",
-    "storyId": "lab-transferlist--default",
+    "storyId": "core-transferlist--default",
     "dims": ["D2"],
     "selectors": {
       "prev": ".astryx-transfer-list-panel >> nth=0",
@@ -1149,7 +1183,7 @@
   },
   {
     "component": "TransferListSelector",
-    "storyId": "lab-transferlistselector--default",
+    "storyId": "core-transferlistselector--default",
     "dims": ["D2"],
     "selectors": {
       "prev": ".astryx-complex-selector button span:text-is(\"3 visible fields\")",
