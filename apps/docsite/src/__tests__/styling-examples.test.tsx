@@ -11,11 +11,12 @@
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import '@testing-library/jest-dom/vitest';
-import {act, cleanup, render, screen, within} from '@testing-library/react';
+import {act, cleanup, render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {afterEach, expect, it, vi} from 'vitest';
 import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
-import BudgetCandlestick from '../components/docs/foundations-examples/BudgetCandlestick';
+import SharePriceCandlestick from '../components/docs/foundations-examples/SharePriceCandlestick';
+import StoreSalesMap from '../components/docs/foundations-examples/StoreSalesMap';
 import ChartStyling from '../components/docs/foundations-examples/ChartStyling';
 import {docs as guidance} from '../../../../packages/cli/assets/docs/tree/chart-color-guidance.doc.mjs';
 import {docs as sequential} from '../../../../packages/cli/assets/docs/tree/chart-sequential-colors.doc.mjs';
@@ -31,59 +32,86 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('renders Recharts candles and puts the exact-values disclosure in the tab order', async () => {
-  // JSDOM does not perform layout. Give Recharts a compact measured width.
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
-    DOMRect.fromRect({width: 288, height: 220}),
-  );
+function measureChart(width: number) {
+  const measure: Array<() => void> = [];
   vi.stubGlobal(
     'ResizeObserver',
     class {
-      observe() {}
+      constructor(private readonly callback: ResizeObserverCallback) {}
+      observe(target: Element) {
+        measure.push(() =>
+          this.callback(
+            [
+              {target, contentRect: DOMRect.fromRect({width})},
+            ] as ResizeObserverEntry[],
+            this as unknown as ResizeObserver,
+          ),
+        );
+      }
+      unobserve() {}
       disconnect() {}
     },
   );
+  return () => act(() => measure.splice(0).forEach(notify => notify()));
+}
 
-  const user = userEvent.setup();
-  render(<BudgetCandlestick />);
-  const chart = screen.getByRole('img', {name: /Q3 budget variance/});
-  const bodies = chart.querySelectorAll('.recharts-bar-rectangle rect');
-  expect(bodies).toHaveLength(5);
-  expect(chart.querySelectorAll('.recharts-bar-rectangle line')).toHaveLength(
-    10,
+it('draws the 30 trading days from the standard Astryx candlestick story', () => {
+  const measure = measureChart(480);
+  render(<SharePriceCandlestick />);
+  measure();
+  const chart = screen.getByRole('img', {name: 'Example Co. share price'});
+  const bodies = chart.querySelectorAll(
+    'rect[fill="var(--color-success)"], rect[fill="var(--color-error)"]',
   );
-  expect(bodies[0]).toHaveAttribute('fill', 'none');
-  expect(bodies[1].getAttribute('fill')).toBeTruthy();
-  expect(bodies[1]).not.toHaveAttribute('fill', 'none');
-  expect(Number(bodies[0].getAttribute('height'))).toBeGreaterThan(0);
-  const salesWicks = bodies[0].parentElement!.querySelectorAll('line');
-  const bodyTop = Number(bodies[0].getAttribute('y'));
-  const bodyBottom = bodyTop + Number(bodies[0].getAttribute('height'));
-  expect(Number(salesWicks[0].getAttribute('y1'))).toBeLessThan(bodyTop);
-  expect(Number(salesWicks[1].getAttribute('y2'))).toBeGreaterThan(bodyBottom);
-
-  await user.tab();
-  const summary = screen.getByText('View exact budget variances');
-  expect(summary).toHaveFocus();
-  await user.click(summary);
-  expect(summary.closest('details')).toHaveAttribute('open');
-  const table = screen.getByRole('table', {
-    name: 'Illustrative Q3 budget variances in dollars',
-  });
-  const rows = within(table).getAllByRole('row').slice(1);
+  expect(bodies).toHaveLength(30);
   expect(
-    rows.map(row =>
-      within(row)
-        .getAllByRole('cell')
-        .map(cell => cell.textContent),
+    chart.querySelectorAll(
+      'line[stroke="var(--color-success)"], line[stroke="var(--color-error)"]',
     ),
-  ).toEqual([
-    ['−$4,000', '+$3,000', '−$19,000', '−$15,000'],
-    ['−$3,000', '+$15,000', '−$6,000', '+$12,000'],
-    ['+$2,000', '+$5,000', '−$12,000', '−$8,000'],
-    ['+$7,000', '+$28,000', '+$4,000', '+$25,000'],
-    ['−$2,000', '+$8,000', '−$4,000', '+$5,000'],
-  ]);
+  ).toHaveLength(30);
+});
+
+it('renders 51 Recharts state shapes with the linked warm tokens and a gray no-data state', async () => {
+  const geography = readFileSync(
+    resolve(__dirname, '../../public/images/styling-us-states.json'),
+    'utf8',
+  );
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(geography)),
+  );
+  const {container} = render(<StoreSalesMap />);
+  const california = await screen.findByRole('button', {
+    name: 'California: $28,400',
+  });
+  expect(california).toHaveAttribute('fill', dataVars['--color-data-red-5']);
+  expect(screen.getByRole('button', {name: 'Idaho: $8,400'})).toHaveAttribute(
+    'fill',
+    dataVars['--color-data-yellow-1'],
+  );
+  expect(screen.getByRole('button', {name: 'Maine: No data'})).toHaveAttribute(
+    'fill',
+    dataVars['--color-data-neutral'],
+  );
+  const paths = [...container.querySelectorAll('.recharts-surface path[fill]')];
+  expect(paths).toHaveLength(51);
+  expect(new Set(paths.map(path => path.getAttribute('fill')))).toEqual(
+    new Set([
+      dataVars['--color-data-yellow-1'],
+      dataVars['--color-data-yellow-2'],
+      dataVars['--color-data-orange-2'],
+      dataVars['--color-data-orange-3'],
+      dataVars['--color-data-categorical-orange'],
+      dataVars['--color-data-orange-4'],
+      dataVars['--color-data-red-4'],
+      dataVars['--color-data-red-5'],
+      dataVars['--color-data-neutral'],
+    ]),
+  );
+  await userEvent.click(california);
+  expect(
+    screen.getByText('California: $28,400', {selector: 'span, p'}),
+  ).toBeVisible();
 });
 
 it('draws the four quarterly points and a distinct dashed 12% target', () => {
@@ -121,7 +149,8 @@ it('draws the four quarterly points and a distinct dashed 12% target', () => {
 });
 
 it.each([
-  ['Compare spending with budget', 'BudgetCandlestick'],
+  ['Daily share prices', 'SharePriceCandlestick'],
+  ['Store sales by state', 'StoreSalesMap'],
   ['Chart styling in practice', 'ChartStyling'],
 ] as const)('shows the live source in the Code tab for %s', (label, file) => {
   const code = guidance.sections

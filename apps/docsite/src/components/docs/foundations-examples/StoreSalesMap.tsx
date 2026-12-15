@@ -2,16 +2,18 @@
 
 'use client';
 
-import {useState} from 'react';
+import * as stylex from '@stylexjs/stylex';
+import {useEffect, useState} from 'react';
+import {Layer, Surface} from 'recharts';
 import {ChartLegend} from '@astryxdesign/charts';
 import {VStack} from '@astryxdesign/core/Layout';
 import {Heading, Text} from '@astryxdesign/core/Text';
-import {useTheme} from '@astryxdesign/core/theme';
-import {VegaChart, type VegaLiteSpec} from '@astryxdesign/vega';
+import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
+import {colorVars, focusVars} from '@astryxdesign/core/theme/tokens.stylex';
 
-// U.S. Atlas republishes Census Bureau cartographic boundaries.
-const boundaries =
-  'https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/states-10m.json';
+// Projected U.S. Atlas state boundaries, independent of the sales values.
+const boundaryPath = '/images/styling-us-states.json';
+type StateBoundary = {id: string; name: string; d: string};
 
 // Illustrative average weekly sales per store, keyed by state FIPS code.
 const weeklySales = {
@@ -63,78 +65,89 @@ const weeklySales = {
 };
 
 const ranges = [
-  {upper: 10_000, label: 'Under $10k', token: '--color-data-blue-1'},
-  {upper: 15_000, label: '$10k to <$15k', token: '--color-data-blue-2'},
-  {upper: 20_000, label: '$15k to <$20k', token: '--color-data-purple-3'},
-  {upper: 25_000, label: '$20k to <$25k', token: '--color-data-purple-4'},
-  {upper: Infinity, label: '$25k or more', token: '--color-data-purple-5'},
+  {upper: 10000, label: 'Under $10k', color: dataVars['--color-data-yellow-1']},
+  {
+    upper: 12500,
+    label: '$10k to <$12.5k',
+    color: dataVars['--color-data-yellow-2'],
+  },
+  {
+    upper: 15000,
+    label: '$12.5k to <$15k',
+    color: dataVars['--color-data-orange-2'],
+  },
+  {
+    upper: 17500,
+    label: '$15k to <$17.5k',
+    color: dataVars['--color-data-orange-3'],
+  },
+  {
+    upper: 20000,
+    label: '$17.5k to <$20k',
+    color: dataVars['--color-data-categorical-orange'],
+  },
+  {
+    upper: 22500,
+    label: '$20k to <$22.5k',
+    color: dataVars['--color-data-orange-4'],
+  },
+  {
+    upper: 25000,
+    label: '$22.5k to <$25k',
+    color: dataVars['--color-data-red-4'],
+  },
+  {
+    upper: Infinity,
+    label: '$25k or more',
+    color: dataVars['--color-data-red-5'],
+  },
 ] as const;
-const noData = 'No data';
+const noData = {label: 'No data', color: dataVars['--color-data-neutral']};
 const dollars = new Intl.NumberFormat('en-US', {
   style: 'currency',
   currency: 'USD',
   maximumFractionDigits: 0,
 });
-const sales = Object.entries(weeklySales).map(([id, value]) => ({
-  id,
-  band: ranges.find(({upper}) => value < upper)?.label,
-  amount: dollars.format(value),
-}));
+const styles = stylex.create({
+  map: {display: 'block', maxWidth: '100%', height: 'auto'},
+  state: {
+    cursor: 'pointer',
+    outlineStyle: 'none',
+    strokeWidth: {default: 0.75, ':focus-visible': 2, ':hover': 2},
+    stroke: {
+      default: colorVars['--color-text-secondary'],
+      ':focus-visible': focusVars['--focus-outline-color'],
+    },
+  },
+});
 
 export default function StoreSalesMap() {
-  const {token} = useTheme();
+  const [states, setStates] = useState<StateBoundary[]>([]);
   const [failed, setFailed] = useState(false);
-  const legend = [
-    ...ranges.map(range => ({label: range.label, color: token(range.token)})),
-    {label: noData, color: token('--color-data-neutral')},
-  ];
-  const spec = {
-    $schema: 'https://vega.github.io/schema/vega-lite/v6.json',
-    width: 'container',
-    height: 320,
-    projection: {type: 'albersUsa'},
-    data: {url: boundaries, format: {type: 'topojson', feature: 'states'}},
-    transform: [
-      {
-        lookup: 'id',
-        from: {data: {values: sales}, key: 'id', fields: ['band', 'amount']},
-      },
-      {calculate: "isValid(datum.band) ? datum.band : 'No data'", as: 'range'},
-      {
-        calculate: "isValid(datum.amount) ? datum.amount : 'No data'",
-        as: 'displaySales',
-      },
-      {
-        calculate: "datum.properties.name + ': ' + datum.displaySales",
-        as: 'stateLabel',
-      },
-    ],
-    mark: {
-      type: 'geoshape',
-      stroke: token('--color-text-secondary'),
-      strokeWidth: 0.65,
-    },
-    encoding: {
-      color: {
-        field: 'range',
-        type: 'nominal',
-        scale: {
-          domain: legend.map(item => item.label),
-          range: legend.map(item => item.color),
-        },
-        legend: null,
-      },
-      description: {field: 'stateLabel', type: 'nominal'},
-      tooltip: [
-        {field: 'properties.name', type: 'nominal', title: 'State'},
-        {
-          field: 'displaySales',
-          type: 'nominal',
-          title: 'Average weekly sales per store',
-        },
-      ],
-    },
-  } satisfies VegaLiteSpec & {$schema: string};
+  const [active, setActive] = useState<string | null>(null);
+
+  // Load the projected boundaries from the site's public asset, including in Playground.
+  useEffect(() => {
+    const abort = new AbortController();
+    void fetch(boundaryPath, {signal: abort.signal, credentials: 'omit'})
+      .then(response => {
+        if (!response.ok) {
+          throw new Error('State boundaries unavailable');
+        }
+        return response.json() as Promise<{states: StateBoundary[]}>;
+      })
+      .then(({states: boundaries}) => {
+        if (!abort.signal.aborted) {
+          setStates(boundaries);
+        }
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) {
+          setFailed(true);
+        }
+      });
+    return () => abort.abort();
+  }, []);
 
   return (
     <VStack gap={3} width="min(640px, calc(100vw - 72px))">
@@ -143,15 +156,60 @@ export default function StoreSalesMap() {
         <Text color="secondary">
           The map could not load its state boundaries.
         </Text>
+      ) : states.length === 0 ? (
+        <Text color="secondary">Loading state boundaries…</Text>
       ) : (
-        <VegaChart
-          aria-label="Map of fictional average weekly sales per store by U.S. state"
-          spec={spec}
-          style={{width: '100%', minWidth: 0}}
-          onError={() => setFailed(true)}
-        />
+        <Surface
+          width="100%"
+          height={320}
+          viewBox={{x: 0, y: 0, width: 640, height: 320}}
+          role="group"
+          aria-label="Average weekly sales per store by state"
+          {...stylex.props(styles.map)}>
+          <Layer>
+            {states.map(({id, name, d}) => {
+              const amount: number | undefined =
+                weeklySales[id as keyof typeof weeklySales];
+              const range =
+                amount === undefined
+                  ? noData
+                  : (ranges.find(({upper}) => amount < upper) ?? noData);
+              const label = `${name}: ${amount === undefined ? 'No data' : dollars.format(amount)}`;
+              return (
+                <path
+                  key={id}
+                  d={d}
+                  fill={range.color}
+                  aria-label={label}
+                  role="button"
+                  tabIndex={0}
+                  onPointerEnter={() => setActive(label)}
+                  onFocus={() => setActive(label)}
+                  onClick={() => setActive(label)}
+                  onKeyDown={event => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      setActive(label);
+                    }
+                  }}
+                  {...stylex.props(styles.state)}>
+                  <title>{label}</title>
+                </path>
+              );
+            })}
+          </Layer>
+        </Surface>
       )}
-      <ChartLegend items={legend.map(item => ({...item, type: 'bar'}))} />
+      <ChartLegend
+        items={[...ranges, noData].map(({label, color}) => ({
+          label,
+          color,
+          type: 'bar',
+        }))}
+      />
+      <Text type="supporting" color="secondary">
+        {active ?? 'Choose a state to see its average weekly sales.'}
+      </Text>
     </VStack>
   );
 }

@@ -17,8 +17,8 @@ const exampleLoaders: Record<string, () => Promise<{default: ComponentType}>> =
     'Compare revenue and costs': () => import('./FoundationsRevenueExample'),
     'Sequential colors by age': () =>
       import('./foundations-examples/UsageTiers'),
-    'Compare spending with budget': () =>
-      import('./foundations-examples/BudgetCandlestick'),
+    'Daily share prices': () =>
+      import('./foundations-examples/SharePriceCandlestick'),
     'Store sales by state': () =>
       import('./foundations-examples/StoreSalesMap'),
     'Online orders by day and time of day': () =>
