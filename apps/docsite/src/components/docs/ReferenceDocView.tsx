@@ -6,6 +6,7 @@ import * as stylex from '@stylexjs/stylex';
 import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {VStack} from '@astryxdesign/core/Layout';
 import {ExampleBlock} from '../component-detail/ExampleBlock';
+import {chartTypeExamples} from './chart-types-examples/examples';
 import {AnchorRedirect} from './AnchorRedirect';
 import {AnchorHeading} from './AnchorHeading';
 import {ContentBlockRenderer} from './ContentBlockRenderer';
@@ -210,6 +211,27 @@ export function ReferenceDocView({
               />
             )}
             {section.content.map((block, blockIndex) => {
+              const chartType =
+                block.type === 'code' && block.label
+                  ? chartTypeExamples[block.label]
+                  : undefined;
+              if (chartType && chartType.section === section.id) {
+                return (
+                  <ExampleBlock
+                    key={blockIndex}
+                    componentName="Chart"
+                    showDescription={Boolean(chartType.description)}
+                    entry={{
+                      anchorId: chartType.anchorId,
+                      name: block.label ?? '',
+                      description: chartType.description ?? '',
+                      source: block.code ?? '',
+                      registryItemPath: null,
+                      load: chartType.load,
+                    }}
+                  />
+                );
+              }
               const example =
                 block.type === 'code' && block.label
                   ? layoutExamples[block.label as keyof typeof layoutExamples]

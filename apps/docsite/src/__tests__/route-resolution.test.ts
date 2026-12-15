@@ -10,6 +10,7 @@ import {
 import {packages} from '../generated/packageRegistry';
 import {linkifyCode} from '../components/codeLinkifiers';
 import {buildOutline} from '../components/docs/docOutline';
+import {chartTypeExamples} from '../components/docs/chart-types-examples/examples';
 import {docsSidebarGroups} from '../components/docsSidebarData';
 
 /**
@@ -313,6 +314,48 @@ describe('route resolution', () => {
     expect(
       docRedirects['visualization-chart-types-and-anatomy-chart-types'],
     ).toBe(start);
+  });
+
+  it('pairs every Chart types code block with a live example and valid page links', () => {
+    const sections =
+      pageBySlug.get('visualization-chart-types')?.sections ?? [];
+    const examples = sections.flatMap(section =>
+      section.content
+        .filter(block => block.type === 'code')
+        .map(block => [block.label, section.id]),
+    );
+    expect(examples).toEqual(
+      Object.entries(chartTypeExamples).map(([name, entry]) => [
+        name,
+        entry?.section,
+      ]),
+    );
+    const {outline} = buildOutline(sections);
+    const hrefs = sections.flatMap(section =>
+      section.content.flatMap(block => {
+        const text = [
+          block.text,
+          ...(block.items ?? []).map(item =>
+            typeof item === 'string' ? item : item.text,
+          ),
+        ]
+          .filter(Boolean)
+          .join(' ');
+        return Array.from(text.matchAll(/\]\(([^)]+)\)/g), match => match[1]);
+      }),
+    );
+    for (const href of hrefs.filter(href => href.startsWith('#'))) {
+      expect(
+        outline.some(item => item.id === href.slice(1)),
+        href,
+      ).toBe(true);
+    }
+    expect(hrefs).toContain(
+      '/docs/visualization-foundations?tab=guidelines#chart-styling-chart-marks',
+    );
+    expect(hrefs).toContain(
+      '/docs/visualization-layout-and-interactions?tab=guidelines#compare-related-charts',
+    );
   });
 
   it('opens the choose-a-chart and chart-anatomy guides on the data visualization page, from their old slugs and anchors too', () => {
