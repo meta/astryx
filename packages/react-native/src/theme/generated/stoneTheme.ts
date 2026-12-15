@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The library's theme data (scripts/theme/themes.config.mjs names the themes).
-// Source: @astryxdesign/core 0.7.7, @astryxdesign/theme-neutral 0.7.7, @astryxdesign/theme-stone 0.7.7, @astryxdesign/theme-matcha 0.7.7, @astryxdesign/theme-gothic 0.7.7, @astryxdesign/theme-chocolate 0.7.7, @astryxdesign/theme-butter 0.7.7, @astryxdesign/theme-y2k 0.7.7 (build-time devDependencies).
+// Source: @astryxdesign/core 0.7.25, @astryxdesign/theme-neutral 0.7.25, @astryxdesign/theme-stone 0.7.25, @astryxdesign/theme-matcha 0.7.25, @astryxdesign/theme-gothic 0.7.25, @astryxdesign/theme-chocolate 0.7.25, @astryxdesign/theme-butter 0.7.25, @astryxdesign/theme-y2k 0.7.25 (build-time devDependencies of the repository's doc app).
 // Theme: stone from @astryxdesign/theme-stone.
 import type {ThemeDefinition} from './Tokens';
 
@@ -504,35 +504,8 @@ export const stoneTheme: ThemeDefinition = {
         rule: 'variant:accent',
         target: 'progress-bar-fill',
         value: {
-          dark: '#9aadc7ff',
-          light: '#d3e4fcff',
-        },
-      },
-      {
-        property: 'backgroundColor',
-        rule: 'variant:success',
-        target: 'progress-bar-fill',
-        value: {
-          dark: '#90ba8aff',
-          light: '#d2eccfff',
-        },
-      },
-      {
-        property: 'backgroundColor',
-        rule: 'variant:warning',
-        target: 'progress-bar-fill',
-        value: {
-          dark: '#c2af6eff',
-          light: '#f4e1b7ff',
-        },
-      },
-      {
-        property: 'backgroundColor',
-        rule: 'variant:error',
-        target: 'progress-bar-fill',
-        value: {
-          dark: '#c6a29cff',
-          light: '#fbdad4ff',
+          dark: '#b6c8e1ff',
+          light: '#516074ff',
         },
       },
       {
@@ -1019,6 +992,105 @@ export const stoneTheme: ThemeDefinition = {
         value: {
           dark: '#c6a29cff',
           light: '#a98984ff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:muted',
+        target: 'card',
+        value: {
+          dark: '#c6c6cfff',
+          light: '#525259ff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:blue',
+        target: 'card',
+        value: {
+          dark: '#f0f0f9ff',
+          light: '#525259ff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:cyan',
+        target: 'card',
+        value: {
+          dark: '#f0f0f9ff',
+          light: '#525259ff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:gray',
+        target: 'card',
+        value: {
+          dark: '#f0f0f9ff',
+          light: '#525259ff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:green',
+        target: 'card',
+        value: {
+          dark: '#f0f0f9ff',
+          light: '#525259ff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:orange',
+        target: 'card',
+        value: {
+          dark: '#e2e2e8ff',
+          light: '#525259ff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:pink',
+        target: 'card',
+        value: {
+          dark: '#e2e2e8ff',
+          light: '#525259ff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:purple',
+        target: 'card',
+        value: {
+          dark: '#f0f0f9ff',
+          light: '#525259ff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:red',
+        target: 'card',
+        value: {
+          dark: '#e2e2e8ff',
+          light: '#525259ff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:teal',
+        target: 'card',
+        value: {
+          dark: '#f0f0f9ff',
+          light: '#525259ff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:yellow',
+        target: 'card',
+        value: {
+          dark: '#f0f0f9ff',
+          light: '#525259ff',
         },
       },
     ],
@@ -1031,6 +1103,30 @@ export const stoneTheme: ThemeDefinition = {
         rule: 'variant:secondary',
         target: 'button',
         value: 'var(--color-neutral)',
+      },
+      {
+        kind: 'computed',
+        property: 'backgroundColor',
+        reason: 'a computed colour React Native cannot express',
+        rule: 'variant:neutral',
+        target: 'progress-bar-fill',
+        value: 'light-dark(var(--color-text-secondary), #c6c6cf)',
+      },
+      {
+        kind: 'computed',
+        property: 'backgroundColor',
+        reason: 'a computed colour React Native cannot express',
+        rule: 'variant:disabled',
+        target: 'progress-bar-fill',
+        value: 'light-dark(var(--color-text-secondary), #c6c6cf)',
+      },
+      {
+        kind: 'computed',
+        property: 'backgroundColor',
+        reason: 'a computed colour React Native cannot express',
+        rule: 'placement:fill+variant:accent',
+        target: 'progress-bar-mark',
+        value: 'light-dark(#ffffff, var(--color-on-light))',
       },
       {
         kind: 'hover',
@@ -1204,6 +1300,127 @@ export const stoneTheme: ThemeDefinition = {
           padding: '$space.s3',
         },
         when: {},
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#c6c6cfff',
+            light: '#525259ff',
+          },
+        },
+        when: {
+          variant: 'muted',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#f0f0f9ff',
+            light: '#525259ff',
+          },
+        },
+        when: {
+          variant: 'blue',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#f0f0f9ff',
+            light: '#525259ff',
+          },
+        },
+        when: {
+          variant: 'cyan',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#f0f0f9ff',
+            light: '#525259ff',
+          },
+        },
+        when: {
+          variant: 'gray',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#f0f0f9ff',
+            light: '#525259ff',
+          },
+        },
+        when: {
+          variant: 'green',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#e2e2e8ff',
+            light: '#525259ff',
+          },
+        },
+        when: {
+          variant: 'orange',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#e2e2e8ff',
+            light: '#525259ff',
+          },
+        },
+        when: {
+          variant: 'pink',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#f0f0f9ff',
+            light: '#525259ff',
+          },
+        },
+        when: {
+          variant: 'purple',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#e2e2e8ff',
+            light: '#525259ff',
+          },
+        },
+        when: {
+          variant: 'red',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#f0f0f9ff',
+            light: '#525259ff',
+          },
+        },
+        when: {
+          variant: 'teal',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#f0f0f9ff',
+            light: '#525259ff',
+          },
+        },
+        when: {
+          variant: 'yellow',
+        },
       },
     ],
     ComplexSelector: [
@@ -1429,8 +1646,8 @@ export const stoneTheme: ThemeDefinition = {
       {
         root: {
           backgroundColor: {
-            dark: '#9aadc7ff',
-            light: '#d3e4fcff',
+            dark: '#b6c8e1ff',
+            light: '#516074ff',
           },
         },
         when: {
@@ -1439,10 +1656,7 @@ export const stoneTheme: ThemeDefinition = {
       },
       {
         root: {
-          backgroundColor: {
-            dark: '#90ba8aff',
-            light: '#d2eccfff',
-          },
+          backgroundColor: '$color.success',
         },
         when: {
           variant: 'success',
@@ -1450,10 +1664,7 @@ export const stoneTheme: ThemeDefinition = {
       },
       {
         root: {
-          backgroundColor: {
-            dark: '#c2af6eff',
-            light: '#f4e1b7ff',
-          },
+          backgroundColor: '$color.warning',
         },
         when: {
           variant: 'warning',
@@ -1461,10 +1672,7 @@ export const stoneTheme: ThemeDefinition = {
       },
       {
         root: {
-          backgroundColor: {
-            dark: '#c6a29cff',
-            light: '#fbdad4ff',
-          },
+          backgroundColor: '$color.error',
         },
         when: {
           variant: 'error',
@@ -1474,16 +1682,7 @@ export const stoneTheme: ThemeDefinition = {
     ProgressBarMark: [
       {
         root: {
-          backgroundColor: '$color.onLight',
-        },
-        when: {
-          placement: 'fill',
-          variant: 'accent',
-        },
-      },
-      {
-        root: {
-          backgroundColor: '$color.onLight',
+          backgroundColor: '$color.onSuccess',
         },
         when: {
           placement: 'fill',
@@ -1492,7 +1691,7 @@ export const stoneTheme: ThemeDefinition = {
       },
       {
         root: {
-          backgroundColor: '$color.onLight',
+          backgroundColor: '$color.onWarning',
         },
         when: {
           placement: 'fill',
@@ -1501,7 +1700,7 @@ export const stoneTheme: ThemeDefinition = {
       },
       {
         root: {
-          backgroundColor: '$color.onLight',
+          backgroundColor: '$color.onError',
         },
         when: {
           placement: 'fill',
@@ -1887,6 +2086,7 @@ export const stoneTheme: ThemeDefinition = {
       backgroundYellow: '#615620ff',
       border: '#f0f0f91a',
       borderBlue: '#2c3c52ff',
+      borderControl: '#77777cff',
       borderCyan: '#234048ff',
       borderEmphasized: '#5e5e64ff',
       borderError: '#f7dbd7ff',
@@ -2163,6 +2363,7 @@ export const stoneTheme: ThemeDefinition = {
     },
     motion: {
       easeStandard: [0.24, 1, 0.4, 1],
+      exit: 125,
       fast: 125,
       fastMax: 165,
       fastMin: 95,
@@ -2329,6 +2530,7 @@ export const stoneTheme: ThemeDefinition = {
       backgroundYellow: '#f4e1b7ff',
       border: '#e2e2e8ff',
       borderBlue: '#c2d6f1ff',
+      borderControl: '#848489ff',
       borderCyan: '#badbe4ff',
       borderEmphasized: '#848489ff',
       borderError: '#603c37ff',
@@ -2605,6 +2807,7 @@ export const stoneTheme: ThemeDefinition = {
     },
     motion: {
       easeStandard: [0.24, 1, 0.4, 1],
+      exit: 125,
       fast: 125,
       fastMax: 165,
       fastMin: 95,

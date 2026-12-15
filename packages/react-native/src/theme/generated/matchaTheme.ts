@@ -1,10 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The library's theme data (scripts/theme/themes.config.mjs names the themes).
-// Source: @astryxdesign/core 0.7.7, @astryxdesign/theme-neutral 0.7.7, @astryxdesign/theme-stone 0.7.7, @astryxdesign/theme-matcha 0.7.7, @astryxdesign/theme-gothic 0.7.7, @astryxdesign/theme-chocolate 0.7.7, @astryxdesign/theme-butter 0.7.7, @astryxdesign/theme-y2k 0.7.7 (build-time devDependencies).
+// Source: @astryxdesign/core 0.7.25, @astryxdesign/theme-neutral 0.7.25, @astryxdesign/theme-stone 0.7.25, @astryxdesign/theme-matcha 0.7.25, @astryxdesign/theme-gothic 0.7.25, @astryxdesign/theme-chocolate 0.7.25, @astryxdesign/theme-butter 0.7.25, @astryxdesign/theme-y2k 0.7.25 (build-time devDependencies of the repository's doc app).
 // Theme: matcha from @astryxdesign/theme-matcha.
-// Accessibility correction (scripts/theme/text-contrast.mjs): light textSecondary #707e46ff → #65723fff (4.5:1 on every background: body, surface, card, popover, muted, grouped page).
-// Accessibility correction (scripts/theme/text-contrast.mjs): dark textSecondary #94a468ff → #a9b685ff (4.5:1 on every background: body, surface, card, popover, muted, grouped page).
 import type {ThemeDefinition} from './Tokens';
 
 export const matchaTheme: ThemeDefinition = {
@@ -355,7 +353,116 @@ export const matchaTheme: ThemeDefinition = {
         value: 'var(--text-display-3-leading)',
       },
     ],
-    literals: [],
+    literals: [
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:blue',
+        target: 'card',
+        value: {
+          dark: '#a8bf6aff',
+          light: '#3e481dff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:cyan',
+        target: 'card',
+        value: {
+          dark: '#a8bf6aff',
+          light: '#4c5924ff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:gray',
+        target: 'card',
+        value: {
+          dark: '#a8bf6aff',
+          light: '#4c5924ff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:green',
+        target: 'card',
+        value: {
+          dark: '#c0cba9ff',
+          light: '#4c5924ff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:orange',
+        target: 'card',
+        value: {
+          dark: '#a8bf6aff',
+          light: '#4c5924ff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:pink',
+        target: 'card',
+        value: {
+          dark: '#a8bf6aff',
+          light: '#4c5924ff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:purple',
+        target: 'card',
+        value: {
+          dark: '#a8bf6aff',
+          light: '#3e481dff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:red',
+        target: 'card',
+        value: {
+          dark: '#a8bf6aff',
+          light: '#3e481dff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:teal',
+        target: 'card',
+        value: {
+          dark: '#c0cba9ff',
+          light: '#3e481dff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:yellow',
+        target: 'card',
+        value: {
+          dark: '#c0cba9ff',
+          light: '#4c5924ff',
+        },
+      },
+      {
+        property: '--color-text-primary',
+        rule: 'variant:muted',
+        target: 'card',
+        value: {
+          dark: '#cdd8b9ff',
+          light: '#3e481dff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:muted',
+        target: 'card',
+        value: {
+          dark: '#cdd8b9ff',
+          light: '#5a6b2aff',
+        },
+      },
+    ],
     unsupported: [],
   },
   components: {
@@ -374,6 +481,131 @@ export const matchaTheme: ThemeDefinition = {
           padding: '$space.s3',
         },
         when: {},
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#a8bf6aff',
+            light: '#3e481dff',
+          },
+        },
+        when: {
+          variant: 'blue',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#a8bf6aff',
+            light: '#4c5924ff',
+          },
+        },
+        when: {
+          variant: 'cyan',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#a8bf6aff',
+            light: '#4c5924ff',
+          },
+        },
+        when: {
+          variant: 'gray',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#c0cba9ff',
+            light: '#4c5924ff',
+          },
+        },
+        when: {
+          variant: 'green',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#a8bf6aff',
+            light: '#4c5924ff',
+          },
+        },
+        when: {
+          variant: 'orange',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#a8bf6aff',
+            light: '#4c5924ff',
+          },
+        },
+        when: {
+          variant: 'pink',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#a8bf6aff',
+            light: '#3e481dff',
+          },
+        },
+        when: {
+          variant: 'purple',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#a8bf6aff',
+            light: '#3e481dff',
+          },
+        },
+        when: {
+          variant: 'red',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#c0cba9ff',
+            light: '#3e481dff',
+          },
+        },
+        when: {
+          variant: 'teal',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#c0cba9ff',
+            light: '#4c5924ff',
+          },
+        },
+        when: {
+          variant: 'yellow',
+        },
+      },
+      {
+        scope: {
+          'color.textPrimary': {
+            dark: '#cdd8b9ff',
+            light: '#3e481dff',
+          },
+          'color.textSecondary': {
+            dark: '#cdd8b9ff',
+            light: '#5a6b2aff',
+          },
+        },
+        when: {
+          variant: 'muted',
+        },
       },
     ],
     Section: [
@@ -397,10 +629,10 @@ export const matchaTheme: ThemeDefinition = {
       backgroundGray: '#5a644033',
       backgroundGreen: '#6dbf2a33',
       backgroundInverted: '#c0cba9ff',
-      backgroundMuted: '#3e481dff',
+      backgroundMuted: '#12140eff',
       backgroundOrange: '#d4903a33',
       backgroundPink: '#e07a9a33',
-      backgroundPopover: '#3e481dff',
+      backgroundPopover: '#1e2016ff',
       backgroundPurple: '#b08ed433',
       backgroundRed: '#ff5c5c33',
       backgroundSurface: '#1a1c14ff',
@@ -408,6 +640,7 @@ export const matchaTheme: ThemeDefinition = {
       backgroundYellow: '#f6d06633',
       border: '#c0cba91a',
       borderBlue: '#7ba8d4ff',
+      borderControl: '#657144ff',
       borderCyan: '#70c4c4ff',
       borderEmphasized: '#5a6440ff',
       borderError: '#ff7a7aff',
@@ -523,7 +756,7 @@ export const matchaTheme: ThemeDefinition = {
       syntaxAddedMarker: '#92af6aff',
       syntaxAttribute: '#d1a500ff',
       syntaxBackground: '#1a1c14ff',
-      syntaxComment: '#707e46ff',
+      syntaxComment: '#7a894fff',
       syntaxConstant: '#e0b318ff',
       syntaxDiffHeader: '#00000000',
       syntaxFunction: '#7ba8d4ff',
@@ -551,7 +784,7 @@ export const matchaTheme: ThemeDefinition = {
       textPrimary: '#c0cba9ff',
       textPurple: '#c0a0e0ff',
       textRed: '#ff7a7aff',
-      textSecondary: '#a9b685ff',
+      textSecondary: '#a8bf6aff',
       textSuccess: '#80d43aff',
       textTeal: '#6ccaaaff',
       textWarning: '#ffe08bff',
@@ -680,6 +913,7 @@ export const matchaTheme: ThemeDefinition = {
     },
     motion: {
       easeStandard: [0.24, 1, 0.4, 1],
+      exit: 125,
       fast: 125,
       fastMax: 165,
       fastMin: 95,
@@ -846,6 +1080,7 @@ export const matchaTheme: ThemeDefinition = {
       backgroundYellow: '#f2c00033',
       border: '#dce3ceff',
       borderBlue: '#3a5e8cff',
+      borderControl: '#7c8a54ff',
       borderCyan: '#3a7c7cff',
       borderEmphasized: '#b7c29eff',
       borderError: '#cc0000ff',
@@ -942,14 +1177,14 @@ export const matchaTheme: ThemeDefinition = {
       onAccent: '#ffffffff',
       onDark: '#ffffffff',
       onError: '#12140eff',
-      onErrorMuted: '#cc0000ff',
+      onErrorMuted: '#b10000ff',
       onInfo: '#ffffffff',
       onInfoMuted: '#2e4a6eff',
       onLight: '#3e481dff',
       onSuccess: '#12140eff',
-      onSuccessMuted: '#3d7a00ff',
+      onSuccessMuted: '#346a00ff',
       onWarning: '#3e481dff',
-      onWarningMuted: '#836700ff',
+      onWarningMuted: '#755b00ff',
       overlay: '#3e481d80',
       overlayHover: '#3e481d0d',
       overlayPressed: '#3e481d1a',
@@ -961,14 +1196,14 @@ export const matchaTheme: ThemeDefinition = {
       syntaxAddedMarker: '#5a6b2aff',
       syntaxAttribute: '#7c5e3aff',
       syntaxBackground: '#f0f0e0ff',
-      syntaxComment: '#707e46ff',
+      syntaxComment: '#5a6b2aff',
       syntaxConstant: '#836700ff',
       syntaxDiffHeader: '#00000000',
       syntaxFunction: '#3a5e8cff',
       syntaxKeyword: '#5a6b2aff',
       syntaxNumber: '#836700ff',
-      syntaxOperator: '#707e46ff',
-      syntaxProperty: '#3a7c6bff',
+      syntaxOperator: '#5a6b2aff',
+      syntaxProperty: '#2e6b5aff',
       syntaxPunctuation: '#5a6b2aff',
       syntaxRemoved: '#fd000008',
       syntaxRemovedMarker: '#5a6b2aff',
@@ -982,18 +1217,18 @@ export const matchaTheme: ThemeDefinition = {
       textDisabled: '#c0cba9ff',
       textError: '#cc0000ff',
       textGray: '#3e481dff',
-      textGreen: '#3d7a00ff',
+      textGreen: '#346a00ff',
       textInfo: '#2e4a6eff',
-      textOrange: '#a06018ff',
-      textPink: '#a03a5aff',
+      textOrange: '#6a5031ff',
+      textPink: '#8c3a3aff',
       textPrimary: '#3e481dff',
       textPurple: '#553a70ff',
-      textRed: '#cc0000ff',
-      textSecondary: '#65723fff',
+      textRed: '#b10000ff',
+      textSecondary: '#5a6b2aff',
       textSuccess: '#3d7a00ff',
       textTeal: '#245546ff',
       textWarning: '#836700ff',
-      textYellow: '#c19800ff',
+      textYellow: '#755b00ff',
       tintHover: '#000000ff',
       track: '#ccd3dbff',
       warning: '#f2c000ff',
@@ -1118,6 +1353,7 @@ export const matchaTheme: ThemeDefinition = {
     },
     motion: {
       easeStandard: [0.24, 1, 0.4, 1],
+      exit: 125,
       fast: 125,
       fastMax: 165,
       fastMin: 95,

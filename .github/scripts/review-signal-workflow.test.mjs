@@ -34,6 +34,7 @@ const script = parsed.jobs.flag.steps.find(
 ).with.script;
 const HELPER_PATH = '.github/scripts/review-signal-decision.cjs';
 const BACKOFF_PATH = '.github/scripts/lib/rate-limit-backoff.cjs';
+const FILES_HELPER_PATH = '.github/scripts/review-signal-files.cjs';
 const WORKFLOW_SHA = '1'.repeat(40);
 const OLD_BASE = '2'.repeat(40);
 // Each head was pushed at PUSHED_AT (its first check suite); reviews come after.
@@ -67,6 +68,11 @@ async function runSignal({
   // The pull request's changed files, as both the compare and the file list
   // name them.
   files = [{filename: 'README.md', status: 'modified'}],
+  // What `git diff --name-status -z` prints for a pull request read from git.
+  gitOutput = '',
+  // The error a failing git fetch throws, as @actions/exec does on a nonzero
+  // exit (null: every git call succeeds).
+  gitFetchError = null,
   // The pull request's comments, oldest first.
   comments = [],
   // An Error deleteComment throws (a comment another run removed first).
@@ -109,6 +115,10 @@ async function runSignal({
       if (ref !== WORKFLOW_SHA) {
         throw new Error(`Unexpected content read: ${ref}:${filePath}`);
       }
+    } else if (filePath === FILES_HELPER_PATH) {
+      if (ref !== WORKFLOW_SHA) {
+        throw new Error(`Unexpected content read: ${ref}:${filePath}`);
+      }
     } else if (filePath === HELPER_PATH) {
       if (ref !== WORKFLOW_SHA || helperMissing) {
         throw Object.assign(new Error('Not Found'), {status: 404});
@@ -148,7 +158,9 @@ async function runSignal({
           data: {commit: {committer: {date: '2026-11-19T08:00:00Z'}}},
         }),
         getContent,
-        compareCommitsWithBasehead: vi.fn(async () => ({data: {files}})),
+        compareCommitsWithBasehead: vi.fn(async () => ({
+          data: {files, merge_base_commit: {sha: baseSha}},
+        })),
         createCommitStatus: mutations.createCommitStatus,
         listCommitStatusesForRef: vi.fn(async () => ({
           data:
@@ -207,12 +219,25 @@ async function runSignal({
     write: vi.fn(async () => summary),
   };
   const core = {info: vi.fn(), warning: vi.fn(), setFailed: vi.fn(), summary};
+  const exec = {
+    getExecOutput: vi.fn(async (command, args) => {
+      if (gitFetchError !== null && args.includes('fetch')) {
+        return {exitCode: 128, stdout: '', stderr: `${gitFetchError}\n`};
+      }
+      return {
+        exitCode: 0,
+        stdout: args.includes('diff') ? gitOutput : '',
+        stderr: '',
+      };
+    }),
+  };
   const execute = new Function(
     'github',
     'context',
     'core',
     'process',
     'Buffer',
+    'exec',
     `return (async () => {\n${script}\n})();`,
   );
   await execute(
@@ -241,8 +266,9 @@ async function runSignal({
       },
     },
     Buffer,
+    exec,
   );
-  return {github, core, mutations, getContent, summaryLines};
+  return {github, core, mutations, getContent, exec, summaryLines};
 }
 
 function expectTrustedHelperRead(getContent) {
@@ -492,7 +518,13 @@ describe("a comment's run, which reports on main's head, never turns it red for 
     filename: `packages/core/src/F${i}.tsx`,
     status: 'modified',
   }));
-  const huge = {changedFiles: 5118, files: listed};
+  // Git cannot name the files either: the fetch fails.
+  const huge = {
+    changedFiles: 5118,
+    files: listed,
+    gitFetchError:
+      'fatal: unable to access the remote: the connection was reset',
+  };
   const ownerApproval = [
     {
       user: {login: 'engineer'},
@@ -532,11 +564,17 @@ describe("a comment's run, which reports on main's head, never turns it red for 
         expect.objectContaining({name: 'needs:code-review'}),
       );
       expect(h.mutations.createComment).toHaveBeenCalledOnce();
-      expect(h.mutations.createComment.mock.calls[0][0].body).toContain(
-        'GitHub returned 3000 of 5118 changed files',
+      const marker = h.mutations.createComment.mock.calls[0][0].body;
+      expect(marker).toContain(
+        'git could not name the files of its 5118 changes',
       );
+      expect(marker).toContain(
+        'git fetch exited 128: fatal: unable to access the remote: the connection was reset',
+      );
+      expect(marker).toContain('The next owner command reads the files again.');
+      expect(marker).not.toMatch(/split/);
       expect(h.summaryLines.join('')).toMatch(
-        /PR #42: GitHub returned 3000 of 5118 changed files/,
+        /PR #42: git could not name the files of its 5118 changes/,
       );
     }
   });
@@ -622,7 +660,7 @@ describe("a comment's run, which reports on main's head, never turns it red for 
     expect(raced.mutations.updateComment).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         comment_id: 7,
-        body: expect.stringContaining('3000 of 5200'),
+        body: expect.stringContaining('the files of its 5200 changes'),
       }),
     );
     expect(raced.mutations.deleteComment).toHaveBeenCalledExactlyOnceWith(
@@ -650,6 +688,43 @@ describe("a comment's run, which reports on main's head, never turns it red for 
     expect(same.mutations.createComment).not.toHaveBeenCalled();
     expect(same.mutations.updateComment).not.toHaveBeenCalled();
     expect(same.mutations.deleteComment).not.toHaveBeenCalled();
+  });
+
+  it('removes the marker once a later run reads every file from git', async () => {
+    const failed = await runSignal({eventName: 'issue_comment', ...huge});
+    const body = failed.mutations.createComment.mock.calls[0][0].body;
+    const read = await runSignal({
+      eventName: 'issue_comment',
+      changedFiles: 3001,
+      files: listed,
+      gitOutput: Array.from(
+        {length: 3001},
+        (_, i) => `M\0packages/core/src/F${i}.tsx\0`,
+      ).join(''),
+      comments: [
+        {id: 7, user: bot, body},
+        {id: 8, user: {login: 'someone', type: 'User'}, body},
+      ],
+    });
+    expect(read.core.setFailed).not.toHaveBeenCalled();
+    expect(read.mutations.createComment).not.toHaveBeenCalled();
+    expect(read.mutations.deleteComment).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({comment_id: 7}),
+    );
+    expect(gates(read).at(-1).description).not.toMatch(/not classified/);
+  });
+
+  it('removes the marker once the pull request drops to 300 files or fewer and is classified', async () => {
+    const failed = await runSignal({eventName: 'issue_comment', ...huge});
+    const body = failed.mutations.createComment.mock.calls[0][0].body;
+    const small = await runSignal({
+      eventName: 'pull_request',
+      comments: [{id: 7, user: bot, body}],
+    });
+    expect(small.core.setFailed).not.toHaveBeenCalled();
+    expect(small.mutations.deleteComment).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({comment_id: 7}),
+    );
   });
 
   it('never fails the run on main for the comment: a failed post or a failed read warns, and the gate is still pending', async () => {
@@ -1361,6 +1436,57 @@ describe('review-signal reads the event head, not the live pull request', () => 
     ).not.toHaveBeenCalled();
     expect(moved.mutations.createCommitStatus).not.toHaveBeenCalled();
     expect(moved.core.info).toHaveBeenCalledWith(
+      expect.stringContaining('the run for the newer head decides'),
+    );
+  });
+
+  it('names the files of a pull request over the list limit from git, and posts its status', async () => {
+    const files = Array.from({length: 3001}, (_, i) => ({
+      filename: `docs/page-${i}.md`,
+      status: 'added',
+    }));
+    const h = await runSignal({
+      eventName: 'pull_request',
+      changedFiles: files.length,
+      gitOutput: files.map(file => `A\0${file.filename}\0`).join(''),
+    });
+    expect(h.github.rest.pulls.listFiles).not.toHaveBeenCalled();
+    const commands = h.exec.getExecOutput.mock.calls.map(([, args]) => args);
+    expect(commands.find(args => args.includes('diff')).slice(-2)).toEqual([
+      OLD_BASE,
+      HEAD,
+    ]);
+    expect(h.core.setFailed).not.toHaveBeenCalled();
+    expect(h.mutations.createCommitStatus).toHaveBeenCalledWith(
+      expect.objectContaining({context: 'review-required', sha: HEAD}),
+    );
+  });
+
+  it('posts no status when git names fewer files than the pull request', async () => {
+    const h = await runSignal({
+      eventName: 'pull_request',
+      changedFiles: 3002,
+      gitOutput: 'A\0docs/page.md\0',
+    });
+    expect(h.mutations.createCommitStatus).not.toHaveBeenCalled();
+    expect(h.core.warning).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'git named 1 of 3002 changed files; refusing to classify an incomplete PR.',
+      ),
+    );
+    expect(h.core.setFailed).toHaveBeenCalled();
+  });
+
+  it('leaves a pull request read from git to the newer run when the head moved', async () => {
+    const h = await runSignal({
+      eventName: 'pull_request',
+      changedFiles: 3002,
+      gitOutput: 'A\0docs/page.md\0',
+      liveHead: '4'.repeat(40),
+    });
+    expect(h.mutations.createCommitStatus).not.toHaveBeenCalled();
+    expect(h.core.setFailed).not.toHaveBeenCalled();
+    expect(h.core.info).toHaveBeenCalledWith(
       expect.stringContaining('the run for the newer head decides'),
     );
   });

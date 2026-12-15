@@ -56,6 +56,8 @@ export const SYMBOL_NAMES: Readonly<
   // The masks draw an outlined square: `stop`, not the solid `stop.fill` (M2: read as a missing symbol in a menu).
   stop: {ios: sf('stop'), android: 'stop'},
   microphone: {ios: sf('mic'), android: 'mic'},
+  // SF Symbols has no six-dot grip (the system reorder control's three lines are `menu` here): the mask stays on iOS.
+  drag: {ios: null, android: 'drag_indicator'},
   // LIBRARY ADDITION names (icons/generated/additionIconNames.ts; core defines none of them, so upstream's table has no
   // entry either). Chosen against the SF Symbols and Material Symbols catalogs like the rows above; not yet checked on a
   // simulator. Media glyphs use the filled forms the system media controls use.

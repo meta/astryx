@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The library's theme data (scripts/theme/themes.config.mjs names the themes).
-// Source: @astryxdesign/core 0.7.7, @astryxdesign/theme-neutral 0.7.7, @astryxdesign/theme-stone 0.7.7, @astryxdesign/theme-matcha 0.7.7, @astryxdesign/theme-gothic 0.7.7, @astryxdesign/theme-chocolate 0.7.7, @astryxdesign/theme-butter 0.7.7, @astryxdesign/theme-y2k 0.7.7 (build-time devDependencies).
+// Source: @astryxdesign/core 0.7.25, @astryxdesign/theme-neutral 0.7.25, @astryxdesign/theme-stone 0.7.25, @astryxdesign/theme-matcha 0.7.25, @astryxdesign/theme-gothic 0.7.25, @astryxdesign/theme-chocolate 0.7.25, @astryxdesign/theme-butter 0.7.25, @astryxdesign/theme-y2k 0.7.25 (build-time devDependencies of the repository's doc app).
 // Theme list: scripts/theme/themes.config.mjs order (published, then LOCAL_THEMES). Labels and descriptions are each theme's doc (`<name>Theme.doc.mjs`). Core token defaults are internal (./defaultTheme), not a theme choice.
 import type {ThemeDefinition} from './Tokens';
 import {Platform} from 'react-native';
@@ -52,7 +52,7 @@ export const ALL_ASTRYX_THEMES: readonly AstryxThemeEntry[] = [
     name: 'neutral',
     label: 'Neutral',
     description:
-      'Restrained warm grays. Minimal and quiet, so the content stays the focus.',
+      'Restrained, true-neutral grays. Minimal and quiet, so the content stays the focus.',
     theme: neutralTheme,
   },
   {
@@ -73,7 +73,7 @@ export const ALL_ASTRYX_THEMES: readonly AstryxThemeEntry[] = [
     name: 'gothic',
     label: 'Gothic',
     description:
-      'Deep blue-grays and a signature display serif. Dramatic and editorial, for surfaces that want to be remembered.',
+      'Dark-only deep blue-grays with a blackletter display face. Dramatic and editorial, for surfaces that want to be remembered.',
     theme: gothicTheme,
   },
   {
@@ -94,7 +94,7 @@ export const ALL_ASTRYX_THEMES: readonly AstryxThemeEntry[] = [
     name: 'y2k',
     label: 'Y2K',
     description:
-      'Hot pinks, lime greens, and Poppins. Bubbly, playful, and unmistakably retro.',
+      'Soft periwinkle, neon green and holographic pastels, with Poppins and a Crimson Text display serif. Bubbly, playful, and unmistakably retro.',
     theme: y2kTheme,
   },
   {

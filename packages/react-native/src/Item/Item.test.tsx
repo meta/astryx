@@ -324,12 +324,13 @@ describe('Item', () => {
     expect(flattenedStyle(root).backgroundColor).toBe(
       a.tokens.color.overlayHover,
     );
-    // The selection fill (internal/selection): Neutral light's muted accent is the page's own colour, so the pressed overlay.
+    // The selection fill (internal/selection): Neutral light's muted accent (#d4d4d4 since 0.7.25) reads on the page,
+    // so it is kept, as the web draws a selected row.
     expect(
       flattenedStyle(render(<Item id="i" label="x" isSelected />).root)
         .backgroundColor,
     ).toBe(selectionFill(a));
-    expect(selectionFill(a)).toBe(a.tokens.color.overlayPressed);
+    expect(selectionFill(a)).toBe(a.tokens.color.accentMuted);
     const disabled = render(
       <Item id="i" label="x" description="y" isDisabled />,
     ).root;

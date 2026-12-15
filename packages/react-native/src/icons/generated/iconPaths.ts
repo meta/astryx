@@ -5,7 +5,7 @@
 // parsed by src/Vector/internal/path.ts (arcs as cubics; `0 x y` move, `1 x y` line, `2 x1 y1 x2 y2 x y` cubic, `3 x1 y1 x y` quadratic, `4` close).
 // Each shape names its paints (`stroke`, `fill`: the icon colour) and a stroke width, cap or join only where it differs from Lucide's
 // (2, round, round). THEME_ICON_GLYPHS holds, per published theme, only the glyphs whose shapes differ from this table
-// (the other themes draw the same Lucide glyphs). Upstream notices: ./LICENSE.lucide-react, ./LICENSE.astryx. 134 glyphs, 367 shapes.
+// (the other themes draw the same Lucide glyphs). Upstream notices: ./LICENSE.lucide-react, ./LICENSE.astryx. 135 glyphs, 373 shapes.
 
 /** One drawn shape of a glyph: the compact path, which paints take the icon colour, and the stroke style where it differs from the defaults. */
 export interface IconGlyphShape {
@@ -645,6 +645,56 @@ export const ICON_GLYPHS: Readonly<Record<string, IconGlyph>> = glyphTable({
         stroke: true,
       },
       {path: [0, 7, 10, 1, 12, 15, 1, 17, 10], stroke: true},
+    ],
+  }),
+  drag: () => ({
+    shapes: [
+      {
+        path: [
+          0, 8, 12, 2, 8, 12.552, 8.448, 13, 9, 13, 2, 9.552, 13, 10, 12.552,
+          10, 12, 2, 10, 11.448, 9.552, 11, 9, 11, 2, 8.448, 11, 8, 11.448, 8,
+          12, 4,
+        ],
+        stroke: true,
+      },
+      {
+        path: [
+          0, 8, 5, 2, 8, 5.552, 8.448, 6, 9, 6, 2, 9.552, 6, 10, 5.552, 10, 5,
+          2, 10, 4.448, 9.552, 4, 9, 4, 2, 8.448, 4, 8, 4.448, 8, 5, 4,
+        ],
+        stroke: true,
+      },
+      {
+        path: [
+          0, 8, 19, 2, 8, 19.552, 8.448, 20, 9, 20, 2, 9.552, 20, 10, 19.552,
+          10, 19, 2, 10, 18.448, 9.552, 18, 9, 18, 2, 8.448, 18, 8, 18.448, 8,
+          19, 4,
+        ],
+        stroke: true,
+      },
+      {
+        path: [
+          0, 14, 12, 2, 14, 12.552, 14.448, 13, 15, 13, 2, 15.552, 13, 16,
+          12.552, 16, 12, 2, 16, 11.448, 15.552, 11, 15, 11, 2, 14.448, 11, 14,
+          11.448, 14, 12, 4,
+        ],
+        stroke: true,
+      },
+      {
+        path: [
+          0, 14, 5, 2, 14, 5.552, 14.448, 6, 15, 6, 2, 15.552, 6, 16, 5.552, 16,
+          5, 2, 16, 4.448, 15.552, 4, 15, 4, 2, 14.448, 4, 14, 4.448, 14, 5, 4,
+        ],
+        stroke: true,
+      },
+      {
+        path: [
+          0, 14, 19, 2, 14, 19.552, 14.448, 20, 15, 20, 2, 15.552, 20, 16,
+          19.552, 16, 19, 2, 16, 18.448, 15.552, 18, 15, 18, 2, 14.448, 18, 14,
+          18.448, 14, 19, 4,
+        ],
+        stroke: true,
+      },
     ],
   }),
   enterFullscreen: () => ({

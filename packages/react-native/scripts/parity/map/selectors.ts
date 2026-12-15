@@ -284,7 +284,7 @@ const MULTI_ENTRIES: ParityEntry[] = [
   ...selectorTrigger(
     'MultiSelector',
     `${M}.triggerContainer`,
-    size => `MultiSelector/MultiSelector.tsx#sizeStyles.${size}`,
+    size => `Field/inputStyles.stylex.ts#selectorTriggerRowStyles.${size}`,
     variant => `${M}.trigger${cap(variant)}`,
   ),
   {
