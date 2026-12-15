@@ -43,8 +43,8 @@ export function parseDataTokenDefaults(source) {
     entries.push([name, value]);
   }
 
-  if (entries.length !== 56) {
-    throw new Error(`Expected 56 data tokens, found ${entries.length}`);
+  if (entries.length !== 57) {
+    throw new Error(`Expected 57 data tokens, found ${entries.length}`);
   }
   return entries;
 }

@@ -25,7 +25,7 @@ const dataTokenDefaults = {
   '--color-data-categorical-brown': 'light-dark(#965E03, #965E03)',
   '--color-data-categorical-indigo': 'light-dark(#6F8AFF, #6F8AFF)',
 
-  // Neutral
+  '--color-data-warning': 'light-dark(#D69804, #D69804)',
   '--color-data-neutral': 'light-dark(#8494A3, #8C939B)',
 
   // Sequential ramps (5 = darkest, 1 = lightest)
@@ -84,7 +84,7 @@ const dataTokenDefaults = {
   '--color-data-gray-1': 'light-dark(#F1F4F7, #F2F4F6)',
 } as const;
 
-/** Public StyleX data-color variables. The complete 56-token group is atomic. */
+/** Public StyleX data-color variables. The complete data-token group is atomic. */
 export const dataVars = stylex.defineVars(dataTokenDefaults);
 
 export type DataTokenName = keyof typeof dataTokenDefaults;

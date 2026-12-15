@@ -100,6 +100,7 @@ export const SWATCH_COLORS = {
   '--color-data-teal-3': ['#0DB7AF', '#0DB7AF'],
   '--color-data-teal-4': ['#0C9293', '#0C9293'],
   '--color-data-teal-5': ['#08767D', '#08767D'],
+  '--color-data-warning': ['#D69804', '#D69804'],
   '--color-data-yellow-1': ['#FDF6BA', '#FDF6BA'],
   '--color-data-yellow-2': ['#FCEC85', '#FCEC85'],
   '--color-data-yellow-3': ['#FBCE03', '#FBCE03'],
