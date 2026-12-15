@@ -37,6 +37,8 @@ verified_by:
     "packages/core/src/gestures/contextRequest.ts",
     "packages/core/src/gestures/tapWobble.ts",
     "packages/core/src/hooks/usePager.ts",
+    "packages/core/src/motion/morphPath.ts",
+    "packages/core/src/motion/rectMorph.ts",
     "packages/core/src/motion/uikit/segmented.ts",
     "packages/core/src/motion/uikit/slider.ts",
     "packages/core/src/Swipe/useSwipeAction.ts",
@@ -699,6 +701,15 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   accepted press uses the layer's own entrance. That covers a keyboard or
   programmatic open and a press the menu's press model ignores, such as a
   second finger.
+  `motion/morphPath.ts` gives the rect a grow-out
+  presentation shows at each progress (a straight line, or a popover's edge
+  grow); `motion/rectMorph.ts` imports it. These two are the only motion
+  modules that give the rect a presentation shows at each progress along a
+  path; Popover's surface motion maps a progress to a scale between two rects
+  (the tap-opened growth above). `motion/rectMorph.ts` grows a touch presentation out of
+  its source rect along that path and shrinks it back, each continuing the
+  other, so every grow-out presentation that plays through it shares one path
+  and interruption, on the timing its own record names (FR45).
 - **FR32 — A pan outside dismisses.** Under a finger, an open anchored menu MUST close as a touch outside it
   begins to pan, and at the lift of a tap or hold outside it. Once a
   DropdownMenu, or a menu built on it (MoreMenu), has entered, a tap outside
