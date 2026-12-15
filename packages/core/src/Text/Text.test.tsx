@@ -1462,6 +1462,17 @@ describe('Text cut by maxLines keeps the start of a one-script label', () => {
     );
   });
 
+  it('keeps the cut direction when a wrapper forwards an unset dir', () => {
+    render(
+      <div dir="rtl">
+        <Text maxLines={1} dir={undefined} hasTruncateTooltip={false}>
+          Forwarded label
+        </Text>
+      </div>,
+    );
+    expect(screen.getByText('Forwarded label')).toHaveAttribute('dir', 'ltr');
+  });
+
   it("lets the caller's dir win, with the caller's alignment", () => {
     render(
       <>

@@ -672,6 +672,23 @@ describe('Heading cut by maxLines keeps the start of a one-script label', () => 
     ).not.toHaveAttribute('dir');
   });
 
+  it('keeps the cut direction when a wrapper forwards an unset dir', () => {
+    render(
+      <div dir="rtl">
+        <Heading
+          level={2}
+          maxLines={1}
+          dir={undefined}
+          hasTruncateTooltip={false}>
+          Forwarded heading
+        </Heading>
+      </div>,
+    );
+    expect(
+      screen.getByRole('heading', {name: 'Forwarded heading'}),
+    ).toHaveAttribute('dir', 'ltr');
+  });
+
   it("lets the caller's dir win, with the caller's alignment", () => {
     render(
       <>

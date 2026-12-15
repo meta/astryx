@@ -360,8 +360,10 @@ export function Heading({
           {...style, ...inlineStyle},
         )}
         {...ariaProps}
-        dir={cutDirection}
         {...props}
+        // After the caller's props, so a forwarded `dir={undefined}` keeps the
+        // cut direction. A caller's own `dir` still wins.
+        dir={props.dir ?? cutDirection}
         onPointerMove={composeEventHandlers(
           tooltipInterest.onPointerMove,
           props.onPointerMove,
