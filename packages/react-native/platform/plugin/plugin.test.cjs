@@ -9,10 +9,7 @@ const assert = require('node:assert/strict');
 const {applyInfoPlist, applyPrivacyManifest, applyPodfile, applyGradleProperties, applyAndroidManifest, extensionNotices, normalize} = require('./index');
 const {validateExtensionDeclaration, validateContractFields, HARDWARE_CLASS_USAGE_KEYS} = require('./declarations');
 
-/** Whether this tree carries the project host capability (the open package's export leaves it out). */
-const HAS_PREVIEW = require('node:fs').existsSync(require('node:path').join(__dirname, '..', 'declarations', 'preview.json'));
-const NO_PREVIEW = HAS_PREVIEW ? false : 'this tree has no project host capability';
-const ALL = ['camera', 'controls', 'media', 'microphone', 'navigation', 'pdf', 'preview', 'web'].filter(cap => cap !== 'preview' || HAS_PREVIEW);
+const ALL = ['camera', 'controls', 'media', 'microphone', 'navigation', 'pdf', 'web'];
 const PODFILE = `require Pod::Executable.execute_command('node', ['-p', 'x'])
 platform :ios, min_ios_version_supported
 prepare_react_native_project!
@@ -42,7 +39,7 @@ const permissions = root => root.manifest['uses-permission'].map(node => node.$[
 const applicationMeta = (root, name) => (root.manifest.application?.[0]?.['meta-data'] ?? []).find(node => node.$['android:name'] === name)?.$['android:value'];
 
 test('rejects an unknown capability', () => {
-  assert.throws(() => normalize({capabilities: ['camera', 'bluetooth']}), HAS_PREVIEW ? /unknown capabilities bluetooth \(the capabilities are [a-z, ]*preview \(host-only: the host app\)[a-z, ]*\)/ : /unknown capabilities bluetooth \(the capabilities are [a-z, ]*\)/);
+  assert.throws(() => normalize({capabilities: ['camera', 'bluetooth']}), /unknown capabilities bluetooth \(the capabilities are [a-z, ]*\)/);
 });
 
 test('core only: no usage strings, no background modes; Android gets the network-state permission', () => {
@@ -159,13 +156,6 @@ test('Android: fontScale joins the main activity’s configChanges only with and
   assert.equal(inPlace.manifest.application[0].activity[0].$['android:configChanges'], 'keyboard|orientation|fontScale');
 });
 
-test('preview: the local-network string; Android cleartext config unless the app has its own', {skip: NO_PREVIEW}, () => {
-  assert.match(applyInfoPlist({}, {capabilities: ['preview']}).NSLocalNetworkUsageDescription, /local network/);
-  assert.equal(applyAndroidManifest(manifest(), {capabilities: ['preview']}).manifest.application[0].$['android:networkSecurityConfig'], '@xml/astryx_network_security_config');
-  const own = manifest();
-  own.manifest.application[0].$['android:networkSecurityConfig'] = '@xml/mine';
-  assert.equal(applyAndroidManifest(own, {capabilities: ['preview']}).manifest.application[0].$['android:networkSecurityConfig'], '@xml/mine');
-});
 
 const FT = 'NSPrivacyAccessedAPICategoryFileTimestamp';
 const DISK = 'NSPrivacyAccessedAPICategoryDiskSpace';
@@ -188,16 +178,6 @@ test('the privacy manifest gets core\'s and the listed capabilities\' required-r
   assert.deepEqual(applyPrivacyManifest(core, {capabilities: []}), core);
   // An empty manifest: core's lines and the two flags.
   assert.deepEqual(applyPrivacyManifest({}, {capabilities: []}), {NSPrivacyAccessedAPITypes: [{NSPrivacyAccessedAPIType: FT, NSPrivacyAccessedAPITypeReasons: ['C617.1']}, {NSPrivacyAccessedAPIType: DISK, NSPrivacyAccessedAPITypeReasons: ['E174.1']}], NSPrivacyCollectedDataTypes: [], NSPrivacyTracking: false});
-  if (HAS_PREVIEW) {
-    // The project host capability's system boot time joins an app manifest that lacked it; the app's own reasons are kept and
-    // the capability's added, sorted; a second entry for one family folds into the first.
-    const own = {NSPrivacyAccessedAPITypes: [{NSPrivacyAccessedAPIType: BOOT, NSPrivacyAccessedAPITypeReasons: ['8FFB.1']}, {NSPrivacyAccessedAPIType: FT, NSPrivacyAccessedAPITypeReasons: ['DDA9.1']}, {NSPrivacyAccessedAPIType: FT, NSPrivacyAccessedAPITypeReasons: ['3B52.1']}], NSPrivacyTracking: true, NSPrivacyCollectedDataTypes: [{NSPrivacyCollectedDataType: 'NSPrivacyCollectedDataTypeName'}]};
-    const merged = applyPrivacyManifest(own, {capabilities: ['preview']});
-    assert.deepEqual(typesOf(merged), {[FT]: ['3B52.1', 'C617.1', 'DDA9.1'], [BOOT]: ['35F9.1', '8FFB.1'], [DISK]: ['E174.1']});
-    // The app's own statements stay: tracking and collected data types are the app's, not the platform's.
-    assert.equal(merged.NSPrivacyTracking, true);
-    assert.equal(merged.NSPrivacyCollectedDataTypes.length, 1);
-  }
   // Capabilities calling no required-reason API add nothing beyond core's lines.
   assert.deepEqual(typesOf(applyPrivacyManifest({}, {capabilities: ['camera', 'controls', 'media', 'navigation', 'pdf', 'web']})), {[FT]: ['C617.1'], [DISK]: ['E174.1']});
   // An entry without a family name is refused (an app's manifest the plugin cannot merge into).
@@ -720,7 +700,7 @@ test('declarations/schema.json: every capability declaration validates as format
   assert.ok(validate(barometer({testing: {...barometer().testing, contract: {entry: './testing', name: 'describeBarometerContract'}}, ios: {usageStrings: []}, android: {permissions: []}})));
   assert.ok(validate(barometer({ios: {usageStrings: [{key: 'NSLocationWhenInUseUsageDescription', option: 'location'}]}})), JSON.stringify(validate.errors));
   for (const patch of [
-    {preview: {}},
+    {hostOnly: {}},
     {testing: undefined},
     {testing: {interface: {entry: '.', name: 'BarometerExtension'}}},
     {testing: [barometer().testing]},
@@ -728,9 +708,9 @@ test('declarations/schema.json: every capability declaration validates as format
     {android: {libraries: []}},
     {ios: {usageStrings: [], backgroundModes: ['audio']}},
     {android: {permissions: [], cleartextNetworkConfig: true}},
-    {ios: {usageStrings: [{key: 'AstryxTrustedPreviewOrigins', option: 'origins'}]}},
+    {ios: {usageStrings: [{key: 'AstryxTrustedOrigins', option: 'origins'}]}},
     {ios: {usageStrings: [{key: 'NSLocationWhenInUseUsageDescription', option: 'location', default: 'x'}]}},
-    {android: {permissions: [{name: 'android.permission.BODY_SENSORS', preview: 'consent'}]}},
+    {android: {permissions: [{name: 'android.permission.BODY_SENSORS', hostConsent: 'consent'}]}},
     {modules: ['Barometer']},
     {extension: 'Barometer'},
     {extension: 'barometer-'},
@@ -793,7 +773,6 @@ test('the Podfile helper follows a multi-line use_native_modules! call, skips a 
 
 test('android.cleartextPolicy and android.imagePipeline write the install hooks’ meta-data exactly, and only when given', () => {
   const meta = root => Object.fromEntries((root.manifest.application[0]['meta-data'] ?? []).map(node => [node.$['android:name'], node.$['android:value']]));
-  if (HAS_PREVIEW) assert.deepEqual(meta(applyAndroidManifest(manifest(), {capabilities: ['preview']})), {});
   // An app without the project host may turn both off (the pipeline off: it configures Fresco itself).
   const off = applyAndroidManifest(manifest(), {capabilities: ['camera'], android: {cleartextPolicy: false, imagePipeline: false}});
   assert.deepEqual(meta(off), {'org.astryx.platform.cleartextPolicy': 'disabled', 'org.astryx.platform.imagePipeline': 'disabled'});

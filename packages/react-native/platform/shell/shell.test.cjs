@@ -21,8 +21,6 @@ const {decodePng, encodePng} = require('./png');
 const manifestModule = require('./manifest');
 
 /** Whether this tree carries the project host capability (the open package's export leaves it out). */
-const HAS_PREVIEW = fs.existsSync(path.join(__dirname, '..', 'declarations', 'preview.json'));
-const NO_PREVIEW = HAS_PREVIEW ? false : 'this tree has no project host capability';
 
 const MANIFEST = {
   capabilities: ['camera', 'media', 'web'],
@@ -311,16 +309,6 @@ test('iOS: the template project with the manifest, the launch keys, the fonts, t
   const again = fixture();
   fs.writeFileSync(path.join(again, 'shell/ios/PrivacyInfo.xcprivacy'), privacy);
   assert.equal(text((await shell.generate(again)).ios, 'ArtifactRnAstryx/PrivacyInfo.xcprivacy'), privacy);
-  if (HAS_PREVIEW) {
-    // An app's own manifest keeps its statements and gains the capabilities' lines: preview's system boot time, with the
-    // app's own code for the family kept beside it.
-    const ownManifest = fixture({...MANIFEST, capabilities: ['preview']});
-    fs.writeFileSync(path.join(ownManifest, 'shell/ios/PrivacyInfo.xcprivacy'), '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n\t<key>NSPrivacyAccessedAPITypes</key>\n\t<array>\n\t\t<dict>\n\t\t\t<key>NSPrivacyAccessedAPIType</key>\n\t\t\t<string>NSPrivacyAccessedAPICategorySystemBootTime</string>\n\t\t\t<key>NSPrivacyAccessedAPITypeReasons</key>\n\t\t\t<array>\n\t\t\t\t<string>8FFB.1</string>\n\t\t\t</array>\n\t\t</dict>\n\t</array>\n\t<key>NSPrivacyTracking</key>\n\t<false/>\n</dict>\n</plist>\n');
-    const ownPrivacy = text((await shell.generate(ownManifest)).ios, 'ArtifactRnAstryx/PrivacyInfo.xcprivacy');
-    assert.match(ownPrivacy, /NSPrivacyAccessedAPICategorySystemBootTime<\/string>\n\t\t\t<key>NSPrivacyAccessedAPITypeReasons<\/key>\n\t\t\t<array>\n\t\t\t\t<string>35F9.1<\/string>\n\t\t\t\t<string>8FFB.1<\/string>\n\t\t\t<\/array>/);
-    assert.doesNotMatch(ownPrivacy, /NSPrivacyAccessedAPICategoryUserDefaults/);
-    assert.equal(ownPrivacy.match(/<key>NSPrivacyAccessedAPIType<\/key>/g).length, 3);
-  }
   // The app's own reason for a platform value: `privacy.displaysAvailableBytes` (an app that shows storage's free
   // bytes) adds disk space 85F4.1 beside the platform's E174.1.
   const displays = text((await shell.generate(fixture({...MANIFEST, privacy: {displaysAvailableBytes: true}}))).ios, 'ArtifactRnAstryx/PrivacyInfo.xcprivacy');
@@ -899,38 +887,6 @@ test('generation is deterministic and --check is clean after a write, reports an
   assert.ok(!fs.existsSync(path.join(root, 'android/app/src/main/java/Extra.kt')));
 });
 
-test('a privacy manifest pod install aggregated (React Native\'s entry order, a reason an RN pod adds) neither differs nor is rewritten; a dropped reason or a changed tracking statement does', {skip: NO_PREVIEW}, async () => {
-  const root = fixture({...MANIFEST, capabilities: ['preview']});
-  await shell.write(root);
-  const file = path.join(root, 'ios/ArtifactRnAstryx/PrivacyInfo.xcprivacy');
-  const generated = fs.readFileSync(file, 'utf8');
-  assert.equal((await shell.check(root)).isClean, true);
-  // What React Native 0.88's `pod install` leaves: the same families and reasons, in its own order, with its own
-  // whitespace (two-space indents, the dict keys as the aggregator writes them), plus a reason one of its pods declares.
-  const {parsePlist} = require('./format');
-  const data = parsePlist(generated);
-  const entries = data.NSPrivacyAccessedAPITypes;
-  assert.equal(entries.length, 4, 'file timestamp, boot time, disk space, user defaults');
-  const reordered = [entries[2], entries[3], entries[1], entries[0]].map(entry => entry.NSPrivacyAccessedAPIType === 'NSPrivacyAccessedAPICategoryUserDefaults' ? {...entry, NSPrivacyAccessedAPITypeReasons: [...entry.NSPrivacyAccessedAPITypeReasons, '1C8F.1']} : entry);
-  const aggregated = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n  <key>NSPrivacyAccessedAPITypes</key>\n  <array>\n${reordered.map(entry => `    <dict>\n      <key>NSPrivacyAccessedAPIType</key>\n      <string>${entry.NSPrivacyAccessedAPIType}</string>\n      <key>NSPrivacyAccessedAPITypeReasons</key>\n      <array>\n${entry.NSPrivacyAccessedAPITypeReasons.map(reason => `        <string>${reason}</string>`).join('\n')}\n      </array>\n    </dict>`).join('\n')}\n  </array>\n  <key>NSPrivacyCollectedDataTypes</key>\n  <array/>\n  <key>NSPrivacyTracking</key>\n  <false/>\n</dict>\n</plist>\n`;
-  fs.writeFileSync(file, aggregated);
-  assert.notEqual(aggregated, generated);
-  const result = await shell.check(root);
-  assert.equal(result.isClean, true, JSON.stringify(result.platforms.ios));
-  // A write leaves the aggregated file as pod install left it (rewriting would only invite the next pod install to reorder it again).
-  const again = await shell.write(root);
-  assert.equal(again.platforms.ios.written, 0);
-  assert.equal(fs.readFileSync(file, 'utf8'), aggregated);
-  // A family or reason of ours missing, or the tracking statement changed, is reported and rewritten.
-  fs.writeFileSync(file, aggregated.replace('        <string>E174.1</string>\n', ''));
-  assert.deepEqual((await shell.check(root)).platforms.ios.changed, ['ArtifactRnAstryx/PrivacyInfo.xcprivacy']);
-  fs.writeFileSync(file, aggregated.replace('<false/>', '<true/>'));
-  assert.deepEqual((await shell.check(root)).platforms.ios.changed, ['ArtifactRnAstryx/PrivacyInfo.xcprivacy']);
-  fs.writeFileSync(file, 'not a plist');
-  assert.deepEqual((await shell.check(root)).platforms.ios.changed, ['ArtifactRnAstryx/PrivacyInfo.xcprivacy']);
-  await shell.write(root);
-  assert.equal(fs.readFileSync(file, 'utf8'), generated);
-});
 
 test('a project pod install has touched (its tool-managed settings) neither differs nor is rewritten; an identity edit does', async () => {
   const root = fixture();

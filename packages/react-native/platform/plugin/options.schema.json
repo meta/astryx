@@ -6,7 +6,7 @@
   "additionalProperties": false,
   "properties": {
     "capabilities": {
-      "description": "The capabilities the app opts in (declarations/<capability>.json; `./declarations` lists them): their native code is linked and their host declarations written. Order and case do not matter; a name listed twice counts once. `preview` is host-only (the host app's project host): another app listing it gets a warning and no compatibility promise.",
+      "description": "The capabilities the app opts in (declarations/<capability>.json; `./declarations` lists them): their native code is linked and their host declarations written. Order and case do not matter; a name listed twice counts once.",
       "type": "array",
       "items": {
         "type": "string"

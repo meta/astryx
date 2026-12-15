@@ -90,6 +90,13 @@ export const useAssistantStyles = createStyles(a => {
       flexShrink: 1,
       minWidth: 0,
     },
+    // At accessibility sizes the empty field draws its prompt as wrapping words (composerInput): the words lie in the
+    // field's own insets (the grouped compact field: spacing-2 inline, spacing-1 block) and set its height; the field
+    // lies over them, on their first line, until there is a draft.
+    composerInput: {flex: 1, alignSelf: 'stretch'},
+    composerInputOverPrompt: {position: 'absolute', top: 0, start: 0, end: 0},
+    composerInputInFlow: {alignSelf: 'stretch'},
+    composerPrompt: {paddingHorizontal: space.s2, paddingVertical: space.s1},
     sendSlot: {
       minWidth: MIN_TOUCH_TARGET,
       minHeight: MIN_TOUCH_TARGET,

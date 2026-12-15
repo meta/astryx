@@ -22,10 +22,6 @@
 // in tests; `@react-native/virtualized-lists` in src/Chat/internal/ownScroller.tsx and its test, React
 // Native's own list package for the nesting reset) or relative paths that stay inside src/ (test files may also import `react-test-renderer`, Node built-ins
 // and the package's test/ helpers).
-// Hosted project runtime (src/preview): self-contained, so it can move to the Astryx host or a CLI without touching
-// the rest of the package. Nothing outside src/preview imports it, and its files import only react, react-native, the
-// platform's runtime-shim installers (platform/src/crypto/crypto, platform/src/network/fetch) and, as a type, the theme's
-// `FontRegistry` (src/theme/fonts). Not held to the text rules (its mismatch screen uses core views only, no theme).
 // N1 (below): every value export of `./navigation` (src/navigation/index.ts) is named in at least one test.
 // slice-in-loop (check-slice-in-loop.mjs, Hermes slice audit): no copy of the rest of a string per loop pass or
 // recursive call in the library, platform and app sources (Hermes copies a slice; V8 does not); `// slice-ok: <reason>` escapes.
@@ -45,11 +41,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const PACKAGE_ROOT = path.resolve(here, '..');
 const ts = createRequire(path.join(PACKAGE_ROOT, 'package.json'))('typescript');
 
-export const EXEMPT_FOLDERS = ['theme', 'styles', 'icons', 'platform', 'navigation-legacy', 'preview', 'shell'];
-/** What src/preview may import from the rest of the package (relative to the package root): the shim installers. */
-export const PREVIEW_IMPORTS = ['platform/src/crypto/crypto', 'platform/src/network/fetch'];
-/** What src/preview may import as a type only (relative to the package root): the font registry's type. */
-export const PREVIEW_TYPE_IMPORTS = ['src/theme/fonts'];
+export const EXEMPT_FOLDERS = ['theme', 'styles', 'icons', 'platform', 'navigation-legacy', 'shell'];
 /** The packages only src/navigation-legacy may import besides the library's own (React Navigation, screens, safe-area, liquid-glass). */
 export const NAVIGATION_PACKAGES = /^(@react-navigation\/(native|native-stack|bottom-tabs|elements|core)|react-native-screens|react-native-safe-area-context|@callstack\/liquid-glass)(\/|$)/;
 /** A hand-written theme's token tables (`src/themes/<name>/<name>Theme.ts`, iOS Default): theme definitions are where values live. */
@@ -190,7 +182,7 @@ function importProblem(specifier, file, root, test) {
     // contracts and the hosts; never the reverse. A capability's folder (platform/src/<capability>/) only in
     // tests: the library's code reaches it through the platform's loader, `AstryxPlatform.capability(name)`, which
     // answers `not-linked` for a capability whose native code the app did not opt in.
-    const capability = /^platform\/src\/(camera|media|web|pdf|photos|controls|preview)(\/|$)/.exec(relative);
+    const capability = /^platform\/src\/(camera|media|web|pdf|photos|controls)(\/|$)/.exec(relative);
     // A capability folder's shared part (types, names, constants: the platform capability check's SHARED list) is core's.
     if (capability && /^platform\/src\/[a-z]+\/(types|names|constants|codes)(\.tsx?)?$/.test(relative)) return null;
     if (capability) return test ? null : `imports the ${capability[1]} capability directly (${relative}; load it with AstryxPlatform.capability(name))`;
@@ -208,31 +200,6 @@ function importProblem(specifier, file, root, test) {
   return `imports package "${specifier}" (only react, react-native and relative imports are allowed)`;
 }
 
-/** True when the import or re-export holding `specifier` brings in types only (`import type`, or only `type` names). */
-function isTypeOnly(specifier) {
-  const statement = specifier.parent;
-  if (ts.isImportDeclaration(statement)) {
-    const clause = statement.importClause;
-    if (!clause) return false; // a side-effect import
-    if (clause.isTypeOnly) return true;
-    const bindings = clause.namedBindings;
-    return !clause.name && !!bindings && ts.isNamedImports(bindings) && bindings.elements.length > 0 && bindings.elements.every(element => element.isTypeOnly);
-  }
-  if (ts.isExportDeclaration(statement)) return statement.isTypeOnly || (!!statement.exportClause && ts.isNamedExports(statement.exportClause) && statement.exportClause.elements.every(element => element.isTypeOnly));
-  return false;
-}
-
-/** The hosted project runtime's self-containment (see the file comment): a problem for one module specifier, or null. */
-export function previewImportProblem(specifier, file, root, test) {
-  if (test || !specifier.text.startsWith('.')) return null;
-  const inPreview = posix(path.relative(path.join(root, 'src'), file)).startsWith('preview/');
-  const relative = posix(path.relative(root, path.resolve(path.dirname(file), specifier.text))).replace(/\.(tsx?|jsx?)$/, '');
-  const targetsPreview = relative === 'src/preview' || relative.startsWith('src/preview/');
-  if (!inPreview) return targetsPreview ? 'imports src/preview (the hosted project runtime is self-contained: only its own entry reaches it)' : null;
-  if (targetsPreview || PREVIEW_IMPORTS.includes(relative)) return null;
-  if (PREVIEW_TYPE_IMPORTS.includes(relative)) return isTypeOnly(specifier) ? null : `imports ${relative} as a value (src/preview takes only its types)`;
-  return `imports ${relative} (src/preview is self-contained: react, react-native, ${PREVIEW_IMPORTS.join(', ')} and the types of ${PREVIEW_TYPE_IMPORTS.join(', ')} only)`;
-}
 
 /**
  * `onPress` in an exported *Props type without `onClick` beside it (the same interface or type literal). A pressable
@@ -484,8 +451,6 @@ export function checkSourceRules(root = PACKAGE_ROOT) {
     for (const node of moduleSpecifiers(source)) {
       const problem = importProblem(node.text, file, root, test);
       if (problem) findings.push(`src/${relative}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: ${problem}`);
-      const preview = previewImportProblem(node, file, root, test);
-      if (preview) findings.push(`src/${relative}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: ${preview}`);
     }
     // platform/shrinkToFit.ts sets React Native's shrink prop (banned in components): only Text may use it.
     for (const node of moduleSpecifiers(source)) {
@@ -605,22 +570,21 @@ export function checkSeamImports(repoRoot, roots, names) {
 export const SEAM_CONSUMERS = ['apps', 'packages/react-native/platform/src', 'samples'];
 
 // ---------------------------------------------------------------------------------------------------------------
-// Shims (there is no `./polyfills` entry): our own sources — the library (its hosted project runtime, src/preview,
-// which installs them, included), the platform, the project host's wrapper package and the doc app — never rely
+// Shims (there is no `./polyfills` entry): our own sources — the library (its hosted project runtime, which
+// installs them, included), the platform, the project host's wrapper package and the doc app — never rely
 // on the runtime shims an app may or may not install: no `globalThis.crypto`
 // (or a bare `crypto.getRandomValues` / `crypto.randomUUID` / `crypto.subtle`) and no fetch `redirect: 'error' |
 // 'manual'`. Call AstryxCrypto, or check the response yourself. The installers themselves (platform/src/crypto/crypto.ts,
-// platform/src/network/fetch.ts, and the project host prelude the host app evaluates in a project's runtime,
-// platform/src/preview/prelude: its plain-JavaScript source and the generated module that embeds its text) and tests are
+// platform/src/network/fetch.ts) and tests are
 // exempt.
 
 export const SHIM_RULES = [
   ['relies on the crypto global (call AstryxCrypto)', /\b(?:globalThis|global|window|self)\s*\.\s*crypto\b|(?<![.\w$])crypto\s*\.\s*(?:getRandomValues|randomUUID|subtle)\b/],
   ["relies on fetch's redirect mode (React Native's fetch follows; check the response)", /\bredirect\s*:\s*['"`](?:error|manual)['"`]/],
 ];
-const SHIM_INSTALLERS = /(^|\/)platform\/src\/(?:crypto\/crypto\.ts|network\/fetch\.ts|preview\/prelude\/(?:[\w-]+-prelude\.js|prelude\.generated\.ts))$/;
+const SHIM_INSTALLERS = /(^|\/)platform\/src\/(?:crypto\/crypto\.ts|network\/fetch\.ts)$/;
 /**
- * Our sources the shim rule reads (repository-relative; src/preview is under the library's src), plus the roots a
+ * Our sources the shim rule reads (repository-relative), plus the roots a
  * repository lists for it in `scripts/source-rule-roots.json` (`shimSources`), where that file exists: other packages
  * of the repository that run in a project's runtime.
  */

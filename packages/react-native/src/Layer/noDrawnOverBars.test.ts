@@ -22,14 +22,7 @@ const SRC = path.resolve(__dirname, '..');
  * `AppRegistry.registerComponent` users that register an app's own root (the root the bars belong to), not a second root
  * drawn over one.
  */
-const APP_ROOTS: Readonly<Record<string, string>> = fs.existsSync(
-  path.join(SRC, 'preview'),
-)
-  ? {
-      'preview/register.tsx':
-        "a hosted project's root registration (its App behind the host check), the root the host mounts",
-    }
-  : {}; // a tree without the project host code (the open package's export) has no second root
+const APP_ROOTS: Readonly<Record<string, string>> = {};
 
 /** RN `Modal` users: each covers the screen (bars included) as a UIKit presentation. */
 const COVERING_MODALS: Readonly<Record<string, string>> = {

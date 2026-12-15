@@ -165,7 +165,7 @@
         "capability": {
           "type": "string",
           "pattern": "^[a-z]+$",
-          "description": "The capability the spec belongs to (`core` for platform/src/specs/*.ts, protocols and runtimes, else the spec's folder: `camera`, `controls`, `media`, `navigation`, `pdf`, `preview`, `web`)."
+          "description": "The capability the spec belongs to (`core` for platform/src/specs/*.ts, protocols and runtimes, else the spec's folder: `camera`, `controls`, `media`, `navigation`, `pdf`, `web`)."
         },
         "spec": {
           "type": "string",

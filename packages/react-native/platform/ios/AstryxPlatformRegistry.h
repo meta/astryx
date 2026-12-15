@@ -2,7 +2,7 @@
 
 // AstryxPlatformRegistry: the one place the platform's capabilities meet without depending on each other (public header
 // of the Core subspec, Objective-C only so Swift and every capability can import it). Core owns it; a capability
-// (ios/web, ios/preview, …; its AstryxPlatform/<Capability> subspec) sets or adds its handler when it loads, and core or
+// (ios/web, ios/media, …; its AstryxPlatform/<Capability> subspec) sets or adds its handler when it loads, and core or
 // another capability reads it. A capability never imports another.
 //
 // - Namespace clearers (many): each pod's stores for one runtime namespace; `clearNamespace:` runs every one.

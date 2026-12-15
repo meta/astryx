@@ -1230,7 +1230,7 @@ describe('tabs over the host', () => {
     expect(seen['IHome.tabBar']).toBe(0);
   });
 
-  // The Android emulator (bridge, 497e32a5): inside the gallery's modal the tabs' frame ends above the navigation bar, so
+  // The Android emulator: inside the gallery's modal the tabs' frame ends above the navigation bar, so
   // the nested stack's host reports bottom 0 while the bar pads its foot by the 48 the content's window reads; an
   // addition (0 + 109 − 48) left the last row 127 px under the bar. The bar's full height is the floor.
   it('a frame ending above the system bar (host bottom 0) still clears the whole drawn bar', () => {

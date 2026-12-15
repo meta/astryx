@@ -44,7 +44,7 @@ yarn add @astryxdesign/react-native@canary   # … with yarn
   native code links only where your app opts in (section 2).
 - **Node** 22.13 or later.
 - **npm, pnpm or yarn.** All three are supported and tested — the release tests run a created app through each one
-  (install, TypeScript, Jest, Metro, `preview bundle`); npm is the default. pnpm installs its strict
+  (install, TypeScript, Jest, Metro); npm is the default. pnpm installs its strict
   `node_modules`, where an app reaches only the packages its `package.json` lists: everything the package writes into
   an app (`.astryx/entry.js`, the shells, the templates' configs) imports only the package itself or what the app
   declares. `create --package-manager pnpm` is one command, like npm: it writes `pnpm-workspace.yaml` with
@@ -527,9 +527,7 @@ Known issues:
   still being verified.
 - **A large title on an opaque coloured bar with a coloured title paints no glyphs** (the element tree has the title).
   No product route of the doc app does that; a fix is in progress.
-- **Hosted projects need the current host app build for the native bar**: on older builds a project on the Astryx
-  router renders without the navigation bar and back button, and `requires` cannot see a view the host withholds by
-  policy (the package's host check reads the served-component list; the app build has to report it).
+
 - **`shell --check --if-present`** reads a stale, ignored `ios/` or `android/` build folder as a present shell; the fix
   is in review. `shell --check` without the flag is unaffected.
 - **Bundle size**: a one-`Button` app bundles about 2.25 MB more JavaScript and 396 assets than a bare React Native

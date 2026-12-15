@@ -245,5 +245,5 @@ test('the real package passes: every required-reason API call is declared in its
   assert.deepEqual(core.ios.privacy.accessedApiTypes.find(entry => entry.category === DISK).appReasons.map(({reason, option}) => ({reason, option})), [{reason: '85F4.1', option: 'displaysAvailableBytes'}]);
   // AstryxPdfModule names a page's picture after the document's size and modification date (C617.1).
   assert.deepEqual(Object.keys(usage.pdf), [FT]);
-  for (const [name, use] of Object.entries(usage)) if (!['core', 'preview', 'pdf'].includes(name)) assert.deepEqual(use, {}, `${name} calls a required-reason API`);
+  for (const [name, use] of Object.entries(usage)) if (!['core', 'pdf'].includes(name)) assert.deepEqual(use, {}, `${name} calls a required-reason API`);
 });

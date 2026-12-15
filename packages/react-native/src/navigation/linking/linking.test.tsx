@@ -1280,7 +1280,7 @@ describe("the project host's link prefixes (prelude revision 2)", () => {
       };
       mount(<App ref={ref} linking={linking} />);
       act(() => emit!('astryx://activity/new'));
-      act(() => emit!('astryx://preview?url=https%3A%2F%2Fexample.com'));
+      act(() => emit!('astryx://open?url=https%3A%2F%2Fexample.com'));
       expect(names(ref)).toEqual(['Main', 'Feed']);
       // Its own scheme still routes.
       act(() => emit!('trufflecafe://activity/new'));
@@ -1306,8 +1306,8 @@ describe("the project host's link prefixes (prelude revision 2)", () => {
 
 describe("development messages never print a link's fragment (a sealed project link carries its key there)", () => {
   it('redactFragments shows every fragment as #…', () => {
-    expect(redactFragments('astryx://preview?bundle=abc#secretKey')).toBe(
-      'astryx://preview?bundle=abc#…',
+    expect(redactFragments('astryx://open?bundle=abc#secretKey')).toBe(
+      'astryx://open?bundle=abc#…',
     );
     expect(redactFragments('"astryx://a#one" and "b://c#two"')).toBe(
       '"astryx://a#…" and "b://c#…"',
@@ -1326,7 +1326,7 @@ describe("development messages never print a link's fragment (a sealed project l
       .mockImplementation(() => undefined);
     try {
       reportLinkError(
-        'astryx://preview?bundle=abc#secretKey',
+        'astryx://open?bundle=abc#secretKey',
         new URIError('URI malformed at #secretKey'),
         undefined,
       );
@@ -1337,7 +1337,7 @@ describe("development messages never print a link's fragment (a sealed project l
           linking={{
             prefixes: ['trufflecafe://'],
             config: CONFIG,
-            getInitialURL: () => 'astryx://preview#secretKey',
+            getInitialURL: () => 'astryx://open#secretKey',
             subscribe: () => undefined,
           }}
         />,

@@ -114,7 +114,7 @@ internal object AstryxProjectNetworking {
         OkHttpClientProvider.createClientBuilder()
             .addNetworkInterceptor(AstryxCleartextPolicy.interceptor)
             .cookieJar(cookieJar(namespace))
-            .cache(Cache(File(StorageNamespace.previewCacheDir(context, namespace), "http"), 10L * 1024 * 1024))
+            .cache(Cache(File(StorageNamespace.projectCacheDir(context, namespace), "http"), 10L * 1024 * 1024))
     if (namespace != StorageNamespace.APP) {
       // No socket factory (no provider registered): the platform's default TLS, as for a namespace with no certificates.
       val sockets = AstryxClientCertificates.socketFactory(context, namespace)

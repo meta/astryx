@@ -105,7 +105,7 @@ internal class AstryxStorageWork(private val host: AstryxModuleHost) : StorageSe
 
   // Version 2 (the app's runtime only, as on iOS): removes what one hosted project stored — its AstryxStorage values,
   // AstryxSecureStorage secrets and Keystore keys, AstryxFiles cache, cookies, downloaded bundle and image cache, and
-  // its web view profile (preview/AstryxProjectData.kt).
+  // its web view profile (AstryxProjectData.kt).
   override fun clearProjectData(request: AstryxStorageSeamProjectDataRequest, promise: AstryxSeamPromise<AstryxStorageSeamProjectDataResult>) {
     if (namespace != StorageSpace.APP) {
       promise.resolve(projectDataResult("error", "", reason = "not-allowed", message = "Only the app's runtime removes a project's data"))

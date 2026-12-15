@@ -77,7 +77,7 @@ export const DEPRECATED_FOLDER = 'deprecated';
  * the `./shell` entry (the font registry derived from the app's font files); `testing` test-only code
  * (never reachable from the root, so never in a release graph);
  */
-export const SUBPATH_FOLDERS = ['navigation', 'navigation-legacy', 'host', 'markdown-parser', 'preview', 'shell', 'testing', 'safe-area-context'];
+export const SUBPATH_FOLDERS = ['navigation', 'navigation-legacy', 'host', 'markdown-parser', 'shell', 'testing', 'safe-area-context'];
 /** Folders that get no generated folder index (examples has its own generated registry). */
 const NO_FOLDER_INDEX = ['__tests__', 'examples', ...SUBPATH_FOLDERS];
 export const STATUSES = ['library-implemented', 'library-platform-differences', 'library-partial', 'library-mobile-only', 'app-composition-approximation', 'not-implemented'];
@@ -711,8 +711,6 @@ export function computeOutputs(options) {
   // coverage.json records the doc app's demos and the batch plan, which a checkout of the package alone does not have:
   // there it is read as shipped, not recomputed.
   if (!options.packageAlone) outputs.set(path.join(src, 'coverage.json'), `${JSON.stringify(coverage, null, 2)}\n`);
-  // The project host table, from the host app's host manifest and the platform's probes (a library root with src/preview),
-  // and the project host prelude the host app evaluates in a project's runtime: its text and the same host table.
 
   if (errors.length) {
     const error = new Error(`generate-index: ${errors.length} problem(s)\n  ${errors.join('\n  ')}`);

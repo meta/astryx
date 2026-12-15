@@ -25,7 +25,7 @@ class BundledAssetRouteTest {
   @Test
   fun theAppReadsAReleaseResourceByName() {
     // What AssetSourceResolver gives a require()d asset in an Android Release build (a Boundary probe).
-    assertEquals(BundledAsset.Route.Resource("src_preview_bundled_boundaryprobe"), BundledAsset.route(app, "src_preview_bundled_boundaryprobe", null, null, null))
+    assertEquals(BundledAsset.Route.Resource("src_assets_bundled_boundaryprobe"), BundledAsset.route(app, "src_assets_bundled_boundaryprobe", null, null, null))
     // Not a resource identifier (React Native's are [a-z0-9_]).
     assertEquals(refused("invalid-uri"), BundledAsset.route(app, "../secret", null, null, null))
     assertEquals(refused("invalid-uri"), BundledAsset.route(app, "Data.JSON", null, null, null))
@@ -74,7 +74,7 @@ class BundledAssetRouteTest {
   fun aProjectCannotReadTheHostAppsAssets() {
     val cache = folder()
     val projectCache = File(cache, "AstryxFiles/$project").apply { mkdirs() }.canonicalPath
-    assertEquals(refused("not-allowed"), BundledAsset.route(project, "src_preview_bundled_boundaryprobe", null, projectCache, cache.path))
+    assertEquals(refused("not-allowed"), BundledAsset.route(project, "src_assets_bundled_boundaryprobe", null, projectCache, cache.path))
     assertEquals(refused("not-allowed"), BundledAsset.route(project, "file:///android_asset/probe/data.json", null, projectCache, cache.path))
     assertEquals(refused("not-allowed"), BundledAsset.route(project, "asset:///probe/data.json", null, projectCache, cache.path))
     assertEquals(refused("not-allowed"), BundledAsset.route(project, "file://" + File(cache, "AstryxFiles/app/x.json").path, null, projectCache, cache.path))

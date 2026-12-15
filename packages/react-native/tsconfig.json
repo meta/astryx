@@ -34,12 +34,6 @@
       "@astryxdesign/react-native/controls": [
         "./platform/src/controls/index.ts"
       ],
-      "@astryxdesign/react-native/preview": [
-        "./src/preview/index.ts"
-      ],
-      "@astryxdesign/react-native/preview/host": [
-        "./platform/src/preview/index.ts"
-      ],
       "@astryxdesign/react-native/testing/jest-setup": [
         "./platform/src/testing/jest-setup.ts"
       ],

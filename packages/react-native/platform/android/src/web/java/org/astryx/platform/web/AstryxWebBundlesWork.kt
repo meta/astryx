@@ -208,7 +208,7 @@ internal object AstryxWebBundleRegistry {
 
   fun lookup(namespace: String, name: String): WebBundleRecord? = synchronized(bundles) { bundles[namespace]?.get(name) }
 
-  /** A cleared namespace (preview/AstryxProjectData) forgets its bundles. */
+  /** A cleared namespace (AstryxProjectData) forgets its bundles. */
   fun clear(namespace: String) {
     synchronized(bundles) { bundles.remove(namespace) }
   }

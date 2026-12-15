@@ -23,7 +23,7 @@
  *   state than the last one), never the current state; the hook re-reads when the app returns to the foreground (the
  *   person may have changed it in Settings).
  * - **Where it runs:** the native module (iOS `AVCaptureDevice` authorization; Android the runtime permission with its
- *   "don't ask again" state) and the preview engine (`undetermined` until `request`, as the Simulator;
+ *   "don't ask again" state) and a simulation engine (`undetermined` until `request`, as the Simulator;
  *   `--permissions camera=granted` to start granted; `hasHardware: false`). A binary without the module: on Android the wrapper reads React Native's `PermissionsAndroid` instead
  *   (`get` cannot tell `denied` from `undetermined` there: it answers `undetermined` until a `request` in this run learns of a refusal); on iOS it answers `no-module`
  *   (the camera view then keeps its older behaviour: the native view asks when it first has a camera).

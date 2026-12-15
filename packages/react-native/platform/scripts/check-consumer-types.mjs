@@ -148,8 +148,6 @@ const lines = [
   'const shellManifest: ShellFontManifest = {version: 1, faces: [shellFace]};',
   'registerShellFonts(shellManifest);',
   "export const shellFigtree: string | undefined = (shellFontRegistry() ?? fontRegistryFromShell(shellManifest, 'ios')).Figtree?.[400];",
-  '// @ts-expect-error the host table\'s generator is not shipped',
-  `import * as previewGenerator from '${PLATFORM}/scripts/preview-host/generate.mjs';`,
   '// The platform names at the root, as an app uses them; the internal names are not at the root.',
   `import {AnimatedPressable, Pressable, textPressProps, usePressControl, LONG_PRESS_MS, usePressFeedback, useRowPressFeedback, useMotion, STACK_AT_TEXT_SCALE, useAccessibilityServiceEnabled, useAssistiveTechnologyEnabled, useScreenReaderEnabled, useStackAtLargeText, useHitSlopLayout, shadowStyle, BottomAccessoryProvider, useBottomAccessoryTop, useDragOwner, ownsFrom, useOwnerFrameComponent, DRAG_SNAP_FREE, dragSnapBand, dragSnapRelease, useDragSnapAccessibility, useNativeDragSnap, dismissDragY, doubleTapZoom, pagerDrag, pagerRelease, pagerStripAt, panPageTurn, pinchAnchor, pinchZoom, useNativeZoomPager, verticalRelease, ZOOM_DECELERATION_RATES, zoomBounds, zoomGlideStart, zoomGlideStep, zoomPagerMode, zoomPan, zoomSettle, type PressableProps, type ControlledPressProps, type PressCancelReason, type PressControl, type PressHandlers, type PressRect, type PressFeedback, type PressFeedbackShape, type CornerRadii, type RowPressableProps, type RowPressFeedback, type Motion, type DragOwner, type DragOwnerFrameProps, type DragOwnerOptions, type OwnerViewComponent, type GestureDirection, type DragSnapAccessibilityOptions, type DragSnapAccessibilityProps, type DragSnapRelease, type DragSnapThresholdEvent, type ZoomDismissAxis, type ZoomGlideAxis} from '${PLATFORM}';`,
   "export const pressableProps: PressableProps = {onPressCancel: (reason: PressCancelReason) => void reason, accessibilityRole: 'button'};",
@@ -192,7 +190,6 @@ const lines = [
   `export const entries = [${[
     ...PLATFORM_ENTRIES.flatMap((entry, i) => (entry === './testing/jest-setup' ? [] : [`platform${i}`])),
     'deep',
-    'previewGenerator',
     'markdownInternal',
     'coreName',
     'notPromoted',

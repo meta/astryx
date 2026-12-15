@@ -84,7 +84,7 @@ afterEach(() => {
 
 test('an asset number resolves through Image.resolveAssetSource and an iOS Release file:// URL is read natively', async () => {
   resolvesTo(
-    'file:///var/containers/Bundle/Application/X/App.app/assets/src/preview/bundled/boundary-probe.jsbundle',
+    'file:///var/containers/Bundle/Application/X/App.app/assets/src/projects/bundled/boundary-probe.jsbundle',
   );
   setBundledAssetScriptURLForTesting(
     'file:///var/containers/Bundle/Application/X/App.app/main.jsbundle',
@@ -99,19 +99,19 @@ test('an asset number resolves through Image.resolveAssetSource and an iOS Relea
   await expect(readBundledAsset(42)).resolves.toBe('bundle text');
   expect(resolveSpy).toHaveBeenCalledWith(42);
   expect(read).toHaveBeenCalledWith({
-    uri: 'file:///var/containers/Bundle/Application/X/App.app/assets/src/preview/bundled/boundary-probe.jsbundle',
+    uri: 'file:///var/containers/Bundle/Application/X/App.app/assets/src/projects/bundled/boundary-probe.jsbundle',
     encoding: 'utf8',
   });
   expect(fetchSpy).not.toHaveBeenCalled();
 });
 
 test('an Android Release resource name (not a URL) is read natively by name', async () => {
-  resolvesTo('src_preview_bundled_boundaryprobe');
+  resolvesTo('src_projects_bundled_boundaryprobe');
   setBundledAssetScriptURLForTesting('assets://index.android.bundle');
   const read = nativeFiles(() => ({status: 'ok', data: 'probe', size: 5}));
   await expect(readBundledAsset(7)).resolves.toBe('probe');
   expect(read).toHaveBeenCalledWith({
-    uri: 'src_preview_bundled_boundaryprobe',
+    uri: 'src_projects_bundled_boundaryprobe',
     encoding: 'utf8',
   });
 });
@@ -139,7 +139,7 @@ test('an asset:// or file:///android_asset/ source and base64 go to the native r
 
 test("http(s) from the runtime's own server (Metro in Debug) is fetched; native is not called", async () => {
   resolvesTo(
-    'http://localhost:8081/assets/src/preview/bundled/boundary-probe.jsbundle?platform=ios&hash=1',
+    'http://localhost:8081/assets/src/projects/bundled/boundary-probe.jsbundle?platform=ios&hash=1',
   );
   setBundledAssetScriptURLForTesting(
     'http://localhost:8081/index.bundle?platform=ios&dev=true',

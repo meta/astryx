@@ -11,8 +11,7 @@
  * change (the status bar hidden on a device without a notch, the call bar) is not followed by this default; an app root
  * (AstryxAppRoot, or an InsetsProvider fed from SafeAreaProvider) follows it live.
  *
- * Inside a hosted project (the project's runtime: its entry imports `@astryxdesign/react-native/preview`, or the
- * Project host's prelude marked the runtime before its bundle) the default stays zero: the platform's window metrics there are the HOST app's key window, not the project's area, so a
+ * Inside a hosted project (the project's runtime: the project host's prelude marked the runtime before its bundle) the default stays zero: the platform's window metrics there are the HOST app's key window, not the project's area, so a
  * project's surfaces must take insets from what it is fed (its own AstryxAppRoot's SafeAreaProvider measures inside the
  * project host's boundary). Follow-up (L8): the safe-area module answering a project runtime with the boundary's metrics.
  *

@@ -310,12 +310,6 @@ export {
   inspectTag,
   withInspectRef,
 } from './inspect/registry';
-export {
-  INSPECT_BRIDGE_MODULE,
-  INSPECT_BRIDGE_VERSION,
-  INSPECT_HOST_GLOBAL,
-  parseInspectBridgeMessage,
-} from './inspect/inspectBridge';
 export {InspectSuppress, useInspectable} from './inspect/InspectProvider';
 export {
   isHostHidden,
@@ -326,7 +320,6 @@ export {
 export type {
   HiddenCache,
   InspectBounds,
-  InspectBridgeMessage,
   MeasureOptions,
   InspectHost,
   InspectPropValue,

@@ -588,7 +588,7 @@ static BOOL AstryxTabSameString(NSString *_Nullable a, NSString *_Nullable b)
 }
 
 /**
- * Makes `stack` (or nothing) the adopted stack. Giving a stack back goes in this order (review ad79be40 P1-1): this view
+ * Makes `stack` (or nothing) the adopted stack. Giving a stack back goes in this order: this view
  * returns to the container, the tabs host rebuilds the tab with the container (UIKit lets go of the navigation
  * controller), and only then is the stack told it is no longer adopted — told first, it would look for a parent from
  * inside the navigation controller's view and add the navigation controller to itself. Adopting: the stack is told
@@ -635,7 +635,7 @@ static BOOL AstryxTabSameString(NSString *_Nullable a, NSString *_Nullable b)
   }
   if (previous != nil) {
     // The released stack learns it is no longer adopted only after the tabs host rebuilt the tab with the container
-    // (UIKit let go of its navigation controller; review ad79be40 P1-1) — the rebuild now waits for the end of a mount
+    // (UIKit let go of its navigation controller) — the rebuild now waits for the end of a mount
     // transaction, so this waits for it too.
     void (^release)(void) = ^{
       previous.didShowHandler = nil;

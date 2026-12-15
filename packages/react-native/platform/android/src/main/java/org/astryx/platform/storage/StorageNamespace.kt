@@ -78,7 +78,7 @@ internal object StorageNamespace {
 
   fun cookieFile(context: Context, namespace: String) = StorageSpace.cookieFile(context, namespace)
 
-  fun previewCacheDir(context: Context, namespace: String) = StorageSpace.previewCacheDir(context, namespace)
+  fun projectCacheDir(context: Context, namespace: String) = StorageSpace.projectCacheDir(context, namespace)
 
   fun webProfileName(namespace: String): String? = StorageSpace.webProfileName(namespace)
 

@@ -35,7 +35,7 @@
 //   onError and the log say why).
 // - Navigation: a main-frame navigation with a user gesture to an origin that is not allowed, and any non-web scheme,
 //   open outside the view (onWebOpenExternal). In the app's runtime: ACTION_VIEW. In a hosted project's runtime: the
-//   project's Linking gate (preview/AstryxProjectModules.kt `openLink`) — http(s) in a browser, mailto:, tel:, sms:,
+//   project's Linking gate (AstryxProjectModules.kt `openLink`) — http(s) in a browser, mailto:, tel:, sms:,
 //   each after the person confirms; any other scheme (another app's, this app's own deep links) is dropped, and
 //   onWebOpenExternal fires only for a link that opened.
 // - Drawing: `layerTypeAndroid` (syncLayer), software by default: WebView's GL functor crashed inside transition
@@ -127,7 +127,7 @@ import org.json.JSONObject
 
 private const val TAG = "AstryxWebView"
 
-/** The Linking module a hosted project's runtime registers (preview/AstryxProjectPackage.kt). */
+/** The Linking module a hosted project's runtime registers (AstryxProjectPackage.kt). */
 
 /** Non-web schemes a link may open by default (revision 4: allowedExternalSchemes absent). */
 private val DEFAULT_EXTERNAL_SCHEMES = setOf("mailto", "tel", "sms")

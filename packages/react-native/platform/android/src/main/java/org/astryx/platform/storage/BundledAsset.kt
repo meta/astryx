@@ -4,7 +4,7 @@
 // ships, read and streamed (no size limit: content is never capped) as UTF-8 text or base64.
 //
 // What React Native's Image.resolveAssetSource gives a `require()`d asset on Android (AssetSourceResolver):
-// - a Release build loaded from the APK: a bare resource identifier (`src_preview_bundled_boundaryprobe`): the file is
+// - a Release build loaded from the APK: a bare resource identifier (`src_assets_bundled_boundaryprobe`): the file is
 //   `res/raw/<name>` (non-image assets) or `res/drawable-<density>/<name>` (images) — the file path inside the APK can
 //   be obfuscated (`res/EV.jsbundle`), so it is found by resource NAME (Resources.getIdentifier + openRawResource);
 // - a bundle loaded from a file (an update): `file://<bundle folder>/raw/<…>` or `…/drawable-<density>/<…>`;

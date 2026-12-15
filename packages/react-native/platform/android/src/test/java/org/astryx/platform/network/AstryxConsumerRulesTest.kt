@@ -18,7 +18,7 @@ import org.junit.Test
 class AstryxConsumerRulesTest {
   private val rules = File(File(System.getProperty("astryx.moduleDir") ?: "."), "consumer-rules.pro").readText()
 
-  private val previewFields: Map<Class<*>, List<String>> =
+  private val projectHostFields: Map<Class<*>, List<String>> =
       mapOf(
           NetworkingModule::class.java to listOf("cookieHandler", "requestBodyHandlers", "uriHandlers"),
           ForwardingCookieHandler::class.java to listOf("cookieManager"),
@@ -27,7 +27,7 @@ class AstryxConsumerRulesTest {
 
   @Test
   fun eachFieldTheProjectHostScopesExistsAndIsKept() {
-    for ((type, names) in previewFields) {
+    for ((type, names) in projectHostFields) {
       val rule = rules.lines().firstOrNull { it.startsWith("-keepclassmembers class ${type.name} {") && names.all { name -> it.contains("*** $name;") } }
       assertNotNull("consumer-rules.pro keeps ${names.joinToString()} of ${type.name}", rule)
       for (name in names) assertNotNull("${type.name}.$name exists", type.getDeclaredField(name))

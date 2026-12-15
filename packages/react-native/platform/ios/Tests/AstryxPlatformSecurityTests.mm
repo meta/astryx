@@ -298,7 +298,6 @@ static NSString *_Nullable AstryxPackageSuffixTable(void)
 
 // A project's AstryxFiles writes stay in its own namespace folder: a name with a path, a dot or an absolute path is
 // refused, and the app's file names (the boundary probe's cached copy) land in the project's folder, never the app's.
-// The app-shipped hosted projects rest on this (src/preview/bundled.ts writes the copy from the app's runtime only).
 - (void)testAProjectsFileWritesStayInItsOwnNamespace
 {
   // The module's spec methods are declared in its class extension (AstryxFiles.mm): reached through the protocol.

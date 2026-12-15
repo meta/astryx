@@ -8,8 +8,7 @@
 // writes.
 //
 // How the map is derived (no hand list):
-// - The capabilities are the declarations' (platform/declarations/index.json, minus `core`, which is always linked, and
-//   the internal `preview`); each one's JavaScript is platform/src/<capability>/ and its native views and modules are the
+// - The capabilities are the declarations' (platform/declarations/index.json, minus `core`, which is always linked); each one's JavaScript is platform/src/<capability>/ and its native views and modules are the
 //   contracts (contracts.json) that name it.
 // - A module NEEDS a capability when it reads it through core's guarded loader (`AstryxPlatform.capability('<name>')`)
 //   or value-imports the codegen spec of one of its native views or modules (each contract's `spec` in contracts.json).
@@ -37,8 +36,6 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export const PACKAGE_ROOT = path.resolve(here, '..');
 export const OUTPUT = path.join(PACKAGE_ROOT, 'platform', 'cli', 'component-capabilities.json');
 export const FORMAT = 'astryx-component-capabilities/1';
-/** Capabilities a public app never lists (the doc app's own host). */
-const INTERNAL_CAPABILITIES = new Set(['preview']);
 /** The public entries whose value names are mapped (package.json exports key → its source). */
 const NAME_ENTRIES = ['.', './navigation'];
 
@@ -215,7 +212,7 @@ export function generate(root = PACKAGE_ROOT) {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const declarations = JSON.parse(fs.readFileSync(path.join(root, 'platform', 'declarations', 'index.json'), 'utf8'));
   const contracts = JSON.parse(fs.readFileSync(path.join(root, 'contracts.json'), 'utf8')).contracts;
-  const capabilities = declarations.capabilities.filter(name => !INTERNAL_CAPABILITIES.has(name)).sort();
+  const capabilities = [...declarations.capabilities].sort();
   const graph = createGraph(root);
   const entrySource = key => {
     const target = pkg.exports[key];

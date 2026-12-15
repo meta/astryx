@@ -3,7 +3,7 @@
 // The lab Android module of @astryxdesign/react-native/native (one package, native capabilities
 // opted in per app). Core (src/main: haptics, clipboard, the file picker, storage, secure storage, files, network and
 // cookies, client certificates, the gesture owner and touch shield, AstryxPlatformRegistry) is always built. Each
-// capability (camera, media, web, pdf, controls, preview) is a source set under src/<capability>/ that builds only when
+// capability (camera, media, web, pdf, controls) is a source set under src/<capability>/ that builds only when
 // the app lists it in the Gradle property `astryxCapabilities` (gradle.properties, e.g.
 // `astryxCapabilities=camera,pdf`; the config plugin writes it; absent = core only): its Kotlin, resources,
 // manifest fragment (components, queries and `uses-feature required=false`, never a permission — the app declares those)
@@ -282,8 +282,8 @@ dependencies {
         // HLS (adaptive streaming): Media3's own HLS module, same version.
         implementation "androidx.media3:media3-exoplayer-hls:${media3Version}"
     }
-    if (astryxCapabilities.contains('controls') || astryxCapabilities.contains('preview') || astryxCapabilities.contains('navigation')) {
-        // Material 3 (controls: button, text field, date pickers; preview: its consent sheet; navigation: the top app
+    if (astryxCapabilities.contains('controls') || astryxCapabilities.contains('navigation')) {
+        // Material 3 (controls: button, text field, date pickers; navigation: the top app
         // bar, search, the navigation bar/rail and the shared-axis transition — MaterialSharedAxis is seekable from 1.12 on
         // androidx.transition 1.5+, so predictive back can scrub it).
         implementation 'com.google.android.material:material:1.14.0'

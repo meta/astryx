@@ -18,7 +18,7 @@
 -keepclassmembers class com.facebook.react.modules.network.ForwardingCookieHandler { *** cookieManager; }
 -keepclassmembers class com.facebook.react.modules.websocket.WebSocketModule { *** cookieHandler; }
 
-# The project host's other reflective reads. Fresco's private pipeline factory method (preview/AstryxProjectImages.kt:
+# The project host's other reflective reads. Fresco's private pipeline factory method (AstryxProjectImages.kt:
 # a project's own image pipeline; Fresco keeps only @DoNotStrip members), the app's generated PackageList by its name
 # (the project host view: the project gets the app's autolinked packages), and react-native-screens'
 # fragment factory by its name (app/AstryxReactActivity.kt: fragment restoration; the library keeps only its fragments'

@@ -37,7 +37,7 @@ class AstryxTrustedOriginsTest {
   @Test
   fun wildcards() {
     assumeTrue("the package carries the Public Suffix List", AstryxPublicSuffix.hasTable())
-    assertTrue(AstryxTrustedOrigins.originInList("https://a.preview.example.org", listOf("*.example.org")))
+    assertTrue(AstryxTrustedOrigins.originInList("https://a.sub.example.org", listOf("*.example.org")))
     assertTrue(AstryxTrustedOrigins.originInList("https://A.Example.org:443", listOf("*.EXAMPLE.org")))
     assertFalse(AstryxTrustedOrigins.originInList("https://example.org", listOf("*.example.org")))
     assertFalse(AstryxTrustedOrigins.originInList("http://a.example.org", listOf("*.example.org")))

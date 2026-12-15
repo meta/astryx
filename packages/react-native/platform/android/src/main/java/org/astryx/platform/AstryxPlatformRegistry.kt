@@ -15,7 +15,7 @@ import javax.net.ssl.X509TrustManager
 
 /**
  * AstryxPlatformRegistry: the one place the platform's packages meet without depending on each other. Core
- * (`@astryxdesign/react-native/native`) owns it; a capability (`web`, `preview`,
+ * (`@astryxdesign/react-native/native`) owns it; a capability (`web`,
  * `media`, …) registers a handler of a [Kind] when its ReactPackage is created, and core or another package
  * reads it through the typed readers below. A capability never imports another capability.
  *

@@ -53,7 +53,7 @@ class EngineNeutralWorkTest {
           Row("web/java/org/astryx/platform/web/AstryxWebSessionsWork", "AstryxWebSessionsModule", "web/java/org/astryx/platform/web/AstryxWebSessionsModule"),
           Row("web/java/org/astryx/platform/web/AstryxWebViewInfoWork", "AstryxWebViewInfoModule", "web/java/org/astryx/platform/web/AstryxWebViewInfoModule"),
       )
-          // A capability's rows apply where the tree carries its source set (the open package's export has no preview).
+          // A capability's rows apply where the tree carries its source set (a tree without it skips them).
           .filter { File(ModuleSources.moduleDir, "src/${it.work.substringBefore('/')}").isDirectory }
 
   private fun source(path: String): String = File(ModuleSources.moduleDir, "src/$path.kt").readText()

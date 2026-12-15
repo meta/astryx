@@ -45,7 +45,7 @@ class AstryxPlatformInitializerTest {
   }
 
   @Test
-  fun theManifestDeclaresItNotExportedBeforeThePreviewInitializer() {
+  fun theManifestDeclaresItNotExportedBeforeTheProjectHostInitializer() {
     val manifest = File("src/main/AndroidManifest.xml").readText()
     val provider = Regex("""<provider\s+android:name="org\.astryx\.platform\.AstryxPlatformInitializer"[^>]*>""").find(manifest)?.value
     assertTrue("core declares AstryxPlatformInitializer", provider != null)

@@ -77,7 +77,7 @@ test('a small package: reads, spec imports, the loader stop and the component bo
     fs.writeFileSync(path.join(root, file), text);
   };
   write('package.json', JSON.stringify({version: '0.0.0', exports: {'.': './src/index.ts', './navigation': './src/navigation/index.ts', './controls': './platform/src/controls/index.ts', './camera': './platform/src/camera/index.ts'}}));
-  write('platform/declarations/index.json', JSON.stringify({core: 'core', capabilities: ['camera', 'controls', 'navigation', 'preview']}));
+  write('platform/declarations/index.json', JSON.stringify({core: 'core', capabilities: ['camera', 'controls', 'navigation']}));
   write('contracts.json', JSON.stringify({contracts: {
     'view:AstryxDragSnap': {name: 'AstryxDragSnap', capability: 'controls', spec: 'platform/src/specs/controls/AstryxDragSnapNativeComponent.ts'},
     'view:AstryxStackHost': {name: 'AstryxStackHost', capability: 'navigation', spec: 'platform/src/specs/navigation/AstryxStackHostNativeComponent.ts'},
