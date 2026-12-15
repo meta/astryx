@@ -119,7 +119,9 @@ jobs:
           && (startsWith(github.event.comment.body, '/approve-spec')
               || startsWith(github.event.comment.body, '/revoke-spec')))
     name: Flag review signals
-    runs-on: ubuntu-slim
+    # It posts the required review-required status, so it takes a standard
+    # runner: GitHub runs only a few ubuntu-slim jobs at once here.
+    runs-on: ubuntu-latest
     # Per PR (run-scoped for backfill-all). Only this job cancels: a cancelled
     # spec-owner reconcile could leave its head without a terminal status. An
     # owner-command run is run-scoped too, so a comment never cancels a pull
