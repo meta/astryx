@@ -33,29 +33,6 @@ export default function OrderValues() {
         series={[line('orders', {label: 'Orders', dots: true})]}
         tooltip
       />
-      <table style={{width: '100%'}}>
-        <caption>Exact daily order counts</caption>
-        <thead>
-          <tr>
-            <th scope="col" style={{textAlign: 'start'}}>
-              Day
-            </th>
-            <th scope="col" style={{textAlign: 'end'}}>
-              Orders
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.map(({day, orders}) => (
-            <tr key={day}>
-              <th scope="row" style={{textAlign: 'start'}}>
-                {day}
-              </th>
-              <td style={{textAlign: 'end'}}>{orders ?? 'No report'}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </VStack>
   );
 }

@@ -4,8 +4,8 @@
 
 /**
  * @file Shows what happens to a selection as a chart receives new data.
- * @input A region and an optional selected time.
- * @output A manually refreshed chart and a summary of the selection.
+ * @input An optional step in a simulated stream of order counts.
+ * @output A chart and a summary of what changed and whether the selection stayed.
  * @position Live example in the Layout & interactions guide.
  */
 
@@ -18,95 +18,52 @@ import {
   referenceLine,
 } from '@astryxdesign/charts';
 import {Button} from '@astryxdesign/core/Button';
-import {HStack, VStack} from '@astryxdesign/core/Layout';
+import {VStack} from '@astryxdesign/core/Layout';
 import {Text} from '@astryxdesign/core/Text';
 
 const samples = [
-  {time: '9:00', West: 33, East: 24},
-  {time: '9:05', West: 42, East: 31},
-  {time: '9:10', West: 36, East: 26},
-  {time: '9:15', West: 47, East: 36},
-  {time: '9:20', West: 51, East: 39},
-  {time: '9:25', West: 44, East: 34},
+  {time: '9:00', orders: 33},
+  {time: '9:05', orders: 42},
+  {time: '9:10', orders: 36},
+  {time: '9:15', orders: 47},
+  {time: '9:20', orders: 51},
+  {time: '9:25', orders: 44},
 ];
 
-export type OrderRegion = 'West' | 'East';
+export type LiveOrdersStep = 0 | 1 | 2;
 
 export default function LiveOrders({
-  region: controlledRegion,
-  onRegionChange,
-  initialUpdate = '',
-}: {
-  region?: OrderRegion;
-  onRegionChange?: (region: OrderRegion) => void;
-  initialUpdate?: string;
-} = {}) {
-  const [localRegion, setLocalRegion] = useState<OrderRegion>('West');
-  const region = controlledRegion ?? localRegion;
-  const setRegion = onRegionChange ?? setLocalRegion;
-  const [step, setStep] = useState(0);
-  const [selection, setSelection] = useState('9:00');
-  const [update, setUpdate] = useState(initialUpdate);
+  step: controlledStep,
+}: {step?: LiveOrdersStep} = {}) {
+  const [localStep, setLocalStep] = useState<LiveOrdersStep>(0);
+  const step = controlledStep ?? localStep;
   const rows = step === 2 ? samples.slice(1) : samples.slice(0, 5);
-  const data = rows.map(row => ({
-    time: row.time,
-    orders: step > 0 && row.time === '9:20' ? row[region] + 6 : row[region],
-  }));
-  const selected = data.find(row => row.time === selection);
-
-  function refresh() {
-    if (step === 0) {
-      setStep(1);
-      setUpdate(
-        'Updated the 9:20 count. The time window and selection are unchanged.',
-      );
-    } else if (step === 1) {
-      setStep(2);
-      if (selection === '9:00') {
-        setSelection('');
-        setUpdate('9:00 left the visible window. Its selection was cleared.');
-      } else {
-        setUpdate('Added the 9:25 reading.');
-      }
-    }
-  }
+  const data = rows.map(row =>
+    step > 0 && row.time === '9:20' ? {...row, orders: 57} : row,
+  );
+  const selected = data.find(row => row.time === '9:00');
+  const update =
+    step === 0
+      ? '9:00 is selected: 33 orders.'
+      : step === 1
+        ? 'The 9:20 count rose from 51 to 57 orders. 9:00 is still selected.'
+        : 'A 9:25 reading arrived. 9:00 is now outside the time window, so the selection cleared.';
 
   return (
     <VStack gap={3} width="min(520px, calc(100vw - 88px))">
-      <HStack gap={4} wrap="wrap" vAlign="center">
-        <label>
-          Region{' '}
-          <select
-            value={region}
-            onChange={event =>
-              setRegion(event.target.value === 'East' ? 'East' : 'West')
-            }>
-            <option>West</option>
-            <option>East</option>
-          </select>
-        </label>
-        <label>
-          Selected time{' '}
-          <select
-            value={selection}
-            onChange={event => setSelection(event.target.value)}>
-            <option value="">No selection</option>
-            {data.map(({time}) => (
-              <option key={time}>{time}</option>
-            ))}
-          </select>
-        </label>
+      {controlledStep === undefined && (
         <Button
-          variant="secondary"
+          label={step === 2 ? 'Start over' : 'Simulate update'}
+          variant="ghost"
           size="sm"
-          label="Refresh"
-          onClick={refresh}
-          aria-disabled={step === 2}
+          onClick={() =>
+            setLocalStep(current => (current === 0 ? 1 : current === 1 ? 2 : 0))
+          }
         />
-      </HStack>
+      )}
       <Chart
         title="Recent orders"
-        subtitle={`${region} · ${data[0].time}–${data[data.length - 1].time} · Sample order counts`}
+        subtitle={`West · ${data[0].time}–${data[data.length - 1].time} · Simulated order counts`}
         data={data}
         xKey="time"
         yDomain={[0, 60]}
@@ -130,13 +87,7 @@ export default function LiveOrders({
               ]
             : []),
         ]}
-        tooltip
       />
-      <Text as="div" type="supporting">
-        {selected
-          ? `Selected: ${selected.time} · ${selected.orders} orders`
-          : 'No time selected.'}
-      </Text>
       <Text as="div" role="status" type="supporting">
         {update}
       </Text>

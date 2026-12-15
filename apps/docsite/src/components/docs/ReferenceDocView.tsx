@@ -49,7 +49,7 @@ const layoutExamples = {
     section: 'guidelines-data-content',
     anchorId: 'zero-and-missing-orders',
     description:
-      'Tuesday recorded zero orders. Wednesday has no report, so it is shown as missing, not zero. The table makes the distinction explicit.',
+      'Tuesday recorded zero orders. Wednesday has no report, so it is shown as missing, not zero.',
     load: () => import('./foundations-examples/OrderValues'),
   },
   'Chart states': {
@@ -59,18 +59,18 @@ const layoutExamples = {
       'Compare six states in the same card. Refreshing retains the last chart; partial data names what is missing. Clear filters and Retry demonstrate sample transitions without fetching data.',
     load: () => import('./foundations-examples/OrderStates'),
   },
-  'Live updates': {
+  'Keep a selection as data updates': {
     section: 'guidelines-states',
     anchorId: 'live-order-updates',
     description:
-      'With 9:00 selected, refresh once to update a count in the same window. Refresh again to see 9:00 leave the window and read why its selection was cleared. The region filter and scale stay fixed. Replay to try it again.',
+      'Select Simulate update twice. The first update keeps 9:00 selected because it is still visible. The second moves the time window forward and explains why the selection clears.',
     load: () => import('./foundations-examples/LiveOrders'),
   },
   'Inspect orders': {
     section: 'guidelines-interactions',
     anchorId: 'inspect-orders-by-channel',
     description:
-      'Hover to see both sales channels together, or use the day selector to read the same counts without hovering. The selector does not filter the chart.',
+      'To see how many orders came from each sales channel on a given day, hover over that day’s bars with a mouse, press Tab to focus them with a keyboard, or tap them on a touchscreen. This shows the counts without filtering the chart.',
     load: () => import('./foundations-examples/InspectOrders'),
   },
   'Explore orders': {
@@ -84,7 +84,7 @@ const layoutExamples = {
     section: 'guidelines-interactions',
     anchorId: 'zoom-range',
     description:
-      'Choose a region, then narrow the visible range with Start and End. The full-week total stays the same. Reset zoom restores the full week without clearing the region filter.',
+      'Use Zoom in or Zoom out to change the dates shown without changing the full-week total. Select Reset to see the whole week again.',
     load: () => import('./foundations-examples/OrderRange'),
   },
   'Legend direction': {
@@ -231,7 +231,7 @@ export function ReferenceDocView({
                     <OrderStatesDemoBlock key={blockIndex} entry={entry} />
                   );
                 }
-                if (block.label === 'Live updates') {
+                if (block.label === 'Keep a selection as data updates') {
                   return <LiveOrdersDemoBlock key={blockIndex} entry={entry} />;
                 }
                 if (block.label === 'Legend direction') {
