@@ -46,6 +46,14 @@ case "$leg" in
     pnpm -F @astryxdesign/react-native-expo run --if-present test
     ;;
   ios)
+    # The platform builds against the iOS 26 SDK (Xcode 26 or newer). On a runner whose default Xcode is older, the
+    # newest installed Xcode 26 or later builds instead.
+    if ! xcrun --sdk iphonesimulator --show-sdk-version | grep -qE '^(2[6-9]|[3-9][0-9])\.'; then
+      newest="$({ ls -d /Applications/Xcode_[0-9]*.app 2>/dev/null || true; } | { grep -E '/Xcode_(2[6-9]|[3-9][0-9])[.0-9]*\.app$' || true; } | sort -V | tail -n1)"
+      [[ -n "$newest" ]] || { echo "react-native.sh: the iOS leg needs Xcode 26 or newer, and none is installed" >&2; exit 1; }
+      export DEVELOPER_DIR="$newest/Contents/Developer"
+      echo "react-native.sh: building with $(xcodebuild -version | head -n1) ($newest)" >&2
+    fi
     dir="$(make_shell)"
     (cd "$dir/ios" && pod install)
     workspace="$(ls -d "$dir"/ios/*.xcworkspace | head -n1)"
