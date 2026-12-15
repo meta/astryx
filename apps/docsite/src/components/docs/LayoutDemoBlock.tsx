@@ -17,7 +17,6 @@ import {Icon} from '@astryxdesign/core/Icon';
 import {HStack} from '@astryxdesign/core/Layout';
 import {Selector} from '@astryxdesign/core/Selector';
 import {Spinner} from '@astryxdesign/core/Spinner';
-import {Switch} from '@astryxdesign/core/Switch';
 import {ToggleButton} from '@astryxdesign/core/ToggleButton';
 import type {ExampleEntry} from '../../generated/exampleRegistry';
 import {ExampleBlock} from '../component-detail/ExampleBlock';
