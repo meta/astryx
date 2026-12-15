@@ -5,8 +5,9 @@
 /**
  * @file Which section headings a docs page renders. A simple page renders no
  * section heading, whether its one section is prose or do and don't lists. A
- * lone empty section renders its heading. The children that need compiled
- * StyleX are stubbed: this test reads which headings the view asks for.
+ * lone empty section renders its heading. StyleX, the children that need it
+ * compiled and the live examples are stubbed: this test reads which headings
+ * the view asks for.
  */
 
 import '@testing-library/jest-dom/vitest';
@@ -15,6 +16,28 @@ import type {ReactNode} from 'react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import type {DocSection} from '../generated/docsRegistry';
 
+// The docsite's own StyleX is compiled by its Babel build, not by Vitest.
+vi.mock('@stylexjs/stylex', () => ({
+  create: <T,>(styles: T) => styles,
+  props: () => ({}),
+  firstThatWorks: <T,>(...values: T[]) => values[0],
+  defineMarker: () => ({}),
+  defineConsts: <T,>(values: T) => values,
+  defineVars: <T,>(values: T) => values,
+  keyframes: () => 'keyframes',
+  when: {ancestor: () => ':hover', descendant: () => ':hover'},
+}));
+vi.mock('../components/component-detail/ExampleBlock', () => ({
+  ExampleBlock: () => null,
+}));
+vi.mock('../components/docs/LayoutDemoBlock', () => ({
+  LayoutDemoBlock: () => null,
+  LegendDemoBlock: () => null,
+  LegendDirectionDemoBlock: () => null,
+  LiveOrdersDemoBlock: () => null,
+  OrderStatesDemoBlock: () => null,
+  ProductSeriesDemoBlock: () => null,
+}));
 vi.mock('../components/docs/AnchorHeading', () => ({
   AnchorHeading: ({id, children}: {id: string; children: ReactNode}) => (
     <h2 id={id}>{children}</h2>
