@@ -4,7 +4,7 @@
 
 /**
  * @file TimeInput.tsx
- * @input Uses React, Field, NativeTimeSegment, useTypedTime, useEntryErrorBehavior, useRejectedEntryValidity, InputGroupContext, pointer media queries, and shared time utilities
+ * @input Uses React, Field, NativeTimeSegment, useTypedTime, useEntryErrorBehavior, InputGroupContext, pointer media queries, and shared time utilities
  * @output Exports TimeInput, TimeInputProps, TimeInputNativePicker,
  *   TimeInputEntryError, and EntryErrorBehavior
  * @position Core implementation; consumed by index.ts, tested by TimeInput.test.tsx
@@ -35,11 +35,6 @@ import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {useEntryErrorBehavior} from '../Field/useEntryErrorBehavior';
-import {
-  commitRejectedEntryValidity,
-  rejectedEntryMessage,
-  useRejectedEntryValidity,
-} from '../Field/useRejectedEntryValidity';
 import type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
 import {colorVars, typographyVars, typeScaleVars} from '../theme/tokens.stylex';
 import {
@@ -607,6 +602,7 @@ function TimeField({
     // status channel announces a caller status message.
     isStatusAnnounced:
       !inputGroup || (status?.type === 'error' && !!status.message),
+    isInGroup: !!inputGroup,
     status,
     onEntryErrorChange,
     entryErrorBehavior: resolvedEntryErrorBehavior,
@@ -614,44 +610,7 @@ function TimeField({
   const {pendingInput} = typedTime;
   const fieldStatus = inputGroup ? status : typedTime.fieldStatus;
 
-  const isLocked = isDisabled || isBusy;
-  const validityMessage = rejectedEntryMessage(invalidTimeMessage, status);
-  // The native control holds a refused time from the edit until blur, which
-  // restores the committed time and keeps the rejection shown.
-  const [isRefusedTimeHeld, setIsRefusedTimeHeld] = useState(false);
-  const holdsRejectedEntry = usesNativeTimePicker
-    ? typedTime.isSurfaceRejectionShown && isRefusedTimeHeld
-    : typedTime.isRejected;
-  const validity = useRejectedEntryValidity({
-    message: holdsRejectedEntry ? validityMessage : null,
-    isDescribedByMessage: !inputGroup || typedTime.isShownByGroup,
-    alertMessage: typedTime.alertMessage,
-    commitRejectedEntry: () => {
-      if (usesNativeTimePicker || isLocked || !typedTime.isDraftRejected) {
-        return false;
-      }
-      typedTime.commit('enter');
-      commitRejectedEntryValidity(inputRef.current, validityMessage);
-      return true;
-    },
-  });
-  const controlRef = useMergedRefs(ref, inputRef, validity.controlRef);
-
-  const handleSurfaceRejectedChange = (isRejected: boolean) => {
-    typedTime.setSurfaceRejected(isRejected);
-    setIsRefusedTimeHeld(isRejected);
-  };
-  // Enter shows a rejection that waits for a commit.
-  const handleSurfaceCommit = () => {
-    typedTime.commitSurface();
-    if (isRefusedTimeHeld && typedTime.hasSurfaceRejection && !isLocked) {
-      commitRejectedEntryValidity(inputRef.current, validityMessage);
-    }
-  };
-  const handleSurfaceBlur = () => {
-    setIsRefusedTimeHeld(false);
-    commitRejectedEntryValidity(inputRef.current, null);
-  };
+  const controlRef = useMergedRefs(ref, inputRef, typedTime.controlRef);
 
   // Status icon mapping
   const {statusIcon, describedBy: statusTooltipDescribedBy} =
@@ -705,20 +664,14 @@ function TimeField({
     [onChange, changeAction, startTransition, setOptimisticValue],
   );
 
-  // A commit reveals the rejection of a draft that it keeps.
   const commitTypedTime = useCallback(
     (trigger: 'enter' | 'blur', focusTarget: EventTarget | null = null) => {
-      const time = typedTime.commit(trigger);
-      commitRejectedEntryValidity(
-        inputRef.current,
-        typedTime.isDraftRejected && !isLocked ? validityMessage : null,
-        focusTarget,
-      );
+      const time = typedTime.commit(trigger, focusTarget);
       if (time !== null) {
         fireChange(time);
       }
     },
-    [typedTime, isLocked, validityMessage, fireChange],
+    [typedTime, fireChange],
   );
 
   // Display value: pending input if typing, otherwise formatted value
@@ -877,7 +830,7 @@ function TimeField({
         // Handlers are gated internally by isEnabled, so attaching
         // unconditionally is safe.
         disabledMessageTooltip.ref(el);
-        validity.validityRef(el);
+        typedTime.validityRef(el);
       }}
       onClick={usesNativeTimePicker ? undefined : handleWrapperClick}
       onMouseUp={usesNativeTimePicker ? undefined : handleWrapperMouseUp}
@@ -937,14 +890,14 @@ function TimeField({
           statusType={fieldStatus?.type}
           ariaDescribedBy={ariaDescribedBy}
           isRejected={typedTime.isSurfaceRejectionShown}
-          onRejectedChange={handleSurfaceRejectedChange}
-          onCommit={handleSurfaceCommit}
-          alertMessage={validity.alertMessage}
+          onRejectedChange={typedTime.setSurfaceRejected}
+          onCommit={typedTime.commitSurface}
+          alertMessage={typedTime.alertMessage}
           alertRef={typedTime.alertRef}
           controlProps={{
             ...restControlProps,
             onFocus: onFocusProp,
-            onBlur: chainEventHandlers(handleSurfaceBlur, onBlurProp),
+            onBlur: onBlurProp,
             onKeyDown: chainEventHandlers(preventDisabledEnter, onKeyDownProp),
             onClick: isDisabled ? undefined : controlProps.onClick,
           }}
@@ -1018,7 +971,7 @@ function TimeField({
             role="alert"
             aria-live="assertive"
             ref={typedTime.alertRef}>
-            {validity.alertMessage}
+            {typedTime.alertMessage}
           </VisuallyHidden>
         </>
       )}
