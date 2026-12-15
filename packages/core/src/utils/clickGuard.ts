@@ -5,7 +5,7 @@
  * @input A document whose gesture already acted (a menu row's release, a
  *   touch a gesture recognizer claimed)
  * @output armClickGuard (and its ClickGuardOptions), disarmClickGuard,
- *   isClickGuardArmed, withoutClickGuard and CLICK_GUARD_WINDOW_MS
+ *   isClickGuardArmed, withoutClickGuard, endsTouch and CLICK_GUARD_WINDOW_MS
  * @position The one guard for the browser's click after a gesture that
  *   already acted, shared by hooks/useMenuPress.ts, gestures/GestureHost.ts,
  *   utils/boxHold.ts and the keyboard module's tap route
@@ -238,7 +238,10 @@ export function armClickGuard(
       }
     };
     const onTouchEnd = (event: Event) => {
-      if (touchIdentifier != null && !endsTouch(event, touchIdentifier)) {
+      if (
+        touchIdentifier != null &&
+        !endsTouch(event as Partial<TouchEvent>, touchIdentifier)
+      ) {
         // Another finger lifted: leave its touchend.
         return;
       }
@@ -282,8 +285,11 @@ export function armClickGuard(
  * Whether `event` ends the touch `identifier`. A `touchend` without
  * `changedTouches` counts as that touch's own.
  */
-function endsTouch(event: Event, identifier: number): boolean {
-  const changed = (event as Partial<TouchEvent>).changedTouches;
+export function endsTouch(
+  event: {readonly changedTouches?: ArrayLike<{readonly identifier?: number}>},
+  identifier: number,
+): boolean {
+  const changed = event.changedTouches;
   if (changed == null) {
     return true;
   }

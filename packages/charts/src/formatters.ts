@@ -9,7 +9,10 @@
  * Each value formatter is a `ChartValueFormat`. A `null` or `undefined` value
  * returns `undefined` to ask for the chart's default text. Non-finite numbers
  * (NaN/±Infinity) and unparseable values pass through as-is rather than
- * producing garbage like "InfinityB", and no input throws. Numeric/date
+ * producing garbage like "InfinityB". Converting a value to a number can
+ * throw, for example for a symbol. That error propagates. `fullNumber()`
+ * throws for options that `Intl` rejects, and its format throws for a present
+ * value without a locale. Numeric/date
  * formatting is delegated to cached `Intl` formatters so output is locale-aware
  * and rounding is correct across the full magnitude range (K/M/B/T and beyond).
  */
@@ -70,7 +73,6 @@ const getListFormat = byLocale(
   locale => new Intl.ListFormat(locale, {style: 'long', type: 'conjunction'}),
 );
 
-/** A value that is neither `null` nor `undefined`. */
 type PresentValue = NonNullable<unknown>;
 
 /** Format labels as a conjunction list using the provider locale. */
@@ -108,6 +110,69 @@ export function compactNumber(
   return getCompactFormat(locale).format(n);
 }
 
+type FullNumberOptions = Pick<
+  Intl.NumberFormatOptions,
+  'minimumFractionDigits' | 'maximumFractionDigits'
+>;
+
+/**
+ * Full number formatter factory. Returns a value format function that shows
+ * the unscaled number with the locale's digit grouping, never in compact form
+ * (e.g. 1234567 → "1,234,567", 1234.5 → "1,234.5" in en-US).
+ *
+ * The fraction is rounded as `Intl.NumberFormat` rounds it: by default to at
+ * most three digits (1234.5678 → "1,234.568"). Set `minimumFractionDigits` or
+ * `maximumFractionDigits` to change that. Options that `Intl.NumberFormat`
+ * rejects throw a `RangeError` here, not when a value is formatted. The
+ * returned function needs the locale, which a chart passes. For a present
+ * value, the returned function throws a `TypeError` if the locale is
+ * missing. A `null` or `undefined` value returns `undefined`. Any other value
+ * is converted with `Number()`, and a value whose conversion is not finite
+ * passes through as text.
+ *
+ * @example
+ * ```
+ * line('visits', {formatValue: fullNumber()})  // 1,234,567
+ * bar('revenue', {formatValue: fullNumber({minimumFractionDigits: 2})})  // 1,234.50
+ * ```
+ */
+export function fullNumber(options: FullNumberOptions = {}): {
+  (value: PresentValue, locale: Locale): string;
+  (value: null | undefined, locale: Locale): undefined;
+  (value: unknown, locale: Locale): string | undefined;
+} {
+  const {minimumFractionDigits, maximumFractionDigits} = options;
+  const getFormat = byLocale(
+    locale =>
+      new Intl.NumberFormat(locale, {
+        minimumFractionDigits,
+        maximumFractionDigits,
+      }),
+  );
+  // Fraction-digit validation does not depend on the locale, so building one
+  // formatter now rejects bad options at the factory call.
+  getFormat('en');
+  function format(value: PresentValue, locale: Locale): string;
+  function format(value: null | undefined, locale: Locale): undefined;
+  function format(value: unknown, locale: Locale): string | undefined;
+  function format(value: unknown, locale: Locale): string | undefined {
+    if (value == null) {
+      return undefined;
+    }
+    // Intl falls back to the host locale for `undefined`, so a call without
+    // a locale fails here instead.
+    if (locale === undefined) {
+      throw new TypeError('A fullNumber() format needs a locale.');
+    }
+    const n = Number(value);
+    if (!Number.isFinite(n)) {
+      return String(value);
+    }
+    return getFormat(locale).format(n);
+  }
+  return format;
+}
+
 /**
  * Currency formatter factory. Returns a value format function.
  *
@@ -119,9 +184,9 @@ export function compactNumber(
  *
  * @example
  * ```
- * <ChartAxis tickFormat={currency('$', locale)} />  // $1.5K
- * <ChartAxis tickFormat={currency('€', locale)} />  // €1.5K
- * <ChartAxis tickFormat={currency('¥', locale)} />  // ¥1.5K
+ * <ChartAxis formatTick={currency('$', locale)} />  // $1.5K
+ * <ChartAxis formatTick={currency('€', locale)} />  // €1.5K
+ * <ChartAxis formatTick={currency('¥', locale)} />  // ¥1.5K
  * ```
  */
 export function currency(

@@ -398,12 +398,22 @@ interface UseComboboxInternalOptions<
 > extends UseComboboxOptions<T> {
   /**
    * Whether the open list is in the document. False while an open waits for
-   * its surface to load: the open is held, so a second press or Enter repeats
-   * it instead of closing the list or picking an option no one can see.
+   * its surface to load. A second press, Enter, Space and the highlight keys
+   * then leave that open as it is.
    * Defaults to `isOpen`.
    */
   isListShown?: boolean;
 }
+
+/** The keys that move the highlight across the options of an open list. */
+const HIGHLIGHT_KEYS: ReadonlySet<string> = new Set([
+  'ArrowDown',
+  'ArrowUp',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+]);
 
 /** Spread onto the caller's field. */
 interface ComboboxFieldProps {
@@ -480,6 +490,17 @@ export function useCombobox<T extends ComboboxOption = SelectorOptionData>({
 }
 
 /**
+ * The mouse entry returns whether it takes the highlight. A disabled option
+ * does not.
+ */
+interface UseComboboxInternalResult<T extends ComboboxOption> extends Omit<
+  UseComboboxResult<T>,
+  'onItemMouseEnter'
+> {
+  onItemMouseEnter(item: T, index: number): boolean;
+}
+
+/**
  * `useCombobox` with Selector's held open: an open whose list is not in the
  * document yet. Internal; not exported from the package.
  */
@@ -498,7 +519,7 @@ export function useComboboxInternal<
   onClear,
   onSearchSeed,
   listboxId,
-}: UseComboboxInternalOptions<T>): UseComboboxResult<T> {
+}: UseComboboxInternalOptions<T>): UseComboboxInternalResult<T> {
   const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
 
   const getItemId = useCallback(
@@ -571,9 +592,11 @@ export function useComboboxInternal<
   ]);
 
   // The scroll effect lives here, the highlight owner, so every consumer
-  // (Selector, CommandPalette) shares one hover/keyboard split (#6077).
+  // (Selector, CommandPalette) shares one hover/keyboard split (#6077). It
+  // follows the shown list. A held open's options mount later, so the opening
+  // option scrolls into view then.
   const highlightOnHover = useHighlightedOptionScroll({
-    isOpen,
+    isOpen: isListShown,
     highlightedIndex,
     setHighlightedIndex,
     getOptionId: getItemId,
@@ -581,9 +604,11 @@ export function useComboboxInternal<
 
   const onItemMouseEnter = useCallback(
     (item: T, index: number) => {
-      if (!item.disabled) {
-        highlightOnHover(index);
+      if (item.disabled) {
+        return false;
       }
+      highlightOnHover(index);
+      return true;
     },
     [highlightOnHover],
   );
@@ -591,6 +616,13 @@ export function useComboboxInternal<
   const onKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       if (isDisabled) {
+        return;
+      }
+
+      // While an open waits for its list, no option shows. The open keeps its
+      // opening option.
+      if (isOpen && !isListShown && HIGHLIGHT_KEYS.has(e.key)) {
+        e.preventDefault();
         return;
       }
 

@@ -73,10 +73,15 @@ import {
 import {NativeDateField} from './NativeDateField';
 import {TouchDateField} from './TouchDateField';
 import {useTooltip} from '../Tooltip';
-import {getInputARIA, isImeKeyEvent} from '../utils';
+import {getInputARIA, joinAriaIDs} from '../utils/inputAria';
+import {isImeKeyEvent} from '../utils/ime';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
+import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import type {CalendarSystem} from '../utils/calendarSystem';
 import {isRenderable} from '../utils/isRenderable';
+import {getLocaleDirection} from '../i18n/getLocaleDirection';
+import {useLocale} from '../i18n/useLocale';
+import {localeTextStyles} from '../utils/textDirection';
 import {type DateInputEntryError, useTypedDateField} from './useTypedDate';
 import type {TimestampFormat} from '../Timestamp';
 import {
@@ -194,8 +199,8 @@ export type {
 } from '../Field';
 export type {DateInputEntryError} from './useTypedDate';
 export type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
-import {mergeProps, isFocusDetached} from '../utils';
-import {joinAriaIDs} from '../utils/inputAria';
+import {mergeProps} from '../utils/mergeProps';
+import {isFocusDetached} from '../utils/isFocusDetached';
 import {
   useFieldInputStyling,
   type FieldInputBaseProps,
@@ -340,7 +345,10 @@ export interface DateInputProps extends Omit<
    * shows its own error message in place of `status`. With `onEntryErrorChange`, an
    * `error` status with a message shows instead, and the field's own message
    * applies only without one. A `warning` or `success` status never replaces
-   * a rejection.
+   * a rejection. Inside an InputGroup, the field's own error message shows
+   * below the group, as the group's status, unless the group has an `error`
+   * status with a message or an earlier field of the group already shows its
+   * rejection there.
    */
   status?: InputStatus;
 
@@ -646,7 +654,7 @@ function PointerDateField({
     onFocus: onFocusProp,
     onKeyDown: onKeyDownProp,
     ...controlProps
-  } = rest;
+  } = withholdCallerHandlers(rest, isDisabled);
   // Form attributes pass through untyped, as other input attributes do.
   const formControl = controlProps as typeof controlProps & {
     name?: string;
@@ -735,6 +743,7 @@ function PointerDateField({
     isInvalid,
     fieldStatus,
     alertMessage,
+    alertRef,
     handleChange: handleTypedChange,
     commit: commitPendingInput,
     handleFocus,
@@ -759,6 +768,8 @@ function PointerDateField({
     hasPlaceholder: placeholderFromProps != null,
     entryErrorBehavior: resolvedEntryErrorBehavior,
   });
+  // A date the locale formats reads in the locale's direction.
+  const textDirection = getLocaleDirection(useLocale());
 
   const {statusIcon, describedBy: statusTooltipDescribedBy} =
     useInputStatusIcon({
@@ -1049,8 +1060,10 @@ function PointerDateField({
         aria-controls={popover.isOpen ? popover.id : undefined}
         aria-autocomplete="none"
         autoComplete="off"
+        dir={controlProps.dir ?? textDirection}
         {...stylex.props(
           styles.input,
+          localeTextStyles.pageAlign,
           isEffectivelyDisabled && styles.inputDisabled,
           isInvalid && styles.inputInvalid,
         )}
@@ -1064,10 +1077,14 @@ function PointerDateField({
         />
       )}
       {/*
-          Announces the rejection message that the field status does not
-          announce. The field status announces the rest.
+          Announces the rejection message that no status announces. The field
+          status, or the group status of a grouped field, announces the rest.
         */}
-      <VisuallyHidden as="div" role="alert" aria-live="assertive">
+      <VisuallyHidden
+        as="div"
+        role="alert"
+        aria-live="assertive"
+        ref={alertRef}>
         {alertMessage}
       </VisuallyHidden>
       {isRenderable(typedDate.calendarDescription) && (

@@ -82,6 +82,8 @@ function stubGithub({
   permission = 'write',
   events = [],
   pushReadFails = false,
+  // Each pull request's changed files; an Error makes the list read fail.
+  files = [{filename: 'README.md', status: 'modified'}],
 }) {
   const calls = {reRunWorkflow: [], listWorkflowRuns: []};
   const github = {
@@ -99,6 +101,10 @@ function stubGithub({
         get: async ({pull_number}) => ({
           data: pulls.find(pull => pull.number === pull_number),
         }),
+        listFiles: async () => {
+          if (files instanceof Error) throw files;
+          return {data: files};
+        },
         // `head` is OWNER:branch, as GitHub takes it.
         list: async ({head, state}) => {
           expect(state).toBe('open');
@@ -439,6 +445,63 @@ describe('starting the heavy suites', () => {
     );
   });
 
+  describe('a head a push is about to replace (astryx/push-pending)', () => {
+    const pendingPush = (createdAt, state = 'pending') => ({
+      context: 'astryx/push-pending',
+      state,
+      description: 'ci-slot: a push is queued',
+      created_at: createdAt,
+    });
+    const start = async statuses => {
+      const stub = stubGithub({
+        pulls: [pull(1, 'h1')],
+        runs: [ciRun(11, 'h1')],
+        jobs: {11: deferredJobs},
+        statuses,
+      });
+      const said = await turn.startHeavy({
+        ...REVIEW,
+        ...stub,
+        owner: 'o',
+        repo: 'r',
+        pull: pull(1, 'h1'),
+      });
+      return {said, reruns: stub.calls.reRunWorkflow};
+    };
+
+    it('waits at an approved head with a fresh push-pending status', async () => {
+      const {said, reruns} = await start({
+        h1: [pendingPush('2026-11-17T13:50:00Z'), ...passed],
+      });
+      expect(reruns).toEqual([]);
+      expect(said).toContain(
+        'a push is pending (ci-slot: a push is queued), so its heavy suites wait for the new head',
+      );
+    });
+
+    it('re-runs when the push-pending status is older than 30 minutes', async () => {
+      const {reruns} = await start({
+        h1: [pendingPush('2026-11-17T13:20:00Z'), ...passed],
+      });
+      expect(reruns).toEqual([11]);
+    });
+
+    it('re-runs when the push-pending status is no longer pending', async () => {
+      const {reruns} = await start({
+        h1: [pendingPush('2026-11-17T13:55:00Z', 'success'), ...passed],
+      });
+      expect(reruns).toEqual([11]);
+    });
+
+    it("re-runs a new head: an older commit's status does not carry over", async () => {
+      const {reruns} = await start({
+        old: [pendingPush('2026-11-17T13:55:00Z')],
+        h1: passed,
+      });
+      expect(reruns).toEqual([11]);
+    });
+  });
+
   it("reads the newest run at the head, not an older head's", async () => {
     const stub = stubGithub({
       pulls: [pull(1, 'h1')],
@@ -487,6 +550,58 @@ describe('reviews GitHub re-binds to a new head', () => {
     expect(
       await both([appApproval('h1', BEFORE), appApproval('h1', AFTER)]),
     ).toEqual([true, true]);
+  });
+
+  it('says why the heavy turn passes or not', async () => {
+    const reasonForApp = async reviewApp => {
+      const pr = pull(1, 'h1');
+      const stub = stubGithub({
+        pulls: [pr],
+        statuses: {h1: passed},
+        reviews: {1: [appApproval('h1', BEFORE)]},
+      });
+      let reason = null;
+      await turn.heavyReviewPasses({
+        ...REVIEW,
+        ...stub,
+        reviewApp,
+        owner: 'o',
+        repo: 'r',
+        pull: pr,
+        onReason: text => (reason = text),
+      });
+      return reason;
+    };
+    const reasonFor = async (reviews, statuses = passed) => {
+      const pr = pull(1, 'h1');
+      const stub = stubGithub({
+        pulls: [pr],
+        statuses: {h1: statuses},
+        reviews: {1: reviews},
+      });
+      let reason = null;
+      await turn.heavyReviewPasses({
+        ...REVIEW,
+        ...stub,
+        owner: 'o',
+        repo: 'r',
+        pull: pr,
+        onReason: text => (reason = text),
+      });
+      return reason;
+    };
+    expect(await reasonFor([appApproval('h1', AFTER)])).toBe(
+      'an approval of this head counts',
+    );
+    expect(await reasonFor([appApproval('h1', BEFORE)])).toMatch(
+      /^no approval of this head since its push \(.+\) counts; the review app's verdict counts for this author$/,
+    );
+    await expect(reasonForApp('astracat-bot')).resolves.toMatch(
+      /; the review app is off$/,
+    );
+    expect(turn.reviewAppOn('astracat-bot[bot]')).toBe(true);
+    expect(turn.reviewAppOn('astracat-bot')).toBe(false);
+    expect(turn.reviewAppOn('a[bot], b[bot]')).toBe(false);
   });
 
   it('counts no review when the push time cannot be read', async () => {
@@ -647,6 +762,138 @@ describe("the heavy turn's review (DEC-32)", () => {
   });
 });
 
+describe('the heavy turn in React Native lab', () => {
+  const NATIVE = [
+    {
+      filename: 'packages/react-native/src/Button/Button.tsx',
+      status: 'modified',
+    },
+  ];
+  const FORK = {repo: {full_name: 'vjeux/r'}};
+  const admitted = {
+    event: 'labeled',
+    label: {name: 'ci:run'},
+    actor: {login: 'maint'},
+  };
+  const ownerApproval = {
+    user: {login: 'owner1'},
+    commit_id: 'h1',
+    state: 'APPROVED',
+    submitted_at: AFTER,
+  };
+  // [heavy turn, merge gate]
+  const both = async (pr, {files = NATIVE, reviews, ...extra} = {}) => {
+    const stub = stubGithub({
+      pulls: [pr],
+      statuses: {h1: passed},
+      files,
+      ...(reviews ? {reviews: {1: reviews}} : {}),
+      ...extra,
+    });
+    const input = {...REVIEW, ...stub, owner: 'o', repo: 'r', pull: pr};
+    return [
+      await turn.heavyReviewPasses(input),
+      await turn.reviewPasses(input),
+    ];
+  };
+
+  it("does not start a write-access author's head on the review app's approval", async () => {
+    expect(await both(pull(1, 'h1'), {permission: 'write'})).toEqual([
+      false,
+      false,
+    ]);
+  });
+
+  it("keeps an admitted fork's route: the review app's approval starts its suites, and merging still needs an engineering owner", async () => {
+    const pr = pull(1, 'h1', {
+      user: {login: 'vjeux'},
+      head: {sha: 'h1', ...FORK},
+    });
+    expect(
+      await both(pr, {
+        permission: {maint: 'write', vjeux: 'read'},
+        events: [admitted],
+      }),
+    ).toEqual([true, false]);
+  });
+
+  it('keeps the route for an admitted fork whose author has write access', async () => {
+    const pr = pull(1, 'h1', {
+      user: {login: 'partner'},
+      head: {sha: 'h1', ...FORK},
+    });
+    expect(
+      await both(pr, {
+        permission: {maint: 'write', partner: 'write'},
+        events: [admitted],
+      }),
+    ).toEqual([true, false]);
+  });
+
+  it("does not start a write-access author's fork that no maintainer admitted", async () => {
+    const pr = pull(1, 'h1', {
+      user: {login: 'partner'},
+      head: {sha: 'h1', ...FORK},
+    });
+    expect(
+      await both(pr, {permission: {maint: 'write', partner: 'write'}}),
+    ).toEqual([false, false]);
+  });
+
+  it("starts an engineering owner's own head on the review app's approval", async () => {
+    expect(
+      await both(pull(1, 'h1', {user: {login: 'owner1'}}), {
+        permission: 'write',
+      }),
+    ).toEqual([true, true]);
+  });
+
+  it("starts it on an engineering owner's approval", async () => {
+    expect(
+      await both(pull(1, 'h1'), {
+        permission: 'write',
+        reviews: [appApproval('h1'), ownerApproval],
+      }),
+    ).toEqual([true, true]);
+  });
+
+  it('does not count the review app when the file list cannot be read', async () => {
+    expect(
+      await both(pull(1, 'h1'), {
+        permission: 'write',
+        files: new Error('503'),
+      }),
+    ).toEqual([false, false]);
+    expect(
+      await both(pull(1, 'h1', {changed_files: 2}), {
+        permission: 'write',
+        files: [{filename: 'README.md', status: 'modified'}],
+      }),
+    ).toEqual([false, false]);
+  });
+
+  it('says why the review app does not count', async () => {
+    const pr = pull(1, 'h1');
+    const stub = stubGithub({
+      pulls: [pr],
+      statuses: {h1: passed},
+      files: NATIVE,
+    });
+    let reason = null;
+    await turn.heavyReviewPasses({
+      ...REVIEW,
+      ...stub,
+      owner: 'o',
+      repo: 'r',
+      pull: pr,
+      onReason: text => (reason = text),
+    });
+    expect(reason).toMatch(
+      /; the review app's verdict does not count in React Native lab for this author$/,
+    );
+  });
+});
+
 describe('the workflow', () => {
   it("looks on a review, an /approve-spec comment, a CI run ending and a quarter-hourly schedule, with main's helper only", () => {
     expect(workflow.on).toMatchObject({
@@ -678,6 +925,74 @@ describe('the workflow', () => {
       path: '.heavy-turn',
       'persist-credentials': false,
     });
+  });
+
+  /** Evaluates the job's condition as Actions would, for one event. */
+  function runsFor(github) {
+    const js = workflow.jobs.start.if.replace(/\s+/g, ' ');
+    return Function(
+      'github',
+      'startsWith',
+      `return Boolean(${js});`,
+    )({repository: 'meta/astryx', ...github}, (text, prefix) =>
+      String(text ?? '').startsWith(prefix),
+    );
+  }
+
+  /** A review event: an approval of the head of a same-repository pull request unless overridden. */
+  function reviewEvent({
+    state = 'approved',
+    draft = false,
+    commit = 'head1',
+    reviewer = 'owner1',
+    fork = false,
+  } = {}) {
+    return {
+      event_name: 'pull_request_review',
+      event: {
+        review: {state, commit_id: commit, user: {login: reviewer}},
+        pull_request: {
+          draft,
+          head: {
+            sha: 'head1',
+            repo: {full_name: fork ? 'someone/astryx' : 'meta/astryx'},
+          },
+          user: {login: 'author1'},
+        },
+      },
+    };
+  }
+
+  it('runs on a review only for an approval of a same-repository pull request that is not a draft', () => {
+    expect(runsFor(reviewEvent())).toBe(true);
+    // An approval of an older commit still runs: another approval may already pass at the head.
+    expect(runsFor(reviewEvent({commit: 'older1'}))).toBe(true);
+    // A draft's review is seen again when Review signal ends after it, and when its run after it is marked ready ends.
+    expect(runsFor(reviewEvent({draft: true}))).toBe(false);
+    // A comment or a change request is seen again when Review signal ends after it, or the next run ends.
+    expect(runsFor(reviewEvent({state: 'commented'}))).toBe(false);
+    expect(runsFor(reviewEvent({state: 'dismissed'}))).toBe(false);
+    expect(runsFor(reviewEvent({state: 'changes_requested'}))).toBe(false);
+    // A fork's review event has a read-only token: Review signal's end starts the suites.
+    expect(runsFor(reviewEvent({fork: true}))).toBe(false);
+  });
+
+  it('still runs on an /approve-spec comment, a pull-request run or Review signal ending, and the schedule', () => {
+    const comment = body => ({
+      event_name: 'issue_comment',
+      event: {issue: {pull_request: {}}, comment: {body}},
+    });
+    expect(runsFor(comment('/approve-spec abc'))).toBe(true);
+    expect(runsFor(comment('looks good'))).toBe(false);
+    const ended = (name, event) => ({
+      event_name: 'workflow_run',
+      event: {workflow_run: {name, event}},
+    });
+    expect(runsFor(ended('CI', 'pull_request'))).toBe(true);
+    expect(runsFor(ended('Review signal', 'pull_request_review'))).toBe(true);
+    expect(runsFor(ended('CI', 'push'))).toBe(false);
+    expect(runsFor({event_name: 'schedule', event: {}})).toBe(true);
+    expect(runsFor({event_name: 'workflow_dispatch', event: {}})).toBe(true);
   });
 
   /** Runs the workflow's script for an event against a stub GitHub. */

@@ -235,7 +235,9 @@ const FILE_MODULE_SUBPATH_EXPORTS = [
   'CodeBlock/languages/toml',
   'Markdown/remark',
   // Internal entries for Astryx's own packages: undocumented, outside the
-  // public API, and allowed by lint only in Core and Lab
+  // public API, and allowed by lint only in Core and Lab, plus
+  // `internal/calendar-system`, `internal/shared-context` and
+  // `internal/committed-ref` in Charts
   // (architecture:react-component-runtime INV13).
   'internal/indicatorPress.stylex',
   'internal/reorder',
@@ -254,6 +256,7 @@ const FILE_MODULE_SUBPATH_EXPORTS = [
   'internal/committed-ref',
   'internal/clipboard-copy',
   'internal/shared-context',
+  'internal/tour',
 ];
 
 /**

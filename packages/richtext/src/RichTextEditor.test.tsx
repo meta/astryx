@@ -79,15 +79,15 @@ const h = {hidden: true} as const;
 
 // jsdom's Range does not implement getBoundingClientRect, which Lexical
 // calls (via scroll-into-view) whenever it reconciles a selection while the
-// editor is focused. Guarded stub shared by every describe that focuses the
-// editor (Tab escape, imperative ref toggles).
-function stubRangeRects() {
-  beforeAll(() => {
-    if (typeof Range.prototype.getBoundingClientRect !== 'function') {
-      Range.prototype.getBoundingClientRect = () => new DOMRect();
-    }
-  });
-}
+// editor is focused. Many cases focus the editor, some only through a
+// dialog that returns focus on close, so the stub covers the whole file.
+// The file's jsdom environment ends with the file, so the stub does not
+// leak.
+beforeAll(() => {
+  if (typeof Range.prototype.getBoundingClientRect !== 'function') {
+    Range.prototype.getBoundingClientRect = () => new DOMRect();
+  }
+});
 
 // Small plugin that captures the editor instance so tests can drive real
 // Lexical updates (jsdom does not implement contenteditable editing).
@@ -134,6 +134,19 @@ function makeParagraphState(text: string): string {
     },
   });
 }
+
+// A serialized state whose only block uses a node type that no editor or view
+// registers, as content written with a custom node and read without it.
+const UNREGISTERED_NODE_STATE = JSON.stringify({
+  root: {
+    children: [{type: 'not-registered', version: 1, children: []}],
+    direction: 'ltr',
+    format: '',
+    indent: 0,
+    type: 'root',
+    version: 1,
+  },
+});
 
 // Builds a serialized Lexical state containing a list. `listType` is
 // 'bullet' (renders <ul>) or 'number' (renders <ol>). Used to verify that the
@@ -919,8 +932,6 @@ describe('RichTextEditor', () => {
 describe('RichTextEditor Tab keyboard trap escape (WCAG 2.1.2)', () => {
   const DEFAULT_HINT = 'Press Escape then Tab to move focus out of the editor.';
 
-  stubRangeRects();
-
   /**
    * Renders the editor followed by a button, focuses the contenteditable and
    * seeds a single-item bullet list with the caret at the start of the item —
@@ -1298,6 +1309,49 @@ describe('RichTextView', () => {
     );
     expect(screen.queryByTestId('view-fallback')).not.toBeInTheDocument();
   });
+
+  it('renders the fallback for a first value that names an unregistered node', () => {
+    const onParseError = vi.fn();
+    expect(() =>
+      render(
+        <RichTextView
+          value={UNREGISTERED_NODE_STATE}
+          onParseError={onParseError}
+          errorFallback={<div data-testid="view-fallback">Unavailable</div>}
+        />,
+      ),
+    ).not.toThrow();
+    expect(screen.getByTestId('view-fallback')).toBeInTheDocument();
+    expect(onParseError).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders the fallback for a later value that names an unregistered node', async () => {
+    const onParseError = vi.fn();
+    const {rerender} = render(
+      <RichTextView
+        value={makeParagraphState('first version')}
+        onParseError={onParseError}
+        errorFallback={<div data-testid="view-fallback">Unavailable</div>}
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.getByText('first version')).toBeInTheDocument(),
+    );
+
+    rerender(
+      <RichTextView
+        value={UNREGISTERED_NODE_STATE}
+        onParseError={onParseError}
+        errorFallback={<div data-testid="view-fallback">Unavailable</div>}
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('view-fallback')).toBeInTheDocument(),
+    );
+    expect(onParseError).toHaveBeenCalledTimes(1);
+    expect(onParseError.mock.calls[0][0]).toBeInstanceOf(Error);
+    expect(screen.queryByText('first version')).not.toBeInTheDocument();
+  });
 });
 
 describe('markdown serializers', () => {
@@ -1492,6 +1546,58 @@ describe('RichTextEditorToolbar', () => {
       />,
     );
     expect(screen.getByRole('button', {name: 'Custom'})).toBeInTheDocument();
+  });
+
+  async function renderToolbarWithText(text: string) {
+    let editor!: LexicalEditor;
+    render(
+      <RichTextEditor
+        label="Notes"
+        toolbar={<RichTextEditorToolbar />}
+        plugins={<CaptureEditor onReady={e => (editor = e)} />}
+      />,
+    );
+    await waitFor(() => expect(editor).toBeDefined());
+    act(() => {
+      editor.update(
+        () => {
+          const paragraph = $createParagraphNode();
+          paragraph.append($createTextNode(text));
+          $getRoot().clear().append(paragraph);
+          paragraph.select(0, text.length);
+        },
+        {discrete: true},
+      );
+    });
+    return editor;
+  }
+
+  it('bolds the selected text and shows Bold pressed', async () => {
+    const user = userEvent.setup();
+    const editor = await renderToolbarWithText('Ship the notes');
+    const bold = screen.getByRole('button', {name: 'Bold'});
+    await user.click(bold);
+    expect(
+      editor.read(() =>
+        $getRoot()
+          .getAllTextNodes()
+          .every(node => node.hasFormat('bold')),
+      ),
+    ).toBe(true);
+    await waitFor(() => expect(bold).toHaveAttribute('aria-pressed', 'true'));
+  });
+
+  it('makes the selected block a heading from the block-format selector', async () => {
+    const user = userEvent.setup();
+    const editor = await renderToolbarWithText('Release notes');
+    await user.click(screen.getByRole('combobox', {name: 'Block format'}));
+    await user.click(screen.getByRole('option', {name: 'Heading 1', ...h}));
+    expect(
+      editor.read(() => {
+        const block = $getRoot().getFirstChild();
+        return block instanceof HeadingNode ? block.getTag() : block?.getType();
+      }),
+    ).toBe('h1');
   });
 
   it('keeps every formatting action directly available in the scroll row', () => {
@@ -2330,8 +2436,6 @@ describe('isReadOnly + isDisabled combined', () => {
 });
 
 describe('imperative ref across editable prop toggles', () => {
-  stubRangeRects();
-
   it('unlocks focus() once isDisabled is removed', async () => {
     const ref = createRef<RichTextEditorRef>();
     const {rerender} = render(

@@ -41,6 +41,7 @@ apple/
 │       └── Generated/     # generated; do not edit
 ├── Tests/
 │   ├── AstryxTests/
+│   ├── AstryxScreenshotTests/ # draws six components' key states on the iOS Simulator
 │   └── AstryxNativeTests/
 └── Templates/             # page templates to copy; its own package, never published
     ├── Package.swift      # no products; compiles and tests the templates
@@ -212,7 +213,21 @@ To add a component, create `Sources/Astryx/<Name>/<Name>.swift` declaring
 system type, read its tokens from `astryx`, and add tests under
 `Tests/AstryxTests/`. To add a template, create
 `Templates/<Name>/<Name>Template.swift` from the output of
-`astryx template <id>`, with tests under `Templates/Tests/`.
+`astryx template <id>`, with tests under `Templates/Tests/`. Add a new
+component's key states to `Tests/AstryxScreenshotTests/ScreenshotTests.swift`.
+
+## Screenshots
+
+`Tests/AstryxScreenshotTests/` draws Button, TextInput, Text, Heading, Card and
+Banner in their key states, in
+light and dark, on the iOS Simulator, and Card also with Increase Contrast on
+and at the largest text size; each state must draw something over the body
+background.
+CI uploads them as the `native-screenshots-<head sha>` artifact of the
+`test-native-swift` job, also when a test fails, one PNG per state drawn at
+`apple/<Component>/<state>-<light|dark>.png`. To write them locally, run the
+tests on an iOS Simulator with `TEST_RUNNER_ASTRYX_SCREENSHOT_DIR` set to a
+directory.
 
 ## Not here yet
 

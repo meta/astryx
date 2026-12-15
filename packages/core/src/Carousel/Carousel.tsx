@@ -169,10 +169,11 @@ export interface CarouselProps extends BaseProps<HTMLDivElement> {
    */
   padding?: SpacingStep;
   /**
-   * Accessible label for the carousel region.
+   * Names the carousel region for assistive technology, such as
+   * "Featured products".
    * @default 'Carousel'
    */
-  'aria-label'?: string;
+  label?: string;
   'data-testid'?: string;
 }
 
@@ -262,7 +263,7 @@ const styles = stylex.create({
     opacity: 0,
     pointerEvents: 'none' as const,
   },
-  // The first measurement's edges replace none that a frame showed. A pill
+  // The first measurement sets the edges before any frame shows them. A pill
   // takes them at once: a fade would paint the first frame without it.
   buttonPillUnfaded: {
     transitionProperty: 'none',
@@ -413,6 +414,7 @@ export function Carousel({
   hasLoop = false,
   hasSnap = false,
   padding,
+  label,
   'aria-label': ariaLabelFromProps,
   xstyle,
   className,
@@ -421,7 +423,7 @@ export function Carousel({
   ...htmlProps
 }: CarouselProps) {
   const t = useComponentTranslator();
-  const ariaLabel = ariaLabelFromProps ?? t('@astryx.carousel.label');
+  const ariaLabel = label ?? ariaLabelFromProps ?? t('@astryx.carousel.label');
   const scrollElRef = useRef<HTMLElement | null>(null);
   const runningOwnCallsRef = useRef(0);
   const startButtonRef = useRef<HTMLButtonElement>(null);

@@ -18,13 +18,7 @@ import {
   progressBar,
   registerProgressBarTable,
 } from '../motion/uikit/progressBar';
-import {formatMotionRoleValue, motionRole, motionRoleOf} from '../motion/roles';
-import {
-  REDUCED_MOTION_FADE_QUERY,
-  REDUCED_MOTION_INSTANT_QUERY,
-} from '../motion/reducedMotion';
-import {TOUCH_QUERY} from '../utils/touchQueries';
-import {TOUCH_MIN_FILL_PX} from './ProgressBarTouch';
+import {formatMotionRoleValue, motionRole} from '../motion/roles';
 import {timing} from '../motion/uikit/timing';
 
 // A labeled mark wraps the tick in a lazily-loaded Tooltip (React.lazy +
@@ -669,7 +663,7 @@ describe('ProgressBar', () => {
       expect(mark).toHaveAttribute('aria-label', 'Goal');
     });
 
-    it('reveals a labeled mark via a focusable Tooltip trigger', async () => {
+    it('reveals a labeled mark via a focusable Tooltip trigger that reads its label once', async () => {
       const {container} = render(
         <ProgressBar
           value={50}
@@ -678,22 +672,22 @@ describe('ProgressBar', () => {
         />,
       );
       // Focusable so keyboard users can reveal the label visually; the tick
-      // itself owns its name independently of the Tooltip's description.
-      // The Tooltip loads lazily (Suspense), so re-query the live element and
-      // wait for it to attach aria-describedby.
+      // owns its name, and the Tooltip shows the same text.
       const mark0 = container.querySelector<HTMLElement>(MARK)!;
       expect(mark0).toHaveAttribute('tabindex', '0');
       expect(mark0).not.toHaveAttribute('aria-hidden');
+      // The Tooltip loads lazily (Suspense). Once it has attached, its text
+      // copy is in the document.
       await waitFor(() =>
-        expect(container.querySelector(MARK)).toHaveAttribute(
-          'aria-describedby',
-        ),
+        expect(
+          screen.getAllByText('Goal', {selector: '[hidden]', ignore: false}),
+        ).not.toHaveLength(0),
       );
       const mark = container.querySelector<HTMLElement>(MARK)!;
-      const tip = document.getElementById(
-        mark.getAttribute('aria-describedby')!,
-      );
-      expect(tip).toHaveTextContent('Goal');
+      expect(mark).toHaveAccessibleName('Goal');
+      // The tooltip text repeats the name, so it adds no description and the
+      // label is read once.
+      expect(mark).not.toHaveAttribute('aria-describedby');
     });
 
     it('keeps the progressbar element free of role="img"/aria-label children', () => {
@@ -1105,71 +1099,41 @@ function valueUnder(
   return best?.value;
 }
 
-/**
- * The declarations the element's classes carry, as `prop: value`. It reads
- * rules at the top level (`media` null), inside `@media <media>`, or inside
- * exactly the nested conditions listed. Those are `@media` texts as they are
- * and `@supports` ones prefixed, in either nesting order.
- */
-function rulesOf(
-  el: Element,
-  media: string | null | ReadonlyArray<string>,
-): string[] {
-  const out: string[] = [];
-  const key = (list: ReadonlyArray<string>) => list.slice().sort().join(' & ');
-  const want = key(
-    media == null ? [] : typeof media === 'string' ? [media] : media,
-  );
-  const visit = (rules: CSSRuleList, conditions: ReadonlyArray<string>) => {
-    for (const rule of Array.from(rules)) {
-      if (rule instanceof CSSMediaRule) {
-        visit(rule.cssRules, [
-          ...conditions,
-          rule.conditionText ?? rule.media.mediaText,
-        ]);
-      } else if (rule instanceof CSSSupportsRule) {
-        visit(rule.cssRules, [
-          ...conditions,
-          `@supports ${rule.conditionText}`,
-        ]);
-      } else if (rule instanceof CSSStyleRule && key(conditions) === want) {
-        if (
-          Array.from(el.classList).some(c =>
-            rule.selectorText.includes(`.${c}`),
-          )
-        ) {
-          for (let i = 0; i < rule.style.length; i += 1) {
-            const prop = rule.style[i];
-            out.push(`${prop}: ${rule.style.getPropertyValue(prop)}`);
-          }
+describe('ProgressBar under every pointer: one look and one motion', () => {
+  const fillOf = () =>
+    screen.getByRole('progressbar').firstElementChild as HTMLElement;
+  const PROPERTIES = [
+    'transform',
+    'width',
+    'opacity',
+    'transition-duration',
+    'transition-timing-function',
+  ];
+
+  it('styles the fill the same under a fine and a coarse pointer', () => {
+    const {rerender} = render(<ProgressBar value={0} label="Upload" />);
+    for (const value of [0, 3, 50]) {
+      rerender(<ProgressBar value={value} label="Upload" />);
+      for (const reduce of [false, true]) {
+        for (const property of PROPERTIES) {
+          expect(
+            valueUnder(fillOf(), property, {coarse: true, reduce}),
+            `${property} at ${value}%${reduce ? ' under reduced motion' : ''}`,
+          ).toBe(valueUnder(fillOf(), property, {coarse: false, reduce}));
         }
       }
     }
-  };
-  for (const sheet of Array.from(document.styleSheets)) {
-    visit(sheet.cssRules, []);
-  }
-  return out;
-}
+    // Under reduced motion a new value lands at once, under every pointer.
+    for (const coarse of [false, true]) {
+      expect(
+        valueUnder(fillOf(), 'transition-duration', {coarse, reduce: true}),
+      ).toBe('0s');
+    }
+  });
 
-const valueOf = (declarations: string[], prop: string) =>
-  declarations
-    .filter(d => d.startsWith(`${prop}:`))
-    .map(d => d.slice(prop.length + 1).trim());
-
-describe('ProgressBar under a finger: UIProgressView', () => {
-  const view = progressBar.progressView;
-  // The resolver's touch query, as TOUCH_QUERY spells it: every touch device.
-  const TOUCH = TOUCH_QUERY;
-  const fillOf = () =>
-    screen.getByRole('progressbar').firstElementChild as HTMLElement;
-  const moveOf = () => fillOf().style.getPropertyValue('--_progress-bar-move');
-  const source = () =>
-    readFileSync(path.resolve(__dirname, 'ProgressBar.tsx'), 'utf8');
-
-  it('styles a mark the minimum fill covers as on the fill', () => {
-    // A finger, as the touch presentation resolver reads it, and
-    // a track measured 200 px wide: the 16 px minimum covers its first 8%.
+  it('places a mark past the value on the track under a finger, as with a mouse', () => {
+    // A finger, as the touch presentation resolver reads it, and a track
+    // measured 200 px wide.
     const originalMatchMedia = window.matchMedia;
     const originalObserver = globalThis.ResizeObserver;
     window.matchMedia = (query: string) => ({
@@ -1192,7 +1156,6 @@ describe('ProgressBar under a finger: UIProgressView', () => {
       disconnect() {}
     }
     globalThis.ResizeObserver = MeasuredTrack;
-    // The shared observer's first call reads the box itself.
     const box = vi
       .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
       .mockReturnValue({width: 200} as unknown as DOMRect);
@@ -1202,141 +1165,19 @@ describe('ProgressBar under a finger: UIProgressView', () => {
           value={2}
           label="Upload"
           marks={[
-            {value: 5, label: 'Covered'},
-            {value: 20, label: 'Ahead'},
+            {value: 5, label: 'Ahead'},
+            {value: 20, label: 'Further'},
           ]}
         />,
       );
       const placements = Array.from(
         document.querySelectorAll('[data-placement]'),
       ).map(mark => mark.getAttribute('data-placement'));
-      // 5% sits inside the drawn 8%; 20% is out on the track.
-      expect(placements).toEqual(['fill', 'track']);
+      expect(placements).toEqual(['track', 'track']);
     } finally {
       window.matchMedia = originalMatchMedia;
       globalThis.ResizeObserver = originalObserver;
       box.mockRestore();
-    }
-  });
-
-  it('moves linearly for the progress.fillTrackMs role times the share of the track it moved, from the last value', () => {
-    const {rerender} = render(<ProgressBar value={10} label="Upload" />);
-    // Nothing to animate on the first render.
-    expect(moveOf()).toBe('0ms');
-    rerender(<ProgressBar value={60} label="Upload" />);
-    expect(moveOf()).toBe(`${0.5 * progressBar.fillTrackMs}ms`);
-    // A re-render with the same value keeps the running move's length.
-    rerender(<ProgressBar value={60} label="Upload" />);
-    expect(moveOf()).toBe(`${0.5 * progressBar.fillTrackMs}ms`);
-    // The duration is the model change: 60 → 40 is 0.2 of the track.
-    rerender(<ProgressBar value={40} label="Upload" />);
-    expect(moveOf()).toBe(`${0.2 * progressBar.fillTrackMs}ms`);
-    // On the progress.curves.fill role: linear.
-    expect(fillOf().style.getPropertyValue('--_progress-bar-curve')).toBe(
-      formatMotionRoleValue('curve', progressBar.curves.fill),
-    );
-    const touch = {coarse: true, reduce: false};
-    // CSS scales the move by the theme's tempo.
-    expect(valueUnder(fillOf(), 'transition-duration', touch)).toMatch(
-      /^calc\(var\(--_progress-bar-move,\s*0m?s\)\s*\*\s*var\(--_astryx-motion-tempo,\s*1\)\)$/,
-    );
-    expect(valueUnder(fillOf(), 'transition-timing-function', touch)).toMatch(
-      /^var\(--_progress-bar-curve,\s*linear\)$/,
-    );
-    // No engine gate: the touch query alone decides, on every touch device.
-    const css = Array.from(document.querySelectorAll('style'))
-      .map(style => style.textContent ?? '')
-      .join('\n');
-    expect(css).not.toContain('-webkit-touch-callout');
-    // With a mouse or trackpad the theme's tokens still time it.
-    const fine = rulesOf(fillOf(), null);
-    expect(valueOf(fine, 'transition-duration')[0]).toMatch(/^var\(--/);
-    expect(valueOf(fine, 'transition-timing-function')[0]).toMatch(/^var\(--/);
-  });
-
-  it('never draws shorter than two track heights above zero, and paints nothing at zero', () => {
-    const {rerender} = render(<ProgressBar value={0} label="Upload" />);
-    const track = screen.getByRole('progressbar');
-    const trackHeight = Number.parseFloat(
-      valueOf(rulesOf(track, null), 'height')[0],
-    );
-    const minimum = view.minimumFillHeights * trackHeight;
-    expect(TOUCH_MIN_FILL_PX).toBe(minimum);
-    expect(fillOf().style.getPropertyValue('--_progress-bar-min')).toBe(
-      `${minimum}px`,
-    );
-    // Read from the source. The touch transform sits under a negated StyleX
-    // condition (the forced-colors key after it). The jsdom runtime injects
-    // that only in part; the Chromium spec checks what a browser draws.
-    const compact = source().replace(/\s+/g, '');
-    const fill = compact.slice(compact.indexOf('fill:{'));
-    const transform = fill.slice(
-      fill.indexOf('transform:{'),
-      fill.indexOf('willChange:'),
-    );
-    const coarse = transform.slice(
-      transform.indexOf("'@media(pointer:coarse)':{"),
-    );
-    const atLeast =
-      'max(var(--_progress-bar-fill,0%),var(--_progress-bar-min,0px))';
-    expect(coarse).toContain(atLeast);
-    // Mirrored in RTL: the fill stops at the same minimum from the right.
-    expect(coarse).toContain('calc(100%-var(--_progress-bar-min,0px))');
-    // Under forced colors with a finger the sized fill keeps that minimum,
-    // and lands at once: sizing is layout, which touch motion never animates.
-    const width = fill.slice(fill.indexOf('width:{'), fill.indexOf('height:'));
-    expect(width).toContain(atLeast);
-    const duration = fill.slice(
-      fill.indexOf('transitionDuration:{'),
-      fill.indexOf('transitionTimingFunction:'),
-    );
-    expect(duration).toMatch(
-      /'@media\(pointer:coarse\)':\{default:[^}]*'@media\(forced-colors:active\)':'0s'/,
-    );
-    // At zero the fill paints nothing under a finger (UIKit's alpha 0)…
-    expect(view.emptyFillAlpha).toBe(0);
-    expect(valueOf(rulesOf(fillOf(), TOUCH), 'opacity')).toEqual(['0']);
-    // …and is drawn as soon as there is any progress.
-    rerender(<ProgressBar value={1} label="Upload" />);
-    expect(valueOf(rulesOf(fillOf(), TOUCH), 'opacity')).toEqual([]);
-  });
-
-  it('plays the progress table roles, never a literal', () => {
-    registerProgressBarTable();
-    expect(motionRole('progress.fillTrackMs')?.value).toBe(
-      progressBar.fillTrackMs,
-    );
-    expect(motionRoleOf(progressBar.curves.fill)?.id).toBe(
-      'progress.curves.fill',
-    );
-    const text = source();
-    const fill = text.slice(
-      text.indexOf('  fill: {'),
-      text.indexOf('  fillEmpty: {'),
-    );
-    expect(fill).not.toMatch(/\d+m?s\)'|'linear'|\b16px\b/);
-  });
-
-  it('declares 0 s under both shared reduced-motion queries, after the touch key', () => {
-    // The fill's transition-duration declares 0 s under both shared
-    // reduced-motion queries, after the touch key so they win there. Read
-    // from the source: the jsdom runtime injects only some of StyleX's
-    // negated conditions, and the Chromium spec checks what a browser does.
-    const text = source();
-    const fill = text.slice(text.indexOf('  fill: {'));
-    const duration = fill.slice(
-      fill.indexOf('transitionDuration: {'),
-      fill.indexOf('transitionTimingFunction:'),
-    );
-    const keys = [REDUCED_MOTION_INSTANT_QUERY, REDUCED_MOTION_FADE_QUERY].map(
-      query => duration.indexOf(`'@media ${query}':`),
-    );
-    expect(keys.every(index => index >= 0)).toBe(true);
-    expect(duration.indexOf("'@media (pointer: coarse)':")).toBeLessThan(
-      Math.min(...keys),
-    );
-    for (const index of keys) {
-      expect(duration.slice(index).split(',')[0]).toMatch(/'0s'$|\n\s*'0s'$/);
     }
   });
 });

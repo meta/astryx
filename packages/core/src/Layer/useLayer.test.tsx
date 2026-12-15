@@ -540,6 +540,56 @@ describe('viewport inset (spec:AST-059)', () => {
     expect(layerEl.className).not.toContain('useLayer__styles.heldInlineStart');
   });
 
+  it('watches the trigger that replaces the first one while the layer is open (FR5)', async () => {
+    const observed: Element[] = [];
+    class Observer {
+      observe(target: Element) {
+        observed.push(target);
+      }
+      unobserve() {}
+      disconnect() {}
+      takeRecords() {
+        return [];
+      }
+    }
+    vi.stubGlobal('IntersectionObserver', Observer);
+
+    function ReplacedTriggerHarness() {
+      const layer = useLayer({mode: 'context'});
+      const [isReplaced, setIsReplaced] = useState(false);
+      return (
+        <>
+          <button
+            key={isReplaced ? 'second' : 'first'}
+            type="button"
+            ref={layer.ref}
+            onClick={layer.show}>
+            {isReplaced ? 'Second' : 'First'}
+          </button>
+          <button type="button" onClick={() => setIsReplaced(true)}>
+            Replace
+          </button>
+          {layer.render(<span>Layer content</span>, {
+            placement: 'below',
+            alignment: 'start',
+          })}
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    const {container} = render(<ReplacedTriggerHarness />);
+    const page = within(container);
+    const first = page.getByRole('button', {name: 'First'});
+    await user.click(first);
+    expect(observed).toEqual([first]);
+
+    await user.click(page.getByRole('button', {name: 'Replace'}));
+    expect(observed).toEqual([
+      first,
+      page.getByRole('button', {name: 'Second'}),
+    ]);
+  });
+
   it('holds every aligned side and edge, and never a centered layer (FR5)', async () => {
     class Observer {
       constructor(private readonly callback: IntersectionObserverCallback) {}
@@ -3482,6 +3532,122 @@ describe('light dismiss vs. the trigger click', () => {
 
     expect(getByTestId('state')).toHaveTextContent('open');
   });
+
+  it('acts on a later bare click after a dismissing press is cancelled', async () => {
+    const user = userEvent.setup();
+    const {container, getByRole, getByTestId} = render(<TriggerHarness />);
+    const trigger = getByRole('button', {name: 'Trigger'});
+
+    await user.click(trigger);
+    // A press outside closes the layer, then the browser cancels it (a touch
+    // that turns into a scroll), so no click follows.
+    fireEvent.pointerDown(document.body);
+    lightDismiss(container);
+    fireEvent.pointerCancel(document.body);
+    expect(getByTestId('state')).toHaveTextContent('closed');
+
+    // Assistive technology activates the trigger with a bare click.
+    act(() => {
+      trigger.click();
+    });
+
+    expect(getByTestId('state')).toHaveTextContent('open');
+  });
+
+  it('acts on a later bare click after a dismissing press ends with no click', async () => {
+    const user = userEvent.setup();
+    const {container, getByRole, getByTestId} = render(<TriggerHarness />);
+    const trigger = getByRole('button', {name: 'Trigger'});
+
+    await user.click(trigger);
+    // A touch drag that starts outside closes the layer. It travels further
+    // than a tap may, so it ends with no click.
+    fireEvent.pointerDown(document.body, {
+      pointerType: 'touch',
+      clientX: 100,
+      clientY: 300,
+    });
+    lightDismiss(container);
+    fireEvent.pointerUp(document.body, {
+      pointerType: 'touch',
+      clientX: 100,
+      clientY: 200,
+    });
+
+    act(() => {
+      trigger.click();
+    });
+
+    expect(getByTestId('state')).toHaveTextContent('open');
+  });
+
+  it('still absorbs the click a dismissing press brings after its release', async () => {
+    const user = userEvent.setup();
+    const {container, getByRole, getByTestId} = render(<TriggerHarness />);
+    const trigger = getByRole('button', {name: 'Trigger'});
+
+    await user.click(trigger);
+    fireEvent.pointerDown(trigger);
+    lightDismiss(container);
+    fireEvent.pointerUp(trigger);
+    fireEvent.click(trigger);
+
+    expect(getByTestId('state')).toHaveTextContent('closed');
+  });
+
+  it('still absorbs the click of a dismissing press that comes a task after its release', async () => {
+    const user = userEvent.setup();
+    const {container, getByRole, getByTestId} = render(<TriggerHarness />);
+    const trigger = getByRole('button', {name: 'Trigger'});
+
+    await user.click(trigger);
+    fireEvent.pointerDown(trigger);
+    lightDismiss(container);
+    fireEvent.pointerUp(trigger);
+    // A touch's click can come in a later task than its release, as iOS
+    // Safari delivers a tap's click about 17 ms after pointerup.
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 20));
+    });
+    fireEvent.click(trigger);
+
+    expect(getByTestId('state')).toHaveTextContent('closed');
+  });
+
+  for (const [name, down, up] of [
+    [
+      'a touch tap',
+      {pointerType: 'touch', clientX: 100, clientY: 300},
+      {pointerType: 'touch', clientX: 100, clientY: 300},
+    ],
+    [
+      'a touch that travels less than a tap may',
+      {pointerType: 'touch', clientX: 100, clientY: 300},
+      {pointerType: 'touch', clientX: 100, clientY: 270},
+    ],
+    [
+      'a mouse press that travels',
+      {pointerType: 'mouse', clientX: 100, clientY: 300},
+      {pointerType: 'mouse', clientX: 100, clientY: 200},
+    ],
+  ] as const) {
+    it(`still absorbs the late click of ${name} that dismissed the layer`, async () => {
+      const user = userEvent.setup();
+      const {container, getByRole, getByTestId} = render(<TriggerHarness />);
+      const trigger = getByRole('button', {name: 'Trigger'});
+
+      await user.click(trigger);
+      fireEvent.pointerDown(trigger, down);
+      lightDismiss(container);
+      fireEvent.pointerUp(trigger, up);
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 20));
+      });
+      fireEvent.click(trigger);
+
+      expect(getByTestId('state')).toHaveTextContent('closed');
+    });
+  }
 
   it('acts on a synthesized click after a stopped click-first dismissal', async () => {
     const user = userEvent.setup();

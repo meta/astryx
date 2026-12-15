@@ -433,6 +433,12 @@
     }
   },
   {
+    "component": "InputClearButton",
+    "storyId": "core-textinput--clearable",
+    "dims": ["D2"],
+    "selectors": {"prev": "input", "next": ".astryx-input-clear-button"}
+  },
+  {
     "component": "InputGroup",
     "storyId": "core-inputgroup--with-prefix",
     "dims": []
@@ -509,6 +515,15 @@
     }
   },
   {"component": "List", "storyId": "core-list--interactive", "dims": []},
+  {
+    "component": "ListInput",
+    "storyId": "core-listinput--non-reorderable",
+    "dims": ["D2"],
+    "selectors": {
+      "prev": ".astryx-list-input li[aria-posinset=\"1\"] > div > div:first-child",
+      "next": ".astryx-list-input li[aria-posinset=\"1\"] button[aria-label^=\"Remove\"]"
+    }
+  },
   {
     "component": "ListItem",
     "storyId": "core-list--interactive",
@@ -656,6 +671,11 @@
   },
   {
     "component": "PowerSearch",
+    "storyId": "core-powersearch--default-token-override",
+    "dims": []
+  },
+  {
+    "component": "PowerSearch",
     "storyId": "core-powersearch--with-date-filters",
     "dims": ["D2"],
     "setup": {
@@ -667,6 +687,15 @@
     "selectors": {
       "prev": "button[aria-label=\"Previous month\"]",
       "next": "button[aria-label=\"Next month\"]"
+    }
+  },
+  {
+    "component": "PowerSearchToken",
+    "storyId": "core-powersearch--default-token-override",
+    "dims": ["D2"],
+    "selectors": {
+      "prev": ".astryx-power-search .astryx-token > button:first-of-type >> nth=0",
+      "next": ".astryx-power-search .astryx-token > button:first-of-type + span >> nth=0"
     }
   },
   {"component": "RadioList", "storyId": "core-radiolist--default", "dims": []},
@@ -738,12 +767,29 @@
     "dims": []
   },
   {
+    "component": "richtext/RichTextView",
+    "storyId": "richtext-richtexteditor--view-digit-tasks",
+    "dims": ["D4"],
+    "selectors": {
+      "overlay": "[data-richtext-task-checkbox]",
+      "overlayRoot": "[data-lexical-editor] li"
+    }
+  },
+  {
     "component": "ScrollableArea",
     "storyId": "core-scrollablearea--rtl-behavior-probe",
     "dims": ["D3"],
     "selectors": {
       "scroller": "[data-rtl-scroll-probe]",
       "nextButton": "[data-rtl-scroll-button]"
+    }
+  },
+  {
+    "component": "Section",
+    "storyId": "core-section--asymmetric-padding",
+    "dims": ["D8"],
+    "selectors": {
+      "subject": "[data-evidence=\"padding-per-edge\"] > .astryx-section"
     }
   },
   {
@@ -983,6 +1029,11 @@
     }
   },
   {
+    "component": "TextInput",
+    "storyId": "core-textinput--clearable",
+    "dims": []
+  },
+  {
     "component": "Thumbnail",
     "storyId": "core-thumbnail--with-remove",
     "dims": ["D4"],
@@ -1103,7 +1154,7 @@
   },
   {
     "component": "Tour",
-    "storyId": "lab-tour--showcase",
+    "storyId": "lab-tour--default",
     "dims": ["D4"],
     "setup": {"click": "button:has-text(\"Start tour\")"},
     "selectors": {
@@ -1112,8 +1163,8 @@
     }
   },
   {
-    "component": "TourStep",
-    "storyId": "lab-tour--showcase",
+    "component": "Tour",
+    "storyId": "lab-tour--default",
     "dims": ["D2"],
     "setup": {"click": "button:has-text(\"Start tour\")"},
     "selectors": {
@@ -1123,7 +1174,7 @@
   },
   {
     "component": "TransferList",
-    "storyId": "lab-transferlist--default",
+    "storyId": "core-transferlist--default",
     "dims": ["D2"],
     "selectors": {
       "prev": ".astryx-transfer-list-panel >> nth=0",
@@ -1132,7 +1183,7 @@
   },
   {
     "component": "TransferListSelector",
-    "storyId": "lab-transferlistselector--default",
+    "storyId": "core-transferlistselector--default",
     "dims": ["D2"],
     "selectors": {
       "prev": ".astryx-complex-selector button span:text-is(\"3 visible fields\")",

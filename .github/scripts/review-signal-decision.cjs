@@ -12,6 +12,26 @@ function isSafeSpace(filePath) {
   );
 }
 
+/**
+ * Whether a path is in React Native lab: `packages/react-native/` or
+ * `packages/react-native-expo/`. In React Native lab only an engineering
+ * owner's approval clears a change; the review app's approval does not.
+ */
+function isReactNativeLabPath(filePath) {
+  return /^packages\/react-native(?:-expo)?\//.test(filePath);
+}
+
+/**
+ * Whether any of `paths` (both sides of every rename included) is in React
+ * Native lab.
+ * @param {string[]} paths
+ */
+function touchesReactNativeLab(paths) {
+  return paths.some(
+    filePath => typeof filePath === 'string' && isReactNativeLabPath(filePath),
+  );
+}
+
 function classifyReviewSignalPaths(changedFiles) {
   let hasSafeBoundaryRename = false;
   const files = changedFiles.filter(file => {
@@ -95,6 +115,9 @@ async function readHeadPushedAt({github, owner, repo, sha}) {
  * The code and design review state of a head from its reviews. A review
  * counts only when it names the head and was submitted at or after
  * `headPushedAt` (readHeadPushedAt); without a push time no review counts.
+ * `engineeringOwnerOnly` marks a change only an engineering owner clears (a
+ * change in React Native lab, touchesReactNativeLab): the review app's verdict
+ * then has no effect.
  */
 function resolveReviewApprovals({
   reviews,
@@ -104,6 +127,7 @@ function resolveReviewApprovals({
   designOwners,
   reviewApp = '',
   authorHasWrite = false,
+  engineeringOwnerOnly = false,
 }) {
   const app = normalizeReviewApp(reviewApp);
   const pushedAt = Date.parse(headPushedAt ?? '');
@@ -150,9 +174,11 @@ function resolveReviewApprovals({
   }
 
   // The review app decides the engineering gate only for a write-access
-  // author, only by its latest exact-head verdict, and never over an
-  // engineering owner's exact-head request for changes.
-  const appCounts = Boolean(app) && authorHasWrite === true;
+  // author, only by its latest exact-head verdict, never over an engineering
+  // owner's exact-head request for changes, and never in React Native lab,
+  // where only an engineering owner clears a change.
+  const appCounts =
+    Boolean(app) && authorHasWrite === true && engineeringOwnerOnly !== true;
   const appApproved = appCounts && appState === 'APPROVED' && !ownerWithdrawn;
   const appWithdrawn =
     appCounts && (appState === 'CHANGES_REQUESTED' || appState === 'DISMISSED');
@@ -166,6 +192,85 @@ function resolveReviewApprovals({
     codeWithdrawn: !codeApproved && (ownerWithdrawn || appWithdrawn),
     designApproved,
   };
+}
+
+/**
+ * Whether an owner removed an advisory label at the current head: since the
+ * head reached the pull request, the last add or removal of `label` is a
+ * removal by an engineering or design owner. A pushed commit carries its
+ * committer date, not its push time, so the head's arrival is the earliest
+ * trusted `review-required` status on it, which review-signal writes for every
+ * new head, or a later force push that names it. With no such status the
+ * head's arrival is unknown, and the removal does not count. Then the owner
+ * has seen this head, and the label is not added back to it. A later head is
+ * judged again from its own arrival. A head another pull request already gated
+ * has an earlier status than its arrival here, so it relies on the run that
+ * brings it adding the label (see the label step in review-signal.yml).
+ * @param {object} options
+ * @param {Array<{event?: string, actor?: {login?: string}, label?: {name?: string}, created_at?: string}>} options.events
+ *   the pull request's timeline
+ * @param {Array<{context?: string, creator?: {login?: string}, created_at?: string}>} options.headStatuses
+ *   the commit statuses on the current head
+ * @param {string} options.label
+ * @param {string[]} options.owners lowercase logins
+ * @param {string} options.headSha the current head commit
+ * @returns {{removedAtHead: boolean, by: string | null}}
+ */
+function ownerRemovedLabelAtHead({
+  events,
+  headStatuses,
+  label,
+  owners,
+  headSha,
+}) {
+  const arrivals = trustedStatuses(headStatuses, REVIEW_GATE_CONTEXT)
+    .map(status => Date.parse(status.created_at ?? ''))
+    .filter(Number.isFinite);
+  if (arrivals.length === 0) return {removedAtHead: false, by: null};
+  // A head that left and came back (A, then B, then A again) arrived again
+  // when it came back; its first status is from its first time. A force push
+  // to this head says when. When the newest force push since that status
+  // names another commit, the head came back by a plain push, which leaves no
+  // event, so its arrival is unknown and the removal does not count.
+  const firstArrival = Math.min(...arrivals);
+  const forcePushes = events
+    .filter(event => event.event === 'head_ref_force_pushed')
+    .map(event => ({
+      at: Date.parse(event.created_at ?? ''),
+      sha: event.commit_id,
+    }))
+    .filter(({at}) => Number.isFinite(at) && at > firstArrival)
+    .sort((a, b) => a.at - b.at);
+  const lastForcePush = forcePushes.at(-1);
+  if (lastForcePush && lastForcePush.sha !== headSha) {
+    return {removedAtHead: false, by: null};
+  }
+  const arrived = lastForcePush?.at ?? firstArrival;
+  // The last add or removal of the label since the head arrived decides: an
+  // owner's removal holds it off; any later add, an owner's included, ends
+  // that, so a later removal by someone who is not an owner adds it again.
+  const changes = events
+    .filter(
+      event =>
+        (event.event === 'labeled' || event.event === 'unlabeled') &&
+        event.label?.name === label,
+    )
+    .map(event => ({event, at: Date.parse(event.created_at ?? '')}))
+    .filter(({at}) => Number.isFinite(at) && at > arrived)
+    .sort((a, b) => a.at - b.at);
+  let removedAtHead = false;
+  let by = null;
+  for (const {event} of changes) {
+    const login = event.actor?.login?.toLowerCase();
+    if (event.event === 'labeled') {
+      removedAtHead = false;
+      by = null;
+    } else if (login && owners.includes(login)) {
+      removedAtHead = true;
+      by = login;
+    }
+  }
+  return {removedAtHead, by};
 }
 
 // A pull request the review app opens is the app's own work, which it cannot
@@ -414,10 +519,13 @@ module.exports = {
   readCodeGate,
   readSpecGate,
   hasWritePermission,
+  isReactNativeLabPath,
   isSafeSpace,
   needsTrainerPass,
   normalizeReviewApp,
+  ownerRemovedLabelAtHead,
   readHeadPushedAt,
   resolveReviewApprovals,
+  touchesReactNativeLab,
   trainerPassed,
 };

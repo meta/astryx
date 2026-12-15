@@ -25,6 +25,10 @@ import React, {
   type ReactNode,
   type RefCallback,
 } from 'react';
+import {
+  notePopoverSource,
+  popoverSourceOptions,
+} from '../hooks/focusableSelector';
 import {useCommittedRef, useCommittedRefInto} from '../hooks/useCommittedRef';
 import * as stylex from '@stylexjs/stylex';
 import type {StyleXStyles} from '@stylexjs/stylex';
@@ -33,6 +37,7 @@ import {LayerContentBoundary} from './layerScopedContext';
 import {layerClickBoundary} from './layerClickBoundary';
 import {addAnchorName, readAnchorNames, removeAnchorName} from './anchorName';
 import {
+  afterPressEnd,
   afterRelease,
   claimContextMenuPress,
   currentGesture,
@@ -131,9 +136,14 @@ const styles = stylex.create({
     // Override browser default [popover] background (canvas color)
     backgroundColor: 'transparent',
   },
-  // Fixed positioning mode
+  // The coordinates are physical viewport coordinates. The browser's popover
+  // style sets every inset to 0. Then a right-to-left page ignores `left`. A
+  // vertical writing mode centers the box. Release all four physical insets.
+  // StyleX compiles `insetBlockStart` and `insetBlockEnd` to `top` and
+  // `bottom`, so logical longhands miss `right` in a vertical writing mode.
   fixed: {
     position: 'fixed',
+    inset: 'auto',
   },
   // Margins on the placement axis: the anchor clearance on the edge facing
   // the anchor, the viewport gutter on the far edge (spec:AST-059 FR1, FR6).
@@ -299,6 +309,23 @@ const styles = stylex.create({
       `calc(${layerViewportInset.gutterBlock})`,
       `calc(${layerViewportInset.gutterBlockFallback})`,
     ),
+  },
+  // Keep the position marker out of its row. An app rule can style every
+  // child of the row, such as `.row > * { display: inline-flex }`. The app
+  // then wins `display`. The marker stays fixed at its containing block's
+  // start, hidden and transparent to presses. So it takes no space, paints
+  // nothing and adds no overflow. A rule that also sets `position`, an inset,
+  // `visibility` or `pointer-events` wins that property.
+  marker: {
+    display: 'none',
+    position: 'fixed',
+    insetInlineStart: 0,
+    insetBlockStart: 0,
+    width: 0,
+    height: 0,
+    overflow: 'hidden',
+    visibility: 'hidden',
+    pointerEvents: 'none',
   },
 });
 
@@ -1210,7 +1237,9 @@ function ContextLayerSlot({
   // Keep the marker mounted after resolving the layer. Apart from giving
   // us the real JSX parent on first show, this lets its ref report when a
   // persistent hook's render call moves to a different host.
-  const sentinel = <template ref={sentinelRef} />;
+  const sentinel = (
+    <template ref={sentinelRef} {...stylex.props(styles.marker)} />
+  );
   // The stand-in and the layer share this render, so the commit that mounts
   // the layer also removes the stand-in, and the reverse. Each child keeps
   // its own position, so the marker never remounts.
@@ -1468,6 +1497,46 @@ function useLayerImplementation(
       setIsAnchorInView(inView);
     }
   }, []);
+  // Anchor visibility (FR5). The first read is synchronous, against the
+  // visual viewport, so the frame that shows the layer is already right
+  // (FR8). IntersectionObserver then tracks changes; with no root it reports
+  // against the viewport and through every ancestor clip, so an anchor
+  // scrolled out of a panel reads as out of view too. `null` stops the watch.
+  const inViewObserverRef = useRef<IntersectionObserver | null>(null);
+  const watchAnchorInView = useCallback(
+    (anchor: Element | null) => {
+      inViewObserverRef.current?.disconnect();
+      inViewObserverRef.current = null;
+      if (anchor == null) {
+        return;
+      }
+      const view = anchor.ownerDocument.defaultView;
+      if (view) {
+        // Edge-adjacent counts as in view, as IntersectionObserver reports
+        // it; an engine with no layout (a zero rect) therefore reads as in
+        // view too.
+        const rect = anchor.getBoundingClientRect();
+        updateAnchorInView(
+          rect.bottom >= 0 &&
+            rect.right >= 0 &&
+            rect.top <= view.innerHeight &&
+            rect.left <= view.innerWidth,
+        );
+      }
+      if (typeof IntersectionObserver === 'undefined') {
+        return;
+      }
+      const observer = new IntersectionObserver(entries => {
+        const latest = entries[entries.length - 1];
+        if (latest) {
+          updateAnchorInView(latest.isIntersecting);
+        }
+      });
+      observer.observe(anchor);
+      inViewObserverRef.current = observer;
+    },
+    [updateAnchorInView],
+  );
   // The inset the app declared on LayerProvider (FR6). Read through context
   // and written inline on the layer, so a corrective portal cannot escape it
   // and no measurement is needed to apply it.
@@ -1622,13 +1691,16 @@ function useLayerImplementation(
                 ? getInvokerRef.current()
                 : triggerRef.current;
             const invokerView = invoker?.ownerDocument.defaultView;
-            popover.showPopover({
-              source:
-                invokerView != null &&
-                invoker instanceof invokerView.HTMLElement
-                  ? invoker
-                  : undefined,
-            });
+            const source =
+              invokerView != null && invoker instanceof invokerView.HTMLElement
+                ? invoker
+                : null;
+            // A browser that orders the popover after its source reads the
+            // option. A focus region then finds its first and last control
+            // in that order.
+            const {options, wasRead} = popoverSourceOptions(source);
+            popover.showPopover(options);
+            notePopoverSource(popover, wasRead() ? source : null);
           });
         } catch (error) {
           // The name, not the constructor: a popover in another document throws
@@ -1643,6 +1715,7 @@ function useLayerImplementation(
         }
       } else {
         popover.style.display = 'block';
+        notePopoverSource(popover, null);
       }
       openedPopoverRef.current = popover;
       return true;
@@ -2239,6 +2312,11 @@ function useLayerImplementation(
 
       const previous = triggerRef.current;
       triggerRef.current = el;
+      // The in-view watch follows a trigger replaced while the layer is
+      // open.
+      if (mode === 'context' && isOpenRef.current && el !== previous) {
+        watchAnchorInView(el);
+      }
       // A trigger in another document (a frame, a pop-out window) has its
       // presses counted there too, before its first press.
       listenForGestures(el.ownerDocument);
@@ -2286,8 +2364,10 @@ function useLayerImplementation(
       anchorId,
       cancelPendingAnchorWait,
       keepsAnchorClear,
+      mode,
       onPlacedAfreshRef,
       waitsForAnchorRef,
+      watchAnchorInView,
     ],
   );
 
@@ -2298,14 +2378,30 @@ function useLayerImplementation(
     if (currentGestureHasClicked()) {
       return;
     }
-    dismissedByGestureRef.current = currentGesture();
+    const gesture = currentGesture();
+    dismissedByGestureRef.current = gesture;
     dismissedTriggerRef.current = triggerRef.current;
     const view = doc.defaultView;
     let forgetTimer: number | null = null;
+    // A dismissing press that composes no click (a cancelled touch, a touch
+    // that travels too far for a tap) never reaches scheduleForget. So its
+    // end forgets the dismissal. Any other release keeps it until its click,
+    // which can come later than the next task.
+    const forgetWithoutClick = () => {
+      if (
+        forgetDismissalRef.current === forget &&
+        currentGesture() === gesture &&
+        !currentGestureHasClicked()
+      ) {
+        forget();
+      }
+    };
+    let stopPressEnd = () => {};
     const forget = () => {
       dismissedByGestureRef.current = null;
       dismissedTriggerRef.current = null;
       doc.removeEventListener('click', scheduleForget, true);
+      stopPressEnd();
       if (forgetTimer !== null) {
         view?.clearTimeout(forgetTimer);
         forgetTimer = null;
@@ -2330,6 +2426,14 @@ function useLayerImplementation(
     };
     doc.addEventListener('click', scheduleForget, true);
     forgetDismissalRef.current = forget;
+    // A dismissal after the press ended, with its click not yet come (the
+    // engines that close before the click), stays until that click, unless
+    // the release brings none.
+    stopPressEnd = afterPressEnd(bringsNoClick => {
+      if (bringsNoClick) {
+        forgetWithoutClick();
+      }
+    });
   }, []);
   // A press outside is absorbed as the browser's own light dismiss is: the
   // click of that press must not reopen the layer it closed.
@@ -2589,44 +2693,16 @@ function useLayerImplementation(
     };
   }, [handleToggle, bindToggleListener, handleBeforeToggle]);
 
-  // Anchor visibility (FR5). The first frame must already be right (FR8), so
-  // the opening read is synchronous — a layout effect runs before paint, and a
-  // state change inside it re-renders before paint — against the visual
-  // viewport. IntersectionObserver then tracks changes while open; with no
-  // root it reports against the viewport and through every ancestor clip, so
-  // an anchor scrolled out of a panel reads as out of view too.
+  // Syncs the in-view watch (IntersectionObserver) with the open layer's
+  // anchor. A layout effect runs before paint, and a state change inside it
+  // re-renders before paint, so the opening read reaches the first frame.
   useIsomorphicLayoutEffect(() => {
     if (!isOpen || mode !== 'context') {
       return;
     }
-    const anchor = triggerRef.current;
-    if (!anchor) {
-      return;
-    }
-    const view = anchor.ownerDocument.defaultView;
-    if (view) {
-      // Edge-adjacent counts as in view, as IntersectionObserver reports it;
-      // an engine with no layout (a zero rect) therefore reads as in view too.
-      const rect = anchor.getBoundingClientRect();
-      const inView =
-        rect.bottom >= 0 &&
-        rect.right >= 0 &&
-        rect.top <= view.innerHeight &&
-        rect.left <= view.innerWidth;
-      updateAnchorInView(inView);
-    }
-    if (typeof IntersectionObserver === 'undefined') {
-      return;
-    }
-    const observer = new IntersectionObserver(entries => {
-      const latest = entries[entries.length - 1];
-      if (latest) {
-        updateAnchorInView(latest.isIntersecting);
-      }
-    });
-    observer.observe(anchor);
-    return () => observer.disconnect();
-  }, [isOpen, mode, updateAnchorInView]);
+    watchAnchorInView(triggerRef.current);
+    return () => watchAnchorInView(null);
+  }, [isOpen, mode, watchAnchorInView]);
 
   // A layer that keeps its anchor clear re-reads its geometry while it
   // is open: content that grows, an anchor that resizes or moves (in layout or

@@ -25,6 +25,7 @@ const style = vi.hoisted(() => ({
 }));
 vi.mock('@stylexjs/stylex', () => ({
   create: <T,>(styles: T) => styles,
+  defineVars: <T,>(vars: T) => vars,
   props: style.attribute,
 }));
 // Card renders through its own compiled styles, which the stub above does not
@@ -34,18 +35,38 @@ vi.mock('@astryxdesign/core/Card', () => ({
     xstyle,
     children,
     role,
+    ref,
     'aria-label': ariaLabel,
   }: {
     xstyle?: unknown;
     children: ReactNode;
     role?: string;
+    ref?: unknown;
     'aria-label'?: string;
   }) =>
     createElement(
       'div',
-      {role, 'aria-label': ariaLabel, ...style.attribute(xstyle)},
+      {role, ref, 'aria-label': ariaLabel, ...style.attribute(xstyle)},
       children,
     ),
+}));
+
+// The node project loads Core's built bundle, which the StyleX stub does not
+// reach either. A plain stand-in for VStack shows the surface's style list on
+// `data-style`, so a case reads that the surface does not scroll.
+vi.mock('@astryxdesign/core/Layout', async importOriginal => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  VStack: ({
+    xstyle,
+    children,
+    gap: _gap,
+    ...rest
+  }: {
+    xstyle?: unknown;
+    children?: ReactNode;
+    gap?: number;
+    [prop: string]: unknown;
+  }) => createElement('div', {...rest, ...style.attribute(xstyle)}, children),
 }));
 
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT =
@@ -106,6 +127,8 @@ afterEach(() => {
   act(() => {
     root?.unmount();
   });
+  // Cases mock geometry on element prototypes; none may leak into the next.
+  vi.restoreAllMocks();
   root = null;
   container?.remove();
   vi.useRealTimers();
@@ -281,55 +304,16 @@ describe('useLongPressHookUsage example', () => {
     expect(container.textContent).toContain('Pinned via right-click (88, 36).');
   });
 
-  it('opens the Actions panel beside the button, never over it', () => {
+  it('reaches every action from the Actions menu without a hold', () => {
     renderExample();
-    const surface = getSurface();
-    vi.spyOn(surface, 'getBoundingClientRect').mockReturnValue(
-      DOMRect.fromRect({x: 0, y: 0, width: 340, height: 216}),
-    );
-    const actionsButton = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('button'),
-    ).find(button => button.textContent === 'Actions');
-    if (!actionsButton) {
-      throw new Error('Expected the Actions button');
-    }
-    const openFrom = (rect: DOMRect) => {
-      vi.spyOn(actionsButton, 'getBoundingClientRect').mockReturnValue(rect);
-      act(() => {
-        actionsButton.click();
-      });
-      const menu = container.querySelector<HTMLElement>('[role="group"]');
-      act(() => {
-        surface.dispatchEvent(
-          new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}),
-        );
-      });
-      return menu;
-    };
-
-    // The button at the end of its row: the panel opens before it.
-    const before = openFrom(
-      DOMRect.fromRect({x: 236, y: 16, width: 88, height: 40}),
-    );
-    expect(before?.textContent).toContain('Opened by button at (48, 16)');
-    expect(panelPosition(before).left).toBe(
-      'clamp(0px, 48px, calc(100% - 180px))',
-    );
-
-    // The button wrapped to the start of its own row: the panel opens after it.
-    const after = openFrom(
-      DOMRect.fromRect({x: 16, y: 64, width: 88, height: 40}),
-    );
-    expect(after?.textContent).toContain('Opened by button at (112, 64)');
-  });
-
-  it('provides an explicit Actions button fallback and returns focus when closed', () => {
-    renderExample();
-
     const findButton = (label: string) =>
-      Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(
-        button => button.textContent === label,
+      Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find(
+        button => button.textContent?.trim() === label,
       );
+    const findItem = (label: string) =>
+      Array.from(
+        document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+      ).find(item => item.textContent?.includes(label));
 
     const actionsButton = findButton('Actions');
     expect(actionsButton).toBeDefined();
@@ -338,28 +322,109 @@ describe('useLongPressHookUsage example', () => {
     act(() => {
       actionsButton?.click();
     });
-
     expect(actionsButton?.getAttribute('aria-expanded')).toBe('true');
-    const menu = container.querySelector<HTMLElement>('[role="group"]');
-    expect(menu).not.toBeNull();
-    expect(menu?.textContent).toContain('Opened by button');
+    // The Actions path opens Core's menu, not the at-point panel.
+    expect(container.querySelector('[role="group"]')).toBeNull();
 
+    act(() => {
+      findItem('Copy link')?.click();
+    });
+    expect(container.textContent).toContain(
+      'Copied link via the Actions menu.',
+    );
+
+    act(() => {
+      actionsButton?.click();
+    });
+    act(() => {
+      findItem('Pin draft')?.click();
+    });
+    expect(container.textContent).toContain('Pinned via the Actions menu.');
+  });
+
+  it('closes the at-point panel when the Actions menu opens', () => {
+    renderExample();
+    const surface = getSurface();
+    act(() => {
+      surface.dispatchEvent(
+        new MouseEvent('contextmenu', {
+          bubbles: true,
+          cancelable: true,
+          clientX: 40,
+          clientY: 40,
+        }),
+      );
+    });
+    expect(container.querySelector('[role="group"]')).not.toBeNull();
+
+    const actionsButton = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button'),
+    ).find(button => button.textContent?.trim() === 'Actions');
+    act(() => {
+      actionsButton?.click();
+    });
+    expect(actionsButton?.getAttribute('aria-expanded')).toBe('true');
+    expect(container.querySelector('[role="group"]')).toBeNull();
+  });
+
+  it('closes the Actions menu when the at-point panel opens', () => {
+    renderExample();
+    const surface = getSurface();
+    const actionsButton = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button'),
+    ).find(button => button.textContent?.trim() === 'Actions');
+    act(() => {
+      actionsButton?.click();
+    });
+    expect(actionsButton?.getAttribute('aria-expanded')).toBe('true');
+
+    act(() => {
+      surface.dispatchEvent(
+        new MouseEvent('contextmenu', {
+          bubbles: true,
+          cancelable: true,
+          clientX: 40,
+          clientY: 40,
+        }),
+      );
+    });
+    expect(container.querySelector('[role="group"]')).not.toBeNull();
+    // The popover stays mounted while closed; the trigger reports its state.
+    expect(actionsButton?.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('returns focus to Actions when the at-point panel closes', () => {
+    renderExample();
+    const surface = getSurface();
+    const findButton = (label: string) =>
+      Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(
+        button => button.textContent?.trim() === label,
+      );
+    const actionsButton = findButton('Actions');
+    const openAtPointer = () => {
+      act(() => {
+        surface.dispatchEvent(
+          new MouseEvent('contextmenu', {
+            bubbles: true,
+            cancelable: true,
+            clientX: 40,
+            clientY: 40,
+          }),
+        );
+      });
+    };
+
+    openAtPointer();
     const copyButton = findButton('Copy link');
     copyButton?.focus();
     act(() => {
       copyButton?.click();
     });
-
     expect(container.querySelector('[role="group"]')).toBeNull();
-    expect(container.textContent).toContain('Copied link via button');
     expect(document.activeElement).toBe(actionsButton);
 
-    // Reopen and close with Escape; focus should return to Actions button.
-    act(() => {
-      actionsButton?.click();
-    });
+    openAtPointer();
     const dismissButton = findButton('Dismiss');
-    expect(dismissButton).toBeDefined();
     dismissButton?.focus();
     act(() => {
       dismissButton?.dispatchEvent(
@@ -369,14 +434,9 @@ describe('useLongPressHookUsage example', () => {
     expect(container.querySelector('[role="group"]')).toBeNull();
     expect(document.activeElement).toBe(actionsButton);
 
-    // Reopen and close with Dismiss button; focus should return to Actions button.
+    openAtPointer();
     act(() => {
-      actionsButton?.click();
-    });
-    const secondDismissButton = findButton('Dismiss');
-    secondDismissButton?.focus();
-    act(() => {
-      secondDismissButton?.click();
+      findButton('Dismiss')?.click();
     });
     expect(container.querySelector('[role="group"]')).toBeNull();
     expect(document.activeElement).toBe(actionsButton);

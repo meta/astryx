@@ -34,7 +34,7 @@ import {TableContext} from './TableContext';
 import {useBaseTablePlugins} from './useBaseTablePlugins';
 import {useScrollableArea} from '../hooks/useScrollableArea';
 import {scrollEdgeFadeStyles} from '../hooks/scrollEdgeFade';
-import {mergeProps} from '../utils';
+import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
 import type {
   BaseTableProps,
@@ -106,7 +106,8 @@ interface TableAppearanceProps<T extends Record<string, unknown>> extends Omit<
    * Header cells follow the same mode: under `'wrap'` a long heading wraps in
    * a data-driven table, and in children mode its column grows to fit it.
    *
-   * @default 'wrap'
+   * @default 'wrap', or 'truncate' when the table is windowed or has a columns
+   *   virtualization capability
    *
    * @example
    * ```
@@ -261,7 +262,7 @@ function TableScrollWrapper({
       ? undefined
       : (tableName?.label ?? t('@astryx.table.label'));
   const runtime = use(TableRuntimeContext);
-  const hasBlockViewport = runtime?.viewportHeight != null;
+  const hasBlockViewport = runtime?.isBlockViewport === true;
   const {getViewportProps, getContentProps, state} = useScrollableArea({
     axis: hasBlockViewport ? 'both' : 'inline',
     keyboardAccess: {owner: 'content'},
@@ -369,7 +370,6 @@ function TableInner<T extends Record<string, unknown>>({
   const tablePlugin = useMemo(() => buildTableStylePlugin<T>(), []);
   const basePlugins = useMemo(() => [tablePlugin], [tablePlugin]);
 
-  // Convert named plugin record to stable memoized array
   const mergedPlugins = useBaseTablePlugins<T>(basePlugins, userPlugins);
 
   const contextValue = useMemo(
