@@ -554,7 +554,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Use the same tokens in every renderer: CSS references for SVG and DOM, and resolved values for Canvas and Vega-Lite config. `recharts-chart-styling` applies them to a complete Recharts chart and tooltip.',
+          text: 'Use the same tokens in every renderer: CSS references for SVG and DOM, and resolved values for Canvas and Vega-Lite config. Style a Recharts chart with theme tokens, in this guide, applies them to a complete Recharts chart and tooltip.',
         },
         {
           type: 'table',
@@ -606,7 +606,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Some renderer props, such as a Recharts bar `radius`, take a number of pixels, while a token length such as `--radius-element` can be in rem or another CSS unit. Let the browser lay out the length in the chart, as `recharts-chart-styling` shows, instead of converting it by hand.',
+          text: 'Some renderer props, such as a Recharts bar `radius`, take a number of pixels, while a token length such as `--radius-element` can be in rem or another CSS unit. Let the browser lay out the length in the chart, as the Style a Recharts chart with theme tokens example shows, instead of converting it by hand.',
         },
         {
           type: 'prose',
