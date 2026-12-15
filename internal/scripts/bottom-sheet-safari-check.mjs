@@ -29,26 +29,85 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+export function sanitizeLabel(rawLabel = 'run') {
+  return (
+    String(rawLabel).replace(/[/\\:*?"<>|\s]+/g, '-').replace(/^-+|-+$/g, '') || 'run'
+  );
+}
+
+export function selectStoryIds(entries) {
+  const has = id => entries.includes(id);
+  const pick = (...candidates) => candidates.find(has) ?? null;
+  return {
+    noScrimLone: pick('core-bottomsheet--no-scrim'),
+    flowHug: pick(
+      'core-bottomsheetreplace--hug-content',
+      'core-bottomsheetswitcher--hug-content',
+    ),
+    flowNoScrim: pick(
+      'core-bottomsheetreplace--no-scrim',
+      'core-bottomsheetswitcher--no-scrim',
+    ),
+    nonModalOverPage: pick('core-bottomsheetreplace--non-modal-over-live-page'),
+    ordersDrillIn: pick('core-bottomsheetstacking--orders-drill-in'),
+    deepLink: pick('core-bottomsheetstacking--deep-link-depth-three'),
+  };
+}
+
+export function formatSummaryMarkdown({label, baseUrl, capabilities, window: win, storiesUsed, checks}) {
+  const rows = Object.entries(checks).map(
+    ([name, v]) =>
+      `| ${name} | ${v.status} | ${(v.note ?? v.error ?? '').replace(/\|/g, '/')} |`,
+  );
+  return [
+    `# Safari check — ${label}`,
+    '',
+    `- Base URL: ${baseUrl}`,
+    `- Browser: ${capabilities.browserName} ${capabilities.browserVersion ?? ''} on ${capabilities.platformName ?? ''} (real Safari via safaridriver; macOS, not iOS hardware)`,
+    `- Window: ${JSON.stringify(win)}`,
+    `- Stories: ${JSON.stringify(storiesUsed)}`,
+    '',
+    '| Check | Status | Note |',
+    '|---|---|---|',
+    ...rows,
+    '',
+  ].join('\n');
+}
+
+const isMain = (() => {
+  if (!process.argv[1]) return false;
+  try {
+    return fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
+  } catch {
+    return false;
+  }
+})();
 
 const [
   baseUrlArg,
   rawLabel = 'run',
   outDirArg = './internal/scripts/output/safari',
   driverUrl = 'http://127.0.0.1:4799',
-] = process.argv.slice(2);
-if (!baseUrlArg) {
+] = isMain ? process.argv.slice(2) : [];
+if (isMain && !baseUrlArg) {
   console.error(
     'usage: node internal/scripts/bottom-sheet-safari-check.mjs <baseUrl> <label> <outDir> [driverUrl]',
   );
   process.exit(2);
 }
-const baseUrl = baseUrlArg.replace(/\/$/, '');
+const baseUrl = (baseUrlArg || '').replace(/\/$/, '');
 // The label names files: a branch name such as `feat/x` would otherwise send
 // every screenshot and the results into a directory that does not exist.
-const label =
-  rawLabel.replace(/[/\\:*?"<>|\s]+/g, '-').replace(/^-+|-+$/g, '') || 'run';
+const label = sanitizeLabel(rawLabel);
 const outDir = path.resolve(outDirArg);
-fs.mkdirSync(outDir, {recursive: true});
+function writeOutFile(filename, data) {
+  fs.mkdirSync(outDir, {recursive: true});
+  const fullPath = path.join(outDir, filename);
+  fs.writeFileSync(fullPath, data);
+  return fullPath;
+}
 
 // ---------------------------------------------------------------------------
 // Minimal W3C WebDriver client
@@ -90,8 +149,7 @@ const execAsync = (script, args = []) =>
   wd('POST', `${S()}/execute/async`, {script, args});
 const screenshot = async name => {
   const b64 = await wd('GET', `${S()}/screenshot`);
-  const file = path.join(outDir, `${label}-${name}.png`);
-  fs.writeFileSync(file, Buffer.from(b64, 'base64'));
+  const file = writeOutFile(`${label}-${name}.png`, Buffer.from(b64, 'base64'));
   return path.basename(file);
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -186,12 +244,15 @@ async function goStory(id) {
   await sleep(600);
 }
 
-async function storyExists(id) {
-  const data = await exec(
-    `const cb = arguments[arguments.length - 1];
-     return fetch(${JSON.stringify(baseUrl)} + '/index.json').then(r => r.json()).then(j => Object.keys(j.entries || j.stories || {})).catch(() => null);`,
-  ).catch(() => null);
-  return data;
+async function fetchStoryIds() {
+  try {
+    const res = await fetch(`${baseUrl}/index.json`);
+    if (!res.ok) return null;
+    const j = await res.json();
+    return Object.keys(j.entries || j.stories || {});
+  } catch {
+    return null;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -239,35 +300,45 @@ function sampleThrough(actionJs, ms) {
       const frames = [];
       const start = performance.now();
       const area = {x: 20, y: 20};
-      const sample = () => {
-        const ds = presented();
-        // Page dim: each visible modal backdrop is the 50%-alpha overlay colour
-        // at its own opacity; compose them as the harness does.
-        let dim = 0;
-        for (const d of ds) { const op = d.matches(':modal') ? backdropOpacity(d) ?? 0 : 0; dim = 1 - (1 - dim) * (1 - 0.5 * op); }
-        const panels = ds.map(d => { const p = panelOf(d); if (!p) return null; const cs = getComputedStyle(p); const r = p.getBoundingClientRect(); return {d: label(d), t: cs.transform, o: parseFloat(cs.opacity), top: Math.round(r.top)}; }).filter(Boolean);
-        frames.push({rel: Math.round(performance.now() - start), dim: Math.round(dim * 1000) / 1000, backdrops: ds.map(d => [label(d), d.matches(':modal') ? backdropOpacity(d) : 0]), pageHit: hitAt(area.x, area.y), active: describeActive(), panels});
-        if (performance.now() - start < ${ms}) requestAnimationFrame(sample); else done({frames, outcome});
+      let settled = false;
+      const finish = payload => {
+        if (settled) return;
+        settled = true;
+        done(payload);
       };
-      // The sampler is scheduled before the action runs, so its first
-      // sample is the first frame after the click — a handoff's opening
-      // frames and the 150 ms before a fast Back are in the record, and
-      // the action's own awaits never delay it.
-      requestAnimationFrame(sample);
-      // The action's own return value rides along with the frames, so a row
-      // can tell what the action did (a Back pressed, or not found).
-      let outcome = null;
-      (async () => { ${actionJs} })().then(v => { outcome = v ?? null; }).catch(e => done({error: String(e)}));
+      const samplingDone = new Promise(resolveSampling => {
+        const sample = () => {
+          const ds = presented();
+          // Page dim: each visible modal backdrop is the 50%-alpha overlay colour
+          // at its own opacity; compose them as the harness does.
+          let dim = 0;
+          for (const d of ds) { const op = d.matches(':modal') ? backdropOpacity(d) ?? 0 : 0; dim = 1 - (1 - dim) * (1 - 0.5 * op); }
+          const panels = ds.map(d => { const p = panelOf(d); if (!p) return null; const cs = getComputedStyle(p); const r = p.getBoundingClientRect(); return {d: label(d), t: cs.transform, o: parseFloat(cs.opacity), top: Math.round(r.top)}; }).filter(Boolean);
+          frames.push({rel: Math.round(performance.now() - start), dim: Math.round(dim * 1000) / 1000, backdrops: ds.map(d => [label(d), d.matches(':modal') ? backdropOpacity(d) : 0]), pageHit: hitAt(area.x, area.y), active: describeActive(), panels});
+          if (performance.now() - start < ${ms}) requestAnimationFrame(sample); else resolveSampling();
+        };
+        // The sampler is scheduled before the action runs, so its first
+        // sample is the first frame after the click — a handoff's opening
+        // frames and the 150 ms before a fast Back are in the record, and
+        // the action's own awaits never delay it.
+        requestAnimationFrame(sample);
+      });
+      // Wait for both the rAF window and the action's own promise before
+      // calling done so 'outcome' is never still null when 'ms' elapses.
+      const actionDone = (async () => { ${actionJs} })().then(v => v ?? null);
+      Promise.all([samplingDone, actionDone])
+        .then(([, outcome]) => finish({frames, outcome}))
+        .catch(e => finish({error: String(e)}));
     `),
   );
 }
 
 // `sampled` is what sampleThrough resolved: {frames, outcome} or {error}.
-function framesOf(sampled) {
+export function framesOf(sampled) {
   return Array.isArray(sampled?.frames) ? sampled.frames : sampled;
 }
 
-function summarizeFrames(sampled) {
+export function summarizeFrames(sampled) {
   const frames = framesOf(sampled);
   if (!Array.isArray(frames)) return {error: sampled?.error ?? 'no frames'};
   const dims = frames.map(f => f.dim);
@@ -628,8 +699,10 @@ async function checkCloseAll(ids) {
     inPage(`return {open: presented().length, active: describeActive()};`),
   );
   const shot = await screenshot('close-all-after');
+  const sampleError = frames?.error ?? summary.error ?? null;
   record(CLOSE_ALL_ROW, {
     status:
+      !sampleError &&
       before.open.length === 3 &&
       after.open === 0 &&
       after.active.includes('"Open orders"')
@@ -637,8 +710,11 @@ async function checkCloseAll(ids) {
         : 'fail',
     before,
     after,
-    dimThrough: `${summary.dimMin}..${summary.dimMax}`,
-    note: `${before.open.length} open → ${after.open}; focus after: ${after.active}`,
+    ...(sampleError ? {error: sampleError} : {}),
+    dimThrough: sampleError ? 'error' : `${summary.dimMin}..${summary.dimMax}`,
+    note: sampleError
+      ? `${sampleError}; ${before.open.length} open → ${after.open}`
+      : `${before.open.length} open → ${after.open}; focus after: ${after.active}`,
     shot,
     frames: framesOf(frames),
   });
@@ -680,7 +756,7 @@ async function checkDeepLink(ids) {
 // Main
 // ---------------------------------------------------------------------------
 
-(async () => {
+if (isMain) (async () => {
   console.log(`Safari check — ${label} — ${baseUrl}`);
   const caps = await openSession();
   results.capabilities = {
@@ -695,8 +771,7 @@ async function checkDeepLink(ids) {
   results.window = await setWindow();
   console.log(`  window: ${JSON.stringify(results.window)}`);
 
-  await navigate(`${baseUrl}/iframe.html`);
-  const entries = await storyExists();
+  const entries = await fetchStoryIds();
   if (entries == null) {
     // A wrong base URL, a missing /storybook segment or a login page: the
     // index cannot be read, so nothing below could be judged. Fail the run
@@ -708,22 +783,7 @@ async function checkDeepLink(ids) {
     process.exit(1);
   }
   results.storyIds = entries.length;
-  const has = id => entries.includes(id);
-  const pick = (...candidates) => candidates.find(has) ?? null;
-  const ids = {
-    noScrimLone: pick('core-bottomsheet--no-scrim'),
-    flowHug: pick(
-      'core-bottomsheetreplace--hug-content',
-      'core-bottomsheetswitcher--hug-content',
-    ),
-    flowNoScrim: pick(
-      'core-bottomsheetreplace--no-scrim',
-      'core-bottomsheetswitcher--no-scrim',
-    ),
-    nonModalOverPage: pick('core-bottomsheetreplace--non-modal-over-live-page'),
-    ordersDrillIn: pick('core-bottomsheetstacking--orders-drill-in'),
-    deepLink: pick('core-bottomsheetstacking--deep-link-depth-three'),
-  };
+  const ids = selectStoryIds(entries);
   results.storiesUsed = ids;
   console.log(`  stories: ${JSON.stringify(ids)}`);
 
@@ -789,29 +849,9 @@ async function checkDeepLink(ids) {
   }
   await closeSession();
   results.finishedAt = new Date().toISOString();
-  fs.writeFileSync(
-    path.join(outDir, `${label}-results.json`),
-    JSON.stringify(results, null, 2),
-  );
-
-  const rows = Object.entries(results.checks).map(
-    ([name, v]) =>
-      `| ${name} | ${v.status} | ${(v.note ?? v.error ?? '').replace(/\|/g, '/')} |`,
-  );
-  const summary = [
-    `# Safari check — ${label}`,
-    '',
-    `- Base URL: ${baseUrl}`,
-    `- Browser: ${results.capabilities.browserName} ${results.capabilities.browserVersion ?? ''} on ${results.capabilities.platformName ?? ''} (real Safari via safaridriver; macOS, not iOS hardware)`,
-    `- Window: ${JSON.stringify(results.window)}`,
-    `- Stories: ${JSON.stringify(ids)}`,
-    '',
-    '| Check | Status | Note |',
-    '|---|---|---|',
-    ...rows,
-    '',
-  ].join('\n');
-  fs.writeFileSync(path.join(outDir, `${label}-summary.md`), summary);
+  writeOutFile(`${label}-results.json`, JSON.stringify(results, null, 2));
+  const summary = formatSummaryMarkdown(results);
+  writeOutFile(`${label}-summary.md`, summary);
   console.log('\n' + summary);
   const failed = Object.values(results.checks).filter(
     v => v.status === 'fail',

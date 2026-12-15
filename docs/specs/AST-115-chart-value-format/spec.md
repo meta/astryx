@@ -9,7 +9,7 @@ superseded_by: null
 approved_by: cixzhang
 approved_at: 2026-11-11
 phase: accepted
-owners: [cixzhang]
+owners: [cixzhang, marie-lucas]
 affects_architecture: []
 affects_families: []
 affects_contributing: []
@@ -62,9 +62,9 @@ tooltip, and the table share one default text.
   record and keeps FR9's output.
 - The accessible name of the chart image, which uses series labels and never
   values.
-- Value text for the WebGL marks (`dotGL`, `dotGLInteractive`, `heatmapGL`,
-  `streamGL`), including the hover card that `dotGLInteractive` draws itself
-  (DEC-7). FR14 covers their tooltip rows.
+- Value formats for the WebGL marks (`dotGL`, `dotGLInteractive`, `heatmapGL`,
+  `streamGL`). Their `ChartTooltip` rows show values without a format (FR9,
+  DEC-7). FR14 covers which of them have rows.
 - Equivalent internal implementations remain valid when they satisfy this
   contract.
 
@@ -91,18 +91,21 @@ tooltip, and the table share one default text.
 calendar: CalendarSystem) => string | null | undefined`. A format returns the
   display text for one value, an empty value included, or `null` or
   `undefined` for the chart's default text (FR8). The built-in `compactNumber`,
-  `percent`, `shortDate`, and `monthYear` formatters, and the function that
-  `currency(symbol)` returns (FR11), are `ChartValueFormat` values without a
-  wrapper. A format that ignores `locale` and `calendar`, such as a closure
-  over the caller's own formatter, is also valid.
+  `percent`, `shortDate`, and `monthYear` formatters, and the functions that
+  `currency(symbol)` and `fullNumber(options)` return (FR11, FR16), are
+  `ChartValueFormat` values without a wrapper. A format that ignores `locale`
+  and `calendar`, such as a closure over the caller's own formatter, is also
+  valid.
 - **FR2 — A series declares how its values read.** The `bar`, `line`, `area`,
   `dot`, and `candlestick` builders accept an optional
   `formatValue: ChartValueFormat`. The resulting `SeriesDef` carries
   it as a read-only `formatValue`, and a custom series definition may set it
   the same way. The format applies to every data key the series reads, so the
   open, high, low, and close values of one candlestick read alike. Utility
-  marks (`band`, `errorBar`, `referenceLine`) take no format, because neither
-  the tooltip nor the data table shows them. The WebGL mark builders take no
+  marks, such as `band`, `errorBar`, `referenceLine`, and `trendLine`,
+  annotate the data rather than plot values a reader compares. They take no format,
+  because neither the tooltip nor the data table shows them. The WebGL mark
+  builders take no
   format (DEC-7); a WebGL series that reads a data key shows that value with
   FR8 and FR9.
 - **FR3 — The chart declares how its x values read.** `Chart` accepts an
@@ -156,9 +159,9 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
   provider locale that Chart supplies (FR4). With neither,
   `architecture:internationalization` INV9 governs the result.
 - **FR12 — Built-in formatters defer empty values to the chart.**
-  `compactNumber`, `percent`, `shortDate`, `monthYear`, and the function that
-  `currency()` returns return `undefined` for a `null` or `undefined` input,
-  so the chart shows its default text (FR8). An empty value never reads `0`,
+  `compactNumber`, `percent`, `shortDate`, `monthYear`, and the functions that
+  `currency()` and `fullNumber()` return return `undefined` for a `null` or
+  `undefined` input, so the chart shows its default text (FR8). An empty value never reads `0`,
   `0%`, `$0`, `null`, or `undefined`. For a present value, each built-in
   returns a string with its existing output.
 
@@ -184,6 +187,25 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
   string is shown as given, before `truncate` applies. Every value format,
   the built-in formatters included, works as a `formatTick` without a wrapper,
   and a function of `(value) => string` stays a valid `formatTick`.
+- **FR16 — `fullNumber()` shows a number without compact notation.**
+  `fullNumber(options?)` returns a `ChartValueFormat` that shows the unscaled
+  magnitude of a number in standard notation, never in compact form, with the
+  digits, decimal mark, and digit grouping of the locale that the returned
+  function receives. In `en-US`, `1234567` reads `1,234,567` and `1234.5`
+  reads `1,234.5`. `options` takes `minimumFractionDigits` and
+  `maximumFractionDigits`. `fullNumber()` validates them when it is called:
+  options that `Intl.NumberFormat` rejects throw its `RangeError` there. The
+  fraction is rounded with the meaning and the defaults that
+  `Intl.NumberFormat` gives these options for a plain number: the minimum
+  defaults to 0, and the maximum defaults to the larger of 3 and the minimum.
+  In `en-US`, `1234.5678` reads `1,234.568`, `1234.5` with
+  `minimumFractionDigits: 2` reads `1,234.50`, and `1234.5678` with
+  `minimumFractionDigits: 2` reads `1,234.568`. The returned function takes
+  the locale as a required argument and has no host-locale fallback
+  (`architecture:internationalization` INV9); Chart supplies the locale
+  (FR4). The function converts a present value with `Number()`. A finite
+  result is formatted, and any other result shows `String(value)`. An
+  exception that the conversion throws propagates (FR10).
 
 ### Platform support
 
@@ -203,6 +225,7 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
 - The five primary SVG mark builders and `SeriesDef` gain `formatValue`
   (FR2).
   `ChartValueFormat` joins the package exports.
+- `fullNumber` joins the built-in formatters and the package exports (FR16).
 - `packages/core/locales/en.json` gains `@astryx.chart.noData` with a
   translator description (`architecture:internationalization` INV6).
 - `component:ChartAxis` uses the shared default text for continuous ticks
@@ -214,19 +237,20 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
 
 ## Verification
 
-| Contract | Verification                                                                       | Representative states                                                                                                                                                                            | Mutation or failure expectation                                                                                                                                                                               |
-| -------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FR1, FR2 | Type tests and mark builder unit tests                                             | each listed builder with and without `formatValue`; each built-in formatter and `currency('$')` assigned without a wrapper; a custom `SeriesDef`                                                 | a builder drops the option, a built-in formatter fails to type-check as a format, or a utility or WebGL mark accepts one                                                                                      |
-| FR3, FR5 | `ChartTooltip` tests with expected strings from platform `Intl`                    | single and multiple series; mixed units; candlestick; custom `render`; a directly composed `ChartTooltip`                                                                                        | the heading or a row shows the raw value, `formattedValue` differs from the shown text, or a raw argument changes                                                                                             |
-| FR4      | Provider tests and a server/client render pair                                     | no provider; `fr` locale; `persian` provider calendar; a calendar the runtime cannot show; a locale change                                                                                       | a format receives the host locale, a calendar other than the resolved one, stale text after a provider change, or server and client text that differ                                                          |
-| FR6, FR7 | `Chart` accessibility tests that compare table cells with tooltip rows             | every row of a small mixed-unit chart with empty values; two series that share a data key; the 100-cell limit                                                                                    | a table cell differs from its tooltip row outside the shared-key exception, or a column uses a series other than the first that reads its key                                                                 |
-| FR8, FR9 | Focused tests for both surfaces, with the expected phrase read from the catalog    | `null` and `undefined` with and without a format, for series and x values; formats that return `null`, `undefined`, and `''`; `fr` locale; `NaN` and `Infinity`; present values without a format | a format is skipped for an empty value, a nullish result or an unformatted empty value shows text other than the catalog phrase, `''` is replaced, or present unformatted output differs from `String(value)` |
-| FR10     | Layout and pointer tests with a format that returns long text, and one that throws | formatted and unformatted renders of the same data; a throwing format                                                                                                                            | scales, hover selection, or render-callback arguments change; a thrown error is swallowed; markup in the output is parsed                                                                                     |
-| FR11     | `currency()` unit tests with expected strings from platform `Intl`                 | factory locale only; call-time locale only; both, with different locales; a one-argument call with a factory locale                                                                              | a call-time locale beats the factory locale, a call-time locale is ignored, or a one-argument call with a factory locale changes output                                                                       |
-| FR12     | Built-in formatter unit tests                                                      | `null` and `undefined` into each built-in and the `currency()` function; present values                                                                                                          | a built-in returns a string for an empty value, or its output for a present value changes                                                                                                                     |
-| FR13     | `ChartAxis` tests; expected strings are `String(tick)` of the scale's d3 ticks     | a year domain (2019–2025), a large domain (0–1,500,000), a negative domain (−20,000–20,000), a small-decimal domain (0–0.7), a band axis, an explicit `formatTick`                               | a tick shows digit grouping, a typographic minus, or padded precision, differs from the tooltip text for the same value, a band label changes, or an explicit `formatTick` loses                              |
-| FR14     | `ChartTooltip` and `Chart` accessibility tests                                     | a `heatmapGL` chart; a `streamGL` chart; each beside a `bar` series                                                                                                                              | the series without a value key adds a tooltip row or a table column, or a row reads the default text                                                                                                          |
-| FR15     | `ChartAxis` tests and type tests, with expected strings from platform `Intl`       | `formatTick` set to each built-in and to a custom `(value) => string`; `fr` locale; a format that returns `null`; with `truncate`                                                                | a built-in fails to type-check or receives no locale, a nullish result shows text other than the default tick text, or `truncate` runs before the format                                                      |
+| Contract | Verification                                                                                                                                                      | Representative states                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Mutation or failure expectation                                                                                                                                                                                                                                                                                                                                            |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR1, FR2 | Type tests and mark builder unit tests                                                                                                                            | each listed builder with and without `formatValue`; each built-in formatter and `currency('$')` assigned without a wrapper; a custom `SeriesDef`                                                                                                                                                                                                                                                                                                                                | a builder drops the option, a built-in formatter fails to type-check as a format, or a utility or WebGL mark accepts one                                                                                                                                                                                                                                                   |
+| FR3, FR5 | `ChartTooltip` tests with expected strings from platform `Intl`                                                                                                   | single and multiple series; mixed units; candlestick; custom `render`; a directly composed `ChartTooltip`                                                                                                                                                                                                                                                                                                                                                                       | the heading or a row shows the raw value, `formattedValue` differs from the shown text, or a raw argument changes                                                                                                                                                                                                                                                          |
+| FR4      | Provider tests and a server/client render pair                                                                                                                    | no provider; `fr` locale; `persian` provider calendar; a calendar the runtime cannot show; a locale change                                                                                                                                                                                                                                                                                                                                                                      | a format receives the host locale, a calendar other than the resolved one, stale text after a provider change, or server and client text that differ                                                                                                                                                                                                                       |
+| FR6, FR7 | `Chart` accessibility tests that compare table cells with tooltip rows                                                                                            | every row of a small mixed-unit chart with empty values; two series that share a data key; the 100-cell limit                                                                                                                                                                                                                                                                                                                                                                   | a table cell differs from its tooltip row outside the shared-key exception, or a column uses a series other than the first that reads its key                                                                                                                                                                                                                              |
+| FR8, FR9 | Focused tests for both surfaces, with the expected phrase read from the catalog                                                                                   | `null` and `undefined` with and without a format, for series and x values; formats that return `null`, `undefined`, and `''`; `fr` locale; `NaN` and `Infinity`; present values without a format                                                                                                                                                                                                                                                                                | a format is skipped for an empty value, a nullish result or an unformatted empty value shows text other than the catalog phrase, `''` is replaced, or present unformatted output differs from `String(value)`                                                                                                                                                              |
+| FR10     | Layout and pointer tests with a format that returns long text, and one that throws                                                                                | formatted and unformatted renders of the same data; a throwing format                                                                                                                                                                                                                                                                                                                                                                                                           | scales, hover selection, or render-callback arguments change; a thrown error is swallowed; markup in the output is parsed                                                                                                                                                                                                                                                  |
+| FR11     | `currency()` unit tests with expected strings from platform `Intl`                                                                                                | factory locale only; call-time locale only; both, with different locales; a one-argument call with a factory locale                                                                                                                                                                                                                                                                                                                                                             | a call-time locale beats the factory locale, a call-time locale is ignored, or a one-argument call with a factory locale changes output                                                                                                                                                                                                                                    |
+| FR12     | Built-in formatter unit tests                                                                                                                                     | `null` and `undefined` into each built-in and the `currency()` and `fullNumber()` functions; present values                                                                                                                                                                                                                                                                                                                                                                     | a built-in returns a string for an empty value, or its output for a present value changes                                                                                                                                                                                                                                                                                  |
+| FR13     | `ChartAxis` tests; expected strings are `String(tick)` of the scale's d3 ticks                                                                                    | a year domain (2019–2025), a large domain (0–1,500,000), a negative domain (−20,000–20,000), a small-decimal domain (0–0.7), a band axis, an explicit `formatTick`                                                                                                                                                                                                                                                                                                              | a tick shows digit grouping, a typographic minus, or padded precision, differs from the tooltip text for the same value, a band label changes, or an explicit `formatTick` loses                                                                                                                                                                                           |
+| FR14     | `ChartTooltip` and `Chart` accessibility tests                                                                                                                    | a `heatmapGL` chart; a `streamGL` chart; each beside a `bar` series                                                                                                                                                                                                                                                                                                                                                                                                             | the series without a value key adds a tooltip row or a table column, or a row reads the default text                                                                                                                                                                                                                                                                       |
+| FR15     | `ChartAxis` tests and type tests, with expected strings from platform `Intl`                                                                                      | `formatTick` set to each built-in and to a custom `(value) => string`; `fr` locale; a format that returns `null`; with `truncate`                                                                                                                                                                                                                                                                                                                                               | a built-in fails to type-check or receives no locale, a nullish result shows text other than the default tick text, or `truncate` runs before the format                                                                                                                                                                                                                   |
+| FR16     | `fullNumber()` unit tests with literal `en-US` text and expected strings from platform `Intl`; type tests; a `Chart` test under an `InternationalizationProvider` | `en-US`, `de-DE`, and `fr-FR`; `1234567`, `1234.5`, `1234.5678`, and a negative value; each fraction-digit option alone and both, `1234.5678` with `minimumFractionDigits: 2` included; options that `Intl.NumberFormat` rejects, at the factory call; `NaN`, `Infinity`, `-Infinity`, non-numeric text, and a numeric string; a call without a locale; one `fullNumber()` result as `formatValue`, `formatXValue`, and `formatTick`, before and after a provider locale change | output in compact notation, a lost group separator, a fraction rounded other than the options say, a call-time locale ignored or stale after a provider change, rejected options accepted or rejected only at format time, a non-finite or non-numeric value changed, a call without a locale that type-checks, or the returned function failing to type-check as a format |
 
 ## Decision log
 
@@ -266,7 +290,7 @@ Rejected: deriving the tooltip and table text from the axis format.
 **Reference:** `spec:AST-115/DEC-3`
 **Decider:** `cixzhang`, `2026-11-11`
 
-`currency(symbol)` is the one built-in formatter that is a factory. Its
+`currency(symbol)` is a built-in formatter that is a factory. Its
 returned function uses the locale passed at call time when the factory got
 none, so it works as a series format like the other built-ins (FR11).
 Compatibility: a locale given to the factory still wins, so existing
@@ -325,16 +349,17 @@ Rejected: locale-aware defaults, because they group years as `2,025`.
 **Decider:** `cixzhang`, `2026-11-11`
 
 The WebGL marks draw on a canvas and show values differently from the SVG
-marks: `dotGLInteractive` picks a point under the pointer and shows it in its
-own hover card, a heatmap cell's value sets its color rather than a y
-position, and a stream's values live outside the chart data. A format on them would govern text on
-surfaces that no record defines, so they take no `formatValue`, and FR14 keeps
-a series without a value key out of the tooltip and the table. A record that
-defines the WebGL marks' value surfaces gives them the same `formatValue`
-option and `ChartValueFormat` type, so every mark reads values one way.
+marks: a heatmap cell's value sets its color rather than a y position, a
+stream's values live outside the chart data, and the dot marks draw no value
+text on their canvas. They take no `formatValue`. A WebGL dot's row in
+`ChartTooltip`, in the grouped card or as the dot that point mode picks, shows
+its value without a format (FR9), and FR14 keeps a series without a value key
+out of the tooltip and the table. A record that defines the WebGL marks' value
+surfaces, these rows included, gives them the same `formatValue` option and
+`ChartValueFormat` type, so every mark reads values one way.
 
-Rejected: giving `dotGL` and `dotGLInteractive` a `formatValue` and showing it
-in the `dotGLInteractive` hover card.
+Rejected: giving `dotGL` and `dotGLInteractive` a `formatValue` in this record,
+which covers the SVG marks.
 
 ### DEC-8 — Format props are named `format<Thing>`
 
@@ -350,6 +375,25 @@ outside the published compatibility promise (`spec:AST-017` FR2).
 
 Rejected: keeping the axis prop as `tickFormat` beside `formatValue`, because
 one format type would then have two word orders.
+
+### DEC-9 — `fullNumber()` takes only fraction-digit options
+
+**Reference:** `spec:AST-115/DEC-9`
+**Decider:** `marie-lucas`, `2026-12-14`
+
+A tooltip or a data-table cell often needs the unscaled value, such as
+`1,234,567`, beside a compact axis tick (DEC-2). A common non-compact display
+pattern in chart libraries is grouped standard notation with fraction digits
+that the caller sets, so a column of values can read `1,234.50` and
+`1,234.25` alike. `fullNumber()` gives that default and those two options,
+and it rounds the fraction as `Intl.NumberFormat` does. The other number
+styles have their own built-ins (`compactNumber`, `percent`, `currency()`),
+and the words around a value come from the catalog (Non-goals), so no other
+`Intl.NumberFormat` option is part of it. Like `currency()`, it is a factory,
+so one name serves both the default and the configured format.
+
+Rejected: the name `exactNumber`, because the fraction is rounded, to at most
+three digits by default.
 
 ## Open questions
 

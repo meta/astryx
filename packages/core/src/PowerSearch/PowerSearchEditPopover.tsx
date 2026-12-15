@@ -23,6 +23,7 @@ import {TreeList, type TreeListItemData} from '../TreeList';
 import {isImeKeyEvent} from '../utils/ime';
 import {spacingVars, typeScaleVars} from '../theme/tokens.stylex';
 import {
+  CustomEditorSaveContext,
   PowerSearchValueEditor,
   type PowerSearchValueEditorProps,
 } from './PowerSearchValueEditor';
@@ -826,6 +827,13 @@ export function PowerSearchEditPopover({
     ],
   );
 
+  // A custom editor can call `onSave` from an Enter it does not prevent. That
+  // Enter must not save again.
+  const editorSavedDuringKeyRef = useRef(false);
+  const handleEditorSave = useCallback(() => {
+    editorSavedDuringKeyRef.current = true;
+  }, []);
+
   const handleValueChange = useCallback(
     (value: FilterValue, shouldSave?: boolean) => {
       setPartialFilter(prev => ({...prev, value}));
@@ -870,6 +878,10 @@ export function PowerSearchEditPopover({
       if (e.key === 'Enter' && e.target instanceof HTMLButtonElement) {
         return;
       }
+      if (e.key === 'Enter' && editorSavedDuringKeyRef.current) {
+        e.preventDefault();
+        return;
+      }
       if (e.key === 'Enter' && !isSaveDisabled && !e.defaultPrevented) {
         e.preventDefault();
         handleSave();
@@ -880,6 +892,12 @@ export function PowerSearchEditPopover({
     },
     [isSaveDisabled, handleSave, onCancel],
   );
+
+  // Runs before the value editor's own key handlers, so the flag covers only
+  // the key event in progress.
+  const handleKeyDownCapture = useCallback(() => {
+    editorSavedDuringKeyRef.current = false;
+  }, []);
 
   const operatorValue: OperatorValue | undefined = currentOperator?.value;
   const isEmptyType = operatorValue?.type === 'empty';
@@ -896,6 +914,7 @@ export function PowerSearchEditPopover({
       <div
         {...dataAttributes}
         {...stylex.props(styles.container)}
+        onKeyDownCapture={handleKeyDownCapture}
         onKeyDown={handleKeyDown}>
         <div {...stylex.props(styles.content)}>
           <VStack gap={2}>
@@ -912,16 +931,18 @@ export function PowerSearchEditPopover({
                 />
               </div>
             </HStack>
-            <NestedEditor
-              config={config}
-              partialFilter={partialFilter}
-              operatorOptions={operatorOptions}
-              onOperatorChange={handleOperatorChange}
-              onPartialFilterChange={setPartialFilter}
-              maxMenuItems={maxMenuItems}
-              timezoneID={timezoneID}
-              isReadOnly={isReadOnly}
-            />
+            <CustomEditorSaveContext value={handleEditorSave}>
+              <NestedEditor
+                config={config}
+                partialFilter={partialFilter}
+                operatorOptions={operatorOptions}
+                onOperatorChange={handleOperatorChange}
+                onPartialFilterChange={setPartialFilter}
+                maxMenuItems={maxMenuItems}
+                timezoneID={timezoneID}
+                isReadOnly={isReadOnly}
+              />
+            </CustomEditorSaveContext>
           </VStack>
         </div>
         <div {...stylex.props(styles.footer)}>
@@ -961,6 +982,7 @@ export function PowerSearchEditPopover({
     <div
       {...dataAttributes}
       {...stylex.props(styles.container)}
+      onKeyDownCapture={handleKeyDownCapture}
       onKeyDown={handleKeyDown}>
       <div {...stylex.props(styles.content)}>
         <HStack
@@ -992,18 +1014,20 @@ export function PowerSearchEditPopover({
           )}
           {operatorValue && !isEmptyType && (
             <OpeningQueryContext value={valueEditorOpening}>
-              <ValueEditorCell
-                key={valueEditorKey(partialFilter)}
-                isFullWidth={hasDateTimeValue}
-                operatorValue={operatorValue}
-                filterValue={partialFilter.value}
-                onChange={handleValueChange}
-                onEnter={handleSave}
-                config={config}
-                maxMenuItems={maxMenuItems}
-                timezoneID={timezoneID}
-                isDisabled={isReadOnly}
-              />
+              <CustomEditorSaveContext value={handleEditorSave}>
+                <ValueEditorCell
+                  key={valueEditorKey(partialFilter)}
+                  isFullWidth={hasDateTimeValue}
+                  operatorValue={operatorValue}
+                  filterValue={partialFilter.value}
+                  onChange={handleValueChange}
+                  onEnter={handleSave}
+                  config={config}
+                  maxMenuItems={maxMenuItems}
+                  timezoneID={timezoneID}
+                  isDisabled={isReadOnly}
+                />
+              </CustomEditorSaveContext>
             </OpeningQueryContext>
           )}
         </HStack>

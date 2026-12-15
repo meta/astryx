@@ -32,6 +32,14 @@ const DEFAULT_INTERVAL_MS = 15_000;
 const DEFAULT_MAX_INTERVAL_MS = 60_000;
 const DEFAULT_WINDOW_MS = 8 * 60_000;
 const INTERVAL_GROWTH = 1.5;
+const ALLOWED_FLAGS = new Set([
+  'version',
+  'tag',
+  'registry',
+  'interval-ms',
+  'max-interval-ms',
+  'window-ms',
+]);
 export const EXIT_NOT_YET_READABLE = 2;
 
 /** Packages still unreadable when a verification window ends. */
@@ -51,6 +59,7 @@ export function verificationWait(
 
 async function jsonResponse(response, label) {
   if (response.status !== 200) {
+    await response.body?.cancel();
     throw new Error(`${label} returned HTTP ${response.status}`);
   }
   try {
@@ -67,6 +76,9 @@ export async function verifyRegistryEntry({
   registry = DEFAULT_REGISTRY,
   fetchImpl = fetch,
 }) {
+  if (typeof tag !== 'string' || tag.trim().length === 0) {
+    throw new Error(`${name} dist-tag must be a non-empty string`);
+  }
   const versionDocument = await jsonResponse(
     await fetchVersionDocument({name, version, registry, fetchImpl}),
     `${name}@${version} version document`,
@@ -180,16 +192,20 @@ export function stablePackageNames(root, version) {
 }
 
 function parseArgs(argv) {
+  const usage =
+    'expected --version X.Y.Z and optional --tag, --registry, --interval-ms, --max-interval-ms, or --window-ms';
   const values = {};
   for (let index = 0; index < argv.length; index += 2) {
     const key = argv[index];
     const value = argv[index + 1];
     if (!key?.startsWith('--') || value == null) {
-      throw new Error(
-        'expected --version X.Y.Z and optional --tag, --registry, --interval-ms, --max-interval-ms, or --window-ms',
-      );
+      throw new Error(usage);
     }
-    values[key.slice(2)] = value;
+    const name = key.slice(2);
+    if (!ALLOWED_FLAGS.has(name) || Object.hasOwn(values, name)) {
+      throw new Error(usage);
+    }
+    values[name] = value;
   }
   return values;
 }
@@ -199,6 +215,10 @@ async function main() {
   const version = values.version;
   if (!/^\d+\.\d+\.\d+$/u.test(version ?? '')) {
     throw new Error('--version must be X.Y.Z');
+  }
+  const tag = values.tag ?? 'latest';
+  if (tag.trim().length === 0) {
+    throw new Error('--tag must be non-empty');
   }
   const root = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
@@ -224,7 +244,7 @@ async function main() {
   await verifyPublishedPackages({
     packages,
     version,
-    tag: values.tag ?? 'latest',
+    tag,
     registry: values.registry ?? DEFAULT_REGISTRY,
     intervalMs: timing['interval-ms'],
     maxIntervalMs: timing['max-interval-ms'],
@@ -236,7 +256,7 @@ async function main() {
     },
   });
   console.log(
-    `✅ Verified ${packages.length} package(s) at ${version}: version document, tarball HTTP 200, and ${values.tag ?? 'latest'} dist-tag.`,
+    `✅ Verified ${packages.length} package(s) at ${version}: version document, tarball HTTP 200, and ${tag} dist-tag.`,
   );
 }
 

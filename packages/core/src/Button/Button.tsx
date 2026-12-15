@@ -30,6 +30,7 @@ import {
 import type {BaseProps} from '../BaseProps';
 import type {Elevation, SizeValue} from '../utils/types';
 import * as stylex from '@stylexjs/stylex';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 import {useTooltip} from '../Tooltip/useTooltip';
 import {TooltipDescribesContext} from '../Tooltip/tooltipPresentInterest';
 import {useCutTextOnKeyboardFocus} from '../Text/cutTextOnKeyboardFocus';
@@ -184,7 +185,7 @@ const styles = stylex.create({
       // paints on the touch and outlives a scroll), so the touch press model
       // writes `data-astryx-press` instead; see interactionOverlay.stylex.ts.
       [`:active:where(:not(:disabled,[aria-disabled="true"],${POPUP_OPEN}))`]: {
-        default: 'scale(var(--_astryx-press-scale, 0.98))',
+        default: reducedMotionTransform.pressScale,
         '@media (pointer: coarse)': 'scale(1)',
         // Under reduced motion a press never scales the button. The overlay
         // alone shows the press.
@@ -194,7 +195,7 @@ const styles = stylex.create({
           'scale(1)',
       },
       [`${PRESSED_ON}:not(${POPUP_OPEN})`]: {
-        default: 'scale(var(--_astryx-press-scale, 0.98))',
+        default: reducedMotionTransform.pressScale,
         '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
           'scale(1)',
         '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
@@ -213,7 +214,7 @@ const styles = stylex.create({
     transform: {
       default: 'scale(1)',
       [`${PRESSED_ON}:not(${POPUP_OPEN})`]: {
-        default: 'scale(var(--_astryx-press-scale, 0.98))',
+        default: reducedMotionTransform.pressScale,
         '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
           'scale(1)',
         '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
@@ -920,15 +921,18 @@ export function Button({
 
   // A disabled button cancels Enter and Space, its activation keys. Other
   // keys, such as Escape and the arrows, still reach the caller's handler.
-  const handleKeyDown = buttonDisabled
-    ? (e: React.KeyboardEvent<HTMLButtonElement>) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-        } else {
-          props.onKeyDown?.(e);
-        }
-      }
-    : undefined;
+  // A native button clicks on each auto-repeated Enter keydown. Cancel each
+  // repeat after the caller's handler, so a held Enter is one press.
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (buttonDisabled && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      return;
+    }
+    props.onKeyDown?.(e);
+    if (e.key === 'Enter' && e.repeat) {
+      e.preventDefault();
+    }
+  };
 
   // Ghost buttons are edge-compensatable — containers detect this attribute
   // via :has() and pull their own slot margins to align flush at edges.
@@ -1158,7 +1162,7 @@ export function Button({
         onFocus={composeEventHandlers(props.onFocus, cutLabel.onFocus)}
         onBlur={composeEventHandlers(props.onBlur, cutLabel.onBlur)}
         onClick={handleClick}
-        {...(handleKeyDown ? {onKeyDown: handleKeyDown} : null)}>
+        onKeyDown={handleKeyDown}>
         {buttonContent}
       </LinkComponent>
     );
@@ -1190,7 +1194,7 @@ export function Button({
         onFocus={composeEventHandlers(props.onFocus, cutLabel.onFocus)}
         onBlur={composeEventHandlers(props.onBlur, cutLabel.onBlur)}
         onClick={handleClick}
-        {...(handleKeyDown ? {onKeyDown: handleKeyDown} : null)}>
+        onKeyDown={handleKeyDown}>
         {buttonContent}
       </button>
     );

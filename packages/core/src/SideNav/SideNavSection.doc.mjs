@@ -34,6 +34,7 @@ export const docs = {
       name: 'children',
       type: 'ReactNode',
       description: 'Section items.',
+      required: true,
       slotElements: [
         {
           __element: 'SideNavItem',
@@ -67,7 +68,7 @@ export const docs = {
     {
       name: 'isHeaderHidden',
       type: 'boolean',
-      description: 'Visually hides the section header while keeping it accessible to screen readers.',
+      description: 'Visually hides the section header. The title stays accessible to screen readers, and end content is inert while hidden.',
       default: 'false',
     },
     {
@@ -99,6 +100,7 @@ export const docsZh = {
       name: 'children',
       type: 'ReactNode',
       description: '分组项目。',
+      required: true,
     },
     {
       name: 'endContent',
@@ -108,7 +110,7 @@ export const docsZh = {
     {
       name: 'isHeaderHidden',
       type: 'boolean',
-      description: '视觉上隐藏分组头部，同时保持屏幕阅读器可访问。',
+      description: '视觉上隐藏分组头部。标题对屏幕阅读器仍可访问，隐藏期间尾部内容处于惰性状态（inert）。',
       default: 'false',
     },
   ],
@@ -124,7 +126,7 @@ export const docsDense = {
     subtitle: 'Section subtitle.',
     children: 'Section items.',
     endContent: 'Content at inline end of section header, after title (right in LTR, left in RTL).',
-    isHeaderHidden: 'Visually hides section header while keeping accessible to screen readers.',
+    isHeaderHidden: 'Visually hides section header; title stays accessible to screen readers, end content inert while hidden.',
     xstyle: 'StyleX styles for layout customization.',
   },
 };

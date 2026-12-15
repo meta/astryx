@@ -6,7 +6,8 @@
  * @output Root chart — coordinates layout, rendering, and events
  * @position Top-level; delegates everything to series configs and interaction slots
  *
- * The chart root has ZERO knowledge of mark types. It:
+ * The chart root delegates drawing to each series. It knows only which marks
+ * are utility marks, and runs the link resolver that `follow()` installs. It:
  *   1. Runs the layout engine (scales + stacking + grouping)
  *   2. Calls each series' resolve() and render() methods
  *   3. Provides a single event layer for interaction children
@@ -31,7 +32,12 @@ import {
 import type {ChartValueFormat, SeriesDef, YBaseline} from './types';
 import type {ChartContext, ChartMargin, ChartPointerEvent} from './types';
 import {computeLayout} from './layout';
-import {ChartProvider, ChartValueTextContext} from './ChartContext';
+import {
+  ChartPointModeContext,
+  ChartProvider,
+  ChartValueTextContext,
+  type ChartPointerInput,
+} from './ChartContext';
 import {
   Text,
   VStack,
@@ -41,7 +47,7 @@ import {
   useTranslator,
   type BaseProps,
 } from '@astryxdesign/core';
-import {useMergedRefs} from '@astryxdesign/core/hooks';
+import {useDevWarning, useMergedRefs} from '@astryxdesign/core/hooks';
 import {useCalendarSystem} from '@astryxdesign/core/internal/calendar-system';
 import {mergeProps, observeResize} from '@astryxdesign/core/utils';
 import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
@@ -52,6 +58,7 @@ import {ChartTooltip, type ChartTooltipProps} from './ChartTooltip';
 import {useChartColors} from './useChartColors';
 import {formatList} from './formatters';
 import {isUtilityMarkType} from './types';
+import {linkHook, type MarkLinks} from './marks/linkHook';
 import {formatValueText, type ValueTextContext} from './valueText';
 
 export interface ChartProps extends BaseProps<HTMLDivElement> {
@@ -172,6 +179,27 @@ function observeChartAreaWidth(
     }
   });
 }
+
+// Bundlers replace this value at build time. The declaration lets a product
+// without Node's types type-check this file.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
+
+// Each kind of mark gets one hook call, so each kind warns once per mount.
+// The build fixes which function runs, so every render calls the same hooks.
+// Production builds drop the development function and its text.
+const useLinkWarnings: (markLinks: MarkLinks | undefined) => void =
+  process.env.NODE_ENV !== 'production'
+    ? function useLinkWarningsInDevelopment(markLinks) {
+        const bandLinkWarning = markLinks?.warnings.get('band');
+        useDevWarning('Chart', bandLinkWarning ?? '', bandLinkWarning != null);
+        const errorBarLinkWarning = markLinks?.warnings.get('errorBar');
+        useDevWarning(
+          'Chart',
+          errorBarLinkWarning ?? '',
+          errorBarLinkWarning != null,
+        );
+      }
+    : function skipLinkWarnings() {};
 
 /**
  * Renders several series against one responsive x/y coordinate system.
@@ -337,6 +365,11 @@ export function Chart({
     [data, xKey, series, innerWidth, innerHeight, yBaseline, yDomain, xDomain],
   );
 
+  // Runs after palette assignment and layout, every render, because a theme
+  // change moves palette colors without a new series array.
+  const markLinks = linkHook.resolve?.(series, layout.resolved);
+  useLinkWarnings(markLinks);
+
   const seriesCtx = useMemo(
     () => ({
       data,
@@ -364,6 +397,12 @@ export function Chart({
     }
   }, []);
 
+  const pointerInputRef = useRef<ChartPointerInput | null>(null);
+  const pointModeValue = useMemo(
+    () => ({series, inputRef: pointerInputRef}),
+    [series],
+  );
+
   const handlePointerMove = useCallback(
     (e: React.PointerEvent<SVGRectElement>) => {
       const svg = svgRef.current;
@@ -378,6 +417,11 @@ export function Chart({
         return;
       }
       const cursor = point.matrixTransform(ctm);
+      pointerInputRef.current = {
+        pointerType: e.pointerType,
+        buttons: e.buttons,
+        pressure: e.pressure,
+      };
 
       // Find nearest point by x-distance only (full vertical column is the hover zone)
       let nearest: ChartPointerEvent['nearest'] = null;
@@ -505,27 +549,29 @@ export function Chart({
       )}
       <ChartProvider value={ctx}>
         <ChartValueTextContext.Provider value={textContext}>
-          {legendConfig == null ? (
-            renderSvg()
-          ) : isLegendHorizontal ? (
-            <HStack gap={4}>
-              {legendPosition === 'start' && legendElement}
-              <div ref={chartAreaRef} {...stylex.props(styles.chartArea)}>
-                {plotAreaWidth > 0 ? (
-                  renderSvg()
-                ) : (
-                  <div {...stylex.props(styles.reservedHeight(safeHeight))} />
-                )}
-              </div>
-              {legendPosition === 'end' && legendElement}
-            </HStack>
-          ) : (
-            <VStack gap={4}>
-              {legendPosition === 'top' && legendElement}
-              {renderSvg()}
-              {legendPosition === 'bottom' && legendElement}
-            </VStack>
-          )}
+          <ChartPointModeContext.Provider value={pointModeValue}>
+            {legendConfig == null ? (
+              renderSvg()
+            ) : isLegendHorizontal ? (
+              <HStack gap={4}>
+                {legendPosition === 'start' && legendElement}
+                <div ref={chartAreaRef} {...stylex.props(styles.chartArea)}>
+                  {plotAreaWidth > 0 ? (
+                    renderSvg()
+                  ) : (
+                    <div {...stylex.props(styles.reservedHeight(safeHeight))} />
+                  )}
+                </div>
+                {legendPosition === 'end' && legendElement}
+              </HStack>
+            ) : (
+              <VStack gap={4}>
+                {legendPosition === 'top' && legendElement}
+                {renderSvg()}
+                {legendPosition === 'bottom' && legendElement}
+              </VStack>
+            )}
+          </ChartPointModeContext.Provider>
         </ChartValueTextContext.Provider>
       </ChartProvider>
       {renderDataTable()}
@@ -560,7 +606,14 @@ export function Chart({
               if (!resolved) {
                 return null;
               }
-              return <g key={s._uid}>{s.render(resolved, seriesCtx)}</g>;
+              return (
+                <g key={s._uid}>
+                  {s.render(
+                    markLinks?.points(s) ?? resolved,
+                    markLinks?.context(s, seriesCtx) ?? seriesCtx,
+                  )}
+                </g>
+              );
             })}
           </g>
 

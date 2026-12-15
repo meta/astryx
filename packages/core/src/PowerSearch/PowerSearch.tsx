@@ -18,8 +18,6 @@
  */
 
 import React, {
-  lazy,
-  Suspense,
   useCallback,
   useEffect,
   useId,
@@ -74,10 +72,15 @@ import {
 } from '../theme/tokens.stylex';
 import {useSize} from '../SizeContext/SizeContext';
 import {isFocusDetached} from '../utils/isFocusDetached';
+import {lazySurface, LazySurfaceBoundary} from '../utils/lazySurface';
 import {isRenderable} from '../utils/isRenderable';
 import {useInternalConfig} from './useInternalConfig';
 import {usePowerSearchSource} from './usePowerSearchSource';
-import {findDisallowedOptIns} from './valueOnlyMatchLoader';
+import {
+  findDisallowedOptIns,
+  hasValueOnlyOptIn,
+  startValueOnlyMatchesLoad,
+} from './valueOnlyMatchLoader';
 import {formatDateRange, formatFilterValueForRender} from './formatFilterValue';
 import {NestedEditor, PowerSearchEditPopover} from './PowerSearchEditPopover';
 import {PowerSearchValueEditor} from './PowerSearchValueEditor';
@@ -296,7 +299,7 @@ const sheetTriggerStyles = stylex.create({
 // until a press.
 const loadPowerSearchBottomSheet = async () =>
   import('./PowerSearchBottomSheet');
-const LazyPowerSearchBottomSheet = lazy(async () =>
+const LazyPowerSearchBottomSheet = lazySurface(async () =>
   loadPowerSearchBottomSheet().then(module => ({
     default: module.PowerSearchBottomSheet,
   })),
@@ -314,17 +317,23 @@ const SHEET_EDITORS: PowerSearchSheetEditors = {
  * would leave server markup incomplete and abort hydration. The closed flow
  * has no visible markup, so it first renders right after hydration.
  */
-function PowerSearchSheetHost(
-  props: Omit<PowerSearchBottomSheetProps, 'editors'>,
-) {
+function PowerSearchSheetHost({
+  onLoadFailure,
+  ...props
+}: Omit<PowerSearchBottomSheetProps, 'editors'> & {onLoadFailure: () => void}) {
   const isHydrating = useIsHydrating();
   if (isHydrating) {
     return null;
   }
   return (
-    <Suspense fallback={null}>
+    <LazySurfaceBoundary
+      resetKey={props.isOpen}
+      onLoadFailure={() => {
+        props.onOpenChange(false);
+        onLoadFailure();
+      }}>
       <LazyPowerSearchBottomSheet {...props} editors={SHEET_EDITORS} />
-    </Suspense>
+    </LazySurfaceBoundary>
   );
 }
 
@@ -670,18 +679,12 @@ export function PowerSearch({
   const [isSheetPresented, setIsSheetPresented] = useState(false);
   const isSheetPresentation =
     isSheetOpen || isSheetPresented || resolvedPresentation === 'bottom-sheet';
-  // One source for the presentation that renders. Only the typeahead lists
-  // value-only matches.
-  const searchSource = usePowerSearchSource(
-    config,
-    maxSearchResults,
-    isSheetPresentation
-      ? undefined
-      : {
-          maxSourceItems:
-            maxOperatorMenuItems ?? DEFAULT_MAX_OPERATOR_MENU_ITEMS,
-        },
-  );
+  // One source for the presentation that renders. Both list value-only
+  // matches under incremental search results.
+  const searchSource = usePowerSearchSource(config, maxSearchResults, {
+    maxSourceItems: maxOperatorMenuItems ?? DEFAULT_MAX_OPERATOR_MENU_ITEMS,
+    presentation: isSheetPresentation ? 'sheet' : 'popover',
+  });
   const triggerRef = useRef<HTMLButtonElement>(null);
   // `hasAutoFocus` applies only to the control the field first mounts. A
   // presentation swap remounts the control (combobox input or trigger), and
@@ -883,7 +886,8 @@ export function PowerSearch({
       // The sheet presentation preloads the flow's chunk, so the first press
       // opens without waiting for the network; nothing renders.
       if (isSheetRoot) {
-        void loadPowerSearchBottomSheet();
+        // A failed preload is silent: the press asks for the flow again.
+        loadPowerSearchBottomSheet().catch(() => {});
       }
       if (isSheetRoot && isPopoverOpenRef.current) {
         isPopoverOpenRef.current = false;
@@ -1550,9 +1554,13 @@ export function PowerSearch({
     // The flow restores focus to the element that was active when it opened;
     // make sure that is the trigger even for a tap on a token.
     triggerRef.current?.focus({preventScroll: true});
+    // Opening the flow is the first intent for Add filter's value-only rows.
+    if (hasValueOnlyOptIn(config)) {
+      startValueOnlyMatchesLoad();
+    }
     setIsSheetPresented(true);
     setIsSheetOpen(true);
-  }, [isDisabled]);
+  }, [config, isDisabled]);
 
   // The field's end lane — the result count and `endContent` — sits outside
   // the trigger button: a caller's action button there keeps its own tab stop
@@ -1757,6 +1765,7 @@ export function PowerSearch({
           <PowerSearchSheetHost
             isOpen={isSheetOpen}
             onOpenChange={setIsSheetOpen}
+            onLoadFailure={() => setIsSheetPresented(false)}
             finalFocusRef={triggerRef}
             resultCountText={resultCountText}
             config={config}

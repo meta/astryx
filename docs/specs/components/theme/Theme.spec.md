@@ -55,7 +55,7 @@ what the component itself renders. Consumer usage lives in `Theme.doc.mjs`.
   Theme, and `useTheme()` reports it (`architecture:theme-application` INV7).
   FR1's body leading is a visible, non-breaking change: text inside a
   Theme that sets no line height of its own draws on the theme's body leading
-  instead of the reset's 1.5 (`architecture:theme-compilation` INV20).
+  instead of the reset's 1.5 (DEC-1; `architecture:theme-compilation` INV20).
   FR1's own color values are a visible change: a value an app sets for a Core
   color token on the page root no longer reaches inside a Theme whose theme
   sets Core color tokens
@@ -81,10 +81,10 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Public concepts
 
-| Concept | Closed values or states   | Meaning                                    | Availability by variant/orientation/state | Default  | Owner             | Stability | Invalid-value behavior                                                                                                                                                                                                                                                                                                                                                                             |
-| ------- | ------------------------- | ------------------------------------------ | ----------------------------------------- | -------- | ----------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Mode    | `light`, `dark`, `system` | Forces a color mode or follows the system. | Every Theme.                              | `system` | `component:Theme` | Stable    | TypeScript rejects other values; at runtime any other value is treated as `system` (`architecture:theme-application` INV7).                                                                                                                                                                                                                                                                        |
-| Theme   | A defined theme           | The theme the subtree renders in.          | Every Theme.                              | Required | `component:Theme` | Stable    | TypeScript rejects other values. At runtime, any other value (a mode string such as `"light"`, a plain object, `null`) applies no theme of its own: the subtree keeps the theme around it, or Core's default tokens at the root, and no CSS is compiled from it. The server and the browser render the same markup. A development warning names the value and, for a mode string, the `mode` prop. |
+| Concept | Closed values or states   | Meaning                                    | Availability by variant/orientation/state | Default  | Owner             | Stability | Invalid-value behavior                                                                                                                                                                                                                                                                                              |
+| ------- | ------------------------- | ------------------------------------------ | ----------------------------------------- | -------- | ----------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mode    | `light`, `dark`, `system` | Forces a color mode or follows the system. | Every Theme.                              | `system` | `component:Theme` | Stable    | TypeScript rejects other values; at runtime any other value is treated as `system` (`architecture:theme-application` INV7).                                                                                                                                                                                         |
+| Theme   | A defined theme           | The theme the subtree renders in.          | Every Theme.                              | Required | `component:Theme` | Stable    | TypeScript rejects other values. At runtime, any other value (a mode string such as `"light"`, a plain object, `null`) applies no theme of its own: the subtree keeps the theme around it, or Core's default tokens at the root, and no CSS is compiled from it. The server and the browser render the same markup. |
 
 ## Behavioral and layout contract
 
@@ -143,7 +143,7 @@ Theme renders no themable part of its own, so no anatomy-theming map applies.
 | FR1      | `Theme.test.tsx` "re-anchors the focus color to the theme's accent on a wrapper that applies a theme" and "declares no focus color on a wrapper that applies no theme"; `ThemeNestedFocusRing.a11y.chromium.spec.ts` with the ListInput theme matrix story | light, dark, and light-in-dark panes; stylesheets as shipped and with `light-dark()` lowered; a theme that sets `--focus-outline-color`; a page-root focus color with no theme and under a theme | A ring that keeps another Theme's accent, a ring below 3:1 against its surface, a theme's own focus color that stops applying, or a page-root focus color that skips a region with no theme or overrides a themed one fails.                                                 | `audit:Theme/behavior` |
 | FR1      | `Theme.test.tsx` own color value cases: a theme that sets Core color tokens, through `extends` or an adaptation rule, none, and no theme; `ThemeNestedColorValues.a11y.chromium.spec.ts` (ListInput, CodeTheme, Selector stories)                          | as shipped and lowered; a dark pane; a theme with no accent under a page with its own on-accent; a theme that sets no color token                                                                | Tooltip text below 4.5:1 or a ring below 3:1 in a dark pane, an accent and on-accent from different sources, a theme's own value that stops applying, or a theme with no color token losing the colors around it fails.                                                      | `audit:Theme/behavior` |
 | FR2, FR4 | `Theme.test.tsx` root and nested `data-theme`, `data-astryx-theme` and drawn-scheme tests                                                                                                                                                                  | root light, dark, system; nested; unmount                                                                                                                                                        | Wrong mode attributes, or a nested Theme changing `<html>`, fails.                                                                                                                                                                                                           | `audit:Theme/behavior` |
-| Theme    | `Theme.test.tsx` "a theme value that is not a defined theme"                                                                                                                                                                                               | `"light"`, `"default"`, `"system"`, `{}`, `null`, `undefined`; root and nested; server render then hydration; a value that becomes a theme                                                       | A throw, a server and browser mismatch, CSS compiled from the value, a missing warning, or a nested Theme that drops the theme around it, fails.                                                                                                                             | `audit:Theme/behavior` |
+| Theme    | `Theme.test.tsx` "a theme value that is not a defined theme"                                                                                                                                                                                               | `"light"`, `"default"`, `"system"`, `{}`, `null`, `undefined`; root and nested; server render then hydration; a value that becomes a theme                                                       | A throw, a server and browser mismatch, CSS compiled from the value, or a nested Theme that drops the theme around it, fails.                                                                                                                                                | `audit:Theme/behavior` |
 | FR2      | `ThemeColorScheme.a11y.chromium.spec.ts` with the `Core/Themes/ColorScheme` story                                                                                                                                                                          | system root under a host's dark root; reader light; reader dark with `reset.css`, and without it on a root that names no scheme; system under forced light; system under system                  | A system Theme that declares its own scheme under a host's dark root, a root that stops following the reader with `reset.css`, a root without `reset.css` that turns dark for a dark reader, or a system Theme under forced light that stays light for a dark reader, fails. | `audit:Theme/behavior` |
 
 Read from source, with no focused test yet:
@@ -154,7 +154,17 @@ Read from source, with no focused test yet:
 
 ## Decision log
 
-No component-local decision is recorded.
+### DEC-1 — Text in a Theme follows the theme's line-height variable
+
+**Reference:** `component:Theme/DEC-1`
+**Decider:** `cixzhang`, `2026-12-04 05:46 PT`
+
+> "Not 20px but the intention is to follow css cars" (that is, CSS variables).
+
+Text inside a Theme that sets no line height of its own takes it from the
+theme's body leading variable, `--text-body-leading`, never from a literal
+value, so a theme that changes its leading moves that text with it (FR1;
+`architecture:theme-compilation` INV20).
 
 ## Open questions
 
