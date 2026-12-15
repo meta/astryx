@@ -24,8 +24,6 @@ export const STRINGS = {
 
   // Composer
   composerPlaceholder: 'Ask anything',
-  /** The field's name when its prompt is drawn as words beside it (accessibility sizes): the name and the prompt. */
-  composerFieldLabel: 'Message input, Ask anything',
   attach: 'Add attachment',
   attachPhoto: 'Photo library',
   attachCamera: 'Take photo',

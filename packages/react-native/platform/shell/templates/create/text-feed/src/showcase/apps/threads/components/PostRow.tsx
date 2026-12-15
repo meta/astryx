@@ -51,13 +51,9 @@ export const POST_LINES = 6;
 /** At accessibility text sizes each line holds a few words, so the words keep twice the lines before "… more". */
 export const POST_LINES_LARGE_TEXT = 12;
 
-/** The smallest share of its requested size the handle may shrink to (at accessibility sizes: 75%, never smaller). */
-export const SHRINK_FLOOR = 0.75;
-
 /**
- * The handle at accessibility text sizes: one line that shrinks to fit, never below 75% of the requested size
- * (SHRINK_FLOOR), and only then cuts; a handle has no word break, so wrapping would split it mid-word ("ada.brook|s")
- * (pure; exported for tests). Null at the regular sizes.
+ * The handle at accessibility text sizes: one line that shrinks to fit, never below the default type size, instead of
+ * cutting to "ada.broo…" or breaking mid-word (pure; exported for tests). Null at the regular sizes.
  */
 export function handleFit(
   textScale: number,
@@ -65,7 +61,10 @@ export function handleFit(
   if (textScale < STACK_AT_TEXT_SCALE) {
     return null;
   }
-  return {hasShrinkToFit: true, minimumScale: SHRINK_FLOOR};
+  return {
+    hasShrinkToFit: true,
+    minimumScale: Math.min(1, Math.max(0.1, 1 / textScale)),
+  };
 }
 /** Which spans in a post's words are pressable. */
 export const POST_ENTITIES: ReadonlyArray<'mention' | 'hashtag' | 'link'> = [

@@ -65,13 +65,6 @@ const usePostStyles = createStyles(a => {
       minHeight: a.tokens.size.elementLg,
     },
     authorWords: {flex: 1},
-    // At accessibility sizes the avatar sits above the handle and place, so the handle has the header's whole width.
-    authorStacked: {
-      flexDirection: 'column',
-      alignItems: 'flex-start',
-      paddingVertical: space.s1,
-    },
-    authorWordsStacked: {alignSelf: 'stretch'},
     media: {position: 'relative'},
     count: {position: 'absolute', top: space.s3, end: space.s3},
     // The action glyphs sit about 16 pt from the edges (an 8 pt padding plus each 36 pt square's own), not 10.
@@ -106,18 +99,9 @@ export function captionLines(textScale: number): number {
     : CAPTION_LINES;
 }
 
-/** Whether the header stacks the avatar above the handle (pure; exported for tests): at accessibility text sizes. */
-export function isAuthorStacked(textScale: number): boolean {
-  return textScale >= STACK_AT_TEXT_SCALE;
-}
-
-/** The smallest share of its requested size the handle may shrink to (at accessibility sizes: 75%, never smaller). */
-export const SHRINK_FLOOR = 0.75;
-
 /**
- * The handle at accessibility text sizes: one line that shrinks to fit, never below 75% of the requested size
- * (SHRINK_FLOOR), and only then cuts; a handle has no word break, so wrapping would split it mid-word ("ada.brook|s")
- * (pure; exported for tests). Null at the regular sizes.
+ * The handle at accessibility text sizes: one line that shrinks to fit, never below the default type size, instead of
+ * cutting to "ada.bro…" or breaking mid-word (pure; exported for tests). Null at the regular sizes.
  */
 export function handleFit(
   textScale: number,
@@ -125,7 +109,10 @@ export function handleFit(
   if (textScale < STACK_AT_TEXT_SCALE) {
     return null;
   }
-  return {hasShrinkToFit: true, minimumScale: SHRINK_FLOOR};
+  return {
+    hasShrinkToFit: true,
+    minimumScale: Math.min(1, Math.max(0.1, 1 / textScale)),
+  };
 }
 
 export function PostCard({
@@ -224,25 +211,16 @@ export function PostCard({
     <View testID={testID} style={s.root}>
       <View style={s.header}>
         <PressableArea
-          style={
-            isAuthorStacked(a.textScale)
-              ? [s.author, s.authorStacked]
-              : s.author
-          }
+          style={s.author}
           onPress={() => nav.openPerson(author.id)}
           accessibilityLabel={
             post.location ? `${author.name}, ${post.location}` : author.name
           }
           testID={`${testID}-author`}>
           <Avatar name={author.name} size="md" tooltip={false} />
-          <View
-            style={
-              isAuthorStacked(a.textScale)
-                ? s.authorWordsStacked
-                : s.authorWords
-            }>
+          <View style={s.authorWords}>
             {/* One line, as Instagram keeps a handle (wrapping broke it mid-word, "ada.brook|s"); at accessibility sizes it
-                takes the header's width under the avatar and shrinks to fit, never below 75%, rather than cutting. */}
+                shrinks to fit, never below the default size, rather than cutting. */}
             <Text
               type="label"
               weight="semibold"
