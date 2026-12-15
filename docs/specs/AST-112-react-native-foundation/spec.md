@@ -115,6 +115,10 @@ shared icon names under FR17.
     `@astryxdesign/react-native-expo`, and declares neither as a dependency.
     `@astryxdesign/react-native-expo` reads only the package's declaration
     data (`./declarations/*`, FR5) and adds no capability.
+
+  FR2 gap: `@astryxdesign/react-native-expo` also calls the configuration
+  plugin's implementation through `./internal/config-plugin`.
+
 - **FR3 — Astryx's components link by default; an app opts in to each device
   feature.** The core, with the native half of every library component, links
   with the library, in every app. Each opt-in capability is a device feature an app chooses, and
@@ -162,7 +166,11 @@ shared icon names under FR17.
     write the opt-in (FR3) and the host declarations each listed capability
     needs (permissions, usage descriptions, manifest entries, background
     modes). Every usage description has a default that the app can override,
-    and nothing is written for a capability the app does not list.
+    and nothing is written for a capability the app does not list. A listed
+    capability's own option in the same field adds the declarations of the
+    part of the feature it turns on: the camera's `videoAudio` option, for
+    video that records sound, adds the microphone's usage description and
+    permission.
   - Native projects come from the build system. Generated native projects are
     the default path, and a JavaScript-only app is the recommended one.
   - An app may add third-party native packages, which autolink, and native
@@ -229,10 +237,12 @@ shared icon names under FR17.
     separate public view.
   - `./storage` (storage) and `./controls` (below) hold the rest of the core's app API; the navigation hosts are
     reached through the Astryx router.
-  - `./theme`, `./styles`, and `./i18n` hold the theme objects, the style
-    helpers, and the strings.
-  - `./camera`, `./media`, `./photos`, and `./web` are the opt-in capabilities'
-    entries. `./controls`, part of the core,
+  - `./navigation` holds the Astryx router (DEC-9), and `./unstable/navigation`
+    holds the stack navigator's names (FR23).
+  - `./theme`, `./styles`, `./i18n`, and `./markdown` hold the theme objects,
+    the style helpers, the strings, and the Markdown parser.
+  - `./camera`, `./media`, `./microphone`, `./pdf`, `./photos`, and `./web` are
+    the opt-in capabilities' entries. `./controls`, part of the core,
     holds the library's components whose native half is a native control or a
     gesture view; the controls and views
     themselves stay internal.
@@ -281,8 +291,17 @@ shared icon names under FR17.
       other entry.
   - `./commands` is the Node-only entry of the React Native commands
     (`spec:AST-142`).
-  - `./declarations/*` holds the per-capability host declarations that
-    `astryx rn shell`, `astryx rn apply`, and the Expo package's plugin write (FR4).
+  - `./declarations` and `./declarations/*` hold the host declarations, all
+    of them and per capability, that `astryx rn shell`, `astryx rn apply`, and
+    the Expo package's plugin write (FR4).
+  - `./host` holds the plumbing that the components and the capabilities
+    share, for host implementers.
+  - The tooling entries serve an app's build rather than its code: `./babel`
+    and `./babel/config` hold the import rewrite for the app's Babel
+    configuration, `./shell` holds the font registry that the generated
+    pre-entry imports before the app's entry, `./internal/config-plugin` is an
+    internal entry that holds the configuration plugin's implementation, and
+    `./package.json` is the package manifest.
   - `@astryxdesign/react-native-expo` exports its configuration plugin as
     `./app.plugin.js`, so an Expo app names that package in its plugin list.
     `@astryxdesign/react-native` exports no `./app.plugin.js`.
@@ -295,6 +314,13 @@ shared icon names under FR17.
 
   FR5 gap: without `Intl.Segmenter`, Avatar's initials fall back to code
   points, which splits a grapheme cluster.
+
+  FR5 gap: the commands' Node-only entry is `./cli`, the bin's dispatcher,
+  rather than `./commands` (`spec:AST-142` FR1).
+
+  FR5 gap: no documentation of the `./unstable/navigation` names carries
+  `stability: 'experimental'`; `src/navigation/README.md` marks them unstable
+  in prose only.
 
 - **FR7 — One capability shape.**
   - Every capability object has `isAvailable(): boolean` (synchronous, cheap,
@@ -485,6 +511,10 @@ shared icon names under FR17.
     (FR4). The build
     generates a size table per capability, and a check fails when the table is
     missing a capability.
+
+  FR20 gap: no Astryx component or `create` template uses the `microphone` or
+  `pdf` capability.
+
 - **FR23 — NavigationStack starts in the lab.** The React Native
   `NavigationStack`, with `Screen`, `useScreenScrollProps()`, and the stack
   navigator, starts in the package's lab folder, `packages/react-native/lab/`,
@@ -493,6 +523,12 @@ shared icon names under FR17.
   lifecycle (`spec:AST-017` FR27), as amended in Current-state impact. A pull
   request that changes the lab folder is routed as any other change to the
   package (`spec:AST-030` FR33).
+
+  FR23 gap: the lab folder holds only the entry of `./unstable/navigation`,
+  `lab/navigation/index.ts`. The stack navigator (`createStack()`, which
+  returns its `Screen`), `useScreenScrollProps()`, and the other names that
+  entry exports are modules under `src/navigation/`, which the entry
+  re-exports.
 
 ### Platform support
 
