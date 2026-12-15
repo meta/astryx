@@ -22,7 +22,7 @@ import * as stylex from '@stylexjs/stylex';
 const RIGHT_TO_LEFT =
   /[\u0590-\u08FF\u200F\uFB1D-\uFDFF\uFE70-\uFEFC\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}]/u;
 const NOT_RIGHT_TO_LEFT =
-  /[\u0605\u060C\u064B-\u0655\u0670\u06DD\u08E2\uFD3E\uFD3F]/;
+  /[\u064B-\u0655\u0670\u0605\u060C\u06DD\u08E2\uFD3E\uFD3F]/;
 
 // Built at runtime: a source build may rewrite a regular expression literal
 // with a Unicode property escape.
