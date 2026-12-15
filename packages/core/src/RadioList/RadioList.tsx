@@ -302,9 +302,9 @@ export function RadioList({
    * The redirect only runs when focus arrives from *outside* the group's own
    * radios (guarded via `relatedTarget` containment). Moving between radios
    * inside the group — arrow keys, clicks, programmatic focus of a sibling —
-   * is never hijacked. Nor is focus that a mouse, pen or touch press gives the
-   * radio it lands on: that radio is the one the user chose, and moving focus
-   * away would scroll the list and lose the press's click.
+   * is never hijacked. Focus that a mouse, pen or touch press gives a radio
+   * also stays. Moving it can scroll the list, and the press then loses its
+   * click.
    */
   const handleFocus = useCallback(
     (e: React.FocusEvent<HTMLDivElement>) => {
@@ -315,7 +315,8 @@ export function RadioList({
       }
 
       // The tab stop is a keyboard concern. A pointer press focuses the radio
-      // it lands on, and the next keydown hands entry back to the keyboard.
+      // it lands on; the next keydown without Ctrl, Alt or Meta hands entry
+      // back to the keyboard.
       if (readModality() === 'pointer') {
         return;
       }
