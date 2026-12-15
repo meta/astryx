@@ -5,7 +5,8 @@
  * @file Timestamp.a11y.browser.spec.ts
  * @input Built Storybook, keyboard navigation in Chromium and WebKit, and a
  *   delayed card chunk
- * @output Proof of sequential copy access and focus preservation on cold loads
+ * @output Proof of sequential copy access, focus preservation on cold loads,
+ *   and a linked timestamp's single tab stop
  * @position Browser regressions for Timestamp's lazy details attachment
  */
 
@@ -127,4 +128,51 @@ test('an open card passes axe, and the time carries no unsupported popup attribu
         `${violation.id}: ${violation.nodes.map(node => node.target.join(' ')).join(', ')}`,
     ),
   ).toEqual([]);
+});
+
+test('a linked timestamp: the link is the tab stop and names its open card', async ({
+  page,
+}) => {
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=core-timestamp--linked&viewMode=story`,
+  );
+  const links = page.locator('#storybook-root a[href]');
+  await expect(links).toHaveCount(3);
+  // The time inside each link adds no tab stop of its own.
+  await expect(page.locator('#storybook-root [tabindex]')).toHaveCount(0);
+  const link = links.first();
+  await expect(link).toHaveAttribute('aria-expanded', 'false');
+  // WebKit leaves links out of the Tab order unless a platform setting adds
+  // them, so every engine reaches the link the same way. The key press first
+  // makes the scripted focus count as keyboard focus.
+  await page.keyboard.press('Shift');
+  await link.focus();
+  await expect(link).toBeFocused();
+  await expect(link).toHaveAttribute('aria-controls', /.+/);
+  await expect(link).toHaveAttribute('aria-haspopup', 'dialog');
+  await expect(link).toHaveAttribute('aria-expanded', 'true');
+  await expect(link.locator('time')).not.toHaveAttribute('aria-controls');
+  const card = page.locator(
+    `[id="${await link.getAttribute('aria-controls')}"]`,
+  );
+  await expect(card).toBeVisible();
+  const results = await new AxeBuilder({page})
+    .disableRules(['landmark-one-main', 'page-has-heading-one', 'region'])
+    .analyze();
+  expect(
+    results.violations.map(
+      violation =>
+        `${violation.id}: ${violation.nodes.map(node => node.target.join(' ')).join(', ')}`,
+    ),
+  ).toEqual([]);
+  await page.keyboard.press('Tab');
+  await expect(card.getByRole('button', {name: /^Copy /})).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(link).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(card).not.toBeVisible();
+  await expect(link).toBeFocused();
+  await expect(link).toHaveAttribute('aria-expanded', 'false');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#comment-1$/);
 });

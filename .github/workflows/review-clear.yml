@@ -10,9 +10,9 @@
 # gate for a head that review-signal did not mark as code-gated.
 #
 # Entitled approvals: any ENGOWNER, or — only when the PR author has write or
-# admin permission — the review app named in vars.REVIEW_APP, judged by its
-# latest exact-head verdict. Statuses are written with this workflow's own
-# token.
+# admin permission and the PR changes nothing in React Native lab —
+# the review app named in vars.REVIEW_APP, judged by its latest exact-head
+# verdict. Statuses are written with this workflow's own token.
 #
 # The mutation cannot run on the raw pull_request_review event for fork PRs
 # (read-only token → 403). It therefore runs on workflow_run after Review signal
@@ -184,6 +184,27 @@ jobs:
               }
             }
 
+            // In React Native lab only an engineering owner clears a change, so
+            // the app's verdict counts only once the full file list shows no
+            // path there. A list that cannot be read in full leaves the
+            // app's reviews without effect (fail closed).
+            let engineeringOwnerOnly = true;
+            if (reviewApp && authorHasWrite) {
+              try {
+                const files = await github.paginate(github.rest.pulls.listFiles, {
+                  owner, repo, pull_number: prNumber, per_page: 100,
+                });
+                if (files.length !== full.changed_files) {
+                  throw new Error(`GitHub returned ${files.length} of ${full.changed_files} changed files`);
+                }
+                engineeringOwnerOnly = decision.touchesReactNativeLab(
+                  files.flatMap((f) => [f.filename, f.previous_filename]),
+                );
+              } catch (e) {
+                core.warning(`Could not read the changed files; review-app approval does not apply: ${e.message}`);
+              }
+            }
+
             // Resolve the effective exact-head review state with the same
             // dependency-free helper review-signal uses. Also read this head's
             // latest review-required status: only the existing label or a latest
@@ -198,14 +219,19 @@ jobs:
               const reviews = await github.paginate(github.rest.pulls.listReviews, {
                 owner, repo, pull_number: prNumber, per_page: 100,
               });
+              const headPushedAt = await decision.readHeadPushedAt({
+                github, owner, repo, sha: headSha,
+              });
               ({codeApproved, codeApprovedBy, codeWithdrawn} =
                 decision.resolveReviewApprovals({
                   reviews,
                   headSha,
+                  headPushedAt,
                   engOwners: [...codeApprovers],
                   designOwners: [],
                   reviewApp,
                   authorHasWrite,
+                  engineeringOwnerOnly,
                 }));
 
               const statuses = await github.paginate(
@@ -239,7 +265,8 @@ jobs:
             }
             // A gate the review app cleared stays clear only while the app path
             // still approves this head. If it no longer does — the author lost
-            // write access, the permission could not be read, or REVIEW_APP was
+            // write access, the permission or the file list could not be read,
+            // the PR now changes React Native lab, or REVIEW_APP was
             // unset — restore the pending gate (fail closed).
             if (!codeApproved && (appClearedStatus || shownSatisfied)) codeWithdrawn = true;
             if (!codeApproved && !codeWithdrawn) {

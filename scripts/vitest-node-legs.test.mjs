@@ -27,7 +27,11 @@ import {
   TIGHT_NODE_LEGS,
   WALL_SECONDS,
   WATCHDOG_MARGIN_SECONDS,
+  BESIDE_REAL_CHROME_SECONDS,
+  takesOwnNodeLeg,
+  drawsInRealChrome,
   nodeFileCost,
+  nodeLegsApart,
   nodeLegFiles,
   mainNearLimitNotice,
   minNodeLegFiles,
@@ -160,6 +164,18 @@ describe('the Node leg plan', () => {
     expect(mainNearLimitNotice(mainPlan)).toBeNull();
   });
 
+  it("keeps Main's slowest Node leg under twelve minutes when a pull request adds three test files with no recorded time", () => {
+    // A new test file is booked at the record's 90th percentile until the
+    // record refresh measures it, so Main's plan needs that much room.
+    const mainFiles = nodeLegFiles(ROOT, {swizzleProofOwnJob: false});
+    const withNew = [
+      ...mainFiles,
+      ...[1, 2, 3].map(n => `packages/cli/test/new-${n}.test.mjs`),
+    ];
+    const mainPlan = planMainNodeLegs(withNew, seconds);
+    expect(projectedLegMinutes(mainPlan.longest)).toBeLessThan(12);
+  });
+
   it("warns on main's validation, never failing, when Main's slowest leg nears its limit", () => {
     // The test seconds at which a leg reaches the warning line.
     const line =
@@ -172,9 +188,13 @@ describe('the Node leg plan', () => {
   });
 
   it('gives Main fewer legs only where the slowest file already sets the floor', () => {
-    // Many even files: every leg more shortens the slowest, so the most legs.
+    // Many even files, eight a leg at the most legs: every leg more shortens
+    // the slowest, so the most legs.
     const even = Object.fromEntries(
-      Array.from({length: 96}, (_, i) => [`even${i}.test.mjs`, 100]),
+      Array.from({length: 8 * MAX_MAIN_NODE_LEGS}, (_, i) => [
+        `even${i}.test.mjs`,
+        100,
+      ]),
     );
     expect(planMainNodeLegs(Object.keys(even), even).legs).toBe(
       MAX_MAIN_NODE_LEGS,
@@ -277,6 +297,189 @@ describe('the Node leg plan', () => {
     );
   });
 
+  it('finds the files that draw in a real Chrome from their source', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'node-legs-chrome-'));
+    // Built in two pieces, so this file's own source does not read as one
+    // that draws in a real Chrome.
+    const draws = 'realRenders' + '(true);\n';
+    try {
+      fs.writeFileSync(path.join(root, 'draws.test.mjs'), draws);
+      fs.writeFileSync(
+        path.join(root, 'own.test.mjs'),
+        `// node-leg: own\n${draws}`,
+      );
+      fs.writeFileSync(path.join(root, 'plain.test.mjs'), 'realRenders();\n');
+      expect(drawsInRealChrome('draws.test.mjs', root)).toBe(true);
+      expect(takesOwnNodeLeg('draws.test.mjs', root)).toBe(false);
+      expect(takesOwnNodeLeg('own.test.mjs', root)).toBe(true);
+      expect(drawsInRealChrome('plain.test.mjs', root)).toBe(false);
+      expect(drawsInRealChrome('no/such/file.test.mjs', root)).toBe(false);
+    } finally {
+      fs.rmSync(root, {recursive: true, force: true});
+    }
+  });
+
+  /**
+   * A fixture suite in a temporary folder: twelve files that draw in a real
+   * Chrome, one of them marked for a leg of its own, heavy and packing
+   * files, and many light ones. Runs `check` on the split of that suite into
+   * each count of legs, as the planners and the sequencer split it.
+   * @param {number[]} counts
+   * @param {(split: {legs: string[][], cost: (file: string) => number, chrome: string[], own: string, heavy: string[], files: string[]}, count: number) => void} check
+   */
+  const withChromeFixture = (counts, check) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'node-legs-split-'));
+    // Built in two pieces, so this file's own source does not read as one
+    // that draws in a real Chrome.
+    const draws = 'realRenders' + '(true);\n';
+    /** @type {Record<string, number>} */
+    const seconds = {};
+    const chrome = Array.from({length: 12}, (_, i) => `chrome-${i}.test.mjs`);
+    const own = 'own.test.mjs';
+    const heavy = [
+      'packed-gather-cache.test.mjs',
+      'packed-search-catalog.test.mjs',
+      'door-conformance.test.mjs',
+    ];
+    const medium = Array.from({length: 40}, (_, i) => `medium-${i}.test.mjs`);
+    const light = Array.from({length: 1000}, (_, i) => `light-${i}.test.mjs`);
+    /** @param {string} file @param {string} source @param {number} time */
+    const add = (file, source, time) => {
+      fs.writeFileSync(path.join(root, file), source);
+      seconds[file] = time;
+    };
+    try {
+      for (const file of chrome) add(file, draws, 30);
+      add(own, `// node-leg: own\n${draws}`, 400);
+      for (const file of heavy) add(file, 'it();\n', 200);
+      for (const file of medium) add(file, 'it();\n', 40);
+      for (const file of light) add(file, 'it();\n', 0.3);
+      const files = [...chrome, own, ...heavy, ...medium, ...light];
+      const cost = nodeFileCost(files, seconds);
+      for (const count of counts)
+        check(
+          {
+            legs: splitByDuration(
+              files,
+              count,
+              cost,
+              [],
+              nodeLegsApart(cost, {root}),
+            ),
+            cost,
+            chrome,
+            own,
+            heavy,
+            files,
+          },
+          count,
+        );
+    } finally {
+      fs.rmSync(root, {recursive: true, force: true});
+    }
+  };
+
+  it('gives the real-Chrome files one leg, the last, with no packing or heavy file beside them', () => {
+    withChromeFixture([8, 9, 12], ({legs, cost, chrome, heavy}, count) => {
+      const last = legs[legs.length - 1];
+      expect(
+        chrome.filter(file => !last.includes(file)),
+        `${count} legs`,
+      ).toEqual([]);
+      for (const file of last.filter(f => !chrome.includes(f))) {
+        expect(cost(file), `${count} legs: ${file}`).toBeLessThanOrEqual(
+          BESIDE_REAL_CHROME_SECONDS,
+        );
+        expect(file).not.toMatch(/(^|\/)packed-[^/]*\.test\.mjs$/);
+      }
+      for (const file of heavy)
+        expect(last, `${count} legs`).not.toContain(file);
+    });
+  });
+
+  it('gives a marked real-Chrome file a leg of its own, with only light, non-packing files beside it', () => {
+    withChromeFixture([8, 9, 12], ({legs, cost, chrome, own}, count) => {
+      const leg = legs.find(each => each.includes(own));
+      expect(leg, `${count} legs`).not.toBe(legs[legs.length - 1]);
+      for (const file of leg.filter(f => f !== own)) {
+        expect(chrome, `${count} legs`).not.toContain(file);
+        expect(cost(file), `${count} legs: ${file}`).toBeLessThanOrEqual(
+          BESIDE_REAL_CHROME_SECONDS,
+        );
+        expect(file).not.toMatch(/(^|\/)packed-[^/]*\.test\.mjs$/);
+      }
+    });
+  });
+
+  it("never packs a marked file's leg with more than twice an average leg's files, at 8, 9 or 12 legs", () => {
+    // A leg of over a thousand light files outlasts its plan on a slow
+    // runner: the lab splits Main's files into 8 legs, a pull request into 9
+    // and Main into 12.
+    withChromeFixture([8, 9, 12], ({legs, own, files}, count) => {
+      const leg = legs.find(each => each.includes(own));
+      expect(leg.length, `${count} legs`).toBeLessThanOrEqual(
+        (files.length / count) * 2,
+      );
+    });
+  });
+
+  it("plans from each planner's sparse checkout as the legs split in a full one", () => {
+    // ci.yml's room, deploy.yml's main-commit and cli-minimum-node.yml's
+    // version job plan from sparse checkouts; each must hold every
+    // real-Chrome test file, or it plans another split than the legs run.
+    const workflow = name =>
+      yaml.parse(
+        fs.readFileSync(path.join(ROOT, '.github/workflows', name), 'utf8'),
+      );
+    const planners = [
+      ['ci.yml', 'room'],
+      ['deploy.yml', 'main-commit'],
+      ['cli-minimum-node.yml', 'version'],
+    ];
+    const covers = (step, file) => {
+      const patterns = String(step.with['sparse-checkout'])
+        .split('\n')
+        .map(line => line.trim())
+        .filter(Boolean);
+      if (step.with['sparse-checkout-cone-mode'] === false)
+        return patterns.some(pattern =>
+          path.matchesGlob(file, pattern.replace(/\/$/, '/**')),
+        );
+      return patterns.some(dir =>
+        file.startsWith(`${dir.replace(/\/$/, '')}/`),
+      );
+    };
+    const chrome = files.filter(file => drawsInRealChrome(file));
+    for (const [name, job] of planners) {
+      const steps = workflow(name).jobs[job].steps.filter(
+        step =>
+          String(step.uses ?? '').startsWith('actions/checkout@') &&
+          step.with?.['sparse-checkout'],
+      );
+      expect(steps.length, `${name} ${job}`).toBeGreaterThan(0);
+      for (const step of steps)
+        for (const file of chrome)
+          expect(covers(step, file), `${name} ${job}: ${file}`).toBe(true);
+    }
+    // Planned from room's file set, the split is the one each leg runs.
+    const room = workflow('ci.yml').jobs.room.steps.find(
+      step => step.id === 'checkout',
+    );
+    const readable = file => covers(room, file);
+    const cost = nodeFileCost(files, seconds);
+    expect(
+      splitByDuration(
+        files,
+        plan.legs,
+        cost,
+        [],
+        nodeLegsApart(cost, {
+          realChrome: file => readable(file) && drawsInRealChrome(file),
+        }),
+      ),
+    ).toEqual(partitionByDuration(files, plan.legs, seconds));
+  });
+
   it('gives every leg files on a scoped run: the guards it always runs are nearly the whole suite', () => {
     // A scoped pull-request run lists the tests its change reaches and every
     // guard that reads sources (fs-guard-tests.mjs). With no change at all,
@@ -334,10 +537,13 @@ describe("the CLI's legs on its minimum Node", () => {
     expect(plan.fits).toBe(true);
     expect(plan.minutes).toBeLessThanOrEqual(MIN_NODE_TARGET_MINUTES);
     if (plan.legs > 1) {
+      const cost = nodeFileCost(files, seconds);
       const fewer = splitByDuration(
         files,
         plan.legs - 1,
-        nodeFileCost(files, seconds),
+        cost,
+        [],
+        nodeLegsApart(cost),
       ).map(leg =>
         leg.reduce((sum, file) => sum + nodeFileCost(files, seconds)(file), 0),
       );

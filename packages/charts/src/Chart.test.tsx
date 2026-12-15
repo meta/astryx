@@ -11,11 +11,17 @@
  * @position Testing; validates Chart.tsx accessible name + data-table fallback
  */
 
-import {createRef} from 'react';
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {Profiler, createRef, useLayoutEffect, useState} from 'react';
 import {describe, it, expect, beforeEach, afterEach, vi} from 'vitest';
 import {render, screen, act, within, fireEvent} from '@testing-library/react';
 import {Chart} from './Chart';
+import {observeResize} from '@astryxdesign/core/utils';
+import {useChart} from './ChartContext';
 import {bar, dot, line} from './marks';
+import {heatmapGL} from './marks/heatmapGL';
+import {streamGL} from './marks/streamGL';
 import {computeLayout} from './layout';
 import {InternationalizationProvider} from '@astryxdesign/core';
 
@@ -25,24 +31,47 @@ const data = [
   {month: 'Mar', revenue: 150, profit: 30},
 ];
 
-// Capture the ResizeObserver callback so tests can drive the reported width.
-let resizeCallback: ResizeObserverCallback | undefined;
-let observedElement: Element | undefined;
+// Record every ResizeObserver, including the shared one Chart measures
+// through, so tests can drive the width each observed element reports.
+interface MockResizeObserver {
+  callback: ResizeObserverCallback;
+  elements: Element[];
+  // Elements that get a first notification. As in Chromium, observing an
+  // element the observer already observes gives no new one.
+  pendingFirst: Element[];
+  disconnected: boolean;
+}
+let observers: MockResizeObserver[] = [];
 
 beforeEach(() => {
-  resizeCallback = undefined;
-  observedElement = undefined;
+  observers = [];
   vi.stubGlobal(
     'ResizeObserver',
     class {
-      constructor(cb: ResizeObserverCallback) {
-        resizeCallback = cb;
+      private readonly record: MockResizeObserver;
+      constructor(callback: ResizeObserverCallback) {
+        this.record = {
+          callback,
+          elements: [],
+          pendingFirst: [],
+          disconnected: false,
+        };
+        observers.push(this.record);
       }
       observe(element: Element) {
-        observedElement = element;
+        if (!this.record.elements.includes(element)) {
+          this.record.elements.push(element);
+          this.record.pendingFirst.push(element);
+        }
       }
-      unobserve() {}
-      disconnect() {}
+      unobserve(element: Element) {
+        this.record.elements = this.record.elements.filter(
+          el => el !== element,
+        );
+      }
+      disconnect() {
+        this.record.disconnected = true;
+      }
     },
   );
 });
@@ -51,21 +80,74 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function reportWidth(width: number) {
-  if (!observedElement) {
-    throw new Error('Chart did not subscribe to ResizeObserver');
+function reportElementWidth(element: Element, width: number) {
+  const observer = observers.find(
+    o => !o.disconnected && o.elements.includes(element),
+  );
+  if (!observer) {
+    throw new Error('No live ResizeObserver observes this element');
   }
   act(() => {
-    resizeCallback?.(
+    observer.callback(
       [
         {
-          target: observedElement,
+          target: element,
           contentRect: {width},
         } as unknown as ResizeObserverEntry,
       ],
-      {} as ResizeObserver,
+      {} as unknown as ResizeObserver,
     );
   });
+}
+
+function notify(observer: MockResizeObserver, element: Element, width: number) {
+  observer.callback(
+    [
+      {
+        target: element,
+        contentRect: {width},
+      } as unknown as ResizeObserverEntry,
+    ],
+    {} as unknown as ResizeObserver,
+  );
+}
+
+/** Delivers each pending first notification, as the browser does after layout. */
+function deliverFirstNotifications(widthOf: (element: Element) => number) {
+  act(() => {
+    for (const observer of observers.filter(o => !o.disconnected)) {
+      const pending = observer.pendingFirst.filter(el =>
+        observer.elements.includes(el),
+      );
+      observer.pendingFirst = [];
+      for (const element of pending) {
+        notify(observer, element, widthOf(element));
+      }
+    }
+  });
+}
+
+/** Resizes an element: every live observer of it is notified. */
+function resizeElement(element: Element, width: number) {
+  act(() => {
+    for (const observer of observers.filter(
+      o => !o.disconnected && o.elements.includes(element),
+    )) {
+      notify(observer, element, width);
+    }
+  });
+}
+
+/** Reports a width to the element the newest live observer watched last. */
+function reportWidth(width: number) {
+  const root = observers
+    .filter(o => !o.disconnected && o.elements.length > 0)
+    .at(-1)
+    ?.elements.at(-1);
+  if (!root) {
+    throw new Error('Chart did not subscribe to ResizeObserver');
+  }
+  reportElementWidth(root, width);
 }
 
 describe('Chart accessible name', () => {
@@ -272,6 +354,149 @@ describe('Chart data table fallback', () => {
 
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
+
+  describe('series without a value key', () => {
+    const canvasProto = HTMLCanvasElement.prototype;
+    let originalGetContext: typeof canvasProto.getContext;
+    const svgProto = SVGElement.prototype as unknown as {
+      getScreenCTM?: () => unknown;
+    };
+    let hadGetScreenCTM: boolean;
+
+    beforeEach(() => {
+      originalGetContext = canvasProto.getContext;
+      canvasProto.getContext = vi.fn(
+        () => null,
+      ) as unknown as typeof canvasProto.getContext;
+      hadGetScreenCTM = 'getScreenCTM' in svgProto;
+      if (!hadGetScreenCTM) {
+        svgProto.getScreenCTM = () => null;
+      }
+    });
+
+    afterEach(() => {
+      canvasProto.getContext = originalGetContext;
+      if (!hadGetScreenCTM) {
+        delete svgProto.getScreenCTM;
+      }
+    });
+
+    const heatmap = () =>
+      heatmapGL({
+        xKey: 'month',
+        yKey: 'month',
+        valueKey: 'profit',
+        colorRange: ['#ffffff', '#000000'],
+      });
+    const stream = () => streamGL({color: '#00ff00'});
+
+    it.each([
+      ['heatmapGL', heatmap],
+      ['streamGL', stream],
+    ])('omits the table for a %s-only chart', (_name, makeKeyless) => {
+      render(<Chart data={data} xKey="month" series={[makeKeyless()]} />);
+      reportWidth(600);
+
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['heatmapGL', heatmap],
+      ['streamGL', stream],
+    ])(
+      'keeps %s out of the table columns when rendered beside a bar series',
+      (_name, makeKeyless) => {
+        render(
+          <Chart
+            data={data}
+            xKey="month"
+            series={[bar('revenue'), makeKeyless()]}
+          />,
+        );
+        reportWidth(600);
+
+        const table = screen.getByRole('table');
+        expect(
+          within(table)
+            .getAllByRole('columnheader')
+            .map(el => el.textContent),
+        ).toEqual(['month', 'revenue']);
+        expect(
+          within(table)
+            .getAllByRole('cell')
+            .map(el => el.textContent),
+        ).toEqual(['100', '200', '150']);
+      },
+    );
+  });
+});
+
+describe('Chart data table empty values', () => {
+  const englishCatalog = JSON.parse(
+    readFileSync(join(__dirname, '../../core/locales/en.json'), 'utf8'),
+  ) as Record<string, {defaultMessage: string}>;
+  const NO_DATA = englishCatalog['@astryx.chart.noData'].defaultMessage;
+
+  const tableText = () =>
+    within(screen.getByRole('table'))
+      .getAllByRole('row')
+      .map(row =>
+        Array.from(row.querySelectorAll('th, td')).map(
+          cell => cell.textContent,
+        ),
+      );
+
+  it('shows the catalog phrase for empty cells and row headers', () => {
+    render(
+      <Chart
+        data={[
+          {month: 'Jan', revenue: 100, profit: Number.NaN},
+          {month: 'Feb', revenue: null, profit: 40},
+          {month: 'Mar', revenue: 150},
+          {month: null, revenue: Number.POSITIVE_INFINITY, profit: 0},
+          {month: 'May', revenue: '', profit: 30},
+        ]}
+        xKey="month"
+        series={[bar('revenue'), bar('profit')]}
+      />,
+    );
+    reportWidth(600);
+
+    expect(tableText()).toEqual([
+      ['month', 'revenue', 'profit'],
+      ['Jan', '100', 'NaN'],
+      ['Feb', NO_DATA, '40'],
+      ['Mar', '150', NO_DATA],
+      [NO_DATA, 'Infinity', '0'],
+      ['May', '', '30'],
+    ]);
+  });
+
+  it('translates the phrase for the provider locale', () => {
+    render(
+      <InternationalizationProvider
+        locale="fr"
+        messages={{
+          fr: {'@astryx.chart.noData': {defaultMessage: 'Aucune donnée'}},
+        }}>
+        <Chart
+          data={[
+            {month: 'Jan', revenue: 100},
+            {month: 'Feb', revenue: null},
+          ]}
+          xKey="month"
+          series={[bar('revenue')]}
+        />
+      </InternationalizationProvider>,
+    );
+    reportWidth(600);
+
+    expect(tableText()).toEqual([
+      ['month', 'revenue'],
+      ['Jan', '100'],
+      ['Feb', 'Aucune donnée'],
+    ]);
+  });
 });
 
 describe('Chart measurement gate', () => {
@@ -394,6 +619,309 @@ describe('Chart legend slot', () => {
     // Label falls back to the dataKey when not provided.
     expect(within(rows[1]).getByText('profit')).toBeInTheDocument();
   });
+});
+
+describe('Chart plot measurement', () => {
+  const sideSeries = [bar('revenue', {label: 'Revenue'})];
+  const plotWidth = (container: HTMLElement) =>
+    container
+      .querySelector('svg > g > rect[fill="transparent"]')
+      ?.getAttribute('width');
+  const liveObservers = () => observers.filter(o => !o.disconnected);
+  // The one element a live observer watches.
+  const observedElement = () => {
+    const elements = liveObservers().flatMap(o => o.elements);
+    expect(elements).toHaveLength(1);
+    return elements[0];
+  };
+
+  it.each(['start', 'end'] as const)(
+    '%s legend: one observer watches the chart area, and the plot follows its width',
+    position => {
+      const {container} = render(
+        <Chart
+          data={data}
+          xKey="month"
+          series={sideSeries}
+          legend={{position}}
+          height={300}
+        />,
+      );
+      const root = container.firstElementChild as HTMLElement;
+      const legendList = screen.getByRole('list', {name: 'Chart legend'});
+
+      // No plot is drawn until the chart area beside the legend reports a
+      // width. The root is not observed.
+      expect(container.querySelector('svg')).toBeNull();
+      expect(observers).toHaveLength(1);
+      const area = observedElement();
+      expect(area).not.toBe(root);
+      expect(area.parentElement).toContainElement(legendList);
+
+      reportElementWidth(area, 400);
+      expect(area).toContainElement(container.querySelector('svg'));
+      // 400 - 48 (left) - 24 (right) = 328.
+      expect(plotWidth(container)).toBe('328');
+
+      // Only the chart area changes, for example when the legend gets wider.
+      reportElementWidth(area, 300);
+      expect(plotWidth(container)).toBe('228');
+    },
+  );
+
+  it.each([
+    ['bottom', {position: 'bottom'}],
+    ['top', {position: 'top'}],
+    ['no', undefined],
+  ] as const)(
+    '%s legend: one observer watches the root, as before',
+    (_, legendConfig) => {
+      const {container} = render(
+        <Chart
+          data={data}
+          xKey="month"
+          series={sideSeries}
+          legend={legendConfig}
+        />,
+      );
+      const root = container.firstElementChild as HTMLElement;
+      expect(observers).toHaveLength(1);
+      expect(observedElement()).toBe(root);
+
+      reportElementWidth(root, 600);
+      expect(observers).toHaveLength(1);
+      expect(plotWidth(container)).toBe('528');
+    },
+  );
+
+  it.each([
+    ['end', {position: 'end'}],
+    ['bottom', {position: 'bottom'}],
+    ['no', undefined],
+  ] as const)(
+    '%s legend: the plot is drawn in two commits, and each reported width commits once',
+    (_, legendConfig) => {
+      let commits = 0;
+      const {container} = render(
+        <Profiler id="chart" onRender={() => commits++}>
+          <Chart
+            data={data}
+            xKey="month"
+            series={sideSeries}
+            legend={legendConfig}
+          />
+        </Profiler>,
+      );
+      expect(commits).toBe(1);
+      const element = observedElement();
+      reportElementWidth(element, 600);
+      expect(commits).toBe(2);
+      expect(container.querySelector('svg')).not.toBeNull();
+      reportElementWidth(element, 500);
+      expect(commits).toBe(3);
+    },
+  );
+
+  it('moves the observer between the chart area and the root when the legend moves, and measures again each time', () => {
+    const chart = (position: 'end' | 'bottom') => (
+      <Chart
+        data={data}
+        xKey="month"
+        series={sideSeries}
+        legend={{position}}
+        height={300}
+      />
+    );
+    const {container, rerender} = render(chart('end'));
+    const root = container.firstElementChild as HTMLElement;
+    const firstArea = observedElement();
+    reportElementWidth(firstArea, 400);
+    expect(plotWidth(container)).toBe('328');
+
+    rerender(chart('bottom'));
+    expect(observedElement()).toBe(root);
+    // The root has not reported yet, so the chart area's 400 px is not reused.
+    expect(container.querySelector('svg')).toBeNull();
+    reportElementWidth(root, 600);
+    // 600 - 48 - 24 = 528.
+    expect(plotWidth(container)).toBe('528');
+
+    rerender(chart('end'));
+    const secondArea = observedElement();
+    expect(secondArea).not.toBe(root);
+    // The new chart area has not reported yet, so the root's 600 px is not
+    // reused.
+    expect(container.querySelector('svg')).toBeNull();
+    reportElementWidth(secondArea, 350);
+    // 350 - 48 - 24 = 278.
+    expect(plotWidth(container)).toBe('278');
+  });
+
+  it('mounts the plot after a legend move only at the new element width, in one commit per step', () => {
+    // A child of the plot records the plot width it mounts with.
+    const mountWidths: number[] = [];
+    function MountWidth() {
+      const [widthAtMount] = useState(useChart().width);
+      useLayoutEffect(() => {
+        mountWidths.push(widthAtMount);
+      }, [widthAtMount]);
+      return null;
+    }
+    let commits = 0;
+    const chart = (position: 'end' | 'bottom') => (
+      <Profiler id="chart" onRender={() => commits++}>
+        <Chart
+          data={data}
+          xKey="month"
+          series={sideSeries}
+          legend={{position}}
+          height={300}>
+          <MountWidth />
+        </Chart>
+      </Profiler>
+    );
+    const {container, rerender} = render(chart('bottom'));
+    const root = container.firstElementChild as HTMLElement;
+    reportElementWidth(root, 600);
+    // 600 - 48 - 24 = 528.
+    expect(mountWidths).toEqual([528]);
+
+    commits = 0;
+    rerender(chart('end'));
+    expect(mountWidths).toEqual([528]);
+    expect(commits).toBe(1);
+    reportElementWidth(observedElement(), 400);
+    expect(commits).toBe(2);
+    // 400 - 48 - 24 = 328.
+    expect(mountWidths).toEqual([528, 328]);
+
+    commits = 0;
+    rerender(chart('bottom'));
+    expect(mountWidths).toEqual([528, 328]);
+    expect(commits).toBe(1);
+    reportElementWidth(root, 600);
+    expect(commits).toBe(2);
+    expect(mountWidths).toEqual([528, 328, 528]);
+  });
+
+  it.each([
+    ['bottom', 'end'],
+    ['end', 'bottom'],
+  ] as const)(
+    'a %s legend that moves to the %s and back before any new width mounts the plot only at a width its new observer reports',
+    (home, away) => {
+      // A child of the plot records the plot width it mounts with.
+      const mountWidths: number[] = [];
+      function MountWidth() {
+        const [widthAtMount] = useState(useChart().width);
+        useLayoutEffect(() => {
+          mountWidths.push(widthAtMount);
+        }, [widthAtMount]);
+        return null;
+      }
+      const chart = (position: 'end' | 'bottom') => (
+        <Chart
+          data={data}
+          xKey="month"
+          series={sideSeries}
+          legend={{position}}
+          height={300}>
+          <MountWidth />
+        </Chart>
+      );
+      const {container, rerender} = render(chart(home));
+      reportElementWidth(observedElement(), 600);
+      // 600 - 48 - 24 = 528.
+      expect(mountWidths).toEqual([528]);
+
+      // No observer reports while the legend is away, so the element may
+      // have resized unobserved. The old 600 px must not come back.
+      rerender(chart(away));
+      rerender(chart(home));
+      expect(mountWidths).toEqual([528]);
+      expect(container.querySelector('svg')).toBeNull();
+
+      reportElementWidth(observedElement(), 500);
+      // 500 - 48 - 24 = 428.
+      expect(mountWidths).toEqual([528, 428]);
+    },
+  );
+
+  it('draws the plot after a legend moves to the bottom while an app also observes the root through the shared observer', () => {
+    const mountWidths: number[] = [];
+    function MountWidth() {
+      const [widthAtMount] = useState(useChart().width);
+      useLayoutEffect(() => {
+        mountWidths.push(widthAtMount);
+      }, [widthAtMount]);
+      return null;
+    }
+    // The app observes the chart root through the forwarded ref.
+    const appWidths: number[] = [];
+    const appRef = (element: HTMLDivElement | null) => {
+      if (!element) {
+        return;
+      }
+      return observeResize(element, entry => {
+        if (entry.contentRect) {
+          appWidths.push(entry.contentRect.width);
+        }
+      });
+    };
+    const chart = (position: 'end' | 'bottom') => (
+      <Chart
+        ref={appRef}
+        data={data}
+        xKey="month"
+        series={sideSeries}
+        legend={{position}}
+        height={300}>
+        <MountWidth />
+      </Chart>
+    );
+    const {container, rerender} = render(chart('end'));
+    const root = container.firstElementChild as HTMLElement;
+    // The root is 600 px wide; the chart area beside the legend is 400 px.
+    const widthOf = (element: Element) => (element === root ? 600 : 400);
+    deliverFirstNotifications(widthOf);
+    expect(appWidths).toEqual([600]);
+    // 400 - 48 - 24 = 328.
+    expect(mountWidths).toEqual([328]);
+
+    // The root keeps its 600 px: no resize follows the move.
+    rerender(chart('bottom'));
+    deliverFirstNotifications(widthOf);
+    // 600 - 48 - 24 = 528.
+    expect(mountWidths).toEqual([328, 528]);
+    expect(plotWidth(container)).toBe('528');
+
+    // A later resize reaches both the chart and the app.
+    resizeElement(root, 500);
+    expect(plotWidth(container)).toBe('428');
+    expect(appWidths).toEqual([600, 500]);
+  });
+
+  it.each([
+    ['start', {position: 'start'}],
+    ['bottom', {position: 'bottom'}],
+  ] as const)(
+    '%s legend: disconnects its observer on unmount',
+    (_, legendConfig) => {
+      const {unmount} = render(
+        <Chart
+          data={data}
+          xKey="month"
+          series={sideSeries}
+          legend={legendConfig}
+        />,
+      );
+      reportElementWidth(observedElement(), 400);
+      expect(liveObservers()).toHaveLength(1);
+
+      unmount();
+      expect(liveObservers()).toHaveLength(0);
+    },
+  );
 });
 
 describe('Chart tooltip slot', () => {

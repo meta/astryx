@@ -23,7 +23,7 @@ import type {StyleXStyles} from '../theme/types';
 import {tableRowMarker} from './table.stylex';
 import {glidingDividerStyles} from './glidingDivider';
 import {TableContext} from './TableContext';
-import {mergeProps} from '../utils';
+import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
 import {TableRowPlacementContext} from './TableRowPlacementContext';
 
@@ -74,7 +74,10 @@ const logicalStripedRowStyles = stylex.create({
       },
     },
     transitionProperty: 'background-color',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: durationVars['--duration-fast'],
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
 });
@@ -95,6 +98,13 @@ const stripedRowStyles = stylex.create({
   },
 });
 
+const openRowDividerStyles = stylex.create({
+  row: {
+    // Private plumbing for plugins/rowExpansion, read by TableCell's divider.
+    '--_table-open-row-divider-width': 'initial',
+  },
+});
+
 const hoverRowStyles = stylex.create({
   row: {
     backgroundColor: {
@@ -110,7 +120,10 @@ const hoverRowStyles = stylex.create({
       },
     },
     transitionProperty: 'background-color',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: durationVars['--duration-fast'],
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
 });
@@ -132,7 +145,10 @@ const stripedHoverRowStyles = stylex.create({
       },
     },
     transitionProperty: 'background-color',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: durationVars['--duration-fast'],
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
 });
@@ -191,7 +207,9 @@ export function TableRow({
     );
   }
 
-  const rowStyles: StyleXStyles[] = [];
+  // A row expansion's open panel sets this row's private divider width; a
+  // table nested in the row's cells starts again from none.
+  const rowStyles: StyleXStyles[] = [openRowDividerStyles.row];
 
   // Striped + hover styling is for body rows only — the header row must not
   // pick up the hover highlight (or striping) even when hasHover/isStriped.

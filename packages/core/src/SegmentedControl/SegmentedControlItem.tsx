@@ -13,6 +13,7 @@
  * - /packages/core/src/SegmentedControl/SegmentedControl.doc.mjs
  * - /packages/core/src/SegmentedControl/index.ts
  * - /packages/core/src/SegmentedControl/SegmentedControl.test.tsx
+ * - /packages/core/src/SegmentedControl/SegmentedControlItem.test.tsx
  * - /packages/cli/assets/templates/blocks/components/SegmentedControl/ (showcase blocks)
  */
 
@@ -41,8 +42,10 @@ import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import {isRenderable} from '../utils/isRenderable';
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {useTouchHitArea} from '../utils/touchHitArea';
 import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
+import {cutTextDirection, truncatedTextStyles} from '../utils/textDirection';
 
 export interface SegmentedControlItemProps extends BaseProps<HTMLButtonElement> {
   ref?: React.Ref<HTMLButtonElement>;
@@ -163,21 +166,22 @@ const styles = stylex.create({
 const CONCENTRIC_RADIUS =
   'max(0px, calc(var(--_segmented-control-radius) - var(--_segmented-control-padding)))';
 
+// A label line taller than the size grows the segment.
 const sizeStyles = stylex.create({
   sm: {
-    height: `calc(${sizeVars['--size-element-sm']} - 4px)`,
+    height: `max(calc(${sizeVars['--size-element-sm']} - 4px), 1lh)`,
     borderRadius: CONCENTRIC_RADIUS,
     paddingInline: spacingVars['--spacing-2'],
     fontSize: typeScaleVars['--text-supporting-size'],
     lineHeight: typeScaleVars['--text-supporting-leading'],
   },
   md: {
-    height: `calc(${sizeVars['--size-element-md']} - 4px)`,
+    height: `max(calc(${sizeVars['--size-element-md']} - 4px), 1lh)`,
     borderRadius: CONCENTRIC_RADIUS,
     paddingInline: spacingVars['--spacing-3'],
   },
   lg: {
-    height: `calc(${sizeVars['--size-element-lg']} - 4px)`,
+    height: `max(calc(${sizeVars['--size-element-lg']} - 4px), 1lh)`,
     borderRadius: CONCENTRIC_RADIUS,
     paddingInline: spacingVars['--spacing-3'],
   },
@@ -190,7 +194,7 @@ const iconSizeStyles = stylex.create({
 });
 
 /**
- * Individual segment item within an SegmentedControl.
+ * Individual segment item within a SegmentedControl.
  * Renders as a radio button with visual segment styling.
  *
  * @example
@@ -207,6 +211,8 @@ export function SegmentedControlItem({
   isDisabled = false,
   onClick: onClickProp,
   xstyle,
+  className,
+  style,
   'aria-describedby': ariaDescribedByProp,
   ...rest
 }: SegmentedControlItemProps) {
@@ -243,7 +249,7 @@ export function SegmentedControlItem({
   return (
     <button
       ref={segmentRef}
-      {...rest}
+      {...withholdCallerHandlers(rest, isItemDisabled)}
       type="button"
       role="radio"
       aria-checked={isSelected}
@@ -283,10 +289,15 @@ export function SegmentedControlItem({
           ctx.isTouchPresentation === true && styles.touchPresentation,
           xstyle,
         ),
+        className,
+        style,
       )}>
       {iconElement}
       {!isLabelHidden && (
-        <span {...segmentTitleProps} {...stylex.props(styles.labelText)}>
+        <span
+          {...segmentTitleProps}
+          {...cutTextDirection(label)}
+          {...stylex.props(styles.labelText, truncatedTextStyles.pageAlign)}>
           {label}
         </span>
       )}

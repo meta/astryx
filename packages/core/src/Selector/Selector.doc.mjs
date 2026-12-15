@@ -18,7 +18,7 @@ const anatomy = [
     name: 'Icon-rendered start icon',
     required: false,
     description:
-      'Optional leading semantic icon or icon component rendered through Icon.',
+      'Optional leading icon, by built-in meaning or icon component, rendered through Icon.',
   },
   {
     name: 'Caller-rendered start content',
@@ -182,7 +182,7 @@ export const docs = {
     },
     {
       name: 'options',
-      type: 'SelectorOption[]',
+      type: 'SelectorOptionType[]',
       description:
         'Array of items: strings, objects with value/label/description/icon/disabled, dividers ({type: "divider"}), or sections ({type: "section", title, options}).',
       required: true,
@@ -209,7 +209,7 @@ export const docs = {
       name: 'hasClear',
       type: 'boolean',
       description:
-        'Shows a clear (×) button when a value is selected; with it, value becomes required and accepts null, and onChange receives null when the user clears the selection.',
+        'Shows a clear (×) button when a value is selected; with it, value becomes required and accepts null, and onChange receives null when the user clears the selection. A keyboard clear returns focus to the trigger; a pointer press leaves focus where it was.',
       default: 'false',
     },
     {
@@ -223,7 +223,7 @@ export const docs = {
       name: 'searchPlaceholder',
       type: 'string',
       description: 'Placeholder text for the search input.',
-      default: "'Search...'",
+      default: "'Search…'",
     },
     {
       name: 'emptyText',
@@ -243,12 +243,12 @@ export const docs = {
       name: 'placeholder',
       type: 'string',
       description: 'Placeholder text shown when no value is selected.',
-      default: "'Select...'",
+      default: "'Select…'",
     },
     {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
-      description: 'Size variant for the selector.',
+      description: 'Size variant for the selector. Without it, takes the surrounding size (from a SizeProvider, ButtonGroup, Toolbar, or InputGroup), else md.',
       default: "'md'",
     },
     {
@@ -373,7 +373,7 @@ export const docs = {
     {
       name: 'startIcon',
       type: 'ReactNode | IconType',
-      description: 'Icon displayed at the start of the selector trigger; pass a semantic icon name such as \'search\' (see `astryx docs icons`), an icon component, or an icon element.',
+      description: 'Icon displayed at the start of the selector trigger; pass a built-in meaning such as \'search\' (see `astryx docs icons`), an icon component, or an icon element.',
     },
     {
       name: 'isLoading',
@@ -398,6 +398,12 @@ export const docs = {
       type: '(event: KeyboardEvent) => void',
       description:
         'Key handler on the trigger button. Runs after the built-in keyboard model and is skipped for keys it handles and cancels.',
+    },
+    {
+      name: 'ref',
+      type: 'Ref<HTMLButtonElement>',
+      description:
+        'Ref to the trigger button, which shows the value and carries the accessible name. The trigger is also the combobox, except with hasSearch on a selector that is not read-only, where the search input in the open list is the combobox.',
     },
     {
       name: 'containerXstyle',
@@ -443,6 +449,11 @@ export const docs = {
         guidance: true,
         description:
           'Provide a visible label so users understand what they are selecting.',
+      },
+      {
+        guidance: true,
+        description:
+          'Selector uses the roles of the WAI-ARIA APG select-only combobox example (https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-select-only/): the trigger is the combobox, and the open list is a listbox named by the label. ArrowDown, ArrowUp, Enter or Space opens the list; in the open list the arrows move the highlight, Home, End, PageUp and PageDown jump to the first or last option, Enter or Space selects and closes, and Escape or Tab closes without a change. The main differences from that example: Tab does not choose the highlighted option, ArrowUp opens on the selected option or else the last enabled one, Home and End do nothing on the closed trigger, and typing on the closed trigger selects a match without opening the list. With hasSearch, the search input in the open list is the combobox: typing filters the list, the arrows, PageUp and PageDown move the highlight, Home and End move the caret, and Enter selects.',
       },
       {
         guidance: true,
@@ -523,6 +534,11 @@ export const docsZh = {
       {
         guidance: true,
         description:
+          'Selector uses the roles of the WAI-ARIA APG select-only combobox example (https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-select-only/): the trigger is the combobox, and the open list is a listbox named by the label. ArrowDown, ArrowUp, Enter or Space opens the list; in the open list the arrows move the highlight, Home, End, PageUp and PageDown jump to the first or last option, Enter or Space selects and closes, and Escape or Tab closes without a change. The main differences from that example: Tab does not choose the highlighted option, ArrowUp opens on the selected option or else the last enabled one, Home and End do nothing on the closed trigger, and typing on the closed trigger selects a match without opening the list. With hasSearch, the search input in the open list is the combobox: typing filters the list, the arrows, PageUp and PageDown move the highlight, Home and End move the caret, and Enter selects.',
+      },
+      {
+        guidance: true,
+        description:
           'Use sections and dividers to organize options when the list exceeds ~8 items.',
       },
       {
@@ -580,6 +596,11 @@ export const docsDense = {
         guidance: true,
         description:
           'Provide a visible label so users understand what they are selecting.',
+      },
+      {
+        guidance: true,
+        description:
+          'Selector uses the roles of the WAI-ARIA APG select-only combobox example (https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-select-only/): the trigger is the combobox, and the open list is a listbox named by the label. ArrowDown, ArrowUp, Enter or Space opens the list; in the open list the arrows move the highlight, Home, End, PageUp and PageDown jump to the first or last option, Enter or Space selects and closes, and Escape or Tab closes without a change. The main differences from that example: Tab does not choose the highlighted option, ArrowUp opens on the selected option or else the last enabled one, Home and End do nothing on the closed trigger, and typing on the closed trigger selects a match without opening the list. With hasSearch, the search input in the open list is the combobox: typing filters the list, the arrows, PageUp and PageDown move the highlight, Home and End move the caret, and Enter selects.',
       },
       {
         guidance: true,

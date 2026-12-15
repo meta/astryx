@@ -62,7 +62,10 @@ import {
 import english from '../i18n/generated-english/Switch/Switch.generated';
 
 registerEnglishFallback(english);
-import {reducedMotionFadeConsts} from '../motion/reducedMotion.stylex';
+import {
+  reducedMotionFadeConsts,
+  reducedMotionTransform,
+} from '../motion/reducedMotion.stylex';
 import {
   interactionOverlayStyles,
   pressVars,
@@ -139,13 +142,12 @@ const trackSizeStyles = stylex.create({
 
 // The thumb's size: a private variable when a theme sizes the thumb
 // (`width` and `height` on `switch-thumb`, through the derived-variable
-// registry), else the size's own. Its touch rest reads the same value, so the
-// thumb sits as far from the track's end as from its top and bottom.
-const thumbWidth = (px: number) => `var(--_switch-thumb-width, ${px}px)`;
-const thumbHeight = (px: number) => `var(--_switch-thumb-height, ${px}px)`;
-// The gap between a thumb and the track's end under a finger: the gap above
-// and below it, from the track's height (100cqb).
-const restInset = (px: number) => `calc(50cqb - ${thumbWidth(px)} / 2)`;
+// registry), else the size's own. Its touch rest reads the same value.
+// The thumb then sits as far from the track's end as from its top and
+// bottom (100cqb is the track's height). Write these values out. An app's
+// Babel preset can turn a helper arrow into a function expression, and
+// StyleX cannot evaluate that.
+
 // The thumb's place with a mouse, from where the track's padding puts it:
 // as far from its end as from the top and bottom. The padding cancels out:
 // 100cqi and 100cqb read the track's content box, and 50% is the thumb.
@@ -158,9 +160,12 @@ const ON_TRAVEL = 'calc(100cqi - 50cqb - 50%)';
 // scale alone; useSwitchTouch measures the box it renders.
 const thumbOffSizeStyles = stylex.create({
   sm: {
-    width: thumbWidth(THUMB_SIZE.sm.off),
-    height: thumbHeight(THUMB_SIZE.sm.off),
-    insetInlineStart: {default: null, [TOUCH]: restInset(THUMB_SIZE.sm.off)},
+    width: `var(--_switch-thumb-width, ${THUMB_SIZE.sm.off}px)`,
+    height: `var(--_switch-thumb-height, ${THUMB_SIZE.sm.off}px)`,
+    insetInlineStart: {
+      default: null,
+      [TOUCH]: `calc(50cqb - var(--_switch-thumb-width, ${THUMB_SIZE.sm.off}px) / 2)`,
+    },
     transform: {
       default: `translateX(${OFF_PLACE})`,
       ':is([dir="rtl"] *)': {
@@ -171,9 +176,12 @@ const thumbOffSizeStyles = stylex.create({
     },
   },
   md: {
-    width: thumbWidth(THUMB_SIZE.md.off),
-    height: thumbHeight(THUMB_SIZE.md.off),
-    insetInlineStart: {default: null, [TOUCH]: restInset(THUMB_SIZE.md.off)},
+    width: `var(--_switch-thumb-width, ${THUMB_SIZE.md.off}px)`,
+    height: `var(--_switch-thumb-height, ${THUMB_SIZE.md.off}px)`,
+    insetInlineStart: {
+      default: null,
+      [TOUCH]: `calc(50cqb - var(--_switch-thumb-width, ${THUMB_SIZE.md.off}px) / 2)`,
+    },
     transform: {
       default: `translateX(${OFF_PLACE})`,
       ':is([dir="rtl"] *)': {
@@ -187,10 +195,13 @@ const thumbOffSizeStyles = stylex.create({
 
 const thumbOnSizeStyles = stylex.create({
   sm: {
-    width: thumbWidth(THUMB_SIZE.sm.on),
-    height: thumbHeight(THUMB_SIZE.sm.on),
+    width: `var(--_switch-thumb-width, ${THUMB_SIZE.sm.on}px)`,
+    height: `var(--_switch-thumb-height, ${THUMB_SIZE.sm.on}px)`,
     insetInlineStart: {default: null, [TOUCH]: 'auto'},
-    insetInlineEnd: {default: null, [TOUCH]: restInset(THUMB_SIZE.sm.on)},
+    insetInlineEnd: {
+      default: null,
+      [TOUCH]: `calc(50cqb - var(--_switch-thumb-width, ${THUMB_SIZE.sm.on}px) / 2)`,
+    },
     // The thumb rests at the inline-start edge (flex-start, which flexbox
     // already mirrors under RTL). The on-state travel toward the inline-end
     // edge is a physical translateX, so it must flip sign under RTL — right
@@ -206,10 +217,13 @@ const thumbOnSizeStyles = stylex.create({
     },
   },
   md: {
-    width: thumbWidth(THUMB_SIZE.md.on),
-    height: thumbHeight(THUMB_SIZE.md.on),
+    width: `var(--_switch-thumb-width, ${THUMB_SIZE.md.on}px)`,
+    height: `var(--_switch-thumb-height, ${THUMB_SIZE.md.on}px)`,
     insetInlineStart: {default: null, [TOUCH]: 'auto'},
-    insetInlineEnd: {default: null, [TOUCH]: restInset(THUMB_SIZE.md.on)},
+    insetInlineEnd: {
+      default: null,
+      [TOUCH]: `calc(50cqb - var(--_switch-thumb-width, ${THUMB_SIZE.md.on}px) / 2)`,
+    },
     transform: {
       default: `translateX(${ON_TRAVEL})`,
       ':is([dir="rtl"] *)': {
@@ -586,7 +600,7 @@ const styles = stylex.create({
     // Under reduced motion nothing slides: under a finger the thumb
     // cross-fades through the animator, and with a mouse it moves at once.
     transitionDuration: {
-      default: durationVars['--duration-fast'],
+      default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor})`,
       '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': '0s',
       '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
         '0s',
@@ -966,7 +980,7 @@ export function Switch({
   if (status?.message) {
     describedByParts.push(statusMessageID);
   }
-  if (showsDisabledMessage) {
+  if (showsDisabledMessage && disabledMessageTooltip.describedBy) {
     describedByParts.push(disabledMessageTooltip.describedBy);
   }
   const ariaDescribedBy =

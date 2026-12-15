@@ -278,7 +278,7 @@ describe.each(Object.entries(WORKFLOWS))(
       // The core benchmark is not a Lab test (spec:AST-030 FR26).
       expect(isolated.if).toBe(
         share.if
-          ? `matrix.shard == 1 && ${share.if} && steps.scope.outputs.lab_only != 'true'`
+          ? `matrix.shard == 1 && ${share.if} && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'`
           : 'matrix.shard == 1',
       );
     });
@@ -801,7 +801,7 @@ describe('full component typechecks', () => {
 
   it('keeps the previous list for a head that predates pnpm typecheck', () => {
     const step = load('ci.yml').jobs.typecheck.steps.find(
-      candidate => candidate.name === 'Typecheck every package',
+      candidate => candidate.name === 'Typecheck the packages in scope',
     );
     expect(step.env.WORKFLOW_SHA).toBe('${{ github.sha }}');
     expect(step.run).toContain(

@@ -21,17 +21,17 @@ import {themeProps} from '../utils/themeProps';
 import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 
 describe('FieldLabel', () => {
-  it('sets the label in the semibold weight', () => {
+  it('sets the label in the medium weight', () => {
     // A 500 weight resolves to the regular face in fonts with no 500 face.
     render(<FieldLabel label="Email" inputID="email-input" />);
     const label = screen.getByText('Email').closest('label');
     expect(label).not.toBeNull();
     expect(declaredValue(label as Element, 'font-weight')).toBe(
-      'var(--font-weight-semibold)',
+      'var(--font-weight-medium)',
     );
   });
 
-  it('draws the label in the primary text colour and its description in the secondary', () => {
+  it('draws the label, its description and its optionality marker in the secondary text colour', () => {
     render(
       <FieldLabel
         label="Email"
@@ -41,10 +41,13 @@ describe('FieldLabel', () => {
       />,
     );
     const label = screen.getByText('Email').closest('label') as Element;
-    expect(declaredValue(label, 'color')).toBe('var(--color-text-primary)');
-    expect(declaredValue(screen.getByText('We never share it'), 'color')).toBe(
-      'var(--color-text-secondary)',
-    );
+    expect(declaredValue(label, 'color')).toBe('var(--color-text-secondary)');
+    expect(
+      declaredValue(
+        screen.getByText('We never share it').parentElement!,
+        'color',
+      ),
+    ).toBe('var(--color-text-secondary)');
     const marker = screen.getByText('Optional').closest('span') as Element;
     expect(declaredValue(marker, 'color')).toBe('var(--color-text-secondary)');
   });
@@ -390,6 +393,20 @@ describe('FieldLabel', () => {
       expect(document.getElementById('ctrl')).toHaveFocus();
     });
 
+    it('does not forward a click on a disclosure summary in a ReactNode description', async () => {
+      const user = userEvent.setup();
+      const onClick = renderWithControl({
+        description: (
+          <details>
+            <summary>Why we ask</summary>
+            For receipts
+          </details>
+        ),
+      });
+      await user.click(screen.getByText('Why we ask'));
+      expect(onClick).not.toHaveBeenCalled();
+    });
+
     it('does NOT forward description clicks for a group label', async () => {
       const user = userEvent.setup();
       const onClick = renderWithControl({isGroupLabel: true});
@@ -451,5 +468,33 @@ describe('FieldLabel', () => {
       const label = screen.getByText('Email').closest('label');
       expect(label).not.toHaveAttribute('data-layout');
     });
+  });
+});
+
+describe('FieldLabel caller text direction', () => {
+  it('adds no direction span to a hidden label or its description', () => {
+    render(
+      <div dir="rtl">
+        <FieldLabel
+          label="Prefix https://"
+          description="Prefix https://"
+          inputID="hidden"
+          isLabelHidden
+        />
+      </div>,
+    );
+    expect(document.querySelector('[dir="ltr"]')).toBeNull();
+    expect(screen.getAllByText('Prefix https://')).toHaveLength(2);
+  });
+
+  it('marks a visible label with plain text left to right', () => {
+    render(
+      <div dir="rtl">
+        <FieldLabel label="Prefix https://" inputID="shown" />
+      </div>,
+    );
+    expect(document.querySelector('span[dir="ltr"]')).toHaveTextContent(
+      'Prefix https://',
+    );
   });
 });

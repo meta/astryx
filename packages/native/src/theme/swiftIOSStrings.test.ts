@@ -1,10 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import {
   SWIFT_IOS_STRINGS_DIR,
+  readCoreCatalog,
   renderSwiftIOSStrings,
 } from '../../scripts/swift-ios-strings.mjs';
 
@@ -30,7 +32,7 @@ describe('swift-ios localized strings', () => {
     );
   });
 
-  it('carries the field messages TextInput speaks, falling back to English where a catalog lacks one', () => {
+  it('carries the field messages TextInput speaks', () => {
     const files = renderSwiftIOSStrings();
     const english = files['en.lproj/Localizable.strings'] ?? '';
     for (const line of [
@@ -42,10 +44,32 @@ describe('swift-ios localized strings', () => {
     ]) {
       expect(english).toContain(line);
     }
-    // af-ZA has no clear tip yet; the app reads the English value in code.
-    expect(files['af.lproj/Localizable.strings']).not.toContain(
-      '@astryx.inputClearButton.tooltip',
-    );
+  });
+
+  it('leaves a message out of a locale whose catalog lacks it', () => {
+    const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'swift-ios-'));
+    try {
+      const german = readCoreCatalog('de-DE');
+      delete german['@astryx.inputClearButton.tooltip'];
+      fs.writeFileSync(
+        path.join(fixture, 'en.json'),
+        JSON.stringify(readCoreCatalog('en')),
+      );
+      fs.writeFileSync(
+        path.join(fixture, 'de-DE.json'),
+        JSON.stringify(german),
+      );
+      const files = renderSwiftIOSStrings(fixture);
+      // The app reads the English value in code for a missing message.
+      expect(files['de.lproj/Localizable.strings']).not.toContain(
+        '@astryx.inputClearButton.tooltip',
+      );
+      expect(files['en.lproj/Localizable.strings']).toContain(
+        '@astryx.inputClearButton.tooltip',
+      );
+    } finally {
+      fs.rmSync(fixture, {recursive: true, force: true});
+    }
   });
 
   it("keeps the committed files in sync with core's catalogs", () => {

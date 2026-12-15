@@ -3,16 +3,16 @@
 /**
  * @file Tests for the page's script in a rendered file: every render carries
  * the page's own script, which draws the live page over its markup in a
- * browser, and the file stays one self-describing, reversible file. Also how
- * the render refuses when esbuild, the CLI's dependency that builds the
- * script, is missing.
+ * browser, and the file stays one self-describing, reversible file. Also
+ * which esbuild builds the script, the CLI's esbuild-wasm included, and how
+ * the render refuses when no esbuild can.
  */
 
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {JSDOM, VirtualConsole} from 'jsdom';
-import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
+import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 import {render} from './render.mjs';
 import {doctor} from '../doctor/doctor.mjs';
 import {
@@ -21,14 +21,12 @@ import {
   SOURCE_TYPE,
 } from '../../foundation/render/source-block.mjs';
 import {ROOT_ID, scriptSafe} from '../../foundation/render/client-bundle.mjs';
-import {
-  ESBUILD_MISSING,
-  findEsbuild,
-} from '../../foundation/render/esbuild-dependency.mjs';
+import {CLI_DIR, findEsbuild} from '../../foundation/render/esbuild-dependency.mjs';
+import {findInstalledPackage} from '../../foundation/fs/paths.mjs';
 import {CARRY_ATTR, RenderError, renderPage} from '../../foundation/render/render-page.mjs';
 import {cliVersion} from '../../foundation/integrations/cli-peer-version.mjs';
 import {runCli} from '../../test-utils/run-cli.mjs';
-import {pageDom, pageDrawn} from '../../test-utils/page-dom.mjs';
+import {pageDom, pageDrawn, pageTasks, pageWaitFor} from '../../test-utils/page-dom.mjs';
 import {
   makeLinkedFixture,
   removeLinkedFixture,
@@ -109,11 +107,16 @@ afterAll(() => {
 });
 
 describe("a render, which carries the page's script", () => {
-  it('reports the script it carried', () => {
+  it('reports the script it carried, and which esbuild built it', () => {
     expect(result.type).toBe('render.page');
     expect(result.data.scriptBytes).toBeGreaterThan(10_000);
     expect(result.data.scriptModules).toBeGreaterThan(3);
     expect(result.data.bytes).toBe(Buffer.byteLength(html));
+    expect(result.data.esbuild).toEqual({
+      build: expect.stringMatching(/^esbuild(-wasm)?$/),
+      version: expect.stringMatching(/^0\.28\.\d+$/),
+      reason: expect.any(String),
+    });
   });
 
   it('puts the markup in the element the script draws into, and the script after the embedded source', () => {
@@ -217,12 +220,11 @@ import '@astryxdesign/core/astryx.css';
     // A module script would run the module in strict mode, where the write throws.
     expect(file).not.toContain('<script type="module">');
     expect(file.slice(file.lastIndexOf('-->\n<script>'))).toMatch(/^-->\n<script>[^<]/);
-    const dom = new JSDOM(file, {runScripts: 'dangerously', pretendToBeVisual: true});
-    await new Promise(resolve => dom.window.setTimeout(resolve, 100));
+    const dom = await pageDom(file);
+    await pageDrawn(dom);
     const button = /** @type {HTMLButtonElement} */ (dom.window.document.querySelector(`#${ROOT_ID} button`));
     button.click();
-    await new Promise(resolve => dom.window.setTimeout(resolve, 50));
-    expect(button.textContent).toBe('Count 1');
+    await pageWaitFor(() => expect(button.textContent).toBe('Count 1'));
     dom.window.close();
   }, 120_000);
 
@@ -272,8 +274,6 @@ import '@astryxdesign/core/astryx.css';
     dom.window.addEventListener('error', e =>
       errors.push(String(/** @type {any} */ (e).message)),
     );
-    const settle = () =>
-      new Promise(resolve => dom.window.setTimeout(resolve, 50));
     await pageDrawn(dom);
     const doc = dom.window.document;
     const root = /** @type {HTMLElement} */ (doc.getElementById(ROOT_ID));
@@ -282,11 +282,9 @@ import '@astryxdesign/core/astryx.css';
       doc.querySelector('button')
     );
     button.click();
-    await settle();
-    expect(root.textContent).toContain('Clicked 1 times');
+    await pageWaitFor(() => expect(root.textContent).toContain('Clicked 1 times'));
     button.click();
-    await settle();
-    expect(root.textContent).toContain('Clicked 2 times');
+    await pageWaitFor(() => expect(root.textContent).toContain('Clicked 2 times'));
     expect(errors).toEqual([]);
     dom.window.close();
   });
@@ -317,8 +315,7 @@ import '@astryxdesign/core/astryx.css';
     await pageDrawn(dom);
     const link = [...dom.window.document.querySelectorAll('a')].find(a => a.textContent === 'Members');
     link?.dispatchEvent(new dom.window.MouseEvent('click', {bubbles: true, cancelable: true, button: 0}));
-    await new Promise(resolve => dom.window.setTimeout(resolve, 20));
-    expect(dom.window.location.hash).toBe('#members');
+    await pageWaitFor(() => expect(dom.window.location.hash).toBe('#members'));
     dom.window.close();
   }, 120_000);
 
@@ -331,6 +328,7 @@ export default function Page() {
   useEffect(() => {
     const onHash = () => setHash(window.location.hash || 'top');
     window.addEventListener('hashchange', onHash);
+    setHash('listening');
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
   return (
@@ -364,8 +362,9 @@ import '@astryxdesign/core/astryx.css';
       '<head><base href="https://viewer.test/board">',
     );
     const dom = await pageDom(file, {url: 'about:srcdoc'});
-    await pageDrawn(dom);
     const doc = dom.window.document;
+    // The page hears hashchange once its effect has run.
+    await pageWaitFor(() => expect(doc.getElementById('hash')?.textContent).toBe('listening'));
     const click = (/** @type {string} */ text) => {
       const link = [...doc.querySelectorAll('a')].find(
         a => a.textContent === text,
@@ -385,7 +384,7 @@ import '@astryxdesign/core/astryx.css';
     /** @type {any} */ (dom.window).stillHere = true;
     const entries = dom.window.history.length;
     expect(click('All').defaultPrevented).toBe(true);
-    await new Promise(resolve => dom.window.setTimeout(resolve, 20));
+    await pageTasks(dom);
     expect(dom.window.location.href).toBe('about:srcdoc#');
     expect(/** @type {any} */ (dom.window).stillHere).toBe(true);
     // A new place adds a history entry, as in a tab, so Back stays in the file.
@@ -393,11 +392,11 @@ import '@astryxdesign/core/astryx.css';
     // A link whose handler stops the click on its way still moves inside the
     // file, and the card around it never hears the click.
     expect(click('Stopped').defaultPrevented).toBe(true);
-    await new Promise(resolve => dom.window.setTimeout(resolve, 20));
+    await pageTasks(dom);
     expect(dom.window.location.href).toBe('about:srcdoc#big');
-    expect(doc.getElementById('hash')?.textContent).toBe('#big');
+    await pageWaitFor(() => expect(doc.getElementById('hash')?.textContent).toBe('#big'));
     expect(click('Big only').defaultPrevented).toBe(true);
-    await new Promise(resolve => dom.window.setTimeout(resolve, 20));
+    await pageTasks(dom);
     expect(dom.window.location.href).toBe('about:srcdoc#big');
     expect(doc.getElementById('hash')?.textContent).toBe('#big');
     // A link whose handler stops the click and cancels it without
@@ -408,38 +407,38 @@ import '@astryxdesign/core/astryx.css';
       '<a id="rv" href="#café" onclick="event.stopPropagation(); event.returnValue = false">Return value</a>';
     click('False');
     click('Return value');
-    await new Promise(resolve => dom.window.setTimeout(resolve, 20));
+    await pageTasks(dom);
     expect(dom.window.location.href).toBe('about:srcdoc#big');
     // The same link again is a move to the same place, still inside the file.
     expect(click('Big only').defaultPrevented).toBe(true);
-    await new Promise(resolve => dom.window.setTimeout(resolve, 20));
+    await pageTasks(dom);
     expect(dom.window.location.href).toBe('about:srcdoc#big');
     // An id the address encodes, and one that is not encoded text.
     click('Café');
-    await new Promise(resolve => dom.window.setTimeout(resolve, 20));
+    await pageTasks(dom);
     expect(dom.window.location.hash).toBe('#caf%C3%A9');
     expect(click('Café').defaultPrevented).toBe(true);
     click('Hundred');
-    await new Promise(resolve => dom.window.setTimeout(resolve, 20));
+    await pageTasks(dom);
     expect(dom.window.location.href).toBe('about:srcdoc#100%');
     click('Big only');
-    await new Promise(resolve => dom.window.setTimeout(resolve, 20));
+    await pageTasks(dom);
     expect(dom.window.location.hash).toBe('#big');
     // A link whose own handler clicks another element first still moves
     // inside the file once its own click reaches the window.
     click('Big only');
-    await new Promise(resolve => dom.window.setTimeout(resolve, 20));
+    await pageTasks(dom);
     expect(click('Open then go').defaultPrevented).toBe(true);
-    await new Promise(resolve => dom.window.setTimeout(resolve, 20));
+    await pageTasks(dom);
     expect(dom.window.location.href).toBe('about:srcdoc#caf%C3%A9');
     click('Big only');
-    await new Promise(resolve => dom.window.setTimeout(resolve, 20));
+    await pageTasks(dom);
     // A listener the page adds on the window after the file's script still
     // cancels the move.
     const cancel = (/** @type {Event} */ e) => e.preventDefault();
     dom.window.addEventListener('click', cancel);
     click('All');
-    await new Promise(resolve => dom.window.setTimeout(resolve, 20));
+    await pageTasks(dom);
     expect(dom.window.location.hash).toBe('#big');
     dom.window.removeEventListener('click', cancel);
     // A handler the page adds on the document after the file's script still
@@ -447,17 +446,16 @@ import '@astryxdesign/core/astryx.css';
     const stop = (/** @type {Event} */ e) => e.preventDefault();
     doc.addEventListener('click', stop);
     click('All');
-    await new Promise(resolve => dom.window.setTimeout(resolve, 20));
+    await pageTasks(dom);
     expect(dom.window.location.hash).toBe('#big');
     doc.removeEventListener('click', stop);
     click('All');
-    await new Promise(resolve => dom.window.setTimeout(resolve, 20));
+    await pageTasks(dom);
     expect(dom.window.location.href.startsWith('about:srcdoc')).toBe(true);
     expect(dom.window.location.hash).toBe('');
     // A link the page handles itself keeps its own way.
     click('Own');
-    await new Promise(resolve => dom.window.setTimeout(resolve, 20));
-    expect(doc.getElementById('hash')?.textContent).toBe('handled');
+    await pageWaitFor(() => expect(doc.getElementById('hash')?.textContent).toBe('handled'));
     expect(dom.window.location.hash).toBe('');
     dom.window.close();
   }, 120_000);
@@ -510,7 +508,7 @@ import '@astryxdesign/core/astryx.css';
     const input = dom.window.document.querySelector(
       'input[aria-label="Search"]',
     );
-    expect(dom.window.document.activeElement).toBe(input);
+    await pageWaitFor(() => expect(dom.window.document.activeElement).toBe(input));
     dom.window.close();
   });
 
@@ -552,8 +550,6 @@ import '@astryxdesign/core/astryx.css';
       '<a href="https://example.com/self" target="_self">Self</a>',
     );
     const dom = await pageDom(file);
-    const settle = () =>
-      new Promise(resolve => dom.window.setTimeout(resolve, 50));
     await pageDrawn(dom);
     const doc = dom.window.document;
     const sent = () => doc.getElementById('sent')?.textContent;
@@ -568,8 +564,7 @@ import '@astryxdesign/core/astryx.css';
     expect(docs.getAttribute('target')).toBe('_blank');
     expect(docs.getAttribute('rel')).toBe('noopener noreferrer');
     /** @type {HTMLButtonElement} */ (doc.querySelector('button')).click();
-    await settle();
-    expect(sent()).toBe('empty');
+    await pageWaitFor(() => expect(sent()).toBe('empty'));
     doc.querySelector('input[aria-label="Search"]')?.dispatchEvent(
       new dom.window.KeyboardEvent('keydown', {
         key: 'Enter',
@@ -577,8 +572,7 @@ import '@astryxdesign/core/astryx.css';
         cancelable: true,
       }),
     );
-    await settle();
-    expect(sent()).toBe('searched');
+    await pageWaitFor(() => expect(sent()).toBe('searched'));
     dom.window.close();
   }, 120_000);
 
@@ -625,7 +619,7 @@ import '@astryxdesign/core/astryx.css';
     expect(script.split(other.toString('base64')).length - 1).toBe(1);
     const dom = await pageDom(file);
     // The script drew the page: only its effect sets the marker.
-    await vi.waitFor(() =>
+    await pageWaitFor(() =>
       expect(
         dom.window.document
           .querySelector(`#${ROOT_ID} main`)
@@ -751,13 +745,11 @@ import '@astryxdesign/core/astryx.css';
     expect(file).not.toContain('__astryxCandidate');
     const dataOf = (/** @type {number} */ n) => `data:image/png;base64,${Buffer.concat([png, Buffer.from([n])]).toString('base64')}`;
     const dom = await pageDom(file);
-    const settle = () => new Promise(resolve => dom.window.setTimeout(resolve, 100));
     await pageDrawn(dom);
     const doc = dom.window.document;
     expect(doc.querySelector(`#${ROOT_ID} img[alt="Logo"]`)?.getAttribute('src')).toBe(dataOf(1));
     /** @type {HTMLButtonElement} */ (doc.querySelector(`#${ROOT_ID} button`)).click();
-    await settle();
-    expect(doc.querySelector(`#${ROOT_ID} img[alt="Later"]`)?.getAttribute('src')).toBe(dataOf(2));
+    await pageWaitFor(() => expect(doc.querySelector(`#${ROOT_ID} img[alt="Later"]`)?.getAttribute('src')).toBe(dataOf(2)));
     dom.window.close();
   }, 120_000);
 
@@ -788,13 +780,11 @@ import '@astryxdesign/core/astryx.css';
     await render('src/order/page.tsx', {cwd: dir, out: 'order.html'});
     const data = `data:image/png;base64,${png.toString('base64')}`;
     const dom = await pageDom(read('order.html'));
-    const settle = () => new Promise(resolve => dom.window.setTimeout(resolve, 100));
     await pageDrawn(dom);
     const doc = dom.window.document;
     expect(doc.querySelector(`#${ROOT_ID} img[alt="Logo"]`)?.getAttribute('src')).toBe(data);
     /** @type {HTMLButtonElement} */ (doc.querySelector(`#${ROOT_ID} button`)).click();
-    await settle();
-    expect(doc.querySelector(`#${ROOT_ID} img[alt="Later"]`)?.getAttribute('src')).toBe(data);
+    await pageWaitFor(() => expect(doc.querySelector(`#${ROOT_ID} img[alt="Later"]`)?.getAttribute('src')).toBe(data));
     dom.window.close();
   }, 120_000);
 
@@ -1080,14 +1070,11 @@ export default function Notice() {
     expect(file).toContain('.astryx-banner-icon{outline-style:dotted}');
     expect(file).not.toContain('.astryx-never-a-part');
     const dom = await pageDom(file);
-    const settle = () =>
-      new Promise(resolve => dom.window.setTimeout(resolve, 50));
     await pageDrawn(dom);
     const doc = dom.window.document;
     /** @type {HTMLButtonElement} */ (doc.querySelector('button')).click();
-    await settle();
+    await pageWaitFor(() => expect(doc.querySelector(`#${ROOT_ID} .astryx-banner-icon`)).not.toBeNull());
     const icon = doc.querySelector(`#${ROOT_ID} .astryx-banner-icon`);
-    expect(icon).not.toBeNull();
     expect(
       dom.window.getComputedStyle(/** @type {Element} */ (icon)).outlineStyle,
     ).toBe('dotted');
@@ -1150,14 +1137,12 @@ import '@astryxdesign/core/astryx.css';
       expect.arrayContaining(['public/pics/later.png', 'src/near.png']),
     );
     const dom = await pageDom(read('drawn-later.html'));
-    const settle = () => new Promise(resolve => dom.window.setTimeout(resolve, 100));
     await pageDrawn(dom);
     const doc = dom.window.document;
     expect(doc.querySelectorAll(`#${ROOT_ID} img`)).toHaveLength(0);
     /** @type {HTMLButtonElement} */ (doc.querySelector(`#${ROOT_ID} button`)).click();
-    await settle();
+    await pageWaitFor(() => expect(doc.querySelectorAll(`#${ROOT_ID} img`)).toHaveLength(2));
     const srcs = [...doc.querySelectorAll(`#${ROOT_ID} img`)].map(img => img.getAttribute('src'));
-    expect(srcs).toHaveLength(2);
     for (const src of srcs) expect(src).toMatch(/^data:image\/png;base64,/);
     dom.window.close();
     const back = /** @type {any} */ (
@@ -1186,13 +1171,13 @@ import '@astryxdesign/core/astryx.css';
     );
     await render('escaped-later/page.tsx', {cwd: dir, out: 'escaped-later.html'});
     const dom = await pageDom(read('escaped-later.html'));
-    const settle = () => new Promise(resolve => dom.window.setTimeout(resolve, 100));
     await pageDrawn(dom);
     const doc = dom.window.document;
     /** @type {HTMLButtonElement} */ (doc.querySelector(`#${ROOT_ID} button`)).click();
-    await settle();
-    expect(doc.querySelector(`#${ROOT_ID} img[alt="Later"]`)?.getAttribute('src')).toBe(
-      `data:image/png;base64,${png.toString('base64')}`,
+    await pageWaitFor(() =>
+      expect(doc.querySelector(`#${ROOT_ID} img[alt="Later"]`)?.getAttribute('src')).toBe(
+        `data:image/png;base64,${png.toString('base64')}`,
+      ),
     );
     dom.window.close();
     const back = /** @type {any} */ (await render('escaped-later.html', {cwd: dir, reverse: true, out: 'escaped-later-back/page.tsx'}));
@@ -1226,16 +1211,16 @@ import '@astryxdesign/core/astryx.css';
     );
     await render('two-folders/page.tsx', {cwd: dir, out: 'two-folders.html'});
     const dom = await pageDom(read('two-folders.html'));
-    const settle = () => new Promise(resolve => dom.window.setTimeout(resolve, 100));
     await pageDrawn(dom);
     const doc = dom.window.document;
     /** @type {HTMLButtonElement} */ (doc.querySelector(`#${ROOT_ID} button`)).click();
-    await settle();
     // In a browser both strings name the page folder's photo.png, so both show it.
     const page = `data:image/png;base64,${own(3).toString('base64')}`;
-    for (const alt of ['CardA', 'CardB']) {
-      expect(doc.querySelector(`#${ROOT_ID} img[alt="${alt}"]`)?.getAttribute('src')).toBe(page);
-    }
+    await pageWaitFor(() => {
+      for (const alt of ['CardA', 'CardB']) {
+        expect(doc.querySelector(`#${ROOT_ID} img[alt="${alt}"]`)?.getAttribute('src')).toBe(page);
+      }
+    });
     dom.window.close();
     // Each module's own photo.png is still carried, so a restore lays it out beside the module.
     const back = /** @type {any} */ (await render('two-folders.html', {cwd: dir, reverse: true, out: 'two-folders-back/page.tsx'}));
@@ -1331,10 +1316,15 @@ import '@astryxdesign/core/astryx.css';
 `,
     );
     await render('src/throws.tsx', {cwd: dir, out: 'throws.html'});
-    const dom = await pageDom(read('throws.html'), {
-      virtualConsole: new VirtualConsole(),
+    // React reports the error its boundary caught on the console.
+    let thrown = false;
+    const virtualConsole = new VirtualConsole();
+    virtualConsole.on('error', () => {
+      thrown = true;
     });
-    await pageDrawn(dom);
+    const dom = await pageDom(read('throws.html'), {virtualConsole});
+    // The effect throws after React draws: read the page once it has.
+    await pageWaitFor(() => expect(thrown).toBe(true));
     const root = dom.window.document.getElementById(ROOT_ID);
     expect(root?.textContent).toContain('Saved notes');
     expect(root?.textContent).toContain('Kept on screen');
@@ -1360,8 +1350,6 @@ import '@astryxdesign/core/astryx.css';
 `,
     );
     await render('src/copy.tsx', {cwd: dir, out: 'copy.html'});
-    const settle = (/** @type {any} */ dom) =>
-      new Promise(resolve => dom.window.setTimeout(resolve, 100));
     /**
      * @param {boolean} works
      * @param {(window: any) => void} [frame] what the frame gives the page
@@ -1396,22 +1384,24 @@ import '@astryxdesign/core/astryx.css';
       working.dom.window.document.querySelectorAll('button');
     copyButton.click();
     pasteButton.click();
-    await settle(working.dom);
-    expect(working.copied).toEqual(['a,b\n1,2']);
-    expect(
-      working.dom.window.document.getElementById('status')?.textContent,
-    ).toBe('copied');
-    expect(
-      working.dom.window.document.getElementById('read')?.textContent,
-    ).toBe('NotAllowedError');
+    await pageWaitFor(() => {
+      expect(working.copied).toEqual(['a,b\n1,2']);
+      expect(
+        working.dom.window.document.getElementById('status')?.textContent,
+      ).toBe('copied');
+      expect(
+        working.dom.window.document.getElementById('read')?.textContent,
+      ).toBe('NotAllowedError');
+    });
     working.dom.window.close();
     const refused = await open(false);
     await pageDrawn(refused.dom);
     refused.dom.window.document.querySelector('button')?.click();
-    await settle(refused.dom);
-    expect(
-      refused.dom.window.document.getElementById('status')?.textContent,
-    ).toBe('NotAllowedError');
+    await pageWaitFor(() =>
+      expect(
+        refused.dom.window.document.getElementById('status')?.textContent,
+      ).toBe('NotAllowedError'),
+    );
     refused.dom.window.close();
     // Where the Clipboard API is there but refuses the write, or the frame's
     // policy refuses clipboard-write, the copy command copies, as Core's hook does.
@@ -1447,11 +1437,12 @@ import '@astryxdesign/core/astryx.css';
       const page = await open(true, frame);
       await pageDrawn(page.dom);
       page.dom.window.document.querySelector('button')?.click();
-      await settle(page.dom);
-      expect(page.copied).toEqual(['a,b\n1,2']);
-      expect(
-        page.dom.window.document.getElementById('status')?.textContent,
-      ).toBe('copied');
+      await pageWaitFor(() => {
+        expect(page.copied).toEqual(['a,b\n1,2']);
+        expect(
+          page.dom.window.document.getElementById('status')?.textContent,
+        ).toBe('copied');
+      });
       page.dom.window.close();
     }
     expect(asked).toEqual(['a,b\n1,2']);
@@ -1479,18 +1470,18 @@ import '@astryxdesign/core/astryx.css';
 `,
     );
     await render('src/filter.tsx', {cwd: dir, out: 'filter.html'});
-    const settle = (/** @type {any} */ dom) =>
-      new Promise(resolve => dom.window.setTimeout(resolve, 100));
     // An opaque origin, as in a frame without allow-same-origin: storage throws.
     const blocked = await pageDom(read('filter.html'));
     await pageDrawn(blocked);
     const doc = blocked.window.document;
     expect(doc.getElementById('filter')?.textContent).toBe('all');
     /** @type {HTMLButtonElement} */ (doc.querySelector('button')).click();
-    await settle(blocked);
-    expect(doc.getElementById('filter')?.textContent).toBe('open');
-    expect(blocked.window.localStorage.getItem('filter')).toBe('open');
-    expect(blocked.window.sessionStorage.getItem('seen')).toBe('1');
+    // The page writes storage in an effect after it draws the new filter.
+    await pageWaitFor(() => {
+      expect(doc.getElementById('filter')?.textContent).toBe('open');
+      expect(blocked.window.localStorage.getItem('filter')).toBe('open');
+      expect(blocked.window.sessionStorage.getItem('seen')).toBe('1');
+    });
     // Items read, write, list and delete as properties, as in the browser's storage.
     const stored = /** @type {any} */ (blocked.window.localStorage);
     stored.theme = 'dark';
@@ -1509,181 +1500,214 @@ import '@astryxdesign/core/astryx.css';
     const real = open.window.localStorage;
     await pageDrawn(open);
     expect(open.window.localStorage).toBe(real);
-    expect(real.getItem('filter')).toBe('all');
+    await pageWaitFor(() => expect(real.getItem('filter')).toBe('all'));
     open.window.close();
   }, 120_000);
 
-  it('refuses a named import its module does not export, as a build does, naming the file and line', async () => {
-    put('src/lib-x.ts', 'export const a = 1;\n');
-    put(
-      'src/no-export.tsx',
-      "import {a, b} from './lib-x';\nexport default function Page() { return <p>{a}{String(b)}</p>; }\nimport '@astryxdesign/core/astryx.css';\n",
-    );
-    const local = await errorOf(() =>
-      render('src/no-export.tsx', {cwd: dir, out: 'no-export.html'}),
-    );
-    expect(local?.code).toBe('ERR_RENDER_COMPILE');
-    expect(local?.message).toContain('(src/no-export.tsx, line 1): ./lib-x has no export b');
-    put(
-      'src/no-token.tsx',
-      "import * as stylex from '@stylexjs/stylex';\nimport {colors} from '@astryxdesign/core/theme/tokens.stylex';\nconst styles = stylex.create({p: {color: colors.text}});\nexport default function Page() { return <p {...stylex.props(styles.p)}>x</p>; }\n",
-    );
-    const token = await errorOf(() =>
-      render('src/no-token.tsx', {cwd: dir, out: 'no-token.html'}),
-    );
-    expect(token?.code).toBe('ERR_RENDER_COMPILE');
-    expect(token?.message).toContain(
-      '(src/no-token.tsx, line 2): @astryxdesign/core/theme/tokens.stylex has no export colors',
-    );
-    expect(token?.message).not.toMatch(/\/home\/|\/tmp\//);
-    expect(fs.existsSync(path.join(dir, 'no-token.html'))).toBe(false);
-    put(
-      'src/no-component.tsx',
-      "import {Button, Chart, type ButtonProps} from '@astryxdesign/core';\nimport {helper, type Shape} from './lib-y';\nconst props: ButtonProps = {label: 'Go'};\nconst shape: Shape = {n: helper()};\nexport default function Page() { return <main><Button {...props} /><Chart data={[shape]} /></main>; }\n",
-    );
-    put(
-      'src/lib-y.ts',
-      'export type Shape = {n: number};\nexport const helper = () => 1;\nexport default function Y() { return null; }\nimport "@astryxdesign/core/astryx.css";\n',
-    );
-    const component = await errorOf(() =>
-      render('src/no-component.tsx', {cwd: dir, out: 'no-component.html'}),
-    );
-    expect(component?.code).toBe('ERR_RENDER_COMPILE');
-    expect(component?.message).toContain(
-      '(src/no-component.tsx, line 1): @astryxdesign/core has no export Chart',
-    );
-    put(
-      'src/no-member.tsx',
-      "import {Button} from '@astryxdesign/core/Button';\nexport default function Page() {\n  return <main><Button.Icon /></main>;\n}\n",
-    );
-    const member = await errorOf(() =>
-      render('src/no-member.tsx', {cwd: dir, out: 'no-member.html'}),
-    );
-    expect(member?.code).toBe('ERR_RENDER_COMPILE');
-    expect(member?.message).toContain(
-      '(src/no-member.tsx, line 3): @astryxdesign/core/Button has no export Button.Icon',
-    );
-    put(
-      'src/types-only.tsx',
-      "import {Button, ButtonProps} from '@astryxdesign/core/Button';\nimport Y, {helper} from './lib-y';\nconst props: ButtonProps = {label: String(helper())};\nexport default function Page() { return <main><Button {...props} /><Y /></main>; }\n",
-    );
-    await render('src/types-only.tsx', {cwd: dir, out: 'types-only.html'});
-    expect(fs.existsSync(path.join(dir, 'types-only.html'))).toBe(true);
-    // A parameter or a local binding named like an import is not the import.
-    put(
-      'src/shadowed.tsx',
-      [
-        "import {Button} from '@astryxdesign/core/Button';",
-        "import {Card} from '@astryxdesign/core/Card';",
-        'const Icon = () => <i>icon</i>;',
-        'function Row({Button}: {Button: any}) { return <Button.Icon />; }',
-        'const rows = [{Button: {Icon}}];',
-        'function Lede() { const Card = {Lede: () => <b>lede</b>}; return <Card.Lede />; }',
-        'export default function Page() {',
-        '  return <Card><Button label="Go" /><Row Button={{Icon}} />{rows.map(({Button}, i) => <Button.Icon key={i} />)}<Lede /></Card>;',
-        '}',
-        '',
-      ].join('\n'),
-    );
-    await render('src/shadowed.tsx', {cwd: dir, out: 'shadowed.html'});
-    expect(fs.existsSync(path.join(dir, 'shadowed.html'))).toBe(true);
-    // A type re-exported as a type or plainly, and a file the page reads as
-    // text, are no value uses.
-    put(
-      'src/types-re.ts',
-      "import {ButtonProps} from '@astryxdesign/core/Button';\nexport type {ButtonProps};\nexport {type ButtonProps as Props};\nexport {ButtonProps as Plain};\nexport const label = 'Go';\n",
-    );
-    put(
-      'src/snippet.tsx',
-      "import {Nope} from '@astryxdesign/core';\nexport const shown = <Nope />;\n",
-    );
-    put(
-      'src/re-and-raw.tsx',
-      "import {label, type ButtonProps} from './types-re';\nimport snippet from './snippet.tsx?raw';\nconst props: ButtonProps = {label};\nexport default function Page() { return <main><pre>{snippet}</pre><p>{props.label}</p></main>; }\nimport '@astryxdesign/core/astryx.css';\n",
-    );
-    await render('src/re-and-raw.tsx', {cwd: dir, out: 're-and-raw.html'});
-    expect(fs.existsSync(path.join(dir, 're-and-raw.html'))).toBe(true);
-    // A CommonJS module's exports are read by interop, as a bundler reads them.
-    put('src/lib-cjs.js', 'module.exports = {a: 1};\n');
-    put(
-      'src/from-cjs.tsx',
-      "import {a, b} from './lib-cjs.js';\nexport default function Page() { return <main>{a}{String(b)}</main>; }\nimport '@astryxdesign/core/astryx.css';\n",
-    );
-    await render('src/from-cjs.tsx', {cwd: dir, out: 'from-cjs.html'});
-    expect(fs.existsSync(path.join(dir, 'from-cjs.html'))).toBe(true);
-    // In JavaScript a plain re-export names a value, so a missing one is refused.
-    put(
-      'src/lib-js.js',
-      "import {Nope} from '@astryxdesign/core';\nexport {Nope};\nexport const ok = 'ok';\n",
-    );
-    put(
-      'src/js-re.tsx',
-      "import {ok} from './lib-js.js';\nexport default function Page() { return <main>{ok}</main>; }\nimport '@astryxdesign/core/astryx.css';\n",
-    );
-    const jsRe = await errorOf(() =>
-      render('src/js-re.tsx', {cwd: dir, out: 'js-re.html'}),
-    );
-    expect(jsRe?.code).toBe('ERR_RENDER_COMPILE');
-    expect(jsRe?.message).toContain(
-      '(src/lib-js.js, line 1): @astryxdesign/core has no export Nope',
-    );
-    // A package subpath the package does not export is refused as a build
-    // refuses it, with no installed path in the message.
-    put(
-      'src/no-subpath.tsx',
-      "import {Chart} from '@astryxdesign/core/Chart';\nexport default function Page() { return <main><Chart /></main>; }\n",
-    );
-    const subpath = await errorOf(() =>
-      render('src/no-subpath.tsx', {cwd: dir, out: 'no-subpath.html'}),
-    );
-    expect(subpath?.code).toBe('ERR_RENDER_COMPILE');
-    expect(subpath?.message).toBe(
-      'The page does not compile (src/no-subpath.tsx, line 1): @astryxdesign/core has no export ./Chart',
-    );
-    put(
-      'src/no-stylex-subpath.tsx',
-      "import * as stylex from '@stylexjs/stylex';\nimport {spacing} from '@astryxdesign/core/tokens/spacing.stylex';\nconst styles = stylex.create({p: {padding: spacing.md}});\nexport default function Page() { return <p {...stylex.props(styles.p)}>x</p>; }\n",
-    );
-    const stylexSubpath = await errorOf(() =>
-      render('src/no-stylex-subpath.tsx', {cwd: dir, out: 'no-stylex-subpath.html'}),
-    );
-    expect(stylexSubpath?.code).toBe('ERR_RENDER_COMPILE');
-    expect(stylexSubpath?.message).toBe(
-      'The page does not compile (src/no-stylex-subpath.tsx, line 2): @astryxdesign/core has no export ./tokens/spacing.stylex',
-    );
-    // A missing name the page calls as it loads is named as a build names it.
-    put('src/lib-load.ts', 'export const other = 1;\n');
-    put(
-      'src/load-call.tsx',
-      "import {other, makeLabel} from './lib-load';\nconst label = makeLabel(other);\nexport default function Page() { return <main>{label}</main>; }\nimport '@astryxdesign/core/astryx.css';\n",
-    );
-    const atLoad = await errorOf(() =>
-      render('src/load-call.tsx', {cwd: dir, out: 'load-call.html'}),
-    );
-    expect(atLoad?.code).toBe('ERR_RENDER_COMPILE');
-    expect(atLoad?.message).toContain(
-      '(src/load-call.tsx, line 1): ./lib-load has no export makeLabel',
-    );
-    // The script's build names a multi-line import's module, as the server does.
-    put(
-      'node_modules/esm-only/package.json',
-      JSON.stringify({name: 'esm-only', type: 'module', exports: './index.js'}),
-    );
-    put(
-      'node_modules/esm-only/index.js',
-      'export const shout = s => s.toUpperCase();\n',
-    );
-    put(
-      'src/script-only.tsx',
-      "import {\n  shout,\n  whisper,\n} from 'esm-only';\nexport default function Page() { return <button onClick={() => whisper(shout('a'))}>Go</button>; }\nimport '@astryxdesign/core/astryx.css';\n",
-    );
-    const scripted = await errorOf(() =>
-      render('src/script-only.tsx', {cwd: dir, out: 'script-only.html'}),
-    );
-    expect(scripted?.code).toBe('ERR_RENDER_COMPILE');
-    expect(scripted?.message).toContain(
-      '(src/script-only.tsx, line 3): esm-only has no export whisper',
-    );
+  describe('refuses a named import its module does not export, as a build does, naming the file and line', () => {
+    it("names a local module's missing export", async () => {
+      put('src/lib-x.ts', 'export const a = 1;\n');
+      put(
+        'src/no-export.tsx',
+        "import {a, b} from './lib-x';\nexport default function Page() { return <p>{a}{String(b)}</p>; }\nimport '@astryxdesign/core/astryx.css';\n",
+      );
+      const local = await errorOf(() =>
+        render('src/no-export.tsx', {cwd: dir, out: 'no-export.html'}),
+      );
+      expect(local?.code).toBe('ERR_RENDER_COMPILE');
+      expect(local?.message).toContain('(src/no-export.tsx, line 1): ./lib-x has no export b');
+    });
+
+    it('names a missing token of a Core StyleX subpath, with no installed path, and writes nothing', async () => {
+      put(
+        'src/no-token.tsx',
+        "import * as stylex from '@stylexjs/stylex';\nimport {colors} from '@astryxdesign/core/theme/tokens.stylex';\nconst styles = stylex.create({p: {color: colors.text}});\nexport default function Page() { return <p {...stylex.props(styles.p)}>x</p>; }\n",
+      );
+      const token = await errorOf(() =>
+        render('src/no-token.tsx', {cwd: dir, out: 'no-token.html'}),
+      );
+      expect(token?.code).toBe('ERR_RENDER_COMPILE');
+      expect(token?.message).toContain(
+        '(src/no-token.tsx, line 2): @astryxdesign/core/theme/tokens.stylex has no export colors',
+      );
+      expect(token?.message).not.toMatch(/\/home\/|\/tmp\//);
+      expect(fs.existsSync(path.join(dir, 'no-token.html'))).toBe(false);
+    });
+
+    it('names a missing Core component next to type-only imports', async () => {
+      put(
+        'src/no-component.tsx',
+        "import {Button, Chart, type ButtonProps} from '@astryxdesign/core';\nimport {helper, type Shape} from './lib-y';\nconst props: ButtonProps = {label: 'Go'};\nconst shape: Shape = {n: helper()};\nexport default function Page() { return <main><Button {...props} /><Chart data={[shape]} /></main>; }\n",
+      );
+      put(
+        'src/lib-y.ts',
+        'export type Shape = {n: number};\nexport const helper = () => 1;\nexport default function Y() { return null; }\nimport "@astryxdesign/core/astryx.css";\n',
+      );
+      const component = await errorOf(() =>
+        render('src/no-component.tsx', {cwd: dir, out: 'no-component.html'}),
+      );
+      expect(component?.code).toBe('ERR_RENDER_COMPILE');
+      expect(component?.message).toContain(
+        '(src/no-component.tsx, line 1): @astryxdesign/core has no export Chart',
+      );
+    });
+
+    it('names a member read from a component that has none', async () => {
+      put(
+        'src/no-member.tsx',
+        "import {Button} from '@astryxdesign/core/Button';\nexport default function Page() {\n  return <main><Button.Icon /></main>;\n}\n",
+      );
+      const member = await errorOf(() =>
+        render('src/no-member.tsx', {cwd: dir, out: 'no-member.html'}),
+      );
+      expect(member?.code).toBe('ERR_RENDER_COMPILE');
+      expect(member?.message).toContain(
+        '(src/no-member.tsx, line 3): @astryxdesign/core/Button has no export Button.Icon',
+      );
+    });
+
+    it('renders a page whose names are types, shadowed bindings, type re-exports or raw text', async () => {
+      put(
+        'src/lib-y.ts',
+        'export type Shape = {n: number};\nexport const helper = () => 1;\nexport default function Y() { return null; }\nimport "@astryxdesign/core/astryx.css";\n',
+      );
+      put(
+        'src/types-only.tsx',
+        "import {Button, ButtonProps} from '@astryxdesign/core/Button';\nimport Y, {helper} from './lib-y';\nconst props: ButtonProps = {label: String(helper())};\nexport default function Page() { return <main><Button {...props} /><Y /></main>; }\n",
+      );
+      await render('src/types-only.tsx', {cwd: dir, out: 'types-only.html'});
+      expect(fs.existsSync(path.join(dir, 'types-only.html'))).toBe(true);
+      // A parameter or a local binding named like an import is not the import.
+      put(
+        'src/shadowed.tsx',
+        [
+          "import {Button} from '@astryxdesign/core/Button';",
+          "import {Card} from '@astryxdesign/core/Card';",
+          'const Icon = () => <i>icon</i>;',
+          'function Row({Button}: {Button: any}) { return <Button.Icon />; }',
+          'const rows = [{Button: {Icon}}];',
+          'function Lede() { const Card = {Lede: () => <b>lede</b>}; return <Card.Lede />; }',
+          'export default function Page() {',
+          '  return <Card><Button label="Go" /><Row Button={{Icon}} />{rows.map(({Button}, i) => <Button.Icon key={i} />)}<Lede /></Card>;',
+          '}',
+          '',
+        ].join('\n'),
+      );
+      await render('src/shadowed.tsx', {cwd: dir, out: 'shadowed.html'});
+      expect(fs.existsSync(path.join(dir, 'shadowed.html'))).toBe(true);
+      // A type re-exported as a type or plainly, and a file the page reads as
+      // text, are no value uses.
+      put(
+        'src/types-re.ts',
+        "import {ButtonProps} from '@astryxdesign/core/Button';\nexport type {ButtonProps};\nexport {type ButtonProps as Props};\nexport {ButtonProps as Plain};\nexport const label = 'Go';\n",
+      );
+      put(
+        'src/snippet.tsx',
+        "import {Nope} from '@astryxdesign/core';\nexport const shown = <Nope />;\n",
+      );
+      put(
+        'src/re-and-raw.tsx',
+        "import {label, type ButtonProps} from './types-re';\nimport snippet from './snippet.tsx?raw';\nconst props: ButtonProps = {label};\nexport default function Page() { return <main><pre>{snippet}</pre><p>{props.label}</p></main>; }\nimport '@astryxdesign/core/astryx.css';\n",
+      );
+      await render('src/re-and-raw.tsx', {cwd: dir, out: 're-and-raw.html'});
+      expect(fs.existsSync(path.join(dir, 're-and-raw.html'))).toBe(true);
+    });
+
+    it("reads a CommonJS module's exports by interop", async () => {
+      // A CommonJS module's exports are read by interop, as a bundler reads them.
+      put('src/lib-cjs.js', 'module.exports = {a: 1};\n');
+      put(
+        'src/from-cjs.tsx',
+        "import {a, b} from './lib-cjs.js';\nexport default function Page() { return <main>{a}{String(b)}</main>; }\nimport '@astryxdesign/core/astryx.css';\n",
+      );
+      await render('src/from-cjs.tsx', {cwd: dir, out: 'from-cjs.html'});
+      expect(fs.existsSync(path.join(dir, 'from-cjs.html'))).toBe(true);
+    });
+
+    it('refuses a missing name a JavaScript module re-exports', async () => {
+      // In JavaScript a plain re-export names a value, so a missing one is refused.
+      put(
+        'src/lib-js.js',
+        "import {Nope} from '@astryxdesign/core';\nexport {Nope};\nexport const ok = 'ok';\n",
+      );
+      put(
+        'src/js-re.tsx',
+        "import {ok} from './lib-js.js';\nexport default function Page() { return <main>{ok}</main>; }\nimport '@astryxdesign/core/astryx.css';\n",
+      );
+      const jsRe = await errorOf(() =>
+        render('src/js-re.tsx', {cwd: dir, out: 'js-re.html'}),
+      );
+      expect(jsRe?.code).toBe('ERR_RENDER_COMPILE');
+      expect(jsRe?.message).toContain(
+        '(src/lib-js.js, line 1): @astryxdesign/core has no export Nope',
+      );
+    });
+
+    it('refuses a package subpath the package does not export, with no installed path', async () => {
+      // A package subpath the package does not export is refused as a build
+      // refuses it, with no installed path in the message.
+      put(
+        'src/no-subpath.tsx',
+        "import {Chart} from '@astryxdesign/core/Chart';\nexport default function Page() { return <main><Chart /></main>; }\n",
+      );
+      const subpath = await errorOf(() =>
+        render('src/no-subpath.tsx', {cwd: dir, out: 'no-subpath.html'}),
+      );
+      expect(subpath?.code).toBe('ERR_RENDER_COMPILE');
+      expect(subpath?.message).toBe(
+        'The page does not compile (src/no-subpath.tsx, line 1): @astryxdesign/core has no export ./Chart',
+      );
+      put(
+        'src/no-stylex-subpath.tsx',
+        "import * as stylex from '@stylexjs/stylex';\nimport {spacing} from '@astryxdesign/core/tokens/spacing.stylex';\nconst styles = stylex.create({p: {padding: spacing.md}});\nexport default function Page() { return <p {...stylex.props(styles.p)}>x</p>; }\n",
+      );
+      const stylexSubpath = await errorOf(() =>
+        render('src/no-stylex-subpath.tsx', {cwd: dir, out: 'no-stylex-subpath.html'}),
+      );
+      expect(stylexSubpath?.code).toBe('ERR_RENDER_COMPILE');
+      expect(stylexSubpath?.message).toBe(
+        'The page does not compile (src/no-stylex-subpath.tsx, line 2): @astryxdesign/core has no export ./tokens/spacing.stylex',
+      );
+    });
+
+    it('names a missing export the page calls as it loads', async () => {
+      // A missing name the page calls as it loads is named as a build names it.
+      put('src/lib-load.ts', 'export const other = 1;\n');
+      put(
+        'src/load-call.tsx',
+        "import {other, makeLabel} from './lib-load';\nconst label = makeLabel(other);\nexport default function Page() { return <main>{label}</main>; }\nimport '@astryxdesign/core/astryx.css';\n",
+      );
+      const atLoad = await errorOf(() =>
+        render('src/load-call.tsx', {cwd: dir, out: 'load-call.html'}),
+      );
+      expect(atLoad?.code).toBe('ERR_RENDER_COMPILE');
+      expect(atLoad?.message).toContain(
+        '(src/load-call.tsx, line 1): ./lib-load has no export makeLabel',
+      );
+    });
+
+    it("names a multi-line import's module in the script's build", async () => {
+      // The script's build names a multi-line import's module, as the server does.
+      put(
+        'node_modules/esm-only/package.json',
+        JSON.stringify({name: 'esm-only', type: 'module', exports: './index.js'}),
+      );
+      put(
+        'node_modules/esm-only/index.js',
+        'export const shout = s => s.toUpperCase();\n',
+      );
+      put(
+        'src/script-only.tsx',
+        "import {\n  shout,\n  whisper,\n} from 'esm-only';\nexport default function Page() { return <button onClick={() => whisper(shout('a'))}>Go</button>; }\nimport '@astryxdesign/core/astryx.css';\n",
+      );
+      const scripted = await errorOf(() =>
+        render('src/script-only.tsx', {cwd: dir, out: 'script-only.html'}),
+      );
+      expect(scripted?.code).toBe('ERR_RENDER_COMPILE');
+      expect(scripted?.message).toContain(
+        '(src/script-only.tsx, line 3): esm-only has no export whisper',
+      );
+    });
   });
 
   it('refuses a page file the page loads lazily that does not compile, as a static import is refused', async () => {
@@ -1713,6 +1737,24 @@ import '@astryxdesign/core/astryx.css';
     // eslint-disable-next-line no-control-regex
     expect(error?.message).not.toMatch(/\u001b\[/);
     expect(fs.existsSync(path.join(dir, 'later.html'))).toBe(false);
+  }, 120_000);
+
+  it("prints one esbuild line in the text that says what the JSON's esbuild says", async () => {
+    const text = await runCli(
+      ['experimental', 'export', 'src/counter.tsx', '--out', 'esbuild-text.html'],
+      dir,
+    );
+    const json = await runCli(
+      ['--json', 'experimental', 'export', 'src/counter.tsx', '--out', 'esbuild-json.html'],
+      dir,
+    );
+    expect(text.status).toBe(0);
+    expect(json.status).toBe(0);
+    const {esbuild} = JSON.parse(json.stdout).data;
+    const lines = text.stdout.split('\n').filter(line => /^build:/.test(line));
+    expect(lines).toHaveLength(1);
+    const parts = /^build:\s+(\S+)(?: (\S+))? \((.*)\)$/.exec(lines[0]);
+    expect(parts && {build: parts[1], version: parts[2] ?? null, reason: parts[3]}).toEqual(esbuild);
   }, 120_000);
 
   it('shows the script in the CLI output, and has no option to leave it out', async () => {
@@ -1932,13 +1974,15 @@ import '@astryxdesign/core/astryx.css';
   }, 120_000);
 });
 
-describe('esbuild, the dependency that builds the script', () => {
-  it('is a dependency of the CLI, not a peer, and resolves beside it', () => {
+describe('esbuild, which builds the script', () => {
+  it('ships as esbuild-wasm, a dependency pinned from the catalog, and never pulls the native esbuild in', () => {
     const pkg = JSON.parse(
       fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
     );
-    expect(pkg.dependencies.esbuild).toBeDefined();
-    expect(pkg.peerDependencies.esbuild).toBeUndefined();
+    expect(pkg.dependencies['esbuild-wasm']).toBe('catalog:');
+    expect(pkg.dependencies.esbuild).toBeUndefined();
+    expect(pkg.optionalDependencies?.esbuild).toBeUndefined();
+    expect(pkg.peerDependencies?.esbuild).toBeUndefined();
     const entry = findEsbuild();
     expect(entry).not.toBeNull();
     expect(fs.existsSync(/** @type {string} */ (entry))).toBe(true);
@@ -1958,13 +2002,102 @@ describe('esbuild, the dependency that builds the script', () => {
       expect(error).toBeInstanceOf(RenderError);
       expect(error.code).toBe('ERR_RENDER_MISSING_DEPENDENCY');
       expect(error.message).toBe(
-        `The render builds the page's script, but ${ESBUILD_MISSING}; nothing was written.`,
+        "The render builds the page's script, but the CLI\u2019s install is missing its esbuild-wasm; install the CLI again; nothing was written.",
       );
       expect(fs.existsSync(path.join(dir, 'never.html'))).toBe(false);
     } finally {
       fs.rmSync(empty, {recursive: true, force: true});
     }
   });
+
+  it("names both fixes when the CLI's install lost its esbuild-wasm and its manifest gives the range", async () => {
+    const cliDir = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-no-wasm-'));
+    try {
+      fs.writeFileSync(
+        path.join(cliDir, 'package.json'),
+        JSON.stringify({dependencies: {'esbuild-wasm': '^0.28.2'}}),
+      );
+      expect(findEsbuild(cliDir)).toBeNull();
+      const error = await errorOf(() =>
+        renderPage(path.join(dir, 'src/counter.tsx'), {
+          esbuildFrom: cliDir,
+          output: path.join(dir, 'never.html'),
+          cwd: dir,
+        }),
+      );
+      expect(error).toBeInstanceOf(RenderError);
+      expect(error.code).toBe('ERR_RENDER_MISSING_DEPENDENCY');
+      expect(error.message).toBe(
+        "The render builds the page's script, but the CLI\u2019s install is missing its esbuild-wasm; install the CLI again, or add or upgrade esbuild to ^0.28.2 in your project\u2019s dev dependencies; nothing was written.",
+      );
+      expect(fs.existsSync(path.join(dir, 'never.html'))).toBe(false);
+    } finally {
+      fs.rmSync(cliDir, {recursive: true, force: true});
+    }
+  });
+
+  it("names the esbuild it passed over when the CLI's install lost its esbuild-wasm", async () => {
+    const cliDir = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-no-wasm-'));
+    try {
+      fs.writeFileSync(
+        path.join(cliDir, 'package.json'),
+        JSON.stringify({dependencies: {'esbuild-wasm': '^0.28.2'}}),
+      );
+      const native = path.join(cliDir, 'node_modules', 'esbuild');
+      fs.mkdirSync(path.join(native, 'lib'), {recursive: true});
+      fs.writeFileSync(
+        path.join(native, 'package.json'),
+        JSON.stringify({name: 'esbuild', version: '0.25.12', main: 'lib/main.js'}),
+      );
+      fs.writeFileSync(path.join(native, 'lib', 'main.js'), '');
+      const error = await errorOf(() =>
+        renderPage(path.join(dir, 'src/counter.tsx'), {
+          esbuildFrom: cliDir,
+          output: path.join(dir, 'never.html'),
+          cwd: dir,
+        }),
+      );
+      expect(error.code).toBe('ERR_RENDER_MISSING_DEPENDENCY');
+      expect(error.message).toBe(
+        "The render builds the page's script, but the CLI\u2019s install is missing its esbuild-wasm, and the esbuild beside the CLI 0.25.12 is outside ^0.28.2; install the CLI again, or add or upgrade esbuild to ^0.28.2 in your project\u2019s dev dependencies; nothing was written.",
+      );
+    } finally {
+      fs.rmSync(cliDir, {recursive: true, force: true});
+    }
+  });
+
+  it("builds the page's script with the CLI's esbuild-wasm when no native esbuild is in range", async () => {
+    // A CLI folder that holds only the real esbuild-wasm, as an install
+    // without a native esbuild does; the fixture project has none either.
+    const cliDir = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-wasm-only-'));
+    try {
+      fs.writeFileSync(
+        path.join(cliDir, 'package.json'),
+        JSON.stringify({dependencies: {'esbuild-wasm': '^0.28.2'}}),
+      );
+      fs.mkdirSync(path.join(cliDir, 'node_modules'));
+      fs.symlinkSync(
+        /** @type {string} */ (findInstalledPackage(CLI_DIR, 'esbuild-wasm')),
+        path.join(cliDir, 'node_modules', 'esbuild-wasm'),
+        process.platform === 'win32' ? 'junction' : 'dir',
+      );
+      const page = await renderPage(path.join(dir, 'src/counter.tsx'), {
+        esbuildFrom: cliDir,
+        output: path.join(dir, 'wasm.html'),
+        cwd: dir,
+      });
+      expect(page.esbuild).toMatchObject({
+        build: 'esbuild-wasm',
+        version: expect.stringMatching(/^0\.28\.\d+$/),
+        reason:
+          "no native esbuild satisfying ^0.28.2 resolves from the project or the CLI's folder",
+      });
+      expect(page.scriptBytes).toBeGreaterThan(10_000);
+      expect(page.scriptModules).toBeGreaterThan(3);
+    } finally {
+      fs.rmSync(cliDir, {recursive: true, force: true});
+    }
+  }, 120_000);
 
   it('never comes up in doctor, installed or not', async () => {
     put(

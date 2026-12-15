@@ -15,8 +15,10 @@ import {unusableTypeScriptReason} from './project-typescript.mjs';
 import {iconDefinitionSource} from './icon-set-writer.mjs';
 import {
   checkDocTypes,
+  DOC_TYPES_TYPESCRIPT_MISSING_HERE,
   DOC_TYPES_TYPESCRIPT_MISSING_REASON,
 } from './doc-types.mjs';
+import {addCliDocRoot} from './name-roots.mjs';
 
 const require = createRequire(import.meta.url);
 const TYPESCRIPT_DIR = path.dirname(require.resolve('typescript/package.json'));
@@ -124,6 +126,70 @@ describe('checkDocTypes', () => {
       findings: [],
       unchecked: [],
     });
+  });
+
+  it('names no install step outside any package, where nothing can install TypeScript', async () => {
+    write(
+      'components/Badge.doc.mjs',
+      `export default ${JSON.stringify(COMPONENT)};\n`,
+    );
+
+    const report = await check([['components/Badge.doc.mjs', 'components']], {
+      outsideAnyPackage: true,
+    });
+
+    expect(report.reason).toBe(DOC_TYPES_TYPESCRIPT_MISSING_HERE);
+    expect(report.status).toBe('skipped');
+  });
+
+  it('names an unusable TypeScript with no install step outside any package', async () => {
+    write(
+      'components/Badge.doc.mjs',
+      `export default ${JSON.stringify(COMPONENT)};\n`,
+    );
+    const dir = path.join(pkg, 'node_modules', 'typescript');
+    fs.mkdirSync(dir, {recursive: true});
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({name: 'typescript', version: '7.0.0', main: 'index.js'}),
+    );
+    fs.writeFileSync(
+      path.join(dir, 'index.js'),
+      "module.exports = {version: '7.0.0'};\n",
+    );
+
+    const report = await check([['components/Badge.doc.mjs', 'components']], {
+      outsideAnyPackage: true,
+    });
+
+    expect(report.reason).toBe(
+      unusableTypeScriptReason('7.0.0', 'docs were not checked', {here: true}),
+    );
+    expect(report.reason).not.toContain('npm install');
+  });
+
+  it('names a TypeScript too old to check with no install step outside any package', async () => {
+    write(
+      'components/Badge.doc.mjs',
+      `export default ${JSON.stringify(COMPONENT)};\n`,
+    );
+    const dir = path.join(pkg, 'node_modules', 'typescript');
+    fs.mkdirSync(dir, {recursive: true});
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({name: 'typescript', version: '4.8.4', main: 'index.js'}),
+    );
+    fs.writeFileSync(
+      path.join(dir, 'index.js'),
+      "module.exports = {version: '4.8.4', versionMajorMinor: '4.8', createProgram() {}};\n",
+    );
+
+    const report = await check([['components/Badge.doc.mjs', 'components']], {
+      outsideAnyPackage: true,
+    });
+
+    expect(report.reason).toContain('TypeScript 4.8.4 cannot check');
+    expect(report.reason).not.toContain('npm install');
   });
 
   it('names an installed TypeScript it cannot use, rather than asking to install one', async () => {
@@ -514,6 +580,74 @@ describe('checkDocTypes', () => {
         reason:
           'its `type` names no type the docs root takes, so its other fields were not checked; fix the `type` and run the check again',
       },
+    ]);
+  });
+
+  it('checks a doc the CLI ships, and its translation, against the types with images; elsewhere an image is a finding', async () => {
+    withTypeScript();
+    const guide = {
+      type: 'generic',
+      name: 'pics',
+      title: 'Pictures',
+      description: 'A guide with pictures.',
+      sections: [
+        {
+          title: 'Chart',
+          content: [
+            {type: 'image', src: 'pics/bars.png', alt: 'Four bars.'},
+            {
+              type: 'list',
+              style: 'do',
+              items: [
+                {text: 'Label bars.', image: {src: 'pics/a.png', alt: 'A.'}},
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const translation = {
+      description: '带图的指南。',
+      sections: [
+        {
+          section: 'Chart',
+          title: '图表',
+          content: [
+            {type: 'image', alt: '四根柱。'},
+            {type: 'list', items: [{text: '标注柱。', alt: '甲。'}]},
+          ],
+        },
+      ],
+    };
+    for (const dir of ['cli-docs', 'docs']) {
+      write(
+        `${dir}/pics.doc.mjs`,
+        `export const docs = ${JSON.stringify(guide)};\n`,
+      );
+      write(
+        `${dir}/pics.doc.zh.mjs`,
+        `export const docsZh = ${JSON.stringify(translation)};\n`,
+      );
+    }
+    addCliDocRoot(path.join(pkg, 'cli-docs'));
+
+    const report = await check([
+      ['cli-docs/pics.doc.mjs', 'docs'],
+      ['cli-docs/pics.doc.zh.mjs', 'docs-overlay'],
+      ['docs/pics.doc.mjs', 'docs'],
+      ['docs/pics.doc.zh.mjs', 'docs-overlay'],
+    ]);
+
+    const findings = summary(report);
+    expect(findings.filter(f => f.startsWith('cli-docs/'))).toEqual([]);
+    // The same files outside the CLI's docs: the image block, the item image,
+    // and the translation's image entry and item alt are each outside the
+    // published types.
+    expect(findings.filter(f => f.startsWith('docs/'))).toEqual([
+      'docs/pics.doc.mjs docs sections[0].content[0].type wrong_type',
+      'docs/pics.doc.mjs docs sections[0].content[1].items[0] wrong_type',
+      'docs/pics.doc.zh.mjs docsZh sections[0].content[0].type wrong_type',
+      'docs/pics.doc.zh.mjs docsZh sections[0].content[1].items[0] wrong_type',
     ]);
   });
 
