@@ -45,10 +45,10 @@ an approved public contract.
 Neutral serves builders who want a quiet grayscale foundation with restrained
 surfaces and distinguishable semantic and categorical color. It should remain
 product-neutral while status and interaction states stay recognizable in both
-color modes. In native apps on iOS and Android, controls that read the element
-sizes and the text roles below the display roles take the platform's own sizes,
-outside the navigation header and the tab bar. Every other value stays
-Neutral's.
+color modes. In native apps on iOS and Android, outside the navigation header
+and the tab bar, controls that read the element sizes take UIKit's control
+heights on both platforms, and the text roles below the display roles take each
+platform's own text sizes. Every other value stays Neutral's.
 
 ## Inheritance and base
 
@@ -73,9 +73,9 @@ everywhere else.
 
 - **FR1 — Neutral's adaptation rules.** Neutral's `adaptations.rules` are these
   three rules, in this order. Rule 1 is its touch type scale, which
-  `design:mobile-typography` DR3 activates below `lg`. Rules 2 and 3 set
-  the element sizes so md matches the platform's regular control and lg is one
-  step above it at the platform's touch target. They set each text role below
+  `design:mobile-typography` DR3 activates below `lg`. Rules 2 and 3 set the
+  same element sizes on both platforms: md matches UIKit's regular control, and
+  lg is one step above it at the 44-point touch target. They set each text role below
   the display roles to the platform's default text style, named beside each
   value, and set display 1, 2, and 3 to rule 1's touch values, so the display
   roles keep those values on every native width.
@@ -126,14 +126,14 @@ rules: [
       },
     },
   },
-  // 3. Android: Material 3 control heights and type roles (dp, sp).
+  // 3. Android: UIKit control heights and Material 3's type roles (dp, sp).
   {
     when: {platform: 'android'},
     value: {
       tokens: {
-        '--size-element-sm': '32px', // small button
-        '--size-element-md': '40px', // common button
-        '--size-element-lg': '48px', // 48 dp touch target
+        '--size-element-sm': '28px', // as iOS
+        '--size-element-md': '36px', // as iOS
+        '--size-element-lg': '44px', // as iOS
         '--text-heading-1-size': '1.75rem', // Headline medium, 28 / 36
         '--text-heading-1-leading': '1.2857',
         '--text-heading-2-size': '1.5rem', // Headline small, 24 / 32
@@ -192,8 +192,8 @@ rules: [
 FR1 gap: Neutral's source declares rule 1 only, with a coarse pointer added to
 its condition (`{pointer: 'coarse', width: {below: 'lg'}}`), and `defineTheme`
 accepts no `platform` field. The React Native library's generated Neutral theme
-adds rules 2 and 3 itself, and the Swift Neutral theme carries Neutral's root
-values only.
+adds rules 2 and 3 itself, with element sizes 32 / 40 / 48 in its Android rule,
+and the Swift Neutral theme carries Neutral's root values only.
 
 FR4 gap: in the Swift library, a Button in a navigation bar or toolbar draws
 Neutral's root label, 14 / 20.
@@ -322,20 +322,20 @@ output, and public APIs.
 
 ## Verification map
 
-| Theme contract            | Evidence                                                                                                                                                                                       | Representative states                                                                                                        | Failure signal                                                                                                                                        |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Current value inventory   | Neutral source and theme tests                                                                                                                                                                 | light/dark token families                                                                                                    | Source and record disagree about a theme-owned meaning.                                                                                               |
-| Local role contract       | Planned AST-006 implementation and Neutral fixtures                                                                                                                                            | exact declaration/use/output name; public meaning; rename                                                                    | The shipped name or meaning changes without reviewed compatibility handling, or leaks into portable/Core APIs.                                        |
-| Component mappings        | Theme-spec review and rendered evidence                                                                                                                                                        | Badge info; each future mapping; light/dark; interaction state                                                               | A mapping does not genuinely mean filled accent status or lands without contextual evidence.                                                          |
-| Contrast                  | Badge check plus rendered component matrix                                                                                                                                                     | light/dark and interactive states                                                                                            | A required pairing falls below its threshold.                                                                                                         |
-| Selected runtime refs     | Deterministic regeneration plus exhaustive parity                                                                                                                                              | every referenced family, mode, and stop                                                                                      | A generated reference is missing, extra, invalid, or differs from the committed full palette.                                                         |
-| Existing package contract | Theme build, package, and resolution tests                                                                                                                                                     | runtime, CSS, declarations, public exports                                                                                   | This record implies an artifact that the package does not ship.                                                                                       |
-| FR1 rules                 | Neutral theme tests of the rule list; native library tests of resolved values per platform; iOS Simulator and Android emulator measurements beside the platform's own controls and text styles | each rule; iOS and Android; light and dark; a phone width and a wide iPad; the display roles                                 | The rules differ from the FR1 list or its order, a resolved value differs from its rule, or a display role leaves the touch values on a native width. |
-| FR2 controls              | Native library control tests                                                                                                                                                                   | Button, IconButton, TextInput, Selector, SegmentedControl; Switch, Slider, CheckboxInput, Badge, a list row; iOS and Android | A control that reads an element size does not follow it, or a fixed-size control or a list row changes height.                                        |
-| FR3 text size             | Runs at large Dynamic Type sizes and large Android font scales                                                                                                                                 | body text; Button and TextInput labels; the largest standard text size                                                       | Text ignores the setting, or a control holds its height and clips its label.                                                                          |
-| FR4 bars                  | Native library tests of the drawn tree of every header and tab bar example                                                                                                                     | iOS and Android; a phone width and a wide iPad; light and dark; a minimized tab bar; a bottom accessory with a button        | An element size in a bar differs from Neutral's root value, or a text role differs from the FR4 touch values, at any width.                           |
-| FR5 web                   | Neutral theme CSS output and theme tests                                                                                                                                                       | a desktop browser and a phone browser                                                                                        | Rule 2 or 3 emits CSS, or a web element size or text role changes.                                                                                    |
-| App values                | Theme extension tests on iOS and Android                                                                                                                                                       | a theme that extends Neutral with a later `platform: 'ios'` rule setting md to 32                                            | Neutral's rule wins over the later rule.                                                                                                              |
+| Theme contract            | Evidence                                                                                                                                                                                                               | Representative states                                                                                                        | Failure signal                                                                                                                                                                                      |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Current value inventory   | Neutral source and theme tests                                                                                                                                                                                         | light/dark token families                                                                                                    | Source and record disagree about a theme-owned meaning.                                                                                                                                             |
+| Local role contract       | Planned AST-006 implementation and Neutral fixtures                                                                                                                                                                    | exact declaration/use/output name; public meaning; rename                                                                    | The shipped name or meaning changes without reviewed compatibility handling, or leaks into portable/Core APIs.                                                                                      |
+| Component mappings        | Theme-spec review and rendered evidence                                                                                                                                                                                | Badge info; each future mapping; light/dark; interaction state                                                               | A mapping does not genuinely mean filled accent status or lands without contextual evidence.                                                                                                        |
+| Contrast                  | Badge check plus rendered component matrix                                                                                                                                                                             | light/dark and interactive states                                                                                            | A required pairing falls below its threshold.                                                                                                                                                       |
+| Selected runtime refs     | Deterministic regeneration plus exhaustive parity                                                                                                                                                                      | every referenced family, mode, and stop                                                                                      | A generated reference is missing, extra, invalid, or differs from the committed full palette.                                                                                                       |
+| Existing package contract | Theme build, package, and resolution tests                                                                                                                                                                             | runtime, CSS, declarations, public exports                                                                                   | This record implies an artifact that the package does not ship.                                                                                                                                     |
+| FR1 rules                 | Neutral theme tests of the rule list; native library tests of resolved values per platform; iOS Simulator and Android emulator measurements of control heights and of each text role beside the platform's text styles | each rule; iOS and Android; light and dark; a phone width and a wide iPad; the display roles                                 | The rules differ from the FR1 list or its order, a resolved value differs from its rule, or a display role leaves the touch values on a native width, or Android's element sizes differ from iOS's. |
+| FR2 controls              | Native library control tests                                                                                                                                                                                           | Button, IconButton, TextInput, Selector, SegmentedControl; Switch, Slider, CheckboxInput, Badge, a list row; iOS and Android | A control that reads an element size does not follow it, or a fixed-size control or a list row changes height, or a control's height differs between iOS and Android.                               |
+| FR3 text size             | Runs at large Dynamic Type sizes and large Android font scales                                                                                                                                                         | body text; Button and TextInput labels; the largest standard text size                                                       | Text ignores the setting, or a control holds its height and clips its label.                                                                                                                        |
+| FR4 bars                  | Native library tests of the drawn tree of every header and tab bar example                                                                                                                                             | iOS and Android; a phone width and a wide iPad; light and dark; a minimized tab bar; a bottom accessory with a button        | An element size in a bar differs from Neutral's root value, or a text role differs from the FR4 touch values, at any width.                                                                         |
+| FR5 web                   | Neutral theme CSS output and theme tests                                                                                                                                                                               | a desktop browser and a phone browser                                                                                        | Rule 2 or 3 emits CSS, or a web element size or text role changes.                                                                                                                                  |
+| App values                | Theme extension tests on iOS and Android                                                                                                                                                                               | a theme that extends Neutral with a later `platform: 'ios'` rule setting md to 32                                            | Neutral's rule wins over the later rule.                                                                                                                                                            |
 
 ## Decision log
 
@@ -477,21 +477,21 @@ that were never promised and that Neutral no longer reads.
 
 **Reference:** `theme:neutral/DEC-7`
 
-**Decider:** `imdreamrunner`, `2026-12-09`
+**Decider:** `imdreamrunner`, `2026-12-15`
 
 Neutral's web sizes suit a mouse and a 14 px body, and on a phone they read
 small beside the system's own controls. In native apps, two `platform` rules
-set md to the platform's regular control, UIKit's medium button and text field
-or Material 3's common button, and lg one step above it at the platform's touch
-target, 44 pt or 48 dp. They set each text role below the display roles to the
-platform's default text style, Apple's text styles or Material 3's type roles.
-The display roles keep the touch values on every native width, and the bars
-keep Neutral's root element sizes and touch values, so large titles and app
-chrome keep one size across phones and tablets. Neutral stays one theme, and
-the web keeps its values.
+set one control-height set on both platforms: md at UIKit's medium button and
+text field, and lg one step above it at the 44-point touch target. They set
+each text role below the display roles to the platform's default text style,
+Apple's text styles on iOS and Material 3's type roles on Android. The display
+roles keep the touch values on every native width, and the bars keep Neutral's
+root element sizes and touch values, so large titles and app chrome keep one
+size across phones and tablets. Neutral stays one theme, and the web keeps its
+values.
 
-Rejected: one height set for both platforms, because md then stops matching
-the regular control of at least one of them.
+Rejected: Material 3's control heights on Android, because a Neutral control
+would then have a different height on each platform.
 
 ## Open questions
 
