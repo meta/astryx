@@ -868,13 +868,14 @@ decision supersedes DEC-20.
 **Reference:** `spec:AST-112/DEC-25`
 **Decider:** imdreamrunner, 2026-12-15
 
-The platform API is a complete native UI toolkit, so an app finds every native
-view and device feature Astryx owns in one package, and links each one only
-when it opts in. A UI capability that Astryx owns therefore ships in the
-package as an opt-in capability even when no Astryx component or `create`
-template uses it. Of the native code Astryx owns, only code that serves no
-interface stays out of the package, in a module package of its own (FR20);
-native code an app adds beside the package stays the app's (FR4). DEC-16 keeps its rule that the
+The platform API is a complete native UI toolkit, so an app finds in one
+package every native view and every device feature that Astryx owns and that
+an app's interface uses. A UI capability that Astryx owns and that no Astryx
+component or `create` template uses therefore ships in the package as an
+opt-in capability, which an app links only when it opts in. Of the native code
+Astryx owns, only code that serves no interface stays out of the package, in a
+module package of its own (FR20); native code an app adds beside the package
+stays the app's (FR4). DEC-16 keeps its rule that the
 package ships every native piece Astryx's components and templates use.
 
 ## Open questions
