@@ -198,10 +198,7 @@ function WeekDetails({
       }}
       content={
         <VStack gap={2}>
-          <HStack gap={2} vAlign="center">
-            <LabelMark number={6} />
-            <Text weight="semibold">Week of {row.week}</Text>
-          </HStack>
+          <Text weight="semibold">Week of {row.week}</Text>
           <HStack gap={2} vAlign="center">
             <ChartSwatch color={onlineColor} variant="line" />
             <Text>Online: {row.online} orders</Text>
