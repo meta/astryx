@@ -43,7 +43,7 @@ export interface InputGroupInternalContextValue {
    * The group's `role="group"` cannot carry `aria-invalid`. Its members
    * carry it.
    */
-  isInvalid?: boolean;
+  isInvalid: boolean;
   /**
    * Absent outside a group. Also absent under a group from a copy of Core
    * that has no such link.
