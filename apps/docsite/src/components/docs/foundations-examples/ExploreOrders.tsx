@@ -20,14 +20,16 @@ import {
   ChartSwatch,
   useChartColors,
 } from '@astryxdesign/charts';
-import {Button} from '@astryxdesign/core/Button';
+import {Collapsible} from '@astryxdesign/core/Collapsible';
 import {Icon} from '@astryxdesign/core/Icon';
 import {IconButton} from '@astryxdesign/core/IconButton';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {Popover} from '@astryxdesign/core/Popover';
 import {Selector} from '@astryxdesign/core/Selector';
+import {Table} from '@astryxdesign/core/Table';
 import {Text} from '@astryxdesign/core/Text';
-import {colorVars, spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
+import {ToggleButton} from '@astryxdesign/core/ToggleButton';
+import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 
 const weeks = ['Jun 1–7', 'Jun 8–14', 'Jun 15–21'];
 const regions = {
@@ -44,9 +46,14 @@ const regions = {
 };
 type Region = keyof typeof regions;
 
+const countColumns = [
+  {key: 'period', header: 'Period'},
+  {key: 'online', header: 'Online'},
+  {key: 'store', header: 'In-store'},
+];
+
 const styles = stylex.create({
   legendButton: {gap: 0, paddingInline: spacingVars['--spacing-1']},
-  hiddenSeriesLabel: {color: colorVars['--color-text-disabled']},
 });
 
 function LegendToggle({
@@ -58,21 +65,20 @@ function LegendToggle({
   label: string;
   color: string;
   shown: boolean;
-  onToggle: () => void;
+  onToggle: (shown: boolean) => void;
 }) {
   return (
-    <Button
+    <ToggleButton
       label={label}
-      aria-pressed={shown}
-      variant="ghost"
+      isPressed={shown}
+      onPressedChange={onToggle}
       size="sm"
       icon={<ChartSwatch color={color} />}
-      xstyle={styles.legendButton}
-      onClick={onToggle}>
-      <Text type="supporting" xstyle={!shown && styles.hiddenSeriesLabel}>
+      xstyle={styles.legendButton}>
+      <Text type="supporting" color={shown ? 'inherit' : 'disabled'}>
         {label}
       </Text>
-    </Button>
+    </ToggleButton>
   );
 }
 
@@ -259,13 +265,13 @@ export default function ExploreOrders({
             label="Online"
             color={onlineColor}
             shown={showOnline}
-            onToggle={() => setShowOnline(shown => !shown)}
+            onToggle={setShowOnline}
           />
           <LegendToggle
             label="In-store"
             color={storeColor}
             shown={showStore}
-            onToggle={() => setShowStore(shown => !shown)}
+            onToggle={setShowStore}
           />
         </HStack>
       )}
@@ -278,6 +284,20 @@ export default function ExploreOrders({
             ? `${context} · ${sum(rows, showOnline, showStore)} orders across shown channels`
             : 'No sales channels are shown.'}
         </Text>
+      )}
+      {(showOnline || showStore) && (
+        <Collapsible defaultIsOpen={false} trigger="View order counts">
+          <Table
+            aria-label={`Order counts · ${context}`}
+            columns={countColumns.filter(
+              ({key}) =>
+                key === 'period' || (key === 'online' ? showOnline : showStore),
+            )}
+            data={rows}
+            density="compact"
+            idKey="period"
+          />
+        </Collapsible>
       )}
     </VStack>
   );

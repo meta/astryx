@@ -77,7 +77,7 @@ const layoutExamples = {
     section: 'guidelines-interactions',
     anchorId: 'explore-orders',
     description:
-      'Use the Example dropdown in the card header to switch between four ways to explore the same orders. Only the controls used in the chart appear in the preview.',
+      'Use the dropdown in the card header to switch between four ways to explore the same orders. Open View order counts for exact values in the current view.',
     load: () => import('./foundations-examples/ExploreOrders'),
   },
   'Zoom range': {

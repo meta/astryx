@@ -26,6 +26,7 @@ export type OrderChartState =
 const chartHeight = 175;
 const styles = stylex.create({
   plotPlaceholder: {flexGrow: 1},
+  status: {position: {default: 'static', ':empty': 'absolute'}},
 });
 const orders = [
   {day: 'Mon', orders: 42},
@@ -147,11 +148,11 @@ export default function OrderStates({
               title="Wednesday’s order data is unavailable."
             />
           )}
-          {state === 'No matching results' && !filtered && (
-            <Text role="status" type="supporting">
-              Showing all regions.
-            </Text>
-          )}
+          <Text as="div" role="status" type="supporting" xstyle={styles.status}>
+            {state === 'No matching results' && !filtered
+              ? 'Showing all regions.'
+              : ''}
+          </Text>
         </VStack>
       </Card>
     </VStack>

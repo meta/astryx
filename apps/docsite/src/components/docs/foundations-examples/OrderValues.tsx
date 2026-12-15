@@ -4,6 +4,7 @@
 
 import {Chart, ChartAxis, ChartGrid, line} from '@astryxdesign/charts';
 import {VStack} from '@astryxdesign/core/Layout';
+import {Table, type TableColumn} from '@astryxdesign/core/Table';
 
 const data = [
   {day: 'Mon', orders: 42},
@@ -11,6 +12,15 @@ const data = [
   {day: 'Wed', orders: null},
   {day: 'Thu', orders: 31},
   {day: 'Fri', orders: 49},
+];
+
+const columns: TableColumn<(typeof data)[number]>[] = [
+  {key: 'day', header: 'Day'},
+  {
+    key: 'orders',
+    header: 'Orders',
+    renderCell: row => row.orders ?? 'No report',
+  },
 ];
 
 export default function OrderValues() {
@@ -32,6 +42,13 @@ export default function OrderValues() {
         }
         series={[line('orders', {label: 'Orders', dots: true})]}
         tooltip
+      />
+      <Table
+        aria-label="Daily order counts"
+        columns={columns}
+        data={data}
+        density="compact"
+        idKey="day"
       />
     </VStack>
   );
