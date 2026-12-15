@@ -15,7 +15,6 @@ import {
   ChartAxis,
   ChartGrid,
   ChartLegend,
-  bar,
   line,
   referenceLine,
   useChart,
@@ -80,7 +79,7 @@ function PlotCallouts() {
     py: yScale(data[detailIndex].store),
   };
   const markX = center(data[0].week);
-  const markY = yScale(data[0].online) + 8;
+  const markY = yScale(data[0].online);
   const right = width + 22;
   const callouts = [
     {number: 3, x: -47, y: height - 12, px: 0, py: height},
@@ -143,7 +142,7 @@ export default function ChartAnatomy() {
           </>
         }
         series={[
-          bar('online', {label: 'Online', color: onlineColor}),
+          line('online', {label: 'Online', color: onlineColor}),
           line('store', {label: 'In-store', color: storeColor, dots: true}),
           referenceLine({
             y: target,
@@ -159,7 +158,7 @@ export default function ChartAnatomy() {
           <LabelMark number={5} />
           <ChartLegend
             items={[
-              {label: 'Online', color: onlineColor, type: 'bar'},
+              {label: 'Online', color: onlineColor, type: 'line'},
               {label: 'In-store', color: storeColor, type: 'line'},
             ]}
           />
