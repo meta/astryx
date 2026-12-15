@@ -1063,7 +1063,9 @@ jobs:
       github.event_name == 'pull_request_review' &&
       contains(fromJSON('["approved","changes_requested","dismissed"]'), github.event.review.state)
     name: Anchor review-clear chain
-    runs-on: ubuntu-slim
+    # review-clear's run, which writes review-required, starts after this job,
+    # so it takes a standard runner like flag.
+    runs-on: ubuntu-latest
     permissions: {}
     steps:
       - name: Note review state change
@@ -1082,7 +1084,8 @@ jobs:
          startsWith(github.event.comment.body, '/revoke-spec')))) &&
       (github.event_name != 'workflow_dispatch' || github.event.inputs.pr != '')
     name: Spec owner gate
-    runs-on: ubuntu-slim
+    # It writes review-required too, so it takes a standard runner like flag.
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: write

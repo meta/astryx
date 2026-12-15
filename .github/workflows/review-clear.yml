@@ -37,7 +37,9 @@ concurrency:
 jobs:
   clear:
     if: github.event.workflow_run.event == 'pull_request_review'
-    runs-on: ubuntu-slim
+    # It writes the required review-required status, so it takes a standard
+    # runner: GitHub runs only a few ubuntu-slim jobs at once here.
+    runs-on: ubuntu-latest
     permissions:
       pull-requests: write
       statuses: write

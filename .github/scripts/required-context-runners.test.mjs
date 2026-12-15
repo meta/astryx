@@ -2,11 +2,13 @@
 
 /**
  * @file required-context-runners.test.mjs
- * @input .github/workflows/ci.yml, review-signal.yml and release-recheck.yml
+ * @input .github/workflows/ci.yml, review-signal.yml, review-clear.yml and
+ *   release-recheck.yml
  * @output Proves that no job behind a required context (build, test,
  *   docsite-test, and heavy-ci, which gates every build) and no admission job
- *   runs on ubuntu-slim; that review-signal's flag job, which posts
- *   review-required, takes ubuntu-latest; that the required joins, admission
+ *   runs on ubuntu-slim; that every writer of review-required (review-signal's
+ *   flag and spec-owner, review-clear's clear and the review-anchor job that
+ *   starts it) takes ubuntu-latest; that the required joins, admission
  *   and scope jobs take ubuntu-latest, and 4-core-ubuntu only on this
  *   repository's release merge-back branch; and that no job the release-check
  *   needs runs on ubuntu-slim, its joins and the release re-check taking
@@ -34,8 +36,8 @@ const workflow = name =>
 const ci = workflow('ci.yml');
 
 // The required contexts ci.yml reports, by job id. `review-required` comes
-// from review-signal.yml's flag job; heavy-ci, which reads it, gates every
-// build.
+// from review-signal.yml and review-clear.yml; heavy-ci, which reads it,
+// gates every build.
 const REQUIRED_JOBS = ['build', 'test', 'docsite-test'];
 // Every run waits on these before its other jobs start, or sweeps beside them.
 const ADMISSION_JOBS = ['room', 'admission', 'superseded-runs'];
@@ -101,12 +103,27 @@ describe('required-context runners', () => {
     expect(onSlim).toEqual([]);
   });
 
-  it('posts review-required from a standard runner', () => {
-    const flag = workflow('review-signal.yml').jobs.flag;
+  it('runs every writer of review-required on a standard runner', () => {
+    // flag and spec-owner write it from review-signal.yml; review-anchor
+    // starts review-clear.yml's clear, which writes it after a review.
+    const signal = workflow('review-signal.yml').jobs;
+    const clear = workflow('review-clear.yml').jobs.clear;
     expect(
-      flag.steps.some(step => /review-required/.test(step.with?.script ?? '')),
+      signal.flag.steps.some(step =>
+        /review-required/.test(step.with?.script ?? ''),
+      ),
     ).toBe(true);
-    expect(flag['runs-on']).toBe('ubuntu-latest');
+    expect(
+      clear.steps.some(step => /review-required/.test(step.with?.script ?? '')),
+    ).toBe(true);
+    for (const [id, job] of Object.entries({
+      flag: signal.flag,
+      'review-anchor': signal['review-anchor'],
+      'spec-owner': signal['spec-owner'],
+      clear,
+    })) {
+      expect(job['runs-on'], id).toBe('ubuntu-latest');
+    }
   });
 
   it("runs the release-check's joins and the release re-check on 4-core-ubuntu for a person's release dispatch", () => {
