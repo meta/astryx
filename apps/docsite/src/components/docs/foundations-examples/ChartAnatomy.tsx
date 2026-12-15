@@ -38,10 +38,20 @@ const data = [
 const detailIndex = 2;
 const target = 80;
 const plotHeight = 238;
-const margin = {left: 64, right: 42, top: 20, bottom: 32};
+const calloutOutset = 12;
+const margin = {
+  left: 64 + calloutOutset,
+  right: 42 + calloutOutset,
+  top: 20,
+  bottom: 32,
+};
 const leaderGap = 6;
 const styles = stylex.create({
-  plot: {position: 'relative', width: '100%'},
+  plot: {
+    position: 'relative',
+    width: `calc(100% + ${2 * calloutOutset}px)`,
+    marginInline: -calloutOutset,
+  },
   hitTargets: {
     position: 'absolute',
     left: margin.left,
@@ -108,20 +118,27 @@ function PlotCallouts({activeWeek}: {activeWeek: string | null}) {
     return null;
   }
   const center = (week: string) => (xScale(week) ?? 0) + xScale.bandwidth() / 2;
-  const detail = {
-    px: center(data[detailIndex].week),
-    py: yScale(data[detailIndex].store),
-  };
   const activeX = activeWeek === null ? null : center(activeWeek);
   const markX = center(data[0].week);
   const markY = yScale(data[0].online);
-  const right = width + 22;
+  const left = -47 - calloutOutset;
+  const right = width + 22 + calloutOutset;
   const callouts = [
     {number: 3, x: right, y: height, targetX: width, gap: leaderGap},
     {number: 4, x: right, y: yScale(60), targetX: width, gap: leaderGap},
-    {number: 6, x: right, y: detail.py, targetX: detail.px, gap: leaderGap + 3},
+    ...(activeX === null
+      ? []
+      : [
+          {
+            number: 6,
+            x: right,
+            y: yScale(42),
+            targetX: activeX,
+            gap: leaderGap,
+          },
+        ]),
     {number: 7, x: right, y: yScale(target), targetX: width, gap: leaderGap},
-    {number: 8, x: -47, y: markY, targetX: markX, gap: leaderGap},
+    {number: 8, x: left, y: markY, targetX: markX, gap: leaderGap + 3},
   ];
   return (
     <g aria-hidden="true" {...stylex.props(styles.overlay)}>
@@ -157,19 +174,28 @@ function WeekDetails({
   row,
   onlineColor,
   storeColor,
-  onOpenChange,
+  active,
+  onActivate,
+  onDismiss,
 }: {
   row: (typeof data)[number];
   onlineColor: string;
   storeColor: string;
-  onOpenChange: (open: boolean) => void;
+  active: boolean;
+  onActivate: () => void;
+  onDismiss: () => void;
 }) {
   return (
     <HoverCard
-      touchTrigger="tap"
+      touchTrigger="none"
+      focusTrigger="never"
       placement="above"
-      delay={0}
-      onOpenChange={onOpenChange}
+      isOpen={active}
+      onOpenChange={open => {
+        if (active && !open) {
+          onDismiss();
+        }
+      }}
       content={
         <VStack gap={2}>
           <HStack gap={2} vAlign="center">
@@ -188,6 +214,9 @@ function WeekDetails({
       }>
       <button
         type="button"
+        onMouseEnter={onActivate}
+        onFocus={onActivate}
+        onClick={onActivate}
         aria-label={`Week of ${row.week} order details`}
         {...stylex.props(styles.week)}
       />
@@ -196,9 +225,11 @@ function WeekDetails({
 }
 
 export default function ChartAnatomy() {
-  const [activeWeek, setActiveWeek] = useState<string | null>(null);
-  const colors = useChartColors();
-  const [onlineColor, storeColor] = colors.categorical(2);
+  const [activeWeek, setActiveWeek] = useState<string | null>(
+    data[detailIndex].week,
+  );
+  const [onlineColor, storeColor, targetColor] =
+    useChartColors().categorical(3);
 
   return (
     <VStack gap={3} width="min(540px, calc(100vw - 88px))">
@@ -230,12 +261,12 @@ export default function ChartAnatomy() {
             </>
           }
           series={[
-            line('online', {label: 'Online', color: onlineColor}),
+            line('online', {label: 'Online', color: onlineColor, dots: true}),
             line('store', {label: 'In-store', color: storeColor, dots: true}),
             referenceLine({
               y: target,
               label: 'Target: 80 orders',
-              color: colors.semantic.neutral,
+              color: targetColor,
               strokeDasharray: '4 4',
             }),
           ]}>
@@ -248,9 +279,11 @@ export default function ChartAnatomy() {
               row={row}
               onlineColor={onlineColor}
               storeColor={storeColor}
-              onOpenChange={open =>
+              active={activeWeek === row.week}
+              onActivate={() => setActiveWeek(row.week)}
+              onDismiss={() =>
                 setActiveWeek(current =>
-                  open ? row.week : current === row.week ? null : current,
+                  current === row.week ? null : current,
                 )
               }
             />
