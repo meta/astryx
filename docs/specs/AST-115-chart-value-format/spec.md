@@ -290,7 +290,7 @@ Rejected: deriving the tooltip and table text from the axis format.
 **Reference:** `spec:AST-115/DEC-3`
 **Decider:** `cixzhang`, `2026-11-11`
 
-`currency(symbol)` is the one built-in formatter that is a factory. Its
+`currency(symbol)` is a built-in formatter that is a factory. Its
 returned function uses the locale passed at call time when the factory got
 none, so it works as a series format like the other built-ins (FR11).
 Compatibility: a locale given to the factory still wins, so existing
