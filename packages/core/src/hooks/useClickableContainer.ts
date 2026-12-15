@@ -37,7 +37,7 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from 'react';
-import {isLayerSurface} from '../Layer/layerSurfacePress';
+import {isHoverSurface} from '../privateAttributes/hoverSurface.stylex';
 import {isSafeUrl} from '../utils/safeUrl';
 import {cancelPress} from '../utils/pressFeedback';
 import {subscribeInput} from '../utils/inputStream';
@@ -136,10 +136,8 @@ export function innermostInteractive(
  * the walk keeps one definition of "this click belongs to something else"
  * instead of a short hand-rolled selector list per caller.
  *
- * A press inside an open Tooltip or HoverCard surface also answers true: it
- * belongs to that surface, not the container around its trigger. So does a
- * press on the label of a form control: the browser sends the label's click
- * to that control.
+ * A press on the label of a form control also answers true: the browser
+ * sends the label's click to that control.
  */
 export function hasInteractiveAncestor(el: Element, rootEl: Element): boolean {
   return innermostInteractive(el, rootEl, belongsToSomethingElse) != null;
@@ -155,21 +153,29 @@ export function hasInteractiveAncestor(el: Element, rootEl: Element): boolean {
 export function pressBelongsToControl(target: Element, row: Element): boolean {
   return (
     target.closest('button, a, input, select, textarea') != null ||
-    hasInteractiveAncestor(target, row)
+    belongsToNestedPress(target, row)
   );
 }
 
-// hasInteractiveAncestor documents this answer until the next minor.
-// A layer root stops such a press before any bubble-phase React handler.
-// A native listener or a capture-phase handler still sees it.
+/**
+ * Core's own press rule: what `hasInteractiveAncestor` counts, and an open
+ * Tooltip or HoverCard surface. A press on such a surface does not activate
+ * the row or card around its trigger, so that row or card paints none.
+ */
+function belongsToNestedPress(target: Element, container: Element): boolean {
+  return (
+    innermostInteractive(
+      target,
+      container,
+      element => belongsToSomethingElse(element) || isHoverSurface(element),
+    ) != null
+  );
+}
+
 // The browser sends a click on a form control's label to that control, so
 // the press belongs to the control too.
 function belongsToSomethingElse(element: Element): boolean {
-  return (
-    matchesInteractiveSelectors(element) ||
-    isLayerSurface(element) ||
-    isControlLabel(element)
-  );
+  return matchesInteractiveSelectors(element) || isControlLabel(element);
 }
 
 // The label's own window can differ (a same-origin iframe, a Picture-in-Picture
@@ -256,7 +262,7 @@ export function cancelNestedPress(
   belongsToControl: (
     target: Element,
     container: Element,
-  ) => boolean = hasInteractiveAncestor,
+  ) => boolean = belongsToNestedPress,
 ): void {
   const target = event.target;
   // A mark that outlived its press, such as one whose release the page never
@@ -421,9 +427,10 @@ interface ClickableContainerProxyOptions extends UseClickableContainerOptions {
   ignoresPressFrom?: string;
   /**
    * Whether a press on `target` belongs to a control inside `container`, so
-   * it does not activate or paint the container. Defaults to
-   * `hasInteractiveAncestor`; a container whose record counts more elements
-   * as nested controls passes a wider test.
+   * it does not activate or paint the container. Defaults to Core's own
+   * press rule, `hasInteractiveAncestor` plus an open Tooltip or HoverCard
+   * surface; a container whose record counts more elements as nested
+   * controls passes a wider test.
    */
   belongsToControl?: (target: Element, container: Element) => boolean;
 }
@@ -462,7 +469,7 @@ export function useClickableContainerProxy({
   disabled = false,
   isPaddingTouchOnly = false,
   ignoresPressFrom,
-  belongsToControl = hasInteractiveAncestor,
+  belongsToControl = belongsToNestedPress,
 }: ClickableContainerProxyOptions): ClickableContainerProxyResult {
   // Where the press that ends in the next click started, and with which
   // pointer.

@@ -5,8 +5,7 @@
  * @input Two loads of the layer modules, as the package and a swizzled copy
  *   each carry one
  * @output Proves both loads see one layer stack, one gesture counter, one
- *   record of outside dismissals, one set of layer surfaces and one set of
- *   press-claim watchers
+ *   record of outside dismissals and one set of press-claim watchers
  * @position Shared-state tests for the Layer runtime (spec:AST-110 FR3)
  */
 
@@ -94,14 +93,6 @@ describe('the layer runtime, shared by the package and a swizzled copy', () => {
     const before = pkg.outsideDismissalCount(document);
     copy.noteOutsideDismissal(document);
     expect(pkg.outsideDismissalCount(document)).toBe(before + 1);
-  });
-
-  it('recognizes a layer surface a copy registered', async () => {
-    const pkg = await load(async () => import('./layerSurfacePress'));
-    const copy = await load(async () => import('./layerSurfacePress'));
-    const surface = document.createElement('div');
-    copy.registerLayerSurface(surface);
-    expect(pkg.isLayerSurface(surface)).toBe(true);
   });
 
   it("tells a copy's watcher about a press the package claimed", async () => {
