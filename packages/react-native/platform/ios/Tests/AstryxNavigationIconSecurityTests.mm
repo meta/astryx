@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // XCTest of the navigation hosts' icon loader (navigation/AstryxNavigationIcon.mm), the one path the stack's bar items
-// and the tabs' buttons take: every image source, for a Preview project's runtime namespace and for the app's. A project
+// and the tabs' buttons take: every image source, for a hosted project's runtime namespace and for the app's. A project
 // draws a data: image and files its namespace may read — never an app file, never a remote image (no request is made);
 // the app draws every source, and its remote images load through the icon cache's own ephemeral session (not the
 // shared session, so no app cookies).
@@ -183,31 +183,5 @@ static NSString *const kSearchScene = @"{\"version\":1,\"viewBox\":[0,0,24,24],\
   XCTAssertEqual(three.renderingMode, UIImageRenderingModeAlwaysTemplate);
 }
 
-- (void)testALookupMissInsideAPreviewHostLoadsAsAProjectNotTheApp
-{
-  AstryxPlatformRegistry *registry = AstryxPlatformRegistry.shared;
-  AstryxNamespaceForView saved = registry.namespaceForView;
-  registry.namespaceForView = ^NSString *_Nullable(UIView *view) { return nil; };
-  Class previewHost = NSClassFromString(@"AstryxPreviewHostView");
-  XCTAssertNotNil(previewHost);
-  UIView *boundary = [[previewHost alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
-  UIView *inner = [UIView new];
-  UIView *tab = [UIView new];
-  [boundary addSubview:inner];
-  [inner addSubview:tab];
-  UIView *outside = [UIView new];
-  XCTAssertEqualObjects(AstryxNavigationRuntimeNamespace(tab), AstryxNavigationUnresolvedProject);
-  XCTAssertNil(AstryxNavigationRuntimeNamespace(outside), @"outside every project host: the app's");
-  NSString *ns = AstryxNavigationRuntimeNamespace(tab);
-  XCTAssertNil(AstryxNavigationIconImage(nil, nil, _appFile, nil, 28, 0, ns, nil), @"an unresolved project reads no app file");
-  XCTAssertNil(AstryxNavigationIconImage(nil, nil, _projectFile, nil, 28, 0, ns, nil), @"nor another project's file");
-  XCTAssertFalse([AstryxIconCache mayLoadURI:@"https://cdn.example.com/tab.png" inNamespace:ns]);
-  NSString *data = [@"data:image/png;base64," stringByAppendingString:[AstryxTestPNG() base64EncodedStringWithOptions:0]];
-  XCTAssertNotNil(AstryxNavigationIconImage(nil, nil, data, nil, 28, 0, ns, nil), @"data: still draws");
-  // A resolved namespace wins over the boundary rule.
-  registry.namespaceForView = ^NSString *_Nullable(UIView *view) { return kProject; };
-  XCTAssertEqualObjects(AstryxNavigationRuntimeNamespace(tab), kProject);
-  registry.namespaceForView = saved;
-}
 
 @end

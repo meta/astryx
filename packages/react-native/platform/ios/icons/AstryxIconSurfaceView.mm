@@ -13,9 +13,9 @@
 //   engine with dynamic colours sets `tintUIColor`. Mirroring flips the image view.
 // - The view takes no touches and is not an accessibility element: the engine's props name a labelled icon.
 // - Reuse: prepareForReuse clears the image and the URI.
-// - A sealed Preview project's mask (`astryx-sealed://`, contract e2) comes from that project's own in-memory files
-//   (the registry's `sealedAssetData`, the Preview pod's), never fetched and never put in the shared cache.
-// - Preview boundary: a view a Preview project's runtime mounted (its namespace from core's registry, the Preview
+// - A sealed hosted project's mask (`astryx-sealed://`, contract e2) comes from that project's own in-memory files
+//   (the registry's `sealedAssetData`, the project host's), never fetched and never put in the shared cache.
+// - Project boundary: a view a hosted project's runtime mounted (its namespace from core's registry, the project host
 //   package's namespaceForView resolver, asked about `ownerView` when the engine wraps this view) draws local masks
 //   only — bundled, file or data: URIs. A remote (http/https) mask draws nothing and is logged once per process: no
 //   request leaves through an icon (a project under `network: block` included), and the app's cached masks are not
@@ -29,7 +29,7 @@
 #import "AstryxSeamColor.h"
 #import <os/log.h>
 
-/** The Preview project namespace `view` belongs to (the Preview package's resolver in core's registry), or nil. */
+/** The hosted project namespace `view` belongs to (the project host's resolver in core's registry), or nil. */
 static NSString *_Nullable AstryxProjectNamespaceOfView(UIView *view)
 {
   AstryxNamespaceForView resolve = AstryxPlatformRegistry.shared.namespaceForView;
@@ -42,7 +42,7 @@ static void AstryxLogRemoteMaskRefused(NSString *uri)
   static BOOL logged = NO;
   if (logged) return;
   logged = YES;
-  os_log_error(os_log_create("org.astryx.platform", "icons"), "a Preview project's icon view draws only masks it may read (no remote mask, no file outside the project's); %{public}@ (and any later) draws nothing", AstryxLogURL(uri));
+  os_log_error(os_log_create("org.astryx.platform", "icons"), "a hosted project's icon view draws only masks it may read (no remote mask, no file outside the project's); %{public}@ (and any later) draws nothing", AstryxLogURL(uri));
 }
 
 @implementation AstryxIconSurfaceView {
@@ -164,8 +164,8 @@ static void AstryxLogRemoteMaskRefused(NSString *uri)
   }
   NSString *uri = _uri;
   UIView *owner = _ownerView ?: self;
-  // A sealed Preview project's mask (contract e2: `astryx-sealed://project/<path>`, its opaque script URL's assets):
-  // only from that project's own in-memory files through the Preview pod's lookup, never a fetch, and never stored in
+  // A sealed hosted project's mask (contract e2: `astryx-sealed://project/<path>`, its opaque script URL's assets):
+  // only from that project's own in-memory files through the project host's lookup, never a fetch, and never stored in
   // the shared cache (another runtime must not be served it). Any other runtime, or a file the project lacks: nothing.
   if ([uri rangeOfString:@"astryx-sealed:" options:NSAnchoredSearch | NSCaseInsensitiveSearch].location != NSNotFound) {
     NSString *ns = AstryxProjectNamespaceOfView(owner);

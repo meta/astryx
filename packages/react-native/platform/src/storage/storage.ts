@@ -4,7 +4,7 @@
  * `AstryxStorage` (a string key-value store) over its TurboModule.
  * Lab code, not a support claim; no third-party dependency.
  *
- * - Namespaced natively: the app's runtime sees the `app` namespace; a project run by Astryx Preview's host sees
+ * - Namespaced natively: the app's runtime sees the `app` namespace; a hosted project sees
  *   only its own (`preview-<hash>`), so projects never read each other's data or the app's. JavaScript cannot choose it.
  * - Storage: iOS keeps one file per key in Application Support, Android in the app's internal files directory (both
  *   kept across launches and in the device backup). No size cap of its own: a value is bounded by free space
@@ -25,51 +25,6 @@ import {meetsRevision} from '../revisionEpoch';
 export type {StoragePrefixOptions} from './prefix';
 
 export {setStorageModuleForTesting} from './handle';
-/**
- * `clearProjectData`'s result (`AstryxPreviewHost.clearProjectData`): everything the Preview project at `bundleUrl` stored is removed. `ok`: the cleared namespace and
- * whether the project's web view data went too; `invalid-url` (not a URL: empty, or no scheme — refused here) or
- * `not-allowed` (a common reason: called from a Preview project, or the URL is the app's own bundle — the native
- * side's answer). Neither native side answers `unavailable` (a binary without the method is `unsupported`).
- * `isWebDataCleared` is false when it
- * could not be removed within 5 s — iOS: WebKit refuses while a web view of the project is still alive, or the wait
- * timed out; Android: the web profile's deletion failed or timed out (a profile still in use is not deleted, but its
- * cookies and web storage are cleared, so Android reads true then). The project's files are gone either way, and the
- * app may call again later. The engine, and a binary that does not say, read as true.
- */
-export type ClearProjectDataResult = AstryxResult<
-  {namespace: string; isWebDataCleared: boolean},
-  'invalid-url'
->;
-const CLEAR_REASONS: ReadonlySet<string> = new Set(['invalid-url']);
-/** A URL: a scheme, then `:` (what both natives parse before looking the namespace up). */
-const URL_SHAPE = /^[a-z][a-z0-9+.-]*:\S/i;
-
-/**
- * Storage's `clearProjectData` (version 2+): every package's stores for the project's namespace (each registers a clearer
- * with core's AstryxPlatformRegistry natively). The Preview package's `AstryxPreviewHost.clearProjectData` calls this
- * (through `/host`). The reasons split by who can tell: this
- * side answers `invalid-url` for anything that is not a URL (empty, or no scheme) before calling; the natives answer
- * `not-allowed` for what only they know — a call from a Preview project, or the app's own bundle URL.
- */
-export async function clearProjectDataInStorage(
-  bundleUrl: string,
-): Promise<ClearProjectDataResult> {
-  if (typeof bundleUrl !== 'string' || !URL_SHAPE.test(bundleUrl.trim())) {
-    return fail('invalid-url', 'A project bundle URL');
-  }
-  const raw = await callNative(storage(), 'clearProjectData', {bundleUrl});
-  if (failed(raw)) {
-    return raw;
-  }
-  if (str(raw?.status) === 'ok') {
-    return {
-      ok: true,
-      namespace: str(raw?.namespace),
-      isWebDataCleared: raw?.isWebDataCleared !== false,
-    };
-  }
-  return failureFrom<'invalid-url'>(raw, CLEAR_REASONS);
-}
 
 /** The reasons `AstryxStorage` answers besides the common ones (src/result.ts). */
 export type StorageReason =
@@ -99,7 +54,7 @@ export type StorageJSONResult<
 export type StorageInfoResult = AstryxResult<StorageInfo, StorageReason>;
 
 export interface StorageInfo {
-  /** `app`, or `preview-<hash>` inside an Astryx Preview project. */
+  /** `app`, or `preview-<hash>` inside a hosted project. */
   namespace: string;
   /** How many keys the namespace holds. */
   keyCount: number;

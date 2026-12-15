@@ -211,7 +211,7 @@ test('the names and the capability hint come from /host, with the names the plug
   ).toContain("require('../src/capabilityLinkNames.json')");
 });
 
-test("bar item images keep the Preview boundary: loaded through core's icon cache, never a session or file read of their own", () => {
+test("bar item images keep the project boundary: loaded through core's icon cache, never a session or file read of their own", () => {
   const source = fs.readFileSync(
     path.join(__dirname, '../../ios/navigation/AstryxNavigationIcon.mm'),
     'utf8',

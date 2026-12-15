@@ -1,13 +1,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // AstryxIconView: React Native's component view for the library's Icon (a theme icon mask). The drawing, the cache, the
-// tint, mirroring and the Preview boundary live in AstryxIconSurfaceView (no React Native types), a subview filling
+// tint, mirroring and the project boundary live in AstryxIconSurfaceView (no React Native types), a subview filling
 // this view; AstryxIconSurfaceView.mm describes the behaviour.
 //
 // - Each update writes the props that changed through the generated AstryxIconViewHost, in spec order, then calls
 //   didUpdateProps once; the colour goes through the surface's UIColor setter, so a dynamic colour still follows light
 //   and dark.
-// - The surface asks about this view (its `ownerView`) for the runtime the icon belongs to: the Preview package's
+// - The surface asks about this view (its `ownerView`) for the runtime the icon belongs to: the project host's
 //   resolver knows React Native's component views, not their subviews.
 // - Recycling (Fabric reuses views): prepareForRecycle clears the surface's image and URI.
 #import "AstryxIconView.h"

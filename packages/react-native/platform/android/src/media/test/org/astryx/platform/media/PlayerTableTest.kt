@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// JVM unit tests of PlayerTable: the process-wide player table two runtimes (the app's and a Preview project's) share,
+// JVM unit tests of PlayerTable: the process-wide player table two runtimes (the app's and a hosted project's) share,
 // keyed by id and owner. The modules, ExoPlayer and the video view are
 // emulator evidence.
 package org.astryx.platform.media
@@ -89,7 +89,7 @@ class PlayerTableTest {
     val table = PlayerTable<FakePlayer, FakeRuntime>()
     val appPlayer = FakePlayer("app main")
     assertTrue(table.add("main", appPlayer, app))
-    // The app's video view (its owner test is its own runtime) sees the player; a Preview project's view naming the same
+    // The app's video view (its owner test is its own runtime) sees the player; a hosted project's view naming the same
     // id sees nothing — never the app's picture.
     assertSame(appPlayer, table.playerFor("main") { it === app })
     assertNull(table.playerFor("main") { it === project })

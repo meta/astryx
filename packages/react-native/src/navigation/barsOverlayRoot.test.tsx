@@ -272,7 +272,7 @@ describe('bars reported to the overlay root (iOS)', () => {
     expect(frame?.chrome?.top).toBe(54);
   });
 
-  it('inside a root offset in the window (a Preview surface): the frame clears the bar from its window bottom, once (no double offset)', () => {
+  it("inside a root offset in the window (a hosted project's surface): the frame clears the bar from its window bottom, once (no double offset)", () => {
     setOS('ios');
     const OFFSET = 120;
     const element = (

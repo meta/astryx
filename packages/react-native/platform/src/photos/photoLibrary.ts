@@ -10,9 +10,10 @@
  *   if (page.ok) show(page.assets);                                // <PhotoThumbnail assetId={asset.id} /> per cell
  *   const sub = AstryxPhotoLibrary.addChangeListener(() => reload());
  *   const saved = await AstryxPhotoLibrary.exportAssets(selectedIds, {format: 'jpeg', onProgress, signal});
+ *   const added = await AstryxPhotoLibrary.saveToLibrary(photo.uri);   // add-only; opt in with photos.saveToLibrary
  *
  * Every call resolves an `AstryxResult`, never rejects: `no-module` / `not-linked` without the photos capability's native
- * code, `unsupported` on a binary without the method, `not-allowed` in a Preview project, and the reasons of
+ * code, `unsupported` on a binary without the method, `not-allowed` in a hosted project, and the reasons of
  * `PhotoLibraryReason`. Options are checked here before anything crosses (`invalid-option`).
  */
 import {Platform} from 'react-native';
@@ -46,6 +47,8 @@ import type {
   PhotoLibraryReason,
   PhotoMediaType,
   PhotoPageResult,
+  SaveToLibraryReason,
+  SaveToLibraryResult,
 } from './types';
 
 export type {
@@ -73,6 +76,10 @@ export type {
   PhotoMediaType,
   PhotoPage,
   PhotoPageResult,
+  SavedToLibrary,
+  SaveToLibraryOptions,
+  SaveToLibraryReason,
+  SaveToLibraryResult,
 } from './types';
 
 const REASONS: ReadonlySet<string> = new Set<PhotoLibraryReason>([
@@ -99,6 +106,16 @@ const ACCESS: ReadonlySet<string> = new Set<PhotoAccess>([
   'denied',
   'restricted',
   'undetermined',
+]);
+const SAVE_REASONS: ReadonlySet<string> = new Set<SaveToLibraryReason>([
+  'not-declared',
+  'denied',
+  'unsupported-type',
+  'not-found',
+  'invalid-option',
+  'unavailable',
+  'no-space',
+  'io',
 ]);
 const MEDIA_TYPES: ReadonlySet<string> = new Set<PhotoMediaType>([
   'image',
@@ -467,6 +484,52 @@ export const AstryxPhotoLibrary: AstryxPhotoLibraryApi = {
       return {ok: false, reason: 'cancelled', files, failures};
     }
     return {...failureFrom<PhotoLibraryReason>(raw, REASONS), files, failures};
+  },
+  async saveToLibrary(uri, options = {}): Promise<SaveToLibraryResult> {
+    if (typeof uri !== 'string' || uri === '') {
+      return fail<SaveToLibraryReason>(
+        'invalid-option',
+        'uri: the file:// URI of an image or a video',
+      );
+    }
+    const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(uri)?.[1]?.toLowerCase();
+    const schemes = Platform.OS === 'android' ? ['file', 'content'] : ['file'];
+    if (scheme === undefined || !schemes.includes(scheme)) {
+      return fail<SaveToLibraryReason>(
+        'invalid-option',
+        `uri: a ${schemes.map(name => `${name}://`).join(' or ')} URI, not ${scheme === undefined ? 'a path' : `${scheme}://`}`,
+      );
+    }
+    const mediaType = options.mediaType;
+    if (mediaType !== undefined && !MEDIA_TYPES.has(mediaType)) {
+      return fail<SaveToLibraryReason>(
+        'invalid-option',
+        `mediaType: ${String(mediaType)}`,
+      );
+    }
+    const raw = await callNative(module(), 'saveToLibrary', {
+      uri,
+      mediaType: mediaType ?? '',
+    });
+    if (failed(raw)) {
+      return linkFailure('photos', raw);
+    }
+    if (str(raw?.status) !== 'ok') {
+      return failureFrom<SaveToLibraryReason>(raw, SAVE_REASONS);
+    }
+    const written = str(raw?.mediaType);
+    if (!MEDIA_TYPES.has(written)) {
+      return fail<SaveToLibraryReason>(
+        'error',
+        `Unknown media type: ${written}`,
+      );
+    }
+    const id = str(raw?.id);
+    return {
+      ok: true,
+      id: id === '' ? null : id,
+      mediaType: written as PhotoMediaType,
+    };
   },
   addChangeListener(listener) {
     const current = module();

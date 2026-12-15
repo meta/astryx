@@ -2,7 +2,7 @@
 
 // Lab code: not a support claim. AstryxFiles on Android: files in the app's cache, and saving or sharing a file.
 //
-// Cache: `<cacheDir>/AstryxFiles/<namespace>/<name>` (the calling runtime's namespace: `app` or a Preview project's, StorageNamespace.kt). Android may delete
+// Cache: `<cacheDir>/AstryxFiles/<namespace>/<name>` (the calling runtime's namespace: `app` or a hosted project's, StorageNamespace.kt). Android may delete
 // cache files when space runs low.
 //
 // Export (`exportFile`), over the calling surface's activity (SurfaceActivity with the request's root tag):
@@ -35,7 +35,7 @@
 // most every 100 ms and once at the end).
 //
 // Bundled assets (version 4): `readBundledAsset` reads a file the running bundle ships (BundledAsset.kt: res/raw by name,
-// packaged assets, the file bundle's raw/ and drawable-*/ folders for the app; for a Preview project only what it may
+// packaged assets, the file bundle's raw/ and drawable-*/ folders for the app; for a hosted project only what it may
 // read itself).
 package org.astryx.platform.storage
 

@@ -456,7 +456,7 @@ export function LayerProvider({
       return {window: windowRect, safe, clear, chrome};
     }
     // The top native bar's band is a window band too: its part inside the host below `safe.y`, clipped as `clear` is
-    // (a host offset in the window — a sheet's layers, a Preview surface — sees its own bar there, not the window's).
+    // (a host offset in the window — a sheet's layers, a hosted project's surface — sees its own bar there, not the window's).
     const nativeTop =
       nativeBars.top > 0
         ? Math.max(

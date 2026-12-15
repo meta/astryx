@@ -637,13 +637,16 @@ export type {
   PhotoPageResult,
   PhotoThumbnailProps,
   PhotoThumbnailReason,
+  SavedToLibrary,
+  SaveToLibraryOptions,
+  SaveToLibraryReason,
+  SaveToLibraryResult,
 } from './photos/types';
 
 // ---- Objects for direct use ----------------------------------------------------------------------------------------------
 export {AstryxStorage} from './storage/storage';
 export type {
   AstryxStorageApi,
-  ClearProjectDataResult,
   StorageDoneResult,
   StorageGetResult,
   StorageInfo,

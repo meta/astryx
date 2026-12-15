@@ -31,7 +31,12 @@
 // - Change events: the module registers as a PHPhotoLibraryChangeObserver once the app can read (after its first
 //   `getAccess`, `requestAccess` or `listAssets`) and re-reads the access when the app becomes active; both coalesce to
 //   one `onLibraryChange` a second. The PHAsset and thumbnail caches are dropped on a change.
-// - A Preview project's runtime gets `not-allowed` from every method (the photo library is the app's alone).
+// - `saveToLibrary` (feature `save-to-library`): one image or video file added with add-only access, never read access
+//   (AstryxPhotoSaveRules.h): refused `not-declared` unless Info.plist has NSPhotoLibraryAddUsageDescription (iOS ends an
+//   app that asks without it); the add-only authorization (PHAccessLevelAddOnly) asked once when not determined; then a
+//   PHAssetCreationRequest adds the file as a photo or video resource (copied, never moved) and the answer names the new
+//   asset's local identifier. The media type is the caller's, else the file's extension.
+// - A hosted project's runtime gets `not-allowed` from every method (the photo library is the app's alone).
 // - Teardown (`invalidate`): the observer goes, running exports are cancelled and answered `unavailable`.
 //
 // This file has no React Native type: the work answers in the seam's records (AstryxPhotoLibraryModule, seam/README.md)
@@ -40,6 +45,7 @@
 // calls the work directly.
 #import "AstryxPhotoLibraryWork.h"
 #import "AstryxPhotoAssets.h"
+#import "AstryxPhotoSaveRules.h"
 
 #import <AVFoundation/AVFoundation.h>
 #import <AstryxPlatform/AstryxFilesCache.h>
@@ -187,6 +193,7 @@ static AstryxPhotoLibrarySeamPhotoAlbumResult *AstryxPhotoAlbumsRecord(NSDiction
 static AstryxPhotoLibrarySeamPhotoAssetInfoResult *AstryxPhotoInfoRecord(NSDictionary *answer);
 static AstryxPhotoLibrarySeamPhotoExportResult *AstryxPhotoExportRecord(NSDictionary *answer);
 static AstryxPhotoLibrarySeamPhotoCancelExportResult *AstryxPhotoCancelRecord(NSDictionary *answer);
+static AstryxPhotoLibrarySeamPhotoSaveResult *AstryxPhotoSaveRecord(NSDictionary *answer);
 
 @implementation AstryxPhotoLibraryWork {
   NSString * (^_storageNamespace)(void);
@@ -229,7 +236,7 @@ static AstryxPhotoLibrarySeamPhotoCancelExportResult *AstryxPhotoCancelRecord(NS
   [NSNotificationCenter.defaultCenter removeObserver:self];
 }
 
-/** The app's own runtime only: a Preview project's runtime never reads the person's photo library. */
+/** The app's own runtime only: a hosted project's runtime never reads the person's photo library. */
 - (BOOL)isProject
 {
   return ![_storageNamespace() isEqualToString:@"app"];
@@ -301,7 +308,7 @@ static AstryxPhotoLibrarySeamPhotoCancelExportResult *AstryxPhotoCancelRecord(NS
   void (^resolve)(NSDictionary *) = ^(NSDictionary *answer) {
     resolveResult(AstryxPhotoAccessRecord(answer));
   };
-  if (self.isProject) return resolve(AstryxPhotoAccessFailure(@"not-allowed", @"A Preview project may not read the photo library"));
+  if (self.isProject) return resolve(AstryxPhotoAccessFailure(@"not-allowed", @"A hosted project may not read the photo library"));
   [self startObservingIfReadable];
   resolve(AstryxPhotoAccessAnswer());
 }
@@ -311,7 +318,7 @@ static AstryxPhotoLibrarySeamPhotoCancelExportResult *AstryxPhotoCancelRecord(NS
   void (^resolve)(NSDictionary *) = ^(NSDictionary *answer) {
     resolveResult(AstryxPhotoAccessRecord(answer));
   };
-  if (self.isProject) return resolve(AstryxPhotoAccessFailure(@"not-allowed", @"A Preview project may not read the photo library"));
+  if (self.isProject) return resolve(AstryxPhotoAccessFailure(@"not-allowed", @"A hosted project may not read the photo library"));
   if (AstryxPhotoCurrentStatus() != PHAuthorizationStatusNotDetermined) {
     [self startObservingIfReadable];
     return resolve(AstryxPhotoAccessAnswer());
@@ -331,12 +338,12 @@ static AstryxPhotoLibrarySeamPhotoCancelExportResult *AstryxPhotoCancelRecord(NS
   void (^resolve)(NSDictionary *) = ^(NSDictionary *answer) {
     resolveResult(AstryxPhotoAccessRecord(answer));
   };
-  if (self.isProject) return resolve(AstryxPhotoAccessFailure(@"not-allowed", @"A Preview project may not read the photo library"));
+  if (self.isProject) return resolve(AstryxPhotoAccessFailure(@"not-allowed", @"A hosted project may not read the photo library"));
   if (@available(iOS 15.0, *)) {
     if (AstryxPhotoCurrentStatus() != PHAuthorizationStatusLimited) return resolve(AstryxPhotoAccessFailure(@"invalid-option", @"The picker changes a limited selection: access is not limited"));
     [self startObservingIfReadable];
     dispatch_async(dispatch_get_main_queue(), ^{
-      // The app runtime's presenter: the key window's top controller, or the host's chrome window over a shown Preview
+      // The app runtime's presenter: the key window's top controller, or the host's chrome window over a shown hosted
       // project (AstryxSurfacePresenter.h; this module serves only the app's runtime).
       UIViewController *top = AstryxPresenterForSurface(nil, nil);
       if (top == nil) return resolve(AstryxPhotoAccessFailure(@"unavailable", @"No view controller to present the picker from"));
@@ -363,7 +370,7 @@ static AstryxPhotoLibrarySeamPhotoCancelExportResult *AstryxPhotoCancelRecord(NS
     [answer addEntriesFromDictionary:empty];
     return answer;
   };
-  if (self.isProject) return resolve(failure(@"not-allowed", @"A Preview project may not read the photo library"));
+  if (self.isProject) return resolve(failure(@"not-allowed", @"A hosted project may not read the photo library"));
   double pageSize = request.pageSize;
   if (!(pageSize >= 1 && pageSize == floor(pageSize) && pageSize <= (double)NSIntegerMax)) return resolve(failure(@"invalid-option", @"pageSize: a whole number from 1"));
   NSString *cursor = request.cursor ?: @"";
@@ -439,7 +446,7 @@ static AstryxPhotoLibrarySeamPhotoCancelExportResult *AstryxPhotoCancelRecord(NS
     answer[@"albums"] = @[];
     return answer;
   };
-  if (self.isProject) return resolve(failure(@"not-allowed", @"A Preview project may not read the photo library"));
+  if (self.isProject) return resolve(failure(@"not-allowed", @"A hosted project may not read the photo library"));
   NSMutableSet<NSString *> *types = [NSMutableSet set];
   for (NSString *type in request.mediaTypes) {
     if (![type isEqualToString:@"image"] && ![type isEqualToString:@"video"]) return resolve(failure(@"invalid-option", [NSString stringWithFormat:@"mediaTypes: %@", type]));
@@ -484,7 +491,7 @@ static AstryxPhotoLibrarySeamPhotoCancelExportResult *AstryxPhotoCancelRecord(NS
     [answer addEntriesFromDictionary:@{@"id" : identifier, @"name" : @"", @"mimeType" : @"", @"size" : @(-1)}];
     return answer;
   };
-  if (self.isProject) return resolve(failure(@"not-allowed", @"A Preview project may not read the photo library"));
+  if (self.isProject) return resolve(failure(@"not-allowed", @"A hosted project may not read the photo library"));
   if (identifier.length == 0) return resolve(failure(@"invalid-option", @"id: an asset id listAssets answered"));
   if (!AstryxPhotoCanRead()) return resolve(failure(@"denied", @"The app has no photo access"));
   dispatch_async(_listQueue, ^{
@@ -511,7 +518,7 @@ static AstryxPhotoLibrarySeamPhotoCancelExportResult *AstryxPhotoCancelRecord(NS
     answer[@"failures"] = @[];
     return answer;
   };
-  if (self.isProject) return resolve(failure(@"not-allowed", @"A Preview project may not read the photo library"));
+  if (self.isProject) return resolve(failure(@"not-allowed", @"A hosted project may not read the photo library"));
   NSString *requestId = request.requestId ?: @"";
   NSString *format = request.format ?: @"";
   double maxPixels = request.maxPixels;
@@ -932,6 +939,77 @@ static PHAssetResource *_Nullable AstryxPhotoResource(PHAsset *asset, BOOL video
   return [self commit:temporary name:name identifier:identifier mimeType:@"video/mp4" video:YES size:CGSizeMake(asset.pixelWidth, asset.pixelHeight) bytes:bytes.unsignedLongLongValue job:job ns:ns generation:generation];
 }
 
+
+#pragma mark - Save (add-only)
+
+- (void)saveToLibrary:(AstryxPhotoLibrarySeamPhotoSaveRequest *)request resolve:(void (^)(AstryxPhotoLibrarySeamPhotoSaveResult *))resolveResult reject:(AstryxSeamReject)reject
+{
+  void (^resolve)(NSDictionary *) = ^(NSDictionary *answer) {
+    resolveResult(AstryxPhotoSaveRecord(answer));
+  };
+  NSMutableDictionary *(^failure)(NSString *, NSString *) = ^NSMutableDictionary *(NSString *reason, NSString *message) {
+    NSMutableDictionary *answer = [AstryxPhotoResult(@"error", reason, message) mutableCopy];
+    [answer addEntriesFromDictionary:@{@"id" : @"", @"mediaType" : @""}];
+    return answer;
+  };
+  if (self.isProject) return resolve(failure(@"not-allowed", @"A hosted project may not add to the photo library"));
+  @synchronized(self) {
+    if (_invalidated) return resolve(failure(@"unavailable", @"The module was torn down"));
+  }
+  if (!AstryxPhotoSaveDeclared(NSBundle.mainBundle.infoDictionary)) {
+    return resolve(failure(@"not-declared", @"Info.plist has no NSPhotoLibraryAddUsageDescription: turn on the config plugin's photos option saveToLibrary"));
+  }
+  NSString *requested = request.mediaType ?: @"";
+  if (requested.length > 0 && ![requested isEqualToString:@"image"] && ![requested isEqualToString:@"video"]) {
+    return resolve(failure(@"invalid-option", [NSString stringWithFormat:@"mediaType: %@", requested]));
+  }
+  NSURL *url = [NSURL URLWithString:request.uri ?: @""];
+  if (url == nil || !url.isFileURL || url.path.length == 0) return resolve(failure(@"invalid-option", @"uri: a file:// URI"));
+  BOOL directory = NO;
+  if (![NSFileManager.defaultManager fileExistsAtPath:url.path isDirectory:&directory] || directory || ![NSFileManager.defaultManager isReadableFileAtPath:url.path]) {
+    return resolve(failure(@"not-found", @"No readable file at that URI"));
+  }
+  NSString *mediaType = AstryxPhotoSaveMediaType(requested, url.pathExtension);
+  if (mediaType == nil) {
+    return resolve(failure(@"unsupported-type", [NSString stringWithFormat:@"Neither an image nor a video: .%@ (pass mediaType when the file has no telling extension)", url.pathExtension]));
+  }
+  BOOL video = [mediaType isEqualToString:@"video"];
+  void (^write)(void) = ^{
+    __block NSString *identifier = @"";
+    [PHPhotoLibrary.sharedPhotoLibrary
+        performChanges:^{
+          PHAssetCreationRequest *creation = [PHAssetCreationRequest creationRequestForAsset];
+          PHAssetResourceCreationOptions *options = [PHAssetResourceCreationOptions new];
+          options.shouldMoveFile = NO;
+          [creation addResourceWithType:video ? PHAssetResourceTypeVideo : PHAssetResourceTypePhoto fileURL:url options:options];
+          identifier = creation.placeholderForCreatedAsset.localIdentifier ?: @"";
+        }
+        completionHandler:^(BOOL success, NSError *_Nullable error) {
+          if (success) return resolve(@{@"status" : @"ok", @"reason" : @"", @"message" : @"", @"id" : identifier, @"mediaType" : mediaType});
+          NSString *reason = AstryxPhotoSaveReasonForError(error);
+          resolve(failure(reason, error.localizedDescription ?: @"The photo library did not add the file"));
+        }];
+  };
+  void (^decide)(PHAuthorizationStatus, BOOL) = ^(PHAuthorizationStatus status, BOOL asked) {
+    switch (AstryxPhotoSaveAccessStepFor((NSInteger)status)) {
+      case AstryxPhotoSaveAccessStepWrite:
+        return write();
+      case AstryxPhotoSaveAccessStepRestricted:
+        return resolve(failure(@"denied", @"A device policy does not allow adding to the photo library"));
+      case AstryxPhotoSaveAccessStepDenied:
+        return resolve(failure(@"denied", asked ? @"The person did not allow adding to the photo library" : @"Adding to the photo library is off for this app: only Settings changes it"));
+      case AstryxPhotoSaveAccessStepAsk:
+        // Asked once and still not determined (the prompt could not show): never a write without an answer.
+        return resolve(failure(@"denied", @"The add-only prompt was not answered"));
+    }
+  };
+  PHAuthorizationStatus status = [PHPhotoLibrary authorizationStatusForAccessLevel:PHAccessLevelAddOnly];
+  if (AstryxPhotoSaveAccessStepFor((NSInteger)status) != AstryxPhotoSaveAccessStepAsk) return decide(status, NO);
+  [PHPhotoLibrary requestAuthorizationForAccessLevel:PHAccessLevelAddOnly
+                                             handler:^(PHAuthorizationStatus answered) {
+                                               decide(answered, YES);
+                                             }];
+}
 @end
 
 
@@ -990,4 +1068,9 @@ static AstryxPhotoLibrarySeamPhotoExportResult *AstryxPhotoExportRecord(NSDictio
 static AstryxPhotoLibrarySeamPhotoCancelExportResult *AstryxPhotoCancelRecord(NSDictionary *answer)
 {
   return [[AstryxPhotoLibrarySeamPhotoCancelExportResult alloc] initWithStatus:AstryxText(answer[@"status"]) reason:AstryxText(answer[@"reason"]) message:AstryxText(answer[@"message"])];
+}
+
+static AstryxPhotoLibrarySeamPhotoSaveResult *AstryxPhotoSaveRecord(NSDictionary *answer)
+{
+  return [[AstryxPhotoLibrarySeamPhotoSaveResult alloc] initWithStatus:AstryxText(answer[@"status"]) reason:AstryxText(answer[@"reason"]) message:AstryxText(answer[@"message"]) idField:AstryxText(answer[@"id"]) mediaType:AstryxText(answer[@"mediaType"])];
 }

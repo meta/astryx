@@ -9,10 +9,10 @@
  * Stability: lab.
  *
  * Namespaces: every call works in the calling runtime's namespace, decided natively, never by JavaScript — the app's
- * own runtime is `app`; a project run by Astryx Preview's host (iOS) is `preview-<hash of its bundle URL's origin and
+ * own runtime is `app`; a project run by a project host (iOS) is `preview-<hash of its bundle URL's origin and
  * path>`, so projects cannot read each other's data or the app's. Values are strings (the wrapper offers JSON helpers).
  *
- * What it carries: The first release; `clearProjectData` (the app's runtime only: removes everything one Preview
+ * What it carries: The first release; `clearProjectData` (the app's runtime only: removes everything one hosted
  * project stored); `clearProjectData` also removes the project's client certificates (keys,
  * certificates, host bindings); 0.1, no bump — `ProjectDataResult.isWebDataCleared`, an optional result key (whether
  * the project's web view data went too; a binary before it leaves the key out); since the validation fix (no new
@@ -65,7 +65,7 @@ export type StorageKeysResult = {
 
 export type StorageInfoResult = {
   status: string;
-  /** `app`, or `preview-<hash>` for a Preview project's runtime. */
+  /** `app`, or `preview-<hash>` for a hosted project's runtime. */
   namespace: string;
   /** The keys stored (the `.key` files). */
   keyCount: number;
@@ -98,7 +98,7 @@ export type ProjectDataResult = {
    */
   isWebDataCleared?: boolean;
   /**
-   * For `error`: `not-allowed` (called from a Preview project, or the URL is the app's own bundle — both natives also
+   * For `error`: `not-allowed` (called from a hosted project, or the URL is the app's own bundle — both natives also
    * answer it for something that is not a URL, which JavaScript refuses first as `invalid-url`) or `error`. Neither
    * platform answers `unavailable`.
    */
@@ -117,8 +117,8 @@ export interface Spec extends TurboModule {
   clear?(request: StorageListRequest): Promise<StorageWriteResult>;
   getInfo?(request: StorageInfoRequest): Promise<StorageInfoResult>;
   /**
-   * The app's runtime only: removes everything a Preview project stored — its AstryxStorage values, AstryxSecureStorage
-   * secrets, AstryxFiles cache, cookies, HTTP cache, web view data and client certificates. The Preview
+   * The app's runtime only: removes everything a hosted project stored — its AstryxStorage values, AstryxSecureStorage
+   * secrets, AstryxFiles cache, cookies, HTTP cache, web view data and client certificates. The project
    * host calls it when a project is removed.
    */
   clearProjectData?(request: ProjectDataRequest): Promise<ProjectDataResult>;

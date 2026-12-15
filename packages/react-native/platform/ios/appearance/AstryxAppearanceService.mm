@@ -11,12 +11,12 @@
 // the system's style before any app code runs.
 //
 // setOverride keeps the choice and applies it at once to the app's own windows of every connected scene (normal level; never
-// a Preview project's window, whose appearance is the project's, nor the host's chrome window, which follows the app
+// a hosted project's window, whose appearance is the project's, nor the host's chrome window, which follows the app
 // window, nor a system or framework window at another level). React Native's own Appearance.setColorScheme writes the
 // same windows' style: at runtime the last of the two to write wins, and the saved choice is applied again at the next
 // launch. React Native's Appearance
 // module then reports the chosen scheme: the root view's trait change, or the presentation host's relay while a
-// full-screen presentation holds the root view out of the window. A Preview project's runtime is answered `not-allowed`
+// full-screen presentation holds the root view out of the window. A hosted project's runtime is answered `not-allowed`
 // and reads `system`: the host app's appearance is not a project's to read or change.
 //
 // The named feature `persist-false`: the request's optional `persist`. `false` applies the override to the same windows now, exactly as a saved
@@ -227,7 +227,7 @@ static NSArray<UIWindow *> *AstryxAppearanceSceneWindows(void)
   return self;
 }
 
-/** The app's runtime: anything but a Preview project's. */
+/** The app's runtime: anything but a hosted project's. */
 - (BOOL)servesApp
 {
   return [_namespaceProvider() isEqualToString:@"app"];
@@ -238,7 +238,7 @@ static NSArray<UIWindow *> *AstryxAppearanceSceneWindows(void)
   NSString *requested = request.override ?: @"";
   NSURL *file = AstryxAppearanceFileURL();
   if (![self servesApp]) {
-    return resolve([[AstryxAppearanceSeamOverrideResult alloc] initWithStatus:@"error" reason:@"not-allowed" message:@"The host app's appearance is not a Preview project's to change" override:AstryxAppearanceOverrideSystem]);
+    return resolve([[AstryxAppearanceSeamOverrideResult alloc] initWithStatus:@"error" reason:@"not-allowed" message:@"The host app's appearance is not a hosted project's to change" override:AstryxAppearanceOverrideSystem]);
   }
   NSString *saved = AstryxAppearanceReadOverride(file);
   if (!AstryxAppearanceKnown(requested)) {
@@ -256,7 +256,7 @@ static NSArray<UIWindow *> *AstryxAppearanceSceneWindows(void)
 }
 
 // Synchronous (the caller's thread): this run's own override, '' when the saved choice is in force (and always in a
-// Preview project's runtime).
+// Hosted project's runtime).
 - (NSString *)getRunOverride
 {
   if (![self servesApp]) return @"";

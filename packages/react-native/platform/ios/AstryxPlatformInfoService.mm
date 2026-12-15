@@ -12,11 +12,11 @@
 #import <sys/sysctl.h>
 #import <unistd.h>
 
-// Version 4: `app.installedAt` (the bundle container's creation date, ISO 8601; '' for a Preview project). Version 5:
+// Version 4: `app.installedAt` (the bundle container's creation date, ISO 8601; '' for a hosted project). Version 5:
 // `launch` (the process's start), `getMemory` and `getBundleSize` (the app runtime only).
 static const double kModuleVersion = 1;
 
-/// Whether `ns` is the app's own runtime's namespace: the host's process and install are not a Preview project's to read.
+/// Whether `ns` is the app's own runtime's namespace: the host's process and install are not a hosted project's to read.
 static BOOL AstryxIsAppRuntime(NSString *ns)
 {
   return [ns isEqualToString:@"app"];
@@ -76,13 +76,13 @@ static AstryxPlatformInfoSeamPlatformMeasureResult *AstryxMeasure(double bytes, 
 
 static AstryxPlatformInfoSeamPlatformMeasureResult *AstryxMeasureNotAllowed(NSString *measure)
 {
-  return [[AstryxPlatformInfoSeamPlatformMeasureResult alloc] initWithStatus:@"error" bytes:0 measure:measure reason:@"not-allowed" message:@"The app's process is not a Preview project's to measure"];
+  return [[AstryxPlatformInfoSeamPlatformMeasureResult alloc] initWithStatus:@"error" bytes:0 measure:measure reason:@"not-allowed" message:@"The app's process is not a hosted project's to measure"];
 }
 
 /// When this binary was installed, ISO 8601 (UTC). The subject is this binary, not the first install: iOS creates a fresh
 /// bundle container (…/Bundle/Application/<UUID>/, the .app's parent) for every install, update and development reinstall,
 /// so its creation date is the install time; the .app directory itself is unpacked from the archive and may carry the
-/// archive's dates, so it is the fallback only. '' when the attributes cannot be read, and '' for a Preview project's
+/// archive's dates, so it is the fallback only. '' when the attributes cannot be read, and '' for a hosted project's
 /// runtime (a project reads the host's install time otherwise: meaningless to it and a needless fingerprint).
 static NSString *AstryxInstalledAt(NSString *ns)
 {

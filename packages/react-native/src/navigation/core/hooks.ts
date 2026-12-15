@@ -57,7 +57,7 @@ export function useRoute<
 
 /**
  * `useNavigation` that answers `null` instead of throwing where there is no navigation: outside every NavigationRoot
- * (a component shared with a screen-less tree — a modal's content, a Preview page, a test). Inside a screen: that
+ * (a component shared with a screen-less tree — a modal's content, a hosted project's page, a test). Inside a screen: that
  * screen's navigation; inside a NavigationRoot but outside a screen: the root's, as `useNavigation`.
  */
 export function useOptionalNavigation<

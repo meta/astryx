@@ -26,7 +26,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 /**
  * The view the platform registry knows this one by: the runtime lookup (AstryxPlatformRegistry's namespaceForView)
- * asks about it, so a Preview project's document follows that project's rules. nil: this view itself. An engine that
+ * asks about it, so a hosted project's document follows that project's rules. nil: this view itself. An engine that
  * registers its own view for this one (React Native's component view) sets it before the first prop.
  */
 @property (nonatomic, weak, nullable) UIView *namespaceView;

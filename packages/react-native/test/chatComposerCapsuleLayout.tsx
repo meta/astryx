@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// TEST FIXTURE (not shipped, not exported): ChatComposer exactly as merged in main 4c9952d70, the release that drew the
+// TEST FIXTURE (not shipped, not exported): ChatComposer exactly as it was when it drew the
 // Messages capsule with `layout="capsule"` (removed before any rc in favour of the ChatComposerCapsule part). Only the
 // import paths and the component's name differ. ChatComposerCapsule.test.tsx renders both and requires identical host
 // trees, so the composed part draws exactly what the layout prop drew.

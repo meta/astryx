@@ -4,7 +4,7 @@
 // Now Playing and player ownership shared by every runtime's AstryxAudio module. It runs as a plain
 // program on the Mac (scripts/test-native-ios.sh compiles it with the registry against Foundation and AVFoundation) —
 // the registry has no UIKit, MediaPlayer or React Native dependency by design, so the ownership rules are testable
-// without the app's XCTest target. Each scenario below is two runtimes (the app's module and a Preview project's).
+// without the app's XCTest target. Each scenario below is two runtimes (the app's module and a hosted project's).
 #import "../AstryxAudioRegistry.h"
 
 #import <AVFoundation/AVFoundation.h>

@@ -37,7 +37,7 @@ UIViewController *AstryxStatusBarControllerForWindow(UIWindow *window)
   for (NSUInteger i = controllers.count; i > 0; i--) {
     UIViewController *controller = (__bridge UIViewController *)[controllers pointerAtIndex:i - 1];
     if (controller == nil || !controller.isViewLoaded || controller.view.window != window || controller.view.isHidden) continue;
-    // Never past a Preview boundary: a controller inside one (a project's stack or tabs) never decides the app's
+    // Never past a project boundary: a controller inside one (a project's stack or tabs) never decides the app's
     // status bar or home indicator; the boundary's chrome (the app) owns them.
     if (AstryxBoundaryForController(controller) != nil) continue;
     // Returned even with something presented over it: UIKit consults a presented controller itself when it captures
@@ -57,7 +57,7 @@ void AstryxStatusBarSetNeedsUpdate(UIView *view)
   // The vertical bar's owner is asked from the root too (AstryxVerticalBar.h: the screens' answers flow up this way).
   if (@available(iOS 27.1, *)) [root setNeedsUpdateOfVerticalBarConfiguration];
 #endif
-  // While the host's chrome window shows (a Preview project, its exit control), UIKit asks its root: ask it again too.
+  // While the host's chrome window shows (a hosted project, its exit control), UIKit asks its root: ask it again too.
   AstryxChromeSetNeedsSystemBarsUpdate(view.window.windowScene);
 }
 

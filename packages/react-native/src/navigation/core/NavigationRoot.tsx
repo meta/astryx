@@ -215,7 +215,7 @@ function useInitialState(
     // synchronously, else (the default linking) the launch URL the platform hands over synchronously (Android's
     // AstryxLaunch.initialURL: the URL Linking.getInitialURL() would resolve, or null for none), so the first commit
     // already shows the linked (or default) state instead of `fallback`. Where the platform cannot say (iOS, an older
-    // binary, a Preview project) the default read stays asynchronous, below.
+    // binary, a hosted project) the default read stays asynchronous, below.
     if (wantsURL && !persistence) {
       let url: ReturnType<NonNullable<LinkingOptions['getInitialURL']>>;
       if (linking.getInitialURL) {
@@ -343,7 +343,7 @@ export function NavigationRoot({
   handlesBack = true,
   ref,
 }: NavigationRootProps): React.JSX.Element {
-  // Inside an Astryx Preview project the host's own prefixes count too (`withHostLinkPrefixes`); standalone, the app's alone.
+  // Inside a hosted project the host's own prefixes count too (`withHostLinkPrefixes`); standalone, the app's alone.
   const linking = useMemo(() => withHostLinkPrefixes(ownLinking), [ownLinking]);
   const outerRoot = useContext(RootContext);
   const outerRoute = useContext(RouteContext);

@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// JVM test: the video views of two React Native hosts (the app's and a Preview project's) naming one player id keep
+// JVM test: the video views of two React Native hosts (the app's and a hosted project's) naming one player id keep
 // separate rows in the process-wide view table (VideoViewKey, AstryxVideoView.kt), so the picture-in-picture window
 // reaches the owning runtime's view only. The hosts are the core fixture's (TwoHosts).
 package org.astryx.platform.media

@@ -104,7 +104,7 @@ export type ScreenInsetsEvent = {
   insets: {top: number; right: number; bottom: number; left: number};
   /**
    * The navigation bar's bottom edge in WINDOW coordinates, 0 with the bar hidden (stack screen revision 4; absent
-   * before). Compare it in window coordinates only: a consumer whose root is not at the window's origin (a Preview
+   * before). Compare it in window coordinates only: a consumer whose root is not at the window's origin (a hosted
    * project's surface inside the host app) subtracts its root's window offset first.
    */
   topBarBottom?: number;

@@ -152,7 +152,6 @@ import {
   NATIVE_ZOOM_PAGER_NAME,
   NATIVE_PAN_ZOOM_VIEW_NAME,
   NATIVE_PINCH_SCALE_VIEW_NAME,
-  PREVIEW_HOST_COMPONENT_NAME,
 } from '../controls/names';
 import {NATIVE_WEB_VIEW_NAME} from '../web/types';
 import {NATIVE_VIDEO_VIEW_NAME} from '../media/types';
@@ -413,7 +412,6 @@ export {
   SYSTEM_MENU_COMPONENT_NAME,
   NATIVE_PRESENTATION_COMPONENT_NAME,
   CAMERA_VIEW_COMPONENT_NAME,
-  PREVIEW_HOST_COMPONENT_NAME,
   PDF_VIEW_COMPONENT_NAME,
   PHOTO_THUMBNAIL_VIEW_COMPONENT_NAME,
   SYMBOL_VIEW_NAME,
@@ -739,6 +737,13 @@ export interface PhotoLibrarySpec {
   cancelExport?(request: {
     requestId: string;
   }): Promise<{status: string; reason: string; message: string}>;
+  saveToLibrary?(request: {uri: string; mediaType: string}): Promise<{
+    status: string;
+    reason: string;
+    message: string;
+    id: string;
+    mediaType: string;
+  }>;
   readonly onLibraryChange: (
     listener: (event: {reason: string}) => void,
   ) => Subscription;
@@ -1012,7 +1017,6 @@ const VIEW_NAMES: Readonly<Record<string, string>> = {
   PhotoThumbnail: PHOTO_THUMBNAIL_VIEW_COMPONENT_NAME,
   NativeWebView: NATIVE_WEB_VIEW_NAME,
   NativeVideoView: NATIVE_VIDEO_VIEW_NAME,
-  PreviewHostView: PREVIEW_HOST_COMPONENT_NAME,
   NativeButton: NATIVE_BUTTON_NAME,
   NativeSlider: NATIVE_SLIDER_NAME,
   NativePasteControl: NATIVE_PASTE_CONTROL_NAME,
@@ -1263,13 +1267,6 @@ function storeFake(): StorageSpec {
         0,
       ),
       availableBytes: 1024 * 1024 * 1024,
-      reason: '',
-      message: '',
-    }),
-    clearProjectData: async ({bundleUrl}) => ({
-      status: 'ok',
-      namespace: `preview-${bundleUrl.length.toString(16).padStart(16, '0')}`,
-      isWebDataCleared: true,
       reason: '',
       message: '',
     }),
@@ -2921,7 +2918,22 @@ export interface ScriptedPhotoLibrary {
   readonly grantOnRequest?: 'full' | 'limited' | 'denied';
   readonly assets?: readonly ScriptedPhotoAsset[];
   readonly albums?: readonly ScriptedPhotoAlbum[];
+  /** Whether the app opted the add-only save in (`photos.saveToLibrary`); default true. False: `not-declared`. */
+  readonly saveDeclared?: boolean;
+  /** What the add-only prompt answers (default `granted`; `denied`: `saveToLibrary` is `denied`). Independent of `access`. */
+  readonly addAccess?: 'granted' | 'denied';
+  /** File URIs with no readable file behind them (`saveToLibrary` answers `not-found`). */
+  readonly missingFiles?: readonly string[];
 }
+/** One `saveToLibrary` the photo library fake received, and how it ended. */
+export type PhotoSaveEntry = {
+  uri: string;
+  mediaType: string;
+  status: string;
+  reason: string;
+  /** The new asset's id (also listed by `listAssets` from then on); '' when nothing was written. */
+  id: string;
+};
 type PhotoExportEntry = {
   requestId: string;
   ids: readonly string[];
@@ -2936,11 +2948,15 @@ const NO_PHOTO_LIBRARY: Required<ScriptedPhotoLibrary> = {
   grantOnRequest: 'full',
   assets: [],
   albums: [],
+  saveDeclared: true,
+  addAccess: 'granted',
+  missingFiles: [],
 };
 let photoLibraryScript: Required<ScriptedPhotoLibrary> = NO_PHOTO_LIBRARY;
 /** Bumped by every change event: a cursor from before it is `stale-cursor` (the fake pages by position, as iOS does). */
 let photoLibraryGeneration = 0;
 let photoExportLog: PhotoExportEntry[] = [];
+let photoSaveLog: PhotoSaveEntry[] = [];
 const photoExportsInFlight = new Map<string, () => void>();
 const photoChangeListeners = new Set<(event: {reason: string}) => void>();
 const photoProgressListeners = new Set<
@@ -2972,7 +2988,25 @@ export function photoExports(): readonly Readonly<PhotoExportEntry>[] {
   return photoExportLog.map(entry => ({...entry}));
 }
 
+/** The photo library fake's `saveToLibrary` calls, oldest first. */
+export function photoSaves(): readonly Readonly<PhotoSaveEntry>[] {
+  return photoSaveLog.map(entry => ({...entry}));
+}
+
 const PHOTO_SEEN: ReadonlySet<string> = new Set(['full', 'limited']);
+/** The fake's file types: an extension's media type (as the platforms read a file's type). */
+const PHOTO_SAVE_TYPES: Readonly<Record<string, 'image' | 'video'>> = {
+  jpg: 'image',
+  jpeg: 'image',
+  png: 'image',
+  heic: 'image',
+  heif: 'image',
+  gif: 'image',
+  webp: 'image',
+  mp4: 'video',
+  mov: 'video',
+  m4v: 'video',
+};
 function photoAssetsNewestFirst(): PhotoAssetWire[] {
   const base = Date.UTC(2026, 10, 13);
   return photoLibraryScript.assets
@@ -2989,6 +3023,7 @@ function photoAssetsNewestFirst(): PhotoAssetWire[] {
 
 function photoLibraryFake(): PhotoLibrarySpec {
   photoExportLog = [];
+  photoSaveLog = [];
   const access = (): PhotoAccessWire => ({
     status: 'ok',
     reason: '',
@@ -3253,6 +3288,52 @@ function photoLibraryFake(): PhotoLibrarySpec {
       }
       cancel();
       return {status: 'ok', reason: '', message: ''};
+    },
+    saveToLibrary: async ({uri, mediaType}) => {
+      const answer = (
+        status: string,
+        reason: string,
+        id = '',
+        written = '',
+      ) => {
+        photoSaveLog.push({uri, mediaType, status, reason, id});
+        return {
+          status,
+          reason,
+          message: reason === '' ? '' : `The fake answered ${reason}`,
+          id,
+          mediaType: written,
+        };
+      };
+      if (!photoLibraryScript.saveDeclared) {
+        return answer('error', 'not-declared');
+      }
+      if (!/^(file|content):\/\//.test(uri)) {
+        return answer('error', 'invalid-option');
+      }
+      if (photoLibraryScript.missingFiles.includes(uri)) {
+        return answer('error', 'not-found');
+      }
+      const extension = /\.([a-z0-9]+)$/i.exec(uri)?.[1]?.toLowerCase() ?? '';
+      const type =
+        mediaType === 'image' || mediaType === 'video'
+          ? mediaType
+          : PHOTO_SAVE_TYPES[extension];
+      if (type === undefined) {
+        return answer('error', 'unsupported-type');
+      }
+      if (photoLibraryScript.addAccess === 'denied') {
+        return answer('error', 'denied');
+      }
+      const id = `saved-${photoSaveLog.length + 1}`;
+      photoLibraryScript = {
+        ...photoLibraryScript,
+        assets: [
+          ...photoLibraryScript.assets,
+          {id, mediaType: type, creationDate: Date.now()},
+        ],
+      };
+      return answer('ok', '', id, type);
     },
     onLibraryChange: emitter(photoChangeListeners),
     onExportProgress: emitter(photoProgressListeners),

@@ -36,6 +36,7 @@ import {
   reportLinkError,
 } from './linking';
 import type {NavigatorState} from '../router/types';
+import {setHostPreludeForTesting} from '../../../platform/src/hostPrelude';
 
 type Tabs = {Feed: undefined; Activity: {filter?: string} | undefined};
 type Root = {
@@ -1197,17 +1198,12 @@ describe('inspector', () => {
 });
 
 describe("the project host's link prefixes (prelude revision 2)", () => {
-  const scope = globalThis as {__astryxPreviewPrelude?: unknown};
   function hosted<T>(prefixes: readonly string[], run: () => T): T {
-    Object.defineProperty(scope, '__astryxPreviewPrelude', {
-      value: {version: 2, linkPrefixes: prefixes},
-      configurable: true,
-      writable: true,
-    });
+    setHostPreludeForTesting({version: 2, linkPrefixes: prefixes});
     try {
       return run();
     } finally {
-      delete scope.__astryxPreviewPrelude;
+      setHostPreludeForTesting(undefined);
     }
   }
   const own = (getInitialURL: () => string): LinkingOptions<Root> => ({
@@ -1217,7 +1213,7 @@ describe("the project host's link prefixes (prelude revision 2)", () => {
     subscribe: () => undefined,
   });
 
-  it('inside a Preview project, an astryx:// route opens that screen though the app names only its own scheme', () => {
+  it('inside a hosted project, an astryx:// route opens that screen though the app names only its own scheme', () => {
     const warn = jest
       .spyOn(console, 'warn')
       .mockImplementation(() => undefined);
@@ -1308,7 +1304,7 @@ describe("the project host's link prefixes (prelude revision 2)", () => {
   });
 });
 
-describe("development messages never print a link's fragment (a sealed Preview link carries its key there)", () => {
+describe("development messages never print a link's fragment (a sealed project link carries its key there)", () => {
   it('redactFragments shows every fragment as #…', () => {
     expect(redactFragments('astryx://preview?bundle=abc#secretKey')).toBe(
       'astryx://preview?bundle=abc#…',

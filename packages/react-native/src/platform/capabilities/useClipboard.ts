@@ -7,7 +7,7 @@
  * then. Both calls resolve the platform's own result (`AstryxResult`: `ok`, else `reason` and `message`) and never
  * reject: a refused copy or read is data the caller shows (useCopy confirms only an `ok`). With the platform off, both
  * answer `no-module`, as if the module were absent; with it on, the object answers for itself (`no-module`,
- * `unavailable`, `not-allowed` for a Preview project's read, `error`).
+ * `unavailable`, `not-allowed` for a hosted project's read, `error`).
  */
 import React from 'react';
 import {AstryxClipboard} from '../../../platform/src/clipboard/clipboard';
@@ -24,7 +24,7 @@ export interface Clipboard {
   readonly isAvailable: boolean;
   /** Puts `text` on the pasteboard; `{ok: true}`, or the platform's reason (`no-module`, `unavailable`, `not-allowed`, `error`). */
   write(request: WriteTextRequest): Promise<WriteTextResult>;
-  /** Reads the pasteboard's text; `{ok: true, value}` (`null` when it holds no text), or the reason (`not-allowed` for a Preview project). */
+  /** Reads the pasteboard's text; `{ok: true, value}` (`null` when it holds no text), or the reason (`not-allowed` for a hosted project). */
   getString(): Promise<GetStringResult>;
 }
 

@@ -251,7 +251,7 @@ describe("dragSnapRelease: UIKit's sheet on iOS, one stop per fling (Material) o
           [327, -1.176, 667, 0],
           [327, -1.392, 667, 0],
           [360.3, -1.176, 667, 1],
-          // Near the middle stop at speed (afe6c1eb0's d1/d3 rows, with the readout): kept.
+          // Near the middle stop at speed (the d1/d3 rows, with the readout): kept.
           [280, 1.228, 0, 1],
           [290, 1.228, 0, 1],
           // Past the middle stop at speed: the far stop; a short fast drag from the top: one stop; slow: back.

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // AstryxCapabilityGate: see the header. Pure dispatch over AstryxPlatformRegistry.capabilityPolicy; the decisions,
-// the sheet and the remembered answers are the policy's (the Preview pod's AstryxPreviewPolicy).
+// the sheet and the remembered answers are the policy's (the project host's policy).
 #import "AstryxCapabilityGate.h"
 
 #import "AstryxPlatformRegistry.h"

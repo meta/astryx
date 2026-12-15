@@ -27,7 +27,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 /**
  * The view the platform registry knows this one by: the runtime lookups (AstryxPlatformRegistry's namespaceForView, the
- * Preview-project test AstryxViewBelongsToProject) ask about it, so the data store, the client certificate, the link
+ * hosted-project test AstryxViewBelongsToProject) ask about it, so the data store, the client certificate, the link
  * gate and the link menu follow the runtime that mounted it. nil: this view itself. An engine that registers its own
  * view for this one (React Native's component view) sets it before the first prop.
  */
@@ -41,7 +41,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 /**
  * Revision 10 (unit-tested): the `linkMenu` actions a long press on `url` offers, in order; empty when the view offers no
- * link menu — none set, or the view is a Preview project's (AstryxViewBelongsToProject, fail closed) — or nothing fits.
+ * link menu — none set, or the view is a hosted project's (AstryxViewBelongsToProject, fail closed) — or nothing fits.
  * Empty means the inert configuration: no menu, no preview.
  */
 - (NSArray<NSDictionary *> *)linkMenuActionsForURL:(nullable NSURL *)url;

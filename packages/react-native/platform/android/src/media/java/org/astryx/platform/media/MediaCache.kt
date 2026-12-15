@@ -3,7 +3,7 @@
 // The app's media cache (AstryxAudio feature `cache`): Media3's SimpleCache in the app's cache folder, least recently
 // used bytes evicted past the limit (default 1 GiB, `setCacheLimit`), read through CacheDataSource for sources opened
 // with `cache` (progressive files and HLS segments alike) and filled by `preload`. One cache per process, for the app's
-// runtime only: a Preview project's `cache` is ignored (its bytes never land in the app's cache).
+// runtime only: a hosted project's `cache` is ignored (its bytes never land in the app's cache).
 package org.astryx.platform.media
 
 import android.content.Context

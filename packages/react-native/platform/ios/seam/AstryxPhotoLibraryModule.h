@@ -185,6 +185,27 @@ NS_ASSUME_NONNULL_BEGIN
 + (instancetype)new NS_UNAVAILABLE;
 @end
 
+/** A value record (immutable). */
+@interface AstryxPhotoLibrarySeamPhotoSaveRequest : NSObject
+@property (nonatomic, readonly, copy) NSString * uri;
+@property (nonatomic, readonly, copy) NSString * mediaType;
+- (instancetype)initWithUri:(NSString *)uri mediaType:(NSString *)mediaType NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+@end
+
+/** A value record (immutable). */
+@interface AstryxPhotoLibrarySeamPhotoSaveResult : NSObject
+@property (nonatomic, readonly, copy) NSString * status;
+@property (nonatomic, readonly, copy) NSString * reason;
+@property (nonatomic, readonly, copy) NSString * message;
+@property (nonatomic, readonly, copy) NSString * idField;
+@property (nonatomic, readonly, copy) NSString * mediaType;
+- (instancetype)initWithStatus:(NSString *)status reason:(NSString *)reason message:(NSString *)message idField:(NSString *)idField mediaType:(NSString *)mediaType NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+@end
+
 @protocol AstryxPhotoLibraryModuleEvents;
 
 /** AstryxPhotoLibrary's methods (platforms: android, ios). An implementation object adopts it; async results settle once, through resolve or reject. */
@@ -210,6 +231,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)exportAssets:(AstryxPhotoLibrarySeamPhotoExportRequest *)request resolve:(void (^)(AstryxPhotoLibrarySeamPhotoExportResult * value))resolve reject:(AstryxSeamReject)reject;
 /** `cancelExport` (optional in the spec: absent where the platform lacks it). */
 - (void)cancelExport:(AstryxPhotoLibrarySeamPhotoCancelExportRequest *)request resolve:(void (^)(AstryxPhotoLibrarySeamPhotoCancelExportResult * value))resolve reject:(AstryxSeamReject)reject;
+/** `saveToLibrary` (optional in the spec: absent where the platform lacks it). */
+- (void)saveToLibrary:(AstryxPhotoLibrarySeamPhotoSaveRequest *)request resolve:(void (^)(AstryxPhotoLibrarySeamPhotoSaveResult * value))resolve reject:(AstryxSeamReject)reject;
 @end
 
 /** AstryxPhotoLibrary's events. The engine implements it. */

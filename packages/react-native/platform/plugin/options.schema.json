@@ -13,7 +13,7 @@
       }
     },
     "permissions": {
-      "description": "Purpose strings by option name (`camera`, `localNetwork`, `microphone`: each capability's `ios.usageStrings[].option`), overriding the declaration's default and the app's own Info.plist value. A string per key; `{default, locales}` is reserved for a later release.",
+      "description": "Purpose strings by option name (`camera`, `localNetwork`, `microphone`, `photoLibraryAdd`: each capability's `ios.usageStrings[].option`), overriding the declaration's default and the app's own Info.plist value. A string per key; `{default, locales}` is reserved for a later release.",
       "type": "object",
       "additionalProperties": {
         "type": "string",
@@ -49,6 +49,17 @@
         }
       }
     },
+    "photos": {
+      "description": "The photos capability's options (ignored, with a warning, when `photos` is not listed).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "saveToLibrary": {
+          "description": "The add-only save (`AstryxPhotoLibrary.saveToLibrary`): `true` has the plugin write its declarations (iOS NSPhotoLibraryAddUsageDescription, `permissions.photoLibraryAdd` overriding the default text; Android `android.permission.WRITE_EXTERNAL_STORAGE` with maxSdkVersion 28) and the save's own switch on Android (the `<application>` meta-data `org.astryx.platform.photos.saveToLibrary`). Unset or `false` (the default): no add key, no write permission, and `saveToLibrary` answers `not-declared` without writing.",
+          "type": "boolean"
+        }
+      }
+    },
     "ios": {
       "description": "iOS shell options.",
       "type": "object",
@@ -78,7 +89,7 @@
           "type": "boolean"
         },
         "imagePipeline": {
-          "description": "The app's image pipeline with the project guard (core's install hook, set up by the generated shell's AstryxReactApplication or the Preview initializer; on when the package is linked). `false` writes the `<application>` meta-data org.astryx.platform.imagePipeline = disabled (the app then configures Fresco itself, AstryxImagePipeline.config in hand), `true` writes on; unset leaves the app's own entry. `false` is refused when the preview capability is listed: the project host's per-project image cache depends on it.",
+          "description": "The app's image pipeline with the project guard (core's install hook, set up by the generated shell's AstryxReactApplication or the project host's initializer; on when the package is linked). `false` writes the `<application>` meta-data org.astryx.platform.imagePipeline = disabled (the app then configures Fresco itself, AstryxImagePipeline.config in hand), `true` writes on; unset leaves the app's own entry.",
           "type": "boolean"
         }
       }

@@ -4,9 +4,9 @@
 //
 // The OnBackPressedDispatcher asks its newest enabled callback first. Callbacks owned by a lifecycle move to the end on
 // every ON_START, and the stack host re-adds its own as the newest whenever its back gate turns on (a nested stack must be
-// asked before the stack around it). A running Preview project's host registers its callback as an INNER owner: it must
-// be asked before every callback of the app's runtime (the doc site's stack, with the Preview route on top, would
-// otherwise pop the Preview route instead of letting the project's BackHandler and navigation take back), and after the
+// asked before the stack around it). A running hosted project's host registers its callback as an INNER owner: it must
+// be asked before every callback of the app's runtime (the doc site's stack, with the host app's project route on top, would
+// otherwise pop the host app's project route instead of letting the project's BackHandler and navigation take back), and after the
 // project's own stacks (which pop their own pages natively, with the predictive gesture). So:
 // - when an OUTER owner (a stack host) re-adds its callback, each inner owner of another runtime re-adds itself after it,
 //   then that inner's own runtime's stacks after it (`outerReinstalled`);
@@ -64,7 +64,7 @@ internal object AstryxBackOrder {
     return list.mapNotNull { entry -> entry.ref.get()?.let { entry to it } }
   }
 
-  /** Registers (or replaces) an inner owner (a running Preview project's host). */
+  /** Registers (or replaces) an inner owner (a running hosted project's host). */
   fun registerInner(owner: Any, runtime: (Any) -> Any?, reassert: (Any) -> Unit) = register(inner, owner, runtime, reassert)
 
   fun unregisterInner(owner: Any) = unregister(inner, owner)
@@ -83,7 +83,7 @@ internal object AstryxBackOrder {
       val own = entry.runtime(owner)
       if (own != null && own === runtime) continue
       entry.readd(owner)
-      // Then that inner's own runtime's stacks after it, in the same pass: the order always ends app stacks < the Preview
+      // Then that inner's own runtime's stacks after it, in the same pass: the order always ends app stacks < the project
       // host < the project's stacks (their re-adds report back into this pass and are ignored).
       readdOuter(own)
     }

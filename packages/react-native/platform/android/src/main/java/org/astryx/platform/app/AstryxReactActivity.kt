@@ -103,7 +103,7 @@ public open class AstryxReactActivity : AppCompatActivity(), DefaultHardwareBack
       }
 
   /**
-   * AstryxBack (the app runtime's module, never a Preview project's): whether JavaScript can consume back at the root
+   * AstryxBack (the app runtime's module, never a hosted project's): whether JavaScript can consume back at the root
    * now; null when its runtime went away (back goes to the next one as ReactActivity sends it). Main thread.
    */
   internal fun setJsCanConsumeBack(value: Boolean?) {

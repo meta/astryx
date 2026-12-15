@@ -14,7 +14,7 @@
 // - `blurhash` / `thumbhash` (AstryxImageHash.mm): decoded on the main queue (a 32-pixel picture, well under a
 //   millisecond) when set, and shown while no picture is: before the first load, and from a new source's start until its
 //   picture arrives, which then cross-dissolves over it. A blurhash fills the view; a thumbhash keeps its aspect ratio.
-// - A Preview project's runtime: nothing loads, onImageError `not-allowed` (the library's Image then renders React
+// - A hosted project's runtime: nothing loads, onImageError `not-allowed` (the library's Image then renders React
 //   Native's Image, which loads under the project's own image loader and network rules).
 #import "AstryxImageView.h"
 
@@ -397,7 +397,7 @@ static NSString *AstryxCacheTypeWire(AstryxImageCacheType type)
   return _priority == AstryxImageViewSeamPriorityHigh ? 0.75f : _priority == AstryxImageViewSeamPriorityLow ? 0.25f : 0.5f;
 }
 
-/** Whether a Preview project's runtime mounted this view (core's registry resolver; nil: the app's). */
+/** Whether a hosted project's runtime mounted this view (core's registry resolver; nil: the app's). */
 - (BOOL)isProjectView
 {
   AstryxNamespaceForView resolve = AstryxPlatformRegistry.shared.namespaceForView;
@@ -453,7 +453,7 @@ static NSString *AstryxCacheTypeWire(AstryxImageCacheType type)
   }
   if ([self isProjectView]) {
     [self show:nil animated:NO];
-    [_eventSink onImageError:@"not-allowed" message:@"A Preview project's images load through its own image loader"];
+    [_eventSink onImageError:@"not-allowed" message:@"A hosted project's images load through its own image loader"];
     return;
   }
   CGSize pixelSize = [self pixelSize];

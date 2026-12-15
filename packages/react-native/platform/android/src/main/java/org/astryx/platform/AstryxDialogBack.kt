@@ -6,7 +6,7 @@
 // an OnKeyListener that answers the back key's ACTION_UP with `onRequestClose` (ReactModalHostView, RN 0.88). On API 33+
 // the window's OnBackInvoked path delivers a back key to the dispatcher (our stack hosts and the project host are newer
 // there than React Native's callback, so they take it), and the key itself still reaches the dialog's key listener, its
-// DOWN and its UP (the R2 emulator runs, API 36): one press both popped a Preview project's page and closed the doc
+// DOWN and its UP (the R2 emulator runs, API 36): one press both popped a hosted project's page and closed the doc
 // site's sheet around it.
 //
 // `adopt(view)`, once per dialog, gives the dialog a view of ours sits in:

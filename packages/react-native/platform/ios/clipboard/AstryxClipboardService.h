@@ -11,7 +11,7 @@ NS_ASSUME_NONNULL_BEGIN
 /**
  * The module's work, behind the engine-neutral seam (AstryxClipboardModule): the React Native module forwards each method
  * here, and another engine calls it directly. Main thread (UIPasteboard). `namespaceProvider` answers the namespace of
- * the runtime the calls come from: a Preview project's reads (and writes under its policy) ask the person first.
+ * the runtime the calls come from: a hosted project's reads (and writes under its policy) ask the person first.
  */
 @interface AstryxClipboardService : NSObject <AstryxClipboardModule>
 - (instancetype)initWithNamespaceProvider:(NSString * (^)(void))namespaceProvider NS_DESIGNATED_INITIALIZER;

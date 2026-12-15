@@ -36,7 +36,7 @@
 
 #import <PDFKit/PDFKit.h>
 
-/** The Preview project namespace this view belongs to (the Preview package's resolver in core's registry), or nil. */
+/** The hosted project namespace this view belongs to (the project host's resolver in core's registry), or nil. */
 static NSString *_Nullable AstryxProjectNamespaceOfView(UIView *view)
 {
   AstryxNamespaceForView resolve = AstryxPlatformRegistry.shared.namespaceForView;
@@ -398,10 +398,10 @@ static UIScrollView *AstryxFirstScrollView(UIView *root)
   _zoomed = NO;
   _lastPage = -1;
   if (_source == nil) return;
-  // W2b: `pdf` is in the Preview baseline; under the app's `block` override a project's document never opens.
+  // W2b: `pdf` is in the project baseline; under the app's `block` override a project's document never opens.
   NSString *projectNamespace = AstryxProjectNamespaceOfView(_namespaceView ?: self);
   if (projectNamespace != nil && AstryxCapabilityBlocked(@"pdf", projectNamespace)) {
-    [self emitError:@"not-allowed" message:@"PDF views are not allowed for this Preview project."];
+    [self emitError:@"not-allowed" message:@"PDF views are not allowed for this hosted project."];
     return;
   }
   NSURL *url = [NSURL URLWithString:_source];
@@ -409,7 +409,7 @@ static UIScrollView *AstryxFirstScrollView(UIView *root)
     [self emitError:@"missing-file" message:@"source must be a file:// URL"];
     return;
   }
-  // A Preview project opens only its own files (its cache, tmp and the package: AstryxNamespaceMayReadFile), as
+  // A hosted project opens only its own files (its cache, tmp and the package: AstryxNamespaceMayReadFile), as
   // AstryxAudio, AstryxBarcode and the Android view do.
   if (projectNamespace != nil && ![projectNamespace isEqualToString:@"app"] && !AstryxNamespaceMayReadFile(projectNamespace, url)) {
     [self emitError:@"not-allowed" message:@"This project may not read that file"];

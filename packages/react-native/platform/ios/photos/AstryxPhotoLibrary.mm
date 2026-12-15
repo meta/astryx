@@ -160,6 +160,17 @@ RCT_EXPORT_MODULE(AstryxPhotoLibrary)
       }];
 }
 
+- (void)saveToLibrary:(JS::NativeAstryxPhotoLibrary::PhotoSaveRequest &)request resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  [_work saveToLibrary:[[AstryxPhotoLibrarySeamPhotoSaveRequest alloc] initWithUri:request.uri() ?: @"" mediaType:request.mediaType() ?: @""]
+      resolve:^(AstryxPhotoLibrarySeamPhotoSaveResult *r) {
+        resolve(@{@"status" : r.status, @"reason" : r.reason, @"message" : r.message, @"id" : r.idField, @"mediaType" : r.mediaType});
+      }
+      reject:^(NSString *code, NSString *message) {
+        reject(code, message, nil);
+      }];
+}
+
 #pragma mark Constants
 
 - (facebook::react::ModuleConstants<JS::NativeAstryxPhotoLibrary::Constants>)constantsToExport

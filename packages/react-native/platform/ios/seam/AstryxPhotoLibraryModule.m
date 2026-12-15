@@ -215,4 +215,29 @@ NS_ASSUME_NONNULL_BEGIN
 }
 @end
 
+@implementation AstryxPhotoLibrarySeamPhotoSaveRequest
+- (instancetype)initWithUri:(NSString *)uri mediaType:(NSString *)mediaType
+{
+  if ((self = [super init])) {
+    _uri = [uri copy];
+    _mediaType = [mediaType copy];
+  }
+  return self;
+}
+@end
+
+@implementation AstryxPhotoLibrarySeamPhotoSaveResult
+- (instancetype)initWithStatus:(NSString *)status reason:(NSString *)reason message:(NSString *)message idField:(NSString *)idField mediaType:(NSString *)mediaType
+{
+  if ((self = [super init])) {
+    _status = [status copy];
+    _reason = [reason copy];
+    _message = [message copy];
+    _idField = [idField copy];
+    _mediaType = [mediaType copy];
+  }
+  return self;
+}
+@end
+
 NS_ASSUME_NONNULL_END

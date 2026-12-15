@@ -23,6 +23,7 @@
   // Named contract features the photo library gained after its revision-1 baseline (platform/contracts/features.json).
   [AstryxPlatformRegistry.shared addFeature:@"albums" forContract:@"AstryxPhotoLibrary"];
   [AstryxPlatformRegistry.shared addFeature:@"asset-info" forContract:@"AstryxPhotoLibrary"];
+  [AstryxPlatformRegistry.shared addFeature:@"save-to-library" forContract:@"AstryxPhotoLibrary"];
 }
 
 @end

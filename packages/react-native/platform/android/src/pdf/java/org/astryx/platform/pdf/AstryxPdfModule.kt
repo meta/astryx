@@ -4,7 +4,7 @@
 // (src/specs/pdf/NativeAstryxPdfModule.ts; the iOS twin is ios/pdf/AstryxPdfModule.mm).
 //
 // - `renderPage({requestId, uri, pageIndex, maxPixels})`: the calling runtime's document — a `file://` path or a
-//   `content://` descriptor; a Preview project only what it may read (AstryxProjectNetworking.isAllowedLocalUri on the
+//   `content://` descriptor; a hosted project only what it may read (AstryxProjectNetworking.isAllowedLocalUri on the
 //   canonical path the render opens, as the PDF view) — opened by PdfRenderer on the PDF views' shared render pool, on this module's own lane (one per runtime:
 //   PdfRenderer is not thread-safe, and renders run one at a time). The page is rendered into a white ARGB bitmap whose
 //   longest side is maxPixels (PdfPagePictures.size; a null transform fits the page to it), written as a PNG to a hidden

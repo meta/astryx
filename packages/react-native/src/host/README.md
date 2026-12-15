@@ -5,7 +5,7 @@ what the library's composition and the platform's capabilities share beyond the 
 
 ## Router state host seam
 
-Host-facing chrome that lives outside the app's React tree (an address bar, title and back control; Preview
+Host-facing chrome that lives outside the app's React tree (an address bar, title and back control; project host
 chrome) reads the router through one global bridge, never through router internals (the fiber tree, the
 store, the state tree or a copy of the path rules). Design: `docs/navigation/router-state-api.html`.
 
@@ -21,7 +21,7 @@ canOpenPath(path) → boolean}`; `get()` returns the `RouterStateSnapshot` of `.
 - **One root per runtime.** The bridge follows the named `root` (a `NavigationRoot` ref), else the first outermost
   root of the runtime still mounted; a root mounted later never takes it over, a nested root never binds. A second
   copy of the library never replaces an installed bridge (development warning).
-- **Preview projects never publish.** A project runs in its own React Native host and JS runtime, with its own global
+- **Hosted projects never publish.** A project runs in its own React Native host and JS runtime, with its own global
   and module instances, so it cannot reach the host's bridge or host root. A host that injects a prelude into every
   runtime sets the install marker in the host app's runtime only.
 - **Opening paths:** `navigateToPath` answers whether the app went somewhere. It goes through the linking config and the

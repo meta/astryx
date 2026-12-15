@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The view controller a module or view presents from (the proposal's §3.4, "surface root tag"): the calling surface's
-// own controller, so a second React Native host (Astryx Preview's) or another window presents over itself rather than
+// own controller, so a second React Native host (a project host's) or another window presents over itself rather than
 // over whatever is top-most in the key window. Main queue only.
 #import <UIKit/UIKit.h>
 
@@ -13,7 +13,7 @@ NS_ASSUME_NONNULL_BEGIN
 FOUNDATION_EXPORT UIViewController *_Nullable AstryxTopPresenter(UIViewController *_Nullable base);
 
 /**
- * AstryxTopPresenter for a `base` inside a view-controller boundary (a Preview project, AstryxViewControllerBoundary.h):
+ * AstryxTopPresenter for a `base` inside a view-controller boundary (a hosted project, AstryxViewControllerBoundary.h):
  * the walk goes only through controllers presented for that same boundary; when something else (the app's consent
  * alert, its menu) is on top it answers nil and sets `blocked`. Outside a boundary, AstryxTopPresenter.
  */

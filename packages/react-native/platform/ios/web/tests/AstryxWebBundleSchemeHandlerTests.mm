@@ -549,7 +549,7 @@
   XCTAssertNotNil(bundle);
   XCTAssertEqualObjects(AstryxWebBundleResolveResource(@"web/viewer", @"app", bundle).lastPathComponent, @"viewer");
   XCTAssertEqualObjects(AstryxWebBundleResolveResource(@"web", @"app", bundle).lastPathComponent, @"web");
-  XCTAssertNil(AstryxWebBundleResolveResource(@"web/viewer", @"preview-0123456789abcdef", bundle), @"a Preview project never serves the host's folders");
+  XCTAssertNil(AstryxWebBundleResolveResource(@"web/viewer", @"preview-0123456789abcdef", bundle), @"a hosted project never serves the host's folders");
   XCTAssertNil(AstryxWebBundleResolveResource(@"", @"app", bundle), @"the bundle root itself is never served");
   XCTAssertNil(AstryxWebBundleResolveResource(@".", @"app", bundle));
   XCTAssertNil(AstryxWebBundleResolveResource(@"web/..", @"app", bundle));

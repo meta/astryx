@@ -75,7 +75,7 @@ export const ICON_ADDITIONS = [
   // source.
   {name: 'file', lucide: 'File'},
   {name: 'folder', lucide: 'Folder'},
-  // QR scanner (Preview's scan screen on the shared camera view): the torch toggle and the no-camera state.
+  // QR scanner (the host app's scan screen on the shared camera view): the torch toggle and the no-camera state.
   {name: 'flashlight', lucide: 'Flashlight'},
   {name: 'flashlightOff', lucide: 'FlashlightOff'},
   {name: 'cameraOff', lucide: 'CameraOff'},

@@ -63,16 +63,10 @@ const exported = Object.keys(platformManifest.exports ?? {});
 // own typecheck.
 const PLATFORM_ENTRIES = exported.filter(entry => entry === '.' || (!entry.includes('*') && !/\.(js|json)$/.test(entry) && typeof platformManifest.exports[entry] !== 'string' && JSON.stringify(platformManifest.exports[entry]).includes('./platform/')));
 const capabilityEntries = PLATFORM_ENTRIES.filter(entry => entry !== '.' && !CORE_ENTRIES.includes(entry));
-// The library's public entries an app reaches without optional peers, beyond the root: the Markdown parser and a Preview
-// project's runtime (`./preview`; the host app's project host, `./preview/host`, is a platform entry above).
-// A tree without the Preview code (the open package's export: scripts/preview-paths.json) has no `./preview`.
-const HAS_PREVIEW = exported.includes('./preview');
-const LIBRARY_ENTRIES = ['./markdown', ...(HAS_PREVIEW ? ['./preview'] : []), './shell'];
-// The `./preview` entry's lines of the consumer probe live beside the generator of its host table (scripts/preview-host),
-// which a tree without the Preview code leaves out with the entry.
-const previewConsumerLines = HAS_PREVIEW
-  ? (await import(new URL('../../scripts/preview-host/consumer-types.mjs', import.meta.url).href)).previewConsumerLines(PLATFORM)
-  : [];
+// The library's public entries an app reaches without optional peers, beyond the root: the Markdown parser and the shell.
+const LIBRARY_ENTRIES = ['./markdown', './shell'];
+/** The consumer probe's lines of the entries added below. */
+const addedConsumerLines = [];
 const missing = [...CORE_ENTRIES, ...LIBRARY_ENTRIES].filter(entry => !exported.includes(entry));
 if (missing.length) fail(`package.json exports lacks ${missing.join(', ')}`);
 
@@ -147,7 +141,7 @@ const lines = [
   `import {parseMarkdown as coreName} from '${PLATFORM}/markdown';`,
   '// @ts-expect-error the parser\'s implementation file is not an entry',
   `import * as markdownInternal from '${PLATFORM}/src/Markdown/internal/parse';`,
-  ...previewConsumerLines,
+  ...addedConsumerLines,
   '// The generated shell\'s pre-entry (`./shell`): the font registry derived from the app\'s font files.',
   `import {registerShellFonts, shellFontRegistry, fontRegistryFromShell, type ShellFontManifest, type ShellFontFace} from '${PLATFORM}/shell';`,
   "const shellFace: ShellFontFace = {file: 'Figtree-Regular', family: 'Figtree', style: 'normal', weight: 400, postScriptName: 'Figtree-Regular', variable: false};",

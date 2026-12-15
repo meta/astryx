@@ -26,7 +26,7 @@
 //
 // Button data: `tabBarLabel` (else `title`), `tabBarIcon` (`sf`: an SF Symbol; `image`: a URI; `glyph`: an SF Symbol of
 // that name, else up to two characters drawn) — through AstryxNavigationIconImage, as the stack's bar items: the image
-// passes core's icon cache and its Preview boundary for the tab's runtime namespace (a project: a bundled name, data:, or
+// passes core's icon cache and its project boundary for the tab's runtime namespace (a project: a bundled name, data:, or
 // a file the project may read, never a remote image; the app: any), and a remote image loads through the cache's own
 // session (no app cookies); this file reads no file and makes no request of its own. Also `tabBarBadge` ('' = none),
 // `tabBarAccessibilityLabel`, `tabBarButtonTestID`; the tabs host applies them.
@@ -497,7 +497,7 @@ static BOOL AstryxTabSameString(NSString *_Nullable a, NSString *_Nullable b)
 
 /**
  * The icon: `sf` first, then `image`, then `glyph` — AstryxNavigationIconImage, with this tab's runtime namespace (the
- * Preview boundary: a project's tab draws only what its namespace may read; no remote image). A remote image (the app's
+ * Project boundary: a project's tab draws only what its namespace may read; no remote image). A remote image (the app's
  * runtime only) arrives later: the tab takes it if it still asks for that URI and no SF Symbol took over.
  */
 - (void)loadImage
@@ -529,7 +529,7 @@ static BOOL AstryxTabSameString(NSString *_Nullable a, NSString *_Nullable b)
   });
 }
 
-/** The tab's runtime namespace (a Preview project's), or nil for the app's — as the stack screen's bar chrome. The
+/** The tab's runtime namespace (a hosted project's), or nil for the app's — as the stack screen's bar chrome. The
  *  tabs host is the view in the surface tree (a tab screen not shown yet lives in a container outside it). */
 - (NSString *)runtimeNamespace
 {

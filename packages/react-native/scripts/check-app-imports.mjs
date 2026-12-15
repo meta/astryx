@@ -16,7 +16,7 @@
 //   native        the generated android/ and ios/ files: a `node_modules/<package>` path the build reads (Gradle,
 //                 CocoaPods, Xcode), and React Native's Gradle plugin defaults (codegen, the Hermes compiler), which
 //                 point into the app's node_modules unless the generated build sets them
-//   preview       the `preview bundle` wrapper entry, the Preview Metro configuration (`preview bundle`, `--single-file`,
+//   preview       the `preview bundle` wrapper entry, the project host's Metro configuration (`preview bundle`, `--single-file`,
 //                 `preview`'s dev server) and the Watchman-off Metro configuration `run` writes when Watchman does not
 //                 answer: all written into the project and resolved from it
 // A package passes when the created app declares it (dependencies or devDependencies), when it is this package
@@ -171,7 +171,7 @@ const NATIVE_FILE = /(\.gradle|Podfile|\.pbxproj|\.xcode\.env|\.properties)$/;
 export async function checkAppImports({templates = null} = {}) {
   const create = require('../platform/cli/verbs/create.js');
   const shell = require('../platform/shell/index.js');
-  // The Preview verb is absent from a tree without the Preview code (the open package's export).
+  // The preview verb is absent from a tree without the project host code (the open package's export).
   const previewVerb = path.join(HERE, '../platform/cli/verbs/preview.js');
   const preview = fs.existsSync(previewVerb) ? require(previewVerb) : null;
   const run = require('../platform/cli/verbs/run.js');

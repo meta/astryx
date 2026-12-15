@@ -6,7 +6,7 @@
 // JavaScript fetches itself (src/storage/bundledAsset.ts). This file reads the native routes:
 //
 // - The app's runtime: its package and its file bundle's own `assets/` folder, nothing else on disk.
-// - A Preview project's runtime (its namespace decided natively, AstryxStorageNamespace): only what the project itself
+// - A hosted project's runtime (its namespace decided natively, AstryxStorageNamespace): only what the project itself
 //   brought — files it may read (AstryxNamespaceMayReadFile: its own AstryxFiles cache, its camera captures and picker
 //   results) and, for an encrypted (sealed) project, its own in-memory files (`astryx-sealed://project/<path>`, the
 //   registry's `sealedAssetData`). Never the host app's package or files: the same isolation line as identity and

@@ -127,7 +127,7 @@ function ToastRegion({
   // Anchored to the provider's bounds: the host's own top or bottom edge, plus whatever part of the window's inset
   // reaches into it there (none for a stage away from the window's edges; Layer/internal/context safeBounds). At the
   // top, the frame's `clear` edge when it has one: the window bands clipped against the host, so a host offset in the
-  // window (a sheet's own layers below its bar, a Preview surface) clears its own bar — the same edge popovers use.
+  // window (a sheet's own layers below its bar, a hosted project's surface) clears its own bar — the same edge popovers use.
   const edge = isTop
     ? {
         top:

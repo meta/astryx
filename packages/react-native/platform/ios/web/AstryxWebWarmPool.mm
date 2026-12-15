@@ -11,7 +11,7 @@
 //   network-block rule list added before anything loads (no rule list: no warm page, fail closed). While parked its
 //   navigation policy is the bundle view's own (its origin's pages; in-page documents only in subframes; everything else
 //   cancelled — nothing is opened, no person can touch it), new windows are refused and media capture denied.
-// - Parked: in the app's key window (never a Preview project's or the chrome window), below everything, at the window's
+// - Parked: in the app's key window (never a hosted project's or the chrome window), below everything, at the window's
 //   size (a page outside a window runs its timers and frames slowly), alpha 0.01, no user interaction, hidden from
 //   accessibility. iOS has no public way to keep one view out of screen capture; the page sits under the app's own root
 //   view, so a capture of the screen shows the app's content, not the page.
@@ -182,7 +182,7 @@ static NSTimeInterval AstryxWarmRewarmDelay(void)
   return gRewarmDelay >= 0 ? gRewarmDelay : 0.4;
 }
 
-/** The app's key window to park in: never a Preview project's window or the host's chrome window. */
+/** The app's key window to park in: never a hosted project's window or the host's chrome window. */
 static UIWindow *_Nullable AstryxWarmParkingWindow(void)
 {
   UIWindow *fallback = nil;
@@ -346,7 +346,7 @@ NSDictionary<NSString *, id> *AstryxWebWarmPrewarm(NSString *name, NSString *pat
     return AstryxWarmAnswer(@"error", @"", @"invalid-config", @"The page path starts with / and has no '..', '.', hidden or empty segment.");
   }
   if (count < 1) return AstryxWarmAnswer(@"error", @"", @"invalid-config", @"count is a whole number of pages, 1 or more.");
-  // The app's runtime only: a Preview project never parks pages running its code in the app's window (adoption refuses
+  // The app's runtime only: a hosted project never parks pages running its code in the app's window (adoption refuses
   // project views anyway, so its pages could only run off-surface).
   if (![ns isEqualToString:@"app"]) return AstryxWarmAnswer(@"error", @"", @"not-allowed", @"Only the app's own runtime keeps warm pages.");
   AstryxWebBundleRecord *record = AstryxWebBundleLookup(name, ns);

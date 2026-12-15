@@ -27,7 +27,7 @@ const TI = 'Typeahead/TypeaheadItem.tsx#styles';
 const TK = 'Tokenizer/Tokenizer.tsx#styles';
 const TKS = 'Tokenizer/Tokenizer.styles.ts#useTokenizerStyles';
 const PS = 'PowerSearch/PowerSearch.styles.ts#usePowerSearchStyles';
-/** Core main's touch sheets (vendored at d34fe915; the pinned package has no PowerSearchBottomSheet). */
+/** Core's touch sheets (from the vendored core source; the pinned package has no PowerSearchBottomSheet). */
 const TKB = 'upstream:Tokenizer/TokenizerBottomSheet.tsx#styles';
 const PSB = 'upstream:PowerSearch/PowerSearchBottomSheet.tsx#styles';
 const SS = 'internal/searchSheet.styles.ts#useSearchSheetStyles';

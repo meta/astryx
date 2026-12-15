@@ -73,7 +73,7 @@ internal object StorageSpace {
   fun cookieFile(context: Context, namespace: String) = File(File(context.noBackupFilesDir, "AstryxCookies"), "$namespace.json")
 
   /** A project's host-owned cache: the downloaded bundle and its image cache. */
-  fun previewCacheDir(context: Context, namespace: String) = File(File(context.cacheDir, "AstryxPreview"), namespace)
+  fun previewCacheDir(context: Context, namespace: String) = File(File(context.cacheDir, "AstryxProject"), namespace)
 
   /** The AndroidX WebKit profile of a project namespace (its own cookies, storage and cache); null for `app`. */
   fun webProfileName(namespace: String): String? = if (namespace == APP) null else "astryx-$namespace"

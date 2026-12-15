@@ -192,7 +192,7 @@ let routed: Spec | null = null;
 let nextId = 0;
 /**
  * Player ids are unique per process, not per runtime: the native side keeps one table of players for the whole app, and
- * a Preview project's runtime and the app's own both open players. A per-module-load random prefix keeps a project's
+ * a hosted project's runtime and the app's own both open players. A per-module-load random prefix keeps a project's
  * `audio-…-1` from driving the app's (a per-namespace native table is the longer-term fix).
  */
 const RUNTIME_PREFIX = Math.random().toString(36).slice(2, 8);

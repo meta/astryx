@@ -6,10 +6,10 @@
 //   `uri`), `data:` URIs, and the app bundle (a name that is not a path is tried with imageNamed:). These decode on the
 //   caller's thread — a 24–72 px PNG, well under a millisecond — so a view asking in updateProps draws in its first
 //   frame even before any prefetch.
-// - http(s) (Metro's `/assets/…` in a development bundle or a Preview project): fetched once with NSURLSession;
+// - http(s) (Metro's `/assets/…` in a development bundle or a hosted project): fetched once with NSURLSession;
 //   every waiter for the same URI is called from that one fetch. Nothing is ever refetched (Metro sends no cache
 //   headers, so the system URL cache would not keep them).
-// - Preview boundary (mayLoadURI:inNamespace:): a Preview project's views draw local masks only; AstryxIconView asks
+// - Project boundary (mayLoadURI:inNamespace:): a hosted project's views draw local masks only; AstryxIconView asks
 //   before it loads, so a project's remote mask is never fetched or served from this process-wide cache.
 // - The cache is an NSCache keyed by (URI, scale) with a 12 MB cost limit (bytes; about 1/16 of a small device's
 //   memory class, as Android's LruCache); an evicted mask is reloaded when next asked. `count` follows evictions

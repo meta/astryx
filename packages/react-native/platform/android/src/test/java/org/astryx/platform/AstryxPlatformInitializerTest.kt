@@ -52,7 +52,7 @@ class AstryxPlatformInitializerTest {
     assertTrue(provider!!.contains("""android:exported="false""""))
     assertTrue(provider.contains("""android:authorities="${'$'}{applicationId}."""))
     val order = Regex("""android:initOrder="(\d+)"""").find(provider)?.groupValues?.get(1)?.toInt()
-    // The Preview package's AstryxPreviewInitializer (its image client needs the rule) declares 50: higher runs first.
-    assertTrue("initOrder $order runs before the Preview initializer's 50", order != null && order > 50)
+    // The project host package's initializer (its image client needs the rule) declares 50: higher runs first.
+    assertTrue("initOrder $order runs before the project host's initializer's 50", order != null && order > 50)
   }
 }

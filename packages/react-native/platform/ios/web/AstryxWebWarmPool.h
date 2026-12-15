@@ -50,7 +50,7 @@ WKWebViewConfiguration *AstryxWebViewMakeConfiguration(AstryxWebMessageProxy *pr
  * `prewarm({name, path, count})` from the runtime `ns`: keeps `count` (≥ 1) loaded pages of the registered bundle
  * `name` at `path`, replacing any earlier pool of the same bundle and path (its pages are kept). Answers `{status,
  * poolId, reason, message}`: `invalid-config` for a bad name, path or count; `not-allowed` for any runtime but the
- * app's (a Preview project parks nothing); `not-found` when `ns` registered no such bundle. Main thread.
+ * app's (a hosted project parks nothing); `not-found` when `ns` registered no such bundle. Main thread.
  */
 NSDictionary<NSString *, id> *AstryxWebWarmPrewarm(NSString *name, NSString *path, NSInteger count, NSString *ns);
 /** Releases the pool `poolId` of the runtime `ns` (its pages are dropped); `ok` whether or not it was there (a newer prewarm keeps its own). Main thread. */

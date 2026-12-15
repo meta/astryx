@@ -56,7 +56,7 @@ internal object AstryxWebNavigation {
 
   /**
    * Which client certificate a web view presents to a client-certificate request (as iOS's AstryxWebViewIdentityNamespace
-   * plus its pinned-origin check): a Preview project's view, none on Android (WebView remembers a client-certificate
+   * plus its pinned-origin check): a hosted project's view, none on Android (WebView remembers a client-certificate
    * answer per host for the whole process, across profiles, and a page's redirect hops reach the network without
    * shouldInterceptRequest, measured on an emulator: a project's view can only be kept from another namespace's
    * certificate by presenting none); the app's own view, `app` only when its runtime presents certificates ([appPresents];
@@ -115,7 +115,7 @@ internal class AstryxClientCertScopes(private val now: () -> Long = System::curr
   @Volatile private var clearing: java.util.concurrent.CountDownLatch? = null
 
   /**
-   * A Preview project's web view was created (main thread, before its first load): from now on no handshake is answered
+   * A hosted project's web view was created (main thread, before its first load): from now on no handshake is answered
    * `proceed`, and when one was, WebView's remembered answers are cleared ([clear], which calls its argument when
    * WebView reports the clear done); a project view loads nothing and its requests wait ([awaitClear]) until then.
    */

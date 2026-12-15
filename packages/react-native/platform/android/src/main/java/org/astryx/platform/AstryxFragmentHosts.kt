@@ -4,9 +4,9 @@
 //
 // A stack host (navigation/stack/AstryxStackHostView.kt) adds its headless host fragment to the nearest FragmentManager
 // above it: an enclosing stack screen's child manager, else — for a root stack — the activity's. A runtime that owns a
-// fragment host of its own registers it here by namespace (StorageNamespace): a Preview project (its host view adds one
-// headless fragment to the activity's manager while the project runs, preview/AstryxPreviewHostView.kt), so the
-// project's stacks sit under the Preview's fragment — removed with it when the project stops, never in the app's own
+// fragment host of its own registers it here by namespace (StorageNamespace): a hosted project (its host view adds one
+// headless fragment to the activity's manager while the project runs, the project host view), so the
+// project's stacks sit under the project host's fragment — removed with it when the project stops, never in the app's own
 // back stack, and never restored after a process death (that fragment removes itself on restore).
 //
 // Main thread only. Process-wide state: `hosts`, one provider per registered namespace (each project host while its project

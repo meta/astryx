@@ -22,7 +22,7 @@
 //   (no background recording in revision 1). A write the disk refuses → finished, `stopped` + `no-space` (else `error`).
 // - One recording per process (the audio session is one); a finished recording's result is kept for a later `stop` until
 //   `cancel` or the module goes away. Invalidation (a reload) finishes the running recording and keeps its file.
-// - A Preview project's runtime: served and self-gated (the Preview tables' "" group, as the crash reports): its
+// - A hosted project's runtime: served and self-gated (the project host's tables' "" group, as the crash reports): its
 //   `permission` and `start` answer `not-allowed` (the microphone is the app's; no consent point in revision 1).
 // - The work is AstryxAudioRecorderWork, which adopts the engine-neutral AstryxAudioRecorderModule
 //   (platform/seam/README.md); the Turbo Native Module (AstryxAudioRecorder.mm) converts React Native's requests to the
@@ -217,7 +217,7 @@ static NSString *AstryxSafeName(NSString *recordingId)
   NSDictionary * (^failure)(NSString *, NSString *) = ^NSDictionary *(NSString *reason, NSString *message) {
     return @{@"status" : @"error", @"state" : @"", @"hasHardware" : @(hasHardware), @"reason" : reason, @"message" : message};
   };
-  if ([self isProjectRuntime]) return resolve(failure(@"not-allowed", @"A Preview project may not use the microphone"));
+  if ([self isProjectRuntime]) return resolve(failure(@"not-allowed", @"A hosted project may not use the microphone"));
   if (!AstryxMicrophoneUsageDeclared()) return resolve(failure(@"not-declared", @"NSMicrophoneUsageDescription is not declared; opt the microphone capability in"));
   NSString *state = AstryxMicrophoneState();
   if (!ask || ![state isEqualToString:@"undetermined"]) return resolve(answer(state));
@@ -251,7 +251,7 @@ static NSString *AstryxSafeName(NSString *recordingId)
   NSDictionary * (^failed)(NSString *, NSString *) = ^NSDictionary *(NSString *reason, NSString *message) {
     return @{@"status" : @"error", @"reason" : reason, @"message" : message, @"uri" : @"", @"contentType" : @"", @"input" : @""};
   };
-  if ([self isProjectRuntime]) return resolve(failed(@"not-allowed", @"A Preview project may not use the microphone"));
+  if ([self isProjectRuntime]) return resolve(failed(@"not-allowed", @"A hosted project may not use the microphone"));
   if (recordingId.length == 0) return resolve(failed(@"invalid-option", @"A recordingId"));
   BOOL wav = [format isEqualToString:@"wav"];
   if (!wav && ![format isEqualToString:@"aac"]) return resolve(failed(@"invalid-option", @"format: aac or wav"));

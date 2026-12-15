@@ -1,29 +1,28 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// The windows a Preview project and the host's chrome draw in (docs: the Preview-like-standalone design, README
-// § Preview boundary). On each window scene:
+// The windows a hosted project and the host's chrome draw in (README § project boundary). On each window scene:
 //
-//   app window       UIWindowLevelNormal       the host app (its Preview route stays underneath while a project runs)
-//   project window   UIWindowLevelNormal + 1   AstryxPreviewHostView's container as root: the project's whole UI, and
+//   app window       UIWindowLevelNormal       the host app (its own route stays underneath while a project runs)
+//   project window   UIWindowLevelNormal + 1   the project host view's container as root: the project's whole UI, and
 //                                              everything it presents (from that root, over that window only)
-//   chrome window    UIWindowLevelNormal + 2   the host's own controls above every project presentation: the Preview's
-//                                              exit control (AstryxOverlayWindowHost) and the host's consent sheets
+//   chrome window    UIWindowLevelNormal + 2   the host's own controls above every project presentation: the host's
+//                                              exit control (its overlay window host) and the host's consent sheets
 //
 // The chrome window never becomes key (a project's first responder and keyboard stay), passes every touch outside its
 // own content through to the windows below unless it blocks touches (while a consent sheet is up: no tap reaches the
-// project), carries the accessibility identifier `preview-nub-window`, and forwards the status bar, home indicator and
+// project), carries the accessibility identifier `astryx-chrome-window`, and forwards the status bar, home indicator and
 // orientation to the project window's root while a project shows (else to the app window's root).
 #import <UIKit/UIKit.h>
 
 NS_ASSUME_NONNULL_BEGIN
 
-/** The window a Preview project draws in (UIWindowLevelNormal + 1); AstryxPreviewHostView creates and releases it. */
+/** The window a hosted project draws in (UIWindowLevelNormal + 1); the project host view creates and releases it. */
 @interface AstryxProjectWindow : UIWindow
 @end
 
 /**
  * The host's chrome window on a scene (UIWindowLevelNormal + 2). Hidden whenever no project shows and it holds no
- * content, so outside Preview it decides nothing (status bar, home indicator, orientation, vertical bar).
+ * content, so outside a hosted project it decides nothing (status bar, home indicator, orientation, vertical bar).
  */
 @interface AstryxChromeWindow : UIWindow
 /** Takes every touch (and is modal to VoiceOver) instead of passing touches outside its content through. */
@@ -71,7 +70,7 @@ FOUNDATION_EXPORT NSArray<NSString *> *AstryxWindowCrossings(UIWindowScene *_Nul
 FOUNDATION_EXPORT NSUInteger AstryxVisibleProjectWindowCount(UIWindowScene *_Nullable scene);
 
 /**
- * Whether `view` belongs to a Preview project's runtime, failing closed (the one rule every app-only view behaviour
+ * Whether `view` belongs to a hosted project's runtime, failing closed (the one rule every app-only view behaviour
  * reads: the system menu's custom preview card, the web view's link menu). The registry's namespace resolver decides when
  * it answers (`app`: the app's; anything else: a project's). When it has no answer, the view is a project's if it is in a
  * project window (AstryxProjectWindow), under a project's boundary controller, or inside a project host view (the

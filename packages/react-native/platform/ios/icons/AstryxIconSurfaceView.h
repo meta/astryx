@@ -19,7 +19,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 /**
  * The engine's view this view draws inside, when the engine wraps it in a view of its own; nil when the engine hosts
- * this view directly. The platform asks about it, not this view, for the runtime the icon belongs to (a Preview
+ * this view directly. The platform asks about it, not this view, for the runtime the icon belongs to (a hosted
  * project's draws local masks only).
  */
 @property (nonatomic, weak, nullable) UIView *ownerView;

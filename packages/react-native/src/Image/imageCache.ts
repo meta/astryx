@@ -3,7 +3,7 @@
 /**
  * The image caches from app code: `prefetchImages` loads pictures before an Image shows them, `clearImageCache` empties
  * the caches. Both go to the platform image view's caches (AstryxImages); where that module is absent or refuses (the
- * web, an older binary, a Preview project) `prefetchImages` uses React Native's `Image.prefetch` and `clearImageCache`
+ * web, an older binary, a hosted project) `prefetchImages` uses React Native's `Image.prefetch` and `clearImageCache`
  * does nothing.
  */
 import {Image as RNImage} from 'react-native';
@@ -43,7 +43,7 @@ export async function prefetchImages(
   if (result.reason === 'fetch-failed') {
     return {loaded: 0, failed: uris.length};
   }
-  // No module, an older binary, or a Preview project: React Native's own loader (the project's, in a project).
+  // No module, an older binary, or a hosted project: React Native's own loader (the project's, in a project).
   const settled = await Promise.all(
     uris.map(uri =>
       RNImage.prefetch(uri).then(

@@ -4,7 +4,7 @@
 // reflection: the project host's per-project networking (AstryxProjectNetworking: scope, scopeWebSocket, canScope), a
 // project's own image pipeline, the app's PackageList and react-native-screens' fragment factory.
 // Each field exists in the React Native this module builds with, and the rules keep it, so an app that minifies does
-// not refuse every Preview project (canScope fails closed). The cache clear's members: AstryxAppCachesTest.
+// not refuse every hosted project (canScope fails closed). The cache clear's members: AstryxAppCachesTest.
 package org.astryx.platform.network
 
 import com.facebook.react.modules.network.ForwardingCookieHandler
@@ -26,7 +26,7 @@ class AstryxConsumerRulesTest {
       )
 
   @Test
-  fun eachFieldThePreviewHostScopesExistsAndIsKept() {
+  fun eachFieldTheProjectHostScopesExistsAndIsKept() {
     for ((type, names) in previewFields) {
       val rule = rules.lines().firstOrNull { it.startsWith("-keepclassmembers class ${type.name} {") && names.all { name -> it.contains("*** $name;") } }
       assertNotNull("consumer-rules.pro keeps ${names.joinToString()} of ${type.name}", rule)

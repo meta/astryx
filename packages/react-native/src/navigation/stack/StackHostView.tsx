@@ -488,7 +488,7 @@ export function StackHostView({
                 ? {extraTop: barEstimate(options)}
                 : {top: 0, extraTop: barEstimate(options)};
           // The host's bar bottom in window coordinates, whenever it reports one: below an opaque bar the content's top inset
-          // is 0 while the bar still covers the window, and inside a surface offset in the window (a Preview project)
+          // is 0 while the bar still covers the window, and inside a surface offset in the window (a hosted project)
           // content-relative insets miss the offset; the window value is right in both.
           const reportedBarBottom = barBottoms[route.key] ?? 0;
           const topBarBottom =

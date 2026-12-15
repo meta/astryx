@@ -30,11 +30,20 @@
 // - Change events: a ContentObserver on the external media collections once the app can read (after its first
 //   `getAccess`, `requestAccess` or `listAssets`), plus the access re-read when the app resumes; coalesced to one
 //   `onLibraryChange` a second.
-// - A Preview project's runtime gets `not-allowed` from every method (the photo library is the app's alone).
+// - `saveToLibrary` (feature `save-to-library`): one image or video file added without read access (PhotoSave.kt):
+//   refused `not-declared` without the app's opt-in (the `<application>` meta-data the config plugin writes with
+//   `photos.saveToLibrary`, and on API 28 and below WRITE_EXTERNAL_STORAGE in the merged manifest). API 29+: a MediaStore
+//   row in Pictures or Movies inserted `IS_PENDING`, the bytes written through it, then published (deleted on any
+//   failure); no permission. API 24–28: WRITE_EXTERNAL_STORAGE asked through the engine's prompter when not granted, the
+//   file copied into the public Pictures or Movies folder under a free name and its row inserted (the file removed if
+//   the row fails). DATE_TAKEN is the save's time, so the item lists first. The answer names the row's content URI in
+//   its media collection (the id `listAssets` answers for it).
+// - A hosted project's runtime gets `not-allowed` from every method (the photo library is the app's alone).
 package org.astryx.platform.photos
 
 import android.content.ContentResolver
 import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
 import android.database.ContentObserver
@@ -46,15 +55,21 @@ import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import android.provider.MediaStore
+import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import java.io.File
+import java.io.FileInputStream
+import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.max
 import org.astryx.platform.AstryxModuleHost
@@ -77,6 +92,8 @@ import org.astryx.platform.seam.AstryxPhotoLibrarySeamPhotoExportResult as Expor
 import org.astryx.platform.seam.AstryxPhotoLibrarySeamPhotoExportedFile as ExportedFile
 import org.astryx.platform.seam.AstryxPhotoLibrarySeamPhotoListRequest as ListRequest
 import org.astryx.platform.seam.AstryxPhotoLibrarySeamPhotoListResult as ListResult
+import org.astryx.platform.seam.AstryxPhotoLibrarySeamPhotoSaveRequest as SaveRequest
+import org.astryx.platform.seam.AstryxPhotoLibrarySeamPhotoSaveResult as SaveResult
 import org.astryx.platform.seam.AstryxSeamPromise
 import org.astryx.platform.seam.AstryxPhotoLibraryModule as PhotoLibrarySeam
 import org.astryx.platform.storage.AstryxFilesGeneration
@@ -97,6 +114,7 @@ internal class AstryxPhotoLibraryWork(private val host: AstryxModuleHost, privat
   @Volatile private var changePending = false
   @Volatile private var lastAccess: String? = null
   @Volatile private var prompting = false
+  private val writePrompt = SharedPrompt<SaveResult?>()
 
   override var eventSink: AstryxPhotoLibraryModuleEvents? = null
 
@@ -117,6 +135,8 @@ internal class AstryxPhotoLibraryWork(private val host: AstryxModuleHost, privat
   override fun exportAssets(request: ExportRequest, promise: AstryxSeamPromise<ExportResult>) = exportWork(request, promise)
 
   override fun cancelExport(request: CancelRequest, promise: AstryxSeamPromise<CancelResult>) = cancelWork(request, promise)
+
+  override fun saveToLibrary(request: SaveRequest, promise: AstryxSeamPromise<SaveResult>) = saveWork(request, promise)
 
   private class Export(val requestId: String) {
     @Volatile var cancelled: Boolean = false
@@ -160,7 +180,7 @@ internal class AstryxPhotoLibraryWork(private val host: AstryxModuleHost, privat
   private fun accessFailure(reason: String, message: String): AccessResult =
       AccessResult(status = "error", reason = reason, message = message, access = if (isProject()) "denied" else currentAccess().access, canAsk = false)
 
-  private fun notAllowed(): String = "A Preview project may not read the photo library"
+  private fun notAllowed(): String = "A hosted project may not read the photo library"
 
   private fun notDeclared(): String = "The app's manifest does not declare ${PhotoPages.readPermissions(sdk).first()}: list `photos` in the config plugin's capabilities"
 
@@ -700,9 +720,199 @@ internal class AstryxPhotoLibraryWork(private val host: AstryxModuleHost, privat
 
   private fun exportFailure(reason: String, message: String): ExportResult = ExportResult(status = "error", reason = reason, message = message, files = emptyList(), failures = emptyList())
 
+  // ---- Save (add-only) ---------------------------------------------------------------------------------------------------
+
+  private fun requestedPermissions(): Set<String> {
+    val context = host.context
+    return try {
+      @Suppress("DEPRECATION")
+      context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions?.toSet() ?: emptySet()
+    } catch (error: Exception) {
+      emptySet()
+    }
+  }
+
+  /** The `<application>` meta-data of the save's opt-in (PhotoSave.META), as text; null when absent. */
+  @Suppress("DEPRECATION")
+  private fun saveMetaData(): String? {
+    val context = host.context
+    val info =
+        try {
+          if (sdk >= 33) context.packageManager.getApplicationInfo(context.packageName, PackageManager.ApplicationInfoFlags.of(PackageManager.GET_META_DATA.toLong()))
+          else context.packageManager.getApplicationInfo(context.packageName, PackageManager.GET_META_DATA)
+        } catch (error: Exception) {
+          null
+        }
+    return info?.metaData?.get(PhotoSave.META)?.toString()
+  }
+
+  private fun saveFailure(reason: String, message: String): SaveResult = SaveResult(status = "error", reason = reason, message = message, idField = "", mediaType = "")
+
+  /** The file behind a save's URI: its stream opener, its own name and its MIME type (null when unknown). */
+  private class SaveSource(val open: () -> InputStream, val name: String?, val mimeType: String?)
+
+  private fun saveSource(uri: Uri): SaveSource? {
+    val resolver = host.context.contentResolver
+    return when (uri.scheme) {
+      ContentResolver.SCHEME_FILE -> {
+        val file = File(uri.path ?: return null)
+        if (!file.isFile || !file.canRead()) return null
+        val ext = file.extension.lowercase()
+        SaveSource({ FileInputStream(file) }, file.name, MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext))
+      }
+      ContentResolver.SCHEME_CONTENT -> {
+        // Readable now (a grant can be gone): opened once to check, again to copy.
+        try {
+          resolver.openInputStream(uri)?.close() ?: return null
+        } catch (error: FileNotFoundException) {
+          return null
+        } catch (error: SecurityException) {
+          return null
+        }
+        val name =
+            try {
+              resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst() && !it.isNull(0)) it.getString(0) else null }
+            } catch (error: Exception) {
+              null
+            }
+        SaveSource({ resolver.openInputStream(uri) ?: throw FileNotFoundException("The provider has no such file") }, name, resolver.getType(uri))
+      }
+      else -> null
+    }
+  }
+
+  private fun saveWork(request: SaveRequest, promise: AstryxSeamPromise<SaveResult>) {
+    if (isProject()) return promise.resolve(saveFailure("not-allowed", "A hosted project may not add to the photo library"))
+    val optedIn = PhotoSave.optedIn(saveMetaData())
+    if (!PhotoSave.declared(sdk, optedIn, requestedPermissions())) {
+      val missing = if (!optedIn) "the meta-data ${PhotoSave.META}" else PhotoSave.WRITE_EXTERNAL_STORAGE
+      return promise.resolve(saveFailure("not-declared", "The app's manifest does not declare $missing: turn on the config plugin's photos option saveToLibrary"))
+    }
+    val requested = request.mediaType
+    if (requested.isNotEmpty() && requested != "image" && requested != "video") return promise.resolve(saveFailure("invalid-option", "mediaType: $requested"))
+    val uri = Uri.parse(request.uri)
+    if (uri.scheme != ContentResolver.SCHEME_FILE && uri.scheme != ContentResolver.SCHEME_CONTENT) return promise.resolve(saveFailure("invalid-option", "uri: a file:// or content:// URI"))
+    worker.post {
+      val source =
+          try {
+            saveSource(uri)
+          } catch (error: Exception) {
+            null
+          } ?: return@post promise.resolve(saveFailure("not-found", "No readable file at that URI"))
+      val mediaType = PhotoSave.mediaType(requested, source.mimeType) ?: return@post promise.resolve(saveFailure("unsupported-type", "Neither an image nor a video: ${source.mimeType ?: "an unknown type"} (pass mediaType when the file has no telling type)"))
+      if (!PhotoSave.needsWritePermission(sdk) || ContextCompat.checkSelfPermission(host.context, PhotoSave.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) {
+        return@post promise.resolve(write(source, mediaType))
+      }
+      // Android 9 and older: the write permission first (the one prompt this call can show; saves asking while it shows
+      // wait for its answer). null: the prompt answered; else the failure every waiting save gets.
+      val prompter = host.permissionPrompter() ?: return@post promise.resolve(saveFailure("unavailable", "No activity to show the prompt over"))
+      val first =
+          writePrompt.await { failure ->
+            val granted = ContextCompat.checkSelfPermission(host.context, PhotoSave.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+            when {
+              failure != null -> promise.resolve(failure)
+              granted -> worker.post { promise.resolve(write(source, mediaType)) }
+              else -> promise.resolve(saveFailure("denied", "The person did not allow writing to the photo library"))
+            }
+          }
+      if (!first) return@post
+      val listener = AstryxPermissionResult { requestCode, _, _ ->
+        if (requestCode != SAVE_REQUEST_CODE) return@AstryxPermissionResult false
+        writePrompt.settle(null)
+        true
+      }
+      main.post {
+        try {
+          prompter.request(arrayOf(PhotoSave.WRITE_EXTERNAL_STORAGE), SAVE_REQUEST_CODE, listener)
+        } catch (error: Exception) {
+          writePrompt.settle(saveFailure("error", LogRedaction.result(error.javaClass.simpleName)))
+        }
+      }
+    }
+  }
+
+  /** Writes the file into the shared library (on the work thread); answers the new row or why not. */
+  private fun write(source: SaveSource, mediaType: String): SaveResult {
+    val video = mediaType == "video"
+    val mime = PhotoSave.rowMimeType(mediaType, source.mimeType)
+    val name = PhotoSave.displayName(source.name, mediaType, MimeTypeMap.getSingleton().getExtensionFromMimeType(mime), System.currentTimeMillis())
+    val base = if (video) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+    return try {
+      val row = if (sdk >= Build.VERSION_CODES.Q) writePending(source, video, mime, name) else writeLegacy(source, video, mime, name)
+      // The id in the form `listAssets` answers: the row's number in its media collection.
+      val id = ContentUris.withAppendedId(base, ContentUris.parseId(row)).toString()
+      SaveResult(status = "ok", reason = "", message = "", idField = id, mediaType = mediaType)
+    } catch (error: SecurityException) {
+      saveFailure("denied", LogRedaction.result(error.message ?: "The photo library refused the write"))
+    } catch (error: FileNotFoundException) {
+      saveFailure("not-found", LogRedaction.result(error.message ?: "The file could not be read"))
+    } catch (error: IOException) {
+      saveFailure(StorageSpace.ioReason(error), LogRedaction.result(error.message ?: "The file could not be written"))
+    } catch (error: IllegalArgumentException) {
+      // MediaStore refuses a MIME type its collection does not take.
+      saveFailure("unsupported-type", LogRedaction.result(error.message ?: "The photo library does not take this file"))
+    } catch (error: Exception) {
+      saveFailure("error", LogRedaction.result(error.message ?: "The file could not be saved"))
+    }
+  }
+
+  /** API 29+: a pending row, the bytes through it, then published; the row is deleted on any failure. */
+  @android.annotation.TargetApi(Build.VERSION_CODES.Q)
+  private fun writePending(source: SaveSource, video: Boolean, mime: String, name: String): Uri {
+    val resolver = host.context.contentResolver
+    val collection = if (video) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) else MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+    val values =
+        ContentValues().apply {
+          put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+          put(MediaStore.MediaColumns.MIME_TYPE, mime)
+          put(MediaStore.MediaColumns.RELATIVE_PATH, PhotoSave.directory(if (video) "video" else "image"))
+          put(MediaStore.MediaColumns.DATE_TAKEN, System.currentTimeMillis())
+          put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+    val row = resolver.insert(collection, values) ?: throw IOException("MediaStore did not create the row")
+    try {
+      source.open().use { input -> (resolver.openOutputStream(row, "w") ?: throw IOException("MediaStore has no file for the row")).use { output -> input.copyTo(output, BUFFER) } }
+      resolver.update(row, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+    } catch (error: Throwable) {
+      try {
+        resolver.delete(row, null, null)
+      } catch (cleanup: Exception) {}
+      throw error
+    }
+    return row
+  }
+
+  /** API 24–28: the file copied into the public folder under a free name, then its row; the file removed if the row fails. */
+  @Suppress("DEPRECATION")
+  private fun writeLegacy(source: SaveSource, video: Boolean, mime: String, name: String): Uri {
+    val folder = Environment.getExternalStoragePublicDirectory(if (video) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_PICTURES)
+    if (!folder.isDirectory && !folder.mkdirs()) throw IOException("The shared folder could not be made")
+    val file = File(folder, PhotoSave.freeName(name) { File(folder, it).exists() })
+    try {
+      source.open().use { input -> FileOutputStream(file).use { output -> input.copyTo(output, BUFFER) } }
+      val now = System.currentTimeMillis()
+      val values =
+          ContentValues().apply {
+            put(MediaStore.MediaColumns.DATA, file.absolutePath)
+            put(MediaStore.MediaColumns.DISPLAY_NAME, file.name)
+            put(MediaStore.MediaColumns.TITLE, file.nameWithoutExtension)
+            put(MediaStore.MediaColumns.MIME_TYPE, mime)
+            put(MediaStore.MediaColumns.SIZE, file.length())
+            put(MediaStore.MediaColumns.DATE_ADDED, now / 1000)
+            put(if (video) MediaStore.Video.VideoColumns.DATE_TAKEN else MediaStore.Images.ImageColumns.DATE_TAKEN, now)
+          }
+      val collection = if (video) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+      return host.context.contentResolver.insert(collection, values) ?: throw IOException("MediaStore did not create the row")
+    } catch (error: Throwable) {
+      file.delete()
+      throw error
+    }
+  }
+
   /** The engine's runtime is going away: running exports are cancelled, the observer goes, the work thread ends. */
   fun invalidate() {
     exports.values.forEach { it.cancelled = true }
+    writePrompt.settle(saveFailure("unavailable", "The module went away before the write prompt answered"))
     observer?.let { host.context.contentResolver.unregisterContentObserver(it) }
     observer = null
     thread.quitSafely()
@@ -713,6 +923,7 @@ internal class AstryxPhotoLibraryWork(private val host: AstryxModuleHost, privat
     private const val PREFERENCES = "astryx_photo_library"
     private const val ASKED = "asked"
     private const val REQUEST_CODE = 0x5048
+    private const val SAVE_REQUEST_CODE = 0x5049
     private const val COALESCE_MS = 1000L
     private const val PROGRESS_MS = 100L
     private const val BUFFER = 64 * 1024

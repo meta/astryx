@@ -3,8 +3,8 @@
 /**
  * ChatComposerCapsule. These tests check what the view tree sets (the one row, the radius as it grows, the leading
  * accessory, the touch target, slots and send wiring), not what VoiceOver or TalkBack read or what a device draws. The
- * render-equality matrix pins the part to the host tree (flattened styles) `ChatComposer layout="capsule"` drew in main
- * 4c9952d70.
+ * render-equality matrix pins the part to the host tree (flattened styles) `ChatComposer layout="capsule"` drew
+ * (test/chatComposerCapsuleLayout.tsx keeps that version).
  */
 import React from 'react';
 import {
@@ -19,7 +19,7 @@ import renderer, {act} from 'react-test-renderer';
 import {
   MergedChatComposer,
   type MergedChatComposerProps,
-} from '../../test/chatComposerMerged4c9952d70';
+} from '../../test/chatComposerCapsuleLayout';
 import {
   flattenedStyle,
   renderWithTheme,
@@ -158,7 +158,7 @@ describe('ChatComposerCapsule', () => {
   // and a glass IconButton there draws at the row's height; a flat capsule's edge in light is `a.border()`, not the dark
   // `borderEmphasized` ring (Messages draws none). The matrix covers everything else (nothing is focused, no leading
   // accessory; a light flat case compares with that one edge colour mapped back).
-  describe('draws exactly what ChatComposer layout="capsule" drew (main 4c9952d70)', () => {
+  describe('draws exactly what ChatComposer layout="capsule" drew', () => {
     const drawer = (
       <ChatComposerDrawer count={2} label="Attachments">
         <Token label="design-spec.pdf" onRemove={() => undefined} />

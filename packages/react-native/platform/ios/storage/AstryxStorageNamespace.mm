@@ -1,11 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // AstryxStorageNamespace: which data a runtime may reach. The namespace is decided here, natively, from the bundle URL
-// of the runtime that created the module (RCTBundleManager), never from a JavaScript argument, so a Preview project
+// of the runtime that created the module (RCTBundleManager), never from a JavaScript argument, so a hosted project
 // cannot ask for another project's or the app's data.
 //
 // A runtime's namespace is a registration (the consolidated review's F1, W2):
-// - A runtime the project host started (AstryxRegisterPreviewBundleURL before the host loads it): `preview-` and the
+// - A runtime the project host started (AstryxRegisterProjectBundleURL before the host loads it): `preview-` and the
 //   first 16 hex digits of SHA-256 over the bundle URL's scheme, host, port and path. The query is left out: the host
 //   rewrites it (dev=false&minify=true in Release, React Native's own dev flags in Debug) and it names no project.
 //   Two projects served from the same address and path are one project to this rule. These values are unchanged.
@@ -34,7 +34,7 @@ static NSString *AstryxProjectKey(NSURL *URL)
   return key.lowercaseString;
 }
 
-static NSMutableSet<NSString *> *AstryxPreviewKeys(void)
+static NSMutableSet<NSString *> *AstryxProjectKeys(void)
 {
   static NSMutableSet<NSString *> *keys;
   static dispatch_once_t once;
@@ -67,19 +67,19 @@ static NSMutableDictionary<NSString *, NSString *> *AstryxTrustOrigins(void)
   return origins;
 }
 
-BOOL AstryxRegisterPreviewBundleURL(NSURL *bundleURL)
+BOOL AstryxRegisterProjectBundleURL(NSURL *bundleURL)
 {
   NSString *key = AstryxProjectKey(bundleURL);
-  @synchronized(AstryxPreviewKeys()) {
+  @synchronized(AstryxProjectKeys()) {
     // The app's own bundle (in its package, or a URL an app runtime already serves) is never a project: registering it
     // would turn the app's later modules into a project's namespace. The host refuses to start it (a fatal `url` error).
     if (AstryxIsEmbeddedBundle(bundleURL) || [AstryxAppKeys() containsObject:key]) return NO;
-    [AstryxPreviewKeys() addObject:key];
+    [AstryxProjectKeys() addObject:key];
     return YES;
   }
 }
 
-void AstryxSetPreviewTrustOrigin(NSString *ns, NSString *origin)
+void AstryxSetProjectTrustOrigin(NSString *ns, NSString *origin)
 {
   if (ns.length == 0 || [ns isEqualToString:@"app"] || origin.length == 0) return;
   @synchronized(AstryxTrustOrigins()) {
@@ -87,7 +87,7 @@ void AstryxSetPreviewTrustOrigin(NSString *ns, NSString *origin)
   }
 }
 
-NSString *_Nullable AstryxPreviewTrustOriginForNamespace(NSString *ns)
+NSString *_Nullable AstryxProjectTrustOriginForNamespace(NSString *ns)
 {
   @synchronized(AstryxTrustOrigins()) {
     return AstryxTrustOrigins()[ns];
@@ -132,8 +132,8 @@ static NSString *AstryxNamespaceFor(NSURL *_Nullable bundleURL, BOOL lookup)
 {
   if (bundleURL == nil) return lookup ? AstryxIsolatedNamespace(@"") : @"app";
   NSString *key = AstryxProjectKey(bundleURL);
-  @synchronized(AstryxPreviewKeys()) {
-    if ([AstryxPreviewKeys() containsObject:key]) return AstryxIsolatedNamespace(key);
+  @synchronized(AstryxProjectKeys()) {
+    if ([AstryxProjectKeys() containsObject:key]) return AstryxIsolatedNamespace(key);
     if (!lookup) {
       [AstryxAppKeys() addObject:key];
       return @"app";

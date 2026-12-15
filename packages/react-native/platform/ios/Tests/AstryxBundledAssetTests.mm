@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // AstryxFiles `readBundledAsset` (version 4; ios/files/AstryxBundledAsset.h): the app's runtime reads its package and
-// its file bundle's `assets/` folder and nothing else (a `..` or a symlink cannot leave them); a Preview project reads
+// its file bundle's `assets/` folder and nothing else (a `..` or a symlink cannot leave them); a hosted project reads
 // only files it may read (its own cache) and its own sealed files, never the app package (refused before any existence
 // check); encodings, a missing file, and a large file read whole. The Android twin is
 // android/src/test/java/org/astryx/platform/storage/BundledAssetRouteTest.kt.

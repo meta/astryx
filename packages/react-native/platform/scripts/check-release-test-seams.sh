@@ -19,8 +19,6 @@ SEAMS=(AstryxWebSetPrivateHardeningForTesting sPrivateHardeningOverride
   AstryxAppearanceResetRunOverrideForTesting
   # The identity-redirect wiring seams: the keychain stand-in and the task registrations the XCTests drive.
   AstryxSetIdentityCredentialProviderForTesting sCredentialProviderForTesting astryx_registerTaskForTesting AstryxFilesDownloadDelegateForTesting
-  # The Preview compile cache's stand-ins (a compiler, a MAC key, a keychain answer, a cache directory).
-  AstryxPreviewCompileCacheTestSetCompiler AstryxPreviewCompileCacheTestSetMACKey AstryxPreviewCompileCacheTestSetKeychainStatus AstryxPreviewCompileCacheTestReset
   # The photo thumbnail loader's held requests (ios/photos/AstryxPhotoAssets.h: the stand-in XCTests answer them).
   AstryxPhotoThumbnailsHoldRequestsForTesting AstryxPhotoThumbnailsDeliverForTesting AstryxPhotoThumbnailsDropBoundedCachesForTesting sHoldRequestsForTesting)
 # Info.plist keys only a test build may set to true.

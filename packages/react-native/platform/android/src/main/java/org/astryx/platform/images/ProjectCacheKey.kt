@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Lab code: not a support claim. A Fresco cache key scoped to a Preview project's namespace (AstryxImagePipeline.kt):
+// Lab code: not a support claim. A Fresco cache key scoped to a hosted project's namespace (AstryxImagePipeline.kt):
 // equal only to the same key of the same namespace and generation, so the app pipeline's memory caches, its disk cache
 // (whose file name hashes `uriString`) and its request multiplexing keep a project's images apart from the app's and
 // from other projects'. The generation changes when the project's data is removed (ProjectImageGenerations), so a

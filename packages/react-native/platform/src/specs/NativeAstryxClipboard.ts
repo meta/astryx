@@ -20,7 +20,7 @@ export type ClipboardWriteResult = {
   /** `ok` or `error`. */
   status: string;
   /**
-   * For `error`: `not-allowed` (a Preview project whose `clipboard-write` the app blocked: nothing was copied, and the
+   * For `error`: `not-allowed` (a hosted project whose `clipboard-write` the app blocked: nothing was copied, and the
    * host's onPreviewCapabilityDenied carries the refusal), `unavailable` (no pasteboard on this device) or `error`.
    */
   reason: string;
@@ -39,7 +39,7 @@ export type ClipboardDetectPatternsRequest = {
 export type ClipboardDetectPatternsResult = {
   /** `ok` or `error`. */
   status: string;
-  /** For `error`: `not-allowed` (a Preview project whose `clipboard-read` was refused), `unavailable` or `error`. */
+  /** For `error`: `not-allowed` (a hosted project whose `clipboard-read` was refused), `unavailable` or `error`. */
   reason: string;
   message: string;
   /** For `ok`, one key per requested pattern the platform could tell (left out when it cannot). */
@@ -55,7 +55,7 @@ export interface Spec extends TurboModule {
    */
   getConstants(): {version: number};
   isSupported(): boolean;
-  /** The first release's write: void, so a write the Preview policy dropped is indistinguishable from one that landed. */
+  /** The first release's write: void, so a write the project policy dropped is indistinguishable from one that landed. */
   setString(text: string): void;
   getString(): Promise<string>;
   /** Version 2: writes `text` and resolves whether it landed (R11: `status`, `reason`, `message`). */

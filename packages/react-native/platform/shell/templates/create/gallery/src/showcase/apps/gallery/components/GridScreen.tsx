@@ -82,7 +82,7 @@ const useScreenStyles = createStyles(a => {
 export type SourceChoice = 'device' | 'sample' | 'manage' | 'settings';
 
 /**
- * The Library source menu's rows, or none when the person's photos cannot show here (no photos capability, a Preview
+ * The Library source menu's rows, or none when the person's photos cannot show here (no photos capability, a hosted
  * project, restricted): Your photos, Sample library, and Manage selection with limited access where the system's
  * picker exists; none while access is denied (the access row is the way back). Pure; exported for tests.
  */

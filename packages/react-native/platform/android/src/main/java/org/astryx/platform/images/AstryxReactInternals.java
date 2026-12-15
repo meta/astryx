@@ -2,7 +2,7 @@
 
 // Lab code: not a support claim. Java because these React Native classes are Kotlin `internal` (public to Java, hidden
 // from Kotlin). Package-private: the one caller is AstryxImagePipeline.imageNetworkFetcher (Kotlin `internal`, which
-// the Preview source set of this module reaches); nothing here is host API.
+// the project host's source set of this module reaches); nothing here is host API.
 package org.astryx.platform.images;
 
 import com.facebook.imagepipeline.producers.NetworkFetcher;

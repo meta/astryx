@@ -7,7 +7,7 @@ import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.X509TrustManager
 
 /**
- * Every client certificate lookup of the platform (networking, file downloads, web views, a Preview project's data clear)
+ * Every client certificate lookup of the platform (networking, file downloads, web views, a hosted project's data clear)
  * goes through here: the registered client certificate provider ([AstryxPlatformRegistry.clientCertificateProvider]), or,
  * with none, the answers of an app with no certificates — no certificate, no socket factory (the platform's default TLS),
  * nothing to remove or invalidate. [provider] is read on every call, so a provider registered later is seen.
@@ -35,9 +35,10 @@ internal open class ClientCertificateSeam(private val provider: () -> ClientCert
   }
 }
 
-/** The platform's seam over the registered provider; core's own registrations are made before the first read. */
+/**
+ * The platform's seam over the registered provider.
+ */
 internal object AstryxClientCertificates :
     ClientCertificateSeam({
-      AstryxCoreRegistrations.ensure()
       AstryxPlatformRegistry.clientCertificateProvider()
     })

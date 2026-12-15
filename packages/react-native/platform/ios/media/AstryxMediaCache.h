@@ -5,7 +5,7 @@
 // `cache` plays from the finished file, or through an AVAssetResourceLoader delegate that answers AVPlayer's range
 // requests from the file and fetches only the bytes it lacks (each written once, so the first play downloads nothing
 // twice). `preload` downloads a whole file. Least recently opened files go past the limit (default 1 GiB). HLS is not
-// cached (AVFoundation fetches its segments itself). Eviction skips a file still being fetched. App runtime only: a Preview project's `cache` is ignored. No UIKit
+// cached (AVFoundation fetches its segments itself). Eviction skips a file still being fetched. App runtime only: a hosted project's `cache` is ignored. No UIKit
 // or React Native dependency.
 #import <AVFoundation/AVFoundation.h>
 

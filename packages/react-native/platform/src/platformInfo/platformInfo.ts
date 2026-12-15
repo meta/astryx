@@ -11,7 +11,7 @@
  *   AstryxPlatformInfo.capabilities; // ['camera', 'pdf'] — the native code this binary links; null before the list
  *   const info = await AstryxPlatformInfo.get();
  *   if (info.ok && AstryxPlatformInfo.supports('files.shareCompletion') === false) showShareOpenedNote();
- *   AstryxPlatformInfo.launch;       // {processStartedAt: 1794466760123, isPrewarmed: false} (revision 5; null in a Preview project)
+ *   AstryxPlatformInfo.launch;       // {processStartedAt: 1794466760123, isPrewarmed: false} (revision 5; null in a hosted project)
  *
  * The launch value (revision 5) is an on-device number for a diagnostics screen: nothing here sends it anywhere.
  *
@@ -45,7 +45,7 @@ export type {
 
 export interface PlatformInfo {
   readonly platform: 'ios' | 'android';
-  /** `app`, or a Preview project's namespace (`preview-…`); '' when the binary named none (an unbound runtime is never dressed as the app). */
+  /** `app`, or a hosted project's namespace (`preview-…`); '' when the binary named none (an unbound runtime is never dressed as the app). */
   readonly namespace: string;
   /**
    * Native component name → its behaviour revision in this binary. A name is present only where its view is registered in
@@ -79,7 +79,7 @@ export interface PlatformAppInfo {
   /**
    * When this binary was installed, ISO 8601 in UTC (platform info revision 4; iOS: the bundle container's creation date,
    * which every install or update creates afresh; Android: `PackageInfo.lastUpdateTime`). Undefined on a revision-3
-   * binary, when this binary could not read the date, and in a Preview project's runtime.
+   * binary, when this binary could not read the date, and in a hosted project's runtime.
    */
   readonly installedAt?: string;
 }
@@ -160,7 +160,7 @@ export interface AstryxPlatformInfoApi extends Omit<
   hasComponentRevision(name: string, min: number): boolean;
   /**
    * When this process started (synchronous, from the revision-5 constants); null without the module, on an older binary,
-   * when the kernel did not answer, and in a Preview project's runtime.
+   * when the kernel did not answer, and in a hosted project's runtime.
    */
   readonly launch: PlatformLaunchInfo | null;
 }

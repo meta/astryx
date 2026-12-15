@@ -8,7 +8,7 @@
  *
  * `assetId` is an id `AstryxPhotoLibrary.listAssets` answered. `contentMode` `cover` (default) fills and crops,
  * `contain` fits. `onLoad({width, height})` reports the decoded pixels; `onError(failure)` an `AstryxFailure` with
- * `missing`, `denied`, `unreadable`, a common reason as the native side reported it (`not-allowed` in a Preview project),
+ * `missing`, `denied`, `unreadable`, a common reason as the native side reported it (`not-allowed` in a hosted project),
  * or the absent view's `not-linked` (the app did not opt the photos capability in) / `no-native-view` (web, Jest) —
  * `fallback` is drawn (nothing by default) and the error reported once.
  */

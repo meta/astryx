@@ -3,7 +3,7 @@
 /**
  * The React Native root tag of the surface a component renders in (`RootTagContext`), or undefined outside one (Jest,
  * a detached tree). Native modules that present from the calling surface (the action sheet, the Android picker
- * dialogs, the file picker, export sheets) take it as `rootTag` so a second host (Astryx Preview) presents over its
+ * dialogs, the file picker, export sheets) take it as `rootTag` so a second host (a project host) presents over its
  * own window. Plumbing (`./host`): the library has its own `useSurfaceRootTag`; apps never handle root tags (FR7).
  */
 import React from 'react';

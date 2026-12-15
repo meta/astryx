@@ -191,7 +191,7 @@ static NSString *const kBundle = @"warm-test";
   XCTAssertEqualObjects(AstryxWebWarmPrewarm(@"no-such-bundle", @"/index.html", 1, @"app")[@"reason"], @"not-found");
   XCTAssertEqualObjects(AstryxWebWarmPrewarm(kBundle, @"/../x", 1, @"app")[@"reason"], @"invalid-config");
   XCTAssertEqualObjects(AstryxWebWarmPrewarm(kBundle, @"/index.html", 0, @"app")[@"reason"], @"invalid-config");
-  // A Preview project's runtime keeps no warm pages (its code would run hidden in the app's window): not-allowed, nothing held.
+  // A hosted project's runtime keeps no warm pages (its code would run hidden in the app's window): not-allowed, nothing held.
   AstryxWebBundleRegister(kBundle, _root, @"preview-0123456789abcdef");
   XCTAssertEqualObjects(AstryxWebWarmPrewarm(kBundle, @"/index.html", 1, @"preview-0123456789abcdef")[@"reason"], @"not-allowed");
   XCTAssertEqual(AstryxWebWarmHeldViewsForTesting().count, 0u);

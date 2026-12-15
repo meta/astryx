@@ -3,7 +3,7 @@
 // Lab code: not a support claim. React Native's side of the PDF view: the view manager of the native component
 // `AstryxPdfView`
 // (props, commands, direct events) over the engine-neutral AstryxPdfView (AstryxPdfView.kt), the runtime's file rule
-// for a Preview project, and the seam events turned into the component's direct events.
+// for a hosted project, and the seam events turned into the component's direct events.
 package org.astryx.platform.pdf
 
 import com.facebook.react.bridge.Arguments
@@ -35,7 +35,7 @@ public class AstryxPdfViewManager : SimpleViewManager<AstryxPdfView>() {
   override fun createViewInstance(context: ThemedReactContext): AstryxPdfView =
       AstryxPdfView(context).also { view ->
         view.host.eventSink = ReactPdfEvents(view)
-        // A Preview project's view opens only files it may read (network/AstryxProjectNetworking.kt).
+        // A hosted project's view opens only files it may read (network/AstryxProjectNetworking.kt).
         view.mayOpen = { target -> context.reactApplicationContext.let { runtime -> AstryxProjectNetworking.isAllowedLocalUri(runtime, StorageNamespace.of(runtime), target) } }
       }
 

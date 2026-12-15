@@ -5,7 +5,7 @@
 // services). The image is read through the ContentResolver, decoded at most MAX_SIDE pixels on its long side and turned
 // upright from its EXIF orientation; QR codes go through QRCodeMultiReader, other types through
 // GenericMultipleBarcodeReader, each with the hybrid and then the global histogram binarizer. A runtime that is not the
-// app's decodes only images it may read and asks the Preview boundary's `camera` capability first (its
+// app's decodes only images it may read and asks the project boundary's `camera` capability first (its
 // AstryxModuleHost). The engine calls `invalidate` when its runtime goes away (the decoding thread ends).
 package org.astryx.platform.camera
 
@@ -29,8 +29,8 @@ import com.google.zxing.multi.qrcode.QRCodeMultiReader
 import java.util.concurrent.Executors
 import org.astryx.platform.AstryxModuleHost
 import org.astryx.platform.LogRedaction
-import org.astryx.platform.PreviewCapability
-import org.astryx.platform.PreviewDenial
+import org.astryx.platform.ProjectCapability
+import org.astryx.platform.ProjectDenial
 import org.astryx.platform.network.AstryxProjectFiles
 import org.astryx.platform.seam.AstryxBarcodeModule as BarcodeSeam
 import org.astryx.platform.seam.AstryxBarcodeSeamConstants
@@ -60,18 +60,18 @@ internal class AstryxBarcodeWork(private val host: AstryxModuleHost) : BarcodeSe
       promise.resolve(result("unavailable", reason = "no-types", message = "None of the requested code types is supported."))
       return
     }
-    // A Preview project decodes only images it may read (network/AstryxProjectFiles.kt).
+    // A hosted project decodes only images it may read (network/AstryxProjectFiles.kt).
     if (!AstryxProjectFiles.isAllowedLocalUri(context, host.namespace, uri)) {
-      promise.resolve(result("failed", reason = "not-allowed", message = "A Preview project decodes only its own files (its cache or a picked photo)."))
+      promise.resolve(result("failed", reason = "not-allowed", message = "A hosted project decodes only its own files (its cache or a picked photo)."))
       return
     }
     // The camera's consent (see the header): nothing is read before the person has allowed it.
     host.checkCapability(
-        PreviewCapability.CAMERA,
+        ProjectCapability.CAMERA,
         proceed = { decode(uri, formats, promise) },
         deny = { denial ->
-          val action = PreviewCapability.CAMERA.action
-          promise.resolve(result("failed", reason = "not-allowed", message = if (denial == PreviewDenial.BLOCKED) "This Preview project may not $action." else "The person did not allow this Preview project to $action."))
+          val action = ProjectCapability.CAMERA.action
+          promise.resolve(result("failed", reason = "not-allowed", message = if (denial == ProjectDenial.BLOCKED) "This hosted project may not $action." else "The person did not allow this hosted project to $action."))
         },
     )
   }

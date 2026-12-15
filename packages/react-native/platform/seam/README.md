@@ -173,7 +173,7 @@ Native: each lives in a file that imports no React Native package and names no R
 reaches is listed there too or is the generated seam. React Native's view manager is a thin wrapper in its own file
 (`AstryxIconViewManager.kt`, `AstryxVectorViewManager.kt`, `AstryxPdfViewManager.kt`): it creates the view, writes props
 through its host, forwards events from an internal `eventSink`, and sets the view's runtime rules (which remote and
-file sources a Preview project's view may read). Another engine sets the same rules through the views' public engine
+file sources a hosted project's view may read). Another engine sets the same rules through the views' public engine
 hooks: `AstryxIconView.mayLoadSource` and `AstryxIconView.httpClientFactory`, `AstryxPdfView.mayOpen` and
 `AstryxPdfView.documentLabel`. Unset, the icon view draws only bundled and `data:` masks (closed) and the PDF view opens
 what the app itself may read, so an engine that runs untrusted projects sets `mayOpen`. `scripts/check-repository.py` and `EngineNeutralSourcesTest`
@@ -189,13 +189,13 @@ implements it and forwards its React Native methods there. Making a public class
 of its own (`AstryxHapticsWork.kt` beside `AstryxHapticsModule.kt`) that imports nothing from React Native, as the iOS
 `*Work` / `*Service` classes do. The work takes an `AstryxModuleHost`: the application's `context`, the `runtime` it
 serves (compared by identity), that runtime's storage `namespace`, `currentActivity` and `surfaceActivity(rootTag)`,
-`checkCapability` (the Preview boundary), `permissionPrompter()`, `clearNetworkCaches`, `bundleUrl` and `compatChecks`.
+`checkCapability` (the project boundary), `permissionPrompter()`, `clearNetworkCaches`, `bundleUrl` and `compatChecks`.
 Lifecycle stays with the engine: a work class that cares has plain `onHostResume`, `onHostPause` and `invalidate`
 methods, and a module with events exposes `eventSink` for the engine to set. React Native's host is
 `AstryxReactModuleHost` (over the module's `ReactApplicationContext`); the Turbo Native Module builds the work over it,
 sets its event sink and forwards each method and lifecycle call. `scripts/check-repository.py` fails any work file that
 imports or names React Native. The work classes whose whole closure is React-free are listed in
-`platform/android/engine-neutral.txt` with the host, `storage/StorageSpace.kt`, `AstryxPreviewCapability.kt`,
+`platform/android/engine-neutral.txt` with the host, `storage/StorageSpace.kt`, `AstryxProjectCapability.kt`,
 `network/AstryxProjectFiles.kt` and the rules they use, so `EngineNeutralSourcesTest` guards what they reach too; the
 list's header names the work classes not listed yet and the helper that still reaches React Native for each. The work
 classes are `internal` to the platform module: an engine compiles its glue with the module's sources.

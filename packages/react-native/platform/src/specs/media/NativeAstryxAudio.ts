@@ -85,7 +85,7 @@ export type AudioOpenRequest = {
   drmHeaders?: ReadonlyArray<AudioHeader>;
   /**
    * Feature `cache`: keep the source's bytes in the app's media cache and play them from there next time (iOS:
-   * progressive http(s) files; Android: progressive and HLS). Ignored in a Preview project.
+   * progressive http(s) files; Android: progressive and HLS). Ignored in a hosted project.
    */
   cache?: boolean;
   /** Feature `forward-buffer`: seconds to buffer ahead of the playhead; absent: the platform's choice. */
@@ -102,7 +102,7 @@ export type AudioPreloadRequest = {uri: string};
 export type AudioCacheResult = {
   /** `ok` or `error`. */
   status: string;
-  /** For `error`: `bad-source` (preload of a URL that is not http(s)), `not-allowed` (a Preview project: the cache is the app's) or `error` (the download failed); '' otherwise. */
+  /** For `error`: `bad-source` (preload of a URL that is not http(s)), `not-allowed` (a hosted project: the cache is the app's) or `error` (the download failed); '' otherwise. */
   reason: string;
   message: string;
 };
@@ -143,7 +143,7 @@ export type AudioQueueRequest = {
 export type AudioQueueResult = {
   /** `ok` or `error`. */
   status: string;
-  /** For `error`: `not-found` (no such player), `invalid-option` (no items, an index outside them) or `bad-source` (an item that is not a URL, or a file a Preview project may not play); '' otherwise. */
+  /** For `error`: `not-found` (no such player), `invalid-option` (no items, an index outside them) or `bad-source` (an item that is not a URL, or a file a hosted project may not play); '' otherwise. */
   reason: string;
   message: string;
 };
@@ -188,7 +188,7 @@ export type AudioModeRequest = {
 export type AudioModeResult = {
   /** `ok` or `error`. */
   status: string;
-  /** For `error`: `invalid-option` (an unknown interruption mode), `not-allowed` (a Preview project: the policy is the app's) or `error` (the system refused it); '' otherwise. */
+  /** For `error`: `invalid-option` (an unknown interruption mode), `not-allowed` (a hosted project: the policy is the app's) or `error` (the system refused it); '' otherwise. */
   reason: string;
   message: string;
 };
@@ -393,7 +393,7 @@ export interface Spec extends TurboModule {
   selectTrack?(request: AudioTrackRequest): void;
   /** Feature `max-bitrate`: changes the player's adaptive bitrate cap. */
   setMaxBitrate?(request: AudioBitrateRequest): void;
-  /** Feature `cache`: fills the app's media cache with `uri` (resolves once done; `not-allowed` in a Preview project, `error` on a failed download). */
+  /** Feature `cache`: fills the app's media cache with `uri` (resolves once done; `not-allowed` in a hosted project, `error` on a failed download). */
   preload?(request: AudioPreloadRequest): Promise<AudioCacheResult>;
   /** Feature `cache`: the cache's size on disk. */
   cacheInfo?(): Promise<AudioCacheInfo>;

@@ -427,7 +427,7 @@ describe('with the permissions module', () => {
     expect(statuses).toEqual(['simulated']);
   });
 
-  test('a Preview project the app did not let use the camera (not-allowed): denied, never the native view', async () => {
+  test('a hosted project the app did not let use the camera (not-allowed): denied, never the native view', async () => {
     platform = mockPlatform({
       permissions: {
         get: async () => ({

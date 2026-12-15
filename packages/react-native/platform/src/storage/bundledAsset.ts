@@ -13,10 +13,10 @@
  * | iOS `file://…` inside the app package (or beside the running file bundle) | AstryxFiles 4, natively, streamed |
  * | Android bare resource name (`src_assets_data`, Release) | AstryxFiles 4: `res/raw` by name (`drawable` for images) |
  * | Android `file:///android_asset/…`, `asset://…` | AstryxFiles 4: the app's packaged assets |
- * | `http(s)://…` from the server that served this runtime's JavaScript (Metro in Debug; a Preview project's own server) | `fetch` |
+ * | `http(s)://…` from the server that served this runtime's JavaScript (Metro in Debug; a hosted project's own server) | `fetch` |
  * | anything else | refused: `BundledAssetError` `not-allowed` |
  *
- * Preview boundary: in a Preview project's runtime the native side decides the namespace (never this JavaScript) and
+ * Project boundary: in a hosted project's runtime the native side decides the namespace (never this JavaScript) and
  * reads only what the project itself brought — files in its own cache (the same rule as its `file://` requests) and,
  * on iOS, an encrypted project's in-memory files — never the host app's package, `res/raw`, packaged assets or any other
  * app file (`not-allowed`); an `http(s)` asset is fetched only from the project's own server (its script's origin).
@@ -35,7 +35,7 @@ import {filesModuleForCalls} from './files';
 
 /** Why `readBundledAsset` failed. */
 export type BundledAssetErrorCode =
-  /** Not the running bundle's own asset (a path outside it; the host app's asset from a Preview project; another server). */
+  /** Not the running bundle's own asset (a path outside it; the host app's asset from a hosted project; another server). */
   | 'not-allowed'
   /** The bundle has no such asset. */
   | 'missing'
@@ -323,7 +323,7 @@ async function readNatively(
 }
 
 /**
- * The contents of `asset`, a file the running bundle ships (see the file comment for the routes and the Preview
+ * The contents of `asset`, a file the running bundle ships (see the file comment for the routes and the project
  * boundary). Rejects with a `BundledAssetError`.
  */
 export async function readBundledAsset(

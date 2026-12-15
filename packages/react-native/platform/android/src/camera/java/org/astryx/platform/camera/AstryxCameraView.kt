@@ -23,7 +23,7 @@
 //   it changes (the seam sets changed props only), so a re-render never undoes a pinch.
 //   a11y-alternative: the `zoom` prop and the `focus` command do the same without a gesture (an app's zoom buttons, an
 //   adjustable viewfinder whose increment/decrement steps the zoom and whose activate focuses).
-// - Preview projects (W2b): the session also needs the boundary's `camera` capability (asked when it starts; refused:
+// - Hosted projects (W2b): the session also needs the boundary's `camera` capability (asked when it starts; refused:
 //   `denied`).
 // - Permission: the view needs CAMERA granted before it binds (React Native's PermissionsAndroid in JS asks; the
 //   library's CameraView does that); without it the view reports `denied`. A device with no camera reports
@@ -43,14 +43,14 @@
 //   — only when the app opted video's sound in (the `<application>` meta-data org.astryx.platform.camera.videoAudio,
 //   which the config plugin writes with RECORD_AUDIO for the camera capability's `camera.videoAudio`; without it every
 //   take is silent, never `microphone-required`: CameraVideoAudio.kt), RECORD_AUDIO is granted (the view never asks)
-//   and the view is the app's own (a Preview project's runtime never records sound); otherwise `microphone-required`. `onRecording`: `started`, then `finished` (the file,
+//   and the view is the app's own (a hosted project's runtime never records sound); otherwise `microphone-required`. `onRecording`: `started`, then `finished` (the file,
 //   its duration, displayed size, whether it has sound, and `stop`, `max-duration` or `max-file-size`) or `failed`.
 // Not built: extensions (HDR, night, bokeh), RAW, pausing a recording and camera-state error recovery beyond reporting
 // `error`.
 package org.astryx.platform.camera
 
 import org.astryx.platform.AstryxCapabilityGate
-import org.astryx.platform.PreviewCapability
+import org.astryx.platform.ProjectCapability
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
@@ -627,17 +627,17 @@ public class AstryxCameraView(private val reactContext: ThemedReactContext) : Fr
       emitState("denied", "camera permission not granted")
       return
     }
-    // The Preview boundary (W2b): in a project's runtime the session needs `camera`, asked when it starts (never at
+    // The project boundary (W2b): in a project's runtime the session needs `camera`, asked when it starts (never at
     // mount); refused, the view reports `denied` and stays dark. The app's runtime goes ahead.
     isBinding = true
     AstryxCapabilityGate.check(
         reactContext,
-        PreviewCapability.CAMERA,
+        ProjectCapability.CAMERA,
         proceed = { post { openSession() } },
         deny = {
           post {
             isBinding = false
-            emitState("denied", "this Preview project may not use the camera")
+            emitState("denied", "this hosted project may not use the camera")
           }
         },
     )

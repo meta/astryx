@@ -3,9 +3,9 @@
 // AstryxIcons: `prefetch({uris, scale})` loads a theme's remote (http/https) icon masks into AstryxIconCache so every
 // AstryxIconView of the set draws in its first frame (the library calls it when its icon set changes). Misses only;
 // the promise resolves with the counts once the last one has landed or failed (status ok / partial / unavailable).
-// A Preview project's runtime gets `not-allowed` and nothing is fetched: the cache's session is the app's, and a
+// A hosted project's runtime gets `not-allowed` and nothing is fetched: the cache's session is the app's, and a
 // project's requests go only through its own networking (namespace session, no Origin, public-suffix rules), which
-// this module does not route through yet (README § Preview boundary).
+// this module does not route through yet (README § project boundary).
 // The work sits behind the generated seam (AstryxIconsModule, in AstryxIconsWork); the Turbo Native Module
 // (AstryxIcons.mm) forwards to it.
 #import "AstryxIcons.h"

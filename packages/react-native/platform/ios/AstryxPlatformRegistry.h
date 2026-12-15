@@ -10,20 +10,18 @@
 //   namespace presents any, and clearing a namespace's certificates. Every certificate lookup of the platform (project
 //   networking, images, files, web views, WebSockets, storage clears) goes through it, by the functions below; nil: no
 //   certificate anywhere (no namespace presents one, nothing to clear).
-// - externalLinkHandler (one): opens a link a Preview project's page sends outside the app, behind the project's
-//   Linking gate; the Preview pod sets it, the web view reads it (nil: links from a project runtime are dropped).
-// - namespaceForView (one): the runtime namespace a component view belongs to (a Preview project's), found from its
-//   surface; the Preview pod sets it (nil: every view is the app's).
+// - externalLinkHandler (one): opens a link a hosted project's page sends outside the app, behind the project's
+//   Linking gate; the project host's pod sets it, the web view reads it (nil: links from a project runtime are dropped).
+// - namespaceForView (one): the runtime namespace a component view belongs to (a hosted project's), found from its
+//   surface; the project host's pod sets it (nil: every view is the app's).
 // - openURLClaimer (one): a registered claimant's claim on a URL the app is opened with (YES: swallow it — delivered or
 //   deliberately dropped); the capability that claims opened URLs sets it (nil: nothing claimed), the app's delegates
 //   call it through AstryxOpenURLClaim.h.
-// - previewHostsLive (one): whether any project host view is alive in the process (main thread); the Preview pod sets it
-//   (nil: none, as in a standalone app). The web view presents the app's identity only when none is.
-// - sealedAssetData (one): a sealed Preview project's own in-memory file for an `astryx-sealed://` asset URL (contract
-//   e2); the Preview pod sets it, AstryxIconView reads it (nil: a sealed mask draws nothing).
+// - sealedAssetData (one): a sealed hosted project's own in-memory file for an `astryx-sealed://` asset URL (contract
+//   e2); the project host's pod sets it, AstryxIconView reads it (nil: a sealed mask draws nothing).
 // - component revisions (many): each pod's native components and their behaviour revisions (AstryxPlatformInfo).
-// - capabilityPolicy (one): the Preview boundary's decision and consent per capability (W2b); nil allows everything
-//   (the app runtime, an app without the Preview pod).
+// - capabilityPolicy (one): the project boundary's decision and consent per capability (W2b); nil allows everything
+//   (the app runtime, an app without the project host's pod).
 //
 // Replacing a single handler (the properties below) with a different non-nil one logs a fault in Debug builds: last one
 // wins, but two pods claiming one seam is a setup mistake to see.
@@ -41,7 +39,7 @@ typedef NS_ENUM(NSInteger, AstryxCapabilityDecision) {
   AstryxCapabilityDecisionDeny = 2,
 };
 
-/** The Preview boundary (W2b): a decision per capability and namespace, and the consent sheet naming the origin. */
+/** The project boundary (W2b): a decision per capability and namespace, and the consent sheet naming the origin. */
 @protocol AstryxCapabilityPolicy <NSObject>
 - (AstryxCapabilityDecision)decideCapability:(NSString *)capability namespace:(NSString *)ns;
 /** Shows the consent sheet; `completion` runs once, on the main thread. */
@@ -97,10 +95,8 @@ typedef NSString *_Nullable (^AstryxNamespaceForView)(UIView *view);
  * own), NO to pass it on unchanged. Main thread.
  */
 typedef BOOL (^AstryxOpenURLClaimer)(NSURL *url, NSString *_Nullable sourceApplication);
-/** Whether any project host view is alive in this process (main thread). */
-typedef BOOL (^AstryxPreviewHostsLiveCheck)(void);
 /**
- * A sealed Preview project's own file for `url` (an `astryx-sealed://project/<path>` asset URL, contract e2), from that
+ * A sealed hosted project's own file for `url` (an `astryx-sealed://project/<path>` asset URL, contract e2), from that
  * project's in-memory files only, or nil. Never a fetch, never another project's or the app's files. A stateless
  * resolver: the slot holds no data, so a torn-down project resolves to nothing (there is nothing to clear here).
  */
@@ -122,8 +118,7 @@ typedef NSData *_Nullable (^AstryxSealedAssetData)(NSString *ns, NSURL *url);
  */
 @property (atomic, copy, nullable) NSString *forcedNamespaceForAppViews;
 @property (atomic, copy, nullable) AstryxOpenURLClaimer openURLClaimer;
-@property (atomic, copy, nullable) AstryxPreviewHostsLiveCheck previewHostsLive;
-/** The Preview pod's sealed-asset lookup (AstryxIconView draws a sealed project's masks through it); nil without the pod. */
+/** The project host pod's sealed-asset lookup (AstryxIconView draws a sealed project's masks through it); nil without the pod. */
 @property (atomic, copy, nullable) AstryxSealedAssetData sealedAssetData;
 
 /**

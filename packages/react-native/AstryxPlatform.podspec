@@ -15,7 +15,7 @@ capability_declarations = Dir.glob(File.join(__dir__, 'platform', 'declarations'
 Pod::Spec.new do |s|
   s.name         = 'AstryxPlatform'
   s.version      = package['version']
-  s.summary      = 'The native platform layer of @astryxdesign/react-native: core (gesture owner and root, system menu, UIKit presentation host, action sheet, haptics, clipboard, file picker, symbols, material, storage, secure storage, files, network, client certificates) AstryxPlatformRegistry, the seam the opt-in capabilities meet through, and the capability subspecs (Camera, Controls, Media, Navigation, Pdf, Photos, Preview, Web).'
+  s.summary      = 'The native platform layer of @astryxdesign/react-native: core (gesture owner and root, system menu, UIKit presentation host, action sheet, haptics, clipboard, file picker, symbols, material, storage, secure storage, files, network, client certificates) AstryxPlatformRegistry, the seam the opt-in capabilities meet through, and the capability subspecs (Camera, Controls, Media, Navigation, Pdf, Photos, Web).'
   s.license      = package['license']
   s.authors      = 'Meta Platforms, Inc. and affiliates'
   s.homepage     = 'packages/react-native/platform/README.md' # neutral until a public home exists (the platform capability check holds it)
@@ -210,10 +210,6 @@ Pod::Spec.new do |s|
       privacy = "platform/ios/#{dir}/PrivacyInfo.xcprivacy"
       cap.resource_bundles = {"AstryxPlatform_#{dir}_privacy" => [privacy]} if File.exist?(File.join(__dir__, privacy))
       cap.dependency 'AstryxPlatform/Core'
-      # The one pod a capability imports beyond install_modules_dependencies' set: the project host's React Native factory
-      # (RCTReactNativeFactory, RCTDefaultReactNativeFactoryDelegate). With React Native's core built from source (the
-      # Podfile helper's default) a pod's headers reach only the targets that depend on it; the prebuilt core carried them all.
-      cap.dependency 'React-RCTAppDelegate' if dir == 'preview'
     end
   end
 
@@ -237,16 +233,16 @@ Pod::Spec.new do |s|
   if File.directory?(File.join(__dir__, 'platform', 'ios', 'Tests'))
   s.test_spec 'Tests' do |test|
     # Core's XCTests (ios/Tests: the security-critical pure functions, and the Swift bridge, which also exercises the
-    # controls capability's Swift class) and the Preview capability's (ios/preview/tests); media's tests are a plain
-    # program (scripts/media-test-native-ios.sh).
-    test.source_files = 'platform/ios/Tests/**/*.{h,m,mm}', 'platform/ios/preview/tests/**/*.{h,m,mm}', 'platform/ios/web/tests/**/*.{h,m,mm}', 'platform/ios/pdf/tests/**/*.{h,m,mm}'
-    # The Preview tests that need a window scene run hosted (HostedTests below).
-    test.exclude_files = 'platform/ios/preview/tests/hosted/**/*', 'platform/ios/web/tests/hosted/**/*', 'platform/ios/pdf/tests/hosted/**/*'
-    test.dependency 'AstryxPlatform/Preview'
+    # controls capability's Swift class) and the capabilities' (web, pdf); media's tests are a plain program
+    # (scripts/media-test-native-ios.sh). The tests that need a window scene run hosted (HostedTests below).
+    sources = ['platform/ios/Tests/**/*.{h,m,mm}', 'platform/ios/web/tests/**/*.{h,m,mm}', 'platform/ios/pdf/tests/**/*.{h,m,mm}']
+    excluded = ['platform/ios/web/tests/hosted/**/*', 'platform/ios/pdf/tests/hosted/**/*']
+    test.source_files = sources
+    test.exclude_files = excluded
     test.dependency 'AstryxPlatform/Controls'
     # The web capability's lifetime rule (ios/web/tests: AstryxWebData's shared-store view count and pending mark).
     test.dependency 'AstryxPlatform/Web'
-    # The navigation hosts' icon loader (ios/Tests/AstryxNavigationIconSecurityTests.mm: the Preview boundary of bar
+    # The navigation hosts' icon loader (ios/Tests/AstryxNavigationIconSecurityTests.mm: the project boundary of bar
     # item and tab icons).
     test.dependency 'AstryxPlatform/Navigation'
     # The view-recycling tests (ios/Tests/AstryxViewRecyclingTests.mm) mount the controls capability's swipe row.
@@ -267,10 +263,8 @@ Pod::Spec.new do |s|
   # XCTests that need a real app window (ios/HostedTests: the modal host's hand-down presents controllers), hosted in
   # CocoaPods' generated app. Built only on request, like `Tests`.
   s.test_spec 'HostedTests' do |test|
-test.source_files = 'platform/ios/HostedTests/**/*.{h,m,mm}', 'platform/ios/preview/tests/hosted/**/*.{h,m,mm}', 'platform/ios/web/tests/hosted/**/*.{h,m,mm}', 'platform/ios/navigation/tests/hosted/**/*.{h,m,mm}', 'platform/ios/controls/tests/hosted/**/*.{h,m,mm}', 'platform/ios/microphone/tests/hosted/**/*.{h,m,mm}', 'platform/ios/photos/tests/hosted/**/*.{h,m,mm}', 'platform/ios/pdf/tests/hosted/**/*.{h,m,mm}', 'platform/ios/camera/tests/hosted/**/*.{h,m,mm}'
-    # The Preview window tests (HostedTests/AstryxSceneWindowsTests.mm, preview/tests/hosted/
-    # AstryxPreviewConsentWindowTests.mm) need a window scene and the Preview capability's consent sheet.
-    test.dependency 'AstryxPlatform/Preview'
+    hosted = ['platform/ios/HostedTests/**/*.{h,m,mm}', 'platform/ios/web/tests/hosted/**/*.{h,m,mm}', 'platform/ios/navigation/tests/hosted/**/*.{h,m,mm}', 'platform/ios/controls/tests/hosted/**/*.{h,m,mm}', 'platform/ios/microphone/tests/hosted/**/*.{h,m,mm}', 'platform/ios/photos/tests/hosted/**/*.{h,m,mm}', 'platform/ios/pdf/tests/hosted/**/*.{h,m,mm}', 'platform/ios/camera/tests/hosted/**/*.{h,m,mm}']
+    test.source_files = hosted
     # The inert page snapshot on real pages (web/tests/hosted/AstryxPageSnapshotsHostedTests.mm: WebKit needs an app process).
     test.dependency 'AstryxPlatform/Web'
     # The tabs host never rebuilds its tabs inside a mount transaction (navigation/tests/hosted/AstryxTabsMountTransactionTests.mm).

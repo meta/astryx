@@ -51,7 +51,7 @@ const PREVIEW_OFFSET = -10000;
 
 /**
  * Whether this binary's system menu shows a custom preview card here (iOS, revision 2, the app's own runtime). A
- * Preview project's runtime never gets one: its card would be presented above the host's chrome (native ignores it
+ * Hosted project's runtime never gets one: its card would be presented above the host's chrome (native ignores it
  * there too). @platform ios
  */
 export function isSystemMenuPreviewAvailable(): boolean {

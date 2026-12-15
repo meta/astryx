@@ -6,12 +6,12 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {applyInfoPlist, applyPrivacyManifest, applyPodfile, applyGradleProperties, applyAndroidManifest, androidWarnings, extensionNotices, normalize} = require('./index');
-const {validateExtensionDeclaration, validateContractFields, previewKeys, HARDWARE_CLASS_USAGE_KEYS} = require('./declarations');
+const {applyInfoPlist, applyPrivacyManifest, applyPodfile, applyGradleProperties, applyAndroidManifest, extensionNotices, normalize} = require('./index');
+const {validateExtensionDeclaration, validateContractFields, HARDWARE_CLASS_USAGE_KEYS} = require('./declarations');
 
-/** Whether this tree carries the preview capability (the open package's export leaves it out: scripts/preview-paths.json). */
+/** Whether this tree carries the project host capability (the open package's export leaves it out). */
 const HAS_PREVIEW = require('node:fs').existsSync(require('node:path').join(__dirname, '..', 'declarations', 'preview.json'));
-const NO_PREVIEW = HAS_PREVIEW ? false : 'this tree has no preview capability';
+const NO_PREVIEW = HAS_PREVIEW ? false : 'this tree has no project host capability';
 const ALL = ['camera', 'controls', 'media', 'microphone', 'navigation', 'pdf', 'preview', 'web'].filter(cap => cap !== 'preview' || HAS_PREVIEW);
 const PODFILE = `require Pod::Executable.execute_command('node', ['-p', 'x'])
 platform :ios, min_ios_version_supported
@@ -105,6 +105,41 @@ test('camera.videoAudio: the microphone keys and the camera switch only with the
   assert.ok(!permissions(applyAndroidManifest(manifest(), {capabilities: ['media']})).includes('android.permission.RECORD_AUDIO'));
 });
 
+test('photos.saveToLibrary: the add-only keys and the save switch only with the opt-in; permissions.photoLibraryAdd sets the text', () => {
+  // Default off: a photos app reads the library and carries no add key, no write permission and no switch.
+  const off = applyInfoPlist({}, {capabilities: ['photos']});
+  assert.equal(off.NSPhotoLibraryUsageDescription, 'Allow $(PRODUCT_NAME) to show your photos so you can choose ones to use.');
+  assert.equal(off.NSPhotoLibraryAddUsageDescription, undefined);
+  assert.equal(applyInfoPlist({}, {capabilities: ['photos'], photos: {saveToLibrary: false}}).NSPhotoLibraryAddUsageDescription, undefined);
+  const offManifest = applyAndroidManifest(manifest(), {capabilities: ['photos']});
+  assert.ok(!permissions(offManifest).includes('android.permission.WRITE_EXTERNAL_STORAGE'));
+  assert.equal(applicationMeta(offManifest, 'org.astryx.platform.photos.saveToLibrary'), undefined);
+  // Opted in: the add usage string (its default, or permissions.photoLibraryAdd), the write permission up to API 28 only,
+  // and the switch the module reads. The read keys stay as they were.
+  const on = applyInfoPlist({}, {capabilities: ['photos'], photos: {saveToLibrary: true}});
+  assert.equal(on.NSPhotoLibraryAddUsageDescription, 'Allow $(PRODUCT_NAME) to save photos and videos to your photo library.');
+  assert.equal(on.NSPhotoLibraryUsageDescription, off.NSPhotoLibraryUsageDescription);
+  assert.equal(applyInfoPlist({}, {capabilities: ['photos'], photos: {saveToLibrary: true}, permissions: {photoLibraryAdd: 'Save your edits'}}).NSPhotoLibraryAddUsageDescription, 'Save your edits');
+  assert.equal(applyInfoPlist({NSPhotoLibraryAddUsageDescription: 'The app’s own words'}, {capabilities: ['photos'], photos: {saveToLibrary: true}}).NSPhotoLibraryAddUsageDescription, 'The app’s own words');
+  const onManifest = applyAndroidManifest(manifest(), {capabilities: ['photos'], photos: {saveToLibrary: true}});
+  const write = onManifest.manifest['uses-permission'].filter(node => node.$['android:name'] === 'android.permission.WRITE_EXTERNAL_STORAGE');
+  assert.equal(write.length, 1);
+  assert.equal(String(write[0].$['android:maxSdkVersion']), '28');
+  assert.equal(applicationMeta(onManifest, 'org.astryx.platform.photos.saveToLibrary'), 'on');
+  // Idempotent: a second run changes nothing.
+  assert.deepEqual(applyAndroidManifest(onManifest, {capabilities: ['photos'], photos: {saveToLibrary: true}}), onManifest);
+  assert.deepEqual(applyInfoPlist(on, {capabilities: ['photos'], photos: {saveToLibrary: true}}), on);
+  // The option without photos listed writes nothing and warns; permissions.photoLibraryAdd without the opt-in is ignored, with a warning.
+  assert.equal(applyInfoPlist({}, {capabilities: ['camera'], photos: {saveToLibrary: true}}).NSPhotoLibraryAddUsageDescription, undefined);
+  assert.ok(!permissions(applyAndroidManifest(manifest(), {capabilities: ['camera'], photos: {saveToLibrary: true}})).includes('android.permission.WRITE_EXTERNAL_STORAGE'));
+  assert.ok(normalize({capabilities: ['camera'], photos: {saveToLibrary: true}}).warnings.some(warning => warning.includes('photos options are set')));
+  assert.ok(normalize({capabilities: ['photos'], permissions: {photoLibraryAdd: 'x'}}).warnings.some(warning => warning.startsWith('permissions.photoLibraryAdd is set')));
+  assert.deepEqual(normalize({capabilities: ['photos'], photos: {saveToLibrary: true}, permissions: {photoLibraryAdd: 'x'}}).warnings, []);
+  assert.equal(normalize({capabilities: ['photos'], photos: {saveToLibrary: true}}).photos.saveToLibrary, true);
+  assert.equal(normalize({capabilities: ['camera'], photos: {saveToLibrary: true}}).photos.saveToLibrary, false);
+  assert.throws(() => normalize({capabilities: ['photos'], photos: {save: true}}), /photos has unknown keys save/);
+});
+
 test('microphone: the usage string and RECORD_AUDIO only when listed; permissions.microphone sets the text', () => {
   const plist = applyInfoPlist({}, {capabilities: ['microphone']});
   assert.equal(plist.NSMicrophoneUsageDescription, 'Allow $(PRODUCT_NAME) to use the microphone to record audio.');
@@ -141,7 +176,6 @@ test('web writes no URL type and no extra activity', () => {
   assert.equal(plist.AstryxWebViewPrivateHardening, true);
   const root = applyAndroidManifest(manifest(), {capabilities: ['web']});
   assert.deepEqual(root.manifest.application[0].activity.map(activity => activity.$['android:name']), ['.MainActivity']);
-  assert.deepEqual(androidWarnings(root, {capabilities: ['web']}), []);
 });
 
 test('web takes only the web view options, and its declaration has no URL scheme, extra activity or library', {skip: !WEB_VIEW_ONLY && 'this flavour has more web options'}, () => {
@@ -190,7 +224,7 @@ test('the privacy manifest gets core\'s and the listed capabilities\' required-r
   // An empty manifest: core's lines and the two flags.
   assert.deepEqual(applyPrivacyManifest({}, {capabilities: []}), {NSPrivacyAccessedAPITypes: [{NSPrivacyAccessedAPIType: FT, NSPrivacyAccessedAPITypeReasons: ['C617.1']}, {NSPrivacyAccessedAPIType: DISK, NSPrivacyAccessedAPITypeReasons: ['E174.1']}], NSPrivacyCollectedDataTypes: [], NSPrivacyTracking: false});
   if (HAS_PREVIEW) {
-    // The preview capability's system boot time joins an app manifest that lacked it; the app's own reasons are kept and
+    // The project host capability's system boot time joins an app manifest that lacked it; the app's own reasons are kept and
     // the capability's added, sorted; a second entry for one family folds into the first.
     const own = {NSPrivacyAccessedAPITypes: [{NSPrivacyAccessedAPIType: BOOT, NSPrivacyAccessedAPITypeReasons: ['8FFB.1']}, {NSPrivacyAccessedAPIType: FT, NSPrivacyAccessedAPITypeReasons: ['DDA9.1']}, {NSPrivacyAccessedAPIType: FT, NSPrivacyAccessedAPITypeReasons: ['3B52.1']}], NSPrivacyTracking: true, NSPrivacyCollectedDataTypes: [{NSPrivacyCollectedDataType: 'NSPrivacyCollectedDataTypeName'}]};
     const merged = applyPrivacyManifest(own, {capabilities: ['preview']});
@@ -432,7 +466,7 @@ test('web.privateHardening writes AstryxWebViewPrivateHardening only with the we
   assert.equal(applyInfoPlist({}, {capabilities: ['web']}).AstryxWebViewPrivateHardening, undefined);
 });
 
-// ---- Platform extensions (declarations format 2): permissions written through the one path, nothing linked, Preview refused ----------
+// ---- Platform extensions (declarations format 2): permissions written through the one path, nothing linked, unknown keys refused ----------
 
 /** A valid extension declaration (the barometer of the design note), with `patch` applied over it. */
 const barometer = (patch = {}) => ({
@@ -578,37 +612,6 @@ test('extensions: a default purpose string is allowed for hardware-class keys on
   }
 });
 
-test('extensions: the Preview rule — a declaration has no Preview slot; a Preview key anywhere in it is refused, and so is a capability-only key', () => {
-  const where = 'astryx-extension.json';
-  const preview = findings => findings.filter(finding => /names Preview/.test(finding));
-  assert.deepEqual(preview(validateExtensionDeclaration(barometer({preview: {capabilities: {motion: 'allow'}}}), where)), [`${where}: preview names Preview: extensions are never served to Preview projects and a project can never use their permissions, so a declaration has no Preview slot`]);
-  assert.equal(preview(validateExtensionDeclaration(barometer({android: {permissions: [{name: 'android.permission.BODY_SENSORS', preview: 'consent'}]}}), where)).length, 1);
-  assert.equal(preview(validateExtensionDeclaration(barometer({ios: {usageStrings: [{key: 'NSMotionUsageDescription', option: 'motion', previewCapability: 'motion'}]}}), where)).length, 1);
-  assert.deepEqual(previewKeys(barometer()), []);
-  assert.deepEqual(previewKeys({a: {preview: 1, list: [{Preview: 2}]}}), ['a.preview', 'a.list[0].Preview']);
-  // What the plugin writes only for the Astryx capability owning it is refused in an extension's file.
-  for (const [patch, key] of [
-    [{ios: {usageStrings: [], backgroundModes: ['audio']}}, 'ios.backgroundModes'],
-    [{android: {permissions: [], cleartextNetworkConfig: true}}, 'android.cleartextNetworkConfig'],
-    [{android: {permissions: [], redirectActivity: {}}}, 'android.redirectActivity'],
-    [{android: {permissions: [], mainActivityConfigChanges: ['fontScale']}}, 'android.mainActivityConfigChanges'],
-    [{internal: {apps: ['org.astryx']}}, 'internal'],
-    [{status: 'reserved'}, 'status'],
-  ]) {
-    assert.ok(validateExtensionDeclaration(barometer(patch), where).some(finding => finding.startsWith(`${where}: ${key} is capability-only`)), key);
-  }
-  // Only usage-description keys: an extension cannot declare another Info.plist key through its permissions.
-  assert.ok(validateExtensionDeclaration(barometer({ios: {usageStrings: [{key: 'AstryxTrustedPreviewOrigins', option: 'origins', default: 'x'}]}}), where).some(finding => /is not a usage-description key/.test(finding)));
-  // The plugin fails the prebuild with the findings.
-  const {context, remove} = extensionProject({'node_modules/@acme/astryx-ext-barometer': {declaration: barometer({preview: 'allow'})}});
-  try {
-    assert.throws(() => normalize({extensions: ['@acme/astryx-ext-barometer']}, context), /is not a valid extension declaration:\n {2}node_modules\/@acme\/astryx-ext-barometer\/astryx-extension\.json: preview names Preview/);
-    assert.throws(() => applyInfoPlist({}, {extensions: ['@acme/astryx-ext-barometer']}, context), /names Preview/);
-    assert.throws(() => applyAndroidManifest(manifest(), {extensions: ['@acme/astryx-ext-barometer']}, context), /names Preview/);
-  } finally {
-    remove();
-  }
-});
 
 test('extensions: the three contract fields are required — the typed interface, the test double and both permission lists — and the rest of the format holds (fail on a missing one)', () => {
   const where = 'astryx-extension.json';
@@ -785,7 +788,7 @@ test('the options are checked against options.schema.json: unknown keys name the
   const schema = require('./options.schema.json');
   assert.deepEqual(validate(schema, {capabilities: ['camera'], permissions: {camera: 'Scan'}, web: {privateHardening: true}, android: {fontScaleInPlace: true}}, 'options'), []);
   assert.throws(() => normalize('camera'), /options must be an object/);
-  assert.throws(() => normalize({capabilities: ['camera'], extra: 1}), /options has unknown keys extra \(the keys are capabilities, permissions, privacy, web, camera, ios, android, appearance, extensions\)/);
+  assert.throws(() => normalize({capabilities: ['camera'], extra: 1}), /options has unknown keys extra \(the keys are capabilities, permissions, privacy, web, camera, photos, ios, android, appearance, extensions\)/);
   const webKeys = [];
   webKeys.push('privateHardening');
   assert.throws(() => normalize({web: {callbakScheme: 'x'}}), new RegExp(`web has unknown keys callbakScheme \\(the keys are ${webKeys.join(', ')}\\)`));
@@ -834,7 +837,7 @@ test('android.cleartextPolicy and android.imagePipeline write the install hooks�
   const on = applyAndroidManifest(off, {capabilities: ['camera'], android: {cleartextPolicy: true, imagePipeline: true}});
   assert.deepEqual(meta(on), {'org.astryx.platform.cleartextPolicy': 'on', 'org.astryx.platform.imagePipeline': 'on'});
   assert.equal(on.manifest.application[0]['meta-data'].length, 2);
-  // Unset leaves the app's own entry; the Preview one is written only with the capability listed, and warns otherwise.
+  // Unset leaves the app's own entry; the project host's one is written only with the capability listed, and warns otherwise.
   assert.deepEqual(meta(applyAndroidManifest(off, {capabilities: ['camera']})), meta(off));
   // The core hook's option writes the core key for every app.
   assert.deepEqual(meta(applyAndroidManifest(manifest(), {capabilities: [], android: {imagePipeline: false}})), {'org.astryx.platform.imagePipeline': 'disabled'});
@@ -865,18 +868,6 @@ test('ios.prebuiltCore: true writes `prebuilt_core: true` on the helper call (th
   assert.throws(() => normalize({ios: {prebuildCore: true}}), /ios has unknown keys prebuildCore \(the keys are prebuiltCore, hermes\)/);
 });
 
-test('the project host’s per-project image cache cannot be turned off (a hard error naming the key); the plain-http rule off is a warning', {skip: NO_PREVIEW}, () => {
-  // Security review of the image pipeline pin (the project host keeps projects' images apart through the pipeline's cache keys).
-  assert.throws(() => normalize({capabilities: ['preview'], android: {imagePipeline: false}}), /android\.imagePipeline: false cannot be set with the preview capability listed: the project host's per-project image cache is what keeps projects' images apart; remove the key \(or the preview capability\)/);
-  assert.throws(() => applyAndroidManifest(manifest(), {capabilities: ['preview'], android: {imagePipeline: false}}), /cannot be set with the preview capability listed/);
-  // Without the project host the key is the app's call, silently.
-  assert.deepEqual(normalize({capabilities: ['camera'], android: {imagePipeline: false}}).warnings, []);
-  assert.deepEqual(normalize({capabilities: ['preview'], android: {imagePipeline: true}}).warnings, []);
-  // The plain-http rule off: a warning, for any app.
-  const [warning] = normalize({capabilities: ['camera'], android: {cleartextPolicy: false}}).warnings;
-  assert.match(warning, /^android\.cleartextPolicy: false turns the plain-http rule off for every React Native OkHttp client in the app/);
-  assert.deepEqual(normalize({capabilities: ['camera'], android: {cleartextPolicy: true}}).warnings, []);
-});
 
 test('appearance.launchLinkParameter writes Info.plist AstryxAppearanceLaunchLinkParameter and the <application> meta-data exactly, only when given', () => {
   const meta = root => Object.fromEntries((root.manifest.application[0]['meta-data'] ?? []).map(node => [node.$['android:name'], node.$['android:value']]));

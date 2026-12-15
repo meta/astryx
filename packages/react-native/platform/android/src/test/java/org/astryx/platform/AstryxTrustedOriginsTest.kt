@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// The trusted-origin matcher's vectors, word for word as iOS's (AstryxPreviewNormalizedOrigin /
-// AstryxPreviewOriginInList XCTest), over the package's public suffix table (the wildcard cases need it; without it
+// The trusted-origin matcher's vectors, word for word as iOS's (the origin
+// normalizer and list match XCTest), over the package's public suffix table (the wildcard cases need it; without it
 // no wildcard matches: AstryxPublicSuffixAbsentTest).
 package org.astryx.platform
 

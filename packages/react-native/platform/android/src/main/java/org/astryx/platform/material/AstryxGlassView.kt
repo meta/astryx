@@ -6,7 +6,7 @@
 // this view only lays out and draws its children. Every glass prop (variant, glassTint, interactive, cornerRadius,
 // shape, materialized, animatesLayout, morphFrom, morphTo, progress, intensity, colorScheme) is accepted and has no
 // effect here; every View prop works as on a View. Registered so the view name exists on both platforms (core is
-// cross-platform): `isNativeGlassViewAvailable()` is true and a Preview project may use it.
+// cross-platform): `isNativeGlassViewAvailable()` is true and a hosted project may use it.
 package org.astryx.platform.material
 
 import android.content.Context

@@ -4,7 +4,7 @@
 // generations: an app key never equals a project key for the same image, two projects never share one, the disk
 // cache's name (uriString) differs, a project's purge matches only its own keys, and removing a project's data moves its
 // keys to a new generation (persisted), so its old disk entries can never be read again. Which caller is a project, and
-// the purge reaching Fresco's caches, are emulator evidence (README "Auth in Preview projects" § Android, Images).
+// the purge reaching Fresco's caches, are emulator evidence (README "Auth in hosted projects" § Android, Images).
 package org.astryx.platform.images
 
 import com.facebook.cache.common.SimpleCacheKey

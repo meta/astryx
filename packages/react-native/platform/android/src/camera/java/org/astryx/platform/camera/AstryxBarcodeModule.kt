@@ -11,7 +11,7 @@
 // codes (finder-pattern centres) as the camera path does, in upright pixels of the image as decoded, scaled back to the
 // image's full upright size.
 //
-// A Preview project's runtime asks the Preview boundary first: the decoder is camera-class (the policy's `camera`
+// A hosted project's runtime asks the project boundary first: the decoder is camera-class (the policy's `camera`
 // bucket), so `decodeImage` passes the camera's consent through core's
 // AstryxCapabilityGate as AstryxPermissionsWork does, and a refusal resolves `not-allowed`. The app's own runtime, and
 // every runtime in an app without a policy, pass straight through.

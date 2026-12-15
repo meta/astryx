@@ -56,7 +56,7 @@ export type FilesReason =
   | 'timeout'
   | 'network'
   | 'io'
-  /** Android: a runtime that is neither the app's nor a registered Preview project's (AstryxPlatform.registerAppRuntime). */
+  /** Android: a runtime that is neither the app's nor a registered hosted project's (AstryxPlatform.registerAppRuntime). */
   | 'no-namespace';
 
 export type WriteResult = AstryxResult<

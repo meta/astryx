@@ -28,6 +28,7 @@ import {
   getStateFromPath,
 } from './pathConfig';
 import type {LinkingConfig} from './pathConfig';
+import {hostPrelude} from '../../../platform/src/hostPrelude';
 
 export type LinkingOptions<ParamList extends ParamListBase = RootParamList> = {
   /** URL prefixes that belong to the app (`astryx://`, `https://example.com`). Paths (`/a/1`) always do. */
@@ -61,7 +62,7 @@ export type LinkingOptions<ParamList extends ParamListBase = RootParamList> = {
    * Called when a deep link cannot be read (parse or state-build failure): at launch the router falls back to the
    * restored or initial state; later it stays where it is; the URL is never re-sent to the system. A URL that parses
    * but matches no screen is the NotFound route, not this callback. `url` is the link as received: its fragment can carry
-   * a secret (a sealed Preview link's key), so don't log it as is (the router's own messages print it as `#…`).
+   * a secret (a sealed project link's key), so don't log it as is (the router's own messages print it as `#…`).
    */
   onLinkError?(url: string, error: unknown): void;
 };
@@ -153,7 +154,7 @@ export function actionForState(
  */
 /**
  * A URL (or text holding one) as development messages print it: every fragment shown as `#…`. A link's fragment can
- * carry a secret (a sealed Preview link's decryption key), and the console and LogBox are no place for it.
+ * carry a secret (a sealed project link's decryption key), and the console and LogBox are no place for it.
  */
 export function redactFragments(text: string): string {
   return text.replace(/#[^\s"'`)]*/g, '#…');
@@ -181,15 +182,14 @@ export function reportLinkError(
 }
 
 /**
- * The host's own link prefixes when this runtime is an Astryx Preview project: the host puts them on the prelude
- * marker (`globalThis.__astryxPreviewPrelude.linkPrefixes`, prelude revision 2), so the routes it opens as `astryx://`
+ * The host's own link prefixes when this runtime is a hosted project: the host puts them on the prelude
+ * marker (its `linkPrefixes`, prelude revision 2; platform/src/hostPrelude.ts), so the routes it opens as `astryx://`
  * URLs reach a project whose own prefixes name only its scheme. Empty in a standalone app: no global default ever lets
  * another app's scheme drive it.
  */
 export function hostLinkPrefixes(): readonly string[] {
-  const marker = (globalThis as {__astryxPreviewPrelude?: unknown})
-    .__astryxPreviewPrelude;
-  if (typeof marker !== 'object' || marker === null) {
+  const marker = hostPrelude();
+  if (marker === undefined) {
     return [];
   }
   const prefixes = (marker as {linkPrefixes?: unknown}).linkPrefixes;

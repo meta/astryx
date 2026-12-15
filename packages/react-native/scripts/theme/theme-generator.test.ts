@@ -27,15 +27,30 @@ const docApp = fs.existsSync(docAppFile)
       fs.readFileSync(docAppFile, 'utf8').split('\n')[0]?.trim() ?? '',
     )
   : null;
-// The theme packages are build-time devDependencies of the doc app (or of the open repository's workspace); where they
-// do not resolve, the checks that run the theme generator or read the themes skip.
+// The theme packages are build-time devDependencies of the doc app (or of the open repository's workspace). They
+// resolve as the theme generator resolves them (generate-rn-theme.mjs: Node's require resolution from the doc app, else
+// from this package), in a Node process, and the checks that read a theme import the resolved file. Where one does not
+// resolve (not installed, or installed but not built), the checks that run the theme generator or read the themes skip
+// and their names give the reason.
 const themeHome = docApp ?? packageRoot;
-let hasThemePackages = true;
-try {
-  require.resolve('@astryxdesign/theme-chocolate', {paths: [themeHome]});
-} catch {
-  hasThemePackages = false;
-}
+const THEME_NAMES = ['chocolate', 'y2k', 'gothic', 'neutral'];
+const themeFiles = JSON.parse(
+  execFileSync(
+    process.execPath,
+    [
+      '-e',
+      `const {createRequire} = require('module'); const appRequire = createRequire(${JSON.stringify(path.join(themeHome, 'package.json'))}); const out = {}; for (const name of ${JSON.stringify(THEME_NAMES)}) { const id = '@astryxdesign/theme-' + name; try { out[name] = appRequire.resolve(id); } catch (error) { out[name] = {missing: id + ': ' + (error.code ?? 'not found')}; } } console.log(JSON.stringify(out));`,
+    ],
+    {encoding: 'utf8'},
+  ),
+) as Record<string, string | {missing: string}>;
+const missingTheme = Object.values(themeFiles).find(
+  (file): file is {missing: string} => typeof file !== 'string',
+);
+const hasThemePackages = missingTheme === undefined;
+const themeSkip = missingTheme
+  ? ` (skipped: ${missingTheme.missing} from ${path.relative(repoRoot, themeHome) || '.'}; install and build the theme packages)`
+  : '';
 
 // The icon sources (the Neutral catalog under experiments/) belong to the repository's workspace.
 const hasIconSources = fs.existsSync(
@@ -58,7 +73,7 @@ const css = (expression: string) =>
 
 describe('theme generator', () => {
   (hasThemePackages ? it : it.skip)(
-    'generated files are current (theme:check)',
+    `generated files are current (theme:check)${themeSkip}`,
     () => {
       const out = execFileSync(
         process.execPath,
@@ -235,7 +250,7 @@ describe('theme generator', () => {
   });
 
   (hasThemePackages ? it : it.skip)(
-    "reports the font faces each theme's tokens name (the app bundles them)",
+    `reports the font faces each theme's tokens name (the app bundles them)${themeSkip}`,
     () => {
       const usage = node(
         `import {themeFontUsage} from './scripts/theme/generate-rn-theme.mjs'; console.log(JSON.stringify(await themeFontUsage()));`,
@@ -502,7 +517,7 @@ function snapshotValue(name: string, value: string): unknown {
 }
 
 (hasThemePackages ? describe : describe.skip)(
-  'status badge tokens per theme (round T1)',
+  `status badge tokens per theme (round T1)${themeSkip}`,
   () => {
     // Core Badge draws warning/success/error as a solid --color-<status> fill with --color-on-<status> words; a theme's
     // Badge override may restate them (Y2K, Gothic: the tinted background-<hue>/text-<hue> pair). The T1 review asked
@@ -529,7 +544,7 @@ function snapshotValue(name: string, value: string): unknown {
               [
                 '--input-type=module',
                 '-e',
-                `const out = {}; for (const n of ['chocolate', 'y2k', 'gothic', 'neutral']) { const t = (await import('@astryxdesign/theme-' + n))[n + 'Theme']; out[n] = Object.fromEntries(${JSON.stringify(STATUS)}.map(k => [k, t.tokens['--color-' + k]])); } console.log(JSON.stringify(out));`,
+                `import {pathToFileURL} from 'node:url'; const files = ${JSON.stringify(themeFiles)}; const out = {}; for (const n of ${JSON.stringify(THEME_NAMES)}) { const t = (await import(pathToFileURL(files[n]).href))[n + 'Theme']; out[n] = Object.fromEntries(${JSON.stringify(STATUS)}.map(k => [k, t.tokens['--color-' + k]])); } console.log(JSON.stringify(out));`,
               ],
               {cwd: themeHome, encoding: 'utf8'},
             ),

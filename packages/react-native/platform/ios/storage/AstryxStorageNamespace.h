@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // Lab code: not a support claim. The storage namespace of the runtime a module serves (AstryxStorage,
-// AstryxFiles' cache and the other per-runtime stores): `preview-<hash>` for a project run by Astryx Preview's host (a
+// AstryxFiles' cache and the other per-runtime stores): `preview-<hash>` for a hosted project (a
 // registration), `app` for every other runtime.
 // See AstryxStorageNamespace.mm.
 #import <Foundation/Foundation.h>
@@ -22,12 +22,12 @@ static inline NSString *AstryxStoreIdentifier(NSString *suffix)
 }
 
 /**
- * Called by the project host (ios/preview/AstryxPreviewHostView.mm) with a project's bundle URL before its runtime
+ * Called by the project host with a project's bundle URL before its runtime
  * starts: from then on, a module whose runtime loaded that URL works in the project's namespace. NO (nothing registered)
  * for the app's own bundle URL — in its package, or one an app runtime already resolved as `app` — which the host must
  * not start as a project.
  */
-FOUNDATION_EXPORT BOOL AstryxRegisterPreviewBundleURL(NSURL *bundleURL);
+FOUNDATION_EXPORT BOOL AstryxRegisterProjectBundleURL(NSURL *bundleURL);
 
 /**
  * The namespace for a runtime that loaded `bundleURL` (its RCTBundleManager's): the project's `preview-<hash>` when the
@@ -43,7 +43,7 @@ FOUNDATION_EXPORT NSString *AstryxStorageNamespaceLookup(NSURL *_Nullable bundle
 
 /**
  * The namespace a native module works in, keyed by its runtime (W2b, review 2 #12): the one the module's host handed it
- * when it created the module (a Preview project's runtime, AstryxSetStorageNamespaceForModule), else the bundle URL rule
+ * when it created the module (a hosted project's runtime, AstryxSetStorageNamespaceForModule), else the bundle URL rule
  * above for its runtime (the app's own). Modules call this, never derive a namespace from a URL themselves.
  */
 FOUNDATION_EXPORT NSString *AstryxStorageNamespaceForModule(id module);
@@ -52,19 +52,19 @@ FOUNDATION_EXPORT NSString *AstryxStorageNamespaceForModule(id module);
 FOUNDATION_EXPORT void AstryxSetStorageNamespaceForModule(id module, NSString *ns);
 
 /**
- * A Preview project's trust origin — its bundle URL's `scheme://host[:port]`, the origin the consent sheet names — for
+ * A hosted project's trust origin — its bundle URL's `scheme://host[:port]`, the origin the consent sheet names — for
  * the namespace its runtime works in. The project host records it with the namespace it hands the project's modules
- * (AstryxRegisterPreviewProject); nil for the app or an unknown namespace. A project's `origin: 'project'` requests
+ * (the project host's registration); nil for the app or an unknown namespace. A project's `origin: 'project'` requests
  * carry it, and the follow-up grant compares it.
  */
-FOUNDATION_EXPORT void AstryxSetPreviewTrustOrigin(NSString *ns, NSString *origin);
-FOUNDATION_EXPORT NSString *_Nullable AstryxPreviewTrustOriginForNamespace(NSString *ns);
+FOUNDATION_EXPORT void AstryxSetProjectTrustOrigin(NSString *ns, NSString *origin);
+FOUNDATION_EXPORT NSString *_Nullable AstryxProjectTrustOriginForNamespace(NSString *ns);
 
 /**
  * Whether a runtime of namespace `caller` may take over process-wide UI another runtime of namespace `owner` holds (a
  * system sheet in flight, a consent sheet and what follows it): its own, always; the app's runtime takes over a
- * Preview project's; a project never takes over the app's or another project's. Two hosts share
- * one process when a host app runs a Preview project, so every single-slot UI asks this before replacing what is up.
+ * Hosted project's; a project never takes over the app's or another project's. Two hosts share
+ * one process when a host app runs a hosted project, so every single-slot UI asks this before replacing what is up.
  */
 FOUNDATION_EXPORT BOOL AstryxNamespaceMayPreempt(NSString *_Nullable caller, NSString *_Nullable owner);
 

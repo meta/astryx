@@ -53,7 +53,7 @@ end
 
 # Hermes for Release builds (`hermes:`): `:tuned` (the default) gives Release builds the same Hermes React Native ships,
 # built at -O3 + ThinLTO instead of -Os by scripts/hermes/build-hermes-engine.sh (same tag, same JSI ABI and bytecode
-# version; one patch, scripts/hermes/patches/, adds the hermes::compileJS export the Preview compile cache uses, so a
+# version; one patch, scripts/hermes/patches/, adds the hermes::compileJS export the project host's compile cache uses, so a
 # stock or Debug engine just leaves that cache off; measured ~16-27% less JS CPU, +0.8 MB per arm64 slice). `:stock` keeps
 # React Native's prebuilt Release engine. Debug builds always keep React Native's stock debug engine: it carries the
 # debugger, whose symbols a Debug build links, so the tuned engine is not given through HERMES_ENGINE_TARBALL_PATH (React

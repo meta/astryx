@@ -8,7 +8,7 @@
 // The namespace is decided natively from the runtime that created the module, never from a JavaScript argument
 // (the same rule as ios/storage/AstryxStorageNamespace.mm):
 //
-// - A runtime the project host started (preview/AstryxPreviewHostView.kt): registered with `register` when its
+// - A runtime the project host started: registered with `register` when its
 //   TurboModule manager delegate is built — before any of its modules exists and before its bundle runs — as `preview-`
 //   and the first 16 hex digits of SHA-256 over the bundle URL's scheme, host, port and path (lower-cased; query,
 //   fragment and user info left out: the host rewrites the query and it names no project). A project served from the

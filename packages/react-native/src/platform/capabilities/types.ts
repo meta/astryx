@@ -110,9 +110,9 @@ export type SurfaceMaterial = 'opaque' | 'translucent' | 'material';
  * `NativeGlassView` as `glass`, `NativeScrollEdgeView` as `scrollEdge`), core's safe area (`safeArea`: the
  * `AstryxSafeArea` module with its provider and view) and the capabilities' objects and views (opted
  * in or not: `barcode`, `camera`, `pdfView`, `audio`, `video`, `webView`, `nativeButton`,
- * `nativeTextField`, `datePicker`, `swipeRow`, `dragSnap`, `zoomPager`). The project host (`AstryxPreviewHost`,
- * Astryx-internal) is not loaded through `AstryxPlatform.capability()` — the library never renders a project host — so
- * an app that ships it probes `AstryxPreviewHost.isAvailable()` itself.
+ * `nativeTextField`, `datePicker`, `swipeRow`, `dragSnap`, `zoomPager`). A project host is not loaded through
+ * `AstryxPlatform.capability()` — the library never renders a project host — so an app that ships one probes it
+ * itself.
  */
 export type PlatformStatusName =
   | 'haptics'

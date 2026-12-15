@@ -6,7 +6,7 @@
  * BackHandler listener, or a navigator that can go back (a guard-held removal counts) — and the activity enables its
  * one back callback only then, so with nothing to consume the system plays its back-to-home animation (Android 16
  * predictive back). Until the first call, and after the runtime goes away, the activity sends every press to React
- * Native, as ReactActivity does. A Preview project's runtime may call it and changes nothing (the module acts for the
+ * Native, as ReactActivity does. A hosted project's runtime may call it and changes nothing (the module acts for the
  * app's own runtime only: the activity's back is the app's). iOS has no module (back is native there).
  *
  * Version history: 1 — initial.

@@ -133,7 +133,7 @@ static UIStatusBarStyle AstryxAppearanceTestShownStyle(UIViewController *root)
   XCTAssertTrue(AstryxAppearanceAppliesToWindow(app), @"the app's own window");
   AstryxProjectWindow *project = [[AstryxProjectWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
   project.windowLevel = UIWindowLevelNormal + 1;
-  XCTAssertFalse(AstryxAppearanceAppliesToWindow(project), @"a Preview project's window keeps the project's appearance");
+  XCTAssertFalse(AstryxAppearanceAppliesToWindow(project), @"a hosted project's window keeps the project's appearance");
   AstryxProjectWindow *projectAtNormal = [[AstryxProjectWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
   XCTAssertFalse(AstryxAppearanceAppliesToWindow(projectAtNormal), @"by its class, whatever its level");
   AstryxChromeWindow *chrome = [[AstryxChromeWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
@@ -262,7 +262,7 @@ static UIStatusBarStyle AstryxAppearanceTestShownStyle(UIViewController *root)
   AstryxAppearanceApplyOverride(AstryxAppearanceOverrideDark, NO, @[ first, second, project ]);
   XCTAssertEqual(first.overrideUserInterfaceStyle, UIUserInterfaceStyleDark);
   XCTAssertEqual(second.overrideUserInterfaceStyle, UIUserInterfaceStyleDark, @"every window of the app's scenes");
-  XCTAssertEqual(project.overrideUserInterfaceStyle, UIUserInterfaceStyleUnspecified, @"a Preview project's window keeps its own");
+  XCTAssertEqual(project.overrideUserInterfaceStyle, UIUserInterfaceStyleUnspecified, @"a hosted project's window keeps its own");
   XCTAssertEqualObjects(AstryxAppearanceRunOverride(), AstryxAppearanceOverrideDark);
 
   XCTAssertEqualObjects([NSData dataWithContentsOfURL:real], fileBefore, @"the saved file is untouched");

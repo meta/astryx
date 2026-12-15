@@ -10,7 +10,7 @@
 // The last value is this module instance's (one per React Native runtime, never process-wide): it is applied to the
 // current activity on every call and again when the host resumes (an activity re-created after a configuration
 // change starts with its callback on), and withdrawn (null: the activity's callback on, as ReactActivity's) when the
-// runtime goes away. A Preview project's runtime is served the module (AstryxPreviewCapabilities: `ui`) but it changes
+// runtime goes away. A hosted project's runtime is served the module (the project host's module table: `ui`) but it changes
 // nothing there: it acts for the app's own runtime only (StorageNamespace.isApp), so the activity's back stays the app's.
 package org.astryx.platform
 

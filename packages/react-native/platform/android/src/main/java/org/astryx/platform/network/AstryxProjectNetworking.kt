@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // Lab code: not a support claim. Per-project HTTP state on Android: the cookie store, HTTP cache and request client a
-// Preview project's runtime uses (fetch, XMLHttpRequest, WebSocket handshakes, remote images), and what local files it
+// Hosted project's runtime uses (fetch, XMLHttpRequest, WebSocket handshakes, remote images), and what local files it
 // may upload or draw. The Android side of ios/network/AstryxProjectNetworking.mm.
 //
 // Cookies: a project's namespace gets its own AndroidX WebKit profile (`astryx-<namespace>`, ProfileStore; needs the
@@ -105,7 +105,7 @@ internal object AstryxProjectNetworking {
   fun cookieJar(namespace: String): CookieJar = cookieManager(namespace)?.let { JavaNetCookieJar(AstryxCookieHandler(it)) } ?: CookieJar.NO_COOKIES
 
   /**
-   * React Native's client configuration with the namespace's jar and HTTP cache (`<cacheDir>/AstryxPreview/<ns>/http`),
+   * React Native's client configuration with the namespace's jar and HTTP cache (`<cacheDir>/AstryxProject/<ns>/http`),
    * and for a project its TLS client certificates (the registered provider's socket factory: presented only to hosts the
    * certificate is bound to; the server's chain validated by the default trust manager as usual).
    */
@@ -149,7 +149,7 @@ internal object AstryxProjectNetworking {
                   .cache(null)
                   .followRedirects(false)
                   .followSslRedirects(false)
-          // The Preview boundary: a project's downloads are network requests too.
+          // The project boundary: a project's downloads are network requests too.
           if (namespace != StorageNamespace.APP) builder.addInterceptor(boundaryInterceptor(namespace))
           // A namespace's bound certificate for a bound host. The open package's app downloads present none; the internal
           // flavour's do when the app opted in (the provider decides).
@@ -164,17 +164,17 @@ internal object AstryxProjectNetworking {
   private val downloadClients = HashMap<String, OkHttpClient>()
 
   /**
-   * The Preview boundary on a project's own requests (W2b, core AstryxCapabilityGate.kt): with `network` blocked
+   * The project boundary on a project's own requests (W2b, core AstryxCapabilityGate.kt): with `network` blocked
    * for the project, every request and socket handshake fails at once (`not-allowed: …`, which React Native reports as
    * a failed request or socket) and the host fires onPreviewCapabilityDenied. The network modules stay present (React
    * Native requires them at startup), so a refusal never leaves the project without its fetch.
    */
   private fun boundaryInterceptor(namespace: String) = okhttp3.Interceptor { chain ->
-    val capability = org.astryx.platform.PreviewCapability.NETWORK
+    val capability = org.astryx.platform.ProjectCapability.NETWORK
     val boundary = org.astryx.platform.AstryxCapabilityGate
     if (!boundary.permitsWithoutAsking(namespace, capability)) {
-      boundary.reportDenied(namespace, capability, org.astryx.platform.PreviewDenial.BLOCKED)
-      throw java.io.IOException("not-allowed: This Preview project may not use the network.")
+      boundary.reportDenied(namespace, capability, org.astryx.platform.ProjectDenial.BLOCKED)
+      throw java.io.IOException("not-allowed: This hosted project may not use the network.")
     }
     chain.proceed(chain.request())
   }

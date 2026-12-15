@@ -83,7 +83,7 @@ accessibility value), `hidden` iOS 16 (below: the item is left out). Header slot
 the bar shows its content (reported after the bar lays it out) as its content origin offset, so `measure` and press
 regions inside it are the bar's. A title view wider than the room between the bar items is placed by UIKit within that
 room and its content may be clipped: keep `headerTitle` content compact (or use a string title). Images on bar items go
-through core's icon cache and its Preview boundary. `headerStyle.backgroundColor` makes the bar opaque in that colour
+through core's icon cache and its project boundary. `headerStyle.backgroundColor` makes the bar opaque in that colour
 (replacing Liquid Glass on iOS 26); `headerTransparent` wins over it. Under an opaque bar without a large title the
 screen's content starts at the bar's bottom, as react-native-screens lays it out (a ScrollView there has no top inset;
 a full-height layout ends at the screen's bottom); with the system (glass) background, a transparent header, a hidden
@@ -135,7 +135,7 @@ library's drawn chrome share are in `docs/architecture/duo-readiness.md`; what t
   does not also select).
 - Screen props: `routeKey`, `scrollViewNativeID`, `title`, `tabBarLabel` (wins), `tabBarIcon` (`{sf}`, `{image}` URI,
   `{glyph}` best effort: the router resolves Astryx glyph names to `{sf}`; an `{image}` goes through core's icon cache
-  and its Preview boundary like a bar item's: a project's tab draws a bundled name, data: or a file it may read, never
+  and its project boundary like a bar item's: a project's tab draws a bundled name, data: or a file it may read, never
   a remote image; the app's draws any, remote ones through the cache's own session), `tabBarBadge` ('' = none),
   `tabBarAccessibilityLabel`, `tabBarButtonTestID`, `tabBarRole` (`search`: UISearchTab), `tabBarSelectionEnabled`,
   `tabBarRepeatedPressBehavior`, `verticalBarBehavior` (iOS 27.1, a stack-less tab; see "Vertical bars"). Screen event:
@@ -196,7 +196,7 @@ The same props and events as iOS (the specs are shared), over Material 3 (androi
   carries a dot badge while a listed tab has a badge (each row shows and reads its badge).
 - Icons: the navigation hosts' shared loader (`NavigationIcons`, shared with the Android stack's bar items): for an Astryx glyph the
   router sends the theme's own mask as `image` (`resolveIcon(icon, a.icons)`), loaded through core's icon cache under
-  the Icon view's Preview boundary rule (a project draws local images only); else the glyph as an app drawable; else its
+  the Icon view's project boundary rule (a project draws local images only); else the glyph as an app drawable; else its
   (or the label's) first character drawn; `{sf}` is iOS only. Material tints them.
 - Badges: `BadgeDrawable` with the text shown whole (no truncation; '' = none), read by TalkBack with the destination.
 - Selection, refusal (`tabBarSelectionEnabled: false`), re-select (`onTabSelect {reselected: true}`, then — unless
@@ -239,15 +239,15 @@ window root is core's `AstryxRootViewController` (ios/AstryxStatusBarForwarding.
 delegate returns it from `createRootViewController` (the doc app's SceneDelegate does). Forwarding is opportunistic:
 without it the stack works and the status bar stays the app's. Writing it from the config plugin's generated
 AppDelegate is a follow-up for the config plugin. The forwarding never picks a controller inside a view-controller
-boundary (`ios/AstryxViewControllerBoundary.h`; the Preview container), so a Preview project never steers the
+boundary (`ios/AstryxViewControllerBoundary.h`; the project host's container), so a hosted project never steers the
 app's status bar or home indicator.
 
 ## Gaps
 
 - Modal routes (`modal`, `fullScreenModal`, `transparentModal`) present as a large-detent sheet through the presentation
   host until it gains page-sheet, full-screen and over-full-screen kinds.
-- Preview projects: the stack and tabs hosts are served on iOS behind the Preview view-controller boundary (README
-  § Preview boundary) and on Android behind the Preview's fragment host (a Preview-owned child FragmentManager the
+- Hosted projects: the stack and tabs hosts are served on iOS behind the project host's view-controller boundary (README
+  § project boundary) and on Android behind the project host's fragment host (a host-owned child FragmentManager the
   project's stacks attach under, removed with the project and never restored; back reaches the app only at the project's
   root); their icons load through the navigation icon loader with the project's namespace.
 - Tabs: a stack that arrives while its tab is selected and already installed (a lazy tab's first visit, also
@@ -270,7 +270,7 @@ app's status bar or home indicator.
   every tab, a title nudge). UI tests target tabs by their accessibility label. The scroll target uses this capability's own finder until
   core's AstryxScrollTargetResolver is available to it.
 - Android: emulator evidence and the remaining gaps are in docs/navigation/android-status.md; like iOS, the hosts are
-  not served to Preview projects until Preview's boundary lands.
+  not served to hosted projects until the project host's boundary lands.
 
 Host declarations and the footprint row: the package README's "Host declarations" and "One package, opt-in
 capabilities" tables (generated from `declarations/`). Simulator evidence only; not a device, accessibility or support

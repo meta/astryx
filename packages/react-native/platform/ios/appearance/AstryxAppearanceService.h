@@ -11,7 +11,7 @@ NS_ASSUME_NONNULL_BEGIN
 /**
  * The module's work, behind the engine-neutral seam (AstryxAppearanceModule): the React Native module forwards each
  * method here, and another engine calls it directly. `namespaceProvider` answers the namespace of the runtime the
- * calls come from (`app` for the app's own); anything else is a Preview project's runtime.
+ * calls come from (`app` for the app's own); anything else is a hosted project's runtime.
  */
 @interface AstryxAppearanceService : NSObject <AstryxAppearanceModule>
 - (instancetype)initWithNamespaceProvider:(NSString * (^)(void))namespaceProvider NS_DESIGNATED_INITIALIZER;

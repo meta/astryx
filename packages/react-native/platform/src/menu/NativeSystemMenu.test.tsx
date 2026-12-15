@@ -31,6 +31,7 @@ import {setPlatformInfoModuleForTesting} from '../platformInfo/platformInfo';
 import type {Spec as PlatformInfoSpec} from '../specs/NativeAstryxPlatformInfo';
 import {sfSymbolFor} from './symbols';
 import {toNativeMenu} from './toNative';
+import {setHostPreludeForTesting} from '../hostPrelude';
 
 jest.mock('../specs/AstryxSystemMenuNativeComponent', () => {
   const {View: MockView} = jest.requireActual('react-native');
@@ -501,11 +502,10 @@ describe('NativeSystemMenu', () => {
       expect(previewRoots(none)).toHaveLength(0);
     });
 
-    it('a Preview project runtime never gets the card: no keys, no off-screen root', () => {
+    it('a hosted project runtime never gets the card: no keys, no off-screen root', () => {
       registerNative();
       setPlatformInfoModuleForTesting(info(2));
-      const global = globalThis as Record<string, unknown>;
-      global.__astryxPreviewPrelude = {};
+      setHostPreludeForTesting({});
       try {
         expect(isSystemMenuPreviewAvailable()).toBe(false);
         const tree = mount(
@@ -524,7 +524,7 @@ describe('NativeSystemMenu', () => {
           tree.root.findAll(node => node.props.testID === 'card'),
         ).toHaveLength(0);
       } finally {
-        delete global.__astryxPreviewPrelude;
+        setHostPreludeForTesting(undefined);
       }
     });
 

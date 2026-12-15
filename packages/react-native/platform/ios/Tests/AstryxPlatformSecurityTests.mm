@@ -45,9 +45,9 @@
   XCTAssertTrue(AstryxMicrophoneUsageDeclared(@{@"NSMicrophoneUsageDescription" : @"Record sound with videos"}));
 }
 
-// The microphone is the app's: a Preview project's runtime is answered not-allowed for get and request, before any
+// The microphone is the app's: a hosted project's runtime is answered not-allowed for get and request, before any
 // declaration check or prompt; an unknown name lists both known ones.
-- (void)testAPreviewProjectMayNotUseTheMicrophone
+- (void)testAHostedProjectMayNotUseTheMicrophone
 {
   AstryxPermissionsService *project = [[AstryxPermissionsService alloc] initWithNamespaceProvider:^NSString * {
     return @"project-abc";
@@ -266,8 +266,8 @@ static NSString *_Nullable AstryxPackageSuffixTable(void)
   XCTAssertEqualObjects(AstryxStorageNamespaceForBundleURL(nil), @"app");
   NSString *before = AstryxStorageNamespaceLookup(project);
   XCTAssertTrue([before hasPrefix:@"preview-"]);
-  XCTAssertTrue(AstryxRegisterPreviewBundleURL(project));
-  XCTAssertFalse(AstryxRegisterPreviewBundleURL(ota), @"a URL an app runtime resolved as app is never a project");
+  XCTAssertTrue(AstryxRegisterProjectBundleURL(project));
+  XCTAssertFalse(AstryxRegisterProjectBundleURL(ota), @"a URL an app runtime resolved as app is never a project");
   NSString *registered = AstryxStorageNamespaceForBundleURL([NSURL URLWithString:@"http://192.168.1.20:8081/apps/hello/index.bundle?platform=ios&dev=false&minify=true"]);
   XCTAssertEqualObjects(registered, before);
   XCTAssertEqual(registered.length, @"preview-".length + 16);
@@ -298,7 +298,7 @@ static NSString *_Nullable AstryxPackageSuffixTable(void)
 
 // A project's AstryxFiles writes stay in its own namespace folder: a name with a path, a dot or an absolute path is
 // refused, and the app's file names (the boundary probe's cached copy) land in the project's folder, never the app's.
-// The app-shipped Preview projects rest on this (src/preview/bundled.ts writes the copy from the app's runtime only).
+// The app-shipped hosted projects rest on this (src/preview/bundled.ts writes the copy from the app's runtime only).
 - (void)testAProjectsFileWritesStayInItsOwnNamespace
 {
   // The module's spec methods are declared in its class extension (AstryxFiles.mm): reached through the protocol.
@@ -372,10 +372,10 @@ static NSString *_Nullable AstryxPackageSuffixTable(void)
   XCTAssertEqualObjects(AstryxProjectRequestOrigin(url, @"self", @"preview-0123456789abcdef"), @"https://app.example.com:8443");
   XCTAssertEqualObjects(AstryxProjectRequestOrigin([NSURL URLWithString:@"wss://h:443/s"], @"self", @"app"), @"https://h");
   XCTAssertNil(AstryxProjectRequestOrigin(url, @"project", @"preview-unrecorded00000"));
-  AstryxSetPreviewTrustOrigin(@"preview-feedfacefeedface", @"http://127.0.0.1:8082");
+  AstryxSetProjectTrustOrigin(@"preview-feedfacefeedface", @"http://127.0.0.1:8082");
   XCTAssertEqualObjects(AstryxProjectRequestOrigin(url, @"project", @"preview-feedfacefeedface"), @"http://127.0.0.1:8082");
-  AstryxSetPreviewTrustOrigin(@"app", @"http://127.0.0.1:1");
-  XCTAssertNil(AstryxPreviewTrustOriginForNamespace(@"app"), @"the app has no trust origin");
+  AstryxSetProjectTrustOrigin(@"app", @"http://127.0.0.1:1");
+  XCTAssertNil(AstryxProjectTrustOriginForNamespace(@"app"), @"the app has no trust origin");
 }
 
 

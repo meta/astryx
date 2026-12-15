@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * AstryxFragmentHosts: a namespace's fragment host is identity-checked (dc2682a0): two Preview hosts for the same project,
+ * AstryxFragmentHosts: a namespace's fragment host is identity-checked (dc2682a0): two project hosts for the same project,
  * or an old host stopping while a new one starts, never remove each other's registration.
  */
 class AstryxFragmentHostsTest {

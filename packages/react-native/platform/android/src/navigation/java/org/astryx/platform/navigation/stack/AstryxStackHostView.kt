@@ -5,7 +5,7 @@
 //
 // Fragments mirrored onto a FragmentManager back stack. When the host reaches a window it adds a host fragment
 // (AstryxStackHostFragment, headless) to the nearest FragmentManager above it — the enclosing stack screen fragment's
-// child manager when it is nested in another stack, else its runtime's own fragment host (a Preview project's: the
+// child manager when it is nested in another stack, else its runtime's own fragment host (a hosted project's: the
 // Project host's fragment, core AstryxFragmentHosts), otherwise the React activity's (any FragmentActivity: apps need no
 // MainActivity change) — and puts that fragment's view, a FragmentContainerView, inside itself. Each React child is an
 // AstryxStackScreenView; the host does not add it as a child: it keeps it in `screens` (React's order) and each screen
@@ -300,7 +300,7 @@ public class AstryxStackHostView(context: Context, internal val engine: AstryxNa
 
   /**
    * The FragmentManager the host fragment belongs to: the enclosing stack screen's child manager, else the runtime's own
-   * fragment host (a Preview project's; AstryxFragmentHosts), else the activity's.
+   * fragment host (a hosted project's; AstryxFragmentHosts), else the activity's.
    */
   private fun parentFragmentManager(): FragmentManager? {
     var parentView = parent
@@ -311,7 +311,7 @@ public class AstryxStackHostView(context: Context, internal val engine: AstryxNa
       }
       parentView = parentView.parent
     }
-    // A root stack of a runtime with its own fragment host (a Preview project): under that host's fragment, never the
+    // A root stack of a runtime with its own fragment host (a hosted project): under that host's fragment, never the
     // activity's (it waits while that fragment is not added yet).
     val namespace = engine.storageNamespace()
     if (org.astryx.platform.AstryxFragmentHosts.hosts(namespace)) return org.astryx.platform.AstryxFragmentHosts.managerFor(namespace)
@@ -1045,12 +1045,12 @@ public class AstryxStackHostView(context: Context, internal val engine: AstryxNa
     val activity = fragment.activity ?: return
     if (!fragment.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.CREATED)) return
     backCallback.remove()
-    // Its window's dispatcher: a stack inside a modal window (a React Native Modal is a ComponentDialog, and a Preview
+    // Its window's dispatcher: a stack inside a modal window (a React Native Modal is a ComponentDialog, and a hosted
     // project the doc site presents in one) gets back from the dialog's, never the activity's.
     val dispatcher = findViewTreeOnBackPressedDispatcherOwner()?.onBackPressedDispatcher ?: activity.onBackPressedDispatcher
     org.astryx.platform.AstryxDialogBack.adopt(this)
     dispatcher.addCallback(fragment, backCallback)
-    // A running Preview project's host must stay in front of the app runtime's callbacks (AstryxBackOrder).
+    // A running hosted project's host must stay in front of the app runtime's callbacks (AstryxBackOrder).
     org.astryx.platform.AstryxBackOrder.outerReinstalled(engine.runtime)
   }
 

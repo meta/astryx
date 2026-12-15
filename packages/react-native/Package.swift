@@ -140,11 +140,10 @@ for capability in capabilities {
 }
 
 // The XCTests of the podspec's test spec (`Tests`): core's security-critical pure functions and the Swift bridge
-// (platform/ios/Tests, which also exercises the controls capability's Swift class), the Preview capability's policy
-// (platform/ios/preview/tests). Not part of an app build; run from Xcode against an iOS simulator. In this repository
-// only: the npm tarball ships no test folder.
-if existing(["ios/Tests", "ios/preview/tests"], under: "platform").count == 2 {
-    let testHeaderSearchPaths = { (depth: String) in coreHeaderSearchPaths.map { CXXSetting.headerSearchPath(depth + $0) } }
+// (platform/ios/Tests, which also exercises the controls capability's Swift class). Not part of an app build; run from
+// Xcode against an iOS simulator. In this repository only: the npm tarball ships no test folder.
+let testHeaderSearchPaths = { (depth: String) in coreHeaderSearchPaths.map { CXXSetting.headerSearchPath(depth + $0) } }
+if existing(["ios/Tests"], under: "platform").count == 1 {
     let controlsTargets: [Target.Dependency] = [.target(name: capabilityTarget("controls"))] + (capabilitySwiftSources["controls"] == nil ? [] : [.target(name: "\(capabilityTarget("controls"))-Swift")])
     targets.append(
         .testTarget(
@@ -152,13 +151,6 @@ if existing(["ios/Tests", "ios/preview/tests"], under: "platform").count == 2 {
             dependencies: ["AstryxPlatform"] + (coreSwiftSources.isEmpty ? [] : ["AstryxPlatform-Swift"]) + controlsTargets + react,
             path: "platform/ios/Tests",
             cxxSettings: configurationDefines + testHeaderSearchPaths("../../") + [.headerSearchPath("../controls")]
-        ))
-    targets.append(
-        .testTarget(
-            name: "AstryxPlatform-PreviewTests",
-            dependencies: ["AstryxPlatform", "AstryxPlatform-Preview"] + react,
-            path: "platform/ios/preview/tests",
-            cxxSettings: configurationDefines + testHeaderSearchPaths("../../../") + [.headerSearchPath("..")]
         ))
 }
 

@@ -24,7 +24,7 @@ export type ContractFeatures = {
   readonly AstryxImageView: 'hash-placeholder';
   readonly AstryxNativeTextField: 'search-field';
   readonly AstryxPermissions: 'microphone';
-  readonly AstryxPhotoLibrary: 'albums' | 'asset-info';
+  readonly AstryxPhotoLibrary: 'albums' | 'asset-info' | 'save-to-library';
   readonly AstryxStackHost: 'pop-start';
   readonly AstryxStackScreen: 'screen-appearance';
   readonly AstryxTabsHost: 'screen-appearance';
@@ -57,6 +57,7 @@ export type ContractFeature =
   | 'AstryxPermissions.microphone'
   | 'AstryxPhotoLibrary.albums'
   | 'AstryxPhotoLibrary.asset-info'
+  | 'AstryxPhotoLibrary.save-to-library'
   | 'AstryxStackHost.pop-start'
   | 'AstryxStackScreen.screen-appearance'
   | 'AstryxTabsHost.screen-appearance'
@@ -86,6 +87,7 @@ export const CONTRACT_FEATURES: readonly ContractFeature[] = [
   'AstryxPermissions.microphone',
   'AstryxPhotoLibrary.albums',
   'AstryxPhotoLibrary.asset-info',
+  'AstryxPhotoLibrary.save-to-library',
   'AstryxStackHost.pop-start',
   'AstryxStackScreen.screen-appearance',
   'AstryxTabsHost.screen-appearance',

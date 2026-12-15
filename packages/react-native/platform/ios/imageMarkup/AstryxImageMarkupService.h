@@ -12,7 +12,7 @@ NS_ASSUME_NONNULL_BEGIN
 /**
  * The module's work, behind the engine-neutral seam (AstryxImageMarkupModule): the React Native module forwards each
  * method here, and another engine calls it directly. Main thread. `namespaceProvider` answers the namespace of the
- * runtime the calls come from (a Preview project reads only its own files); `presenterProvider` the controller a
+ * runtime the calls come from (a hosted project reads only its own files); `presenterProvider` the controller a
  * request's surface (its root tag) presents from. `dismissWithoutSaving` closes an open flow (it answers `cancelled`).
  */
 @interface AstryxImageMarkupService : NSObject <AstryxImageMarkupModule>

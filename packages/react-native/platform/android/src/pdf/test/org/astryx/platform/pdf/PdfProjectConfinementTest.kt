@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// JVM unit test of the Preview confinement AstryxPdfModule applies (native review dc2682a0): the module gates a project
+// JVM unit test of the project confinement AstryxPdfModule applies (native review dc2682a0): the module gates a project
 // on the CANONICAL path it opens (AstryxProjectNetworking's rule over canonical paths), so a symlink placed inside the
 // project's own AstryxFiles cache folder that points at an app file is refused, while the project's own real file is
 // allowed. Real files and a real symlink in a temporary folder.

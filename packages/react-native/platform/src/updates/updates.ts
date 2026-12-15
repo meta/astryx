@@ -14,7 +14,7 @@
  * claims the domain's links; it runs the in-house install), never in an in-app web view. Which origins an `installUrl`
  * may name is the provider's duty (it allow-lists its source's install pages). The platform compares nothing: whether a
  * build is newer, and whether downgrades are refused, is the provider's rule; the platform records nothing beyond "Not
- * now". App runtime only: a Preview project's runtime (the prelude marks it) is answered `not-allowed` by every method,
+ * now". App runtime only: a hosted project's runtime (the prelude marks it) is answered `not-allowed` by every method,
  * `isAvailable()` is false there and `useAppUpdate` offers nothing — that keeps a project from showing an update line;
  * the boundary itself is native: a project's `Linking.openURL` goes through the host's link policy, and its storage is
  * its own namespace, so it can neither open an install page silently nor touch the app's "Not now". `isAvailable()` is
@@ -38,7 +38,7 @@ import type {
   UpdatesReason,
 } from './types';
 
-/** The storage key "Not now" is kept under (the app's namespace; a Preview project never reaches this module). */
+/** The storage key "Not now" is kept under (the app's namespace; a hosted project never reaches this module). */
 export const DISMISSED_KEY = 'astryx.updates.dismissed';
 
 const PROVIDER_REASONS: ReadonlySet<string> = new Set<UpdateCheckReason>([
@@ -57,7 +57,7 @@ export interface AstryxUpdatesApi extends AstryxCapability {
   /**
    * Names the one provider (registering again replaces it and forgets the last answer, so the next check asks it at
    * once; the returned function removes it). Call once, before the first `useAppUpdate` renders. Ignored, and
-   * `not-allowed` everywhere after, in a Preview project's runtime.
+   * `not-allowed` everywhere after, in a hosted project's runtime.
    */
   registerProvider(provider: UpdateProvider): () => void;
   /** Whether a provider is registered. */
@@ -116,7 +116,7 @@ function notify(): void {
 const notAllowed = (): AstryxFailure<UpdatesReason> =>
   fail<UpdatesReason>(
     'not-allowed',
-    "In-app updates are the app runtime's; a Preview project cannot use them",
+    "In-app updates are the app runtime's; a hosted project cannot use them",
   );
 
 /** What this binary is, for the provider (every field null where the constants cannot be read). */

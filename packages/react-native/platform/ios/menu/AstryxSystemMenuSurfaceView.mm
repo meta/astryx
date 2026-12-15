@@ -59,7 +59,7 @@
 // open (the menu is dismissed then). The card's size and the container's origin are read when the menu opens: JS pins
 // the root's origin (left −10000, top 0), and a preview whose size changes while the menu is open keeps the opening's
 // card size (its content is clipped or padded). Without `hasPreview` nothing here applies and the area lifts as usual.
-// Only the app's own runtime gets the card (AstryxSystemMenuPreviewGate.h): in a Preview project's runtime this view
+// Only the app's own runtime gets the card (AstryxSystemMenuPreviewGate.h): in a hosted project's runtime this view
 // ignores `hasPreview` and lifts the project's own area (revision 1's behaviour), so a project cannot present a card of
 // its own drawing at scene level, above the host's chrome.
 //
@@ -731,7 +731,7 @@ static os_log_t AstryxSystemMenuLog(void)
 }
 
 /** The lift starts from the trigger, not the whole view (which holds the off-screen preview). Nil: UIKit's default. */
-/** Whether this menu shows the custom card: `hasPreview`, in the app's own runtime only (never a Preview project's). */
+/** Whether this menu shows the custom card: `hasPreview`, in the app's own runtime only (never a hosted project's). */
 - (BOOL)mayShowCustomPreview
 {
   return AstryxSystemMenuMayShowCustomPreview(self, _hasPreview);

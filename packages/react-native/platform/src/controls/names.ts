@@ -12,7 +12,3 @@ export const NATIVE_SLIDER_NAME = 'AstryxNativeSlider';
 export const NATIVE_PASTE_CONTROL_NAME = 'AstryxPasteControl';
 export const NATIVE_SEGMENTED_CONTROL_NAME = 'AstryxSegmentedControl';
 export const DATE_PICKER_VIEW_NAME = 'AstryxDatePicker';
-/** The Preview package's host view. */
-export const PREVIEW_HOST_COMPONENT_NAME = 'AstryxPreviewHost';
-/** The Preview package's overlay window host (the host's chrome above a project's window). */
-export const OVERLAY_WINDOW_HOST_COMPONENT_NAME = 'AstryxOverlayWindowHost';

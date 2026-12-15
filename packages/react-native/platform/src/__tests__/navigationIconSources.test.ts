@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The navigation hosts load icon images in one place: ios/navigation/AstryxNavigationIcon.mm, through core's icon cache
-// and its Preview boundary (AstryxIconCache mayLoadURI:inNamespace:). No other navigation source may read a file, fetch
+// and its project boundary (AstryxIconCache mayLoadURI:inNamespace:). No other navigation source may read a file, fetch
 // a URL or resolve an image by name itself — a private loader would skip the boundary (and the shared session would send
 // the app's cookies). The XCTest is ios/Tests/AstryxNavigationIconSecurityTests.mm.
 import {readFileSync, readdirSync} from 'node:fs';

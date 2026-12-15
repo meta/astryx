@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// The S1 file-read guard's path rule (AstryxProjectNetworking.isAllowedLocalUri): a Preview project reads its own
+// The S1 file-read guard's path rule (AstryxProjectNetworking.isAllowedLocalUri): a hosted project reads its own
 // AstryxFiles cache, a camera capture in the app's cache folder and the app's packaged assets, nothing else.
 package org.astryx.platform.network
 

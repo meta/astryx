@@ -28,7 +28,7 @@ import {
   isOnScreen,
   measureInspectables,
 } from './measure';
-import {parseInspectBridgeMessage} from './previewBridge';
+import {parseInspectBridgeMessage} from './inspectBridge';
 import {
   createInspectRegistry,
   INSPECT_NO_HOST,

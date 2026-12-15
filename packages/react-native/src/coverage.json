@@ -9051,7 +9051,7 @@
         "No progressive loading, `srcSet` or density selection.",
         "The loading placeholder is a static skeleton fill (no pulse); a blurhash or thumbhash placeholder needs the platform’s image view (elsewhere the skeleton).",
         "fit=\"fill\" stretches the picture; AspectRatio’s `center` is `none` here (CSS object-fit).",
-        "Where React Native’s Image draws instead of the platform’s image view (the web, a Preview project), `position` is not applied, `scale-down` fits like `contain`, and nothing is cached on disk beyond React Native’s own loader.",
+        "Where React Native’s Image draws instead of the platform’s image view (the web, a hosted project), `position` is not applied, `scale-down` fits like `contain`, and nothing is cached on disk beyond React Native’s own loader.",
         "Android plays animated pictures from Android 9; earlier versions show the first frame.",
         "Without `ratio` the frame fills its parent, which must give it a size; the picture’s own aspect ratio is not read.",
         "A source that fails is not retried."

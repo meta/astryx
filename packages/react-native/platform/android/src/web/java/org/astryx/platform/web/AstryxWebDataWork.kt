@@ -282,7 +282,7 @@ internal class AstryxWebDataWork(private val host: AstryxModuleHost) : WebDataSe
     // Version 3: in the app's runtime the explicit clear (sign-out) also empties the runtime's network caches — React
     // Native's OkHttp cache (fetch, XMLHttpRequest, image downloads) and Fresco's memory and disk caches
     // (network/AstryxAppCaches.kt, bounded, off the main thread) — beside the store, and says what it emptied. The policy's
-    // automatic clear (the lifetime rule) stays the store's alone; a Preview project's caches go with its data.
+    // automatic clear (the lifetime rule) stays the store's alone; a hosted project's caches go with its data.
     val app = namespace == StorageSpace.APP
     val outcome = ClearOutcome(if (app) 2 else 1)
     val settle = {

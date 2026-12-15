@@ -22,7 +22,7 @@
 // in tests; `@react-native/virtualized-lists` in src/Chat/internal/ownScroller.tsx and its test, React
 // Native's own list package for the nesting reset) or relative paths that stay inside src/ (test files may also import `react-test-renderer`, Node built-ins
 // and the package's test/ helpers).
-// Preview runtime (`./preview`, src/preview): self-contained, so it can move to the Astryx host or a CLI without touching
+// Hosted project runtime (src/preview): self-contained, so it can move to the Astryx host or a CLI without touching
 // the rest of the package. Nothing outside src/preview imports it, and its files import only react, react-native, the
 // platform's runtime-shim installers (platform/src/crypto/crypto, platform/src/network/fetch) and, as a type, the theme's
 // `FontRegistry` (src/theme/fonts). Not held to the text rules (its mismatch screen uses core views only, no theme).
@@ -222,13 +222,13 @@ function isTypeOnly(specifier) {
   return false;
 }
 
-/** The Preview runtime's self-containment (see the file comment): a problem for one module specifier, or null. */
+/** The hosted project runtime's self-containment (see the file comment): a problem for one module specifier, or null. */
 export function previewImportProblem(specifier, file, root, test) {
   if (test || !specifier.text.startsWith('.')) return null;
   const inPreview = posix(path.relative(path.join(root, 'src'), file)).startsWith('preview/');
   const relative = posix(path.relative(root, path.resolve(path.dirname(file), specifier.text))).replace(/\.(tsx?|jsx?)$/, '');
   const targetsPreview = relative === 'src/preview' || relative.startsWith('src/preview/');
-  if (!inPreview) return targetsPreview ? 'imports src/preview (the Preview runtime is self-contained: only the `./preview` entry reaches it)' : null;
+  if (!inPreview) return targetsPreview ? 'imports src/preview (the hosted project runtime is self-contained: only its own entry reaches it)' : null;
   if (targetsPreview || PREVIEW_IMPORTS.includes(relative)) return null;
   if (PREVIEW_TYPE_IMPORTS.includes(relative)) return isTypeOnly(specifier) ? null : `imports ${relative} as a value (src/preview takes only its types)`;
   return `imports ${relative} (src/preview is self-contained: react, react-native, ${PREVIEW_IMPORTS.join(', ')} and the types of ${PREVIEW_TYPE_IMPORTS.join(', ')} only)`;
@@ -605,8 +605,8 @@ export function checkSeamImports(repoRoot, roots, names) {
 export const SEAM_CONSUMERS = ['apps', 'packages/react-native/platform/src', 'samples'];
 
 // ---------------------------------------------------------------------------------------------------------------
-// Shims (there is no `./polyfills` entry): our own sources — the library (its Preview runtime, src/preview,
-// which installs them, included), the platform, the Preview wrapper package and the doc app — never rely
+// Shims (there is no `./polyfills` entry): our own sources — the library (its hosted project runtime, src/preview,
+// which installs them, included), the platform, the project host's wrapper package and the doc app — never rely
 // on the runtime shims an app may or may not install: no `globalThis.crypto`
 // (or a bare `crypto.getRandomValues` / `crypto.randomUUID` / `crypto.subtle`) and no fetch `redirect: 'error' |
 // 'manual'`. Call AstryxCrypto, or check the response yourself. The installers themselves (platform/src/crypto/crypto.ts,

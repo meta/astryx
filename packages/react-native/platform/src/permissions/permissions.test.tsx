@@ -366,7 +366,7 @@ describe("useCameraPermission (= usePermission('camera'))", () => {
     current.restore();
   });
 
-  test('a Preview project without the camera consent reads as blocked with reason not-allowed', async () => {
+  test('a hosted project without the camera consent reads as blocked with reason not-allowed', async () => {
     const platform = mockPlatform({
       permissions: {
         get: async () => ({

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Lab code: not a support claim. The Preview boundary's trusted-origin matching, the same rules and vectors as iOS's
-// AstryxPreviewNormalizedOrigin / AstryxPreviewOriginInList:
+// Lab code: not a support claim. The project boundary's trusted-origin matching, the same rules and vectors as iOS's
+// origin normalizer and list match:
 //  - an origin is http or https, the scheme and host lower-cased, the default port and a lone trailing `/` dropped;
 //    anything else (a path, query, fragment, userinfo, a host ending in `.`, another scheme) is no origin;
 //  - an exact entry trusts the one origin it normalises to (an entry with a path trusts nothing);

@@ -83,7 +83,7 @@ internal class AstryxPlatformInfoWork(private val host: AstryxModuleHost) : Plat
   /**
    * The host app's versionName, versionCode (as a string), package name and (version 4) install time: `PackageInfo.lastUpdateTime`
    * — when this binary was installed or updated (`adb install -r` included; equal to firstInstallTime on a fresh install), not
-   * the first install, which would survive updates — as ISO 8601 (UTC); '' when the package cannot be read, and '' for a Preview
+   * the first install, which would survive updates — as ISO 8601 (UTC); '' when the package cannot be read, and '' for a hosted
    * project's runtime (the host's install time is meaningless to a project and a needless fingerprint).
    */
   private fun appInfo(): AstryxPlatformInfoSeamConstantsApp {
@@ -142,7 +142,7 @@ internal class AstryxPlatformInfoWork(private val host: AstryxModuleHost) : Plat
             bytes = 0.0,
             measure = measure,
             reason = "not-allowed",
-            message = "The app's process is not a Preview project's to measure",
+            message = "The app's process is not a hosted project's to measure",
         )
 
     /** Epoch milliseconds as ISO 8601 in UTC (`2026-11-11T22:14:00Z`), the shape JavaScript's `Date.parse` reads everywhere (minSdk 24: no java.time). */

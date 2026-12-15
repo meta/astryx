@@ -203,7 +203,7 @@ test('get() keeps the namespace the binary names: an empty one stays empty (neve
   });
 });
 
-test('launch (version 5) is the process start the binary reports; null on an older binary, in a Preview project, or when unknown', () => {
+test('launch (version 5) is the process start the binary reports; null on an older binary, in a hosted project, or when unknown', () => {
   setPlatformInfoModuleForTesting({
     getConstants: () => ({
       version: 5,
@@ -226,7 +226,7 @@ test('launch (version 5) is the process start the binary reports; null on an old
     processStartedAt: 1_794_466_760_123,
     isPrewarmed: false,
   });
-  // A revision-4 binary, a Preview project's runtime (no `launch`), a start the kernel did not give (0), constants that throw.
+  // A revision-4 binary, a hosted project's runtime (no `launch`), a start the kernel did not give (0), constants that throw.
   setPlatformInfoModuleForTesting({
     getConstants: () => ({
       version: 4,

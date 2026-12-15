@@ -15,7 +15,7 @@
 //   decodes the cells on screen first (AstryxPhotoAssets.h).
 // - `contentMode`: `cover` fills and crops (aspect fill), `contain` fits.
 // - Events: onThumbnailLoad {width, height} with the final picture's pixels; onThumbnailError {reason, message}:
-//   `missing`, `denied`, `unreadable`, `not-allowed` (a Preview project: the photo library is the app's alone).
+//   `missing`, `denied`, `unreadable`, `not-allowed` (a hosted project: the photo library is the app's alone).
 #import "AstryxPhotoThumbnailView.h"
 #import "AstryxPhotoAssets.h"
 
@@ -130,7 +130,7 @@ using namespace facebook::react;
     return;
   }
   AstryxNamespaceForView resolve = AstryxPlatformRegistry.shared.namespaceForView;
-  if (resolve != nil && resolve(self) != nil) return [self reportError:@"not-allowed" message:@"A Preview project may not read the photo library"];
+  if (resolve != nil && resolve(self) != nil) return [self reportError:@"not-allowed" message:@"A hosted project may not read the photo library"];
   // The same cell scrolled back: the cached picture is drawn before the frame commits.
   UIImage *cached = [AstryxPhotoThumbnails.shared cachedIdentifier:_assetId pixelSize:size fill:_fill];
   BOOL keeps = AstryxPhotoKeepsShownPicture(_imageView.image != nil ? _shownAssetId : nil, _shownFill, _assetId, _fill);

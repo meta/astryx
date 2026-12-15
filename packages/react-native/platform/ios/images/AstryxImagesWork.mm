@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // AstryxImagesWork: `prefetch({uris, cachePolicy})` loads pictures into AstryxImagePipeline's caches (one load per URL,
-// low priority) and `clearCache({memory, disk})` empties them. The app's runtime only: a Preview project's runtime
+// low priority) and `clearCache({memory, disk})` empties them. The app's runtime only: a hosted project's runtime
 // answers `not-allowed` and touches nothing. No React Native dependency; the Turbo Native Module (AstryxImages.mm)
 // forwards to it.
 #import "AstryxImagesWork.h"

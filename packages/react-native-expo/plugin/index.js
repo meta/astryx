@@ -21,7 +21,7 @@
 // and the Gradle property `astryxCapabilities`; (2) writes the host declarations they need: iOS usage strings,
 // background modes, the web capability's keys, the required-reason API lines into Expo's privacy
 // manifest; Android `uses-permission`, the main activity's
-// `configChanges`, the Preview capability's cleartext network config; (3) fails when a listed capability needs a purpose
+// `configChanges`, the project host capability's cleartext network config; (3) fails when a listed capability needs a purpose
 // string that has neither a default nor an override; (4) writes nothing for capabilities not listed. It merges and never
 // replaces, and running it again changes nothing. Every write is one of the library's pure functions (its
 // platform/plugin/index.js, reached through its internal `internal/config-plugin` seam: core.js finds the installed library and checks
@@ -76,7 +76,7 @@ function withAstryxExpo(config, options) {
   const context = {projectRoot: config?._internal?.projectRoot ?? process.cwd()};
   // The installed library of the same version (core.js): its pure functions do the writing, as its shell generator's do.
   const host = library(context.projectRoot);
-  const {normalize, declarations, applyInfoPlist, applyPrivacyManifest, applyPodfile, applyGradleProperties, applyAndroidManifest, androidWarnings, extensionNotices, packageOptions, NETWORK_CONFIG, NETWORK_CONFIG_XML} = host.plugin;
+  const {normalize, declarations, applyInfoPlist, applyPrivacyManifest, applyPodfile, applyGradleProperties, applyAndroidManifest, extensionNotices, packageOptions, NETWORK_CONFIG, NETWORK_CONFIG_XML} = host.plugin;
   // An app.json entry with no options (the bare plugin name, or `{}`) reads them from package.json `astryx`, so an app
   // keeps one declaration; options given in app.json are used as given.
   if (options == null || (typeof options === 'object' && !Array.isArray(options) && !Object.keys(options).length)) options = packageOptions(context.projectRoot) ?? options;
@@ -225,7 +225,6 @@ function withAstryxExpo(config, options) {
     next.modResults = applyAndroidManifest(next.modResults, options, context);
     if (shell) next.modResults = takeover.applyShellAndroidManifest(next.modResults, shell);
     for (const notice of notices) WarningAggregator?.addWarningAndroid?.(OWN_NAME, notice);
-    for (const warning of androidWarnings(next.modResults, options, context)) WarningAggregator?.addWarningAndroid?.(OWN_NAME, warning);
     // Inside the mod, so it prints once per prebuild (Expo evaluates the config itself several times).
     const schemes = [next.scheme, next.android?.scheme].flat().filter(Boolean);
     // Each listed extension's permissions, named once, so a key arriving from an extension is visible at prebuild.
@@ -251,7 +250,7 @@ function withAstryxExpo(config, options) {
 }
 
 /** The library's pure functions, handed on (typed in index.d.ts): from the installed library of this version. */
-const LIBRARY_EXPORTS = ['normalize', 'applyInfoPlist', 'applyPrivacyManifest', 'applyPodfile', 'installedName', 'applyGradleProperties', 'applyAndroidManifest', 'androidWarnings', 'extensionNotices', 'CAPABILITIES'];
+const LIBRARY_EXPORTS = ['normalize', 'applyInfoPlist', 'applyPrivacyManifest', 'applyPodfile', 'installedName', 'applyGradleProperties', 'applyAndroidManifest', 'extensionNotices', 'CAPABILITIES'];
 
 module.exports = withAstryxExpo;
 module.exports.withAstryxExpo = withAstryxExpo;

@@ -18,7 +18,7 @@
  *             wire, never a codegen enum (rule 15): a newer JavaScript may send a value an older binary does not know,
  *             which it answers `error` / `invalid` instead of crashing.
  *
- * The app's runtime only: a Preview project's runtime is answered `not-allowed` (the host app's appearance is not a
+ * The app's runtime only: a hosted project's runtime is answered `not-allowed` (the host app's appearance is not a
  * project's to change) and reads `initialOverride` as 'system'.
  *
  * What it carries: `initialOverride` (the saved choice when the constants are read, so the first render agrees with the
@@ -51,7 +51,7 @@ export type AppearanceOverrideRequest = {
 export type AppearanceOverrideResult = {
   /** `ok` or `error`. */
   status: string;
-  /** For `error`: `not-allowed` (a Preview project's runtime), `invalid` (an override this binary does not know), `error`. */
+  /** For `error`: `not-allowed` (a hosted project's runtime), `invalid` (an override this binary does not know), `error`. */
   reason: string;
   message: string;
   /** The override in force after the call (the saved one when the call failed; with `persist: false`, the run's own). */
@@ -70,7 +70,7 @@ export interface Spec extends TurboModule {
   ): Promise<AppearanceOverrideResult>;
   /**
    * Synchronous (optional: the wrapper detects it): this run's own override (a `persist: false` change, or the opted-in launch link's) —
-   * `light`, `dark` or `system` — or `''` when the saved choice is in force (and always in a Preview project's runtime).
+   * `light`, `dark` or `system` — or `''` when the saved choice is in force (and always in a hosted project's runtime).
    */
   getRunOverride?(): string;
 }

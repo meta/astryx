@@ -269,7 +269,7 @@ describe('AstryxIcons', () => {
   });
 });
 
-describe('Preview boundary (source check)', () => {
+describe('project boundary (source check)', () => {
   const fs = jest.requireActual<typeof import('fs')>('fs');
   const path = jest.requireActual<typeof import('path')>('path');
   const read = (relative: string) =>
@@ -282,7 +282,7 @@ describe('Preview boundary (source check)', () => {
     expect(view).toContain(
       'AstryxNamespaceForView resolve = AstryxPlatformRegistry.shared.namespaceForView;',
     );
-    // The namespace is asked of the engine's view around the surface (React Native's component view, which the Preview
+    // The namespace is asked of the engine's view around the surface (React Native's component view, which the project host
     // resolver knows), else the surface itself.
     expect(view).toContain('UIView *owner = _ownerView ?: self;');
     expect(read('ios/icons/AstryxIconView.mm')).toContain(

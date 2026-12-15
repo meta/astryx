@@ -11,8 +11,10 @@
  *   const {share} = useHostServices();
  *
  * A provider fills only the services it names; the rest come from the nearest provider above, then the defaults. The
- * library itself uses `logger` (development warnings), `links` (an `href` with no LinkProvider above) and
- * `performance`; `flags`, `analytics` and `share` are for apps and for engines. Lab code, not a stable API.
+ * library itself uses `logger` (development warnings) and `links` (an `href` with no LinkProvider above); `flags`,
+ * `analytics`, `share` and `performance` are for apps and for engines (the library's own performance marks go to the
+ * global `performance`, platform/performance). No default sends data off the device or writes a file: analytics drops
+ * every event and debug messages go nowhere until a host fills them. Lab code, not a stable API.
  */
 import React from 'react';
 import {Linking, Share} from 'react-native';

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The custom preview card's runtime gate (AstryxSystemMenu revision 2): only the app's own runtime may show a card of
-// its own drawing in a context menu. A Preview project's card would be presented at scene level, above the host's
+// its own drawing in a context menu. A hosted project's card would be presented at scene level, above the host's
 // chrome and its exit control, and could pass for host UI, so a project's menu lifts its own area instead (revision 1).
 #import <UIKit/UIKit.h>
 

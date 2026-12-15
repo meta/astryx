@@ -7,8 +7,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * AstryxBackOrder: a running Preview project's host (an inner owner) re-adds its back callback after any callback of
- * another runtime re-adds itself (the app's stack host, its Preview route on top, took back before the project's
+ * AstryxBackOrder: a running hosted project's host (an inner owner) re-adds its back callback after any callback of
+ * another runtime re-adds itself (the app's stack host, its project route on top, took back before the project's
  * BackHandler — a33c9790's report), and not after one of its own runtime (a project's stack stays in front of it); when
  * the host re-adds itself on its own (a resume), the project's stacks re-add after it, in registration order.
  */

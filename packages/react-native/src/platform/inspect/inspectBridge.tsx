@@ -1,11 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * The inspector's Astryx Preview bridge, project side (docs/showcase/inspector.md § Preview projects). A preview project
+ * The inspector's bridge, hosted-project side (docs/showcase/inspector.md § hosted projects). A hosted project
  * runs in its own JavaScript runtime inside the doc site's app, so it records into its own copy of this library; the
  * doc site draws the overlay. Lab code: a prototype, not a support claim.
  *
- * Channel (the platform package's project host, `AstryxPreviewHostView.mm`):
+ * Channel (the host app's project host):
  * - The host installs `globalThis.__astryxInspectHost(json)` in the project's runtime before the bundle runs. Its
  *   presence is what turns the bridge on: `AstryxProvider` mounts `PreviewInspectBridge` (an InspectProvider) only then,
  *   so an ordinary app never pays for it.
@@ -48,7 +48,7 @@ function hostSend(): HostSend | null {
   return typeof send === 'function' ? (send as HostSend) : null;
 }
 
-/** Whether this runtime is an Astryx Preview project with the inspector channel (read once per call; cheap). */
+/** Whether this runtime is a hosted project with the inspector channel (read once per call; cheap). */
 export function hasInspectChannel(): boolean {
   return hostSend() !== null;
 }

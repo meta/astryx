@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// The icon view's Preview boundary rule (pure, JVM-tested in src/test/…/icons/AstryxIconSourceTest.kt; the iOS twin is
-// AstryxIconCache's mayLoadURI:inNamespace:): the app's runtime draws any mask; a Preview project's runtime draws a
+// The icon view's project boundary rule (pure, JVM-tested in src/test/…/icons/AstryxIconSourceTest.kt; the iOS twin is
+// AstryxIconCache's mayLoadURI:inNamespace:): the app's runtime draws any mask; a hosted project's runtime draws a
 // drawable name, asset:/ and data:, and a file path or file: only where the project may read that file (the rule every
 // other local read takes, AstryxProjectNetworking.isAllowedLocalUri: its own cache, captures and grants). A remote
 // (http or https, any letter case) mask is neither fetched nor answered from the shared cache for a project, so a

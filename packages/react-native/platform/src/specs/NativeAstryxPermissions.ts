@@ -43,7 +43,7 @@ export type PermissionResult = {
    * For `error`: `unknown-permission`, `busy` (a prompt is already showing), `no-activity` (Android), `not-declared`
    * (the app never declared the permission: iOS `NSCameraUsageDescription`, Android `android.permission.CAMERA`; no
    * prompt, since the system would terminate or refuse; 0.1, no bump: an answer where a crash or `blocked` was),
-   * `not-allowed` (a Preview project whose camera capability the host blocked or whose consent was declined; it also
+   * `not-allowed` (a hosted project whose camera capability the host blocked or whose consent was declined; it also
    * carries `hasHardware`, which the wrapper reads only on `ok`) or `error`.
    */
   reason: string;

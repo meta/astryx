@@ -20,12 +20,6 @@ BOOL AstryxViewBelongsToProject(UIView *view)
   // a project's boundary controller, or inside a project host view (the embedded path) is a project's all the same.
   if ([view.window isKindOfClass:AstryxProjectWindow.class]) return YES;
   if (AstryxBoundaryForView(view) != nil) return YES;
-  Class previewHost = NSClassFromString(@"AstryxPreviewHostView");
-  if (previewHost != Nil) {
-    for (UIView *ancestor = view.superview; ancestor != nil; ancestor = ancestor.superview) {
-      if ([ancestor isKindOfClass:previewHost]) return YES;
-    }
-  }
   return NO;
 }
 
@@ -156,7 +150,7 @@ BOOL AstryxViewBelongsToProject(UIView *view)
   return hit == self ? nil : hit;
 }
 
-/** The window walk, read by the nub test in every state (`preview-nub-window`'s value: "0 crossings"). */
+/** The window walk, read by the nub test in every state (`astryx-chrome-window`'s value: "0 crossings"). */
 - (NSString *)accessibilityValue
 {
   return [NSString stringWithFormat:@"%lu crossings", (unsigned long)AstryxWindowCrossings(self.windowScene).count];
@@ -188,7 +182,7 @@ AstryxChromeWindow *AstryxChromeWindowForScene(UIWindowScene *scene)
   window = [[AstryxChromeWindow alloc] initWithWindowScene:scene];
   window.windowLevel = UIWindowLevelNormal + 2;
   window.backgroundColor = UIColor.clearColor;
-  window.accessibilityIdentifier = @"preview-nub-window";
+  window.accessibilityIdentifier = @"astryx-chrome-window";
   AstryxChromeRootController *root = [AstryxChromeRootController new];
   root.chromeWindow = window;
   window.rootViewController = root;

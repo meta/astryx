@@ -10,8 +10,8 @@
 //
 // - `-astryxForceProjectNamespace preview-<id>`: every component view the registry resolves to the app resolves to that
 //   project's namespace instead, so the app's own views load their icons, images and pages under a project's rules. It
-//   only ever restricts: a view the Preview pod already gives a project keeps its own project; nothing gains the app's
-//   access. Wired through the registry's own slot (AstryxPlatformRegistry.forcedNamespaceForAppViews), so the Preview
+//   only ever restricts: a view the project host's pod already gives a project keeps its own project; nothing gains the app's
+//   access. Wired through the registry's own slot (AstryxPlatformRegistry.forcedNamespaceForAppViews), so the project host
 //   pod's resolver stays in place whenever it registers. The tab-icon check's PNG is the harness's own to write
 //   (`AstryxFiles.writeCache`, in the app's directory, which the forced project may not read — the refusal the check
 //   proves); its `-astryxTabIconProbe 1` argument reaches JavaScript through React Native's Settings.

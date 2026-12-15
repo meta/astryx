@@ -8,10 +8,10 @@
 // every Release launch; Debug finds the module by its RCT_EXPORT_MODULE name instead. While armed, a
 // display link records once per frame, in window points, the frontmost navigation bar's frame and the frames of the views
 // whose accessibility identifier (`testID`) a case named — read from presentation layers, so UIKit's own animations (a
-// large title's collapse and snap, a push) show as drawn, not where they end. The Preview policy's module
-// table does not list it, so a Preview project never reaches it. The window is the key window: while a Preview project's
+// large title's collapse and snap, a push) show as drawn, not where they end. The project policy's module
+// table does not list it, so a hosted project never reaches it. The window is the key window: while a hosted project's
 // window is key, a recording started from the app's runtime measures the project's bar (a case that needs the app's bar
-// under Preview would take the requesting runtime's root window instead).
+// under a project host would take the requesting runtime's root window instead).
 // A recording stops on its own after kMaxRecordingSeconds (a caller that never calls `stop`, say after an exception, must
 // not keep a display link and a growing sample list until the next reload); `stop` then answers `timed-out` with the
 // samples it has.

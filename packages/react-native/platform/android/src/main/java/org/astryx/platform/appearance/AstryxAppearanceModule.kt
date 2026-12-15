@@ -51,7 +51,7 @@ public class AstryxAppearanceModule(reactContext: ReactApplicationContext) : Nat
   /** The module's work, behind its native seam (AstryxAppearanceWork): the app's appearance choice, over this module's runtime. */
   internal val seam: AppearanceSeam = AstryxAppearanceWork(AstryxReactModuleHost(reactContext))
 
-  // The Modal Dialog windows of this context follow live light/dark switches (a Preview project's own host included;
+  // The Modal Dialog windows of this context follow live light/dark switches (a hosted project's own host included;
   // the app's host is also watched from the shell hooks, whether or not it loads this module).
   override fun initialize() {
     super.initialize()

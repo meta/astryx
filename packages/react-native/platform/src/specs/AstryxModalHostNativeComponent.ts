@@ -10,7 +10,7 @@
  * config only). Presentation styles, orientations, swipe dismissal, onShow/onDismiss/onRequestClose and VoiceOver focus
  * behave as React Native's Modal. When a window closes under others of this kind, those are dismissed with it and
  * presented again from the new top, without animation.
- * Not served to Preview projects until listed there; Android does not register it (its Dialogs already stack): the
+ * Not served to hosted projects until listed there; Android does not register it (its Dialogs already stack): the
  * JavaScript face falls back to React Native's Modal there and on a binary without it.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS. Since: 2026-11-10.

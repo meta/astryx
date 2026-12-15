@@ -54,7 +54,7 @@ describe('prefetchImages', () => {
     expect(prefetch).not.toHaveBeenCalled();
   });
 
-  it("without the module, or refused in a Preview project, uses React Native's Image.prefetch", async () => {
+  it("without the module, or refused in a hosted project, uses React Native's Image.prefetch", async () => {
     mockPlatform({images: 'absent'});
     const rn = jest
       .spyOn(RNImage, 'prefetch')

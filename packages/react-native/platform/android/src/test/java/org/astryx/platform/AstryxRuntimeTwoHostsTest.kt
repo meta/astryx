@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// JVM test: two React Native hosts in one process (the app's and a Preview project's) and the per-host rule every
+// JVM test: two React Native hosts in one process (the app's and a hosted project's) and the per-host rule every
 // process-wide table of the platform follows — key by host (AstryxRuntime.hostOf) or by the host's namespace
 // (StorageNamespace), never by a JavaScript-chosen id alone. The hosts are TwoHosts' fixture contexts.
 package org.astryx.platform

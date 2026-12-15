@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // Instrumented: what the platform's modules (the photo library's among them) resolve with, call by call, in the app's runtime and
-// in a Preview project's runtime the app's policy blocks. Each answer is logged as one `M5F-PARITY <call> <json>` line
+// in a hosted project's runtime the app's policy blocks. Each answer is logged as one `M5F-PARITY <call> <json>` line
 // (sorted keys; key material, signatures and dates shown only as set or empty), so a run on two revisions can be
 // compared line by line, and the test checks the answers' shape. Runs on an emulator:
 // `:astryxdesign_react-native:connectedDebugAndroidTest`.

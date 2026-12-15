@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Copyright (c) Meta Platforms, Inc. and affiliates.
 
-# Runs the platform pod's XCTest target (core's ios/Tests: the security-critical pure functions; the Preview
-# capability's ios/preview/tests: the capability policy's module verdicts and decisions) on an iOS simulator.
+# Runs the platform pod's XCTest target (core's ios/Tests: the security-critical pure functions; where the tree has
+# them, the project host capability's tests: the capability policy's module verdicts and decisions) on an iOS simulator.
 #
 #   scripts/ios-unit-tests.sh <simulator-udid>
 #
@@ -35,7 +35,7 @@ trap restore EXIT
 set +e
 status=0
 : > "$derived.log"
-# Core's security functions and the Preview capability's policy functions (SCHEMES overrides, space-separated).
+# Core's security functions and the project host capability's policy functions (SCHEMES overrides, space-separated).
 for scheme in ${SCHEMES:-AstryxPlatform-Unit-Tests AstryxPlatform-Unit-HostedTests}; do
   xcodebuild test -workspace "$ios/AstryxNeutralRN.xcworkspace" -scheme "$scheme" -configuration "${CONFIGURATION:-Release}" -destination "id=$udid" -derivedDataPath "$derived" -jobs "${XCODE_JOBS:-4}" >> "$derived.log" 2>&1 || status=$?
 done

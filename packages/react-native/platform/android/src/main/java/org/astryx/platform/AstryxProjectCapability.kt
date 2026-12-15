@@ -1,13 +1,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Lab code: not a support claim. The Preview boundary's vocabulary, with no engine type: the capability tokens, what
+// Lab code: not a support claim. The project boundary's vocabulary, with no engine type: the capability tokens, what
 // the boundary decides, why a call was denied, what a consent request adds to the sheet, and the message a refused call
 // carries. The gate that applies them to a React Native runtime is AstryxCapabilityGate.kt; a module's engine-neutral
 // work asks its AstryxModuleHost (`checkCapability`).
 package org.astryx.platform
 
-/** The Preview boundary's capabilities (the same tokens as the JavaScript `PreviewCapability`, iOS and the engine). */
-internal enum class PreviewCapability(val token: String, val action: String) {
+/** The project boundary's capabilities (the same tokens as the JavaScript policy, iOS and the engine). */
+internal enum class ProjectCapability(val token: String, val action: String) {
   STORAGE("storage", "store data"),
   SECURE_STORAGE("secure-storage", "store secrets"),
   FILES("files", "use files"),
@@ -24,23 +24,23 @@ internal enum class PreviewCapability(val token: String, val action: String) {
   UI("ui", "show views");
 
   companion object {
-    fun of(token: String?): PreviewCapability? = entries.firstOrNull { it.token == token }
+    fun of(token: String?): ProjectCapability? = entries.firstOrNull { it.token == token }
   }
 }
 
 /** What the boundary does with a capability. */
-internal enum class PreviewCapabilityDecision(val token: String) {
+internal enum class ProjectCapabilityDecision(val token: String) {
   ALLOW("allow"),
   CONSENT("consent"),
   BLOCK("block");
 
   companion object {
-    fun of(token: String?): PreviewCapabilityDecision? = entries.firstOrNull { it.token == token }
+    fun of(token: String?): ProjectCapabilityDecision? = entries.firstOrNull { it.token == token }
   }
 }
 
-/** Why a call was denied (`onPreviewCapabilityDenied`'s `reason`). */
-internal enum class PreviewDenial(val token: String) {
+/** Why a call was denied (the project host's denial event's `reason`). */
+internal enum class ProjectDenial(val token: String) {
   BLOCKED("blocked"),
   CONSENT_REFUSED("consent-refused"),
 }
@@ -74,5 +74,5 @@ public data class ConsentRequest internal constructor(
 )
 
 /** The message a refused call carries (`reason: 'not-allowed'`): blocked by the policy, or refused by the person. */
-internal fun notAllowedMessage(capability: PreviewCapability, reason: PreviewDenial): String =
-    if (reason == PreviewDenial.BLOCKED) "This Preview project may not ${capability.action}." else "The person did not allow this Preview project to ${capability.action}."
+internal fun notAllowedMessage(capability: ProjectCapability, reason: ProjectDenial): String =
+    if (reason == ProjectDenial.BLOCKED) "This hosted project may not ${capability.action}." else "The person did not allow this hosted project to ${capability.action}."

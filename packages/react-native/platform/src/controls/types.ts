@@ -87,7 +87,7 @@ export type NativePasteValue =
  * The system paste control's props (iOS 16+: UIPasteControl; Android and older iOS: none). The person taps the system's
  * own control, so iOS shows no paste prompt; what was pasted reaches JavaScript only through `onPaste`. UIKit enables the
  * control only while the pasteboard holds one of `acceptedTypes` (default text). The words and glyph are the system's;
- * the colours and corner radius are the configuration's, when sent. Inside a Preview project's window nothing is
+ * the colours and corner radius are the configuration's, when sent. Inside a hosted project's window nothing is
  * delivered (fail-closed).
  */
 /** What the system paste control shows: its glyph and word, or the word only. */

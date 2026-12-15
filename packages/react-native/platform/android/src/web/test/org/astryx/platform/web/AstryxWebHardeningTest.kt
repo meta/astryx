@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// JVM unit test of when a web view may run page JavaScript (AstryxWebHardening.scriptsAllowed): a Preview project's only
+// JVM unit test of when a web view may run page JavaScript (AstryxWebHardening.scriptsAllowed): a hosted project's only
 // where the WebView injects the hardening script at document start. The WebView behaviour itself is emulator evidence.
 package org.astryx.platform.web
 

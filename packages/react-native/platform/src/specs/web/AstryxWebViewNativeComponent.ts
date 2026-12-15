@@ -16,7 +16,7 @@
  * Navigation: the first load and any main-frame navigation to an origin in `allowedOrigins` (or the `baseUrl`/`url`
  * origin) stays in the view; any other main-frame navigation a person starts (a link, a form) is cancelled and opened
  * in the system browser, reported as `onWebOpenExternal`. Subresources and frames follow the page's own rules. In a
- * Preview project's runtime a link leaving the view goes through the project's Linking gate (http(s), mailto:, tel:,
+ * Hosted project's runtime a link leaving the view goes through the project's Linking gate (http(s), mailto:, tel:,
  * sms:, each after the person confirms; anything else is dropped) and `onWebOpenExternal` fires only once it opened.
  * External links (version 3): `externalNavigation`.
  * Message origin (revision 11, both platforms): `onWebMessage` carries `origin` and `isMainFrame` from the engine (see
@@ -26,7 +26,7 @@
  * a link whose scheme is http, https, mailto, tel or sms shows the actions whose `match` fits, in order, under the link
  * (or no title); choosing one sends `onWebLinkMenuAction` (`id`, `href`) and opens nothing. No preview of the link is
  * shown or loaded (iOS: the view's link previews are on only while a link menu is set, and the menu's preview provider is
- * nil). No match, a malformed value or none: no menu (the default). A Preview project's view ignores it. iOS; Android
+ * nil). No match, a malformed value or none: no menu (the default). A hosted project's view ignores it. iOS; Android
  * accepts the prop and ignores it (it reports 10 and does not claim `linkMenu`).
  * User agent (version 3): `applicationNameForUserAgent` (appended) or `userAgent` (replaced); AstryxWebViewInfo
  * reports the revision (src/specs/NativeAstryxWebViewInfo.ts).

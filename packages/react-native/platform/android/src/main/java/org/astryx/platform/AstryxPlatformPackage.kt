@@ -6,7 +6,7 @@
 // the platform package's Android TurboModules (haptics, clipboard, file picker, date
 // pickers, storage, secure storage, files, web, audio, image code decoding, permissions) and its
 // Android view managers: the camera view (camera/, CameraX) and the native controls behind the library's presentation
-// seam (controls/: Material 3 button and text field), the gesture primitives, drag and drop (dragdrop/), the PDF view (pdf/: PdfRenderer), selectable text (selectableText/: one selectable TextView across blocks), the web view (web/) and Astryx Preview's host (preview/: a second React Native host
+// seam (controls/: Material 3 button and text field), the gesture primitives, drag and drop (dragdrop/), the PDF view (pdf/: PdfRenderer), selectable text (selectableText/: one selectable TextView across blocks), the web view (web/) and a project host (preview/: a second React Native host
 // for a project, with its namespace's storage, cookies, images and web views), and the icon view (icons/: a theme's
 // icon masks drawn synchronously from one decoded cache). No symbol or material view: on Android the library keeps the
 // theme's icon masks and the translucent token fill (README "Capabilities"); the glass view is a plain view (material/).
@@ -41,7 +41,6 @@ import org.astryx.platform.storage.AstryxStorageModule
 /** Public: React Native autolinking (the app's PackageList) instantiates the package by name. */
 public class AstryxPlatformPackage : BaseReactPackage() {
   init {
-    AstryxCoreRegistrations.ensure()
     org.astryx.platform.icons.ReactIconSources.install()
   }
 

@@ -5,7 +5,7 @@
 // then checks
 //   - listAssets: the seeded ids newest first, with their sizes and dates, paged by the cursor (a page of 2 then the next);
 //   - albums: an album of two of them is listed with its title, kind and count and pages alone; asset info names the file;
-//   - a Preview project's runtime gets `not-allowed`;
+//   - a hosted project's runtime gets `not-allowed`;
 //   - the thumbnail view: mounted in a window with a seeded id, it draws that picture (its pixels are the seeded colour)
 //     and reports onThumbnailLoad;
 //   - exportAssets: a JPEG bounded by maxPixels and the original, both files in the runtime's AstryxFiles cache, an unknown
@@ -264,7 +264,7 @@ static UIImage *AstryxSolidImage(UIColor *color, CGSize size)
   [module invalidate];
 }
 
-- (void)testAPreviewProjectIsNotAllowed
+- (void)testAHostedProjectIsNotAllowed
 {
   AstryxPhotoLibrary *module = [self moduleInNamespace:@"preview-project-test"];
   NSDictionary *answer = [self list:module cursor:@"" pageSize:2];

@@ -15,11 +15,11 @@
 //
 // `microphone` (named feature `AstryxPermissions.microphone`): AVCaptureDevice's audio authorization, with the same
 // states; `hasHardware`: an audio capture device exists. Declared by NSMicrophoneUsageDescription (the config plugin
-// writes it for the camera capability's `camera.videoAudio`, and when the `microphone` capability is opted in); without it `not-declared`, never a prompt. A Preview
+// writes it for the camera capability's `camera.videoAudio`, and when the `microphone` capability is opted in); without it `not-declared`, never a prompt. A hosted
 // project's runtime is answered `not-allowed`: the microphone is the app's (no consent point, as the audio recorder).
 //
-// A Preview project's runtime asks the Preview boundary first (core's AstryxPlatformRegistry capabilityPolicy, which
-// W2b's Preview package sets: a decision per capability and namespace, and the consent sheet naming the project's
+// A hosted project's runtime asks the project boundary first (core's AstryxPlatformRegistry capabilityPolicy, which
+// W2b's project host package sets: a decision per capability and namespace, and the consent sheet naming the project's
 // origin); a refusal resolves `not-allowed`. The app's own runtime passes straight through, and so does every runtime
 // in an app without a policy (the registry's rule: nil allows everything).
 #import "AstryxPermissions.h"
@@ -99,7 +99,7 @@ typedef void (^AstryxPermissionResolve)(AstryxPermissionsSeamPermissionResult *v
   return self;
 }
 
-/** Runs `work` once the Preview boundary allows the camera for this runtime; otherwise resolves `not-allowed`. */
+/** Runs `work` once the project boundary allows the camera for this runtime; otherwise resolves `not-allowed`. */
 - (void)whenCameraAllowed:(AstryxPermissionResolve)resolve work:(void (^)(void))work
 {
   // W2b: through core's gate (AstryxCapabilityGate) — the decision, the consent sheet, and the host's denial event.
@@ -119,13 +119,13 @@ typedef void (^AstryxPermissionResolve)(AstryxPermissionsSeamPermissionResult *v
 }
 
 /**
- * The microphone's answer, or nil when `work` may go on: a Preview project's runtime is `not-allowed`, an app that does
+ * The microphone's answer, or nil when `work` may go on: a hosted project's runtime is `not-allowed`, an app that does
  * not declare the microphone is `not-declared`.
  */
 - (nullable AstryxPermissionsSeamPermissionResult *)microphoneRefusal
 {
   if (![_namespaceProvider() isEqualToString:@"app"]) {
-    return [[AstryxPermissionsSeamPermissionResult alloc] initWithStatus:@"error" state:@"" hasHardware:AstryxHasMicrophone() reason:AstryxCapabilityNotAllowed message:@"A Preview project may not use the microphone"];
+    return [[AstryxPermissionsSeamPermissionResult alloc] initWithStatus:@"error" state:@"" hasHardware:AstryxHasMicrophone() reason:AstryxCapabilityNotAllowed message:@"A hosted project may not use the microphone"];
   }
   if (!AstryxMicrophoneUsageDeclared(NSBundle.mainBundle.infoDictionary)) {
     return [[AstryxPermissionsSeamPermissionResult alloc] initWithStatus:@"error" state:@"" hasHardware:AstryxHasMicrophone() reason:AstryxPermissionNotDeclared message:@"NSMicrophoneUsageDescription is not declared; set camera.videoAudio (the camera capability's option) or opt the microphone capability in"];

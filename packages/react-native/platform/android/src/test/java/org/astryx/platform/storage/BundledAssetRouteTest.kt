@@ -2,7 +2,7 @@
 
 // JVM unit tests of AstryxFiles' `readBundledAsset` routes (BundledAsset.kt, version 4): the app's runtime reads res/raw
 // by name, packaged assets (file:///android_asset/, asset://) and its file bundle's raw/ and drawable-*/ folders, and
-// nothing else on disk (`..` and symlinks resolved first); a Preview project reads only its own cache, never the host
+// nothing else on disk (`..` and symlinks resolved first); a hosted project reads only its own cache, never the host
 // app's resources, packaged assets or files; strict UTF-8, base64 and a large stream read whole. The iOS twin is
 // ios/Tests/AstryxBundledAssetTests.mm.
 package org.astryx.platform.storage

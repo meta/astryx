@@ -28,13 +28,6 @@ changing that block (the display name, version, build number, bundle identifier)
 set yours there before a store or device build. After the first `pod install`, `{{pmExec}} astryx-react-native shell
 --save-lock` keeps `shell/ios/Podfile.lock`, the one lock that is committed.
 
-## Preview in the host app
-
-Start the dev server on your local address (`{{pmRun}} start -- --host <your address>`), then in the host app open
-**Apps → Scan → Enter Address** and type the bundle URL (`http://<your address>:8081/index.bundle?platform=ios`, or just
-`<your address>:8081`) and the module name `{{shellName}}`. Preview runs this project's JavaScript from your dev server
-inside the host app; nothing is uploaded.
-
 ## Files
 
 | file                                       | what                                                                                                                                                                                                                                |

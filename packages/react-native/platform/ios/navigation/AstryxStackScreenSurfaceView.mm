@@ -1007,7 +1007,7 @@ static void *AstryxBarEdgeOffsetContext = &AstryxBarEdgeOffsetContext;
 {
   if (_controller.transitionCoordinator != nil) return _controller.transitionCoordinator;
   for (UIViewController *ancestor = _controller.parentViewController; ancestor != nil; ancestor = ancestor.parentViewController) {
-    if (AstryxResponderIsViewControllerBoundary(ancestor)) break; // a Preview project's edge: never the app's controllers
+    if (AstryxResponderIsViewControllerBoundary(ancestor)) break; // a hosted project's edge: never the app's controllers
     if (ancestor.transitionCoordinator != nil) return ancestor.transitionCoordinator;
   }
   return nil;

@@ -114,7 +114,7 @@ static const double kModuleVersion = 1;
     return;
   }
   // Version 2: the calling surface's controller when the request names its root tag; else the top-most (version 1).
-  // A project runtime's request never falls back to the key window's top-most controller (the Preview boundary).
+  // A project runtime's request never falls back to the key window's top-most controller (the project boundary).
   UIViewController *presenter = _presenterProvider(options.rootTag, _namespaceProvider(), NULL);
   if (presenter == nil) {
     resolve(AstryxFilePickerUnavailable(@"no-window"));

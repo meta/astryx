@@ -29,7 +29,6 @@ test('the dragging components, swipe rows and native-presentation controls need 
 
 test('every capability-named entry needs its capability; the router names need navigation', () => {
   for (const name of ['camera', 'controls', 'media', 'microphone', 'pdf', 'photos', 'web']) assert.equal(map.entries[`./${name}`], name);
-  assert.equal(map.entries['./preview'], undefined, 'the doc app host is not an app capability');
   // The package that exports ./unstable/navigation (the open package) exports the stack navigator from there.
   const exportsMap = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8')).exports;
   const stackEntry = './unstable/navigation' in exportsMap ? './unstable/navigation' : './navigation';

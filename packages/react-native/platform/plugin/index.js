@@ -10,6 +10,7 @@
 //     "privacy": {"displaysAvailableBytes": true},
 //     "web": {"privateHardening": true},
 //     "camera": {"videoAudio": true},
+//     "photos": {"saveToLibrary": true},
 //     "android": {"fontScaleInPlace": false, "cleartextPolicy": true, "imagePipeline": true},
 //     "ios": {"prebuiltCore": false, "hermes": "tuned"},
 //     "appearance": {"launchLinkParameter": "mode"},
@@ -26,7 +27,7 @@
 // `astryxCapabilities` (`applyGradleProperties`); (2) the host declarations they need, from declarations/<capability>.json
 // (core's always): iOS usage strings (a default each, overridable through `permissions`), background modes, the web
 // capability's keys (`applyInfoPlist`), each capability's required-reason API lines into the app's
-// privacy manifest (`applyPrivacyManifest`); Android `uses-permission`, the main activity's `configChanges`, the Preview capability's cleartext network config (`applyAndroidManifest`);
+// privacy manifest (`applyPrivacyManifest`); Android `uses-permission`, the main activity's `configChanges`, the project host capability's cleartext network config (`applyAndroidManifest`);
 // (3) `normalize` fails when a listed capability needs a purpose string that has neither a default nor an override; (4)
 // nothing for capabilities not listed. They merge and never replace: arrays are deduplicated, and a scalar the app
 // already sets wins over the default (an override in `permissions` wins over both). Running them again changes nothing.
@@ -38,17 +39,22 @@
 // same path as a capability's: `ios.usageStrings` (a default each, `permissions.<option>` overrides, an app value wins, no
 // default and no override fails) and `android.permissions`. Nothing else is written for an extension — React Native
 // autolinking links its code, so the Podfile helper call and the Gradle property stay capability-only — and one notice per
-// extension names the keys it declares (`extensionNotices`). A Preview project is never served an extension and never
-// granted its permissions: a declaration carrying a Preview slot, a capability-only key or an unknown key is refused.
+// extension names the keys it declares (`extensionNotices`). A hosted project is never served an extension and never
+// granted its permissions: a declaration carrying a capability-only key or an unknown key is refused.
 //
 // `camera.videoAudio` (optional boolean): video records sound. A declaration entry carrying `when: "camera.videoAudio"`
 // (the microphone's usage string and RECORD_AUDIO in declarations/camera.json) is written only when it is true, and so
 // are the camera's own switches (Info.plist `AstryxCameraVideoAudio`, the `<application>` meta-data
 // `org.astryx.platform.camera.videoAudio`) the view reads: without them every take is silent.
 //
+// `photos.saveToLibrary` (optional boolean): the add-only save. The entries carrying `when: "photos.saveToLibrary"` (iOS
+// NSPhotoLibraryAddUsageDescription, Android WRITE_EXTERNAL_STORAGE up to API 28, in declarations/photos.json) are written
+// only when it is true, and so is the save's Android switch (the `<application>` meta-data
+// `org.astryx.platform.photos.saveToLibrary`); without them `saveToLibrary` answers `not-declared`.
+//
 // `android.cleartextPolicy` and `android.imagePipeline` (optional booleans): the install
 // hooks' `<application>` meta-data opt-outs (README "Install hooks") — `false` writes `disabled`, `true` writes `on`, unset
-// leaves the app's own entry; the Preview one only with the `preview` capability listed.
+// leaves the app's own entry.
 //
 // The options' shape is options.schema.json (keys, types, the scheme's grammar, the project hosts' shape): normalize()
 // validates against it first (schema.js, no dependency) and fails on the first problem, an unknown key listing the allowed
@@ -80,7 +86,7 @@ const RESERVED = CAPABILITIES.filter(name => JSON.parse(fs.readFileSync(path.joi
 const CAPABILITY_LISTING = CAPABILITIES.map(name => (JSON.parse(fs.readFileSync(path.join(DECLARATIONS, `${name}.json`), 'utf8')).internal ? `${name} (host-only: the host app)` : name)).join(', ');
 const PODFILE_MARK = '# @astryxdesign/react-native capabilities';
 const NETWORK_CONFIG = 'astryx_network_security_config';
-// The install hooks' `<application>` meta-data (core's plain-http rule; the Preview capability's image pipeline).
+// The install hooks' `<application>` meta-data (core's plain-http rule; the project host capability's image pipeline).
 const CLEARTEXT_POLICY_META = 'org.astryx.platform.cleartextPolicy';
 /** The launch link's appearance opt-in (AstryxAppearance; core's AstryxLaunchLinkAppearance.kt / AstryxAppearance.mm). */
 const APPEARANCE_LAUNCH_LINK_META = 'org.astryx.platform.appearance.launchLinkParameter';
@@ -89,6 +95,8 @@ const IMAGE_PIPELINE_META = 'org.astryx.platform.imagePipeline';
 /** The camera's video-sound switch (AstryxCameraVideoAudio.mm / CameraVideoAudio.kt): present, video records sound. */
 const CAMERA_VIDEO_AUDIO_KEY = 'AstryxCameraVideoAudio';
 const CAMERA_VIDEO_AUDIO_META = 'org.astryx.platform.camera.videoAudio';
+/** The photo library's add-only save switch on Android (AstryxPhotoLibraryWork.kt; iOS reads the usage string itself). */
+const PHOTOS_SAVE_TO_LIBRARY_META = 'org.astryx.platform.photos.saveToLibrary';
 
 /** One capability's declarations (format version 1; keys the plugin does not read are ignored: the format is versioned). */
 function declarations(name) {
@@ -136,6 +144,9 @@ function normalize(options, context = {}) {
     capabilities.includes('camera') &&
     (camera.videoAudio === true ||
       false);
+  const photos = given.photos ?? {};
+  if (Object.keys(photos).length && !capabilities.includes('photos')) warnings.push('photos options are set but the photos capability is not listed: they are ignored');
+  const photosSaveToLibrary = capabilities.includes('photos') && photos.saveToLibrary === true;
   // The extensions: each a package name or an app-relative directory (the schema: non-empty strings), its declaration
   // read and validated; a declaration that fails validation, a package that is not an extension and two packages
   // declaring one extension name fail.
@@ -182,7 +193,7 @@ function normalize(options, context = {}) {
     // option (`camera:camera.videoAudio`) counts when its capability is listed and the option is on.
     const active = owner => {
       const [name, when] = owner.startsWith('ext:') ? [owner] : owner.split(':');
-      return name === 'core' || owner.startsWith('ext:') || (capabilities.includes(name) && (!when || optionOn({capabilities, camera: {videoAudio: cameraVideoAudio}}, when)));
+      return name === 'core' || owner.startsWith('ext:') || (capabilities.includes(name) && (!when || optionOn({capabilities, camera: {videoAudio: cameraVideoAudio}, photos: {saveToLibrary: photosSaveToLibrary}}, when)));
     };
     const label = owner => (owner.startsWith('ext:') || !owner.includes(':') ? owner : `${owner.split(':')[0]} (with ${owner.split(':')[1]})`);
     if (!owners.some(active)) warnings.push(`permissions.${key} is set but ${owners.map(label).join(' / ')} is not ${owners.some(owner => !owner.startsWith('ext:') && owner.includes(':')) ? 'on' : 'listed'}: it is ignored`);
@@ -202,12 +213,7 @@ function normalize(options, context = {}) {
   const web = given.web ?? {};
   if (Object.keys(web).length && !capabilities.includes('web')) warnings.push('web options are set but the web capability is not listed: they are ignored');
   const android = given.android ?? {};
-  // The project host keeps projects' images apart through the pipeline's per-project cache keys (core's install hook,
-  // images/ProjectCacheKey): an app that hosts Preview cannot turn it off — a hard error naming the key, not a warning.
   // The plain-http rule (cleartextPolicy) off is the app's call, but it widens every OkHttp client to plain http: a warning.
-  if (capabilities.includes('preview') && android.imagePipeline === false) {
-    fail("android.imagePipeline: false cannot be set with the preview capability listed: the project host's per-project image cache is what keeps projects' images apart; remove the key (or the preview capability)");
-  }
   if (android.cleartextPolicy === false) warnings.push('android.cleartextPolicy: false turns the plain-http rule off for every React Native OkHttp client in the app (plain http to any host, not only development servers): keep it on unless the app needs cleartext elsewhere');
   const ios = given.ios ?? {};
   const appearance = given.appearance ?? {};
@@ -230,6 +236,8 @@ function normalize(options, context = {}) {
     ios: {prebuiltCore: ios.prebuiltCore === true, hermes: ios.hermes === 'stock' ? 'stock' : 'tuned'},
     /** The camera's options: `videoAudio`, video records sound (the camera listed and the option on). */
     camera: {videoAudio: cameraVideoAudio},
+    /** The photos capability's options: `saveToLibrary`, the add-only save (photos listed and the option on). */
+    photos: {saveToLibrary: photosSaveToLibrary},
     /** The launch link's query parameter (AstryxAppearance), or null: not opted in (the app's own entry stays). */
     appearance: {launchLinkParameter: appearance.launchLinkParameter ?? null},
     android: {
@@ -490,7 +498,7 @@ function applyAndroidManifest(manifestRoot, rawOptions, context) {
     const current = (attr(main, 'android:configChanges') ?? '').split('|').filter(Boolean);
     main.$['android:configChanges'] = [...new Set([...current, ...changes])].join('|');
   }
-  // The Preview capability: cleartext to development servers (the plain-http rule narrows it in code).
+  // The project host capability: cleartext to development servers (the plain-http rule narrows it in code).
   if (decls.some(decl => decl.android.cleartextNetworkConfig) && !attr(application, 'android:networkSecurityConfig')) {
     application.$['android:networkSecurityConfig'] = `@xml/${NETWORK_CONFIG}`;
   }
@@ -515,6 +523,13 @@ function applyAndroidManifest(manifestRoot, rawOptions, context) {
     if (node) node.$['android:value'] = 'on';
     else application['meta-data'].push({$: {'android:name': CAMERA_VIDEO_AUDIO_META, 'android:value': 'on'}});
   }
+  // The photo library's add-only save: the switch the module reads, with WRITE_EXTERNAL_STORAGE above (`when`).
+  if (options.photos.saveToLibrary) {
+    application['meta-data'] = (application['meta-data'] ?? []).map(node => ({...node, $: {...node.$}}));
+    const node = named(application['meta-data'], PHOTOS_SAVE_TO_LIBRARY_META);
+    if (node) node.$['android:value'] = 'on';
+    else application['meta-data'].push({$: {'android:name': PHOTOS_SAVE_TO_LIBRARY_META, 'android:value': 'on'}});
+  }
   // The launch link's appearance (AstryxAppearance): the query parameter's name, set exactly when given.
   if (options.appearance.launchLinkParameter) {
     application['meta-data'] = (application['meta-data'] ?? []).map(node => ({...node, $: {...node.$}}));
@@ -525,13 +540,6 @@ function applyAndroidManifest(manifestRoot, rawOptions, context) {
   return root;
 }
 
-/** Problems in the app's own Android manifest that the plugin does not fix (the app owns them). */
-function androidWarnings(manifestRoot, rawOptions, context) {
-  const options = normalize(rawOptions, context);
-  if (!options.capabilities.includes('web')) return [];
-  const warnings = [];
-  return warnings;
-}
 
 /**
  * One notice per listed extension and platform naming the permissions its declaration carries — what the plugin writes
@@ -552,7 +560,7 @@ function extensionNotices(rawOptions, context) {
 }
 
 const NETWORK_CONFIG_XML = `<?xml version="1.0" encoding="utf-8"?>
-<!-- Written by @astryxdesign/react-native's config plugin for the Preview capability: cleartext is
+<!-- Written by @astryxdesign/react-native's config plugin for the project host capability: cleartext is
      permitted because Android's network security config cannot name the local network (a development server on the
      LAN); the package's plain-http rule (AstryxCleartextPolicy) narrows it in code to this device and the local network. -->
 <network-security-config>
@@ -567,7 +575,7 @@ const NETWORK_CONFIG_XML = `<?xml version="1.0" encoding="utf-8"?>
 // ---- For host adapters -----------------------------------------------------------------------------------------------
 
 /**
- * The plugin's options from the app's package.json `astryx` block (the keys beside `shell`, `preview` and `stage`: the
+ * The plugin's options from the app's package.json `astryx` block (the keys beside `shell` and the other blocks: the
  * same options the shell generator hands the plugin), for an app.json entry that gives none. null without a block.
  */
 function packageOptions(projectRoot) {
@@ -578,7 +586,7 @@ function packageOptions(projectRoot) {
     return null;
   }
   if (!pkg?.astryx || typeof pkg.astryx !== 'object' || Array.isArray(pkg.astryx)) return null;
-  const {shell, preview, stage, ...options} = pkg.astryx;
+  const {shell, stage, ...options} = pkg.astryx;
   return Object.keys(options).length ? options : null;
 }
 
@@ -593,7 +601,6 @@ module.exports.applyAndroidManifest = applyAndroidManifest;
 module.exports.normalize = normalize;
 module.exports.optionOn = optionOn;
 module.exports.packageOptions = packageOptions;
-module.exports.androidWarnings = androidWarnings;
 module.exports.extensionNotices = extensionNotices;
 module.exports.CAPABILITIES = CAPABILITIES;
 module.exports.CAPABILITY_LISTING = CAPABILITY_LISTING;

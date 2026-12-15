@@ -5,7 +5,7 @@
 // hears it through the seam's events (AstryxTabsHostView.mm is React Native's).
 //
 // The host owns an AstryxTabBarController. Containment is the stack host's: when the host reaches a window the
-// controller becomes a child of the nearest view controller above it (the responder chain; the Preview boundary is a
+// controller becomes a child of the nearest view controller above it (the responder chain; the project boundary is a
 // controller of its own, §9) and its view goes inside the host, at its bounds; leaving the window undoes it; the engine
 // deleting the host (-tearDown) tears it down. Each tab screen the engine hands over is one tab (the host does not add it
 // as a subview: the tab holds the screen's view controller, AstryxTabScreenSurfaceView.mm); the accessory it hands over
@@ -639,7 +639,7 @@ static void AstryxApplyBadgeColors(UITabBarItem *item, AstryxTabScreenSurfaceVie
 
 #pragma mark Containment (the stack host's)
 
-/** The nearest view controller above the host; in a Preview project, its container (the walk never goes further). */
+/** The nearest view controller above the host; in a hosted project, its container (the walk never goes further). */
 - (UIViewController *)parentController
 {
   return AstryxEnclosingViewController(self);
@@ -664,7 +664,7 @@ static void AstryxApplyBadgeColors(UITabBarItem *item, AstryxTabScreenSurfaceVie
     _tabBar.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [self addSubview:_tabBar.view];
     [_tabBar didMoveToParentViewController:parent];
-    // Inside a Preview project the tabs never decide the app's status bar (the forwarding skips them anyway).
+    // Inside a hosted project the tabs never decide the app's status bar (the forwarding skips them anyway).
     if (AstryxBoundaryForController(_tabBar) == nil) {
       AstryxStatusBarRegisterController(_tabBar);
       AstryxStatusBarSetNeedsUpdate(self);

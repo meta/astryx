@@ -18,7 +18,7 @@ import {IconSetPrefetch} from '../platform/capabilities/icons';
 import {
   hasInspectChannel,
   PreviewInspectBridge,
-} from '../platform/inspect/previewBridge';
+} from '../platform/inspect/inspectBridge';
 import {useSystemSettings} from '../platform/useSystemSettings';
 import {shellFontRegistry} from '../shell/fonts';
 import type {FontRegistry} from './fonts';
@@ -56,7 +56,7 @@ export interface AstryxProviderProps {
   mode?: ModePreference;
   /**
    * The faces the app registered, family → weight → PostScript name (`fonts.ts`). Default: the parent provider's, else the
-   * table a host published in this runtime before the bundle ran (the host app's Preview prelude: a previewed project
+   * table a host published in this runtime before the bundle ran (the host app's host prelude: a previewed project
    * needs no `fonts` prop), else none (system faces).
    */
   fonts?: FontRegistry;
@@ -133,7 +133,7 @@ export function useProviderValue(
       width: base?.width ?? width,
       textScale: textScaleOverride ?? fontScale,
       textScaleOverride,
-      // No `fonts` anywhere up the tree: the table a host published before the bundle (the Preview prelude's), else the
+      // No `fonts` anywhere up the tree: the table a host published before the bundle (the host prelude's), else the
       // registry the generated shell derived from the app's font files, when its pre-entry registered one
       // (src/shell/fonts.ts); undefined otherwise.
       fonts:
@@ -202,8 +202,8 @@ export function AstryxProvider({
     textScaleOverride,
     tokens,
   });
-  // Astryx Preview: inside a preview project whose host offers the inspector channel, the root provider records the
-  // project's components for the host's inspector (platform/inspect/previewBridge). Never mounted in an ordinary app.
+  // Inside a hosted project whose host offers the inspector channel, the root provider records the
+  // project's components for the host's inspector (platform/inspect/inspectBridge). Never mounted in an ordinary app.
   // SheetModalScope: the drawn BottomSheets of this tree share one iOS window (BottomSheet/internal/modalHost).
   // The theme's icon masks go into the platform's icon cache as the theme is chosen, so a menu's icons are all in its
   // first frame (platform/capabilities/icons.tsx); nothing where the platform's icon view is not linked.

@@ -6,7 +6,7 @@
 // symbol) — a longer glyph NAME draws nothing rather than its letters (the item then shows its title or label).
 //
 // Image URIs go through core's AstryxIconCache — never a fetch or file read of this file's own — so a bar item keeps the
-// Preview boundary every other icon keeps: a Preview project's screen draws a bundled name, data:, or a file it may read,
+// Project boundary every other icon keeps: a hosted project's screen draws a bundled name, data:, or a file it may read,
 // and no remote image (no request, no answer from the app's cache); the app's runtime may draw any. Remote images use the
 // cache's ephemeral session (status 200 only; redacted logs) and are shared with the app's other icons.
 #import "AstryxNavigationIcon.h"
@@ -25,11 +25,6 @@ NSString *AstryxNavigationRuntimeNamespace(UIView *view)
   if (ns != nil) return ns;
   // Defence in depth: the registry missed (a draining project's evicted registry, or a view the lookup does not know),
   // but the view is inside a project host view: load as a project that may read no file, never as the app.
-  Class previewHost = NSClassFromString(@"AstryxPreviewHostView");
-  if (previewHost == Nil) return nil;
-  for (UIView *ancestor = view.superview; ancestor != nil; ancestor = ancestor.superview) {
-    if ([ancestor isKindOfClass:previewHost]) return AstryxNavigationUnresolvedProject;
-  }
   return nil;
 }
 

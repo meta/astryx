@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The component's contract: core's documentation (packages/core/src/Breadcrumbs/BreadcrumbItem.doc.mjs) with this library's additions (./BreadcrumbItem.additions.ts).
-// upstream commit 01b75141fcfb7a0e3c8dfa4dcc8c66b5eba38746 (core 0.7.17)
+// Written against core 0.7.17.
 // web-only, not offered here:
 //   menu (menus on BreadcrumbItem stay off in v1 (DECISIONS A3): the options-or-elements union is not portable)
 //   menuSize (only sizes the menu, which is off in v1 (DECISIONS A3))

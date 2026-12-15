@@ -5,7 +5,7 @@
 // boxes come back upright. Where the current revision cannot run (no Neural Engine: the simulator), revision 1 does. Vision's boxes are normalized with the origin at the bottom left; they are turned into
 // upright pixels with the origin at the top left. Codes are sorted top to bottom, then leading to trailing.
 //
-// A Preview project's runtime asks the Preview boundary first: the decoder is camera-class (the policy's `camera`
+// A hosted project's runtime asks the project boundary first: the decoder is camera-class (the policy's `camera`
 // bucket), so `decodeImage` passes the camera's consent through core's gate
 // (AstryxCapabilityGate) as AstryxPermissions does, and a refusal resolves `not-allowed`. The app's own runtime, and
 // every runtime in an app without a policy, pass straight through.
@@ -86,11 +86,11 @@ static AstryxBarcodeSeamDecodeImageResult *Result(NSString *status, NSArray<Astr
     return;
   }
   NSURL *target = [uri hasPrefix:@"/"] ? [NSURL fileURLWithPath:uri] : [NSURL URLWithString:uri];
-  // A Preview project reads only its own files (the temporary directory, its AstryxFiles cache, the app's package), as
+  // A hosted project reads only its own files (the temporary directory, its AstryxFiles cache, the app's package), as
   // its file:// requests do; the app's runtime reads any path.
   NSString *ns = _namespaceProvider();
   if (target != nil && target.isFileURL && !AstryxNamespaceMayReadFile(ns, target)) {
-    resolve(Result(@"failed", nil, CGSizeZero, @"not-allowed", @"A Preview project decodes only its own files (its cache or a picked photo)."));
+    resolve(Result(@"failed", nil, CGSizeZero, @"not-allowed", @"A hosted project decodes only its own files (its cache or a picked photo)."));
     return;
   }
   // The camera's consent (see the header): nothing is read before the person has allowed it.

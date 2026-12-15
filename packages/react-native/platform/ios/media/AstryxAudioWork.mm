@@ -37,11 +37,11 @@
 //   album, artwork, duration, elapsed time, rate) and receives MPRemoteCommandCenter's play, pause, toggle, skip
 //   ±skipInterval, scrubbing and rate commands (lock screen, Control Center, Dynamic Island, headphones, CarPlay).
 //   Closing it hands the card to the `nowPlaying` player that started last among those still open, else clears it.
-// - Runtimes: one module instance serves each runtime (the app's, and each project Astryx Preview runs), but the players'
+// - Runtimes: one module instance serves each runtime (the app's, and each project a project host runs), but the players'
 //   index, the Now Playing card, the remote-command targets and the audio session are one per process
 //   (AstryxAudioRegistry.h). The targets are installed once per process and dispatch through the registry to the
 //   current claim's module; a module's invalidation closes only its own players and claims, and the session is
-//   deactivated only when no runtime has an open player — so a Preview project's teardown never takes the app's
+//   deactivated only when no runtime has an open player — so a hosted project's teardown never takes the app's
 //   lock-screen controls away.
 // - Video (version 2, `video`): AstryxVideoView renders the player by id (AstryxAudioRegistry.h); while picture in
 //   picture shows it, leaving the app does not pause it.
@@ -52,12 +52,12 @@
 // - Peak levels (version 4): `levels` reads a local file off the main thread (a utility queue;
 //   AstryxAudioLevels.h: AVAssetReader to float PCM, each frame at its loudest channel, one peak per `perSamples` frames, no size cap,
 //   memory in proportion to the output); `progress` streams chunks through `onLevels`; `cancelLevels` and the module's
-//   invalidation stop reads. Remote URLs are refused `bad-source`; a Preview project reads only files it may read
+//   invalidation stop reads. Remote URLs are refused `bad-source`; a hosted project reads only files it may read
 //   (AstryxNamespaceMayReadFile), as `open` plays them.
 // - Levels of in-memory bytes (version 5): `appendLevelsBytes` decodes each base64 slice into this
 //   module's memory under its request id (never a file); `levels` with `bytes: true` hands those slices to the reader
 //   (an AVURLAsset whose resource loader serves them) and lets go of them; `cancelLevels` and invalidation free staged
-//   slices too. A Preview project stages only bytes it already holds (each runtime has its own module and staging).
+//   slices too. A hosted project stages only bytes it already holds (each runtime has its own module and staging).
 #import "AstryxAudioLevels.h"
 #import "AstryxAudioWork.h"
 #import "AstryxAudioRegistry.h"
@@ -322,7 +322,7 @@ static BOOL AstryxAudioTrackControls(NSString *remoteControls, NSUInteger count)
 }
 
 /**
- * `uri` as a URL this runtime may play, or nil with `reason`/`message`: a URL with a scheme, and in a Preview project a
+ * `uri` as a URL this runtime may play, or nil with `reason`/`message`: a URL with a scheme, and in a hosted project a
  * file it may read (its temporary directory, its AstryxFiles cache, the app's package: AstryxNamespaceMayReadFile), as on
  * Android (AstryxProjectNetworking.isAllowedLocalUri) and as its file:// fetches.
  */
@@ -335,7 +335,7 @@ static BOOL AstryxAudioTrackControls(NSString *remoteControls, NSUInteger count)
   }
   NSString *ns = _storageNamespace();
   if (url.isFileURL && ![ns isEqualToString:@"app"] && !AstryxNamespaceMayReadFile(ns, url)) {
-    *message = @"A Preview project plays only its own files";
+    *message = @"A hosted project plays only its own files";
     return nil;
   }
   return url;
@@ -414,7 +414,7 @@ static NSArray<AstryxAudioSeamQueueItem *> *AstryxAudioQueueOf(AstryxAudioSeamOp
   entry.lastSent = @"";
   entry.contentType = request.contentType;
   entry.maxBitrate = MAX(0, request.maxBitrate.doubleValue);
-  // The media cache is the app's: a Preview project's `cache` is ignored.
+  // The media cache is the app's: a hosted project's `cache` is ignored.
   entry.cache = request.cache.boolValue && [ns isEqualToString:@"app"];
   entry.forwardBuffer = MAX(0, request.forwardBuffer.doubleValue);
   if (drmType.length > 0) {
@@ -501,7 +501,7 @@ static NSArray<AstryxAudioSeamQueueItem *> *AstryxAudioQueueOf(AstryxAudioSeamOp
   }
   NSString *ns = _storageNamespace();
   if (reader == nil && ![ns isEqualToString:@"app"] && !AstryxNamespaceMayReadFile(ns, url)) {
-    resolve(failure(@"bad-source", @"A Preview project reads only its own files"));
+    resolve(failure(@"bad-source", @"A hosted project reads only its own files"));
     return;
   }
   if (reader == nil) reader = [[AstryxAudioLevelsReader alloc] initWithURL:url perSamples:(NSUInteger)perSamples chunkLevels:progress ? kLevelsChunk : 0];
@@ -578,9 +578,9 @@ static NSArray<AstryxAudioSeamQueueItem *> *AstryxAudioQueueOf(AstryxAudioSeamOp
              resolve:(void (^)(AstryxAudioSeamModeResult *))resolve
               reject:(AstryxSeamReject)reject
 {
-  // The policy is the process's: only the app's own runtime sets it (a Preview project plays inside the app's policy).
+  // The policy is the process's: only the app's own runtime sets it (a hosted project plays inside the app's policy).
   if (![_storageNamespace() isEqualToString:@"app"]) {
-    resolve(AstryxAudioModeAnswer(@"not-allowed", @"A Preview project may not change the app's audio mode"));
+    resolve(AstryxAudioModeAnswer(@"not-allowed", @"A hosted project may not change the app's audio mode"));
     return;
   }
   AVAudioSessionCategory category = nil;
@@ -799,7 +799,7 @@ static AstryxAudioSeamCacheResult *AstryxCacheResult(NSString *status, NSString 
   NSURL *url = [NSURL URLWithString:request.uri];
   NSString *scheme = url.scheme.lowercaseString;
   if (![_storageNamespace() isEqualToString:@"app"]) {
-    resolve(AstryxCacheResult(@"error", @"not-allowed", @"The media cache is the app's; a Preview project does not fill it"));
+    resolve(AstryxCacheResult(@"error", @"not-allowed", @"The media cache is the app's; a hosted project does not fill it"));
     return;
   }
   if (![scheme isEqualToString:@"https"] && ![scheme isEqualToString:@"http"]) {
@@ -1255,7 +1255,7 @@ static UIImage *_Nullable AstryxArtworkThumbnail(NSData *_Nullable data)
 }
 
 /**
- * The lock screen's artwork: fetched through the calling runtime's own networking (a Preview project's session, cookie
+ * The lock screen's artwork: fetched through the calling runtime's own networking (a hosted project's session, cookie
  * jar and identity — never the app's shared jar), and a project's `file://` artwork only from files it may read; a
  * refused image is skipped, never failing the open. Any size is taken: it is decoded as a
  * thumbnail at most 1024 px on its long side (ImageIO), so memory is bounded structurally, never by refusing a file.
@@ -1266,7 +1266,7 @@ static UIImage *_Nullable AstryxArtworkThumbnail(NSData *_Nullable data)
   if (url == nil) return;
   BOOL project = ![ns isEqualToString:@"app"];
   if (url.isFileURL && project && !AstryxNamespaceMayReadFile(ns, url)) {
-    os_log_info(AstryxAudioLog(), "artwork skipped: a Preview project shows only its own files");
+    os_log_info(AstryxAudioLog(), "artwork skipped: a hosted project shows only its own files");
     return;
   }
   NSURLSession *session = AstryxSessionForNamespace(project ? ns : @"app");

@@ -2,13 +2,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // Rule H1 — process-wide state in the natives is declared, scoped and listed. Two React Native hosts share one process
-// when the host app runs a Preview project (the app's runtime beside the project's), so anything a native keeps
+// when the host app runs a hosted project (the app's runtime beside the project's), so anything a native keeps
 // outside its own instance — a static variable, a singleton, a Kotlin `object` or `companion object` member, a Java
 // static field — is shared by every host at once. Each such place must be keyed by the host (its namespace or its
 // ReactContext), be a single slot that checks who owns it, or be process-wide by nature (the window, the device, an OS
 // table), and it must say so in scripts/host-state.json: the file, the symbol and its scope. An unlisted mutable static
 // fails this check; so does a listed one that is gone (the list stays true). The README's "Two hosts, one process"
-// section (under "Preview boundary") is the rule in prose. Run by `npm run platform:check:host-state` (platform:verify).
+// section (under "project boundary") is the rule in prose. Run by `npm run platform:check:host-state` (platform:verify).
 //
 //   Scopes: `per-namespace` (keyed by the runtime namespace), `per-host` (keyed by the host's ReactContext or its
 //   namespace resolved from a view), `one-slot` (one at a time for the process, with an owner check), `process` (one
@@ -27,10 +27,10 @@
 // Known gaps (by construction; the README's "Two hosts, one process" names the audit that covers them):
 // - React Native's own core modules a project runtime is served (`ui`: Appearance, StatusBarManager, DevSettings,
 //   PlatformConstants, I18nManager, AlertManager, LinkingManager, …) keep their process-wide state in React Native,
-//   outside these sources: which of them the Preview package scopes per project (I18nManager, AlertManager,
+//   outside these sources: which of them the project host's package scopes per project (I18nManager, AlertManager,
 //   LinkingManager, ActionSheetManager, DialogManagerAndroid, PlatformConstants, the image loaders, WebSocket) and
 //   which stay React Native's one-per-process (Appearance's colour scheme, StatusBarManager, DevSettings) is the
-//   policy table's business (AstryxPreviewPolicy.mm, AstryxProjectModules.mm; Android AstryxProjectModules.kt).
+//   policy table's business (the project host's module tables on iOS and Android).
 // - State an immutable-typed memo reaches through (a `static NSDictionary *` whose values are mutable objects) is not
 //   seen; none exists today. Likewise a Kotlin `val` typed as an interface whose implementation is mutable, a
 //   `by lazy` whose body spans lines, a `val` of a function type closing over a `var`, or a `val` of a third-party

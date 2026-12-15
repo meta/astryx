@@ -330,7 +330,7 @@ The per-view list, token by token, is the "Theme tokens that reach the native co
 - **Themes are objects, not CSS.** `theme` takes a `ThemeDefinition`. The web package's runtime `defineTheme()`
   objects, its built CSS and its stylesheets are not read; `tokenOverridesFromCssVariables` (section 5) carries colour,
   radius, spacing and size values only.
-- **Fonts in Preview.** A project opened in the host app's Preview can use only the families in
+- **Fonts in a project host.** A project opened in a project host can use only the families in
   `ASTRYX_HOST_FONTS`; it cannot register its own typeface there (a theme naming another family draws the next one in
   its list, else the system face). A standalone build registers its own fonts (section 2).
 - **Component overrides** apply to the drawn components in `COMPONENT_OVERRIDE_TARGETS` only. The built-in themes'

@@ -21,7 +21,7 @@
 // (`allowsPageStorage` is read as false whatever the caller said: DOM storage off, the page-storage-off script, the
 // HTTP cache not read), so a page can leave only its cookies and HTTP-cache entries there; the clear empties the
 // default profile's web storage, HTTP cache and HTTP-auth entries and never its cookies; the fallback is logged once
-// per process, and `AstryxWebViewInfo`'s `pageProfile` constant reads false so an app can tell. Preview projects are
+// per process, and `AstryxWebViewInfo`'s `pageProfile` constant reads false so an app can tell. Hosted projects are
 // unchanged: a project's web views share the project's profile (`astryx-<namespace>`) with the project's fetch by
 // design (the project is the isolation unit; its `clear()` is the project's own sign-out).
 package org.astryx.platform.web

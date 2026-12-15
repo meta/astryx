@@ -14,7 +14,7 @@
 //   (`showsLargeContentViewer`, React Native's accessibilityShowsLargeContentViewer). Only a React Native view is
 //   written to (a native host's own views between the glyph and its press, such as a glass effect's content view, are
 //   walked through), and the walk stops at the surface's root view, so a view never writes to a UIKit host's view or
-//   past its own surface (a Preview project's runtime cannot reach the app's chrome). This view's moves and layout
+//   past its own surface (a hosted project's runtime cannot reach the app's chrome). This view's moves and layout
 //   (where React Native sets the mirroring transform) reach the surface.
 #import "AstryxVectorView.h"
 

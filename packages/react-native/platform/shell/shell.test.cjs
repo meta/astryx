@@ -13,16 +13,16 @@ const path = require('node:path');
 const {test} = require('node:test');
 
 const shell = require('./index');
-const {normalizeShell, normalizePreview, readManifest, PREVIEW_KEYS} = require('./manifest');
+const {normalizeShell, readManifest} = require('./manifest');
 const {normalizePbxproj, parsePbxproj} = require('./format');
 const cli = require('./cli');
 const {staticFont, variableFont} = require('./fonts.fixtures.cjs');
 const {decodePng, encodePng} = require('./png');
 const manifestModule = require('./manifest');
 
-/** Whether this tree carries the preview capability (the open package's export leaves it out: scripts/preview-paths.json). */
+/** Whether this tree carries the project host capability (the open package's export leaves it out). */
 const HAS_PREVIEW = fs.existsSync(path.join(__dirname, '..', 'declarations', 'preview.json'));
-const NO_PREVIEW = HAS_PREVIEW ? false : 'this tree has no preview capability';
+const NO_PREVIEW = HAS_PREVIEW ? false : 'this tree has no project host capability';
 
 const MANIFEST = {
   capabilities: ['camera', 'media', 'web'],
@@ -190,31 +190,6 @@ test('readManifest: the plugin options are the plugin\'s, with no warning; a mis
   assert.throws(() => readManifest(root), /unknown capabilities nope/);
 });
 
-test('readManifest: astryx.preview is checked here (not handed to the plugin) and returned; absent, it is null', () => {
-  const root = fixture();
-  assert.equal(readManifest(root).preview, null);
-  const preview = {module: 'Sample', name: 'Sample app', port: 8090, entry: 'index.js', requires: ['AstryxFilePicker', 'AstryxFilePicker'], ignoreHostCheck: false, fonts: {Inter: {400: 'Inter-Regular', 700: 'Inter-Bold'}}};
-  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({name: 'x', astryx: {...MANIFEST, preview}}));
-  const manifest = readManifest(root);
-  assert.deepEqual(manifest.preview, {...preview, requires: ['AstryxFilePicker']});
-  assert.equal('preview' in manifest.pluginOptions, false);
-  assert.deepEqual(manifest.plugin.capabilities, ['camera', 'media', 'web']);
-  assert.deepEqual(PREVIEW_KEYS, ['module', 'name', 'port', 'entry', 'requires', 'ignoreHostCheck', 'fonts', 'launch']);
-  assert.deepEqual(normalizePreview({launch: {backgroundColor: '#1A2B3C'}}), {launch: {backgroundColor: '#1a2b3c'}});
-  assert.deepEqual(normalizePreview({launch: {}}), {launch: {}});
-  assert.throws(() => normalizePreview({launch: {backgroundColor: 'red'}}), /launch\.backgroundColor must be a hex colour/);
-  assert.throws(() => normalizePreview({launch: {image: 'splash.png'}}), /astryx\.preview\.launch has unknown keys image/);
-  assert.throws(() => normalizePreview({launch: '#fff'}), /astryx\.preview\.launch must be an object/);
-  assert.deepEqual(normalizePreview({}), {});
-  assert.deepEqual(normalizePreview({requires: ['A']}), {requires: ['A']});
-  assert.throws(() => normalizePreview({require: ['A']}), /astryx\.preview has unknown keys require/);
-  assert.throws(() => normalizePreview({port: 70000}), /astryx\.preview\.port must be an integer from 1 to 65535/);
-  assert.throws(() => normalizePreview({requires: 'AstryxFilePicker'}), /astryx\.preview\.requires must be an array of non-empty strings/);
-  assert.throws(() => normalizePreview({ignoreHostCheck: 'yes'}), /ignoreHostCheck must be true or false/);
-  assert.throws(() => normalizePreview({fonts: {Inter: {bold: 'Inter-Bold'}}}), /astryx\.preview\.fonts\.Inter\.bold must be a weight/);
-  assert.throws(() => normalizePreview({module: 'not a module'}), /astryx\.preview\.module must be an AppRegistry module name/);
-  assert.throws(() => normalizePreview([]), /astryx\.preview must be an object/);
-});
 
 // ---- Generation --------------------------------------------------------------------------------------------------------------
 
@@ -280,7 +255,7 @@ test('iOS: the template project with the manifest, the launch keys, the fonts, t
   // without the opt-in it is the app's own Apple key.
   const plugin = require('../plugin');
   const micKey = {...MANIFEST.shell, ios: {...MANIFEST.shell.ios, infoPlist: {NSMicrophoneUsageDescription: 'Talk to the app.'}}};
-  assert.throws(() => manifestModule.normalizeShell(micKey, {capabilities: ['camera'], options: plugin.normalize({capabilities: ['camera'], camera: {videoAudio: true}})}), /written by the config plugin for a capability this app links: set it through astryx.web \/ astryx.camera \/ astryx.permissions/);
+  assert.throws(() => manifestModule.normalizeShell(micKey, {capabilities: ['camera'], options: plugin.normalize({capabilities: ['camera'], camera: {videoAudio: true}})}), /written by the config plugin for a capability this app links: set it through astryx.web \/ astryx.camera \/ astryx.photos \/ astryx.permissions/);
   assert.equal(manifestModule.normalizeShell(micKey, {capabilities: ['camera'], options: plugin.normalize({capabilities: ['camera']})}).ios.infoPlist.NSMicrophoneUsageDescription, 'Talk to the app.');
   assert.throws(() => manifestModule.normalizeShell({...MANIFEST.shell, ios: {...MANIFEST.shell.ios, infoPlist: {AstryxCameraVideoAudio: true}}}, {capabilities: ['camera'], options: plugin.normalize({capabilities: ['camera']})}), /written by the config plugin/);
   // CFBundleName: the template's $(PRODUCT_NAME) unless the app sets its own; the display name stays the manifest's.
@@ -424,7 +399,7 @@ test('Android: the template project with the manifest, the launch meta-data, the
   assert.match(manifest, /<data android:scheme="artifactsrnastryx" \/>\n\s*<data android:host="open" \/>/);
   assert.match(manifest, /android:name="android.permission.CAMERA"/);
   assert.match(manifest, /android:configChanges="[^"]*\|fontScale"/);
-  assert.doesNotMatch(manifest, /networkSecurityConfig/); // no preview capability listed
+  assert.doesNotMatch(manifest, /networkSecurityConfig/); // no project host capability listed
   // No android:defaultLocale (AST-082 FR5/FR5b: on the emulator it made results depend on the order screens ran in and
   // emptied the locale list, so plural calls threw); the generator never writes it and the manifest has no key for it.
   assert.doesNotMatch(manifest, /defaultLocale/);

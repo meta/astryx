@@ -132,7 +132,7 @@ export function exportedConstant(text, name) {
   return match ? Number(match[1]) : null;
 }
 
-/** Whether the header's `Stability:` is `dev-only` (a test-only native piece: Debug builds, never served to a Preview project). */
+/** Whether the header's `Stability:` is `dev-only` (a test-only native piece: Debug builds, never served to a hosted project). */
 export function isDevOnly(text) {
   return /Stability:\s*dev-only\b/.test(header(text));
 }
@@ -220,7 +220,7 @@ export function contractOf(relative, text) {
     spec: relative,
     revision,
     platforms: platformsOf(text),
-    // `Stability: dev-only` in the header: a test-only native piece (Debug builds; never served to a Preview project).
+    // `Stability: dev-only` in the header: a test-only native piece (Debug builds; never served to a hosted project).
     ...(isDevOnly(text) ? {devOnly: true} : null),
     ...hashesOf(text),
   };

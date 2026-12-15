@@ -133,6 +133,21 @@ public data class AstryxPhotoLibrarySeamPhotoCancelExportResult(
   public val message: String,
 )
 
+/** A value record (immutable). */
+public data class AstryxPhotoLibrarySeamPhotoSaveRequest(
+  public val uri: String,
+  public val mediaType: String,
+)
+
+/** A value record (immutable). */
+public data class AstryxPhotoLibrarySeamPhotoSaveResult(
+  public val status: String,
+  public val reason: String,
+  public val message: String,
+  public val idField: String,
+  public val mediaType: String,
+)
+
 /** AstryxPhotoLibrary's methods (platforms: android, ios). Async results settle once, through the promise. */
 public interface AstryxPhotoLibraryModule {
   /** `getConstants`. */
@@ -168,6 +183,10 @@ public interface AstryxPhotoLibraryModule {
   /** `cancelExport` (optional in the spec: the default reports it unsupported). */
   public fun cancelExport(request: AstryxPhotoLibrarySeamPhotoCancelExportRequest, promise: AstryxSeamPromise<AstryxPhotoLibrarySeamPhotoCancelExportResult>) {
     throw UnsupportedOperationException("AstryxPhotoLibrary.cancelExport is not implemented on this platform")
+  }
+  /** `saveToLibrary` (optional in the spec: the default reports it unsupported). */
+  public fun saveToLibrary(request: AstryxPhotoLibrarySeamPhotoSaveRequest, promise: AstryxSeamPromise<AstryxPhotoLibrarySeamPhotoSaveResult>) {
+    throw UnsupportedOperationException("AstryxPhotoLibrary.saveToLibrary is not implemented on this platform")
   }
   /** Where the module sends its events. */
   public var eventSink: AstryxPhotoLibraryModuleEvents?

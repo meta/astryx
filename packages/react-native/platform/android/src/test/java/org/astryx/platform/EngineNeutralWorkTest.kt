@@ -48,8 +48,6 @@ class EngineNeutralWorkTest {
           Row("media/java/org/astryx/platform/media/AstryxAudioWork", "AstryxAudioModule", "media/java/org/astryx/platform/media/AstryxAudioModule"),
           Row("microphone/java/org/astryx/platform/microphone/AstryxAudioRecorderWork", "AstryxAudioRecorderModule", "microphone/java/org/astryx/platform/microphone/AstryxAudioRecorderModule"),
           Row("pdf/java/org/astryx/platform/pdf/AstryxPdfModuleWork", "AstryxPdfModuleModule", "pdf/java/org/astryx/platform/pdf/AstryxPdfModule"),
-          Row("preview/java/org/astryx/platform/preview/AstryxPreviewChannelWork", "AstryxPreviewChannelModule", "preview/java/org/astryx/platform/preview/AstryxProjectModules"),
-          Row("preview/java/org/astryx/platform/preview/AstryxPreviewHostModuleWork", "AstryxPreviewHostModuleModule", "preview/java/org/astryx/platform/preview/AstryxPreviewHostModule"),
           Row("web/java/org/astryx/platform/web/AstryxWebBundlesWork", "AstryxWebBundlesModule", "web/java/org/astryx/platform/web/AstryxWebBundles"),
           Row("web/java/org/astryx/platform/web/AstryxWebDataWork", "AstryxWebDataModule", "web/java/org/astryx/platform/web/AstryxWebDataModule"),
           Row("web/java/org/astryx/platform/web/AstryxWebSessionsWork", "AstryxWebSessionsModule", "web/java/org/astryx/platform/web/AstryxWebSessionsModule"),
@@ -109,8 +107,8 @@ class EngineNeutralWorkTest {
     assertTrue(app.isApp)
     assertFalse(project.isApp)
     val answers = mutableListOf<String>()
-    app.checkCapability(PreviewCapability.CLIPBOARD_READ, proceed = { answers += "app proceeds" }, deny = { answers += "app denied $it" })
-    project.checkCapability(PreviewCapability.CLIPBOARD_READ, proceed = { answers += "project proceeds" }, deny = { answers += "project denied ${it.token}" })
+    app.checkCapability(ProjectCapability.CLIPBOARD_READ, proceed = { answers += "app proceeds" }, deny = { answers += "app denied $it" })
+    project.checkCapability(ProjectCapability.CLIPBOARD_READ, proceed = { answers += "project proceeds" }, deny = { answers += "project denied ${it.token}" })
     assertEquals(listOf("app proceeds", "project denied blocked"), answers)
     assertNull(app.permissionPrompter())
     assertNull(app.bundleUrl)
@@ -183,7 +181,7 @@ class EngineNeutralWorkTest {
   }
 
   private companion object {
-    /** A Preview project's namespace, as StorageSpace.forBundleUrl writes one (`preview-` and 16 hex digits). */
+    /** A hosted project's namespace, as StorageSpace.forBundleUrl writes one (`preview-` and 16 hex digits). */
     const val PROJECT = "preview-0123456789abcdef"
   }
 }

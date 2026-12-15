@@ -25,7 +25,7 @@ import type {
   NativeDateRangePickerProps,
   NativePasteControlProps,
 } from '../../../platform/src/index';
-import {isPreviewProject} from './previewProject';
+import {isHostedProject} from '../../../platform/src/hostPrelude';
 import {platformSymbolName} from '../capabilities/symbolNames';
 import type {
   NativeButtonHostProps,
@@ -86,11 +86,11 @@ function AstryxNativeButton({
 
 /**
  * The system paste control (iOS 16+ UIPasteControl) for PasteButton, or null: the controls package is not installed or
- * has no such view, the system is older than iOS 16 or not iOS, or this runtime is a Preview project (whose paste reads
+ * has no such view, the system is older than iOS 16 or not iOS, or this runtime is a hosted project (whose paste reads
  * the clipboard through the `clipboard-read` consent instead; the native view also refuses to deliver there).
  */
 export function nativePasteControl(): React.ComponentType<NativePasteControlProps> | null {
-  if (isPreviewProject()) {
+  if (isHostedProject()) {
     return null;
   }
   const controls = controlsPackage();

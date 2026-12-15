@@ -16,7 +16,7 @@ typedef UIWindow *_Nullable (^AstryxKeyWindowProvider)(void);
 /**
  * The controller a module presents from for the calling surface `rootTag` (nil: the request named none) of runtime
  * namespace `ns`, or nil when there is nothing to present from. `owner`, when given, gets who the presentation is for:
- * a Preview project's view-controller boundary, or nil for the app's runtime (AstryxSurfacePresenter.h). Main queue.
+ * a hosted project's view-controller boundary, or nil for the app's runtime (AstryxSurfacePresenter.h). Main queue.
  */
 typedef UIViewController *_Nullable (^AstryxSurfacePresenterProvider)(NSNumber *_Nullable rootTag, NSString *_Nullable ns,
                                                                        UIViewController *_Nullable __autoreleasing *_Nullable owner);

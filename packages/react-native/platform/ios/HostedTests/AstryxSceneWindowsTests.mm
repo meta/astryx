@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// The scene's windows for a Preview project (AstryxSceneWindows.h): the chrome window is above the project window, never
+// The scene's windows for a hosted project (AstryxSceneWindows.h): the chrome window is above the project window, never
 // key, passes touches outside its content through unless it blocks, carries the identifier the nub test asserts, and
 // forwards the system bars to the shown project window's root; a project window shown and hidden leaves none visible.
 #import <XCTest/XCTest.h>
@@ -37,7 +37,7 @@ static BOOL AstryxSpinWindowsUntil(BOOL (^condition)(void))
   XCTAssertEqual(AstryxChromeWindowForScene(_scene), chrome, @"one chrome window per scene");
   XCTAssertEqual(chrome.windowLevel, UIWindowLevelNormal + 2);
   XCTAssertFalse(chrome.canBecomeKeyWindow);
-  XCTAssertEqualObjects(chrome.accessibilityIdentifier, @"preview-nub-window");
+  XCTAssertEqualObjects(chrome.accessibilityIdentifier, @"astryx-chrome-window");
 }
 
 - (void)testTouchesOutsideTheChromeContentPassThroughUnlessItBlocks
@@ -66,7 +66,7 @@ static BOOL AstryxSpinWindowsUntil(BOOL (^condition)(void))
   if (_scene == nil) XCTSkip(@"no window scene in this host");
   AstryxChromeWindow *chrome = AstryxChromeWindowForScene(_scene);
   [chrome updateVisibility];
-  XCTAssertTrue(chrome.hidden, @"outside Preview the chrome decides nothing (status bar, home indicator, vertical bar)");
+  XCTAssertTrue(chrome.hidden, @"outside a project host the chrome decides nothing (status bar, home indicator, vertical bar)");
   UIView *content = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 10, 10)];
   [chrome.rootViewController.view addSubview:content];
   [chrome updateVisibility];

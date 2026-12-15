@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * AstryxClipboard's results: a read answers the text (`null` for empty); a Preview project's refused read (the native
+ * AstryxClipboard's results: a read answers the text (`null` for empty); a hosted project's refused read (the native
  * module rejects with code `not-allowed`, W2b) answers `{ok: false, reason: 'not-allowed'}`, any other rejection `error`;
  * nothing rejects through the wrapper.
  */
@@ -59,7 +59,7 @@ test('a refused read (code not-allowed) is not-allowed; another rejection is err
 describe('write (Clipboard 2): a dropped write is not-allowed, never a silent ok', () => {
   afterEach(() => resetClipboardForTesting());
 
-  test('the app blocked clipboard-write for this Preview project: not-allowed with the native message; another native error is error', async () => {
+  test('the app blocked clipboard-write for this hosted project: not-allowed with the native message; another native error is error', async () => {
     const blocked = mockPlatform({
       clipboard: {
         write: async () => ({
@@ -180,15 +180,14 @@ describe('detectPatterns (Clipboard 3): pattern presence without reading the pas
           status: 'error',
           reason: 'not-allowed',
           message:
-            'Reading the clipboard was not allowed for this Preview project.',
+            'Reading the clipboard was not allowed for this hosted project.',
         }),
       } as never,
     });
     expect(await AstryxClipboard.detectPatterns(['webURL'])).toEqual({
       ok: false,
       reason: 'not-allowed',
-      message:
-        'Reading the clipboard was not allowed for this Preview project.',
+      message: 'Reading the clipboard was not allowed for this hosted project.',
     });
     refused.restore();
     resetClipboardForTesting();
