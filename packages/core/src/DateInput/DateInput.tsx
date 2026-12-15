@@ -750,6 +750,8 @@ function PointerDateField({
     fieldStatus,
     alertMessage,
     alertRef,
+    controlRef: validityControlRef,
+    validityRef,
     handleChange: handleTypedChange,
     commit: commitPendingInput,
     handleFocus,
@@ -770,6 +772,7 @@ function PointerDateField({
     isDisabled: isEffectivelyDisabled,
     status,
     isStatusAnnounced: !inputGroup,
+    isInGroup: !!inputGroup,
     onEntryErrorChange,
     hasPlaceholder: placeholderFromProps != null,
     entryErrorBehavior: resolvedEntryErrorBehavior,
@@ -965,6 +968,7 @@ function PointerDateField({
         // Handlers are gated internally by isEnabled, and anchor names
         // compose, so attaching unconditionally is safe.
         disabledMessageTooltip.ref(el);
+        validityRef(el);
       }}
       onBlur={handleFieldBlur}
       {...(inputGroup ? inputGroupItemProps : undefined)}
@@ -1033,7 +1037,7 @@ function PointerDateField({
       <input
         {...controlProps}
         name={hiddenFormValue === null ? formControl.name : undefined}
-        ref={useMergedRefs(ref, inputRef)}
+        ref={useMergedRefs(ref, inputRef, validityControlRef)}
         id={id}
         type="text"
         role="combobox"
@@ -1083,8 +1087,9 @@ function PointerDateField({
         />
       )}
       {/*
-          Announces the rejection message that no status announces. The field
-          status, or the group status of a grouped field, announces the rest.
+          Announces the rejection message that no status announces, and repeats
+          it after a stopped submission. The field status, or the group status
+          of a grouped field, announces the rest.
         */}
       <VisuallyHidden
         as="div"
