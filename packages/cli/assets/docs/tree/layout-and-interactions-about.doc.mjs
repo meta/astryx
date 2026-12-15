@@ -635,7 +635,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: "The spec's top-level `description` gives the chart its accessible name: Vega sets it as the `aria-label` of the view's container element ([Vega specification](https://vega.github.io/vega/docs/specification/)).",
+          text: "In a Vega or Vega-Lite spec, the top-level `description` gives the chart its accessible name: Vega sets it as the `aria-label` of the view's container element ([Vega specification](https://vega.github.io/vega/docs/specification/)).",
         },
         {
           type: 'prose',
@@ -649,11 +649,11 @@ export const docs = {
       content: [
         {
           type: 'table',
-          headers: ['Prop', 'Guidance'],
+          headers: ['Recharts prop', 'Guidance'],
           rows: [
             [
               '`isAnimationActive`',
-              'Animation is on by default. Turn it off, or connect it to the reduced-motion preference. For several series, add a legend with matching swatches and a second cue such as a line style or marker.',
+              'Recharts animates by default. Turn it off, or connect it to the reduced-motion preference. For several series, add a legend with matching swatches and a second cue such as a line style or marker.',
             ],
           ],
         },
