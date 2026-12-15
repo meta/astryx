@@ -461,16 +461,6 @@ export const docs = {
       ],
     },
     {
-      id: 'implementation-use-astryx-data-colors-in-chart-renderers',
-      title: 'Use Astryx data colors in chart renderers',
-      content: [
-        {
-          type: 'prose',
-          text: '*Give chart renderers the Astryx data colors: *`*dataVars*`* or raw CSS variables for SVG and DOM renderers such as Recharts and D3, and resolved values from *`*useTheme().token()*`* for Canvas and configuration-driven renderers such as Vega-Lite.*',
-        },
-      ],
-    },
-    {
       id: 'implementation-assign-colors-to-series',
       title: 'Assign colors to series',
       content: [
