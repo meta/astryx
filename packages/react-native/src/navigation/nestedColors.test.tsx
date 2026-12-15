@@ -14,8 +14,7 @@ import React from 'react';
 import renderer, {act} from 'react-test-renderer';
 import type {ReactTestRenderer} from 'react-test-renderer';
 import {mockNavigationHosts} from '../../platform/src/testing';
-import {NavigationRoot, createNavigationRef} from './index';
-import {createStack} from './stack/createStack';
+import {NavigationRoot, createNavigationRef, createStack} from './index';
 import {
   ROUTER_NESTED_COLORS,
   nativeColor,

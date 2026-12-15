@@ -27,7 +27,7 @@ module.exports = {
       rules: {curly: ['error', 'all']},
     },
     {
-      files: ['src/**/*.{ts,tsx}', 'lab/**/*.{ts,tsx}'],
+      files: ['src/**/*.{ts,tsx}'],
       excludedFiles: ['**/*.test.ts', '**/*.test.tsx', '**/__tests__/**'],
       rules: {'no-restricted-imports': ['error', libraryRestrictedImports]},
     },

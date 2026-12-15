@@ -99,7 +99,7 @@
       }
     },
     "createStack": {
-      "entry": "./unstable/navigation",
+      "entry": "./navigation",
       "capabilities": [
         "navigation"
       ],

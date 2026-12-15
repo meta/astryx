@@ -26,8 +26,12 @@ import {
   DRAG_SNAP_FREE,
   DRAG_SNAP_UNBOUNDED,
 } from '../../platform/gestures/dragSnap';
-import {NavigationRoot, createNavigationRef, usePreventRemove} from '../index';
-import {createStack} from './createStack';
+import {
+  NavigationRoot,
+  createNavigationRef,
+  createStack,
+  usePreventRemove,
+} from '../index';
 import type {StackOptions} from './options';
 
 jest.mock('../../internal/nativeDriver', () => ({USE_NATIVE_DRIVER: false}));

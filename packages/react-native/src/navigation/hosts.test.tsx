@@ -20,8 +20,14 @@ import {setViewRegisteredForTesting} from '../../platform/src/platform';
 import type {NavigationHostsMock} from '../../platform/src/testing';
 import {
   NavigationRoot,
+  ScreenScroll,
+  ScreenView,
   createNavigationRef,
+  createStack,
   createTabs,
+  chatScreenOptions,
+  sheetOptions,
+  stackOptions,
   tabIcon,
   tabOptions,
   useHeaderHeight,
@@ -36,17 +42,14 @@ import {
   useDockedBar,
   useTabBarHeight,
 } from './index';
-import {ScreenScroll, ScreenView} from './chrome/screen';
-import {createStack} from './stack/createStack';
-import {chatScreenOptions, sheetOptions, stackOptions} from './chrome/options';
 import type {
   NavigatorScreenParams,
   ParamListBase,
   ScreenProps,
+  StackNavigationProp,
+  StackOptions,
   TabBarProps,
 } from './index';
-import type {StackNavigationProp} from './core/types';
-import type {StackOptions} from './stack/options';
 import {
   extendsUnderBar,
   findItem,

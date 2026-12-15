@@ -12,32 +12,31 @@ import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
 import {mockNavigationHosts} from '../../platform/src/testing';
 import type {NavigationHostsMock} from '../../platform/src/testing';
 import {
+  DEFAULT_LARGE_TITLE_TYPE,
   DockedBarBand,
   LinkingContext,
-  NavigationRoot,
-  ScreenFill,
-  TAB_BAR_MINIMIZE_BEHAVIOR,
-  getPathFromState,
-  getStateFromPath,
-  tabOptions,
-  useLinkBuilder,
-  useNavigationOptions,
-  useScreenInsets,
-} from './index';
-import {
-  DEFAULT_LARGE_TITLE_TYPE,
   NO_SCROLL_EDGE_EFFECTS,
+  NavigationRoot,
   SCROLL_EDGE_EFFECTS,
   SHEET_DETENTS,
+  ScreenFill,
+  TAB_BAR_MINIMIZE_BEHAVIOR,
   chatScreenOptions,
+  createStack,
+  getPathFromState,
+  getStateFromPath,
   largeTitleFont,
   searchBarOptions,
   sheetOptions,
   stackOptions,
+  tabOptions,
   titleMenuOptions,
-} from './chrome/options';
-import {createStack} from './stack/createStack';
-import {useScreenContentStyle, useScreenScrollProps} from './chrome/screen';
+  useLinkBuilder,
+  useNavigationOptions,
+  useScreenInsets,
+  useScreenContentStyle,
+  useScreenScrollProps,
+} from './index';
 import {LARGE_TITLE_MAX_TEXT_SCALE} from './chrome/options';
 import type {
   DockedBarBandProps,
@@ -45,9 +44,10 @@ import type {
   LinkingContextValue,
   LinkingOptions,
   NavigationOptionsSet,
+  ScreenRefresh,
+  ScreenScrollProps,
+  StackOptions,
 } from './index';
-import type {ScreenRefresh, ScreenScrollProps} from './chrome/screen';
-import type {StackOptions} from './stack/options';
 import {ScreenInsetsProvider} from './core/insets';
 import {mergeScreenContentStyle} from './chrome/screen';
 import {InsetsProvider, ZERO_INSETS} from '../platform/insets';

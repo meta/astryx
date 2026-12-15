@@ -572,7 +572,7 @@ for (const template of SHOWCASE_TEMPLATES) {
   test(`${template}: the showcase template imports only the package's public entries, react and react-native, and its own files`, () => {
     const files = create.generateApp(template, create.values({name: 'field-notes', packageSpec: '0.1.0', parent: tmp()}));
     const sources = [...files.keys()].filter(name => /\.(?:ts|tsx|js)$/.test(name));
-    const PUBLIC = ['', '/navigation', '/unstable/navigation', '/storage', '/camera', '/media', '/web', '/microphone', '/pdf', '/photos', '/controls', '/theme', '/styles', '/i18n', '/markdown', '/testing', '/testing/jest-setup'];
+    const PUBLIC = ['', '/navigation', '/storage', '/camera', '/media', '/web', '/microphone', '/pdf', '/photos', '/controls', '/theme', '/styles', '/i18n', '/markdown', '/testing', '/testing/jest-setup'];
     for (const name of sources) {
       const text = files.get(name);
       // A TypeScript file's module specifiers are read by the package's specifier tokenizer (either quoting, any wrapping:

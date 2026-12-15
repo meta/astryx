@@ -4,16 +4,14 @@ import React from 'react';
 import {Button, Text} from '@astryxdesign/react-native';
 import {
   NavigationRoot,
-  useNavigationOptions,
-} from '@astryxdesign/react-native/navigation';
-import {
   ScreenScroll,
   StackHeader,
   StackHeaderLargeTitle,
   createStack,
-} from '@astryxdesign/react-native/unstable/navigation';
+  useNavigationOptions,
+} from '@astryxdesign/react-native/navigation';
 import {createStyles} from '@astryxdesign/react-native/styles';
-import type {StackScreenProps} from '@astryxdesign/react-native/unstable/navigation';
+import type {StackScreenProps} from '@astryxdesign/react-native/navigation';
 
 // The routes of the stack and the params each one takes.
 type RootStack = {Home: undefined; Details: {from: string}};
