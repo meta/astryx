@@ -241,8 +241,8 @@ shared icon names under FR17.
     included (FR23).
   - `./theme`, `./styles`, `./i18n`, and `./markdown` hold the theme objects,
     the style helpers, the strings, and the Markdown parser.
-  - `./camera`, `./media`, `./microphone`, `./pdf`, `./photos`, and `./web` are
-    the opt-in capabilities' entries. `./controls`, part of the core,
+  - `./camera`, `./photos`, and `./web` are the opt-in capabilities' entries.
+    `./controls`, part of the core,
     holds the library's components whose native half is a native control or a
     gesture view; the controls and views
     themselves stay internal.
@@ -511,8 +511,9 @@ shared icon names under FR17.
     generates a size table per capability, and a check fails when the table is
     missing a capability.
 
-  FR20 gap: no Astryx component or `create` template uses the `microphone` or
-  `pdf` capability.
+  FR20 gap: the package also ships the `media`, `microphone`, and `pdf`
+  capabilities and their entries (`./media`, `./microphone`, `./pdf`), which
+  no Astryx component or `create` template uses.
 
 - **FR23 — React Native counterparts of web Lab components follow web's Lab
   once the package leaves lab.** While the package is in lab, the whole package
