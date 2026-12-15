@@ -6,6 +6,7 @@
  * @file Renders one generated component example and its supporting content.
  * @input An ExampleEntry and owning component name.
  * @output A live, deep-linkable preview with description, code, and install tabs.
+ *   The preview box offers its width to an example with height but no width.
  * @position Used by ComponentDetailClient's Examples section.
  */
 
@@ -33,6 +34,7 @@ import {buildPlaygroundHref} from '../playgroundLink';
 import {trackOpenPlayground} from '../../lib/analytics';
 import {MarkdownText} from '../MarkdownText';
 import {preventPreviewNavigation} from './previewNavigation';
+import {useZeroSizeRecovery} from './zeroSizeRecovery';
 import {
   shadcnRegistryIsPreview,
   shadcnRegistryOrigin,
@@ -66,17 +68,28 @@ const styles = stylex.create({
 /** Room for a focus ring inside the preview's scroll box, in px. */
 const FOCUS_RING_ROOM = 5;
 
+/** The width a recovered example takes: the preview box's content width. */
+const RECOVERED = {width: '100%'};
+
 /**
  * The example's root: a clean layout boundary, with no padding of its own
  * (the Card's padding is the example's only frame). Nothing the docs page or
  * card passes down (container padding, Layout insets and widths, the Layout
  * area and divider defaults) reaches the example.
  */
-function ExampleLayoutRoot({children}: {children: ReactNode}) {
+function ExampleLayoutRoot({
+  children,
+  recovered,
+}: {
+  children: ReactNode;
+  recovered: boolean;
+}) {
   return (
     <LayoutAreaContext value={null}>
       <LayoutDividerContext value={null}>
-        <div {...stylex.props(overlayPaddingReset.reset, styles.exampleRoot)}>
+        <div
+          {...stylex.props(overlayPaddingReset.reset, styles.exampleRoot)}
+          style={recovered ? RECOVERED : undefined}>
           {children}
         </div>
       </LayoutDividerContext>
@@ -93,8 +106,16 @@ function LivePreview({
   componentName: string;
   preview?: ReactNode;
 }) {
-  const [Component, setComponent] = useState<ComponentType | null>(null);
+  const [loaded, setLoaded] = useState<{
+    entry: ExampleEntry;
+    Component: ComponentType;
+  } | null>(null);
   const [error, setError] = useState(false);
+  const Component = loaded?.Component ?? null;
+  // Only a result loaded for the current entry can recover.
+  const {frameRef, recovered} = useZeroSizeRecovery(
+    loaded?.entry === entry ? loaded : null,
+  );
 
   const hasCustomPreview = preview !== undefined;
 
@@ -104,7 +125,7 @@ function LivePreview({
     }
     entry
       .load()
-      .then(mod => setComponent(() => mod.default))
+      .then(mod => setLoaded({entry, Component: mod.default}))
       .catch(() => setError(true));
   }, [entry, hasCustomPreview]);
 
@@ -133,6 +154,7 @@ function LivePreview({
 
   return (
     <div
+      ref={frameRef}
       style={{
         // A focus ring (2px at a 3px offset) on a control at the preview's
         // edge needs room inside this scroll box, or it loses that side. The
@@ -154,7 +176,7 @@ function LivePreview({
         justifyContent: 'safe center',
       }}
       {...previewNavigationProps}>
-      <ExampleLayoutRoot>
+      <ExampleLayoutRoot recovered={recovered}>
         {hasCustomPreview ? preview : Component && <Component />}
       </ExampleLayoutRoot>
     </div>

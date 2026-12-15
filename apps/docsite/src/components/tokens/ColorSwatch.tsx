@@ -14,8 +14,9 @@
  *   border, and text style.
  */
 
-import type {CSSProperties, ReactNode} from 'react';
+import type {CSSProperties} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import type {StyleXStyles} from '@stylexjs/stylex';
 import {Text} from '@astryxdesign/core/Text';
 
 const styles = stylex.create({
@@ -100,13 +101,28 @@ export function Swatch({value}: {value: string}) {
 }
 
 /**
- * A color's value as text beside its swatch. Its style comes from the theme
+ * A color's value as text beside its swatch, with each hex color in capitals,
+ * as the CLI writes a swatch tag. Its style comes from the theme
  * around it: the token tables sit in the neutral theme.
  */
-export function ColorValueText({children}: {children: ReactNode}) {
+export function ColorValueText({
+  children,
+  xstyle,
+}: {
+  children: string;
+  xstyle?: StyleXStyles;
+}) {
   return (
-    <Text type="code" color="secondary">
-      {children}
+    <Text type="code" color="secondary" xstyle={xstyle}>
+      {hexInCapitals(children)}
     </Text>
   );
+}
+
+/**
+ * A color value with each hex color in capitals, inside a function too.
+ * Function names and token names keep their case.
+ */
+function hexInCapitals(value: string): string {
+  return value.replace(/#[0-9a-f]{3,8}\b/gi, hex => hex.toUpperCase());
 }

@@ -1,5 +1,13 @@
 # @astryxdesign/theme-matcha
 
+# 0.7.25
+
+---
+
+# 0.7.24
+
+---
+
 # 0.7.23
 
 #### Fixes

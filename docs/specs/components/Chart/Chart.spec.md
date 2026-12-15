@@ -21,7 +21,9 @@ modules:
     module:Chart/referenceLine,
     module:Chart/trendLine,
     module:Chart/utilityMarks,
+    module:Chart/webglSeriesColor,
     module:Chart/xPlacement,
+    module:Chart/yPlacement,
   ]
 families: []
 design_specs: []
