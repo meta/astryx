@@ -86,7 +86,7 @@ import {getLocaleDirection} from '../i18n/getLocaleDirection';
 import {localeTextStyles} from '../utils/textDirection';
 import {useInputGroup} from '../InputGroup';
 import {useFieldInputStyling} from '../Field/fieldParts';
-import {joinAriaIDs} from '../utils/inputAria';
+import {joinAriaIDs, getInputARIA} from '../utils/inputAria';
 import {groupStyles, inputGroupItemProps} from '../InputGroup/groupStyles';
 import {useSize} from '../SizeContext';
 import {Spinner} from '../Spinner';
@@ -104,19 +104,17 @@ import {
 } from '../theme/tokens.stylex';
 import {useTooltip} from '../Tooltip';
 import {VisuallyHidden} from '../VisuallyHidden';
+import {focusOutlineStyles} from '../utils/focusOutline.stylex';
+import {isImeKeyEvent} from '../utils/ime';
+import {mergeProps} from '../utils/mergeProps';
+import {rtlStyles} from '../utils/rtlStyles';
+import {themeProps} from '../utils/themeProps';
 import {
-  focusOutlineStyles,
-  getInputARIA,
-  isImeKeyEvent,
-  mergeProps,
-  rtlStyles,
-  themeProps,
   plainDateFromISO,
   plainDateIsEqual,
   plainDateToISO,
   plainDateToday,
-  type ISODateString,
-} from '../utils';
+} from '../utils/plainDate';
 import {useCalendarSystem} from '../i18n/useCalendarSystem';
 import {
   calendarDayOfMonth,
@@ -127,7 +125,7 @@ import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
-import {normalizeDayOfWeek} from '../utils/dateTypes';
+import {normalizeDayOfWeek, type ISODateString} from '../utils/dateTypes';
 import {getWeekdayHeaders} from '../Calendar/getWeekdayHeaderNames';
 import {MonthPager} from './datePickerTouch';
 import {MonthScroller, type MonthScrollerHandle} from './MonthScroller';

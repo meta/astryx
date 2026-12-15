@@ -1,5 +1,45 @@
 # @astryxdesign/core
 
+# 0.7.25
+
+#### New Features
+
+- Promote `ListInput` to Core, imported from `@astryxdesign/core/ListInput` or the package root, with its types `ListInputProps`, `ListInputChange`, `ListInputColumn`, `ListInputRenderContext`, and `ListInputValueContext`. ListInput edits a short, ordered collection of simple records: each record renders each column's `renderInput` control, Add appends a record from `createItem`, Remove deletes one, and `onChange` reports each change with an `add`, `update`, or `remove` descriptor. An add or a removal is announced once the controlled value applies it, and moves focus then unless the user has moved focus to another element in the list's document since (inside a shadow root, a move between its own controls is not seen). Pass an `animatedLayout` handle from `useAnimatedLayout` to animate adds and removals on the same shared layout motion as `List`; without one the list changes at once. For canary users of `@astryxdesign/lab`: Lab no longer exports `ListInput` or its types, so import them from `@astryxdesign/core` or `@astryxdesign/core/ListInput`. Lab's `ListInput` animated without a handle, so a caller that wants the motion passes one. Pass `reorderable={createReorderable({onReorder})}` to give each record a reorder handle; a move goes to `onReorder`, never to `onChange`. As the input fields that follow the shared input-field styling rule do, it takes no root `xstyle`, `className`, or `style`: `containerXstyle`, `containerClassName`, and `containerStyle` style the Field box, and `controlXstyle`, `controlClassName`, and `controlStyle` style the `role="group"` element that holds the records.
+
+#### Fixes
+
+- An enabled Field label draws in the secondary text colour again, as its description and the Optional or Required marker do; a disabled label keeps the disabled text colour. A recent release drew enabled labels in the primary text colour.
+- Item: an `onClick` or `href` row whose button or link is taller than its content, for example under app CSS that sets a minimum button height, now centers its label and description vertically in `align="center"` (#14492)
+- An overlay's position marker after its trigger no longer takes spacing, draws an empty chip, or adds page width or click area in a row whose app styles every child, such as `.row > * { display: inline-flex; padding: 4px 8px }`, in any layer, with or without `!important`, unless that rule also sets the marker's own box (its position, inset, size or visibility). Under an ancestor that creates a containing block for fixed elements (for example a transform, filter, perspective, `will-change` or `contain`), the marker is placed in that ancestor, so such a rule can still widen it. Before, the item after a trigger with a hover preview or a popover sat one gap further away than the others, beside an empty chip.
+- `PowerSearchToken`'s action and remove buttons are now named by all the text the token shows, its value included ("Status: is Open", "Remove Status: is Open"), so each button's name has the text its own token shows. In a locale whose token message puts the value first, the token shows that full text in one weight, as PowerSearch's own token does. Its JSDoc and docs now say what each prop does and how it differs from PowerSearch's own token.
+- Table: in Safari, while rows glide after a row's panel opens, a row's divider no longer steps 1 px between the pinned and the scrolling cells.
+
+#### Performance
+
+- Table, its plugins, and the date, time, menu, selector, typeahead, token and toolbar components it reaches import Core's internal utilities from their own modules instead of the `utils` index. A bundler that assigns modules to chunks by reachability, such as esbuild, then no longer counts the date utilities as reached from a table page. No behavior change.
+- A Table with pinned columns (`useTableStickyColumns`) no longer reads layout inside each commit of the component that calls the hook, while its scroll container holds the same table. There, two updates in one frame now lay the page out once instead of twice. The edge shadows and the pinned dividers are unchanged.
+- Toast: the toast viewport, its cards and the swipe load with the first toast, or once the page is idle, instead of with the page. With a bundler that drops the Toast entry's unused `ToastViewport` re-export (Vite and Rolldown, webpack, Turbopack), a page that calls `useToast` loads about 92 KB gzip less up front when it has no other layer code, and about 25 to 27 KB less on a typical app page; esbuild keeps that re-export, so with esbuild the viewport still loads with the page. A toast shown before the viewport loads waits and then shows. If the download fails, toasts show as plain text, announced once, until it loads (inside a Lightbox, a MobileNav or an app's own modal `<dialog>`, which supply no outlet, that text stays on the page behind the modal and its words reach only the page), and the next toast, a retry 1 s and 4 s later, or the network coming back loads it again; with a bundler that loads chunks as native modules (Vite, Rolldown), an older supported browser keeps toasts in that plain form until the page reloads, and a newer one recovers on the next toast. An older copy of Core whose viewport registers after such a failed download announces a waiting toast a second time.
+
+#### Documentation
+
+- DropdownMenuSubMenu: the drill-in docs name the close arrow as ArrowLeft, or ArrowRight in right-to-left, as the menu already behaves.
+
+#### Other Changes
+
+- Remove comments in Core's Table that restate the code, and review citations. No behavior change.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @AbdulNafay42
+- @cheema-corellian
+- @cixzhang
+- @ernestt
+- @josephfarina
+
+---
+
 # 0.7.24
 
 #### New Features
