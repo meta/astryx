@@ -284,9 +284,10 @@ as the way to keep a surface. `PortableTheme` carries no compact definition, and
 
 FR2 gap: `defineTheme`'s `when` accepts no `platform` field. FR9 gap:
 `PortableTheme` carries no platform rules, and no native platform applies an
-adaptation rule's `components` writes. FR9 gap: on iOS and Android,
-`@astryxdesign/react-native` also applies a theme's rules that name no
-platform, such as Neutral's coarse-pointer rule below `lg` on a phone.
+adaptation rule's `components` writes. FR9 gap: in every React Native app,
+`@astryxdesign/react-native` applies a theme's rules that name no platform
+whenever their `width.below` holds, treating the device as a coarse pointer,
+such as Neutral's coarse-pointer rule below `lg`.
 
 ## Verification
 
