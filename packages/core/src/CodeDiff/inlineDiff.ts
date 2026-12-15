@@ -167,8 +167,8 @@ export function diffInlineRanges(
   if (script.isReplacedBlock) {
     return EMPTY;
   }
-  // A one-sided middle skips the edit limit in `editScript`, so the limit is
-  // also checked here.
+  // `editScript` skips the edit limit for a one-sided middle, so this check
+  // applies it.
   const kept = script.ops.filter(op => op.kind === 'context').length;
   if (n + m - 2 * kept > MAX_EDIT_DISTANCE) {
     return EMPTY;
