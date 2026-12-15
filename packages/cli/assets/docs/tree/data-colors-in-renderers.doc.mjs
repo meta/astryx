@@ -52,22 +52,22 @@ export const docs = {
             [
               'SVG and DOM renderers (for example Recharts and D3), in an app that compiles StyleX from source',
               '`dataVars`',
-              '[SVG with dataVars](/docs/visualization-foundations?tab=implementation#color-svg-charts-with-datavars)',
+              'Color SVG charts with dataVars',
             ],
             [
               'SVG and DOM renderers, in an app that loads prebuilt `@astryxdesign/core/astryx.css`',
               '`dataVars`, or raw `var(--color-data-*)` in CSS',
-              '[SVG with CSS variables](/docs/visualization-foundations?tab=implementation#color-svg-charts-with-raw-css-variables-and-prebuilt-css)',
+              'Color SVG charts with raw CSS variables and prebuilt CSS',
             ],
             [
               'Canvas (the Canvas 2D API)',
               '`useTheme().token()` in React, `resolveThemeTokens()` outside React',
-              '[Canvas with resolved colors](/docs/visualization-foundations?tab=implementation#color-canvas-charts-in-light-and-dark-mode)',
+              'Color Canvas charts in light and dark mode',
             ],
             [
               'Configuration-driven renderers: libraries that take colors in a config or spec object (for example Vega-Lite)',
               '`useTheme().token()` in React, `resolveThemeTokens()` outside React',
-              '[Configuration-driven renderers](/docs/visualization-foundations?tab=implementation#give-configuration-driven-renderers-resolved-colors)',
+              'Give configuration-driven renderers resolved colors',
             ],
             ['WebGL or another GPU color input', 'Not covered yet', ''],
           ],
@@ -78,7 +78,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'These examples show how colors reach the renderer, with its default axes and labels. See [Color sets](/docs/visualization-foundations?tab=guidelines#color-sets) for palette choice and [Chart styling](/docs/visualization-foundations?tab=guidelines#chart-styling) for styling.',
+          text: 'These examples show how colors reach the renderer, with its default axes and labels. See Color sets and Chart styling in {@link generic:chart-color-guidance} for palette choice and styling.',
         },
         {
           type: 'list',

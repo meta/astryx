@@ -33,17 +33,17 @@ export const docs = {
               'Two regional revenue charts use aligned plot areas and the same time window.',
             ],
             [
-              '[Card](/components/Card) or panel',
+              '`Card` or panel',
               'Measure the space remaining after padding, controls, and the legend. Let the plot fill that space.',
               'An end-positioned legend moves below the plot when it would crowd the labels.',
             ],
             [
-              '[Dialog](/components/Dialog)',
+              '`Dialog`',
               'Size the chart to the dialog’s content area, not the page behind it. Keep chart controls inside the dialog.',
               'Expanding a chart shows more detail without changing its data or active filters.',
             ],
             [
-              '[Popover](/components/Popover)',
+              '`Popover`',
               'Use it for a brief comparison or detail. Offer an expanded view when labels, controls, or the task need more room.',
               'A short trend has a link to the full chart rather than a crowded toolbar.',
             ],
