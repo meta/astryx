@@ -561,7 +561,7 @@ describe('a superseded run in ci.yml', () => {
     });
     expect(job.steps.at(-1).with).toEqual({cancel: true});
     expect(job['runs-on']).toBe(
-      "${{ startsWith(github.head_ref, 'chore/merge-v') && '4-core-ubuntu' || 'ubuntu-latest' }}",
+      "${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}",
     );
     expect(job['timeout-minutes']).toBeLessThanOrEqual(5);
     // Its own failure fails no other job: it is not required, no job needs

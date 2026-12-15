@@ -112,7 +112,7 @@ describe('where runs wait', () => {
       // fifteen-minute cap, and a pull request's would queue behind other
       // workflows' slim jobs. A release merge-back takes the release pool.
       expect(job['runs-on']).toBe(
-        "${{ startsWith(github.head_ref, 'chore/merge-v') && '4-core-ubuntu' || 'ubuntu-latest' }}",
+        "${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}",
       );
       expect(stepOf(job).uses).toBe(
         './.ci-admission/.github/actions/ci-admission',

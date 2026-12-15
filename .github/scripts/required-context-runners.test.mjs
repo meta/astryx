@@ -4,10 +4,10 @@
  * @file required-context-runners.test.mjs
  * @input .github/workflows/ci.yml and release-recheck.yml
  * @output Proves that no job behind a required context (build, test,
- *   docsite-test, and review-required through heavy-ci) and no admission job
+ *   docsite-test, and heavy-ci, which gates every build) and no admission job
  *   can run on ubuntu-slim; that the required joins, the admission jobs and the
- *   scope jobs take ubuntu-latest on a pull request and 4-core-ubuntu on a
- *   release merge-back; and that no job the release-check needs runs on
+ *   scope jobs take ubuntu-latest on a pull request and 4-core-ubuntu only on
+ *   this repository's release merge-back branch; and that no job the release-check needs runs on
  *   ubuntu-slim, its joins and the release re-check taking 4-core-ubuntu on a
  *   person's release dispatch
  * @position Workflow contract test beside ci.yml's runner note. GitHub runs
@@ -32,9 +32,9 @@ const workflow = name =>
 
 const ci = workflow('ci.yml');
 
-// The required contexts ci.yml reports, by job id. heavy-ci posts the
-// `review-required` status from this workflow.
-const REQUIRED_JOBS = ['build', 'test', 'docsite-test', 'heavy-ci'];
+// The required contexts ci.yml reports, by job id. `review-required` comes
+// from review-signal.yml; heavy-ci, which reads it, gates every build.
+const REQUIRED_JOBS = ['build', 'test', 'docsite-test'];
 // Every run waits on these before its other jobs start, or sweeps beside them.
 const ADMISSION_JOBS = ['room', 'admission', 'superseded-runs'];
 // The jobs that decide which suites and legs a run owes.
@@ -47,7 +47,7 @@ const SCOPE_JOBS = [
 ];
 
 const MERGE_BACK_RUNNER =
-  "${{ startsWith(github.head_ref, 'chore/merge-v') && '4-core-ubuntu' || 'ubuntu-latest' }}";
+  "${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}";
 const RELEASE_DISPATCH_RUNNER =
   "${{ (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check' && github.triggering_actor != 'github-actions[bot]') && '4-core-ubuntu' || 'ubuntu-latest' }}";
 
@@ -70,17 +70,26 @@ function behind(jobs, ids) {
 
 describe('required-context runners', () => {
   it('runs no job behind a required context, and no admission job, on ubuntu-slim', () => {
-    const ids = behind(ci.jobs, [...REQUIRED_JOBS, ...ADMISSION_JOBS]);
+    const ids = behind(ci.jobs, [
+      ...REQUIRED_JOBS,
+      'heavy-ci',
+      ...ADMISSION_JOBS,
+    ]);
     const onSlim = ids.filter(id =>
       JSON.stringify(ci.jobs[id]['runs-on']).includes('ubuntu-slim'),
     );
     expect(onSlim).toEqual([]);
   });
 
-  it('runs the required joins, admission and scope jobs on ubuntu-latest, and on 4-core-ubuntu for a release merge-back', () => {
+  it("runs the required joins, admission and scope jobs on ubuntu-latest, and on 4-core-ubuntu only for this repository's release merge-back", () => {
     for (const id of [...REQUIRED_JOBS, ...ADMISSION_JOBS, ...SCOPE_JOBS]) {
       expect(ci.jobs[id]['runs-on'], id).toBe(MERGE_BACK_RUNNER);
     }
+    // heavy-ci never runs on a merge-back branch, so it takes no paid branch.
+    expect(ci.jobs['heavy-ci']['runs-on']).toBe('ubuntu-latest');
+    expect(ci.jobs['heavy-ci'].if).toContain(
+      "!startsWith(github.head_ref, 'chore/merge-v')",
+    );
   });
 
   it('runs no job the release-check needs on ubuntu-slim', () => {

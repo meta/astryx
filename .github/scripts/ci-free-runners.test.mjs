@@ -61,7 +61,6 @@ const PAID_ALLOWED = {
       'room',
       'admission',
       'superseded-runs',
-      'heavy-ci',
       'build',
       'test',
       'docsite-test',
@@ -72,7 +71,7 @@ const PAID_ALLOWED = {
       'a11y-dependent-audits-plan',
     ].map(id => [
       `ci.yml/${id}`,
-      `${RELEASE_POOL}: a required join, admission or scope job, on the paid pool only for a chore/merge-v* head`,
+      `${RELEASE_POOL}: a required join, admission or scope job, on the paid pool only for this repository's chore/merge-v*-to-main head`,
     ]),
   ),
 };

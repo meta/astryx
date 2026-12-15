@@ -400,7 +400,7 @@ describe('the dependent-audits jobs', () => {
 
   it('plan once on a standard runner, from the changed files at the merge commit', () => {
     expect(planJob['runs-on']).toBe(
-      "${{ startsWith(github.head_ref, 'chore/merge-v') && '4-core-ubuntu' || 'ubuntu-latest' }}",
+      "${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}",
     );
     expect(planJob.needs).toContain('build-storybook');
     const run = step(planJob, 'Plan the dependent audits');

@@ -105,7 +105,7 @@ describe('React Native routing', () => {
 
   it('decides on Linux, with one output per leg', () => {
     expect(runner['runs-on']).toBe(
-      "${{ startsWith(github.head_ref, 'chore/merge-v') && '4-core-ubuntu' || 'ubuntu-latest' }}",
+      "${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}",
     );
     for (const [, leg] of LEGS) {
       expect(runner.outputs[leg]).toBe(
@@ -118,13 +118,15 @@ describe('React Native routing', () => {
   });
 
   it('compiles natively when the codegen or autolinking configuration changes, and only for native inputs', () => {
-    const filter = leg => new RegExp(runner.steps.find(s => s.id === leg).with.paths);
+    const filter = leg =>
+      new RegExp(runner.steps.find(s => s.id === leg).with.paths);
     const config = [
       'packages/react-native/package.json',
       'packages/react-native/react-native.config.js',
     ];
     for (const leg of ['ios', 'android']) {
-      for (const file of config) expect(filter(leg).test(file), `${leg} ${file}`).toBe(true);
+      for (const file of config)
+        expect(filter(leg).test(file), `${leg} ${file}`).toBe(true);
       for (const file of [
         'packages/react-native/src/Button/Button.tsx',
         'packages/react-native/package.json.orig',
@@ -134,10 +136,24 @@ describe('React Native routing', () => {
         expect(filter(leg).test(file), `${leg} ${file}`).toBe(false);
       }
     }
-    expect(filter('ios').test('packages/react-native/platform/ios/AstryxPlatform.mm')).toBe(true);
-    expect(filter('ios').test('packages/react-native/AstryxPlatform.podspec')).toBe(true);
-    expect(filter('android').test('packages/react-native/platform/android/build.gradle')).toBe(true);
-    expect(filter('android').test('packages/react-native/platform/ios/AstryxPlatform.mm')).toBe(false);
+    expect(
+      filter('ios').test(
+        'packages/react-native/platform/ios/AstryxPlatform.mm',
+      ),
+    ).toBe(true);
+    expect(
+      filter('ios').test('packages/react-native/AstryxPlatform.podspec'),
+    ).toBe(true);
+    expect(
+      filter('android').test(
+        'packages/react-native/platform/android/build.gradle',
+      ),
+    ).toBe(true);
+    expect(
+      filter('android').test(
+        'packages/react-native/platform/ios/AstryxPlatform.mm',
+      ),
+    ).toBe(false);
   });
 
   for (const [id, leg, runsOn] of LEGS) {
@@ -250,7 +266,12 @@ describe('React Native routing', () => {
       ),
     );
     for (const name of steps) expect(scripts[name], name).toBeDefined();
-    const required = ['typecheck', 'test', 'platform:typecheck', 'platform:test'];
+    const required = [
+      'typecheck',
+      'test',
+      'platform:typecheck',
+      'platform:test',
+    ];
     for (const name of required) expect(steps).toContain(name);
     expect(scripts['platform:test']).toContain('platform/jest.config.cjs');
   });
