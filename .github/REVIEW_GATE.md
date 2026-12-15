@@ -149,6 +149,8 @@ internal contributors' PRs. Owners still self-serve their own domain.
      other bot, outside React Native lab? → status success, exempt, stop
      resolve author bucket (DESIGNOWNERS → ENGOWNERS → contributor)
      detect high-risk / design from changed paths (lab filtered out)
+       (over GitHub's 3,000-file list limit, the paths come from a diff of
+        fetched git objects; nothing is checked out)
      read reviews → codeApproved / designApproved
        (code: ENGOWNER approval, or REVIEW_APP's latest exact-head
         verdict approving when the author has write/admin permission,
