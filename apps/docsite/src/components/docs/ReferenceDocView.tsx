@@ -345,7 +345,8 @@ export function ReferenceDocView({
                   block={block}
                   richProse={
                     richProse ||
-                    (section.id === 'anatomy' && block.type === 'list')
+                    (block.type === 'list' &&
+                      (section.id === 'anatomy' || section.id === 'tooltips'))
                   }
                 />
               );

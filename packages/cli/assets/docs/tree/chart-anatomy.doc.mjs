@@ -232,12 +232,12 @@ export const docs = {
           type: 'list',
           style: 'unordered',
           items: [
-            'Grouped: Show one tooltip for every visible series at the hovered x value: the x value as its heading, then one row per series. With a single series, it shows the value alone.',
-            'Nearest by x: Snap the tooltip to the x value nearest the pointer. The whole column above an x value is its hover area, so readers need not hit a thin line or a small dot.',
-            'Hover indicator: On bars along a category axis, show a translucent band to highlight the hovered column. On lines and areas, use a vertical crosshair to mark the hovered x.',
-            "Hover dots: On lines and areas, a dot marks each series' value at the hovered x. Bars get no dots. See the [hover styling guidance](/docs/visualization-foundations?tab=guidelines#chart-styling).",
-            "Placement: Snap and fix the tooltip to avoid unnecessary motion from following the pointer. Vertically align it to a point, crosshair or center of a bar and anchor it horizontally. Flip it near the chart's edge.",
-            'Focus: The tooltip never takes focus. It is a description of the current position, not a control.',
+            '**Grouped:** Show one tooltip for every visible series at the hovered x value: the x value as its heading, then one row per series. With a single series, it shows the value alone.',
+            '**Nearest by x:** Snap the tooltip to the x value nearest the pointer. The whole column above an x value is its hover area, so readers need not hit a thin line or a small dot.',
+            '**Hover indicator:** On bars along a category axis, show a translucent band to highlight the hovered column. On lines and areas, use a vertical crosshair to mark the hovered x.',
+            "**Hover dots:** On lines and areas, a dot marks each series' value at the hovered x. Bars get no dots. See the [hover styling guidance](/docs/visualization-foundations?tab=guidelines#chart-styling).",
+            "**Placement:** Snap and fix the tooltip to avoid unnecessary motion from following the pointer. Vertically align it to a point, crosshair or center of a bar and anchor it horizontally. Flip it near the chart's edge.",
+            '**Focus:** The tooltip never takes focus. It is a description of the current position, not a control.',
           ],
         },
         {

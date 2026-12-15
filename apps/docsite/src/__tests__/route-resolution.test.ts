@@ -212,6 +212,25 @@ describe('route resolution', () => {
       'Annotation',
       'Data marks',
     ]);
+    const tooltipGuidance = root?.sections
+      .find(section => section.id === 'tooltips')
+      ?.content.find(
+        block => block.type === 'list' && block.style === 'unordered',
+      );
+    expect(
+      tooltipGuidance?.items?.map(item =>
+        typeof item === 'string'
+          ? /^\*\*(.+?):\*\*/.exec(item)?.[1]
+          : undefined,
+      ),
+    ).toEqual([
+      'Grouped',
+      'Nearest by x',
+      'Hover indicator',
+      'Hover dots',
+      'Placement',
+      'Focus',
+    ]);
     // The sidebar lists the sub-pages under the overview.
     const entry = docsSidebarGroups(docTopics).guide.find(
       ({page}) => page.topic === 'visualization',
