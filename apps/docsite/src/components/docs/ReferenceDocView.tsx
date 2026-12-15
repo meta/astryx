@@ -3,6 +3,8 @@
 'use client';
 
 import * as stylex from '@stylexjs/stylex';
+import {lazy, Suspense} from 'react';
+import {Card} from '@astryxdesign/core/Card';
 import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {VStack} from '@astryxdesign/core/Layout';
 import {ExampleBlock} from '../component-detail/ExampleBlock';
@@ -33,18 +35,13 @@ import {
 import type {DocSection} from '../../generated/docsRegistry';
 import type {ReactNode} from 'react';
 
+const ChartAnatomy = lazy(() => import('./foundations-examples/ChartAnatomy'));
+
 const loadRelatedCharts = () => import('./foundations-examples/RelatedCharts');
 
 const loadProductSeries = () => import('./foundations-examples/ProductSeries');
 
 const layoutExamples = {
-  'Annotated chart': {
-    section: 'anatomy',
-    anchorId: 'annotated-chart',
-    description:
-      'Match the numbers on the chart to the key below. Hover over, tab to, or tap June 15 details to see the exact counts for both channels.',
-    load: () => import('./foundations-examples/ChartAnatomy'),
-  },
   'Legend placement': {
     section: 'guidelines-layout-responsiveness',
     anchorId: 'legend-placement',
@@ -215,6 +212,15 @@ export function ReferenceDocView({
                 id={id}
                 {...stylex.props(hideHeading && styles.hiddenSectionAnchor)}
               />
+            )}
+            {section.id === 'anatomy' && (
+              <Card id="annotated-chart">
+                <VStack gap={3} hAlign="center" padding={4}>
+                  <Suspense fallback={null}>
+                    <ChartAnatomy />
+                  </Suspense>
+                </VStack>
+              </Card>
             )}
             {section.content.map((block, blockIndex) => {
               const example =

@@ -39,15 +39,10 @@ const detailIndex = 2;
 const target = 80;
 const styles = stylex.create({
   overlay: {pointerEvents: 'none'},
-  leader: {stroke: colorVars['--color-text-accent'], strokeWidth: 1},
-  pin: {fill: colorVars['--color-text-accent']},
-  badge: {
-    fill: colorVars['--color-background-surface'],
-    stroke: colorVars['--color-text-accent'],
-    strokeWidth: 1.5,
-  },
+  leader: {stroke: colorVars['--color-error'], strokeWidth: 2},
+  badge: {fill: colorVars['--color-error']},
   digit: {
-    fill: colorVars['--color-text-accent'],
+    fill: colorVars['--color-on-error'],
     fontSize: 12,
     fontWeight: 600,
     textAnchor: 'middle',
@@ -57,7 +52,7 @@ const styles = stylex.create({
 function NumberMark({number}: {number: number}) {
   return (
     <>
-      <circle r={10} {...stylex.props(styles.badge)} />
+      <circle r={11} {...stylex.props(styles.badge)} />
       <text y={4} {...stylex.props(styles.digit)}>
         {number}
       </text>
@@ -67,7 +62,8 @@ function NumberMark({number}: {number: number}) {
 
 function LabelMark({number}: {number: number}) {
   return (
-    <svg aria-hidden="true" width={24} height={24} viewBox="-12 -12 24 24">
+    <svg aria-hidden="true" width={36} height={24} viewBox="-12 -12 36 24">
+      <line x1={0} x2={24} y1={0} y2={0} {...stylex.props(styles.leader)} />
       <NumberMark number={number} />
     </svg>
   );
@@ -83,27 +79,15 @@ function PlotCallouts() {
     px: center(data[detailIndex].week),
     py: yScale(data[detailIndex].store),
   };
-  const mark = {px: center(data[1].week), py: yScale(data[1].online)};
-  const gridX = Math.max(10, width * 0.1);
-  const targetX = Math.max(36, width * 0.32);
+  const markX = center(data[0].week);
+  const markY = yScale(data[0].online) + 8;
+  const right = width + 22;
   const callouts = [
-    {number: 3, x: 19, y: height - 20, px: 0, py: height},
-    {number: 4, x: gridX, y: yScale(60) - 23, px: gridX, py: yScale(60)},
-    {
-      number: 6,
-      x: detail.px + 24,
-      y: detail.py + 23,
-      px: detail.px,
-      py: detail.py,
-    },
-    {
-      number: 7,
-      x: targetX,
-      y: yScale(target) - 23,
-      px: targetX,
-      py: yScale(target),
-    },
-    {number: 8, x: mark.px - 19, y: mark.py + 27, px: mark.px, py: mark.py + 8},
+    {number: 3, x: -47, y: height - 12, px: 0, py: height},
+    {number: 4, x: right, y: yScale(60), px: width - 8, py: yScale(60)},
+    {number: 6, x: right, y: detail.py, px: detail.px, py: detail.py},
+    {number: 7, x: right, y: yScale(target), px: width - 4, py: yScale(target)},
+    {number: 8, x: -47, y: markY, px: markX, py: markY},
   ];
   return (
     <g aria-hidden="true" {...stylex.props(styles.overlay)}>
@@ -116,7 +100,6 @@ function PlotCallouts() {
             y2={py}
             {...stylex.props(styles.leader)}
           />
-          <circle cx={px} cy={py} r={2} {...stylex.props(styles.pin)} />
           <g transform={`translate(${x},${y})`}>
             <NumberMark number={number} />
           </g>
@@ -149,7 +132,8 @@ export default function ChartAnatomy() {
         aria-label={`${title}. ${subtitle}`}
         data={data}
         xKey="week"
-        height={220}
+        height={238}
+        margin={{left: 64, right: 42, top: 20, bottom: 32}}
         yDomain={[0, 100]}
         grid={<ChartGrid horizontal />}
         axes={

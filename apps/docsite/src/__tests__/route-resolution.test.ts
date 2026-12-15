@@ -194,13 +194,9 @@ describe('route resolution', () => {
             block.label === 'Keep product series consistent',
         ),
     ).toBe(true);
-    expect(
-      root?.sections
-        .find(section => section.id === 'anatomy')
-        ?.content.some(
-          block => block.type === 'code' && block.label === 'Annotated chart',
-        ),
-    ).toBe(true);
+    const anatomy = root?.sections.find(section => section.id === 'anatomy');
+    expect(anatomy?.content.map(block => block.type)).toEqual(['list']);
+    expect(anatomy?.content[0]?.items?.[0]).toMatch(/^\*\*Title:\*\*/);
     // The sidebar lists the sub-pages under the overview.
     const entry = docsSidebarGroups(docTopics).guide.find(
       ({page}) => page.topic === 'visualization',
