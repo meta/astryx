@@ -17,8 +17,8 @@ import * as stylex from '@stylexjs/stylex';
 // two supplementary right-to-left ranges. The blocks also hold 18 signs and
 // marks that are not right-to-left letters: the Arabic number signs, the
 // Arabic comma, the ornate parentheses and the Arabic vowel marks. They are
-// skipped. So on every character this test agrees with the full classifier
-// (firstStrongDirection.ts).
+// skipped. So on every assigned character this test agrees with the full
+// classifier (firstStrongDirection.ts).
 const RIGHT_TO_LEFT =
   /[\u0590-\u08FF\u200F\uFB1D-\uFDFF\uFE70-\uFEFC\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}]/u;
 const NOT_RIGHT_TO_LEFT =

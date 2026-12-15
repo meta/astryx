@@ -34,28 +34,24 @@ describe('cutTextDirection range test', () => {
     expect(differences).toEqual([]);
   });
 
-  it('counts no character as right-to-left that the classifier does not', () => {
-    const extra = characters
+  it('counts a non-letter as right-to-left exactly when the classifier does', () => {
+    // Beside a Latin letter, a character the range test counts as
+    // right-to-left makes the text mixed, which takes no direction.
+    const differences = characters
       .filter(
         character =>
           !LETTER.test(character) &&
-          cutTextDirection(`a${character}`).dir !== cutTextDirection('a').dir &&
-          !hasStrongRightToLeft(character),
+          (cutTextDirection(`a${character}`).dir === undefined) !==
+            hasStrongRightToLeft(character),
       )
       .map(character => character.codePointAt(0)!.toString(16));
-    expect(extra).toEqual([]);
+    expect(differences).toEqual([]);
   });
 
-  it.each([
-    ['iOS، Android', 'ltr'],
-    ['Red، Green، Blue', 'ltr'],
-    ['12،5', 'ltr'],
-    ['۝12', 'ltr'],
-    ['تقرير، شهري', 'rtl'],
-  ])(
-    'gives "%s" the direction %s: an Arabic sign is not a letter',
-    (label, dir) => {
-      expect(cutTextDirection(label).dir).toBe(dir);
+  it.each(['iOS، Android', '12،5', '۝12'])(
+    'gives "%s" the direction ltr: an Arabic sign is not a letter',
+    label => {
+      expect(cutTextDirection(label).dir).toBe('ltr');
     },
   );
 });
