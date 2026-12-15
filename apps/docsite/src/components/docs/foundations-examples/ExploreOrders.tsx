@@ -252,7 +252,7 @@ export default function ExploreOrders({
                 bar('online', {
                   label: 'Online',
                   color: onlineColor,
-                  group: 'channels',
+                  group: lesson === 'legend' ? 'channels' : undefined,
                 }),
               ]
             : []),
@@ -261,7 +261,7 @@ export default function ExploreOrders({
                 bar('store', {
                   label: 'In-store',
                   color: storeColor,
-                  group: 'channels',
+                  group: lesson === 'legend' ? 'channels' : undefined,
                 }),
               ]
             : []),
