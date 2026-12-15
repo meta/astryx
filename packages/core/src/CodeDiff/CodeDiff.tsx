@@ -222,11 +222,11 @@ export interface CodeDiffProps extends BaseProps<HTMLDivElement> {
   changeIndicator?: CodeDiffChangeIndicator;
   /**
    * Highlight the changed words (or characters) inside each removed line and
-   * the added line that replaced it. A change of only whitespace, lines that
-   * share nothing but whitespace or less than half of the shorter line
-   * (whitespace aside), and a pair too long to compare (more than 250,000
-   * token pairs or 10,000 token edits) get no inline highlight; the row still
-   * reads as changed.
+   * the added line that replaced it. A changed run made only of whitespace
+   * gets no inline mark. Lines that share nothing but whitespace or less than
+   * half of the shorter line (whitespace aside), and a pair too long to
+   * compare (more than 250,000 token pairs or 10,000 token edits) get no
+   * inline highlight; the row still reads as changed.
    * @default 'word'
    */
   inlineHighlight?: CodeDiffInlineHighlight;
