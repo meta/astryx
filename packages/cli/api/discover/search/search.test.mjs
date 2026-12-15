@@ -170,6 +170,45 @@ describe('discover.search leaf', () => {
     });
   });
 
+  it('names the filter that rules out a match, not a miss in every package', async () => {
+    const byOnly = await search(packages, 'Alpha', {only: 'available'}).catch(
+      e => e,
+    );
+    expect(byOnly).toBeInstanceOf(AstryxError);
+    expect(byOnly.code).toBe('ERR_NOT_FOUND');
+    expect(byOnly.message).toBe('"Alpha" is ruled out by --available');
+    expect(byOnly.suggestions).toEqual([
+      {name: 'astryx discover Alpha', reason: 'without --available'},
+    ]);
+
+    // Only the filter that rules the match out is named; the other stays in
+    // the suggested command.
+    const byType = await search(packages, 'Alpha', {
+      type: 'theme',
+      only: 'installed',
+    }).catch(e => e);
+    expect(byType.code).toBe('ERR_NOT_FOUND');
+    expect(byType.message).toBe('"Alpha" is ruled out by --type theme');
+    expect(byType.suggestions).toEqual([
+      {
+        name: 'astryx discover Alpha --installed',
+        reason: 'without --type theme',
+      },
+    ]);
+
+    const byAvailable = await search(packages, 'Alpha', {
+      type: 'component',
+      only: 'available',
+    }).catch(e => e);
+    expect(byAvailable.message).toBe('"Alpha" is ruled out by --available');
+    expect(byAvailable.suggestions).toEqual([
+      {
+        name: 'astryx discover Alpha --type component',
+        reason: 'without --available',
+      },
+    ]);
+  });
+
   it('throws ERR_NOT_FOUND without suggestions for a far miss', async () => {
     let err;
     try {
