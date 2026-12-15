@@ -6,10 +6,29 @@ import {
   Chart,
   ChartAxis,
   ChartGrid,
+  ChartSwatch,
   bar,
   useChartColors,
 } from '@astryxdesign/charts';
-import {VStack} from '@astryxdesign/core/Layout';
+import {HStack, VStack} from '@astryxdesign/core/Layout';
+import {Text} from '@astryxdesign/core/Text';
+import * as stylex from '@stylexjs/stylex';
+
+const styles = stylex.create({
+  swatch: {
+    position: 'relative',
+    '::after': {
+      content: '""',
+      position: 'absolute',
+      insetBlock: 0,
+      insetInline: 1,
+      borderWidth: 1,
+      borderStyle: 'solid',
+      borderColor: 'var(--color-text-primary)',
+      borderRadius: 2,
+    },
+  },
+});
 
 const data = [
   {
@@ -44,10 +63,12 @@ function outlinedBar(...args: Parameters<typeof bar>) {
 
 export default function GroupedBarChart() {
   const blues = useChartColors().sequential.blue(5);
-  const lastYear = blues[3];
-  const thisYear = blues[1];
+  const items = [
+    {key: 'previous', label: 'Last year', color: blues[3]},
+    {key: 'current', label: 'This year', color: blues[1]},
+  ];
   return (
-    <VStack width="min(540px, calc(100vw - 88px))">
+    <VStack gap={4} width="min(540px, calc(100vw - 88px))">
       <Chart
         title="Orders this year and last year"
         data={data}
@@ -61,20 +82,25 @@ export default function GroupedBarChart() {
             <ChartAxis position="bottom" />
           </>
         }
-        legend
-        series={[
-          outlinedBar('previous', {
-            label: 'Last year',
-            group: 'years',
-            color: lastYear,
-          }),
-          outlinedBar('current', {
-            label: 'This year',
-            group: 'years',
-            color: thisYear,
-          }),
-        ]}
+        series={items.map(({key, ...item}) =>
+          outlinedBar(key, {...item, group: 'years'}),
+        )}
       />
+      <HStack
+        gap={4}
+        vAlign="center"
+        wrap="wrap"
+        role="list"
+        aria-label="Chart legend">
+        {items.map(({key, label, color}) => (
+          <HStack key={key} gap={2} vAlign="center" role="listitem">
+            <div {...stylex.props(styles.swatch)}>
+              <ChartSwatch color={color} />
+            </div>
+            <Text type="supporting">{label}</Text>
+          </HStack>
+        ))}
+      </HStack>
     </VStack>
   );
 }

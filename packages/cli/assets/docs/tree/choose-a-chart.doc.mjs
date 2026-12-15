@@ -116,7 +116,10 @@ export const docs = {
               'Values that arrive live',
               '**Streaming line chart** (see {@link generic:layout-and-interactions-about})',
             ],
-            ['Exact values to look up', '[A table](/components/Table)'],
+            [
+              'Exact values to look up',
+              '**A table** (see {@link @astryxdesign/core:component:Table})',
+            ],
           ],
         },
       ],

@@ -25,6 +25,7 @@ import {useState} from 'react';
 import {HoverCard} from '@astryxdesign/core/HoverCard';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {Text} from '@astryxdesign/core/Text';
+import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 import {colorVars, focusVars} from '@astryxdesign/core/theme/tokens.stylex';
 
 const title = 'Weekly orders by sales channel';
@@ -57,7 +58,7 @@ const styles = stylex.create({
     left: margin.left,
     right: margin.right,
     top: margin.top,
-    bottom: margin.bottom,
+    bottom: 0,
     display: 'grid',
     gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
     direction: 'ltr',
@@ -127,17 +128,10 @@ function PlotCallouts({activeWeek}: {activeWeek: string | null}) {
   const callouts = [
     {number: 3, x: right, y: height, targetX: width, gap: leaderGap},
     {number: 4, x: right, y: yScale(60), targetX: width, gap: leaderGap},
+    // Point at the top of the crosshair to keep the leader out of the plot.
     ...(activeX === null
       ? []
-      : [
-          {
-            number: 6,
-            x: right,
-            y: yScale(42),
-            targetX: activeX,
-            gap: leaderGap,
-          },
-        ]),
+      : [{number: 6, x: right, y: -8, targetX: activeX, gap: 0}]),
     {number: 7, x: right, y: yScale(target), targetX: width, gap: leaderGap},
     {number: 8, x: left, y: markY, targetX: markX, gap: leaderGap + 3},
   ];
@@ -226,8 +220,7 @@ export default function ChartAnatomy() {
   const [activeWeek, setActiveWeek] = useState<string | null>(
     data[detailIndex].week,
   );
-  const [onlineColor, storeColor, targetColor] =
-    useChartColors().categorical(3);
+  const [onlineColor, storeColor] = useChartColors().categorical(2);
 
   return (
     <VStack gap={3} width="min(540px, calc(100vw - 88px))">
@@ -264,7 +257,7 @@ export default function ChartAnatomy() {
             referenceLine({
               y: target,
               label: 'Target: 80 orders',
-              color: targetColor,
+              color: dataVars['--color-data-neutral'],
               strokeDasharray: '4 4',
             }),
           ]}>

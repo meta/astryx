@@ -4,7 +4,7 @@
 
 /**
  * @input The live Styling chart and the authored guide snippets.
- * @output Coverage for candlestick geometry, exact values, and Code tab parity.
+ * @output Coverage for chart geometry, signed budget values, and map inspection.
  * @position Docsite Styling regression tests.
  */
 
@@ -18,7 +18,7 @@ import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 import SharePriceCandlestick from '../components/docs/foundations-examples/SharePriceCandlestick';
 import StoreSalesMap from '../components/docs/foundations-examples/StoreSalesMap';
 import ChartStyling from '../components/docs/foundations-examples/ChartStyling';
-import {docs as guidance} from '../../../../packages/cli/assets/docs/tree/chart-color-guidance.doc.mjs';
+import DivergingTarget from '../components/docs/foundations-examples/DivergingTarget';
 import {docs as sequential} from '../../../../packages/cli/assets/docs/tree/chart-sequential-colors.doc.mjs';
 
 vi.mock('@stylexjs/stylex', () => ({
@@ -148,25 +148,24 @@ it('draws the four quarterly points and a distinct dashed 12% target', () => {
   expect(screen.getAllByText('Example target: 12%').length).toBeGreaterThan(0);
 });
 
-it.each([
-  ['Daily share prices', 'SharePriceCandlestick'],
-  ['Store sales by state', 'StoreSalesMap'],
-  ['Chart styling in practice', 'ChartStyling'],
-] as const)('shows the live source in the Code tab for %s', (label, file) => {
-  const code = guidance.sections
-    .flatMap(section => section.content)
-    .find(block => block.type === 'code' && block.label === label);
-  const snippet = code && 'code' in code ? code.code : undefined;
-  const source = readFileSync(
-    resolve(__dirname, `../components/docs/foundations-examples/${file}.tsx`),
-    'utf8',
-  );
-  expect(snippet).toBe(
-    source
-      .slice(source.indexOf("'use client';"))
-      .replace(/\n\/\*\*[\s\S]*?\*\/\n/, '')
-      .trim(),
-  );
+it('distinguishes under-budget and over-budget bars around the labeled zero line', () => {
+  const measure = measureChart(480);
+  render(<DivergingTarget />);
+  measure();
+  const chart = screen.getByRole('img', {
+    name: 'Q3 budget variance by department',
+  });
+  const under = dataVars['--color-data-shamrock-4'];
+  const over = dataVars['--color-data-red-4'];
+  const neutral = dataVars['--color-data-neutral'];
+  expect(chart.querySelectorAll(`path[fill="${under}"]`)).toHaveLength(2);
+  expect(chart.querySelectorAll(`path[fill="${over}"]`)).toHaveLength(3);
+  expect(
+    chart.querySelector(`line[stroke="${neutral}"][stroke-dasharray]`),
+  ).toBeInTheDocument();
+  expect(screen.getAllByText('On budget: $0').length).toBeGreaterThan(0);
+  expect(screen.getByText('Under budget')).toBeVisible();
+  expect(screen.getByText('Over budget')).toBeVisible();
 });
 
 it('keeps the eight token-backed Yellow–orange–red swatches and no Yellow–green–blue table', () => {

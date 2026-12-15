@@ -4,10 +4,12 @@
 
 import '@testing-library/jest-dom/vitest';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
@@ -22,12 +24,25 @@ vi.mock('@stylexjs/stylex', () => ({
   props: () => ({}),
 }));
 
+const observedSizes = new Map<Element, () => void>();
+
 beforeEach(() => {
   vi.stubGlobal(
     'ResizeObserver',
     class {
-      observe() {}
-      unobserve() {}
+      constructor(private notify: ResizeObserverCallback) {}
+
+      observe(target: Element) {
+        observedSizes.set(target, () => {
+          const contentRect = new DOMRect(0, 0, 520, 175);
+          this.notify([{target, contentRect} as ResizeObserverEntry], this);
+        });
+      }
+
+      unobserve(target: Element) {
+        observedSizes.delete(target);
+      }
+
       disconnect() {}
     },
   );
@@ -35,6 +50,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  observedSizes.clear();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -60,6 +77,60 @@ it('announces clearing the filter in a region already present before the action'
   expect(status()).toBe(before);
   expect(before).toHaveTextContent('Showing all regions.');
 });
+
+it('announces retry loading through the spinner without a second live status', async () => {
+  vi.spyOn(document, 'readyState', 'get').mockReturnValue('complete');
+  const onRetry = vi.fn();
+  const {container} = render(
+    <OrderStates initialState="Error" onRetry={onRetry} />,
+  );
+
+  fireEvent.click(screen.getByRole('button', {name: 'Retry'}));
+
+  expect(onRetry).toHaveBeenCalledTimes(1);
+  expect(
+    screen.getByRole('progressbar', {name: 'Loading weekly orders…'}),
+  ).toBeInTheDocument();
+  expect(within(container).getByRole('status')).toBeEmptyDOMElement();
+  await waitFor(() => {
+    const loadingStatuses = screen
+      .getAllByRole('status')
+      .filter(status => status.textContent?.includes('Loading weekly orders…'));
+    expect(loadingStatuses).toHaveLength(1);
+  });
+});
+
+it.each(['selection', 'filter', 'drill'] as const)(
+  'draws channel bars side by side in the %s lesson',
+  lesson => {
+    render(<ExploreOrders lesson={lesson} />);
+    act(() => {
+      observedSizes.forEach(notify => notify());
+    });
+
+    const chart = screen.getByRole('img', {name: /Online.*In-store/});
+    const bars = chart.querySelectorAll('g[clip-path] > g');
+    expect(bars).toHaveLength(2);
+    const online = bars[0].querySelectorAll('path');
+    const store = bars[1].querySelectorAll('path');
+    expect(online).toHaveLength(3);
+    expect(store).toHaveLength(3);
+
+    const xCoordinates = (path: SVGPathElement) => {
+      const coordinates = Array.from(
+        path.getAttribute('d')!.matchAll(/[MHQ](-?[\d.]+)/g),
+        match => Number(match[1]),
+      );
+      expect(coordinates.length).toBeGreaterThan(1);
+      return coordinates;
+    };
+    online.forEach((bar, index) => {
+      expect(Math.max(...xCoordinates(bar))).toBeLessThan(
+        Math.min(...xCoordinates(store[index])),
+      );
+    });
+  },
+);
 
 it('exposes exact counts on demand and drops only the toggled channel', () => {
   render(<ExploreOrders lesson="legend" />);
