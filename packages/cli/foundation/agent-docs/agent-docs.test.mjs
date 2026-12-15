@@ -103,11 +103,15 @@ describe('generateCompressedIndex', () => {
     expect(result).toContain('<!-- ASTRYX:END -->');
   });
 
-  it('exempts a page only shared with experimental export from doctor --built where the CLI exports pages', () => {
+  it('keeps the doctor line and names experimental export on one line only, with the share exemption', () => {
     const block = generateCompressedIndex('0.7.17', {builtCheck: true, exportCheck: true});
     expect(block).toContain(
-      "Before you deliver a build, run `astryx doctor --built <dir>`; don't deliver it if it fails. A page you only share as one file with `experimental export` needs no doctor run: the export checks the file it writes.",
+      "Before you deliver a build, run `astryx doctor --built <dir>`; don't deliver it if it fails.\n",
     );
+    const named = block.split('\n').filter(line => line.includes('experimental export'));
+    expect(named).toHaveLength(1);
+    expect(named[0]).toMatch(/^When asked to share a page as one file, /u);
+    expect(named[0]).toContain('a page you only share this way needs no doctor run.');
     expect(generateCompressedIndex('0.7.17', {exportCheck: true})).not.toContain('doctor --built');
   });
 
@@ -419,7 +423,7 @@ describe('generateCompressedIndex', () => {
 
   it('names the one-file share route after the workflow, only when the CLI has it', () => {
     const share =
-      'When asked to share a page as one file, run `astryx experimental export <page.tsx>`: the file opens anywhere and its controls work; `--reverse` gets the source back.';
+      'When asked to share a page as one file, run `astryx experimental export <page.tsx>`: the file opens anywhere and its controls work; `--reverse` gets the source back. The export checks the file it writes, so a page you only share this way needs no doctor run.';
     const block = generateCompressedIndex('1.0.0', {topics: [], exportCheck: true});
     expect(block).toContain(share);
     expect(block.indexOf(share)).toBeLessThan(block.indexOf('RULES:'));
@@ -428,7 +432,7 @@ describe('generateCompressedIndex', () => {
       builtCheck: true,
       exportCheck: true,
     });
-    expect(withDoctor).toContain(`the export checks the file it writes.\n${share}\n`);
+    expect(withDoctor).toContain(`don't deliver it if it fails.\n${share}\n`);
     expect(generateCompressedIndex('1.0.0', {topics: []})).not.toContain(
       'experimental export',
     );
