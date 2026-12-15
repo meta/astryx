@@ -18,7 +18,7 @@ const exampleLoaders: Record<string, () => Promise<{default: ComponentType}>> =
     'Sequential colors by age': () =>
       import('./foundations-examples/UsageTiers'),
     'Compare spending with budget': () =>
-      import('./foundations-examples/DivergingTarget'),
+      import('./foundations-examples/BudgetCandlestick'),
     'Store sales by state': () =>
       import('./foundations-examples/StoreSalesMap'),
     'Online orders by day and time of day': () =>

@@ -16,7 +16,7 @@ export const docs = {
   },
   category: 'guide',
   description:
-    'The sequential data color ramps, from 5 (darkest) to 1 (lightest), and examples of multi-hue ramps built from them.',
+    'The sequential data color ramps, from 5 (darkest) to 1 (lightest), and one multi-hue example built from them.',
   keywords: [
     'sequential colors',
     'color ramps',
@@ -360,58 +360,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Astryx has no dedicated spectrum palette. You can build a multi-hue ramp from the existing data colors, as in these two examples.',
-        },
-        {
-          type: 'heading',
-          level: 4,
-          text: 'Yellow–green–blue',
-        },
-        {
-          type: 'table',
-          headers: ['Token', 'Light', 'Dark'],
-          rows: [
-            [
-              '`--color-data-yellow-1`',
-              '{@swatch --color-data-yellow-1 light}',
-              '{@swatch --color-data-yellow-1 dark}',
-            ],
-            [
-              '`--color-data-yellow-2`',
-              '{@swatch --color-data-yellow-2 light}',
-              '{@swatch --color-data-yellow-2 dark}',
-            ],
-            [
-              '`--color-data-shamrock-2`',
-              '{@swatch --color-data-shamrock-2 light}',
-              '{@swatch --color-data-shamrock-2 dark}',
-            ],
-            [
-              '`--color-data-teal-2`',
-              '{@swatch --color-data-teal-2 light}',
-              '{@swatch --color-data-teal-2 dark}',
-            ],
-            [
-              '`--color-data-teal-3`',
-              '{@swatch --color-data-teal-3 light}',
-              '{@swatch --color-data-teal-3 dark}',
-            ],
-            [
-              '`--color-data-blue-3`',
-              '{@swatch --color-data-blue-3 light}',
-              '{@swatch --color-data-blue-3 dark}',
-            ],
-            [
-              '`--color-data-categorical-blue`',
-              '{@swatch --color-data-categorical-blue light}',
-              '{@swatch --color-data-categorical-blue dark}',
-            ],
-            [
-              '`--color-data-blue-4`',
-              '{@swatch --color-data-blue-4 light}',
-              '{@swatch --color-data-blue-4 dark}',
-            ],
-          ],
+          text: 'Astryx has no dedicated spectrum palette. You can build a multi-hue ramp from the existing data colors, as in the example below.',
         },
         {
           type: 'heading',

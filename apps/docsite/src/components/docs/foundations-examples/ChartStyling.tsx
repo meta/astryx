@@ -4,10 +4,10 @@
 
 import * as stylex from '@stylexjs/stylex';
 import {
-  bar,
   Chart,
   ChartAxis,
   ChartGrid,
+  line,
   referenceLine,
 } from '@astryxdesign/charts';
 import {Card} from '@astryxdesign/core/Card';
@@ -81,15 +81,17 @@ export default function ChartStyling() {
               ),
             }}
             series={[
-              bar('share', {
+              line('share', {
                 label: 'Percent sold online',
                 color: dataVars['--color-data-categorical-blue'],
+                dots: true,
                 formatValue: value => `${Number(value).toFixed(1)}%`,
               }),
               referenceLine({
                 y: target,
                 label: 'Example target: 12%',
-                color: dataVars['--color-data-neutral'],
+                color: dataVars['--color-data-purple-3'],
+                strokeDasharray: '6 3',
               }),
             ]}
           />
