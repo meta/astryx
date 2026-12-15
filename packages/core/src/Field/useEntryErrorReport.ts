@@ -6,8 +6,10 @@
  * @file useEntryErrorReport.ts
  * @input A field's rejection of typed text and its message, the caller's
  *   status and onEntryErrorChange, and the InputGroup link for a grouped field
- * @output The status the field shows, the message and ref of its alert, and
- *   the report of each changed rejection to the caller
+ * @output The status the field shows, the message and ref of its alert,
+ *   whether the status of its InputGroup shows its message, the report of
+ *   each changed rejection to the caller, and the caller error message that
+ *   shows in place of the field's own
  * @position Shared internal hook of the input-field family; used by
  *   DateInput/useTypedDate.ts (DateInput, DateTimeInput), NumberInput.tsx, and
  *   TimeInput/useTypedTime.ts (TimeInput, DateTimeInput)
@@ -59,6 +61,8 @@ export interface GroupRejectionMessage {
   isAlertSilent: boolean;
   /** Whether the group's status has announced the rejection. */
   isHeard: boolean;
+  /** Whether the group's status shows the field's message. */
+  isShown: boolean;
   /** The ref of the field's alert element, which marks the field's place. */
   alertRef: (alert: Element | null) => (() => void) | undefined;
 }
@@ -117,8 +121,19 @@ export function useGroupRejectionMessage(
   return {
     isAlertSilent,
     isHeard: message != null && heard.message === message && heard.isHeard,
+    isShown,
     alertRef,
   };
+}
+
+/**
+ * The message of a caller `error` status that has one, or null. This message
+ * shows in place of the field's own message for a rejection.
+ */
+export function getCallerErrorMessage(
+  status: InputStatus | undefined,
+): string | null {
+  return status?.type === 'error' && status.message ? status.message : null;
 }
 
 export interface UseEntryErrorReportOptions<E extends EntryError> {
@@ -143,6 +158,8 @@ export interface EntryErrorReport<E extends EntryError> {
   alertMessage: string;
   /** The ref of the alert element that shows `alertMessage`. */
   alertRef: GroupRejectionMessage['alertRef'];
+  /** Whether the status of the field's InputGroup shows the field's message. */
+  isShownByGroup: boolean;
   /** Reports a rejection that a handler causes, in the same update. */
   reportEntryError: (error: E | null) => void;
 }
@@ -174,8 +191,7 @@ export function useEntryErrorReport<E extends EntryError>(
   const hasEntryErrorCallback = onEntryErrorChange != null;
   const isCallerBehind =
     hasEntryErrorCallback && !isSameEntryError(entryError, heardEntryError);
-  const callerErrorMessage =
-    status?.type === 'error' && status.message ? status.message : null;
+  const callerErrorMessage = getCallerErrorMessage(status);
   const isOwnMessageShown =
     rejectionMessage != null && !isCallerBehind && callerErrorMessage == null;
   const fieldStatus: InputStatus | undefined = isOwnMessageShown
@@ -217,7 +233,12 @@ export function useEntryErrorReport<E extends EntryError>(
   // A grouped field has no Field of its own. Its group's status shows the
   // field's own message, and the alert carries a message that no status has
   // announced.
-  const {isAlertSilent, isHeard, alertRef} = useGroupRejectionMessage(
+  const {
+    isAlertSilent,
+    isHeard,
+    isShown: isShownByGroup,
+    alertRef,
+  } = useGroupRejectionMessage(
     !isStatusAnnounced && !isCallerBehind && callerErrorMessage == null
       ? rejectionMessage
       : null,
@@ -297,5 +318,11 @@ export function useEntryErrorReport<E extends EntryError>(
     [latestEntryErrorCallbackRef],
   );
 
-  return {fieldStatus, alertMessage, alertRef, reportEntryError};
+  return {
+    fieldStatus,
+    alertMessage,
+    alertRef,
+    isShownByGroup,
+    reportEntryError,
+  };
 }

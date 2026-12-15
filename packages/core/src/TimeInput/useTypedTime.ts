@@ -234,14 +234,19 @@ export function useTypedTime({
       (revealsComplete && surfaceRejection === 'held'));
   const isRejected = entryError != null || isSurfaceRejectionShown;
 
-  const {fieldStatus, alertMessage, alertRef, reportEntryError} =
-    useEntryErrorReport({
-      entryError,
-      rejectionMessage: isRejected ? errorMessage : null,
-      status,
-      isStatusAnnounced,
-      onEntryErrorChange,
-    });
+  const {
+    fieldStatus,
+    alertMessage,
+    alertRef,
+    isShownByGroup,
+    reportEntryError,
+  } = useEntryErrorReport({
+    entryError,
+    rejectionMessage: isRejected ? errorMessage : null,
+    status,
+    isStatusAnnounced,
+    onEntryErrorChange,
+  });
 
   // A locked field reports once it is editable.
   const reportIfEditable = useCallback(
@@ -321,8 +326,12 @@ export function useTypedTime({
     pendingInput,
     /** A rejection is revealed: it sets `aria-invalid`. */
     isRejected,
+    /** A commit of the typed text keeps it as a rejected draft. */
+    isDraftRejected: draft.rejection != null,
     /** A native control's rejection shows: a locked field hides it. */
     isSurfaceRejectionShown,
+    /** A native control's rejection stands, shown or waiting for a commit. */
+    hasSurfaceRejection: surfaceRejection !== 'none',
     setSurfaceRejected,
     /** Shows a native control's rejection that waits, at Enter or blur. */
     commitSurface,
@@ -331,6 +340,8 @@ export function useTypedTime({
     alertMessage,
     /** The ref of the alert element that shows `alertMessage`. */
     alertRef,
+    /** Whether the status of the field's InputGroup shows the field's message. */
+    isShownByGroup,
     /** Blur kept a rejected draft: a hidden input posts the committed time. */
     isNameOnHiddenInput: committedBy === 'blur' && pendingInput !== null,
     handleChange,
