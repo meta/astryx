@@ -450,7 +450,7 @@ export function readUnifiedDiff(text: string): UnifiedDiffEntry[] {
     }
     const current: MutableFile = file;
     // In `git format-patch` output, a `-- ` signature or the next mail ends
-    // the last file, which a file without a hunk cannot tell by its counts.
+    // the last file. A file with no hunk has no line counts to end it.
     if (line === '-- ' || MAIL_START.test(line)) {
       current.ended = true;
       continue;

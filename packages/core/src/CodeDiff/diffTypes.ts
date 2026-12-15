@@ -36,9 +36,9 @@ export interface DiffHunk {
   newLines: number;
   lines: DiffLine[];
   /**
-   * True when the change was too large to compare line by line, so the hunk
-   * lists every old line as removed and every new line as added. CodeDiff
-   * folds those lines behind a labeled control.
+   * True when the change was too large to compare line by line. The hunk
+   * then lists every old line as removed and every new line as added.
+   * CodeDiff folds those lines behind a labeled control.
    */
   isReplacedBlock?: boolean;
 }
