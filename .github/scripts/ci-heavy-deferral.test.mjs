@@ -710,7 +710,9 @@ describe('a deferred push', () => {
 
   it('decides with one cheap job that reads the trusted scope', () => {
     const job = ci.jobs['heavy-ci'];
-    expect(job['runs-on']).toBe('ubuntu-slim');
+    expect(job['runs-on']).toBe(
+      "${{ startsWith(github.head_ref, 'chore/merge-v') && '4-core-ubuntu' || 'ubuntu-latest' }}",
+    );
     expect(job.outputs.deferred).toBe('${{ steps.decide.outputs.deferred }}');
     expect(
       job.steps.some(step => step.uses?.endsWith('/actions/test-scope')),

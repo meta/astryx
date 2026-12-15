@@ -1,0 +1,95 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * @file required-context-runners.test.mjs
+ * @input .github/workflows/ci.yml and release-recheck.yml
+ * @output Proves that no job behind a required context (build, test,
+ *   docsite-test, and review-required through heavy-ci) and no admission job
+ *   can run on ubuntu-slim; that the required joins, the admission jobs and the
+ *   scope jobs take ubuntu-latest on a pull request and 4-core-ubuntu on a
+ *   release merge-back; and that the release-check's last job and the release
+ *   re-check take 4-core-ubuntu on a person's release dispatch
+ * @position Workflow contract test beside ci.yml's runner note. GitHub runs
+ *   only a few ubuntu-slim jobs at once, and other workflows fill them, so a
+ *   required check on slim waits behind them.
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {describe, expect, it} from 'vitest';
+import yaml from 'yaml';
+
+const root = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../..',
+);
+const workflow = name =>
+  yaml.parse(
+    fs.readFileSync(path.join(root, '.github/workflows', name), 'utf8'),
+  );
+
+const ci = workflow('ci.yml');
+
+// The required contexts ci.yml reports, by job id. heavy-ci posts the
+// `review-required` status from this workflow.
+const REQUIRED_JOBS = ['build', 'test', 'docsite-test', 'heavy-ci'];
+// Every run waits on these before its other jobs start, or sweeps beside them.
+const ADMISSION_JOBS = ['room', 'admission', 'superseded-runs'];
+// The jobs that decide which suites and legs a run owes.
+const SCOPE_JOBS = [
+  'run-labels',
+  'swizzle-proof-scope',
+  'native-swift-runner',
+  'react-native-runner',
+  'a11y-dependent-audits-plan',
+];
+
+const MERGE_BACK_RUNNER =
+  "${{ startsWith(github.head_ref, 'chore/merge-v') && '4-core-ubuntu' || 'ubuntu-latest' }}";
+const RELEASE_DISPATCH_RUNNER =
+  "${{ (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check' && github.triggering_actor != 'github-actions[bot]') && '4-core-ubuntu' || 'ubuntu-latest' }}";
+
+/** The job ids a job needs, directly or through the jobs it needs. */
+function behind(jobs, ids) {
+  const found = new Set();
+  const visit = id => {
+    if (found.has(id)) {
+      return;
+    }
+    expect(jobs[id], `job ${id}`).toBeDefined();
+    found.add(id);
+    for (const need of [].concat(jobs[id].needs ?? [])) {
+      visit(need);
+    }
+  };
+  ids.forEach(visit);
+  return [...found].sort();
+}
+
+describe('required-context runners', () => {
+  it('runs no job behind a required context, and no admission job, on ubuntu-slim', () => {
+    const ids = behind(ci.jobs, [...REQUIRED_JOBS, ...ADMISSION_JOBS]);
+    const onSlim = ids.filter(id =>
+      JSON.stringify(ci.jobs[id]['runs-on']).includes('ubuntu-slim'),
+    );
+    expect(onSlim).toEqual([]);
+  });
+
+  it('runs the required joins, admission and scope jobs on ubuntu-latest, and on 4-core-ubuntu for a release merge-back', () => {
+    for (const id of [...REQUIRED_JOBS, ...ADMISSION_JOBS, ...SCOPE_JOBS]) {
+      expect(ci.jobs[id]['runs-on'], id).toBe(MERGE_BACK_RUNNER);
+    }
+  });
+
+  it("runs the release-check's last job and the release re-check on 4-core-ubuntu for a person's release dispatch", () => {
+    expect(ci.jobs['release-check']['runs-on']).toBe(RELEASE_DISPATCH_RUNNER);
+    for (const [id, job] of Object.entries(
+      workflow('release-recheck.yml').jobs,
+    )) {
+      expect(job['runs-on'], id).toBe(
+        "${{ github.triggering_actor != 'github-actions[bot]' && '4-core-ubuntu' || 'ubuntu-latest' }}",
+      );
+    }
+  });
+});

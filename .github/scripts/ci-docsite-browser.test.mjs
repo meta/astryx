@@ -327,7 +327,9 @@ describe('docsite-test, the required join', () => {
       'Not affected: no package or docsite changes',
       'Heavy CI deferred',
     ]);
-    expect(join['runs-on']).toBe('ubuntu-slim');
+    expect(join['runs-on']).toBe(
+      "${{ startsWith(github.head_ref, 'chore/merge-v') && '4-core-ubuntu' || 'ubuntu-latest' }}",
+    );
   });
 
   const decide = step(

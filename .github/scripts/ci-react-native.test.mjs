@@ -104,7 +104,9 @@ describe('React Native routing', () => {
   });
 
   it('decides on Linux, with one output per leg', () => {
-    expect(runner['runs-on']).toBe('ubuntu-slim');
+    expect(runner['runs-on']).toBe(
+      "${{ startsWith(github.head_ref, 'chore/merge-v') && '4-core-ubuntu' || 'ubuntu-latest' }}",
+    );
     for (const [, leg] of LEGS) {
       expect(runner.outputs[leg]).toBe(
         `\${{ steps.${leg}.outputs.applies == 'true' || steps.${leg}.outputs.rn_only == 'true' && steps.${leg}.outputs.touches == 'true' }}`,
@@ -157,9 +159,11 @@ describe('React Native routing', () => {
         "github.event_name != 'workflow_dispatch' && always() && !cancelled()",
       );
       expect(job['runs-on']).toBe(
-        `\${{ ${applies} && '${runsOn}' || 'ubuntu-slim' }}`,
+        runsOn === 'ubuntu-latest'
+          ? 'ubuntu-latest'
+          : `\${{ ${applies} && '${runsOn}' || 'ubuntu-latest' }}`,
       );
-      // The slim branch stops at fifteen minutes, like every slim job.
+      // The Linux branch stops at fifteen minutes, inside the job budget.
       const limit = job['timeout-minutes'];
       if (typeof limit === 'number') expect(limit).toBeLessThanOrEqual(15);
       else
