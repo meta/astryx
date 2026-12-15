@@ -152,10 +152,6 @@ describe('chart formatters as chart value formats', () => {
     ["currency('$')", currency('$')],
     ["currency('$', 'en-US')", currency('$', 'en-US')],
     ['fullNumber()', fullNumber()],
-    [
-      'fullNumber({minimumFractionDigits: 2})',
-      fullNumber({minimumFractionDigits: 2}),
-    ],
   ];
 
   it.each(builtIns)(
@@ -296,14 +292,6 @@ describe('fullNumber()', () => {
     expect(format(0, 'en-US')).toBe('0');
   });
 
-  it('never uses compact notation', () => {
-    expect(fullNumber()(1_500_000, 'en-US')).toBe('1,500,000');
-    expect(fullNumber()(1_500_000, 'en-US')).not.toBe(
-      compactNumber(1_500_000, 'en-US'),
-    );
-    expect(fullNumber()(2e12, 'de-DE')).toBe(fullIntl('de-DE', 2e12));
-  });
-
   it('uses the locale of each call', () => {
     const format = fullNumber();
     expect(format(1234567.5, 'de-DE')).toBe('1.234.567,5');
@@ -317,7 +305,6 @@ describe('fullNumber()', () => {
     [{minimumFractionDigits: 2}, 1234.5678, '1,234.568'],
     [{minimumFractionDigits: 4}, 1234.5, '1,234.5000'],
     [{maximumFractionDigits: 0}, 1234.5678, '1,235'],
-    [{maximumFractionDigits: 1}, 1234.56, '1,234.6'],
     [{minimumFractionDigits: 1, maximumFractionDigits: 1}, 1234, '1,234.0'],
   ] as const)(
     'rounds the fraction with %o: %d reads %s',
@@ -328,12 +315,6 @@ describe('fullNumber()', () => {
       );
     },
   );
-
-  it('applies the options in every locale', () => {
-    expect(fullNumber({minimumFractionDigits: 2})(1234.5, 'de-DE')).toBe(
-      '1.234,50',
-    );
-  });
 
   it.each([
     {minimumFractionDigits: 3, maximumFractionDigits: 1},

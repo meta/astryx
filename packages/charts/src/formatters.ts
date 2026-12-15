@@ -9,7 +9,9 @@
  * Each value formatter is a `ChartValueFormat`. A `null` or `undefined` value
  * returns `undefined` to ask for the chart's default text. Non-finite numbers
  * (NaN/±Infinity) and unparseable values pass through as-is rather than
- * producing garbage like "InfinityB", and no input throws. Numeric/date
+ * producing garbage like "InfinityB". An error from converting a value to a
+ * number, such as converting a symbol, propagates, and `fullNumber()` throws
+ * for options that `Intl` rejects. Numeric/date
  * formatting is delegated to cached `Intl` formatters so output is locale-aware
  * and rounding is correct across the full magnitude range (K/M/B/T and beyond).
  */
@@ -107,7 +109,6 @@ export function compactNumber(
   return getCompactFormat(locale).format(n);
 }
 
-/** The `Intl.NumberFormat` options that `fullNumber()` takes. */
 type FullNumberOptions = Pick<
   Intl.NumberFormatOptions,
   'minimumFractionDigits' | 'maximumFractionDigits'
@@ -123,8 +124,9 @@ type FullNumberOptions = Pick<
  * `maximumFractionDigits` to change that. Options that `Intl.NumberFormat`
  * rejects throw a `RangeError` here, not when a value is formatted. The
  * returned function needs the locale, which a chart passes. A `null` or
- * `undefined` value returns `undefined`, and a value that is not a finite
- * number passes through as text.
+ * `undefined` value returns `undefined`. Any other value is converted with
+ * `Number()`, and a value whose conversion is not finite passes through as
+ * text.
  *
  * @example
  * ```
