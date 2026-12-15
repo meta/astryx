@@ -455,7 +455,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'On mobile, tapping a chart position opens its details in a bottom sheet, following the planned mobile treatment. Keep the selected position visible and give the sheet a clear title and close action. Its implementation must provide appropriate focus and dismissal behavior; this is not a claim that every chart renderer supplies a bottom sheet.',
+          text: 'On mobile, open a chart position’s details in a bottom sheet when the reader taps it. Keep the selected position visible, and give the sheet a clear title, a close action, and focus and dismissal behavior. Not every chart renderer supplies a bottom sheet.',
         },
         {
           type: 'prose',
@@ -536,37 +536,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: '**Proposed model for review:** A chart has one entry point, arrow keys move through inspectable values, Escape dismisses details, and Tab leaves the chart. This is a proposed interaction pattern, not an approved Astryx-wide key map. Use the renderer’s verified accessible model where it differs and show the instructions that actually work.',
-        },
-        {
-          type: 'table',
-          headers: ['Key or action', 'Proposed behavior'],
-          rows: [
-            [
-              'Tab / Shift+Tab',
-              'Enter or leave the chart’s inspection entry point in the page’s normal focus order. Separate controls remain reachable.',
-            ],
-            [
-              'Left / Right',
-              'Move to the previous or next visible x position. Follow the displayed axis order, not an assumed language direction.',
-            ],
-            [
-              'Up / Down',
-              'Move between series at that position when individual-series inspection is useful. Do not require this just to read a grouped detail list.',
-            ],
-            [
-              'Enter / Space',
-              'Activate a focused control or a documented selection action. Merely focusing a value should not navigate away or apply a filter.',
-            ],
-            [
-              'Escape',
-              'Close the active detail view without moving focus unexpectedly. Do not clear filters or zoom as an unrelated side effect.',
-            ],
-          ],
-        },
-        {
-          type: 'prose',
-          text: 'Use arrow-key inspection only while the chart’s inspection entry point has focus; do not capture keys meant for page scrolling or a neighboring control. Provide short, discoverable key instructions next to the chart or through a named help control. For dense data, support meaningful subsets or a data view rather than hundreds of page-level Tab stops. Never add an application role solely to make the proposed arrow-key model appear supported.',
+          text: 'For the keys that move through a chart and the focus order, follow {@link generic:chart-keyboard} in the Accessibility guidance.',
         },
       ],
     },
@@ -606,7 +576,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: '**Still to confirm:** Whether a particular time axis or range selector is intentionally directional. Document that choice with its visible axis and keyboard behavior; do not silently choose a new global RTL time direction.',
+          text: 'When a time axis or range selector is intentionally directional, document that choice with its visible axis and keyboard behavior. Do not silently choose a new global RTL time direction.',
         },
         {
           type: 'code',
@@ -708,10 +678,6 @@ export const docs = {
             'Filtering updates the chart, summary, and table together. A no-results state offers Clear filters.',
             'Refreshing preserves a valid selection and indicates when the displayed data was last updated.',
           ],
-        },
-        {
-          type: 'prose',
-          text: 'This walkthrough describes the intended interaction. It is not a tested live chart or a finished visual example.',
         },
       ],
     },
