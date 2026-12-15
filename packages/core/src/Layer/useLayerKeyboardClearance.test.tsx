@@ -42,7 +42,7 @@ import {
   LAYER_KEYBOARD_INSET_PROPERTY,
   useLayerKeyboardClearance,
 } from './useLayerKeyboardClearance';
-import {LAYER_LIFT_PROPERTY} from './layerSlideRules';
+import {LAYER_FLIP_LIFT_PROPERTY, LAYER_LIFT_PROPERTY} from './layerSlideRules';
 import {useLayer} from './useLayer';
 
 const guide = {
@@ -123,6 +123,7 @@ function Harness({
   box = BOX,
   focusRow = false,
   heldBottom = false,
+  aboveAnchor = false,
   layerKey = 'a',
   entering,
   shiftedTop,
@@ -134,6 +135,7 @@ function Harness({
   box?: {top: number; bottom: number};
   focusRow?: boolean;
   heldBottom?: boolean;
+  aboveAnchor?: boolean;
   /** A new key replaces the layer element while it stays open. */
   layerKey?: string;
   /**
@@ -155,10 +157,8 @@ function Harness({
   slidesAboveKeyboard?: boolean;
 }) {
   const layerRef = useRef<HTMLDivElement>(null);
-  const {cap, lift, inset, followLayerElement} = useLayerKeyboardClearance(
-    isOpen,
-    layerRef,
-  );
+  const {cap, lift, flipLift, inset, followLayerElement} =
+    useLayerKeyboardClearance(isOpen, layerRef);
   // The layer's box: its content height, no taller than the cap the hook
   // returned. The runtime applies the cap as the layer's own style, which its
   // block-size cap folds in; the harness applies it the same way. Below its
@@ -180,8 +180,11 @@ function Harness({
           ? {}
           : {[LAYER_KEYBOARD_INSET_PROPERTY]: `${inset}px`}),
         ...(entering == null ? {} : {transform: `translateY(${entering}px)`}),
-        // As the runtime applies it: the layer's insets read the lift.
-        ...keyboardLiftStyle(lift),
+        ...(aboveAnchor
+          ? {alignSelf: 'self-end', marginBlockStart: '16px'}
+          : null),
+        // As the runtime applies it: the layer's insets read the lifts.
+        ...keyboardLiftStyle(lift, flipLift),
       }}
       data-testid="layer"
       ref={el => {
@@ -207,12 +210,28 @@ function Harness({
             );
             const placed =
               shiftedTop != null && h >= natural ? shiftedTop : box.top;
+            const flipLifted = aboveAnchor ? flipLiftOf(el) : 0;
+            const heldEnd =
+              aboveAnchor && slidesAboveKeyboard && !Number.isNaN(keyboardInset)
+                ? Math.min(box.bottom, VIEWPORT - keyboardInset)
+                : box.bottom;
             const start =
               slidesAboveKeyboard && !Number.isNaN(keyboardInset)
                 ? Math.min(placed, VIEWPORT - keyboardInset - h)
                 : placed;
             const lifted = ignoresLift ? 0 : liftOf(el);
-            const top = (heldBottom ? box.bottom - h : start) - lifted + shift;
+            let top = (heldBottom ? box.bottom - h : start) - lifted + shift;
+            if (aboveAnchor && !heldBottom) {
+              // Simulate CSS flip-block dropping to slide-below-opposite when
+              // a self-placed layer taller than [16, heldEnd] overflows the
+              // top gutter.
+              const settledEnd = heldEnd - flipLifted;
+              const flippedTop = settledEnd - h;
+              top =
+                slidesAboveKeyboard && flippedTop < 16
+                  ? box.bottom - h
+                  : flippedTop + shift;
+            }
             return {
               top,
               bottom: top + h,
@@ -305,6 +324,14 @@ const capOf = (container: HTMLElement) =>
 /** The lift the runtime applies, read back from the layer's style. */
 function liftOf(layer: HTMLElement): number {
   const end = parseFloat(layer.style.getPropertyValue(LAYER_LIFT_PROPERTY));
+  return Number.isNaN(end) ? 0 : end;
+}
+
+/** The flipped lift the runtime applies, read back from the layer's style. */
+function flipLiftOf(layer: HTMLElement): number {
+  const end = parseFloat(
+    layer.style.getPropertyValue(LAYER_FLIP_LIFT_PROPERTY),
+  );
   return Number.isNaN(end) ? 0 : end;
 }
 
@@ -811,6 +838,41 @@ describe('useLayerKeyboardClearance', () => {
     // A shorter box would move its top down and still end under the keyboard.
     expect(capOf(container)).toBe('');
     expect(liftOf(screen.getByTestId('layer'))).toBe(0);
+  });
+
+  it('lifts and caps a flipped layer placed above its anchor, and restores both when the keyboard goes down', () => {
+    const {container} = render(
+      <Harness box={{top: 105, bottom: 505}} aboveAnchor />,
+    );
+    guide.emit({kind: 'show', from: 0, to: COVER});
+    advance(timing.keyboardNotificationMs + 1);
+    const layer = screen.getByTestId('layer');
+    const limit = VIEWPORT - COVER - LAYER_KEYBOARD_CLEARANCE_PX;
+    expect(capOf(container)).toBe(`${limit - 16}px`);
+    expect(flipLiftOf(layer)).toBe(505 - limit);
+    expect(layer.getBoundingClientRect().top).toBe(16);
+    expect(layer.getBoundingClientRect().bottom).toBe(limit);
+    guide.emit({kind: 'hide', from: COVER, to: 0});
+    expect(capOf(container)).toBe('');
+    expect(flipLiftOf(layer)).toBe(0);
+    expect(layer.getBoundingClientRect().bottom).toBe(505);
+  });
+
+  it('caps a self-placed flipped layer in the same commit as the inset, and holds the cap while the inset holds its bottom', () => {
+    const {container} = render(
+      <Harness box={{top: 105, bottom: 505}} aboveAnchor slidesAboveKeyboard />,
+    );
+    guide.emit({kind: 'change', from: 0, to: COVER, animated: false});
+    const layer = screen.getByTestId('layer');
+    const limit = VIEWPORT - COVER - LAYER_KEYBOARD_CLEARANCE_PX;
+    expect(capOf(container)).toBe(`${limit - 16}px`);
+    expect(flipLiftOf(layer)).toBe(0);
+    expect(layer.getBoundingClientRect().top).toBe(16);
+    expect(layer.getBoundingClientRect().bottom).toBe(limit);
+    guide.emit({kind: 'hide', from: COVER, to: 0});
+    expect(capOf(container)).toBe(`${limit - 16}px`);
+    expect(layer.getBoundingClientRect().top).toBe(16);
+    expect(layer.getBoundingClientRect().bottom).toBe(limit);
   });
 
   it('keeps the cap through a press inside the layer until its click', () => {
