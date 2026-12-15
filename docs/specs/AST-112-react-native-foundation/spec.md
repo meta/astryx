@@ -241,8 +241,10 @@ shared icon names under FR17.
     included (FR23).
   - `./theme`, `./styles`, `./i18n`, and `./markdown` hold the theme objects,
     the style helpers, the strings, and the Markdown parser.
-  - `./camera`, `./photos`, and `./web` are the opt-in capabilities' entries.
-    `./controls`, part of the core,
+  - `./camera`, `./media`, `./microphone`, `./pdf`, `./photos`, and `./web` are
+    the opt-in capabilities' entries (FR20, DEC-25); `./photos` covers the
+    person's photo library, saving to it included. `./controls`, part of the
+    core,
     holds the library's components whose native half is a native control or a
     gesture view; the controls and views
     themselves stay internal.
@@ -319,6 +321,9 @@ shared icon names under FR17.
 
   FR5 gap: the commands' Node-only entry is `./cli`, the bin's dispatcher,
   rather than `./commands` (`spec:AST-142` FR1).
+
+  FR5 gap: `./photos` reads the photo library and exports its assets to files,
+  and has no call that saves a photo or a video to the library.
 
 - **FR7 — One capability shape.**
   - Every capability object has `isAvailable(): boolean` (synchronous, cheap,
@@ -489,18 +494,19 @@ shared icon names under FR17.
   - **In `@astryxdesign/react-native`**, when an Astryx component or template
     uses it: in the core, or as an opt-in capability when it carries a
     permission, a usage string, or a heavy dependency (FR3, DEC-13), as
-    `camera` and `photos` do.
+    `camera` and `photos` do. A UI capability, a native view or a device
+    feature that an app's interface uses, is an opt-in capability of the
+    package even when no Astryx component or template uses it, as `media`,
+    `microphone`, and `pdf` are (DEC-25).
   - **In a module package of its own**, when Astryx owns a native module that
-    no component uses but several apps share. It follows this record's
-    platform-layer rules (FR2 to FR5, FR7, FR15, and `spec:AST-140`) and releases with the package
-    (FR14).
+    serves no interface and that no component uses but several apps share. It
+    follows this record's platform-layer rules (FR2 to FR5, FR7, FR15, and
+    `spec:AST-140`) and releases with the package (FR14).
   - **Outside Astryx**, otherwise: an app uses its host platform's
     implementation or the libraries it chooses, and Astryx components work
     beside them (`spec:AST-140/FR9`).
-  - A piece moves into the core package only when a component or template
-    starts to use it, and leaves it when none does. The core never holds a
-    module because one app needs it, and no Astryx package depends on a
-    module package.
+  - The core never holds a module because one app needs it, and no Astryx
+    package depends on a module package.
   - The core carries what drawing components need. The app-shell pieces, the
     native classes and launch steps of an app's shell, are not capabilities and
     are not in the capability list (FR3): `astryx rn shell` writes them into a
@@ -510,10 +516,6 @@ shared icon names under FR17.
     (FR4). The build
     generates a size table per capability, and a check fails when the table is
     missing a capability.
-
-  FR20 gap: the package also ships the `media`, `microphone`, and `pdf`
-  capabilities and their entries (`./media`, `./microphone`, `./pdf`), which
-  no Astryx component or `create` template uses.
 
 - **FR23 — React Native counterparts of web Lab components follow web's Lab
   once the package leaves lab.** While the package is in lab, the whole package
@@ -614,7 +616,7 @@ shared icon names under FR17.
 | FR14     | Package manifest check of both packages' metadata; the canary publication's package list and stamped versions; the stable publication's package list                                                                                                                                                                                                                                               | each package's `package.json`; an hourly canary; an on-demand canary; a stable release                                                                                                                                                               | A package without `"private": true` or `"astryx": {"canaryOnly": true}`, a canary of either package on a version other than the fixed group's declared version or from another commit, an Astryx dependency on another version, a capability published apart, or either package in a stable release or under the `latest` dist-tag                                                                                                                                                                                                                                                                                                                              |
 | FR15     | Review of each native change's evidence; documentation drift check                                                                                                                                                                                                                                                                                                                                 | a native behavior change; a renamed API                                                                                                                                                                                                              | A native claim backed only by a build or by anything other than the Simulator, the emulator, or a device, or documentation that no longer matches                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | FR19     | VoiceOver and TalkBack checks on devices; runs at the largest text size and with reduced motion; contrast tests of each theme's secondary text                                                                                                                                                                                                                                                     | each native host and control; each theme in light and dark; iOS Default with Increase Contrast                                                                                                                                                       | A missing name, role, state, or announcement, a wrong focus order, a target below the platform minimum, text that ignores the text-size setting, motion that ignores reduced motion, secondary text under 4.5:1 on the page, a surface, a card, a popover, a muted fill, or the grouped page in a theme other than iOS Default, or iOS Default secondary text other than iOS's own `secondaryLabel`                                                                                                                                                                                                                                                             |
-| FR20     | Dependency check of every Astryx component and `create` template; a generated app, an Expo app, and an app with its own native projects built with the core only; the build's size table                                                                                                                                                                                                           | each component and template; each of the three kinds of app; each capability                                                                                                                                                                         | A component or template that needs a third-party library, a native capability in the package that no Astryx component or template uses, app-shell pieces in an app with its own native projects or missing from a generated app, or a size table that lacks a capability                                                                                                                                                                                                                                                                                                                                                                                        |
+| FR20     | Dependency check of every Astryx component and `create` template; a generated app, an Expo app, and an app with its own native projects built with the core only; the build's size table                                                                                                                                                                                                           | each component and template; each of the three kinds of app; each capability                                                                                                                                                                         | A component or template that needs a third-party library, a native capability in the package that serves no interface and that no Astryx component or template uses, app-shell pieces in an app with its own native projects or missing from a generated app, or a size table that lacks a capability                                                                                                                                                                                                                                                                                                                                                           |
 | FR23     | Review of where the stack navigator, `Screen`, `useScreenScrollProps()`, and each counterpart of a web Lab component are exported, in lab and out of it; the CI lane of a pull request that changes the lab folder                                                                                                                                                                                 | the stack navigator's names and `TabBar`, in lab and out of it; a pull request that changes only `packages/react-native/lab/`; a web component leaving Lab                                                                                           | A lab folder or an `./unstable/*` entry while the package is in lab; once it leaves lab, a counterpart of a web Lab component outside `./unstable/*` while its web counterpart is in Lab, or still there after it leaves; or a lab pull request on the Lab-only lane                                                                                                                                                                                                                                                                                                                                                                                            |
 | DEC-10   | A source check that every `Intl` read has a fallback; Avatar initials rendered under a runtime without `Intl`                                                                                                                                                                                                                                                                                      | each `Intl` read in the package's own code; a name with combining marks and an emoji; a number and a plural formatted without `Intl`                                                                                                                 | An `Intl` read without a fallback, a component that does not render or work without `Intl`, initials without `Intl` that differ from `component:Avatar` FR3's, or a global `Intl` polyfill                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | FR11     | A development-warning test under an unsupported `Platform.OS`                                                                                                                                                                                                                                                                                                                                      | `Platform.OS` set to `macos` and to `windows`                                                                                                                                                                                                        | No warning, more than one warning, a warning that does not name the platform, or an icon or chart that draws empty without a warning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -805,11 +807,7 @@ and may change in any canary (`spec:AST-140/FR5`, FR14).
 **Decider:** imdreamrunner, 2026-11-17
 
 No Astryx component needs a third-party library, so the package ships every
-native piece that Astryx's components and `create` templates use, and nothing
-else. A capability no Astryx component uses stays outside the core package, so
-no app carries its native code: Astryx may own it in a module package of its
-own when several apps share it, and otherwise an app uses its host platform's
-implementation or an open-source library for it (FR20).
+native piece that Astryx's components and `create` templates use (FR20).
 
 ### DEC-17 — Push notifications and background work are out of scope for v0
 
@@ -864,6 +862,19 @@ navigator is exported from `./navigation`. The web-parity rule applies once the
 package leaves lab, and then covers the React Native counterpart of every
 component in web's Lab alike (FR23). For the time the package is in lab, this
 decision supersedes DEC-20.
+
+### DEC-25 — UI capabilities ship as opt-in capabilities
+
+**Reference:** `spec:AST-112/DEC-25`
+**Decider:** imdreamrunner, 2026-12-15
+
+The platform API is a complete native UI toolkit, so an app finds every native
+view and every device feature its interface uses in one package, and links each
+one only when it opts in. A UI capability therefore ships in the package as an
+opt-in capability even when no Astryx component or `create` template uses it.
+Only native code that serves no interface stays out of the package, in a module
+package of its own or outside Astryx (FR20). DEC-16 keeps its rule that the
+package ships every native piece Astryx's components and templates use.
 
 ## Open questions
 
