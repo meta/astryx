@@ -2,5 +2,5 @@
 '@astryxdesign/cli': patch
 ---
 
-[docs] Add the chart color and styling guidance, implementation examples, and accessibility guidance to `visualization/foundations`. The docsite organizes the same material into Guidelines, Implementation, and Accessibility tabs.
+[docs] Add the chart color and styling guidance and its implementation examples to `visualization/foundations`, the Styling page. The docsite organizes the page into Guidelines, Implementation, and Tokens tabs; the Tokens tab shows the categorical, sequential, semantic, and diverging palettes from `visualization/references`.
 @rubyycheung

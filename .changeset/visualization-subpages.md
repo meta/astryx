@@ -2,7 +2,7 @@
 '@astryxdesign/cli': patch
 ---
 
-[docs] The `visualization` docs namespace is now a short overview with five sub-pages: Chart types & anatomy, Foundations, Layout & interactions, Accessibility, and References. The data-colors guide moved under Foundations (`visualization/foundations/data-colors-in-renderers`); the docsite redirects its old address. The other four sub-pages are placeholders.
+[docs] The `visualization` docs namespace is now an overview with five sub-pages: Chart types, Layout & interactions, Styling, Accessibility, and Token reference. The data-colors guide moved under Styling (`visualization/foundations/data-colors-in-renderers`); the docsite redirects its old address. The Layout & interactions page has guidance on layout and responsiveness, data content, states, interactions, and right-to-left layouts, with implementation notes.
 
 Compatibility: `docs-tree.json.visualization/data-colors-in-renderers`,
 `docs-tree.json.visualization/data-colors-in-renderers.mentions`,
