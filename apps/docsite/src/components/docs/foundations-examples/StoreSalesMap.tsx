@@ -3,7 +3,7 @@
 'use client';
 
 import * as stylex from '@stylexjs/stylex';
-import {useEffect, useState} from 'react';
+import {useCallback, useState} from 'react';
 import {Layer, Surface} from 'recharts';
 import {ChartLegend} from '@astryxdesign/charts';
 import {VStack} from '@astryxdesign/core/Layout';
@@ -126,8 +126,11 @@ export default function StoreSalesMap() {
   const [failed, setFailed] = useState(false);
   const [active, setActive] = useState<string | null>(null);
 
-  // Load the projected boundaries from the site's public asset, including in Playground.
-  useEffect(() => {
+  // Load the public geometry when this map mounts, including in Playground.
+  const loadBoundaries = useCallback((element: HTMLDivElement | null) => {
+    if (element === null) {
+      return;
+    }
     const abort = new AbortController();
     void fetch(boundaryPath, {signal: abort.signal, credentials: 'omit'})
       .then(response => {
@@ -152,54 +155,56 @@ export default function StoreSalesMap() {
   return (
     <VStack gap={3} width="min(640px, calc(100vw - 72px))">
       <Heading level={3}>Average weekly sales per store by state</Heading>
-      {failed ? (
-        <Text color="secondary">
-          The map could not load its state boundaries.
-        </Text>
-      ) : states.length === 0 ? (
-        <Text color="secondary">Loading state boundaries…</Text>
-      ) : (
-        <Surface
-          width="100%"
-          height={320}
-          viewBox={{x: 0, y: 0, width: 640, height: 320}}
-          role="group"
-          aria-label="Average weekly sales per store by state"
-          {...stylex.props(styles.map)}>
-          <Layer>
-            {states.map(({id, name, d}) => {
-              const amount: number | undefined =
-                weeklySales[id as keyof typeof weeklySales];
-              const range =
-                amount === undefined
-                  ? noData
-                  : (ranges.find(({upper}) => amount < upper) ?? noData);
-              const label = `${name}: ${amount === undefined ? 'No data' : dollars.format(amount)}`;
-              return (
-                <path
-                  key={id}
-                  d={d}
-                  fill={range.color}
-                  aria-label={label}
-                  role="button"
-                  tabIndex={0}
-                  onPointerEnter={() => setActive(label)}
-                  onFocus={() => setActive(label)}
-                  onClick={() => setActive(label)}
-                  onKeyDown={event => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault();
-                      setActive(label);
-                    }
-                  }}
-                  {...stylex.props(styles.state)}>
-                  <title>{label}</title>
-                </path>
-              );
-            })}
-          </Layer>
-        </Surface>
-      )}
+      <div ref={loadBoundaries}>
+        {failed ? (
+          <Text color="secondary">
+            The map could not load its state boundaries.
+          </Text>
+        ) : states.length === 0 ? (
+          <Text color="secondary">Loading state boundaries…</Text>
+        ) : (
+          <Surface
+            width="100%"
+            height={320}
+            viewBox={{x: 0, y: 0, width: 640, height: 320}}
+            role="group"
+            aria-label="Average weekly sales per store by state"
+            {...stylex.props(styles.map)}>
+            <Layer>
+              {states.map(({id, name, d}) => {
+                const amount: number | undefined =
+                  weeklySales[id as keyof typeof weeklySales];
+                const range =
+                  amount === undefined
+                    ? noData
+                    : (ranges.find(({upper}) => amount < upper) ?? noData);
+                const label = `${name}: ${amount === undefined ? 'No data' : dollars.format(amount)}`;
+                return (
+                  <path
+                    key={id}
+                    d={d}
+                    fill={range.color}
+                    aria-label={label}
+                    role="button"
+                    tabIndex={0}
+                    onPointerEnter={() => setActive(label)}
+                    onFocus={() => setActive(label)}
+                    onClick={() => setActive(label)}
+                    onKeyDown={event => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        setActive(label);
+                      }
+                    }}
+                    {...stylex.props(styles.state)}>
+                    <title>{label}</title>
+                  </path>
+                );
+              })}
+            </Layer>
+          </Surface>
+        )}
+      </div>
       <ChartLegend
         items={[...ranges, noData].map(({label, color}) => ({
           label,
