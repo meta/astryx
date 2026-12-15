@@ -14,13 +14,15 @@ import type {ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 
 // The blocks of the right-to-left scripts, the right-to-left mark, and the
-// two supplementary right-to-left ranges. On every letter this test agrees
-// with the full classifier (firstStrongDirection.ts). The blocks also hold 18
-// signs and marks that the classifier passes over: the Arabic number signs,
-// the Arabic comma, the ornate parentheses and the Arabic vowel marks. Each one
-// stands beside an Arabic letter in a label, so a label gets the same answer.
+// two supplementary right-to-left ranges. The blocks also hold 18 signs and
+// marks that are not right-to-left letters: the Arabic number signs, the
+// Arabic comma, the ornate parentheses and the Arabic vowel marks. They are
+// skipped. So on every character this test agrees with the full classifier
+// (firstStrongDirection.ts).
 const RIGHT_TO_LEFT =
   /[\u0590-\u08FF\u200F\uFB1D-\uFDFF\uFE70-\uFEFC\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}]/u;
+const NOT_RIGHT_TO_LEFT =
+  /[\u0605\u060C\u064B-\u0655\u0670\u06DD\u08E2\uFD3E\uFD3F]/;
 
 // Built at runtime: a source build may rewrite a regular expression literal
 // with a Unicode property escape.
@@ -42,7 +44,7 @@ export function cutTextDirection(content: ReactNode): {dir?: 'ltr' | 'rtl'} {
   let hasRightToLeft = false;
   let hasLeftToRight = false;
   for (const character of String(content)) {
-    if (RIGHT_TO_LEFT.test(character)) {
+    if (RIGHT_TO_LEFT.test(character) && !NOT_RIGHT_TO_LEFT.test(character)) {
       hasRightToLeft = true;
     } else if (LETTER.test(character)) {
       hasLeftToRight = true;

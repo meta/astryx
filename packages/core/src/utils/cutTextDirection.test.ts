@@ -34,7 +34,7 @@ describe('cutTextDirection range test', () => {
     expect(differences).toEqual([]);
   });
 
-  it('counts only Arabic signs and marks that the classifier does not as right-to-left', () => {
+  it('counts no character as right-to-left that the classifier does not', () => {
     const extra = characters
       .filter(
         character =>
@@ -43,27 +43,19 @@ describe('cutTextDirection range test', () => {
           !hasStrongRightToLeft(character),
       )
       .map(character => character.codePointAt(0)!.toString(16));
-    // Arabic number signs, the Arabic comma, the ornate parentheses and the
-    // Arabic vowel marks. Each one stands beside an Arabic letter in a label.
-    expect(extra).toEqual([
-      '605',
-      '60c',
-      '64b',
-      '64c',
-      '64d',
-      '64e',
-      '64f',
-      '650',
-      '651',
-      '652',
-      '653',
-      '654',
-      '655',
-      '670',
-      '6dd',
-      '8e2',
-      'fd3e',
-      'fd3f',
-    ]);
+    expect(extra).toEqual([]);
   });
+
+  it.each([
+    ['iOS، Android', 'ltr'],
+    ['Red، Green، Blue', 'ltr'],
+    ['12،5', 'ltr'],
+    ['۝12', 'ltr'],
+    ['تقرير، شهري', 'rtl'],
+  ])(
+    'gives "%s" the direction %s: an Arabic sign is not a letter',
+    (label, dir) => {
+      expect(cutTextDirection(label).dir).toBe(dir);
+    },
+  );
 });

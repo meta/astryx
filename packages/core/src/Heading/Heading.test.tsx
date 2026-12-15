@@ -671,4 +671,27 @@ describe('Heading cut by maxLines keeps the start of a one-script label', () => 
       screen.getByRole('heading', {name: 'Uncut heading'}),
     ).not.toHaveAttribute('dir');
   });
+
+  it("lets the caller's dir win, with the caller's alignment", () => {
+    render(
+      <>
+        <Heading level={2} maxLines={1} dir="rtl" hasTruncateTooltip={false}>
+          Caller heading
+        </Heading>
+        <Heading level={2} maxLines={1} hasTruncateTooltip={false}>
+          Cut heading
+        </Heading>
+        <Heading level={2} maxLines={1} hasTruncateTooltip={false}>
+          <span>Rich heading</span>
+        </Heading>
+      </>,
+    );
+    const caller = screen.getByRole('heading', {name: 'Caller heading'});
+    expect(caller).toHaveAttribute('dir', 'rtl');
+    const rich = screen.getByRole('heading', {name: 'Rich heading'});
+    expect(caller.className).toBe(rich.className);
+    expect(caller.className).not.toBe(
+      screen.getByRole('heading', {name: 'Cut heading'}).className,
+    );
+  });
 });

@@ -1462,12 +1462,26 @@ describe('Text cut by maxLines keeps the start of a one-script label', () => {
     );
   });
 
-  it("lets the caller's dir win", () => {
+  it("lets the caller's dir win, with the caller's alignment", () => {
     render(
-      <Text maxLines={1} dir="rtl" hasTruncateTooltip={false}>
-        Caller label
-      </Text>,
+      <>
+        <Text maxLines={1} dir="rtl" hasTruncateTooltip={false}>
+          Caller label
+        </Text>
+        <Text maxLines={1} hasTruncateTooltip={false}>
+          Cut label
+        </Text>
+        <Text maxLines={1} hasTruncateTooltip={false}>
+          <span>Rich label</span>
+        </Text>
+      </>,
     );
-    expect(screen.getByText('Caller label')).toHaveAttribute('dir', 'rtl');
+    const caller = screen.getByText('Caller label');
+    expect(caller).toHaveAttribute('dir', 'rtl');
+    // The caller's text takes no page alignment: its classes are those of a
+    // text that takes no cut direction, not those of one that does.
+    const rich = screen.getByText('Rich label').parentElement!;
+    expect(caller.className).toBe(rich.className);
+    expect(caller.className).not.toBe(screen.getByText('Cut label').className);
   });
 });

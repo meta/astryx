@@ -308,13 +308,12 @@ export function Heading({
   // Build inline style for -webkit-line-clamp (dynamic value)
   const inlineStyle = maxLines > 1 ? {WebkitLineClamp: maxLines} : undefined;
 
-  // Plain text in one script that one line's ellipsis cuts takes its own
-  // direction, so it keeps its start on either page. A multi-line clamp keeps
-  // the start on any page, and in Chromium its ellipsis leaves the box under
-  // the page's alignment, so it keeps the page's direction. End-aligned text
-  // keeps it too: its own direction would move it to the other edge.
+  // One line's ellipsis cuts at the element's end. Plain text in one script
+  // takes its own direction, so the cut keeps its start. A multi-line clamp
+  // keeps the start on any page. End-aligned text keeps the page's direction:
+  // its own would move it to the other edge. A caller's own dir wins.
   const cutDirection =
-    maxLines === 1 && justify !== 'end'
+    maxLines === 1 && justify !== 'end' && props.dir == null
       ? cutTextDirection(children).dir
       : undefined;
 
