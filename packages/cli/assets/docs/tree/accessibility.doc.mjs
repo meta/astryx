@@ -12,6 +12,7 @@ export const docs = {
   title: 'Accessibility',
   summary:
     'Make charts usable by everyone, including people using assistive technology.',
+  keywords: ['chart accessibility', 'accessible charts', 'WCAG'],
   slots: {
     guides: {title: 'Guides', accepts: {kinds: ['generic']}},
   },

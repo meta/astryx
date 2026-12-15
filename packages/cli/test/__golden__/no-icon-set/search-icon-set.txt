@@ -1,4 +1,4 @@
-Results for "icon set" (20 of 419)
+Results for "icon set" (20 of 428)
 name:        authoring/building-blocks/templates/build-the-template/template-assets/template-icons
 section:     use-astryx-icon
 domain:      doc
