@@ -36,7 +36,8 @@ const data = [
 ];
 
 export default function ReferenceChart() {
-  const {semantic} = useChartColors();
+  const {categorical, semantic} = useChartColors();
+  const targetColor = categorical(3)[2];
   return (
     <VStack width="min(540px, calc(100vw - 88px))">
       <Chart
@@ -63,7 +64,7 @@ export default function ReferenceChart() {
           line('online', {label: 'Online orders', dots: true}),
           referenceLine({
             y: 60,
-            color: semantic.neutral,
+            color: targetColor,
             label: 'Target: 60',
             strokeDasharray: '4 4',
           }),
