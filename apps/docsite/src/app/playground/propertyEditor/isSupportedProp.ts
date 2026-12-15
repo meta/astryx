@@ -37,7 +37,7 @@ export function isEditable(
 // Matched as an exact type string. A union that holds one of these falls
 // through to the parse below. A prop with `slotElements` (AppShell's
 // `mobileNav`) or an icon prop name gets an element control, which the editor
-// does not show; another union such as `labelIcon: ReactNode | IconType`
+// does not show. Another union, such as `labelIcon: ReactNode | IconType`,
 // keeps the string control it parses to.
 const UNSUPPORTED_PROP_TYPES = new Set([
   'ReactNode',
