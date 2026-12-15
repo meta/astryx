@@ -28,7 +28,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'To use colors from your theme’s palette in charts, assign them to data tokens. The palette does not make those assignments for you. See [Use your own colors](/docs/visualization-foundations?tab=implementation#use-your-own-colors) for setup. The [Tokens](/docs/visualization-foundations?tab=tokens) tab shows Astryx Neutral values for light and dark mode. Your chart’s values can differ if the active theme overrides those data tokens.',
+          text: 'To use colors from your theme’s palette in charts, assign them to data tokens. The palette does not make those assignments for you. See Use your own colors, in this guide, for setup. {@link namespace:references} shows Astryx Neutral values for light and dark mode. Your chart’s values can differ if the active theme overrides those data tokens.',
         },
       ],
     },
@@ -40,22 +40,10 @@ export const docs = {
           type: 'table',
           headers: ['What you want to show', 'Use'],
           rows: [
-            [
-              'Compare categories or named series',
-              '[Categorical](/docs/visualization-foundations?tab=guidelines#color-sets-categorical)',
-            ],
-            [
-              'Show one measure from low to high',
-              '[Sequential](/docs/visualization-foundations?tab=guidelines#color-sets-sequential)',
-            ],
-            [
-              'Compare values above and below a midpoint',
-              '[Diverging](/docs/visualization-foundations?tab=guidelines#color-sets-diverging)',
-            ],
-            [
-              'Show values across a table or grid',
-              '[Heatmap](/docs/visualization-foundations?tab=guidelines#color-sets-heatmap)',
-            ],
+            ['Compare categories or named series', 'Categorical'],
+            ['Show one measure from low to high', 'Sequential'],
+            ['Compare values above and below a midpoint', 'Diverging'],
+            ['Show values across a table or grid', 'Heatmap'],
           ],
         },
         {
@@ -73,7 +61,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: '**Color:** Use [categorical colors](/docs/visualization-references#categorical).',
+          text: '**Color:** Use the categorical colors: {@link generic:chart-categorical-colors}.',
         },
         {
           type: 'heading',
@@ -105,14 +93,14 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: '**Color:** Use [sequential colors](/docs/visualization-references#sequential).',
+          text: '**Color:** Use the sequential colors: {@link generic:chart-sequential-colors}.',
         },
         {
           type: 'list',
           style: 'unordered',
           items: [
             '**Use the existing stops** when the five supplied colors give you enough levels.',
-            '**Need more than five stops?** Use a ramp from the active theme’s palette if it has enough stops. Otherwise, use the [Astryx palette generator](/docs/visualization-foundations?tab=implementation#assign-colors-to-numeric-ranges-generate-additional-stops) to add stops. If you’re extending an existing ramp, preserve its recipe and existing colors, not just the endpoints.',
+            '**Need more than five stops?** Use a ramp from the active theme’s palette if it has enough stops. Otherwise, use the Astryx palette generator (see Assign colors to numeric ranges, in this guide) to add stops. If you’re extending an existing ramp, preserve its recipe and existing colors, not just the endpoints.',
           ],
         },
         {
@@ -124,7 +112,7 @@ export const docs = {
           type: 'code',
           lang: 'tsx',
           label: 'Sequential colors by age',
-          code: "'use client';\n\nimport {HStack, VStack} from '@astryxdesign/core/Layout';\nimport {Heading, Text} from '@astryxdesign/core/Text';\nimport {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';\nimport {\n  Bar,\n  BarChart,\n  Rectangle,\n  ResponsiveContainer,\n  XAxis,\n  YAxis,\n} from 'recharts';\n\n// Percentages are estimated from the widths in the reference illustration.\nconst ageGroups = [\n  {range: '18–24', percent: 5, color: dataVars['--color-data-blue-1']},\n  {range: '25–34', percent: 21, color: dataVars['--color-data-blue-2']},\n  {range: '35–44', percent: 48, color: dataVars['--color-data-blue-3']},\n  {range: '45–54', percent: 21, color: dataVars['--color-data-blue-4']},\n  {range: '55–64', percent: 5, color: dataVars['--color-data-blue-5']},\n];\n\nconst data = [\n  {\n    group: 'People by age group',\n    ...Object.fromEntries(\n      ageGroups.map(({range, percent}) => [range, percent]),\n    ),\n  },\n];\n\nexport default function AgeDistribution() {\n  return (\n    <VStack gap={3} width=\"min(640px, calc(100vw - 72px))\">\n      <Heading level={3}>People by age group</Heading>\n      <div aria-hidden=\"true\" style={{width: '100%', minWidth: 0}}>\n        <ResponsiveContainer width=\"100%\" height={40}>\n          <BarChart\n            data={data}\n            layout=\"vertical\"\n            margin={{top: 0, right: 0, bottom: 0, left: 0}}\n            accessibilityLayer={false}>\n            <XAxis type=\"number\" domain={[0, 100]} hide />\n            <YAxis type=\"category\" dataKey=\"group\" hide />\n            {ageGroups.map(({range, color}, index) => {\n              const first = index === 0;\n              const last = index === ageGroups.length - 1;\n              return (\n                <Bar\n                  key={range}\n                  dataKey={range}\n                  stackId=\"ages\"\n                  fill={color}\n                  barSize={40}\n                  isAnimationActive={false}\n                  shape={({x = 0, y = 0, width = 0, height = 0}) => (\n                    <Rectangle\n                      x={x + (first ? 0 : 1)}\n                      y={y}\n                      width={Math.max(0, width - (first || last ? 1 : 2))}\n                      height={height}\n                      fill={color}\n                      radius={first ? [6, 0, 0, 6] : last ? [0, 6, 6, 0] : 0}\n                    />\n                  )}\n                />\n              );\n            })}\n          </BarChart>\n        </ResponsiveContainer>\n      </div>\n      <ul\n        aria-label=\"Approximate percentages by age group\"\n        style={{\n          display: 'flex',\n          flexWrap: 'wrap',\n          gap: '8px 16px',\n          listStyle: 'none',\n          margin: 0,\n          padding: 0,\n        }}>\n        {ageGroups.map(({range, percent, color}) => (\n          <li key={range}>\n            <HStack gap={1} vAlign=\"center\">\n              <span\n                aria-hidden=\"true\"\n                style={{width: 12, height: 12, backgroundColor: color}}\n              />\n              <Text type=\"supporting\">\n                {range} · {percent}%\n              </Text>\n            </HStack>\n          </li>\n        ))}\n      </ul>\n    </VStack>\n  );\n}",
+          code: "'use client';\n\nimport {HStack, VStack} from '@astryxdesign/core/Layout';\nimport {Heading, Text} from '@astryxdesign/core/Text';\nimport {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';\nimport {\n  Bar,\n  BarChart,\n  Rectangle,\n  ResponsiveContainer,\n  XAxis,\n  YAxis,\n} from 'recharts';\n\n// The percentages are illustrative sample data.\nconst ageGroups = [\n  {range: '18–24', percent: 5, color: dataVars['--color-data-blue-1']},\n  {range: '25–34', percent: 21, color: dataVars['--color-data-blue-2']},\n  {range: '35–44', percent: 48, color: dataVars['--color-data-blue-3']},\n  {range: '45–54', percent: 21, color: dataVars['--color-data-blue-4']},\n  {range: '55–64', percent: 5, color: dataVars['--color-data-blue-5']},\n];\n\nconst data = [\n  {\n    group: 'People by age group',\n    ...Object.fromEntries(\n      ageGroups.map(({range, percent}) => [range, percent]),\n    ),\n  },\n];\n\nexport default function AgeDistribution() {\n  return (\n    <VStack gap={3} width=\"min(640px, calc(100vw - 72px))\">\n      <Heading level={3}>People by age group</Heading>\n      <div aria-hidden=\"true\" style={{width: '100%', minWidth: 0}}>\n        <ResponsiveContainer width=\"100%\" height={40}>\n          <BarChart\n            data={data}\n            layout=\"vertical\"\n            margin={{top: 0, right: 0, bottom: 0, left: 0}}\n            accessibilityLayer={false}>\n            <XAxis type=\"number\" domain={[0, 100]} hide />\n            <YAxis type=\"category\" dataKey=\"group\" hide />\n            {ageGroups.map(({range, color}, index) => {\n              const first = index === 0;\n              const last = index === ageGroups.length - 1;\n              return (\n                <Bar\n                  key={range}\n                  dataKey={range}\n                  stackId=\"ages\"\n                  fill={color}\n                  barSize={40}\n                  isAnimationActive={false}\n                  shape={({x = 0, y = 0, width = 0, height = 0}) => (\n                    <Rectangle\n                      x={x + (first ? 0 : 1)}\n                      y={y}\n                      width={Math.max(0, width - (first || last ? 1 : 2))}\n                      height={height}\n                      fill={color}\n                      radius={first ? [6, 0, 0, 6] : last ? [0, 6, 6, 0] : 0}\n                    />\n                  )}\n                />\n              );\n            })}\n          </BarChart>\n        </ResponsiveContainer>\n      </div>\n      <ul\n        aria-label=\"Approximate percentages by age group\"\n        style={{\n          display: 'flex',\n          flexWrap: 'wrap',\n          gap: '8px 16px',\n          listStyle: 'none',\n          margin: 0,\n          padding: 0,\n        }}>\n        {ageGroups.map(({range, percent, color}) => (\n          <li key={range}>\n            <HStack gap={1} vAlign=\"center\">\n              <span\n                aria-hidden=\"true\"\n                style={{width: 12, height: 12, backgroundColor: color}}\n              />\n              <Text type=\"supporting\">\n                {range} · {percent}%\n              </Text>\n            </HStack>\n          </li>\n        ))}\n      </ul>\n    </VStack>\n  );\n}",
         },
         {
           type: 'prose',
@@ -145,7 +133,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: '**Color:** See [Multi-hue ramps in Tokens](/docs/visualization-foundations?tab=tokens#sequential-multi-hue-ramps).',
+          text: '**Color:** Use the yellow–orange–red multi-hue ramp in {@link generic:chart-sequential-colors}.',
         },
         {
           type: 'heading',
@@ -181,7 +169,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: '**Color:** Use [diverging colors](/docs/visualization-references#diverging).',
+          text: '**Color:** Use the diverging colors: {@link generic:chart-diverging-colors}.',
         },
         {
           type: 'heading',
@@ -209,7 +197,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: '**Color:** For values that run from low to high, use one ordered ramp. For values above and below a meaningful midpoint, such as zero or a target, use a different hue on each side and a neutral color at the midpoint. Choose the value ranges you need, then use an existing theme ramp or the [Astryx palette generator](/docs/visualization-foundations?tab=implementation#assign-colors-to-numeric-ranges-generate-additional-stops) if you need more stops.',
+          text: '**Color:** For values that run from low to high, use one ordered ramp. For values above and below a meaningful midpoint, such as zero or a target, use a different hue on each side and a neutral color at the midpoint. Choose the value ranges you need, then use an existing theme ramp or the Astryx palette generator (see Assign colors to numeric ranges, in this guide) if you need more stops.',
         },
         {
           type: 'prose',
@@ -281,7 +269,7 @@ export const docs = {
             ],
             [
               'Title and description',
-              'See [Typography](/docs/visualization-foundations?tab=guidelines#chart-styling-typography) for text styles.',
+              'See Typography, under Chart styling for text styles.',
               'Keep the title and description together. Use `--spacing-1` between them and `--spacing-4` before the plot.',
             ],
           ],
@@ -333,7 +321,7 @@ export const docs = {
             ],
             [
               'Tick labels and axis titles',
-              'Use `--color-text-secondary`. See [Typography](/docs/visualization-foundations?tab=guidelines#chart-styling-typography).',
+              'Use `--color-text-secondary`. See Typography, under Chart styling.',
               '`--spacing-2` between the label and axis.',
             ],
             [
@@ -366,7 +354,7 @@ export const docs = {
             ],
             [
               'Bar',
-              'Fill with the series color. Use `--radius-element` on the end away from the baseline and apply [shared corner limit](/docs/visualization-foundations?tab=guidelines#chart-styling-corner-radius-limits). Keep the baseline square and the bar length unchanged.',
+              'Fill with the series color. Use `--radius-element` on the end away from the baseline and apply the shared corner limit (Corner radius limits, under Chart styling). Keep the baseline square and the bar length unchanged.',
             ],
             [
               'Area',
@@ -401,11 +389,11 @@ export const docs = {
           rows: [
             [
               'Legend labels',
-              'Use `--color-text-secondary`. See [Typography](/docs/visualization-foundations?tab=guidelines#chart-styling-typography).',
+              'Use `--color-text-secondary`. See Typography, under Chart styling.',
             ],
             [
               'Filled keys',
-              'Match the series color and any non-color cue. Use `--radius-element` within [shared corner limit](/docs/visualization-foundations?tab=guidelines#chart-styling-corner-radius-limits). An 8 × 8 px key with 4 px corners becomes a circle. To keep it a rounded square, use a radius below half its width.',
+              'Match the series color and any non-color cue. Use `--radius-element` within the shared corner limit (Corner radius limits, under Chart styling). An 8 × 8 px key with 4 px corners becomes a circle. To keep it a rounded square, use a radius below half its width.',
             ],
             [
               'Line and point keys',
@@ -432,7 +420,7 @@ export const docs = {
             ],
             [
               'Text',
-              'Show exact values and units. Use `--color-text-primary` for the title and values and `--color-text-secondary` for series labels. See [Typography](/docs/visualization-foundations?tab=guidelines#chart-styling-typography).',
+              'Show exact values and units. Use `--color-text-primary` for the title and values and `--color-text-secondary` for series labels. See Typography, under Chart styling.',
             ],
             [
               'Keys',
@@ -455,7 +443,7 @@ export const docs = {
           rows: [
             [
               'Annotation labels',
-              'Use `--color-text-secondary`. Put reference line labels inside the plot at the end of the line. See [Typography](/docs/visualization-foundations?tab=guidelines#chart-styling-typography).',
+              'Use `--color-text-secondary`. Put reference line labels inside the plot at the end of the line. See Typography, under Chart styling.',
             ],
             ['Error bars', 'Use `--color-text-primary`.'],
             ['Confidence band', 'Use the series color at 15% opacity.'],
@@ -511,11 +499,8 @@ export const docs = {
       title: 'Assign colors to numeric ranges',
       content: [
         {
-          type: 'prose',
-          text: '**Assign the blue stops to request-count ranges**',
-        },
-        {
           type: 'code',
+          label: 'Assign the blue stops to request-count ranges',
           lang: 'ts',
           code: "import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';\n\nconst countColors = [\n  dataVars['--color-data-blue-1'],\n  dataVars['--color-data-blue-2'],\n  dataVars['--color-data-blue-3'],\n  dataVars['--color-data-blue-4'],\n  dataVars['--color-data-blue-5'],\n];\n\nexport function requestCellColor(count: number | null): string | null {\n  if (count === null || !Number.isFinite(count) || count < 0) return null;\n  const bin =\n    count < 10 ? 0 : count < 20 ? 1 : count < 30 ? 2 : count < 40 ? 3 : 4;\n  return countColors[bin];\n}",
         },
@@ -550,11 +535,8 @@ export const docs = {
           text: 'Review generated colors on the intended chart surface; a generated candidate is not a contrast guarantee. Generate again when the theme’s palette inputs change. At runtime, select the matching light or dark result without changing the chart’s stops or value ranges. Keep the Node CLI out of browser code. To consume theme palette colors through `dataVars`, explicitly assign their light and dark values to the chart’s data tokens; a mode switch does not create that mapping automatically.',
         },
         {
-          type: 'prose',
-          text: '**Select colors for the current mode**',
-        },
-        {
           type: 'code',
+          label: 'Select colors for the current mode',
           lang: 'js',
           code: "// scale contains the selected theme's paired palettes.\n// mode is the app's current 'light' or 'dark' mode.\nconst colors = scale.stops.map(stop => scale[mode][stop]);\n",
         },
@@ -566,7 +548,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Use the same tokens in every renderer: CSS references for SVG and DOM, and resolved values for Canvas and Vega-Lite config. `recharts-chart-styling` applies them to a complete Recharts chart and tooltip.',
+          text: 'Use the same tokens in every renderer: CSS references for SVG and DOM, and resolved values for Canvas and Vega-Lite config. Style a Recharts chart with theme tokens, in this guide, applies them to a complete Recharts chart and tooltip.',
         },
         {
           type: 'table',
@@ -595,7 +577,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: "A tooltip rendered in a portal must receive the chart's theme and stylesheets: a different root does not always have the same tokens. `data-colors-in-renderers` describes these delivery boundaries.",
+          text: "A tooltip rendered in a portal must receive the chart's theme and stylesheets: a different root does not always have the same tokens. {@link generic:data-colors-in-renderers} describes these delivery boundaries.",
         },
       ],
     },
@@ -614,35 +596,30 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'This bar chart applies the tokens from [Chart styling](/docs/visualization-foundations?tab=guidelines#chart-styling): secondary labels, a quiet grid under a strong axis, a dashed neutral target above rounded bars, a hover band, and a themed tooltip. Render it inside the active `Theme` after your Astryx and Recharts setup. It keeps its series assignment when the theme changes, and the resolved colors follow the theme.',
+          text: 'This bar chart applies the tokens from Chart styling, in this guide: secondary labels, a quiet grid under a strong axis, a dashed neutral target above rounded bars, a hover band, and a themed tooltip. Render it inside the active `Theme` after your Astryx and Recharts setup. It keeps its series assignment when the theme changes, and the resolved colors follow the theme.',
         },
         {
           type: 'prose',
-          text: 'Some renderer props, such as a Recharts bar `radius`, take a number of pixels, while a token length such as `--radius-element` can be in rem or another CSS unit. Let the browser lay out the length in the chart, as `recharts-chart-styling` shows, instead of converting it by hand.',
+          text: 'Some renderer props, such as a Recharts bar `radius`, take a number of pixels, while a token length such as `--radius-element` can be in rem or another CSS unit. Let the browser lay out the length in the chart, as the Style a Recharts chart with theme tokens example shows, instead of converting it by hand.',
         },
         {
           type: 'prose',
           text: 'For a dashed reference key in Recharts, use a `Curve` with the same stroke and dash pattern as the reference line.',
         },
         {
-          type: 'prose',
-          text: '**RevenueChart.tsx: a themed Recharts bar chart**',
-        },
-        {
           type: 'code',
+          label: 'RevenueChart.tsx: a themed Recharts bar chart',
           lang: 'tsx',
           code: "'use client';\n\nimport {useLayoutEffect, useRef, useState} from 'react';\nimport {\n  Bar,\n  BarChart,\n  CartesianGrid,\n  ReferenceLine,\n  ResponsiveContainer,\n  Rectangle,\n  type RectangleProps,\n  Tooltip,\n  XAxis,\n  YAxis,\n} from 'recharts';\nimport {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';\nimport {\n  colorVars,\n  radiusVars,\n  typographyVars,\n  typeScaleVars,\n} from '@astryxdesign/core/theme/tokens.stylex';\nimport {RevenueTooltip} from './RevenueTooltip';\n\nfunction boundedChartRadius(radius: number, width: number, height: number) {\n  if (![radius, width, height].every(Number.isFinite)) return 0;\n  return Math.floor(Math.max(0, Math.min(radius, Math.abs(width) / 2, Math.abs(height) / 2)));\n}\n\ntype Quarter = {quarter: string; revenue: number};\n\nconst series = dataVars['--color-data-categorical-blue'];\nconst tick = {\n  fill: colorVars['--color-text-secondary'],\n  fontFamily: typographyVars['--font-family-body'],\n  fontSize: typeScaleVars['--text-body-size'],\n};\n\nexport function RevenueChart({data}: {data: Quarter[]}) {\n  const probe = useRef<HTMLSpanElement>(null);\n  const [radius, setRadius] = useState(0);\n  // Synchronize with the probe's layout. It is as wide as --radius-element,\n  // so a theme, mode, or font-size change resizes it.\n  useLayoutEffect(() => {\n    const observer = new ResizeObserver(([entry]) =>\n      setRadius(entry.contentRect.width),\n    );\n    observer.observe(probe.current!);\n    return () => observer.disconnect();\n  }, []);\n  const roundedBar = (props: RectangleProps) => {\n    const r = boundedChartRadius(radius, Number(props.width ?? 0), Number(props.height ?? 0));\n    return <Rectangle {...props} radius={[r, r, 0, 0]} />;\n  };\n  return (\n    <div style={{position: 'relative', height: 280}}>\n      <span\n        ref={probe}\n        aria-hidden\n        style={{\n          position: 'absolute',\n          visibility: 'hidden',\n          width: radiusVars['--radius-element'],\n        }}\n      />\n      <ResponsiveContainer>\n        <BarChart\n          data={data}\n          accessibilityLayer\n          title=\"Quarterly revenue\"\n          desc=\"Revenue by quarter in thousands of dollars\">\n          <CartesianGrid\n            stroke={colorVars['--color-border']}\n            vertical={false}\n          />\n          <ReferenceLine\n            y={150}\n            stroke={dataVars['--color-data-neutral']}\n            strokeWidth={2}\n            strokeDasharray=\"6 4\"\n            label={{value: 'Target 150', position: 'insideTopRight', ...tick}}\n          />\n          <XAxis\n            dataKey=\"quarter\"\n            tick={tick}\n            tickLine={false}\n            axisLine={{stroke: colorVars['--color-border-emphasized']}}\n          />\n          <YAxis tick={tick} tickLine={false} axisLine={false} />\n          <Tooltip\n            isAnimationActive={false}\n            cursor={{fill: colorVars['--color-overlay-hover'], stroke: 'none', radius: 0}}\n            content={RevenueTooltip}\n          />\n          <Bar\n            dataKey=\"revenue\"\n            fill={series}\n            shape={roundedBar}\n            isAnimationActive={false}\n          />\n        </BarChart>\n      </ResponsiveContainer>\n    </div>\n  );\n}",
         },
         {
           type: 'prose',
-          text: 'The figure below applies the title and value text roles. See [Data content](/docs/visualization-layout-and-interactions) for summaries and exact-value alternatives.',
-        },
-        {
-          type: 'prose',
-          text: '**RevenueFigure.tsx: the chart with its title, summary, and values**',
+          text: 'The figure below applies the title and value text roles. See Data content in {@link generic:layout-and-interactions-about} for summaries and exact-value alternatives.',
         },
         {
           type: 'code',
+          label:
+            'RevenueFigure.tsx: the chart with its title, summary, and values',
           lang: 'tsx',
           code: "import {Heading, Text} from '@astryxdesign/core';\nimport {VStack} from '@astryxdesign/core/VStack';\nimport {colorVars, spacingVars} from '@astryxdesign/core/theme/tokens.stylex';\nimport {RevenueChart} from './RevenueChart';\n\nconst quarters = [\n  {quarter: 'Q1', revenue: 128},\n  {quarter: 'Q2', revenue: 156},\n  {quarter: 'Q3', revenue: 143},\n  {quarter: 'Q4', revenue: 184},\n];\n\nexport function RevenueFigure() {\n  return (\n    <figure\n      style={{\n        margin: 0,\n        padding: spacingVars['--spacing-4'],\n        background: colorVars['--color-background-card'],\n      }}>\n      <figcaption style={{marginBottom: spacingVars['--spacing-4']}}>\n        <VStack gap={1}>\n          <Heading level={3}>\n            Quarterly revenue ($ thousands)\n          </Heading>\n          <Text color=\"secondary\">\n            Revenue is highest in Q4 at 184. The target is 150.\n          </Text>\n        </VStack>\n      </figcaption>\n      <RevenueChart data={quarters} />\n      <table>\n        <caption>Revenue ($ thousands); target 150 in each quarter</caption>\n        <tbody>\n          {quarters.map(row => (\n            <tr key={row.quarter}>\n              <th scope=\"row\">{row.quarter}</th>\n              <td>{row.revenue}</td>\n            </tr>\n          ))}\n        </tbody>\n      </table>\n    </figure>\n  );\n}",
         },
@@ -653,18 +630,16 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: "Pass a component as the [Recharts Tooltip](https://recharts.github.io/en-US/api/Tooltip/) `content` to give the tooltip Astryx's surface, type, and spacing. `Use an Astryx Card for the surface and container radius, Text for the text roles, and VStack for` the gap between rows.",
+          text: "Pass a component as the [Recharts Tooltip](https://recharts.github.io/en-US/api/Tooltip/) `content` to give the tooltip Astryx's surface, type, and spacing. Use an Astryx `Card` for the surface and container radius, `Text` for the text roles, and `VStack` for the gap between rows.",
         },
         {
           type: 'prose',
           text: 'When rendering chart labels with Astryx `Text`, set `--color-text-secondary` explicitly where needed: `type="label"` defaults to primary text, while `type="supporting"` defaults to secondary. Use primary text for titles and exact values.',
         },
         {
-          type: 'prose',
-          text: '**RevenueTooltip.tsx: a tooltip card with a title, label, and value**',
-        },
-        {
           type: 'code',
+          label:
+            'RevenueTooltip.tsx: a tooltip card with a title, label, and value',
           lang: 'tsx',
           code: "import * as stylex from '@stylexjs/stylex';\nimport type {TooltipContentProps} from 'recharts';\nimport {Card, HStack, Text, VStack} from '@astryxdesign/core';\nimport {colorVars, shadowVars} from '@astryxdesign/core/theme/tokens.stylex';\n\nconst styles = stylex.create({\n  tooltip: {\n    backgroundColor: colorVars['--color-background-surface'],\n    boxShadow: shadowVars['--shadow-med'],\n  },\n});\n\nexport function RevenueTooltip({active, payload, label}: TooltipContentProps) {\n  if (!active || !payload?.length) return null;\n  return (\n    <Card padding={3} xstyle={styles.tooltip}>\n      <VStack gap={2}>\n        <Text weight=\"semibold\">{String(label)}</Text>\n        <HStack gap={4} hAlign=\"between\">\n          <Text color=\"secondary\">Revenue ($ thousands)</Text>\n          <Text hasTabularNumbers>{String(payload[0].value)}</Text>\n        </HStack>\n      </VStack>\n    </Card>\n  );\n}",
         },
