@@ -27,8 +27,8 @@ export interface DiffTextsOptions {
   /** Path before the change, when it differs from `path` (a rename). */
   oldPath?: string;
   /**
-   * Unchanged lines kept around each change. Changes closer together than
-   * twice this share one hunk. `NaN` falls back to the default.
+   * Unchanged lines kept around each change. Changes at most twice this
+   * far apart share one hunk. `NaN` falls back to the default.
    * @default 3
    */
   contextLines?: number;
