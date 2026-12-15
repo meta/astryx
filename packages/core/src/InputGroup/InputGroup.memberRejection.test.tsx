@@ -517,6 +517,65 @@ describe('InputGroup member rejections', () => {
     expect(describedBy(row('Trip'))).not.toContain(statusID);
   });
 
+  it.each<
+    [
+      string,
+      (status?: {type: 'error'; message: string}) => ReactElement,
+      () => HTMLElement,
+      string,
+    ]
+  >([
+    [
+      'a NumberInput',
+      status => numberField({status}),
+      rejectNumber,
+      NUMBER_MESSAGE,
+    ],
+    [
+      'a typed DateInput',
+      status => (
+        <DateInput
+          label="Start date"
+          isLabelHidden
+          onChange={noop}
+          status={status}
+        />
+      ),
+      () => {
+        const input = screen.getByRole('combobox');
+        fireEvent.change(input, {target: {value: 'tomorrowish'}});
+        fireEvent.blur(input);
+        return input;
+      },
+      'Invalid date',
+    ],
+  ])(
+    'does not announce the rejection of %s again when its own error status with a message arrives after the group announced it',
+    async (_name, member, reject, message) => {
+      const announced = recordAnnouncements();
+      const status = {type: 'error' as const, message: 'Pick another entry'};
+      const {rerender} = render(grouped(member()));
+      const input = reject();
+      await settle();
+      expect(announced).toEqual([message]);
+
+      // The member's own status takes the rejection and shows no message.
+      rerender(grouped(member(status)));
+      expect(groupStatus()).toBeNull();
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      await settle();
+      expect(alertOf(input)).toHaveTextContent('');
+      expect(announced).toEqual([message]);
+
+      // The group's status shows the message again.
+      rerender(grouped(member()));
+      expect(groupStatus()).toHaveTextContent(message);
+      await settle();
+      expect(alertOf(input)).toHaveTextContent('');
+      expect(announced.filter(text => text.startsWith('alert:'))).toEqual([]);
+    },
+  );
+
   it('shows no message under a member error status with a message, which keeps the alert', () => {
     render(
       grouped(

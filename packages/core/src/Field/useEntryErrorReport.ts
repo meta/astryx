@@ -5,8 +5,7 @@
 /**
  * @file useEntryErrorReport.ts
  * @input A field's rejection of typed text and its message, the caller's
- *   status and onEntryErrorChange, the member's status precedence, and the
- *   InputGroup link for a grouped field
+ *   status and onEntryErrorChange, and the InputGroup link for a grouped field
  * @output The status the field shows, the message and ref of its alert, and
  *   the report of each changed rejection to the caller
  * @position Shared internal hook of the input-field family; used by
@@ -58,6 +57,8 @@ export interface GroupRejectionMessage {
    * rejection, or the group does not hold the message yet.
    */
   isAlertSilent: boolean;
+  /** Whether the group's status has announced the rejection. */
+  isHeard: boolean;
   /** The ref of the field's alert element, which marks the field's place. */
   alertRef: (alert: Element | null) => (() => void) | undefined;
 }
@@ -113,7 +114,11 @@ export function useGroupRejectionMessage(
   // status is about to announce.
   const isAlertSilent =
     group != null && message != null && (!isHeld || heard.isHeard);
-  return {isAlertSilent, alertRef};
+  return {
+    isAlertSilent,
+    isHeard: message != null && heard.message === message && heard.isHeard,
+    alertRef,
+  };
 }
 
 export interface UseEntryErrorReportOptions<E extends EntryError> {
@@ -121,16 +126,13 @@ export interface UseEntryErrorReportOptions<E extends EntryError> {
   entryError: E | null;
   /** The field's message for the rejection it shows, or null when it shows none. */
   rejectionMessage: string | null;
-  /** The caller's status. */
+  /**
+   * The caller's status. An `error` status with a message shows in place of
+   * the field's message. A `warning` or `success` status never replaces it.
+   */
   status: InputStatus | undefined;
   /** Whether the shown status announces itself, as Field's status does. */
   isStatusAnnounced: boolean;
-  /**
-   * When a caller `error` status with a message shows in place of the field's
-   * message: `'always'`, or only `'withCallback'`, when the caller receives
-   * the rejections. A `warning` or `success` status never replaces it.
-   */
-  callerErrorPrecedence: 'always' | 'withCallback';
   onEntryErrorChange: ((error: E | null) => void) | undefined;
 }
 
@@ -158,7 +160,6 @@ export function useEntryErrorReport<E extends EntryError>(
     rejectionMessage,
     status,
     isStatusAnnounced,
-    callerErrorPrecedence,
     onEntryErrorChange,
   } = options;
   // The rejection that the caller last received. Handlers report a rejection
@@ -174,15 +175,12 @@ export function useEntryErrorReport<E extends EntryError>(
   const isCallerBehind =
     hasEntryErrorCallback && !isSameEntryError(entryError, heardEntryError);
   const callerErrorMessage =
-    (callerErrorPrecedence === 'always' || hasEntryErrorCallback) &&
-    status?.type === 'error' &&
-    status.message
-      ? status.message
-      : null;
-  const fieldStatus: InputStatus | undefined =
-    rejectionMessage == null || isCallerBehind || callerErrorMessage != null
-      ? status
-      : {type: 'error', message: rejectionMessage};
+    status?.type === 'error' && status.message ? status.message : null;
+  const isOwnMessageShown =
+    rejectionMessage != null && !isCallerBehind && callerErrorMessage == null;
+  const fieldStatus: InputStatus | undefined = isOwnMessageShown
+    ? {type: 'error', message: rejectionMessage}
+    : status;
 
   // Field announces its status when the status appears or changes. A
   // rejection that starts under the caller's error message changes no status,
@@ -219,11 +217,29 @@ export function useEntryErrorReport<E extends EntryError>(
   // A grouped field has no Field of its own. Its group's status shows the
   // field's own message, and the alert carries a message that no status has
   // announced.
-  const {isAlertSilent, alertRef} = useGroupRejectionMessage(
+  const {isAlertSilent, isHeard, alertRef} = useGroupRejectionMessage(
     !isStatusAnnounced && !isCallerBehind && callerErrorMessage == null
       ? rejectionMessage
       : null,
   );
+
+  // The rejection message that a status announced: the field's own status,
+  // or the status of its InputGroup. A caller error message that replaces
+  // that status does not make the alert announce the same message again. A
+  // rejection that changes under the caller's message ends the record,
+  // because no status announces the new message.
+  const [statusAnnouncedRejection, setStatusAnnouncedRejection] = useState<
+    string | null
+  >(null);
+  let nextStatusAnnouncedRejection: string | null = null;
+  if (isOwnMessageShown && (isStatusAnnounced || isHeard)) {
+    nextStatusAnnouncedRejection = rejectionMessage;
+  } else if (rejectionMessage === statusAnnouncedRejection) {
+    nextStatusAnnouncedRejection = statusAnnouncedRejection;
+  }
+  if (nextStatusAnnouncedRejection !== statusAnnouncedRejection) {
+    setStatusAnnouncedRejection(nextStatusAnnouncedRejection);
+  }
   let alertMessage = '';
   if (rejectionMessage != null && !isCallerBehind) {
     if (callerErrorMessage == null) {
@@ -234,7 +250,7 @@ export function useEntryErrorReport<E extends EntryError>(
         statusRecord.message === callerErrorMessage;
       alertMessage =
         !isStatusAnnounced || isStatusRepeated ? callerErrorMessage : '';
-    } else {
+    } else if (rejectionMessage !== statusAnnouncedRejection) {
       alertMessage = rejectionMessage;
     }
   }
