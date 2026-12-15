@@ -4,6 +4,7 @@
 
 import {Chart, ChartAxis, ChartGrid, line} from '@astryxdesign/charts';
 import {VStack} from '@astryxdesign/core/Layout';
+import {Table, type TableColumn} from '@astryxdesign/core/Table';
 
 const data = [
   {day: 'Mon', orders: 42},
@@ -11,6 +12,15 @@ const data = [
   {day: 'Wed', orders: null},
   {day: 'Thu', orders: 31},
   {day: 'Fri', orders: 49},
+];
+
+const columns: TableColumn<(typeof data)[number]>[] = [
+  {key: 'day', header: 'Day'},
+  {
+    key: 'orders',
+    header: 'Orders',
+    renderCell: row => row.orders ?? 'No report',
+  },
 ];
 
 export default function OrderValues() {
@@ -33,29 +43,13 @@ export default function OrderValues() {
         series={[line('orders', {label: 'Orders', dots: true})]}
         tooltip
       />
-      <table style={{width: '100%'}}>
-        <caption>Exact daily order counts</caption>
-        <thead>
-          <tr>
-            <th scope="col" style={{textAlign: 'start'}}>
-              Day
-            </th>
-            <th scope="col" style={{textAlign: 'end'}}>
-              Orders
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.map(({day, orders}) => (
-            <tr key={day}>
-              <th scope="row" style={{textAlign: 'start'}}>
-                {day}
-              </th>
-              <td style={{textAlign: 'end'}}>{orders ?? 'No report'}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <Table
+        aria-label="Daily order counts"
+        columns={columns}
+        data={data}
+        density="compact"
+        idKey="day"
+      />
     </VStack>
   );
 }

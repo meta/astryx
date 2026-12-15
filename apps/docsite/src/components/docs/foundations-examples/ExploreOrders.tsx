@@ -5,26 +5,32 @@
 /**
  * @file Demonstrates selection, filtering, drill-down, and series visibility.
  * @input Sample orders by week, day, region, and sales channel.
- * @output A chart, selection details, and a matching data table.
+ * @output A chart and details for its active view.
  * @position Live example in the Layout & interactions guide.
  */
 
-import {useState} from 'react';
+import {useId, useState} from 'react';
+import {SlidersHorizontal} from 'lucide-react';
+import * as stylex from '@stylexjs/stylex';
 import {
   bar,
   Chart,
   ChartAxis,
   ChartGrid,
   ChartSwatch,
+  useChartColors,
 } from '@astryxdesign/charts';
-import {Button} from '@astryxdesign/core/Button';
+import {Collapsible} from '@astryxdesign/core/Collapsible';
+import {Icon} from '@astryxdesign/core/Icon';
+import {IconButton} from '@astryxdesign/core/IconButton';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
+import {Popover} from '@astryxdesign/core/Popover';
 import {Selector} from '@astryxdesign/core/Selector';
 import {Table} from '@astryxdesign/core/Table';
 import {Text} from '@astryxdesign/core/Text';
-import {Toolbar} from '@astryxdesign/core/Toolbar';
 import {VisuallyHidden} from '@astryxdesign/core/VisuallyHidden';
-import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
+import {ToggleButton} from '@astryxdesign/core/ToggleButton';
+import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 
 const weeks = ['Jun 1–7', 'Jun 8–14', 'Jun 15–21'];
 const regions = {
@@ -40,12 +46,51 @@ const regions = {
   ],
 };
 type Region = keyof typeof regions;
-const onlineColor = dataVars['--color-data-categorical-blue'];
-const storeColor = dataVars['--color-data-categorical-orange'];
 
-function sum(rows: {online: number; store: number}[], showStore: boolean) {
+const countColumns = [
+  {key: 'period', header: 'Period'},
+  {key: 'online', header: 'Online'},
+  {key: 'store', header: 'In-store'},
+];
+
+const styles = stylex.create({
+  legendButton: {gap: 0, paddingInline: spacingVars['--spacing-1']},
+});
+
+function LegendToggle({
+  label,
+  color,
+  shown,
+  onToggle,
+}: {
+  label: string;
+  color: string;
+  shown: boolean;
+  onToggle: (shown: boolean) => void;
+}) {
+  return (
+    <ToggleButton
+      label={label}
+      isPressed={shown}
+      onPressedChange={onToggle}
+      size="sm"
+      icon={<ChartSwatch color={color} />}
+      xstyle={styles.legendButton}>
+      <Text type="supporting" color={shown ? 'inherit' : 'disabled'}>
+        {label}
+      </Text>
+    </ToggleButton>
+  );
+}
+
+function sum(
+  rows: {online: number; store: number}[],
+  showOnline: boolean,
+  showStore: boolean,
+) {
   return rows.reduce(
-    (total, row) => total + row.online + (showStore ? row.store : 0),
+    (total, row) =>
+      total + (showOnline ? row.online : 0) + (showStore ? row.store : 0),
     0,
   );
 }
@@ -55,11 +100,13 @@ type Lesson = 'selection' | 'filter' | 'drill' | 'legend';
 export default function ExploreOrders({
   lesson = 'selection',
 }: {lesson?: Lesson} = {}) {
+  const titleId = useId();
+  const [onlineColor, storeColor] = useChartColors().categorical(2);
   const [region, setRegion] = useState<Region>('West');
   const [week, setWeek] = useState<number | null>(null);
   const [daily, setDaily] = useState(false);
+  const [showOnline, setShowOnline] = useState(true);
   const [showStore, setShowStore] = useState(true);
-  // The status region mounts empty, so a screen reader announces each change.
   const [announcement, setAnnouncement] = useState('');
   const dailyRows = regions[region].map((counts, index) =>
     counts.map((online, day) => ({
@@ -78,94 +125,115 @@ export default function ExploreOrders({
   const rows = daily && week !== null ? dailyRows[week] : weeklyRows;
   const context =
     isDaily && selectedWeek ? `${region} · ${selectedWeek.period}` : region;
-  const columns = [
-    {key: 'period', header: isDaily ? 'Day' : 'Week'},
-    {key: 'online', header: 'Online', align: 'end' as const},
-    ...(showStore
-      ? [{key: 'store', header: 'In-store', align: 'end' as const}]
-      : []),
-  ];
-
+  const title = isDaily ? 'Daily orders' : 'Weekly orders';
+  const subtitle = `${context} · Sample order counts`;
+  const isDrill = lesson === 'drill';
+  const hasFilters = lesson !== 'legend';
   return (
-    <VStack gap={3} width="min(520px, calc(100vw - 88px))">
-      {lesson !== 'legend' && (
-        <Toolbar
-          label="Chart controls"
-          size="sm"
-          gap={2}
-          dividers={['bottom']}
-          startContent={
-            lesson === 'filter' ? (
-              <Selector
-                label="Region"
-                isLabelHidden
-                options={[
-                  {value: 'West', label: 'Region: West'},
-                  {value: 'East', label: 'Region: East'},
-                ]}
-                value={region}
-                onChange={value =>
-                  setRegion(value === 'East' ? 'East' : 'West')
-                }
-              />
-            ) : (
-              <Selector
-                label="Week"
-                isLabelHidden
-                placeholder="Select week"
-                options={weeks.map((label, index) => ({
-                  label,
-                  value: String(index),
-                }))}
-                value={week === null ? undefined : String(week)}
-                onChange={value => {
-                  const index = Number(value);
-                  setWeek(index);
-                  setDaily(false);
-                  setAnnouncement(
-                    `Selected: ${weeklyRows[index].period} · ${sum([weeklyRows[index]], showStore)} orders`,
-                  );
-                }}
-              />
-            )
-          }
-          endContent={
-            lesson === 'drill' ? (
-              <Button
-                label={isDaily ? 'Back to weeks' : 'View daily'}
-                variant="secondary"
-                aria-disabled={week === null}
-                onClick={() => {
-                  if (week !== null) {
-                    setDaily(!daily);
-                  }
-                }}
-              />
-            ) : lesson === 'selection' ? (
-              <Button
-                label="Clear selection"
+    <VStack
+      gap={3}
+      width="min(520px, calc(100vw - 88px))"
+      role={hasFilters ? 'group' : undefined}
+      aria-labelledby={hasFilters ? titleId : undefined}>
+      {hasFilters && (
+        <VStack gap={1}>
+          <HStack gap={3} wrap="wrap" justify="between" vAlign="center">
+            <Text id={titleId} type="body" weight="semibold" role="status">
+              {title}
+            </Text>
+            <Popover
+              label="Chart filters"
+              alignment="end"
+              presentation="adaptive"
+              width={240}
+              content={
+                <VStack gap={3}>
+                  {lesson === 'filter' ? (
+                    <Selector
+                      label="Region"
+                      options={['West', 'East']}
+                      value={region}
+                      onChange={value =>
+                        setRegion(value === 'East' ? 'East' : 'West')
+                      }
+                    />
+                  ) : (
+                    <Selector
+                      label="Week"
+                      placeholder="Select week"
+                      options={[
+                        ...(lesson === 'selection'
+                          ? [{label: 'No week selected', value: 'none'}]
+                          : []),
+                        ...weeks.map((label, index) => ({
+                          label,
+                          value: String(index),
+                        })),
+                      ]}
+                      value={
+                        week === null
+                          ? lesson === 'selection'
+                            ? 'none'
+                            : undefined
+                          : String(week)
+                      }
+                      onChange={value => {
+                        const index = value === 'none' ? null : Number(value);
+                        setWeek(index);
+                        if (lesson === 'selection') {
+                          const choice =
+                            index === null ? null : weeklyRows[index];
+                          setAnnouncement(
+                            choice
+                              ? `${choice.period.replace('Jun ', 'June ')} had ${sum([choice], showOnline, showStore)} orders in the ${region} region. The chart still shows all three weeks.`
+                              : 'No week selected.',
+                          );
+                        }
+                      }}
+                    />
+                  )}
+                  {isDrill && (
+                    <Selector
+                      label="Time breakdown"
+                      options={[
+                        {value: 'weekly', label: 'Weekly'},
+                        {
+                          value: 'daily',
+                          label: 'Daily',
+                          disabled: week === null,
+                        },
+                      ]}
+                      value={isDaily ? 'daily' : 'weekly'}
+                      onChange={value => setDaily(value === 'daily')}
+                    />
+                  )}
+                </VStack>
+              }>
+              <IconButton
+                label="Filters"
                 variant="ghost"
-                aria-disabled={week === null}
-                onClick={() => {
-                  setWeek(null);
-                  setAnnouncement('No week selected.');
-                }}
+                size="sm"
+                icon={<Icon icon={SlidersHorizontal} />}
               />
-            ) : undefined
-          }
-        />
+            </Popover>
+          </HStack>
+          {lesson === 'selection' ? (
+            <Text as="div" type="supporting">
+              {selectedWeek
+                ? `${selectedWeek.period.replace('Jun ', 'June ')} had ${sum([selectedWeek], showOnline, showStore)} orders in the ${region} region. The chart still shows all three weeks.`
+                : `Choose a week to see its total for the ${region} region without changing the chart.`}
+            </Text>
+          ) : (
+            <Text type="supporting">{subtitle}</Text>
+          )}
+        </VStack>
       )}
       {lesson === 'selection' && (
-        <Text as="div" type="supporting">
-          {selectedWeek
-            ? `Selected: ${selectedWeek.period} · ${sum([selectedWeek], showStore)} orders`
-            : 'No week selected.'}
-        </Text>
+        <VisuallyHidden role="status">{announcement}</VisuallyHidden>
       )}
-      <VisuallyHidden role="status">{announcement}</VisuallyHidden>
       <Chart
-        title={isDaily ? 'Daily orders' : 'Weekly orders'}
-        subtitle={`${context} · Sample order counts`}
+        title={hasFilters ? undefined : title}
+        subtitle={hasFilters ? undefined : subtitle}
         data={rows}
         xKey="period"
         height={175}
@@ -179,9 +247,23 @@ export default function ExploreOrders({
           </>
         }
         series={[
-          bar('online', {label: 'Online', color: onlineColor}),
+          ...(showOnline
+            ? [
+                bar('online', {
+                  label: 'Online',
+                  color: onlineColor,
+                  group: lesson === 'legend' ? 'channels' : undefined,
+                }),
+              ]
+            : []),
           ...(showStore
-            ? [bar('store', {label: 'In-store', color: storeColor})]
+            ? [
+                bar('store', {
+                  label: 'In-store',
+                  color: storeColor,
+                  group: lesson === 'legend' ? 'channels' : undefined,
+                }),
+              ]
             : []),
         ]}
         legend={lesson !== 'legend'}
@@ -189,41 +271,49 @@ export default function ExploreOrders({
       />
       {lesson === 'legend' && (
         <HStack
-          gap={4}
+          gap={1}
           wrap="wrap"
           vAlign="center"
           role="group"
           aria-label="Sales channels">
-          <HStack gap={2} vAlign="center">
-            <ChartSwatch color={onlineColor} />
-            <Text type="supporting">Online</Text>
-          </HStack>
-          <HStack gap={2} vAlign="center">
-            <ChartSwatch color={storeColor} />
-            <label>
-              <input
-                type="checkbox"
-                checked={showStore}
-                onChange={event => setShowStore(event.target.checked)}
-              />{' '}
-              Show in-store orders
-            </label>
-          </HStack>
+          <LegendToggle
+            label="Online"
+            color={onlineColor}
+            shown={showOnline}
+            onToggle={setShowOnline}
+          />
+          <LegendToggle
+            label="In-store"
+            color={storeColor}
+            shown={showStore}
+            onToggle={setShowStore}
+          />
         </HStack>
       )}
-      <Text as="div" type="supporting">
-        {context} · {sum(rows, showStore)} orders across shown channels
-      </Text>
-      <details>
-        <summary>View order counts</summary>
-        <Table
-          aria-label={`Order counts · ${context}`}
-          density="compact"
-          dividers="rows"
-          columns={columns}
-          data={rows}
-        />
-      </details>
+      {lesson !== 'selection' && (
+        <Text
+          as="div"
+          type="supporting"
+          role={lesson === 'legend' ? 'status' : undefined}>
+          {showOnline || showStore
+            ? `${context} · ${sum(rows, showOnline, showStore)} orders across shown channels`
+            : 'No sales channels are shown.'}
+        </Text>
+      )}
+      {(showOnline || showStore) && (
+        <Collapsible defaultIsOpen={false} trigger="View order counts">
+          <Table
+            aria-label={`Order counts · ${context}`}
+            columns={countColumns.filter(
+              ({key}) =>
+                key === 'period' || (key === 'online' ? showOnline : showStore),
+            )}
+            data={rows}
+            density="compact"
+            idKey="period"
+          />
+        </Collapsible>
+      )}
     </VStack>
   );
 }

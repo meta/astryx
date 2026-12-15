@@ -17,11 +17,10 @@ import {Icon} from '@astryxdesign/core/Icon';
 import {HStack} from '@astryxdesign/core/Layout';
 import {Selector} from '@astryxdesign/core/Selector';
 import {Spinner} from '@astryxdesign/core/Spinner';
-import {Switch} from '@astryxdesign/core/Switch';
 import {ToggleButton} from '@astryxdesign/core/ToggleButton';
 import type {ExampleEntry} from '../../generated/exampleRegistry';
 import {ExampleBlock} from '../component-detail/ExampleBlock';
-import type {OrderRegion} from './foundations-examples/LiveOrders';
+import type {LiveOrdersStep} from './foundations-examples/LiveOrders';
 import type {OrderChartState} from './foundations-examples/OrderStates';
 
 const ExploreOrders = lazy(
@@ -47,6 +46,7 @@ export function LayoutDemoBlock({entry}: {entry: ExampleEntry}) {
       headerControls={
         <Selector
           label="Example"
+          isLabelHidden
           size="sm"
           width={160}
           options={lessons.map(option => ({...option}))}
@@ -192,7 +192,7 @@ export function OrderStatesDemoBlock({entry}: DemoProps) {
           isLabelHidden
           size="sm"
           variant="ghost"
-          width={175}
+          width={210}
           options={states}
           value={state}
           onChange={value => {
@@ -220,11 +220,18 @@ export function LegendDirectionDemoBlock({entry}: DemoProps) {
       entry={entry}
       controls={
         <HStack gap={4} wrap="wrap" vAlign="center" justify="end">
-          <Switch
-            label="Right-to-left layout"
+          <Selector
+            label="Reading direction"
+            isLabelHidden
             size="sm"
-            value={rtl}
-            onChange={setRtl}
+            variant="ghost"
+            width={155}
+            options={[
+              {value: 'ltr', label: 'Left to right'},
+              {value: 'rtl', label: 'Right to left'},
+            ]}
+            value={rtl ? 'rtl' : 'ltr'}
+            onChange={value => setRtl(value === 'rtl')}
           />
           <Selector
             label="Legend position"
@@ -247,25 +254,21 @@ export function LegendDirectionDemoBlock({entry}: DemoProps) {
 }
 
 export function LiveOrdersDemoBlock({entry}: DemoProps) {
-  const [region, setRegion] = useState<OrderRegion>('West');
-  const [run, setRun] = useState(0);
+  const [step, setStep] = useState<LiveOrdersStep>(0);
   return (
     <ChartDemo
       entry={entry}
       controls={
         <Button
-          label="Replay"
+          label={step === 2 ? 'Start over' : 'Simulate update'}
           variant="ghost"
           size="sm"
-          onClick={() => setRun(previous => previous + 1)}
+          onClick={() =>
+            setStep(current => (current === 0 ? 1 : current === 1 ? 2 : 0))
+          }
         />
       }>
-      <LiveOrders
-        key={run}
-        region={region}
-        onRegionChange={setRegion}
-        initialUpdate={run ? 'Returned to the first sample update.' : ''}
-      />
+      <LiveOrders step={step} />
     </ChartDemo>
   );
 }
