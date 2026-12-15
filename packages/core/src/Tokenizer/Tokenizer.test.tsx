@@ -3406,7 +3406,7 @@ describe('Tokenizer', () => {
       );
 
       // WAI-ARIA 1.2 gives a button no aria-invalid, so only the inline
-      // combobox carries the group's error (spec InputGroup FR7).
+      // combobox carries the group's error (spec InputGroup FR8).
       const trigger = container.querySelector('button[aria-haspopup="dialog"]');
       expect(trigger).not.toBeNull();
       expect(trigger).not.toHaveAttribute('aria-invalid');
