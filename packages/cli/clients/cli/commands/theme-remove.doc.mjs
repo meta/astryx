@@ -14,7 +14,7 @@ export const doc = {
   fn: 'themeRemove',
   args: [{name: 'slug', param: 'slug', required: true, names: 'theme'}],
   examples: [
-    {label: 'Remove an added theme', cli: 'astryx theme remove ocean'},
+    {label: 'Remove an added theme', cli: 'astryx theme remove stone'},
   ],
   outsideProject: 'refuse',
   requires: ['themes.appModule'],

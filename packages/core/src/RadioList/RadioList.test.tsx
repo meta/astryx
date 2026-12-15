@@ -36,6 +36,9 @@ const itemTestStyles = stylex.create({
 // Mock showPopover/hidePopover (not implemented in jsdom) so the tooltip layer
 // reflects its open state via a `popover-open` attribute the tests can assert.
 beforeEach(() => {
+  // Entry into an unselected group is corrected for keyboard input only, so
+  // start each case from the keyboard rather than an earlier case's press.
+  __resetInteractionModalityForTest();
   HTMLElement.prototype.showPopover = vi.fn(function (this: HTMLElement) {
     this.setAttribute('popover-open', '');
     const event = new Event('toggle', {bubbles: false});
@@ -525,6 +528,49 @@ describe('RadioList', () => {
       outside.focus();
       optionC.focus();
       expect(optionB).toHaveFocus();
+    });
+
+    it('keeps focus on a middle radio that a pointer press focuses', () => {
+      render(
+        <>
+          <button type="button">before</button>
+          <RadioList label="Preference" value="" onChange={() => {}}>
+            <RadioListItem label="Option A" value="a" />
+            <RadioListItem label="Option B" value="b" />
+            <RadioListItem label="Option C" value="c" />
+          </RadioList>
+        </>,
+      );
+      const outside = screen.getByText('before');
+      const optionB = screen.getByLabelText('Option B');
+      outside.focus();
+      // A mouse or touch press focuses the radio it lands on. Moving focus
+      // to the first radio would scroll the list and lose the press's click.
+      fireEvent.pointerDown(optionB);
+      optionB.focus();
+      expect(optionB).toHaveFocus();
+    });
+
+    it('corrects keyboard entry again after a pointer press', () => {
+      render(
+        <>
+          <button type="button">before</button>
+          <RadioList label="Preference" value="" onChange={() => {}}>
+            <RadioListItem label="Option A" value="a" />
+            <RadioListItem label="Option B" value="b" />
+            <RadioListItem label="Option C" value="c" />
+          </RadioList>
+        </>,
+      );
+      const outside = screen.getByText('before');
+      const optionA = screen.getByLabelText('Option A');
+      const optionB = screen.getByLabelText('Option B');
+      fireEvent.pointerDown(outside);
+      outside.focus();
+      // The Tab that enters the group is pressed outside it.
+      fireEvent.keyDown(outside, {key: 'Tab'});
+      optionB.focus();
+      expect(optionA).toHaveFocus();
     });
   });
 

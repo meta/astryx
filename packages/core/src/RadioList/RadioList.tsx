@@ -40,7 +40,8 @@ import {
 } from '../Field/fieldParts';
 import type {SizeValue} from '../utils/types';
 import {themeProps} from '../utils/themeProps';
-import {isElement} from '../utils/nodeType';
+import {useRadioGroupTabStop} from '../utils/radioGroupTabStop';
+import {useInteractionModalityTracking} from '../utils/interactionModality';
 
 /**
  * Size of the radio controls, matching CheckboxInput sizes.
@@ -241,6 +242,7 @@ export function RadioList({
   const statusMessageID = useId();
 
   const groupRef = useRef<HTMLDivElement>(null);
+  const {ref: modalityRef, readModality} = useInteractionModalityTracking();
 
   // The radiogroup exposes the *effective* required state so a form-wide
   // `defaultOptionality="required"` is announced even when the group carries no
@@ -300,13 +302,22 @@ export function RadioList({
    * The redirect only runs when focus arrives from *outside* the group's own
    * radios (guarded via `relatedTarget` containment). Moving between radios
    * inside the group — arrow keys, clicks, programmatic focus of a sibling —
-   * is never hijacked.
+   * is never hijacked. Focus that a mouse, pen or touch press gives a radio
+   * also stays. Moving it can scroll the list, and the press then loses its
+   * click.
    */
   const handleFocus = useCallback(
     (e: React.FocusEvent<HTMLDivElement>) => {
       // Only correct the no-selection case; a selected value already provides
       // a deterministic native tab stop.
       if (value !== '') {
+        return;
+      }
+
+      // The tab stop is a keyboard concern. A pointer press focuses the radio
+      // it lands on; the next keydown without Ctrl, Alt or Meta hands entry
+      // back to the keyboard.
+      if (readModality() === 'pointer') {
         return;
       }
 
@@ -362,68 +373,10 @@ export function RadioList({
         intended.focus();
       }
     },
-    [value],
+    [value, readModality],
   );
 
-  // Puts back the tab indexes that the last Tab press took away. It runs
-  // after that press, and also before the next press and when focus leaves
-  // the group, so a second press never saves the temporary values.
-  const pendingTabRestoreRef = useRef<(() => void) | null>(null);
-  const restoreTabIndexes = useCallback(() => {
-    const restore = pendingTabRestoreRef.current;
-    pendingTabRestoreRef.current = null;
-    restore?.();
-  }, []);
-
-  // A radio group is one Tab stop. Chromium moves Tab from a radio that
-  // script focused to the group's checked radio when that radio comes next in
-  // order. For this one key press the other radios leave the Tab order, so Tab
-  // leaves the group. They return to the order after the press.
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLDivElement>) => {
-      if (e.key !== 'Tab' || e.ctrlKey || e.metaKey) {
-        return;
-      }
-      restoreTabIndexes();
-      const group = groupRef.current;
-      const from = e.target;
-      // A RadioList inside another one's option bubbles its key presses to the
-      // outer group. Each group acts only on its own radios. The check does not
-      // use `instanceof`: a group can render in another window, such as a
-      // same-origin iframe, where that window's element classes apply.
-      if (
-        group == null ||
-        !isElement(from) ||
-        !from.matches('input[type="radio"]') ||
-        (from as HTMLInputElement).name !== name
-      ) {
-        return;
-      }
-      const others = Array.from(
-        group.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
-      ).filter(radio => radio !== from && radio.name === name);
-      if (others.length === 0) {
-        return;
-      }
-      const savedTabIndexes = others.map(
-        radio => [radio, radio.getAttribute('tabindex')] as const,
-      );
-      for (const radio of others) {
-        radio.tabIndex = -1;
-      }
-      pendingTabRestoreRef.current = () => {
-        for (const [radio, tabIndex] of savedTabIndexes) {
-          if (tabIndex == null) {
-            radio.removeAttribute('tabindex');
-          } else {
-            radio.setAttribute('tabindex', tabIndex);
-          }
-        }
-      };
-      setTimeout(restoreTabIndexes, 0);
-    },
-    [name, restoreTabIndexes],
-  );
+  const tabStop = useRadioGroupTabStop(name);
 
   return (
     <Field
@@ -454,6 +407,7 @@ export function RadioList({
         {...rest}
         ref={el => {
           groupRef.current = el;
+          modalityRef(el);
           if (typeof ref === 'function') {
             ref(el);
           } else if (ref) {
@@ -472,8 +426,8 @@ export function RadioList({
         // A caller aria-labelledby names the group together with its label.
         aria-labelledby={joinAriaIDs(labelID, ariaLabelledByProp)}
         onFocus={composeEventHandlers(handleFocus, onFocus)}
-        onKeyDown={composeEventHandlers(handleKeyDown, rest.onKeyDown)}
-        onBlur={composeEventHandlers(restoreTabIndexes, rest.onBlur)}
+        onKeyDown={composeEventHandlers(tabStop.onKeyDown, rest.onKeyDown)}
+        onBlur={composeEventHandlers(tabStop.onBlur, rest.onBlur)}
         aria-describedby={
           [
             ariaDescribedByProp,

@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
   "sources": {
-    "@astryxdesign/core": "0.7.21",
-    "@astryxdesign/theme-neutral": "0.7.21"
+    "@astryxdesign/core": "0.7.26",
+    "@astryxdesign/theme-neutral": "0.7.26"
   },
   "files": {
     "reset.css": {
       "sha256": "67b522022e4d8cb144f8541b65f900db22712ff63fedf9b127861bcf1bbae232"
     },
     "astryx.css": {
-      "sha256": "3428a9d07ecdc827d4758b1f5ca1a5e4fc748cd73b6197dca083c64b004c5c21"
+      "sha256": "075ef03bc1250afea260b5b816003b18cd85c170a29288ceb6bb615a4216229b"
     },
     "theme.css": {
-      "sha256": "3206188482da33d8c106e516a73dfeac1a624e2ac30c6869273c24e287b91c10"
+      "sha256": "930bb29acd76642f28236612f178d89d9efd2366c5dc2618adae10428126fe35"
     }
   }
 }
