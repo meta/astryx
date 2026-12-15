@@ -43,7 +43,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'See Foundations › Chart styling › Chart marks for styling details.',
+          text: 'See Styling › Chart styling › Chart marks for styling details.',
         },
         {
           type: 'heading',
@@ -144,7 +144,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Fill opacity and the outline on the top edge are in Foundations › Chart styling › Chart marks.',
+          text: 'Fill opacity and the outline on the top edge are in Styling › Chart styling › Chart marks.',
         },
         {
           type: 'heading',

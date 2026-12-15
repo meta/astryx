@@ -18,6 +18,7 @@ import {Icon} from '@astryxdesign/core/Icon';
 import {IconButton} from '@astryxdesign/core/IconButton';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {Text} from '@astryxdesign/core/Text';
+import {VisuallyHidden} from '@astryxdesign/core/VisuallyHidden';
 
 const days = [1, 2, 3, 4, 5, 6, 7];
 const orders = [42, 54, 47, 82, 63, 73, 78];
@@ -63,9 +64,11 @@ function OrderZoomControls({
 export default function OrderRange() {
   const titleId = useId();
   const [level, setLevel] = useState(0);
+  const [hasChanged, setHasChanged] = useState(false);
   const [start, end] = windows[level];
   const data = days.map((day, index) => ({day, orders: orders[index]}));
   const total = orders.reduce((sum, value) => sum + value, 0);
+  const summary = `The chart shows June ${start}–${end}, and the full week had ${total} orders.`;
 
   return (
     <VStack
@@ -78,12 +81,20 @@ export default function OrderRange() {
           <Text id={titleId} type="body" weight="semibold" display="block">
             Daily orders
           </Text>
-          <OrderZoomControls level={level} onChange={setLevel} />
+          <OrderZoomControls
+            level={level}
+            onChange={next => {
+              setLevel(next);
+              setHasChanged(true);
+            }}
+          />
         </HStack>
-        <Text as="div" type="supporting" role="status">
-          The chart shows June {start}–{end}, and the full week had {total}{' '}
-          orders.
+        <Text as="div" type="supporting">
+          {summary}
         </Text>
+        <VisuallyHidden role="status">
+          {hasChanged ? summary : ''}
+        </VisuallyHidden>
       </VStack>
       <Chart
         data={data}

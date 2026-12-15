@@ -15,6 +15,7 @@ import {Icon} from '@astryxdesign/core/Icon';
 import {VStack} from '@astryxdesign/core/Layout';
 import {Spinner} from '@astryxdesign/core/Spinner';
 import {Text} from '@astryxdesign/core/Text';
+import {VisuallyHidden} from '@astryxdesign/core/VisuallyHidden';
 
 export type OrderChartState =
   | 'Initial loading'
@@ -42,6 +43,7 @@ export default function OrderStates({
 }: {initialState?: OrderChartState; onRetry?: () => void} = {}) {
   const [state, setState] = useState(initialState);
   const [filtered, setFiltered] = useState(true);
+  const [retrying, setRetrying] = useState(false);
   const noResults = state === 'No matching results' && filtered;
   const chart =
     state === 'Refreshing' ||
@@ -132,6 +134,7 @@ export default function OrderStates({
                     label="Retry"
                     onClick={() => {
                       setState('Initial loading');
+                      setRetrying(true);
                       onRetry?.();
                     }}
                   />
@@ -149,9 +152,13 @@ export default function OrderStates({
             />
           )}
           <Text as="div" role="status" type="supporting" xstyle={styles.status}>
-            {state === 'No matching results' && !filtered
-              ? 'Showing all regions.'
-              : ''}
+            {state === 'No matching results' && !filtered ? (
+              'Showing all regions.'
+            ) : retrying ? (
+              <VisuallyHidden>Loading weekly orders…</VisuallyHidden>
+            ) : (
+              ''
+            )}
           </Text>
         </VStack>
       </Card>

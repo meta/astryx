@@ -28,6 +28,7 @@ import {Popover} from '@astryxdesign/core/Popover';
 import {Selector} from '@astryxdesign/core/Selector';
 import {Table} from '@astryxdesign/core/Table';
 import {Text} from '@astryxdesign/core/Text';
+import {VisuallyHidden} from '@astryxdesign/core/VisuallyHidden';
 import {ToggleButton} from '@astryxdesign/core/ToggleButton';
 import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 
@@ -106,6 +107,7 @@ export default function ExploreOrders({
   const [daily, setDaily] = useState(false);
   const [showOnline, setShowOnline] = useState(true);
   const [showStore, setShowStore] = useState(true);
+  const [announcement, setAnnouncement] = useState('');
   const dailyRows = regions[region].map((counts, index) =>
     counts.map((online, day) => ({
       period: `Jun ${1 + index * 7 + day}`,
@@ -175,9 +177,19 @@ export default function ExploreOrders({
                             : undefined
                           : String(week)
                       }
-                      onChange={value =>
-                        setWeek(value === 'none' ? null : Number(value))
-                      }
+                      onChange={value => {
+                        const index = value === 'none' ? null : Number(value);
+                        setWeek(index);
+                        if (lesson === 'selection') {
+                          const choice =
+                            index === null ? null : weeklyRows[index];
+                          setAnnouncement(
+                            choice
+                              ? `${choice.period.replace('Jun ', 'June ')} had ${sum([choice], showOnline, showStore)} orders in the ${region} region. The chart still shows all three weeks.`
+                              : 'No week selected.',
+                          );
+                        }
+                      }}
                     />
                   )}
                   {isDrill && (
@@ -206,7 +218,7 @@ export default function ExploreOrders({
             </Popover>
           </HStack>
           {lesson === 'selection' ? (
-            <Text as="div" type="supporting" role="status">
+            <Text as="div" type="supporting">
               {selectedWeek
                 ? `${selectedWeek.period.replace('Jun ', 'June ')} had ${sum([selectedWeek], showOnline, showStore)} orders in the ${region} region. The chart still shows all three weeks.`
                 : `Choose a week to see its total for the ${region} region without changing the chart.`}
@@ -215,6 +227,9 @@ export default function ExploreOrders({
             <Text type="supporting">{subtitle}</Text>
           )}
         </VStack>
+      )}
+      {lesson === 'selection' && (
+        <VisuallyHidden role="status">{announcement}</VisuallyHidden>
       )}
       <Chart
         title={hasFilters ? undefined : title}
@@ -237,7 +252,7 @@ export default function ExploreOrders({
                 bar('online', {
                   label: 'Online',
                   color: onlineColor,
-                  group: lesson === 'legend' ? 'channels' : undefined,
+                  group: 'channels',
                 }),
               ]
             : []),
@@ -246,7 +261,7 @@ export default function ExploreOrders({
                 bar('store', {
                   label: 'In-store',
                   color: storeColor,
-                  group: lesson === 'legend' ? 'channels' : undefined,
+                  group: 'channels',
                 }),
               ]
             : []),

@@ -101,7 +101,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'See Foundations › Assign colors to series for additional details on series colors, their order, and what happens after the last color.',
+          text: 'See Styling › Assign colors to series for additional details on series colors, their order, and what happens after the last color.',
         },
       ],
       id: 'how-many-series',
