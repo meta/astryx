@@ -5,7 +5,7 @@
 <resources>
     <color name="astryx_picker_accent">#FFF1F1F1</color>
     <color name="astryx_picker_on_accent">#FF111111</color>
-    <color name="astryx_picker_accent_muted">#FF262626</color>
+    <color name="astryx_picker_accent_muted">#FF474747</color>
     <color name="astryx_picker_on_accent_muted">#FFFFFFFF</color>
     <color name="astryx_picker_surface">#FF1B1B1B</color>
 </resources>

@@ -29,7 +29,7 @@ export const FIELD_ENTRIES: readonly ParityEntry[] = [
     component: 'SearchField (library addition; core: TextInput type="search")',
     part: 'search capsule',
     variant: 'rest',
-    core: [`${W}.base`, 'TextInput/TextInput.tsx#sizeStyles.md'],
+    core: [`${W}.base`, 'Field/inputStyles.stylex.ts#inputRowSizeStyles.md'],
     rn: ['SearchField/SearchField.styles.ts#useSearchFieldStyles.field'],
     only: ['backgroundColor', 'borderRadius', 'borderWidth', 'borderColor'],
     deliberate: {
@@ -44,7 +44,10 @@ export const FIELD_ENTRIES: readonly ParityEntry[] = [
       'Field box (TextInput, TextArea, NumberInput, DateInput, TimeInput, Typeahead, Tokenizer, selector triggers)',
     part: 'control box',
     variant: `rest, size=${size}`,
-    core: [`${W}.base`, `TextInput/TextInput.tsx#sizeStyles.${size}`],
+    core: [
+      `${W}.base`,
+      `Field/inputStyles.stylex.ts#inputRowSizeStyles.${size}`,
+    ],
     rn: [`${F}.box`, `${F}.boxSize.${size}`],
     deliberate: {paddingBlock: 'touchHeight'},
     fixed: size === 'lg' ? {...boxFixed, paddingInline: '$space.s3'} : boxFixed,
@@ -294,7 +297,10 @@ export const FIELD_ENTRIES: readonly ParityEntry[] = [
     component: 'InputGroup',
     part: 'group frame (one border around the row; core draws it per member)',
     variant: `rest, size=${size}`,
-    core: [`${W}.base`, `InputGroup/InputGroup.tsx#sizeStyles.${size}`],
+    core: [
+      `${W}.base`,
+      `Field/inputStyles.stylex.ts#inputRowSizeStyles.${size}`,
+    ],
     rn: [`${IG}.row`, `${IG}.size.${size}`],
     skip: ['padding', 'gap'],
     fixed: {

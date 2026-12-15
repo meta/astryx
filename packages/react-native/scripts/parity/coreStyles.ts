@@ -150,7 +150,46 @@ function scalarOf(node: ts.Expression, scope: Scope, depth = 0): CoreScalar {
       return scalarOf(init, scope, depth + 1);
     }
   }
+  // A member of a top-level constant object (`THUMB_SIZE.sm.on`, `as const` included).
+  if (ts.isPropertyAccessExpression(node) && depth < 4) {
+    const member = constMember(node, scope);
+    if (member) {
+      return scalarOf(member, scope, depth + 1);
+    }
+  }
   return `expr:${node.getText(scope.source).replace(/\s+/g, ' ')}`;
+}
+
+/** `A.b.c` → the initialiser of `c` in the object literal `const A = {b: {c: …}}`, or undefined. */
+function constMember(
+  node: ts.PropertyAccessExpression,
+  scope: Scope,
+): ts.Expression | undefined {
+  const unwrap = (expression: ts.Expression): ts.Expression =>
+    ts.isParenthesizedExpression(expression) ||
+    ts.isAsExpression(expression) ||
+    ts.isSatisfiesExpression(expression)
+      ? unwrap(expression.expression)
+      : expression;
+  const base = unwrap(node.expression);
+  const object = ts.isIdentifier(base)
+    ? scope.consts.get(base.text)
+    : ts.isPropertyAccessExpression(base)
+      ? constMember(base, scope)
+      : undefined;
+  const literal = object && unwrap(object);
+  if (!literal || !ts.isObjectLiteralExpression(literal)) {
+    return undefined;
+  }
+  for (const property of literal.properties) {
+    if (
+      ts.isPropertyAssignment(property) &&
+      keyText(property.name, scope.source) === node.name.text
+    ) {
+      return property.initializer;
+    }
+  }
+  return undefined;
 }
 
 function conditionKey(name: ts.PropertyName, scope: Scope): string {

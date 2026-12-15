@@ -8,6 +8,7 @@
  * resting visual properties are compared token against token. A difference is `deliberate` only when the entry names a
  * reason from DELIBERATE; anything else is a `mismatch`, which `parity:check` fails on.
  */
+import {PENDING_DRIFT} from './pending';
 import {coreNamespace, type CoreScalar} from './coreStyles';
 import type {RnScalar, RnStyleIndex} from './rnStyles';
 
@@ -97,7 +98,7 @@ export const DELIBERATE = {
 } as const;
 export type DeliberateKey = keyof typeof DELIBERATE;
 
-export type Status = 'match' | 'deliberate' | 'mismatch';
+export type Status = 'match' | 'deliberate' | 'pending' | 'mismatch';
 export interface ParityRow {
   readonly entry: ParityEntry;
   readonly property: string;
@@ -105,6 +106,8 @@ export interface ParityRow {
   readonly rn: string;
   readonly status: Status;
   readonly reason?: DeliberateKey;
+  /** Set when the difference is owed drift (pending.ts): the rule's id. */
+  readonly pending?: string;
   readonly fixedFrom?: string;
   /** Set when the match is a reviewed equivalence of a computed value (the entry's `equivalent` note). */
   readonly equivalence?: string;
@@ -256,11 +259,19 @@ function setCore(flat: Flat, property: string, raw: string | number) {
   if (property === 'padding') {
     return box('padding', '');
   }
+  // The logical pairs take one value for both sides or two (`start end`), as CSS does.
+  const pair = (first: string, second: string) => {
+    const [a, b] = boxValues(raw).map(part =>
+      typeof part === 'string' ? (normalizeCore(part) ?? part) : part,
+    );
+    flat.set(`padding${first}`, a!);
+    flat.set(`padding${second}`, b!);
+  };
   if (property === 'paddingBlock') {
-    return sides('padding', '', raw, ['Top', 'Bottom']);
+    return pair('Top', 'Bottom');
   }
   if (property === 'paddingInline') {
-    return sides('padding', '', raw, ['Start', 'End']);
+    return pair('Start', 'End');
   }
   if (
     (m = property.match(
@@ -608,12 +619,12 @@ export function compareEntry(
     if (
       note &&
       !(
-        /^(calc|max|min)\(|%$/.test(String(c)) ||
+        /^(calc|max|min)\(|%$|^expr:/.test(String(c)) ||
         String(r).startsWith('computed:')
       )
     ) {
       throw new Error(
-        `parity: ${label(entry)} ${property}: \`equivalent\` is only for computed values (core calc()/max()/a percentage, React Native computed:)`,
+        `parity: ${label(entry)} ${property}: \`equivalent\` is only for computed values (core calc()/max()/a percentage/an imported constant, React Native computed:)`,
       );
     }
     const equal = strictlyEqual || note !== undefined;
@@ -623,14 +634,26 @@ export function compareEntry(
         `parity: ${label(entry)} ${property} is marked deliberate (${reason}) but matches core; drop the mark`,
       );
     }
-    const status: Status = equal ? 'match' : reason ? 'deliberate' : 'mismatch';
+    const shown = {label: label(entry), property, core: show(c), rn: show(r)};
+    const pending =
+      equal || reason
+        ? undefined
+        : PENDING_DRIFT.find(rule => rule.matches(shown))?.id;
+    const status: Status = equal
+      ? 'match'
+      : reason
+        ? 'deliberate'
+        : pending
+          ? 'pending'
+          : 'mismatch';
     rows.push({
       entry,
       property,
-      core: show(c),
-      rn: show(r),
+      core: shown.core,
+      rn: shown.rn,
       status,
       ...(reason ? {reason} : null),
+      ...(pending ? {pending} : null),
       ...(fixed.has(property) ? {fixedFrom: fixed.get(property)!} : null),
       ...(note ? {equivalence: note} : null),
     });
@@ -677,6 +700,7 @@ export function collapseRows(rows: readonly ParityRow[]): ParityRow[] {
           row!.rn === first!.rn &&
           row!.status === first!.status &&
           row!.reason === first!.reason &&
+          row!.pending === first!.pending &&
           row!.fixedFrom === first!.fixedFrom &&
           row!.equivalence === first!.equivalence,
       )

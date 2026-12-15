@@ -1322,7 +1322,7 @@ const TOOLBAR: ParityEntry[] = [
     variant: 'rest, variant=transparent',
     core: [
       `${SEC}#variantStyles.transparent`,
-      'Layout/padding.stylex.ts#paddingStyles.4',
+      'Layout/paddingStyles.stylex.ts#paddingStyles.4',
       'Layout/padding.stylex.ts#paddingBlockStyles.2',
       'Toolbar/Toolbar.tsx#styles.baseFlex',
     ],
