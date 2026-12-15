@@ -342,11 +342,6 @@ shared icon names under FR17.
   - The platform's native controls are its own, typed from the Swift and
     Kotlin that the shared contracts generate (FR4).
 
-  FR10 gap: where a theme's own secondary-text color misses FR19's floor on
-  one of its backgrounds, the package steps that color's lightness until it
-  meets the floor, so Chocolate, Matcha, and Y2K draw secondary text in a
-  color their theme definition does not set.
-
   FR10 gap: the iOS Default theme is the package's own, with Apple's colors,
   text styles, and corner shapes, rather than a theme from core's definition.
 
@@ -455,7 +450,8 @@ shared icon names under FR17.
 
   FR19 gap: on a card painted with a palette tint, secondary text keeps its
   page color unless the theme recolors the card's words, and there it can fall
-  under 4.5:1, as Neutral's does on a green card in dark mode (4.09:1).
+  under 4.5:1, as Chocolate's does in light mode on a cyan, orange, or pink
+  card inside another card (4.18:1 to 4.40:1).
 
 - **FR20 — Each native piece has one home.** `@astryxdesign/react-native`
   ships all native code that any Astryx component or any of Astryx's own
