@@ -20,14 +20,12 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {
-  SIZE_GUIDELINE,
-  authoredLineCount,
+  authoredChurn,
   changesetFindings,
   effectFindings,
   mergeFindings,
   recordGapFindings,
   sharedOwnerFindings,
-  sizeAdvice,
 } from './lib/pre-review-findings.mjs';
 import {isShippedSource, readDiff} from './lib/review-diff.mjs';
 import {
@@ -61,7 +59,7 @@ export const CHECKS = {
   e: 'New public hook: a runnable example in a template block that names the hook in exampleFor or alsoExampleFor',
   f: 'Comments: new or changed source comments explain only non-obvious work, in Simplified Technical English',
   g: 'Records: a changed record needs a spec owner to approve its spec content',
-  h: `Size (guideline): prefer under about ${SIZE_GUIDELINE.toLocaleString('en-US')} authored lines; a reviewer may suggest a split, but size alone is never a finding`,
+  h: 'Churn (observation): the report shows the files, added lines and removed lines a person wrote; churn is never a finding and never a reason to split',
   i: 'Shared owners: a concern Core owns in a shared module is called through that module',
   j: 'Every Effect the change adds: For each `useEffect`, `useLayoutEffect`, `useInsertionEffect` or `useIsomorphicLayoutEffect` that a pull request adds in a Core or Lab source file, suggest the callback, ref callback or CSS route that removes it, and allow it only when no other way works (`architecture:react-component-runtime` INV2, INV3, INV3a, INV16). The owner, 2026-12-05 22:04 PT: "Tell codebunny it needs to review against all effects find suggestions that don’t need it and only allow it if there’s no other way read the spec"; and 23:40 PT: "Thats fine then the check should only cover new ones". In Core and Lab source, no component takes a new Effect and a new Effect in a hook carries its reason comment, as the no-new-effects CI check judges them; elsewhere, a new Effect names the system it syncs. The report finds automatically: in Core and Lab source, an added Effect in a component and an added hook Effect without its reason comment, as the no-new-effects CI check judges them; elsewhere, an added Effect with no comment naming the system it syncs; an Effect that only copies a value into a ref or into state; a committed ref (useCommittedRef or useCommittedRefInto) read during render or in useMemo; a ref written during render except by lazy initialization; and a DOM node in state',
   k: 'Release notes and records: a Changeset names each package that ships a change, its category fits, and no gap row stays for a claim the change builds',
@@ -322,19 +320,6 @@ function globalBaselines(fork, headSha, triggers) {
 }
 
 /**
- * Item h advice. Templates may exceed the size guideline, so their lines do
- * not count.
- */
-export function reviewSizeAdvice(changedCountByFile, isGenerated) {
-  return sizeAdvice(
-    authoredLineCount(
-      changedCountByFile,
-      file => isGenerated(file) || TEMPLATES.test(file),
-    ),
-  );
-}
-
-/**
  * The checklist items a report lists: those the change triggers, then those
  * with findings, each listed once.
  */
@@ -367,7 +352,7 @@ export function buildReport({base = 'origin/main', head = null} = {}) {
   const diff = diffText(ROOT, head ? `${base}...${head}` : base);
   const classes = classifyPaths(files);
   const index = loadKnowledgeIndex(ROOT);
-  const {addedLines, addedByFile, changedCountByFile} = readDiff(diff);
+  const {addedLines, addedByFile, churnByFile} = readDiff(diff);
   const records = new Map();
   const linkedRecords = new Set();
   const claims = new Set();
@@ -398,7 +383,7 @@ export function buildReport({base = 'origin/main', head = null} = {}) {
   );
   const generated = generatedPaths(files, head ? headSha : null);
   const isGenerated = file => generated.has(file);
-  const authoredLines = authoredLineCount(changedCountByFile, isGenerated);
+  const churn = authoredChurn(churnByFile, isGenerated);
   const merge = mergeConflicts(base, head ?? 'HEAD');
   const coverage = checkCoverage({
     changes,
@@ -430,8 +415,7 @@ export function buildReport({base = 'origin/main', head = null} = {}) {
     head: head ?? 'working tree',
     mergeBase: fork,
     scope: classifyChanges(changes).reason,
-    authoredLines,
-    sizeAdvice: reviewSizeAdvice(changedCountByFile, isGenerated),
+    churn,
     merge,
     findings,
     files: files.map(file => ({file, class: fileClass(file, classes[file])})),
@@ -476,8 +460,7 @@ export function formatReport(report) {
           '  none: no linked component or module record declares review triggers',
         ]),
     '',
-    `Authored lines: ${report.authoredLines} (guideline ${SIZE_GUIDELINE}; lockfiles, snapshots, and generated files excluded)`,
-    ...(report.sizeAdvice ? [`  ${report.sizeAdvice}`] : []),
+    `Churn: ${formatChurn(report.churn)} (lockfiles, snapshots, and generated files excluded; an observation, not a finding)`,
     report.merge.error
       ? `Merge into ${report.base}: not checked: ${report.merge.error}`
       : `Merge into ${report.base}: ${report.merge.conflicts.length ? `${report.merge.conflicts.length} conflicting files` : 'clean'}`,
@@ -495,6 +478,11 @@ export function formatReport(report) {
     `Checklist: ${report.checklist}`,
   ];
   return lines.join('\n');
+}
+
+/** The churn as `<files> files, +<added> −<removed>`. */
+export function formatChurn({files, added, removed}) {
+  return `${files} file${files === 1 ? '' : 's'}, +${added} −${removed}`;
 }
 
 export function formatFinding({item, file, line, rule, fix}) {

@@ -338,7 +338,10 @@ guidance owns the process used to propose and test APIs.
   review bot's review of each pull request starts its summary notes with the
   delta, each row with a usage example, or says "New public API: none";
   public-API review reads that delta. The delta's rows are evidence and decide
-  no acceptance (INV13).
+  no acceptance (INV13), with one exception: a released row that this delta
+  removes, an optional member it makes required, or a required component prop it
+  adds needs a `[breaking]` Changeset naming its package (`spec:AST-017` FR7,
+  DEC-36), unless the row is experimental (`spec:AST-017` FR22).
 - **INV25 — Undeclared public API goes to a human.** Public-API review
   compares each added or changed row of the pull request's API delta (INV24)
   with current records. A row
@@ -412,8 +415,23 @@ guidance owns the process used to propose and test APIs.
   width, pointer, contrast or motion (`spec:AST-012`); this invariant binds a
   component's defaults, not a theme's choices.
 
-This record applies to stable public packages, and INV23 also applies to Lab
-source. INV8's handle-ref rule (DEC-10) applies in every package, Lab, Charts
+- **INV33 — A composed pattern is built from parts, not extended by
+  exceptions.** A large composed pattern, such as Comments, is assembled from
+  exported functional parts that a product can arrange itself. When a product
+  needs something the pattern does not show, it composes those parts. The
+  pattern does not gain a prop that passes one product's piece through: no
+  replacement slot, no render override, and no layout number such as a column
+  width. A pattern keeps a prop only for behavior it owns. A named element prop,
+  which takes the product's element by name and places it where the pattern
+  says (such as an empty state or a composer), is not a pass-through. A single larger
+  component is acceptable in two cases (DEC-16): its behavior must be owned in
+  one place, as one state machine, one keyboard and focus model, or one
+  accessibility tree across what it shows, as in PowerSearch and Markdown's
+  tables; or it extends through a plugin system instead of per-need props, as
+  RichTextEditor and Table do.
+
+This record applies to stable public packages, and INV23 and INV33 also apply
+to Lab source. INV8's handle-ref rule (DEC-10) applies in every package, Lab, Charts
 and Vega included. Lab components are not stable public promises until
 promotion.
 
@@ -426,8 +444,11 @@ promotion.
 - Each review compares declarations and reachable exports from merge-base to head
   and from current main to the synthetic merge. The pull request's API delta
   (INV24) inventories that evidence and maps each row to its canonical
-  component, family, architecture, or system owner; it does not decide
-  acceptance.
+  component, family, architecture, or system owner. It decides acceptance in
+  one case only: a released row this change removes, an optional member it
+  makes required, or a required component prop it adds needs a `[breaking]`
+  Changeset naming its package, judged on the merge-base-to-head and the
+  release-to-head compares (`spec:AST-017` FR7, DEC-36).
 - A pull request that changes a published package's public surface shows the
   change in its API delta (INV24) and commits no generated report.
 - After the generated surface inventory identifies the exact API and behavior
@@ -696,6 +717,23 @@ Rejected: per-component judgment with no shared rule (the same question
 returned for gestures, pointer events and edge fades); a new record (it would
 restate INV17, `spec:AST-094` FR13 and `spec:AST-012`'s boundary).
 
+### DEC-16 — Composed patterns are built from parts
+
+**Reference:** `architecture:public-component-api/DEC-16`
+**Decider:** `cixzhang`, `2026-12-06 07:57 PT`
+
+The owner said: "large composed patterns like comments seem poorly designed if
+we keep needing to add these exceptions. Prefer functionsl patterns that able
+for composition instead", and on when one larger component is fine: "maybe with
+tightly coordinated behaviors or plugins". INV33 states the rule and its two
+exceptions. On 2026-12-10 the owner added that a named element prop, such as
+an empty state the product passes, is not a pass-through. Comments, whose parts share no single state machine or plugin seam,
+is built from parts; PowerSearch and Markdown's tables keep one component for
+their coordinated behavior; RichTextEditor and Table extend through plugins.
+
+Rejected: the rule with no exceptions; no rule, with each pass-through prop
+judged on its own.
+
 ## Verification
 
 | Invariant               | Evidence                                                                                                                                                | Failure signal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
@@ -719,7 +757,8 @@ restate INV17, `spec:AST-094` FR13 and `spec:AST-012`'s boundary).
 | INV21a                  | Public-API review of each breaking or deprecating change to a shipped API                                                                               | A breaking or deprecating change to a shipped public API justified only by conformance to a system rule                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | INV22                   | Public-API review of each public interaction utility hook against its `create…` equivalent                                                              | An interaction utility hook with no `create…` equivalent, outside hooks whose result only an Astryx component or StyleX can use and `useMenuPress` (by owner decision), or an equivalent whose option names and meanings, events, or return concepts differ from its hook                                                                                                                                                                                                                                                                    |
 | INV23                   | `@astryx/no-raw-private-attribute` lint with its baseline (test files exempt), plus public-API review of the public list                                | A `data-astryx-*` name or selector written outside its owner module, a test, or the public list; a `dataAttr()` call that names a private attribute; an owner module that exports its raw name or a selector; a package that imports another package's owner module; a caller that sets a property an owner style it spreads also sets; a private attribute in a public export, `.doc.mjs`, or Changeset; a baseline entry added; a public data attribute changed without INV9 evidence                                                      |
-| INV24                   | Generator tests, CI's merge-base-to-head surface compare, and the review bot's per-PR API delta                                                         | A promised export, prop, hook, type, custom property, theme target, public attribute, or event is missing from the delta; a reachable internal-tagged member is missing; an `./internal/*` or Lab member appears; the merge gate passes a pull request that changes a published package when the compare artifact is missing or the generator errors; the review bot's summary notes do not start with the delta or "New public API: none"; a delta row decides acceptance                                                                   |
+| INV24                   | Generator tests, CI's merge-base-to-head and release-to-head surface compares, and the review bot's per-PR API delta                                    | A promised export, prop, hook, type, custom property, theme target, public attribute, or event is missing from the delta; a reachable internal-tagged member is missing; an `./internal/*` or Lab member appears; the merge gate passes a pull request that changes a published package when the compare artifact is missing or the generator errors; the review bot's summary notes do not start with the delta or "New public API: none"; a delta row decides acceptance outside INV24's exception                                         |
+| INV24 exception         | Changeset-coverage rule 4 tests and CI's breaking-changeset job on the two compares                                                                     | A released row this change removes, an optional member it makes required, or a required component prop it adds merges with no `[breaking]` Changeset naming its package                                                                                                                                                                                                                                                                                                                                                                      |
 | INV25                   | Public-API review routing against the pull request's API delta                                                                                          | A row that no current record decides does not reach human review; a row a current record decides is held for a human; an undeclared row alone draws a request for changes                                                                                                                                                                                                                                                                                                                                                                    |
 | INV29                   | Public-API review of the generated declaration inventory (INV24); a lint rule is a known gap                                                            | A public prop, hook option, or returned ref that holds a React ref and does not end in `Ref`, other than a bare `ref` that INV29 allows; a `…Ref` member whose type is not a ref; an element input that takes a bare element or a getter, alone or in a union with a ref; a ref input typed other than `RefObject<T \| null>` or `Ref<T>`; a returned ref for the caller to attach that is neither a callback ref nor `RefObject<T \| null>`; a new input for a role that an existing input already names, under a different name or wording |
 | INV30                   | The review bot's API delta notes and its findings on the pull request                                                                                   | A delta row with no search for existing members of the same role; a mismatch with an existing member, INV2, INV29, DEC-1, or the API conventions that review does not raise; a mismatch marked optional                                                                                                                                                                                                                                                                                                                                      |
@@ -773,6 +812,10 @@ Known verification gaps:
   and has no `create…` factory yet; no full inventory exists yet. Each conforms
   by adding its factory; a shipped hook's signature changes only when a real
   need arises (INV21a).
+- INV33 gap: Lab Comments takes six render overrides (`renderAnchor`,
+  `renderBody`, `renderVersionBody`, `renderAdditionalActions`,
+  `renderComposer`, `renderEvent`), each passing a product's piece through
+  instead of letting the product compose parts.
 - INV29 gap: no lint rule checks the `Ref` suffix or the ref type;
   public-API review is the only check. Eight shipped members break the rule:
   `useMenuPress`'s `getScroller` and `useLayerDismissal`'s `getContainer` take

@@ -9,22 +9,20 @@
 
 import {notFound} from 'next/navigation';
 import {changelogComponentNames, changelogEntries} from '../lib/changelogData';
+import {CHANGELOG_BARE_NAME_CUTOFFS} from '../lib/changelogCutoffs';
 import {changelogPage, defaultChangelogSlug} from '../lib/changelogPages';
 import {ChangelogNotes} from './ChangelogView';
 
 export function ChangelogRelease({slug, page}: {slug: string; page: number}) {
-  const release = changelogPage(
-    changelogEntries,
-    changelogComponentNames,
-    slug,
-    page,
-  );
+  const release = changelogPage(changelogEntries, slug, page);
   if (release == null) {
     notFound();
   }
   return (
     <ChangelogNotes
       markdown={release.markdown}
+      componentNames={changelogComponentNames}
+      bareNameCutoff={CHANGELOG_BARE_NAME_CUTOFFS[release.package.name] ?? null}
       page={release.page}
       pageCount={release.package.pageCount}
       slug={release.package.slug}

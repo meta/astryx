@@ -640,13 +640,13 @@
       "aliases": []
     },
     {
-      "name": "component-lab-line-clamp",
-      "path": "components/lab/line-clamp",
+      "name": "component-lab-icon-next",
+      "path": "components/lab/icon-next",
       "aliases": []
     },
     {
-      "name": "component-lab-list-input",
-      "path": "components/lab/list-input",
+      "name": "component-lab-line-clamp",
+      "path": "components/lab/line-clamp",
       "aliases": []
     },
     {
@@ -785,11 +785,6 @@
       "aliases": []
     },
     {
-      "name": "component-lab-svg-icon",
-      "path": "components/lab/svg-icon",
-      "aliases": []
-    },
-    {
       "name": "component-lab-tab-bar",
       "path": "components/lab/tab-bar",
       "aliases": []
@@ -852,16 +847,6 @@
       "aliases": []
     },
     {
-      "name": "component-lab-weighted-icon-sprite",
-      "path": "components/lab/weighted-icon-sprite",
-      "aliases": []
-    },
-    {
-      "name": "component-lab-weighted-svg-icon",
-      "path": "components/lab/weighted-svg-icon",
-      "aliases": []
-    },
-    {
       "name": "component-layer-depth-provider",
       "path": "components/layer-depth-provider",
       "aliases": []
@@ -914,6 +899,11 @@
     {
       "name": "component-list",
       "path": "components/list",
+      "aliases": []
+    },
+    {
+      "name": "component-list-input",
+      "path": "components/list-input",
       "aliases": []
     },
     {
@@ -2123,6 +2113,11 @@
       "aliases": []
     },
     {
+      "name": "example-command-palette-ask",
+      "path": "examples/command-palette/ask",
+      "aliases": []
+    },
+    {
       "name": "example-command-palette-async-search",
       "path": "examples/command-palette/async-search",
       "aliases": []
@@ -2130,6 +2125,16 @@
     {
       "name": "example-command-palette-custom-footer",
       "path": "examples/command-palette/custom-footer",
+      "aliases": []
+    },
+    {
+      "name": "example-command-palette-drill-in",
+      "path": "examples/command-palette/drill-in",
+      "aliases": []
+    },
+    {
+      "name": "example-command-palette-filter-chips",
+      "path": "examples/command-palette/filter-chips",
       "aliases": []
     },
     {
@@ -5355,6 +5360,11 @@
     {
       "name": "showcase-icon-button-default",
       "path": "showcases/icon-button/default",
+      "aliases": []
+    },
+    {
+      "name": "showcase-icon-next-default",
+      "path": "showcases/icon-next/default",
       "aliases": []
     },
     {

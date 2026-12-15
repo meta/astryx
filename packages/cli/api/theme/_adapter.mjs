@@ -1156,6 +1156,10 @@ export function resolveRecordedThemes(state, available) {
       return resolveThemeImports(theme, {
         cwd: state.projectDir,
         ownerThemeCount: ownerCounts.get(owner) ?? 1,
+        sharedSlug: available.some(
+          candidate =>
+            candidate.slug === slug && themeImportPackage(candidate) !== owner,
+        ),
       });
     } catch (error) {
       if (error instanceof ThemeImportError) throw asThemeError(error);

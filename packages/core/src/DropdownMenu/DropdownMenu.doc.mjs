@@ -194,13 +194,13 @@ export const docs = {
       name: 'items',
       type: 'DropdownMenuOption[]',
       description:
-        'Array of menu entries. Each entry is one of: an action item `{label, onClick?, href?, target?, rel?, icon?, description?, endContent?, isDisabled?, variant?, hasCloseOnSelect?, id?, items?}` (`items`, nested entries, turns the row into a submenu: in the popover, a flyout beside the row, or a drilled-in view with a Back row when a compact touch display (a narrow or short viewport with a coarse pointer) opened the menu; in the bottom sheet, always its own level with a Back button; `href` makes the row a real link, so a modified click keeps the browser\'s meaning; variant `"destructive"` renders it in the error color; `endContent` holds trailing content such as a keyboard-shortcut hint; `id` is the row\'s stable React key, needed only when the array reorders or filters), a divider `{type: "divider"}`, or a section `{type: "section", title?, id?, items: [...action items]}`. Pass `items` or `children`, not both.',
+        'Array of menu entries; pass `items` or compound `children`, not both. Each entry is one of: an action item `{label, onClick?, href?, target?, rel?, icon?, description?, endContent?, isDisabled?, variant?, hasCloseOnSelect?, id?, items?}` (`items`, nested entries, turns the row into a submenu: in the popover, a flyout beside the row, or a drilled-in view with a Back row when a compact touch display (a narrow or short viewport with a coarse pointer) opened the menu; in the bottom sheet, always its own level with a Back button; `href` makes the row a real link, so a modified click keeps the browser\'s meaning; variant `"destructive"` renders it in the error color; `endContent` holds trailing content such as a keyboard-shortcut hint; `id` is the row\'s stable React key, needed only when the array reorders or filters), a divider `{type: "divider"}`, or a section `{type: "section", title?, id?, items: [...action items]}`.',
     },
     {
       name: 'presentation',
       type: "'popover' | 'bottom-sheet' | 'adaptive'",
       description:
-        "Presentation surface for data-driven items. 'popover' stays anchored, 'bottom-sheet' always renders the actions in a modal BottomSheet, and 'adaptive' uses a BottomSheet on compact coarse-pointer layouts while remaining anchored elsewhere. Compound children currently support popover only. Omitted, the menu is anchored, and under a finger or a pen, on every device, its trigger opens as it is pressed (inside a scroll view, after the 150 ms content-touch delay), and the opening finger picks after moving 10 px. Pass 'popover' to keep the pointer behavior on every device, a 500 ms hold included.",
+        "Presentation surface for data-driven items. 'popover' stays anchored, 'bottom-sheet' always renders the actions in a modal BottomSheet, and 'adaptive' uses a BottomSheet on a compact touch screen: a coarse primary pointer, and a viewport narrower than the theme `md` breakpoint (768px by default) or shorter than 500px, and stays anchored elsewhere. Compound children currently support popover only. Omitted, the menu is anchored, and under a finger or a pen, on every device, its trigger opens as it is pressed (inside a scroll view, after the 150 ms content-touch delay), and the opening finger picks after moving 10 px. Pass 'popover' to keep the pointer behavior on every device, a 500 ms hold included.",
     },
     {
       name: 'isMenuOpen',
@@ -280,6 +280,18 @@ export const docs = {
     {name: 'DropdownMenuRadioItem'},
     {name: 'DropdownMenuSubMenu'},
   ],
+  examples: [
+    {
+      label: 'Data-driven menu',
+      code: `<DropdownMenu
+  button={{label: 'Actions'}}
+  items={[
+    {label: 'Rename', onClick: onRename},
+    {label: 'Delete', variant: 'destructive', onClick: onDelete},
+  ]}
+/>`,
+    },
+  ],
   usage: {
     anatomy,
     accessibility: [
@@ -287,7 +299,7 @@ export const docs = {
         name: 'Opening from the keyboard',
         category: 'Keyboard',
         description:
-          'On the anchored popover trigger, Enter, Space or ArrowDown opens the menu with the first enabled row focused, and ArrowUp opens it with the last row focused. A bottom sheet opens on Enter or Space.',
+          'On the anchored popover trigger, Enter, Space or ArrowDown opens the menu with the first enabled row focused, and ArrowUp opens it with the last enabled row focused. A bottom sheet opens on Enter or Space.',
       },
       {
         name: 'Moving and closing',
@@ -337,7 +349,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Choose presentation explicitly in product code. A compact, coarse-pointer, hover-free media query is one useful policy, but DropdownMenu does not impose a universal device breakpoint.',
+          'Choose presentation explicitly in product code. `adaptive` applies one fixed rule: it uses a BottomSheet on a compact touch screen, which has a coarse primary pointer and a viewport narrower than the theme `md` breakpoint (768px by default) or shorter than 500px. For another device policy, choose popover or bottom-sheet yourself.',
       },
       {
         guidance: true,
@@ -366,7 +378,7 @@ export const docsZh = {
         name: '键盘打开',
         category: 'Keyboard',
         description:
-          '在锚定弹出菜单的触发器上，按 Enter、Space 或 ArrowDown 打开菜单并聚焦第一个可用行，按 ArrowUp 打开菜单并聚焦最后一行。底部面板在按 Enter 或 Space 时打开。',
+          '在锚定弹出菜单的触发器上，按 Enter、Space 或 ArrowDown 打开菜单并聚焦第一个可用行，按 ArrowUp 打开菜单并聚焦最后一个可用行。底部面板在按 Enter 或 Space 时打开。',
       },
       {
         name: '移动与关闭',
@@ -414,7 +426,7 @@ export const docsZh = {
       {
         guidance: true,
         description:
-          '在产品代码中明确选择 presentation。紧凑、粗指针、无悬停的媒体查询是一种可用的策略，但 DropdownMenu 不强制统一的设备断点。',
+          '在产品代码中明确选择 presentation。`adaptive` 采用一条固定规则：在紧凑触控屏上使用 BottomSheet，即主指针为粗略指针，且视口宽度小于主题的 `md` 断点（默认 768px）或高度小于 500px。如需其他设备策略，请自行选择 popover 或 bottom-sheet。',
       },
       {
         guidance: true,
@@ -479,7 +491,7 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'Choose presentation explicitly in product code. A compact, coarse-pointer, hover-free media query is one useful policy, but DropdownMenu does not impose a universal device breakpoint.',
+          'Choose presentation explicitly in product code. `adaptive` applies one fixed rule: it uses a BottomSheet on a compact touch screen, which has a coarse primary pointer and a viewport narrower than the theme `md` breakpoint (768px by default) or shorter than 500px. For another device policy, choose popover or bottom-sheet yourself.',
       },
       {
         guidance: true,
