@@ -58,12 +58,11 @@ record of its own that builds on this one.
     host app's runtime namespaces. The package reaches them only through
     plug-in points (FR2).
 
-  FR1 gap: on iOS and on Android, the package's core carries a network layer,
-  per-namespace HTTP state (cookie jar, URL cache, sessions, and request
-  handler) for a Preview project's runtime with its cookie and cross-origin
-  rules, and the Preview boundary's capability gate, and its storage modules
-  and file caches keep their data by the runtime's namespace, the app's or a
-  Preview project's.
+  FR1 gap: on iOS and on Android, the package's core carries a host network
+  layer, per-namespace HTTP state (cookie jar, URL cache, sessions, and
+  request handler) with its cookie and cross-origin rules, and a host
+  capability gate, which belong to an add-on, and its storage modules and file
+  caches keep their data by the runtime's namespace.
 
 - **FR2 — Outside data and behavior enter through plug-in points named for
   their purpose.**
@@ -84,7 +83,7 @@ record of its own that builds on this one.
   registry: the namespace clearers, the client certificate provider, the
   external link handler, and the capability policy on iOS and on Android, and
   on iOS also the namespace of a view, the opened-URL claimer, the check for
-  live Preview hosts, and the sealed asset data.
+  live hosted runtimes, and the sealed asset data.
 
 - **FR3 — An add-on is a package of its own.**
   - An add-on is a separate package that brings native code, or a concern that
@@ -154,7 +153,7 @@ record of its own that builds on this one.
   subscriber, the matching states of `spec:AST-140`'s FR9 and DEC-10
   verification rows, and `spec:AST-140/DEC-10`.
 - The code this record governs that differs from it: the package's network
-  layer, the Preview boundary's capability gate, and the runtime namespaces of
+  layer, the host capability gate, and the runtime namespaces of
   its storage modules and file caches (FR1 gap), the host
   services provider and the native registry's plug-in points (FR2 gaps), and
   the extension declaration format (FR3 gap).
@@ -188,7 +187,6 @@ widens one shared object.
 
 ## Open questions
 
-- **OQ1 — Where outside Astryx do a Preview host's network layer and
-  capability gate live?** (`human-api`) Preview is a separate tool outside
-  Astryx (`spec:AST-112/DEC-18`). Options: in the app that hosts Preview
-  projects; or in a package of that app's own.
+- **OQ1 — Which add-on or app holds the host network layer and capability
+  gate?** (`human-api`) Options: the app that hosts those runtimes; or an
+  add-on that app uses.
