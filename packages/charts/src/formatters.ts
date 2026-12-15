@@ -9,9 +9,10 @@
  * Each value formatter is a `ChartValueFormat`. A `null` or `undefined` value
  * returns `undefined` to ask for the chart's default text. Non-finite numbers
  * (NaN/±Infinity) and unparseable values pass through as-is rather than
- * producing garbage like "InfinityB". An error from converting a value to a
- * number, such as converting a symbol, propagates, and `fullNumber()` throws
- * for options that `Intl` rejects. Numeric/date
+ * producing garbage like "InfinityB". Converting a value to a number can
+ * throw, for example for a symbol. That error propagates. `fullNumber()`
+ * throws for options that `Intl` rejects, and its format throws for a present
+ * value without a locale. Numeric/date
  * formatting is delegated to cached `Intl` formatters so output is locale-aware
  * and rounding is correct across the full magnitude range (K/M/B/T and beyond).
  */
@@ -123,10 +124,11 @@ type FullNumberOptions = Pick<
  * most three digits (1234.5678 → "1,234.568"). Set `minimumFractionDigits` or
  * `maximumFractionDigits` to change that. Options that `Intl.NumberFormat`
  * rejects throw a `RangeError` here, not when a value is formatted. The
- * returned function needs the locale, which a chart passes. A `null` or
- * `undefined` value returns `undefined`. Any other value is converted with
- * `Number()`, and a value whose conversion is not finite passes through as
- * text.
+ * returned function needs the locale, which a chart passes. For a present
+ * value, the returned function throws a `TypeError` if the locale is
+ * missing. A `null` or `undefined` value returns `undefined`. Any other value
+ * is converted with `Number()`, and a value whose conversion is not finite
+ * passes through as text.
  *
  * @example
  * ```
@@ -156,6 +158,11 @@ export function fullNumber(options: FullNumberOptions = {}): {
   function format(value: unknown, locale: Locale): string | undefined {
     if (value == null) {
       return undefined;
+    }
+    // Intl falls back to the host locale for `undefined`, so a call without
+    // a locale fails here instead.
+    if (locale === undefined) {
+      throw new TypeError('A fullNumber() format needs a locale.');
     }
     const n = Number(value);
     if (!Number.isFinite(n)) {

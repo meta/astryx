@@ -341,6 +341,14 @@ describe('fullNumber()', () => {
     expect(format('n/a', 'en-US')).toBe('n/a');
   });
 
+  it('rejects a call without a locale instead of using the host locale', () => {
+    const format = fullNumber() as (value: unknown, locale?: string) => unknown;
+    expect(() => format(1234.5)).toThrow(TypeError);
+    expect(() => format(1234.5, undefined)).toThrow(TypeError);
+    expect(format(null)).toBeUndefined();
+    expect(format(undefined)).toBeUndefined();
+  });
+
   it('lets an exception from the conversion propagate', () => {
     expect(() => fullNumber()(Symbol('value'), 'en-US')).toThrow(TypeError);
   });
