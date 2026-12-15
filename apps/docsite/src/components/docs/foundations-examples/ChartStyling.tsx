@@ -2,7 +2,6 @@
 
 'use client';
 
-import * as stylex from '@stylexjs/stylex';
 import {
   Chart,
   ChartAxis,
@@ -14,22 +13,6 @@ import {Card} from '@astryxdesign/core/Card';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {Heading, Text} from '@astryxdesign/core/Text';
 import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
-import {
-  colorVars,
-  radiusVars,
-  shadowVars,
-} from '@astryxdesign/core/theme/tokens.stylex';
-
-const styles = stylex.create({
-  tooltip: {
-    backgroundColor: colorVars['--color-background-surface'],
-    borderWidth: 'var(--border-width)',
-    borderStyle: 'solid',
-    borderColor: colorVars['--color-border'],
-    borderRadius: radiusVars['--radius-container'],
-    boxShadow: shadowVars['--shadow-med'],
-  },
-});
 
 // U.S. Census Bureau, via FRED (ECOMPCTSA), seasonally adjusted.
 const data = [
@@ -67,17 +50,15 @@ export default function ChartStyling() {
             legend
             tooltip={{
               render: (quarter, values) => (
-                <Card padding={3} xstyle={styles.tooltip}>
-                  <VStack gap={2}>
-                    <Text weight="semibold">{String(quarter)} 2020</Text>
-                    {values.map(({label, formattedValue}) => (
-                      <HStack key={label} gap={3} justify="between">
-                        <Text color="secondary">{label}</Text>
-                        <Text weight="semibold">{formattedValue}</Text>
-                      </HStack>
-                    ))}
-                  </VStack>
-                </Card>
+                <VStack gap={2}>
+                  <Text weight="semibold">{String(quarter)} 2020</Text>
+                  {values.map(({label, formattedValue}) => (
+                    <HStack key={label} gap={3} justify="between">
+                      <Text color="secondary">{label}</Text>
+                      <Text weight="semibold">{formattedValue}</Text>
+                    </HStack>
+                  ))}
+                </VStack>
               ),
             }}
             series={[
