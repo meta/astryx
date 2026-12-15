@@ -176,6 +176,10 @@ export const SELECTION_ENTRIES: readonly ParityEntry[] = [
         `${RI}#styles.unchecked`,
       ],
       rn: [`${RRI}.circle`, `${RRI}.size.${size}`, `${RRI}.paint.unchecked`],
+      equivalent: {
+        borderRadius:
+          'Core 50 % of the square circle box; React Native radius.full. Both a circle.',
+      },
     },
     {
       component: 'Indicator (RadioIndicator)',
@@ -187,6 +191,10 @@ export const SELECTION_ENTRIES: readonly ParityEntry[] = [
         `${RI}#styles.checked`,
       ],
       rn: [`${RRI}.circle`, `${RRI}.size.${size}`, `${RRI}.paint.checked`],
+      equivalent: {
+        borderRadius:
+          'Core 50 % of the square circle box; React Native radius.full. Both a circle.',
+      },
     },
     {
       // The dot's fill is the circle's ink (onAccent), set inline from `ink`.
@@ -196,6 +204,12 @@ export const SELECTION_ENTRIES: readonly ParityEntry[] = [
       core: [`${RI}#styles.dot`, `${RI}#dotSizeStyles.${size}`],
       rn: [`${RRI}.dot.${size}`],
       only: ['borderRadius', 'height'],
+      equivalent: {
+        borderRadius:
+          'Core 50 % of the square dot; React Native radius.full. Both a circle.',
+        height:
+          'Core scales the circle’s outer side (100 % of its content box plus both borders) by 8/20 (sm) or 10/24 (md): 8 and 10, React Native’s values.',
+      },
     },
   ]),
   {
@@ -211,6 +225,10 @@ export const SELECTION_ENTRIES: readonly ParityEntry[] = [
     ],
     rn: [`${RRI}.circle`, `${RRI}.size.md`, `${RRI}.paint.disabledUnchecked`],
     deliberate: {opacity: 'noOpacityDisabled'},
+    equivalent: {
+      borderRadius:
+        'Core 50 % of the square circle box; React Native radius.full. Both a circle.',
+    },
   },
   {
     component: 'Indicator (RadioIndicator)',
@@ -228,6 +246,10 @@ export const SELECTION_ENTRIES: readonly ParityEntry[] = [
       backgroundColor: 'noOpacityDisabled',
     },
     fixed: {borderColor: '$color.iconDisabled'},
+    equivalent: {
+      borderRadius:
+        'Core 50 % of the square circle box; React Native radius.full. Both a circle.',
+    },
   },
 
   // ── Indicator: CheckIndicator (also SelectableCard's corner check) ──
@@ -426,6 +448,10 @@ export const SELECTION_ENTRIES: readonly ParityEntry[] = [
           ],
           fixed: {height: before.thumb, backgroundColor: '$color.onAccent'},
           ...(state === 'off' ? {deliberate: {height: 'thumbScale'}} : null),
+          equivalent: {
+            borderRadius:
+              'Core 50 % of the square thumb; React Native radius.full. Both a circle.',
+          },
         },
       ];
     }),

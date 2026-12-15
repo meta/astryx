@@ -112,14 +112,15 @@ describe('field box web parity', () => {
   }
 
   it('theme component overrides (I13) still land on top of the box; focus keeps the accent border and the ring', () => {
-    // Butter's upstream `text-input` override: the plain border colour and roomier padding, as on the web.
+    // Butter's upstream `text-input` override: the control border colour (borderControl since 0.7.25) and roomier
+    // padding, as on the web.
     const tree = mount(
       <TextInput id="f" label="Name" value="" onChange={() => undefined} />,
       'butter',
     );
     expect(flattenedStyle(boxOf(tree, 'f'))).toMatchObject({
       backgroundColor: a.tokens.color.backgroundSurface,
-      borderColor: a.tokens.color.border,
+      borderColor: a.tokens.color.borderControl,
       paddingHorizontal: a.tokens.space.s3,
       paddingVertical: a.tokens.space.s2,
     });

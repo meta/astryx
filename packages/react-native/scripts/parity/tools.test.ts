@@ -196,9 +196,10 @@ describe('comparison', () => {
     },
     index({'P#useP.box': rn}),
   ];
+  // Core's field box (inputWrapperStyles.base, core 0.7.25) spelled in React Native terms.
   const surface = {
     backgroundColor: '$color.backgroundSurface',
-    borderColor: '$color.borderEmphasized',
+    borderColor: '$color.borderControl',
     borderWidth: '$size.borderWidth',
     borderRadius: '$radius.element',
     paddingHorizontal: '$space.s2',
@@ -261,6 +262,20 @@ describe('comparison', () => {
     );
     expect(rows.filter(row => row.status !== 'match')).toEqual([]);
   });
+
+  itPinnedCore(
+    'owed drift is pending only at the pinned React Native value; another value is a mismatch',
+    () => {
+      const status = (borderColor: string) =>
+        compareEntry(...entry({...surface, borderColor}))
+          .filter(row => row.property === 'borderTopColor')
+          .map(row => [row.status, row.pending]);
+      expect(status('$color.borderEmphasized')).toEqual([
+        ['pending', 'borderControl'],
+      ]);
+      expect(status('$color.border')).toEqual([['mismatch', undefined]]);
+    },
+  );
 
   it('a deliberate mark needs a reason key, and a mark on a matching property fails', () => {
     const [e, i] = entry(

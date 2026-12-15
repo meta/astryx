@@ -1,9 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The library's theme data (scripts/theme/themes.config.mjs names the themes).
-// Source: @astryxdesign/core 0.7.7, @astryxdesign/theme-neutral 0.7.7, @astryxdesign/theme-stone 0.7.7, @astryxdesign/theme-matcha 0.7.7, @astryxdesign/theme-gothic 0.7.7, @astryxdesign/theme-chocolate 0.7.7, @astryxdesign/theme-butter 0.7.7, @astryxdesign/theme-y2k 0.7.7 (build-time devDependencies of the repository's doc app).
+// Source: @astryxdesign/core 0.7.25, @astryxdesign/theme-neutral 0.7.25, @astryxdesign/theme-stone 0.7.25, @astryxdesign/theme-matcha 0.7.25, @astryxdesign/theme-gothic 0.7.25, @astryxdesign/theme-chocolate 0.7.25, @astryxdesign/theme-butter 0.7.25, @astryxdesign/theme-y2k 0.7.25 (build-time devDependencies of the repository's doc app).
 // Theme: chocolate from @astryxdesign/theme-chocolate.
-// Accessibility correction (scripts/theme/text-contrast.mjs): light textSecondary #b88859ff → #855f39ff (4.5:1 on every background: body, surface, card, popover, muted, grouped page).
 import type {ThemeDefinition} from './Tokens';
 
 export const chocolateTheme: ThemeDefinition = {
@@ -499,8 +498,118 @@ export const chocolateTheme: ThemeDefinition = {
         value: 'var(--text-display-3-leading)',
       },
     ],
-    literals: [],
-    unsupported: [],
+    literals: [
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:blue',
+        target: 'card',
+        value: {
+          dark: '#c4a882ff',
+          light: '#7b4200ff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:purple',
+        target: 'card',
+        value: {
+          dark: '#c4a882ff',
+          light: '#7b4200ff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:red',
+        target: 'card',
+        value: {
+          dark: '#c4a882ff',
+          light: '#7b4200ff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:teal',
+        target: 'card',
+        value: {
+          dark: '#e4ad77ff',
+          light: '#7b4200ff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:green',
+        target: 'card',
+        value: {
+          dark: '#e4ad77ff',
+          light: '#894d0eff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:yellow',
+        target: 'card',
+        value: {
+          dark: '#f4ba82ff',
+          light: '#894d0eff',
+        },
+      },
+    ],
+    unsupported: [
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:blue',
+        target: 'card',
+        value: 'light-dark(#7d4e21, #d4a06a)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:cyan',
+        target: 'card',
+        value: 'light-dark(#7d4e21, #d4a06a)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:pink',
+        target: 'card',
+        value: 'light-dark(#7d4e21, #d4a06a)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:purple',
+        target: 'card',
+        value: 'light-dark(#7d4e21, #d4a06a)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:red',
+        target: 'card',
+        value: 'light-dark(#7d4e21, #d4a06a)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:teal',
+        target: 'card',
+        value: 'light-dark(#7d4e21, #d4a06a)',
+      },
+    ],
   },
   components: {
     Button: [
@@ -527,6 +636,72 @@ export const chocolateTheme: ThemeDefinition = {
           padding: '$space.s3',
         },
         when: {},
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#c4a882ff',
+            light: '#7b4200ff',
+          },
+        },
+        when: {
+          variant: 'blue',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#c4a882ff',
+            light: '#7b4200ff',
+          },
+        },
+        when: {
+          variant: 'purple',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#c4a882ff',
+            light: '#7b4200ff',
+          },
+        },
+        when: {
+          variant: 'red',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#e4ad77ff',
+            light: '#7b4200ff',
+          },
+        },
+        when: {
+          variant: 'teal',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#e4ad77ff',
+            light: '#894d0eff',
+          },
+        },
+        when: {
+          variant: 'green',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#f4ba82ff',
+            light: '#894d0eff',
+          },
+        },
+        when: {
+          variant: 'yellow',
+        },
       },
     ],
     ComplexSelector: [
@@ -599,6 +774,7 @@ export const chocolateTheme: ThemeDefinition = {
       backgroundYellow: '#ffc94033',
       border: '#ede4d41a',
       borderBlue: '#7ba8d4ff',
+      borderControl: '#7c6855ff',
       borderCyan: '#70c4c4ff',
       borderEmphasized: '#6b5540ff',
       borderError: '#ff7a7aff',
@@ -865,6 +1041,7 @@ export const chocolateTheme: ThemeDefinition = {
     },
     motion: {
       easeStandard: [0.24, 1, 0.4, 1],
+      exit: 125,
       fast: 125,
       fastMax: 165,
       fastMin: 95,
@@ -1031,6 +1208,7 @@ export const chocolateTheme: ThemeDefinition = {
       backgroundYellow: '#ffb60033',
       border: '#c4ac95ff',
       borderBlue: '#3a5e8cff',
+      borderControl: '#a67a50ff',
       borderCyan: '#3a7c7cff',
       borderEmphasized: '#b88859ff',
       borderError: '#cc0000ff',
@@ -1116,7 +1294,7 @@ export const chocolateTheme: ThemeDefinition = {
       iconPrimary: '#4a3520ff',
       iconPurple: '#6b4a8cff',
       iconRed: '#fd0000ff',
-      iconSecondary: '#b88859ff',
+      iconSecondary: '#894d0eff',
       iconSuccess: '#526f00ff',
       iconTeal: '#2e6b5aff',
       iconWarning: '#7a5500ff',
@@ -1146,13 +1324,13 @@ export const chocolateTheme: ThemeDefinition = {
       syntaxAddedMarker: '#9e622eff',
       syntaxAttribute: '#8c5927ff',
       syntaxBackground: '#fffcf7ff',
-      syntaxComment: '#b88859ff',
+      syntaxComment: '#955c26ff',
       syntaxConstant: '#a06018ff',
       syntaxDiffHeader: '#00000000',
       syntaxFunction: '#3a5e8cff',
       syntaxKeyword: '#8c5927ff',
       syntaxNumber: '#a06018ff',
-      syntaxOperator: '#b88859ff',
+      syntaxOperator: '#955c26ff',
       syntaxProperty: '#3a7c6bff',
       syntaxPunctuation: '#9e622eff',
       syntaxRemoved: '#fd000008',
@@ -1163,22 +1341,22 @@ export const chocolateTheme: ThemeDefinition = {
       syntaxVariable: '#4a3520ff',
       textAccent: '#8c5927ff',
       textBlue: '#2e4a6eff',
-      textCyan: '#2e6060ff',
+      textCyan: '#2d5f5fff',
       textDisabled: '#c4ac95ff',
       textError: '#cc0000ff',
       textGray: '#4a3520ff',
-      textGreen: '#5a7a00ff',
+      textGreen: '#476300ff',
       textInfo: '#2e4a6eff',
-      textOrange: '#a06018ff',
-      textPink: '#a03a5aff',
+      textOrange: '#894a04ff',
+      textPink: '#963152ff',
       textPrimary: '#4a3520ff',
       textPurple: '#553a70ff',
-      textRed: '#cc0000ff',
-      textSecondary: '#855f39ff',
+      textRed: '#a80000ff',
+      textSecondary: '#894d0eff',
       textSuccess: '#526f00ff',
       textTeal: '#245546ff',
       textWarning: '#7a5500ff',
-      textYellow: '#cc9200ff',
+      textYellow: '#805a00ff',
       tintHover: '#000000ff',
       track: '#ccd3dbff',
       warning: '#ffb600ff',
@@ -1297,6 +1475,7 @@ export const chocolateTheme: ThemeDefinition = {
     },
     motion: {
       easeStandard: [0.24, 1, 0.4, 1],
+      exit: 125,
       fast: 125,
       fastMax: 165,
       fastMin: 95,

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The library's theme data (scripts/theme/themes.config.mjs names the themes).
-// Source: @astryxdesign/core 0.7.7, @astryxdesign/theme-neutral 0.7.7, @astryxdesign/theme-stone 0.7.7, @astryxdesign/theme-matcha 0.7.7, @astryxdesign/theme-gothic 0.7.7, @astryxdesign/theme-chocolate 0.7.7, @astryxdesign/theme-butter 0.7.7, @astryxdesign/theme-y2k 0.7.7 (build-time devDependencies of the repository's doc app).
+// Source: @astryxdesign/core 0.7.25, @astryxdesign/theme-neutral 0.7.25, @astryxdesign/theme-stone 0.7.25, @astryxdesign/theme-matcha 0.7.25, @astryxdesign/theme-gothic 0.7.25, @astryxdesign/theme-chocolate 0.7.25, @astryxdesign/theme-butter 0.7.25, @astryxdesign/theme-y2k 0.7.25 (build-time devDependencies of the repository's doc app).
 // Theme: butter from @astryxdesign/theme-butter.
 import type {ThemeDefinition} from './Tokens';
 
@@ -850,13 +850,37 @@ export const butterTheme: ThemeDefinition = {
         property: '--color-text-primary',
         rule: 'variant:muted',
         target: 'card',
-        value: '#1d1c11ff',
+        value: {
+          dark: '#f3f2e2ff',
+          light: '#1d1c11ff',
+        },
       },
       {
         property: '--color-text-secondary',
         rule: 'variant:muted',
         target: 'card',
-        value: '#605f52ff',
+        value: {
+          dark: '#adac9eff',
+          light: '#605f52ff',
+        },
+      },
+      {
+        property: '--color-text-primary',
+        rule: 'variant:default',
+        target: 'card',
+        value: {
+          dark: '#f3f2e2ff',
+          light: '#1d1c11ff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:default',
+        target: 'card',
+        value: {
+          dark: '#adac9eff',
+          light: '#605f52ff',
+        },
       },
       {
         property: 'backgroundColor',
@@ -866,24 +890,6 @@ export const butterTheme: ThemeDefinition = {
           dark: '#725538ff',
           light: '#e5e3d4ff',
         },
-      },
-      {
-        property: 'backgroundColor',
-        rule: 'variant:success',
-        target: 'progress-bar-fill',
-        value: '#7bbf7aff',
-      },
-      {
-        property: 'backgroundColor',
-        rule: 'variant:warning',
-        target: 'progress-bar-fill',
-        value: '#dfcf5bff',
-      },
-      {
-        property: 'backgroundColor',
-        rule: 'variant:error',
-        target: 'progress-bar-fill',
-        value: '#e56241ff',
       },
       {
         property: 'backgroundColor',
@@ -1410,6 +1416,131 @@ export const butterTheme: ThemeDefinition = {
     ],
     unsupported: [
       {
+        kind: 'unmapped',
+        property: ':where(.astryx-chat-composer *) borderRadius',
+        reason:
+          'selector :where(.astryx-chat-composer *) has no React Native state',
+        rule: 'base',
+        target: 'chat-send-button',
+        value: '16px',
+      },
+      {
+        kind: 'unmapped',
+        property:
+          ':where(:is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) *):not(:where(:is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) :is(.astryx-card[data-variant="default"], .astryx-card[data-variant="muted"], .astryx-clickable-card[data-variant="default"], .astryx-clickable-card[data-variant="muted"], .astryx-selectable-card[data-variant="default"], .astryx-selectable-card[data-variant="muted"], .astryx-section[data-variant="section"], .astryx-section[data-variant="muted"], .astryx-app-shell[data-variant="surface"], .astryx-app-shell[data-variant="section"], .astryx-app-shell-header[data-variant="surface"], .astryx-app-shell-sidenav[data-variant="surface"], .astryx-layout-panel, .astryx-layout-content, .astryx-code, .astryx-avatar, .astryx-avatar-group-overflow, .astryx-segmented-control-item[data-selected="selected"], .astryx-step-indicator[data-progress="not-started"], .astryx-banner-content, .astryx-input-group-text, .astryx-text-input, .astryx-text-area, .astryx-number-input, .astryx-date-input, .astryx-date-range-input, .astryx-date-time-input-date-segment, .astryx-date-time-input-time-segment, .astryx-time-input, .astryx-file-input, .astryx-typeahead, .astryx-tokenizer, .astryx-selector[data-variant="input"], .astryx-multi-selector[data-variant="input"], .astryx-selector-popup, .astryx-multi-selector-popup, .astryx-dropdown-menu, .astryx-dropdown-menu-radio, .astryx-context-menu, .astryx-popover, .astryx-hover-card, .astryx-dialog, .astryx-drawer, .astryx-bottom-sheet, .astryx-chat-composer-drawer) *)) --color-text-secondary',
+        reason:
+          'selector :where(:is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) *):not(:where(:is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) :is(.astryx-card[data-variant="default"], .astryx-card[data-variant="muted"], .astryx-clickable-card[data-variant="default"], .astryx-clickable-card[data-variant="muted"], .astryx-selectable-card[data-variant="default"], .astryx-selectable-card[data-variant="muted"], .astryx-section[data-variant="section"], .astryx-section[data-variant="muted"], .astryx-app-shell[data-variant="surface"], .astryx-app-shell[data-variant="section"], .astryx-app-shell-header[data-variant="surface"], .astryx-app-shell-sidenav[data-variant="surface"], .astryx-layout-panel, .astryx-layout-content, .astryx-code, .astryx-avatar, .astryx-avatar-group-overflow, .astryx-segmented-control-item[data-selected="selected"], .astryx-step-indicator[data-progress="not-started"], .astryx-banner-content, .astryx-input-group-text, .astryx-text-input, .astryx-text-area, .astryx-number-input, .astryx-date-input, .astryx-date-range-input, .astryx-date-time-input-date-segment, .astryx-date-time-input-time-segment, .astryx-time-input, .astryx-file-input, .astryx-typeahead, .astryx-tokenizer, .astryx-selector[data-variant="input"], .astryx-multi-selector[data-variant="input"], .astryx-selector-popup, .astryx-multi-selector-popup, .astryx-dropdown-menu, .astryx-dropdown-menu-radio, .astryx-context-menu, .astryx-popover, .astryx-hover-card, .astryx-dialog, .astryx-drawer, .astryx-bottom-sheet, .astryx-chat-composer-drawer) *)) has no React Native state',
+        rule: 'selected',
+        target: 'item',
+        value: 'light-dark(#4a4732, #605f52)',
+      },
+      {
+        kind: 'unmapped',
+        property:
+          ':where(:is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) :is(.astryx-card[data-variant="default"], .astryx-card[data-variant="muted"], .astryx-clickable-card[data-variant="default"], .astryx-clickable-card[data-variant="muted"], .astryx-selectable-card[data-variant="default"], .astryx-selectable-card[data-variant="muted"], .astryx-section[data-variant="section"], .astryx-section[data-variant="muted"], .astryx-app-shell[data-variant="surface"], .astryx-app-shell[data-variant="section"], .astryx-app-shell-header[data-variant="surface"], .astryx-app-shell-sidenav[data-variant="surface"], .astryx-layout-panel, .astryx-layout-content, .astryx-code, .astryx-avatar, .astryx-avatar-group-overflow, .astryx-segmented-control-item[data-selected="selected"], .astryx-step-indicator[data-progress="not-started"], .astryx-banner-content, .astryx-input-group-text, .astryx-text-input, .astryx-text-area, .astryx-number-input, .astryx-date-input, .astryx-date-range-input, .astryx-date-time-input-date-segment, .astryx-date-time-input-time-segment, .astryx-time-input, .astryx-file-input, .astryx-typeahead, .astryx-tokenizer, .astryx-selector[data-variant="input"], .astryx-multi-selector[data-variant="input"], .astryx-selector-popup, .astryx-multi-selector-popup, .astryx-dropdown-menu, .astryx-dropdown-menu-radio, .astryx-context-menu, .astryx-popover, .astryx-hover-card, .astryx-dialog, .astryx-drawer, .astryx-bottom-sheet, .astryx-chat-composer-drawer) :is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) *):not(:where(:is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) :is(.astryx-card[data-variant="default"], .astryx-card[data-variant="muted"], .astryx-clickable-card[data-variant="default"], .astryx-clickable-card[data-variant="muted"], .astryx-selectable-card[data-variant="default"], .astryx-selectable-card[data-variant="muted"], .astryx-section[data-variant="section"], .astryx-section[data-variant="muted"], .astryx-app-shell[data-variant="surface"], .astryx-app-shell[data-variant="section"], .astryx-app-shell-header[data-variant="surface"], .astryx-app-shell-sidenav[data-variant="surface"], .astryx-layout-panel, .astryx-layout-content, .astryx-code, .astryx-avatar, .astryx-avatar-group-overflow, .astryx-segmented-control-item[data-selected="selected"], .astryx-step-indicator[data-progress="not-started"], .astryx-banner-content, .astryx-input-group-text, .astryx-text-input, .astryx-text-area, .astryx-number-input, .astryx-date-input, .astryx-date-range-input, .astryx-date-time-input-date-segment, .astryx-date-time-input-time-segment, .astryx-time-input, .astryx-file-input, .astryx-typeahead, .astryx-tokenizer, .astryx-selector[data-variant="input"], .astryx-multi-selector[data-variant="input"], .astryx-selector-popup, .astryx-multi-selector-popup, .astryx-dropdown-menu, .astryx-dropdown-menu-radio, .astryx-context-menu, .astryx-popover, .astryx-hover-card, .astryx-dialog, .astryx-drawer, .astryx-bottom-sheet, .astryx-chat-composer-drawer) :is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) :is(.astryx-card[data-variant="default"], .astryx-card[data-variant="muted"], .astryx-clickable-card[data-variant="default"], .astryx-clickable-card[data-variant="muted"], .astryx-selectable-card[data-variant="default"], .astryx-selectable-card[data-variant="muted"], .astryx-section[data-variant="section"], .astryx-section[data-variant="muted"], .astryx-app-shell[data-variant="surface"], .astryx-app-shell[data-variant="section"], .astryx-app-shell-header[data-variant="surface"], .astryx-app-shell-sidenav[data-variant="surface"], .astryx-layout-panel, .astryx-layout-content, .astryx-code, .astryx-avatar, .astryx-avatar-group-overflow, .astryx-segmented-control-item[data-selected="selected"], .astryx-step-indicator[data-progress="not-started"], .astryx-banner-content, .astryx-input-group-text, .astryx-text-input, .astryx-text-area, .astryx-number-input, .astryx-date-input, .astryx-date-range-input, .astryx-date-time-input-date-segment, .astryx-date-time-input-time-segment, .astryx-time-input, .astryx-file-input, .astryx-typeahead, .astryx-tokenizer, .astryx-selector[data-variant="input"], .astryx-multi-selector[data-variant="input"], .astryx-selector-popup, .astryx-multi-selector-popup, .astryx-dropdown-menu, .astryx-dropdown-menu-radio, .astryx-context-menu, .astryx-popover, .astryx-hover-card, .astryx-dialog, .astryx-drawer, .astryx-bottom-sheet, .astryx-chat-composer-drawer) *)) --color-text-secondary',
+        reason:
+          'selector :where(:is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) :is(.astryx-card[data-variant="default"], .astryx-card[data-variant="muted"], .astryx-clickable-card[data-variant="default"], .astryx-clickable-card[data-variant="muted"], .astryx-selectable-card[data-variant="default"], .astryx-selectable-card[data-variant="muted"], .astryx-section[data-variant="section"], .astryx-section[data-variant="muted"], .astryx-app-shell[data-variant="surface"], .astryx-app-shell[data-variant="section"], .astryx-app-shell-header[data-variant="surface"], .astryx-app-shell-sidenav[data-variant="surface"], .astryx-layout-panel, .astryx-layout-content, .astryx-code, .astryx-avatar, .astryx-avatar-group-overflow, .astryx-segmented-control-item[data-selected="selected"], .astryx-step-indicator[data-progress="not-started"], .astryx-banner-content, .astryx-input-group-text, .astryx-text-input, .astryx-text-area, .astryx-number-input, .astryx-date-input, .astryx-date-range-input, .astryx-date-time-input-date-segment, .astryx-date-time-input-time-segment, .astryx-time-input, .astryx-file-input, .astryx-typeahead, .astryx-tokenizer, .astryx-selector[data-variant="input"], .astryx-multi-selector[data-variant="input"], .astryx-selector-popup, .astryx-multi-selector-popup, .astryx-dropdown-menu, .astryx-dropdown-menu-radio, .astryx-context-menu, .astryx-popover, .astryx-hover-card, .astryx-dialog, .astryx-drawer, .astryx-bottom-sheet, .astryx-chat-composer-drawer) :is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) *):not(:where(:is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) :is(.astryx-card[data-variant="default"], .astryx-card[data-variant="muted"], .astryx-clickable-card[data-variant="default"], .astryx-clickable-card[data-variant="muted"], .astryx-selectable-card[data-variant="default"], .astryx-selectable-card[data-variant="muted"], .astryx-section[data-variant="section"], .astryx-section[data-variant="muted"], .astryx-app-shell[data-variant="surface"], .astryx-app-shell[data-variant="section"], .astryx-app-shell-header[data-variant="surface"], .astryx-app-shell-sidenav[data-variant="surface"], .astryx-layout-panel, .astryx-layout-content, .astryx-code, .astryx-avatar, .astryx-avatar-group-overflow, .astryx-segmented-control-item[data-selected="selected"], .astryx-step-indicator[data-progress="not-started"], .astryx-banner-content, .astryx-input-group-text, .astryx-text-input, .astryx-text-area, .astryx-number-input, .astryx-date-input, .astryx-date-range-input, .astryx-date-time-input-date-segment, .astryx-date-time-input-time-segment, .astryx-time-input, .astryx-file-input, .astryx-typeahead, .astryx-tokenizer, .astryx-selector[data-variant="input"], .astryx-multi-selector[data-variant="input"], .astryx-selector-popup, .astryx-multi-selector-popup, .astryx-dropdown-menu, .astryx-dropdown-menu-radio, .astryx-context-menu, .astryx-popover, .astryx-hover-card, .astryx-dialog, .astryx-drawer, .astryx-bottom-sheet, .astryx-chat-composer-drawer) :is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) :is(.astryx-card[data-variant="default"], .astryx-card[data-variant="muted"], .astryx-clickable-card[data-variant="default"], .astryx-clickable-card[data-variant="muted"], .astryx-selectable-card[data-variant="default"], .astryx-selectable-card[data-variant="muted"], .astryx-section[data-variant="section"], .astryx-section[data-variant="muted"], .astryx-app-shell[data-variant="surface"], .astryx-app-shell[data-variant="section"], .astryx-app-shell-header[data-variant="surface"], .astryx-app-shell-sidenav[data-variant="surface"], .astryx-layout-panel, .astryx-layout-content, .astryx-code, .astryx-avatar, .astryx-avatar-group-overflow, .astryx-segmented-control-item[data-selected="selected"], .astryx-step-indicator[data-progress="not-started"], .astryx-banner-content, .astryx-input-group-text, .astryx-text-input, .astryx-text-area, .astryx-number-input, .astryx-date-input, .astryx-date-range-input, .astryx-date-time-input-date-segment, .astryx-date-time-input-time-segment, .astryx-time-input, .astryx-file-input, .astryx-typeahead, .astryx-tokenizer, .astryx-selector[data-variant="input"], .astryx-multi-selector[data-variant="input"], .astryx-selector-popup, .astryx-multi-selector-popup, .astryx-dropdown-menu, .astryx-dropdown-menu-radio, .astryx-context-menu, .astryx-popover, .astryx-hover-card, .astryx-dialog, .astryx-drawer, .astryx-bottom-sheet, .astryx-chat-composer-drawer) *)) has no React Native state',
+        rule: 'selected',
+        target: 'item',
+        value: 'light-dark(#4a4732, #605f52)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'selected',
+        target: 'item',
+        value: 'light-dark(#725538, #f0edd4)',
+      },
+      {
+        kind: 'unmapped',
+        property:
+          ':where(:is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) *):not(:where(:is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) :is(.astryx-card[data-variant="default"], .astryx-card[data-variant="muted"], .astryx-clickable-card[data-variant="default"], .astryx-clickable-card[data-variant="muted"], .astryx-selectable-card[data-variant="default"], .astryx-selectable-card[data-variant="muted"], .astryx-section[data-variant="section"], .astryx-section[data-variant="muted"], .astryx-app-shell[data-variant="surface"], .astryx-app-shell[data-variant="section"], .astryx-app-shell-header[data-variant="surface"], .astryx-app-shell-sidenav[data-variant="surface"], .astryx-layout-panel, .astryx-layout-content, .astryx-code, .astryx-avatar, .astryx-avatar-group-overflow, .astryx-segmented-control-item[data-selected="selected"], .astryx-step-indicator[data-progress="not-started"], .astryx-banner-content, .astryx-input-group-text, .astryx-text-input, .astryx-text-area, .astryx-number-input, .astryx-date-input, .astryx-date-range-input, .astryx-date-time-input-date-segment, .astryx-date-time-input-time-segment, .astryx-time-input, .astryx-file-input, .astryx-typeahead, .astryx-tokenizer, .astryx-selector[data-variant="input"], .astryx-multi-selector[data-variant="input"], .astryx-selector-popup, .astryx-multi-selector-popup, .astryx-dropdown-menu, .astryx-dropdown-menu-radio, .astryx-context-menu, .astryx-popover, .astryx-hover-card, .astryx-dialog, .astryx-drawer, .astryx-bottom-sheet, .astryx-chat-composer-drawer) *)) --color-text-secondary',
+        reason:
+          'selector :where(:is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) *):not(:where(:is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) :is(.astryx-card[data-variant="default"], .astryx-card[data-variant="muted"], .astryx-clickable-card[data-variant="default"], .astryx-clickable-card[data-variant="muted"], .astryx-selectable-card[data-variant="default"], .astryx-selectable-card[data-variant="muted"], .astryx-section[data-variant="section"], .astryx-section[data-variant="muted"], .astryx-app-shell[data-variant="surface"], .astryx-app-shell[data-variant="section"], .astryx-app-shell-header[data-variant="surface"], .astryx-app-shell-sidenav[data-variant="surface"], .astryx-layout-panel, .astryx-layout-content, .astryx-code, .astryx-avatar, .astryx-avatar-group-overflow, .astryx-segmented-control-item[data-selected="selected"], .astryx-step-indicator[data-progress="not-started"], .astryx-banner-content, .astryx-input-group-text, .astryx-text-input, .astryx-text-area, .astryx-number-input, .astryx-date-input, .astryx-date-range-input, .astryx-date-time-input-date-segment, .astryx-date-time-input-time-segment, .astryx-time-input, .astryx-file-input, .astryx-typeahead, .astryx-tokenizer, .astryx-selector[data-variant="input"], .astryx-multi-selector[data-variant="input"], .astryx-selector-popup, .astryx-multi-selector-popup, .astryx-dropdown-menu, .astryx-dropdown-menu-radio, .astryx-context-menu, .astryx-popover, .astryx-hover-card, .astryx-dialog, .astryx-drawer, .astryx-bottom-sheet, .astryx-chat-composer-drawer) *)) has no React Native state',
+        rule: 'selected',
+        target: 'tree-list-item',
+        value: 'light-dark(#4a4732, #605f52)',
+      },
+      {
+        kind: 'unmapped',
+        property:
+          ':where(:is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) :is(.astryx-card[data-variant="default"], .astryx-card[data-variant="muted"], .astryx-clickable-card[data-variant="default"], .astryx-clickable-card[data-variant="muted"], .astryx-selectable-card[data-variant="default"], .astryx-selectable-card[data-variant="muted"], .astryx-section[data-variant="section"], .astryx-section[data-variant="muted"], .astryx-app-shell[data-variant="surface"], .astryx-app-shell[data-variant="section"], .astryx-app-shell-header[data-variant="surface"], .astryx-app-shell-sidenav[data-variant="surface"], .astryx-layout-panel, .astryx-layout-content, .astryx-code, .astryx-avatar, .astryx-avatar-group-overflow, .astryx-segmented-control-item[data-selected="selected"], .astryx-step-indicator[data-progress="not-started"], .astryx-banner-content, .astryx-input-group-text, .astryx-text-input, .astryx-text-area, .astryx-number-input, .astryx-date-input, .astryx-date-range-input, .astryx-date-time-input-date-segment, .astryx-date-time-input-time-segment, .astryx-time-input, .astryx-file-input, .astryx-typeahead, .astryx-tokenizer, .astryx-selector[data-variant="input"], .astryx-multi-selector[data-variant="input"], .astryx-selector-popup, .astryx-multi-selector-popup, .astryx-dropdown-menu, .astryx-dropdown-menu-radio, .astryx-context-menu, .astryx-popover, .astryx-hover-card, .astryx-dialog, .astryx-drawer, .astryx-bottom-sheet, .astryx-chat-composer-drawer) :is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) *):not(:where(:is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) :is(.astryx-card[data-variant="default"], .astryx-card[data-variant="muted"], .astryx-clickable-card[data-variant="default"], .astryx-clickable-card[data-variant="muted"], .astryx-selectable-card[data-variant="default"], .astryx-selectable-card[data-variant="muted"], .astryx-section[data-variant="section"], .astryx-section[data-variant="muted"], .astryx-app-shell[data-variant="surface"], .astryx-app-shell[data-variant="section"], .astryx-app-shell-header[data-variant="surface"], .astryx-app-shell-sidenav[data-variant="surface"], .astryx-layout-panel, .astryx-layout-content, .astryx-code, .astryx-avatar, .astryx-avatar-group-overflow, .astryx-segmented-control-item[data-selected="selected"], .astryx-step-indicator[data-progress="not-started"], .astryx-banner-content, .astryx-input-group-text, .astryx-text-input, .astryx-text-area, .astryx-number-input, .astryx-date-input, .astryx-date-range-input, .astryx-date-time-input-date-segment, .astryx-date-time-input-time-segment, .astryx-time-input, .astryx-file-input, .astryx-typeahead, .astryx-tokenizer, .astryx-selector[data-variant="input"], .astryx-multi-selector[data-variant="input"], .astryx-selector-popup, .astryx-multi-selector-popup, .astryx-dropdown-menu, .astryx-dropdown-menu-radio, .astryx-context-menu, .astryx-popover, .astryx-hover-card, .astryx-dialog, .astryx-drawer, .astryx-bottom-sheet, .astryx-chat-composer-drawer) :is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) :is(.astryx-card[data-variant="default"], .astryx-card[data-variant="muted"], .astryx-clickable-card[data-variant="default"], .astryx-clickable-card[data-variant="muted"], .astryx-selectable-card[data-variant="default"], .astryx-selectable-card[data-variant="muted"], .astryx-section[data-variant="section"], .astryx-section[data-variant="muted"], .astryx-app-shell[data-variant="surface"], .astryx-app-shell[data-variant="section"], .astryx-app-shell-header[data-variant="surface"], .astryx-app-shell-sidenav[data-variant="surface"], .astryx-layout-panel, .astryx-layout-content, .astryx-code, .astryx-avatar, .astryx-avatar-group-overflow, .astryx-segmented-control-item[data-selected="selected"], .astryx-step-indicator[data-progress="not-started"], .astryx-banner-content, .astryx-input-group-text, .astryx-text-input, .astryx-text-area, .astryx-number-input, .astryx-date-input, .astryx-date-range-input, .astryx-date-time-input-date-segment, .astryx-date-time-input-time-segment, .astryx-time-input, .astryx-file-input, .astryx-typeahead, .astryx-tokenizer, .astryx-selector[data-variant="input"], .astryx-multi-selector[data-variant="input"], .astryx-selector-popup, .astryx-multi-selector-popup, .astryx-dropdown-menu, .astryx-dropdown-menu-radio, .astryx-context-menu, .astryx-popover, .astryx-hover-card, .astryx-dialog, .astryx-drawer, .astryx-bottom-sheet, .astryx-chat-composer-drawer) *)) --color-text-secondary',
+        reason:
+          'selector :where(:is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) :is(.astryx-card[data-variant="default"], .astryx-card[data-variant="muted"], .astryx-clickable-card[data-variant="default"], .astryx-clickable-card[data-variant="muted"], .astryx-selectable-card[data-variant="default"], .astryx-selectable-card[data-variant="muted"], .astryx-section[data-variant="section"], .astryx-section[data-variant="muted"], .astryx-app-shell[data-variant="surface"], .astryx-app-shell[data-variant="section"], .astryx-app-shell-header[data-variant="surface"], .astryx-app-shell-sidenav[data-variant="surface"], .astryx-layout-panel, .astryx-layout-content, .astryx-code, .astryx-avatar, .astryx-avatar-group-overflow, .astryx-segmented-control-item[data-selected="selected"], .astryx-step-indicator[data-progress="not-started"], .astryx-banner-content, .astryx-input-group-text, .astryx-text-input, .astryx-text-area, .astryx-number-input, .astryx-date-input, .astryx-date-range-input, .astryx-date-time-input-date-segment, .astryx-date-time-input-time-segment, .astryx-time-input, .astryx-file-input, .astryx-typeahead, .astryx-tokenizer, .astryx-selector[data-variant="input"], .astryx-multi-selector[data-variant="input"], .astryx-selector-popup, .astryx-multi-selector-popup, .astryx-dropdown-menu, .astryx-dropdown-menu-radio, .astryx-context-menu, .astryx-popover, .astryx-hover-card, .astryx-dialog, .astryx-drawer, .astryx-bottom-sheet, .astryx-chat-composer-drawer) :is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) *):not(:where(:is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) :is(.astryx-card[data-variant="default"], .astryx-card[data-variant="muted"], .astryx-clickable-card[data-variant="default"], .astryx-clickable-card[data-variant="muted"], .astryx-selectable-card[data-variant="default"], .astryx-selectable-card[data-variant="muted"], .astryx-section[data-variant="section"], .astryx-section[data-variant="muted"], .astryx-app-shell[data-variant="surface"], .astryx-app-shell[data-variant="section"], .astryx-app-shell-header[data-variant="surface"], .astryx-app-shell-sidenav[data-variant="surface"], .astryx-layout-panel, .astryx-layout-content, .astryx-code, .astryx-avatar, .astryx-avatar-group-overflow, .astryx-segmented-control-item[data-selected="selected"], .astryx-step-indicator[data-progress="not-started"], .astryx-banner-content, .astryx-input-group-text, .astryx-text-input, .astryx-text-area, .astryx-number-input, .astryx-date-input, .astryx-date-range-input, .astryx-date-time-input-date-segment, .astryx-date-time-input-time-segment, .astryx-time-input, .astryx-file-input, .astryx-typeahead, .astryx-tokenizer, .astryx-selector[data-variant="input"], .astryx-multi-selector[data-variant="input"], .astryx-selector-popup, .astryx-multi-selector-popup, .astryx-dropdown-menu, .astryx-dropdown-menu-radio, .astryx-context-menu, .astryx-popover, .astryx-hover-card, .astryx-dialog, .astryx-drawer, .astryx-bottom-sheet, .astryx-chat-composer-drawer) :is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) :is(.astryx-card[data-variant="default"], .astryx-card[data-variant="muted"], .astryx-clickable-card[data-variant="default"], .astryx-clickable-card[data-variant="muted"], .astryx-selectable-card[data-variant="default"], .astryx-selectable-card[data-variant="muted"], .astryx-section[data-variant="section"], .astryx-section[data-variant="muted"], .astryx-app-shell[data-variant="surface"], .astryx-app-shell[data-variant="section"], .astryx-app-shell-header[data-variant="surface"], .astryx-app-shell-sidenav[data-variant="surface"], .astryx-layout-panel, .astryx-layout-content, .astryx-code, .astryx-avatar, .astryx-avatar-group-overflow, .astryx-segmented-control-item[data-selected="selected"], .astryx-step-indicator[data-progress="not-started"], .astryx-banner-content, .astryx-input-group-text, .astryx-text-input, .astryx-text-area, .astryx-number-input, .astryx-date-input, .astryx-date-range-input, .astryx-date-time-input-date-segment, .astryx-date-time-input-time-segment, .astryx-time-input, .astryx-file-input, .astryx-typeahead, .astryx-tokenizer, .astryx-selector[data-variant="input"], .astryx-multi-selector[data-variant="input"], .astryx-selector-popup, .astryx-multi-selector-popup, .astryx-dropdown-menu, .astryx-dropdown-menu-radio, .astryx-context-menu, .astryx-popover, .astryx-hover-card, .astryx-dialog, .astryx-drawer, .astryx-bottom-sheet, .astryx-chat-composer-drawer) *)) has no React Native state',
+        rule: 'selected',
+        target: 'tree-list-item',
+        value: 'light-dark(#4a4732, #605f52)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'selected',
+        target: 'tree-list-item',
+        value: 'light-dark(#725538, #f0edd4)',
+      },
+      {
+        kind: 'unmapped',
+        property:
+          ':where(:is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) *):not(:where(:is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) :is(.astryx-card[data-variant="default"], .astryx-card[data-variant="muted"], .astryx-clickable-card[data-variant="default"], .astryx-clickable-card[data-variant="muted"], .astryx-selectable-card[data-variant="default"], .astryx-selectable-card[data-variant="muted"], .astryx-section[data-variant="section"], .astryx-section[data-variant="muted"], .astryx-app-shell[data-variant="surface"], .astryx-app-shell[data-variant="section"], .astryx-app-shell-header[data-variant="surface"], .astryx-app-shell-sidenav[data-variant="surface"], .astryx-layout-panel, .astryx-layout-content, .astryx-code, .astryx-avatar, .astryx-avatar-group-overflow, .astryx-segmented-control-item[data-selected="selected"], .astryx-step-indicator[data-progress="not-started"], .astryx-banner-content, .astryx-input-group-text, .astryx-text-input, .astryx-text-area, .astryx-number-input, .astryx-date-input, .astryx-date-range-input, .astryx-date-time-input-date-segment, .astryx-date-time-input-time-segment, .astryx-time-input, .astryx-file-input, .astryx-typeahead, .astryx-tokenizer, .astryx-selector[data-variant="input"], .astryx-multi-selector[data-variant="input"], .astryx-selector-popup, .astryx-multi-selector-popup, .astryx-dropdown-menu, .astryx-dropdown-menu-radio, .astryx-context-menu, .astryx-popover, .astryx-hover-card, .astryx-dialog, .astryx-drawer, .astryx-bottom-sheet, .astryx-chat-composer-drawer) *)) --color-text-secondary',
+        reason:
+          'selector :where(:is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) *):not(:where(:is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) :is(.astryx-card[data-variant="default"], .astryx-card[data-variant="muted"], .astryx-clickable-card[data-variant="default"], .astryx-clickable-card[data-variant="muted"], .astryx-selectable-card[data-variant="default"], .astryx-selectable-card[data-variant="muted"], .astryx-section[data-variant="section"], .astryx-section[data-variant="muted"], .astryx-app-shell[data-variant="surface"], .astryx-app-shell[data-variant="section"], .astryx-app-shell-header[data-variant="surface"], .astryx-app-shell-sidenav[data-variant="surface"], .astryx-layout-panel, .astryx-layout-content, .astryx-code, .astryx-avatar, .astryx-avatar-group-overflow, .astryx-segmented-control-item[data-selected="selected"], .astryx-step-indicator[data-progress="not-started"], .astryx-banner-content, .astryx-input-group-text, .astryx-text-input, .astryx-text-area, .astryx-number-input, .astryx-date-input, .astryx-date-range-input, .astryx-date-time-input-date-segment, .astryx-date-time-input-time-segment, .astryx-time-input, .astryx-file-input, .astryx-typeahead, .astryx-tokenizer, .astryx-selector[data-variant="input"], .astryx-multi-selector[data-variant="input"], .astryx-selector-popup, .astryx-multi-selector-popup, .astryx-dropdown-menu, .astryx-dropdown-menu-radio, .astryx-context-menu, .astryx-popover, .astryx-hover-card, .astryx-dialog, .astryx-drawer, .astryx-bottom-sheet, .astryx-chat-composer-drawer) *)) has no React Native state',
+        rule: 'variant:number',
+        target: 'citation',
+        value: 'light-dark(#4a4732, #605f52)',
+      },
+      {
+        kind: 'unmapped',
+        property:
+          ':where(:is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) :is(.astryx-card[data-variant="default"], .astryx-card[data-variant="muted"], .astryx-clickable-card[data-variant="default"], .astryx-clickable-card[data-variant="muted"], .astryx-selectable-card[data-variant="default"], .astryx-selectable-card[data-variant="muted"], .astryx-section[data-variant="section"], .astryx-section[data-variant="muted"], .astryx-app-shell[data-variant="surface"], .astryx-app-shell[data-variant="section"], .astryx-app-shell-header[data-variant="surface"], .astryx-app-shell-sidenav[data-variant="surface"], .astryx-layout-panel, .astryx-layout-content, .astryx-code, .astryx-avatar, .astryx-avatar-group-overflow, .astryx-segmented-control-item[data-selected="selected"], .astryx-step-indicator[data-progress="not-started"], .astryx-banner-content, .astryx-input-group-text, .astryx-text-input, .astryx-text-area, .astryx-number-input, .astryx-date-input, .astryx-date-range-input, .astryx-date-time-input-date-segment, .astryx-date-time-input-time-segment, .astryx-time-input, .astryx-file-input, .astryx-typeahead, .astryx-tokenizer, .astryx-selector[data-variant="input"], .astryx-multi-selector[data-variant="input"], .astryx-selector-popup, .astryx-multi-selector-popup, .astryx-dropdown-menu, .astryx-dropdown-menu-radio, .astryx-context-menu, .astryx-popover, .astryx-hover-card, .astryx-dialog, .astryx-drawer, .astryx-bottom-sheet, .astryx-chat-composer-drawer) :is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) *):not(:where(:is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) :is(.astryx-card[data-variant="default"], .astryx-card[data-variant="muted"], .astryx-clickable-card[data-variant="default"], .astryx-clickable-card[data-variant="muted"], .astryx-selectable-card[data-variant="default"], .astryx-selectable-card[data-variant="muted"], .astryx-section[data-variant="section"], .astryx-section[data-variant="muted"], .astryx-app-shell[data-variant="surface"], .astryx-app-shell[data-variant="section"], .astryx-app-shell-header[data-variant="surface"], .astryx-app-shell-sidenav[data-variant="surface"], .astryx-layout-panel, .astryx-layout-content, .astryx-code, .astryx-avatar, .astryx-avatar-group-overflow, .astryx-segmented-control-item[data-selected="selected"], .astryx-step-indicator[data-progress="not-started"], .astryx-banner-content, .astryx-input-group-text, .astryx-text-input, .astryx-text-area, .astryx-number-input, .astryx-date-input, .astryx-date-range-input, .astryx-date-time-input-date-segment, .astryx-date-time-input-time-segment, .astryx-time-input, .astryx-file-input, .astryx-typeahead, .astryx-tokenizer, .astryx-selector[data-variant="input"], .astryx-multi-selector[data-variant="input"], .astryx-selector-popup, .astryx-multi-selector-popup, .astryx-dropdown-menu, .astryx-dropdown-menu-radio, .astryx-context-menu, .astryx-popover, .astryx-hover-card, .astryx-dialog, .astryx-drawer, .astryx-bottom-sheet, .astryx-chat-composer-drawer) :is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) :is(.astryx-card[data-variant="default"], .astryx-card[data-variant="muted"], .astryx-clickable-card[data-variant="default"], .astryx-clickable-card[data-variant="muted"], .astryx-selectable-card[data-variant="default"], .astryx-selectable-card[data-variant="muted"], .astryx-section[data-variant="section"], .astryx-section[data-variant="muted"], .astryx-app-shell[data-variant="surface"], .astryx-app-shell[data-variant="section"], .astryx-app-shell-header[data-variant="surface"], .astryx-app-shell-sidenav[data-variant="surface"], .astryx-layout-panel, .astryx-layout-content, .astryx-code, .astryx-avatar, .astryx-avatar-group-overflow, .astryx-segmented-control-item[data-selected="selected"], .astryx-step-indicator[data-progress="not-started"], .astryx-banner-content, .astryx-input-group-text, .astryx-text-input, .astryx-text-area, .astryx-number-input, .astryx-date-input, .astryx-date-range-input, .astryx-date-time-input-date-segment, .astryx-date-time-input-time-segment, .astryx-time-input, .astryx-file-input, .astryx-typeahead, .astryx-tokenizer, .astryx-selector[data-variant="input"], .astryx-multi-selector[data-variant="input"], .astryx-selector-popup, .astryx-multi-selector-popup, .astryx-dropdown-menu, .astryx-dropdown-menu-radio, .astryx-context-menu, .astryx-popover, .astryx-hover-card, .astryx-dialog, .astryx-drawer, .astryx-bottom-sheet, .astryx-chat-composer-drawer) *)) --color-text-secondary',
+        reason:
+          'selector :where(:is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) :is(.astryx-card[data-variant="default"], .astryx-card[data-variant="muted"], .astryx-clickable-card[data-variant="default"], .astryx-clickable-card[data-variant="muted"], .astryx-selectable-card[data-variant="default"], .astryx-selectable-card[data-variant="muted"], .astryx-section[data-variant="section"], .astryx-section[data-variant="muted"], .astryx-app-shell[data-variant="surface"], .astryx-app-shell[data-variant="section"], .astryx-app-shell-header[data-variant="surface"], .astryx-app-shell-sidenav[data-variant="surface"], .astryx-layout-panel, .astryx-layout-content, .astryx-code, .astryx-avatar, .astryx-avatar-group-overflow, .astryx-segmented-control-item[data-selected="selected"], .astryx-step-indicator[data-progress="not-started"], .astryx-banner-content, .astryx-input-group-text, .astryx-text-input, .astryx-text-area, .astryx-number-input, .astryx-date-input, .astryx-date-range-input, .astryx-date-time-input-date-segment, .astryx-date-time-input-time-segment, .astryx-time-input, .astryx-file-input, .astryx-typeahead, .astryx-tokenizer, .astryx-selector[data-variant="input"], .astryx-multi-selector[data-variant="input"], .astryx-selector-popup, .astryx-multi-selector-popup, .astryx-dropdown-menu, .astryx-dropdown-menu-radio, .astryx-context-menu, .astryx-popover, .astryx-hover-card, .astryx-dialog, .astryx-drawer, .astryx-bottom-sheet, .astryx-chat-composer-drawer) :is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) *):not(:where(:is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) :is(.astryx-card[data-variant="default"], .astryx-card[data-variant="muted"], .astryx-clickable-card[data-variant="default"], .astryx-clickable-card[data-variant="muted"], .astryx-selectable-card[data-variant="default"], .astryx-selectable-card[data-variant="muted"], .astryx-section[data-variant="section"], .astryx-section[data-variant="muted"], .astryx-app-shell[data-variant="surface"], .astryx-app-shell[data-variant="section"], .astryx-app-shell-header[data-variant="surface"], .astryx-app-shell-sidenav[data-variant="surface"], .astryx-layout-panel, .astryx-layout-content, .astryx-code, .astryx-avatar, .astryx-avatar-group-overflow, .astryx-segmented-control-item[data-selected="selected"], .astryx-step-indicator[data-progress="not-started"], .astryx-banner-content, .astryx-input-group-text, .astryx-text-input, .astryx-text-area, .astryx-number-input, .astryx-date-input, .astryx-date-range-input, .astryx-date-time-input-date-segment, .astryx-date-time-input-time-segment, .astryx-time-input, .astryx-file-input, .astryx-typeahead, .astryx-tokenizer, .astryx-selector[data-variant="input"], .astryx-multi-selector[data-variant="input"], .astryx-selector-popup, .astryx-multi-selector-popup, .astryx-dropdown-menu, .astryx-dropdown-menu-radio, .astryx-context-menu, .astryx-popover, .astryx-hover-card, .astryx-dialog, .astryx-drawer, .astryx-bottom-sheet, .astryx-chat-composer-drawer) :is(.astryx-card[data-variant="blue"], .astryx-card[data-variant="cyan"], .astryx-card[data-variant="gray"], .astryx-card[data-variant="green"], .astryx-card[data-variant="orange"], .astryx-card[data-variant="pink"], .astryx-card[data-variant="purple"], .astryx-card[data-variant="red"], .astryx-card[data-variant="teal"], .astryx-card[data-variant="yellow"]) :is(.astryx-card[data-variant="default"], .astryx-card[data-variant="muted"], .astryx-clickable-card[data-variant="default"], .astryx-clickable-card[data-variant="muted"], .astryx-selectable-card[data-variant="default"], .astryx-selectable-card[data-variant="muted"], .astryx-section[data-variant="section"], .astryx-section[data-variant="muted"], .astryx-app-shell[data-variant="surface"], .astryx-app-shell[data-variant="section"], .astryx-app-shell-header[data-variant="surface"], .astryx-app-shell-sidenav[data-variant="surface"], .astryx-layout-panel, .astryx-layout-content, .astryx-code, .astryx-avatar, .astryx-avatar-group-overflow, .astryx-segmented-control-item[data-selected="selected"], .astryx-step-indicator[data-progress="not-started"], .astryx-banner-content, .astryx-input-group-text, .astryx-text-input, .astryx-text-area, .astryx-number-input, .astryx-date-input, .astryx-date-range-input, .astryx-date-time-input-date-segment, .astryx-date-time-input-time-segment, .astryx-time-input, .astryx-file-input, .astryx-typeahead, .astryx-tokenizer, .astryx-selector[data-variant="input"], .astryx-multi-selector[data-variant="input"], .astryx-selector-popup, .astryx-multi-selector-popup, .astryx-dropdown-menu, .astryx-dropdown-menu-radio, .astryx-context-menu, .astryx-popover, .astryx-hover-card, .astryx-dialog, .astryx-drawer, .astryx-bottom-sheet, .astryx-chat-composer-drawer) *)) has no React Native state',
+        rule: 'variant:number',
+        target: 'citation',
+        value: 'light-dark(#4a4732, #605f52)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'variant:number',
+        target: 'citation',
+        value: 'light-dark(#725538, #f0edd4)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'mode:dropzone',
+        target: 'file-input',
+        value: 'light-dark(#725538, #f0edd4)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'file-input',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'file-input',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'file-input',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
         kind: 'hover',
         property: ':hover backgroundColor',
         reason:
@@ -1428,6 +1559,319 @@ export const butterTheme: ThemeDefinition = {
         value: 'light-dark(#225bff14, #fdee8c14)',
       },
       {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:blue',
+        target: 'card',
+        value: '#194ce8',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:cyan',
+        target: 'card',
+        value: '#194ce8',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:gray',
+        target: 'card',
+        value: '#194ce8',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:green',
+        target: 'card',
+        value: '#194ce8',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:orange',
+        target: 'card',
+        value: '#194ce8',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:pink',
+        target: 'card',
+        value: '#194ce8',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:purple',
+        target: 'card',
+        value: '#194ce8',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:red',
+        target: 'card',
+        value: '#194ce8',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:teal',
+        target: 'card',
+        value: '#194ce8',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:yellow',
+        target: 'card',
+        value: '#194ce8',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:muted',
+        target: 'card',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:default',
+        target: 'card',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:section',
+        target: 'section',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:section',
+        target: 'section',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:section',
+        target: 'section',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:muted',
+        target: 'section',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:muted',
+        target: 'section',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:muted',
+        target: 'section',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'computed',
+        property: 'backgroundColor',
+        reason: 'a computed colour React Native cannot express',
+        rule: 'variant:neutral',
+        target: 'progress-bar-fill',
+        value: 'light-dark(var(--color-text-secondary), #d6d3b8)',
+      },
+      {
+        kind: 'computed',
+        property: 'backgroundColor',
+        reason: 'a computed colour React Native cannot express',
+        rule: 'variant:disabled',
+        target: 'progress-bar-fill',
+        value: 'light-dark(var(--color-text-secondary), #d6d3b8)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'base',
+        target: 'text-input',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'base',
+        target: 'text-input',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'base',
+        target: 'text-input',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'base',
+        target: 'text-area',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'base',
+        target: 'text-area',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'base',
+        target: 'text-area',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'base',
+        target: 'number-input',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'base',
+        target: 'number-input',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'base',
+        target: 'number-input',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'base',
+        target: 'date-input',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'base',
+        target: 'date-input',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'base',
+        target: 'date-input',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'base',
+        target: 'time-input',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'base',
+        target: 'time-input',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'base',
+        target: 'time-input',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
         kind: 'hover',
         property:
           ':hover:not([data-disabled], [data-readonly], .astryx-input-group *) backgroundColor',
@@ -1436,6 +1880,33 @@ export const butterTheme: ThemeDefinition = {
         rule: 'variant:secondary',
         target: 'selector',
         value: 'light-dark(#225bff14, #fdee8c14)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:input',
+        target: 'selector',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:input',
+        target: 'selector',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:input',
+        target: 'selector',
+        value: 'light-dark(#225bff, #fdee8c)',
       },
       {
         kind: 'hover',
@@ -1448,6 +1919,33 @@ export const butterTheme: ThemeDefinition = {
         value: 'light-dark(#225bff14, #fdee8c14)',
       },
       {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:input',
+        target: 'multi-selector',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:input',
+        target: 'multi-selector',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'variant:input',
+        target: 'multi-selector',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
         kind: 'hover',
         property:
           ':hover:not(:has(> :is(:disabled, [aria-disabled="true"]))) backgroundColor',
@@ -1456,6 +1954,849 @@ export const butterTheme: ThemeDefinition = {
         rule: 'variant:secondary',
         target: 'complex-selector',
         value: 'light-dark(#225bff14, #fdee8c14)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'base',
+        target: 'typeahead',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'base',
+        target: 'typeahead',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'base',
+        target: 'typeahead',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'base',
+        target: 'tokenizer',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'base',
+        target: 'tokenizer',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'base',
+        target: 'tokenizer',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'variant:default',
+        target: 'clickable-card',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'variant:default',
+        target: 'clickable-card',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'variant:default',
+        target: 'clickable-card',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'variant:muted',
+        target: 'clickable-card',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'variant:muted',
+        target: 'clickable-card',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'variant:muted',
+        target: 'clickable-card',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'variant:default',
+        target: 'selectable-card',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'variant:default',
+        target: 'selectable-card',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'variant:default',
+        target: 'selectable-card',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'variant:muted',
+        target: 'selectable-card',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'variant:muted',
+        target: 'selectable-card',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'variant:muted',
+        target: 'selectable-card',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'variant:surface',
+        target: 'app-shell',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'variant:surface',
+        target: 'app-shell',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'variant:surface',
+        target: 'app-shell',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'variant:section',
+        target: 'app-shell',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'variant:section',
+        target: 'app-shell',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'variant:section',
+        target: 'app-shell',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'variant:surface',
+        target: 'app-shell-header',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'variant:surface',
+        target: 'app-shell-header',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'variant:surface',
+        target: 'app-shell-header',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'variant:surface',
+        target: 'app-shell-sidenav',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'variant:surface',
+        target: 'app-shell-sidenav',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'variant:surface',
+        target: 'app-shell-sidenav',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'layout-panel',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'layout-panel',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'layout-panel',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'layout-content',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'layout-content',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'layout-content',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'code',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'code',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'code',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'avatar',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'avatar',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'avatar',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'avatar-group-overflow',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'avatar-group-overflow',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'avatar-group-overflow',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'selected',
+        target: 'segmented-control-item',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'selected',
+        target: 'segmented-control-item',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'selected',
+        target: 'segmented-control-item',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'progress:not-started',
+        target: 'step-indicator',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'progress:not-started',
+        target: 'step-indicator',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'progress:not-started',
+        target: 'step-indicator',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property:
+          ':nth-child(even of :not([data-expansion-panel])) --color-text-primary',
+        reason:
+          'selector :nth-child(even of :not([data-expansion-panel])) has no React Native state',
+        rule: 'striped',
+        target: 'table-row',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property:
+          ':nth-child(even of :not([data-expansion-panel])) --color-text-secondary',
+        reason:
+          'selector :nth-child(even of :not([data-expansion-panel])) has no React Native state',
+        rule: 'striped',
+        target: 'table-row',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property:
+          ':nth-child(even of :not([data-expansion-panel])) --color-text-accent',
+        reason:
+          'selector :nth-child(even of :not([data-expansion-panel])) has no React Native state',
+        rule: 'striped',
+        target: 'table-row',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: ':nth-child(even of :not([data-expansion-panel])) color',
+        reason:
+          'selector :nth-child(even of :not([data-expansion-panel])) has no React Native state',
+        rule: 'striped',
+        target: 'table-row',
+        value: 'var(--color-text-primary)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'banner-content',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'banner-content',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'banner-content',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'base',
+        target: 'input-group-text',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'base',
+        target: 'input-group-text',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'base',
+        target: 'input-group-text',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'date-range-input',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'date-range-input',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'date-range-input',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'date-time-input-date-segment',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'date-time-input-date-segment',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'date-time-input-date-segment',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'date-time-input-time-segment',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'date-time-input-time-segment',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'date-time-input-time-segment',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'selector-popup',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'selector-popup',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'selector-popup',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'multi-selector-popup',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'multi-selector-popup',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'multi-selector-popup',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'dropdown-menu',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'dropdown-menu',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'dropdown-menu',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'dropdown-menu-radio',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'dropdown-menu-radio',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'dropdown-menu-radio',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'context-menu',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'context-menu',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'context-menu',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'popover',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'popover',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'popover',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'hover-card',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'hover-card',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'hover-card',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'dialog',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'dialog',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'dialog',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'drawer',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'drawer',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'drawer',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'bottom-sheet',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'bottom-sheet',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'bottom-sheet',
+        value: 'light-dark(#225bff, #fdee8c)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-primary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'chat-composer-drawer',
+        value: 'light-dark(#1d1c11, #f3f2e2)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'chat-composer-drawer',
+        value: 'light-dark(#605f52, #adac9e)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-accent',
+        reason: 'no React Native component draws this target',
+        rule: 'base',
+        target: 'chat-composer-drawer',
+        value: 'light-dark(#225bff, #fdee8c)',
       },
     ],
   },
@@ -1575,7 +2916,6 @@ export const butterTheme: ThemeDefinition = {
       {
         root: {
           paddingHorizontal: '$space.s4',
-          paddingVertical: '$space.s3',
         },
         when: {},
       },
@@ -1764,11 +3104,32 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         scope: {
-          'color.textPrimary': '#1d1c11ff',
-          'color.textSecondary': '#605f52ff',
+          'color.textPrimary': {
+            dark: '#f3f2e2ff',
+            light: '#1d1c11ff',
+          },
+          'color.textSecondary': {
+            dark: '#adac9eff',
+            light: '#605f52ff',
+          },
         },
         when: {
           variant: 'muted',
+        },
+      },
+      {
+        scope: {
+          'color.textPrimary': {
+            dark: '#f3f2e2ff',
+            light: '#1d1c11ff',
+          },
+          'color.textSecondary': {
+            dark: '#adac9eff',
+            light: '#605f52ff',
+          },
+        },
+        when: {
+          variant: 'default',
         },
       },
     ],
@@ -1797,7 +3158,7 @@ export const butterTheme: ThemeDefinition = {
     DateInput: [
       {
         root: {
-          borderColor: '$color.border',
+          borderColor: '$color.borderControl',
           paddingHorizontal: '$space.s3',
           paddingVertical: '$space.s2',
         },
@@ -1887,7 +3248,7 @@ export const butterTheme: ThemeDefinition = {
     MultiSelector: [
       {
         root: {
-          borderColor: '$color.border',
+          borderColor: '$color.borderControl',
           paddingHorizontal: '$space.s3',
           paddingVertical: '$space.s2',
         },
@@ -1963,7 +3324,7 @@ export const butterTheme: ThemeDefinition = {
     NumberInput: [
       {
         root: {
-          borderColor: '$color.border',
+          borderColor: '$color.borderControl',
           paddingHorizontal: '$space.s3',
           paddingVertical: '$space.s2',
         },
@@ -2018,7 +3379,7 @@ export const butterTheme: ThemeDefinition = {
     ProgressBarFill: [
       {
         root: {
-          backgroundColor: '#7bbf7aff',
+          backgroundColor: '$color.success',
         },
         when: {
           variant: 'success',
@@ -2026,7 +3387,7 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         root: {
-          backgroundColor: '#dfcf5bff',
+          backgroundColor: '$color.warning',
         },
         when: {
           variant: 'warning',
@@ -2034,9 +3395,38 @@ export const butterTheme: ThemeDefinition = {
       },
       {
         root: {
-          backgroundColor: '#e56241ff',
+          backgroundColor: '$color.error',
         },
         when: {
+          variant: 'error',
+        },
+      },
+    ],
+    ProgressBarMark: [
+      {
+        root: {
+          backgroundColor: '$color.onSuccess',
+        },
+        when: {
+          placement: 'fill',
+          variant: 'success',
+        },
+      },
+      {
+        root: {
+          backgroundColor: '$color.onWarning',
+        },
+        when: {
+          placement: 'fill',
+          variant: 'warning',
+        },
+      },
+      {
+        root: {
+          backgroundColor: '$color.onError',
+        },
+        when: {
+          placement: 'fill',
           variant: 'error',
         },
       },
@@ -2063,7 +3453,7 @@ export const butterTheme: ThemeDefinition = {
     Selector: [
       {
         root: {
-          borderColor: '$color.border',
+          borderColor: '$color.borderControl',
           paddingHorizontal: '$space.s3',
           paddingVertical: '$space.s2',
         },
@@ -2180,7 +3570,7 @@ export const butterTheme: ThemeDefinition = {
     TextArea: [
       {
         root: {
-          borderColor: '$color.border',
+          borderColor: '$color.borderControl',
           paddingHorizontal: '$space.s3',
           paddingVertical: '$space.s2',
         },
@@ -2235,7 +3625,7 @@ export const butterTheme: ThemeDefinition = {
     TextInput: [
       {
         root: {
-          borderColor: '$color.border',
+          borderColor: '$color.borderControl',
           paddingHorizontal: '$space.s3',
           paddingVertical: '$space.s2',
         },
@@ -2290,7 +3680,7 @@ export const butterTheme: ThemeDefinition = {
     TimeInput: [
       {
         root: {
-          borderColor: '$color.border',
+          borderColor: '$color.borderControl',
           paddingHorizontal: '$space.s3',
           paddingVertical: '$space.s2',
         },
@@ -2345,7 +3735,7 @@ export const butterTheme: ThemeDefinition = {
     Tokenizer: [
       {
         root: {
-          borderColor: '$color.border',
+          borderColor: '$color.borderControl',
           paddingHorizontal: '$space.s3',
           paddingVertical: '$space.s2',
         },
@@ -2445,7 +3835,7 @@ export const butterTheme: ThemeDefinition = {
     Typeahead: [
       {
         root: {
-          borderColor: '$color.border',
+          borderColor: '$color.borderControl',
           paddingHorizontal: '$space.s3',
           paddingVertical: '$space.s2',
         },
@@ -2521,6 +3911,7 @@ export const butterTheme: ThemeDefinition = {
       backgroundYellow: '#eedf75ff',
       border: '#f3f2e21a',
       borderBlue: '#bdc5ebff',
+      borderControl: '#79786aff',
       borderCyan: '#8dd2d3ff',
       borderEmphasized: '#939184ff',
       borderError: '#ffb09bff',
@@ -2796,6 +4187,7 @@ export const butterTheme: ThemeDefinition = {
     },
     motion: {
       easeStandard: [0.24, 1, 0.4, 1],
+      exit: 125,
       fast: 125,
       fastMax: 165,
       fastMin: 95,
@@ -2962,6 +4354,7 @@ export const butterTheme: ThemeDefinition = {
       backgroundYellow: '#f0df72ff',
       border: '#e5e3d4ff',
       borderBlue: '#bdc5ebff',
+      borderControl: '#89877aff',
       borderCyan: '#8dd2d3ff',
       borderEmphasized: '#c7c4b2ff',
       borderError: '#6f1400ff',
@@ -3237,6 +4630,7 @@ export const butterTheme: ThemeDefinition = {
     },
     motion: {
       easeStandard: [0.24, 1, 0.4, 1],
+      exit: 125,
       fast: 125,
       fastMax: 165,
       fastMin: 95,
