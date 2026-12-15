@@ -98,7 +98,7 @@
   },
   {
     "component": "core/SelectableCard",
-    "reason": "SelectableCard renders content in normal flow inside a symmetric Card. Its hover overlay and selected ring cover all four edges equally, its source uses no physical left/right positioning or directional glyphs, and its checkbox interaction uses only pointer, Space, Enter, and Tab rather than inline-direction keys. Every current story therefore has no component-owned visual or behavioral RTL difference for the audit to measure.",
+    "reason": "SelectableCard renders content in normal flow inside a symmetric Card. Its hover overlay and selected ring cover all four edges equally, and its source uses no physical left/right positioning or directional glyphs. On its own, or in a multiple-choice SelectableCardGroup, its checkbox takes pointer, Space, Enter and Tab, with no inline-direction key. In a one-choice SelectableCardGroup each card is a native radio named by the group: the browser moves between the radios with the arrow keys and follows the region's direction (ArrowLeft reaches the next card in RTL), and SelectableCardGroup owns that group and its RTL check. So the card itself has no component-owned visual or behavioral RTL difference for the audit to measure.",
     "evidence": {
       "apps/storybook/stories/SelectableCard.stories.tsx": "sha256:6e6c0f24cf490c1c1e32bca3d0f4f9aac8343a7d79f6056db025545ccaffab16",
       "packages/core/src/SelectableCard/SelectableCard.tsx": "sha256:620026ace08b1924b1ac335467fdac65984c22abee86c6c34719f848eba6a0ad",
