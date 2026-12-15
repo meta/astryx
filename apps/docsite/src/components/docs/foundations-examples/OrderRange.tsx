@@ -14,6 +14,7 @@ import {Chart, ChartAxis, ChartGrid, line} from '@astryxdesign/charts';
 import {Button} from '@astryxdesign/core/Button';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {Text} from '@astryxdesign/core/Text';
+import {VisuallyHidden} from '@astryxdesign/core/VisuallyHidden';
 
 const days = [1, 2, 3, 4, 5, 6, 7];
 const ordersByRegion = {
@@ -31,6 +32,10 @@ export default function OrderRange() {
   const orders = ordersByRegion[region];
   const data = days.map((day, index) => ({day, orders: orders[index]}));
   const total = orders.reduce((sum, value) => sum + value, 0);
+  // The status region mounts empty, so a screen reader announces each change.
+  const [announcement, setAnnouncement] = useState('');
+  const announce = (from: number, to: number, place: string) =>
+    setAnnouncement(`Showing ${dateLabel(from)}–${to} · ${place}`);
 
   return (
     <VStack gap={3} width="min(520px, calc(100vw - 88px))">
@@ -38,9 +43,11 @@ export default function OrderRange() {
         Region{' '}
         <select
           value={region}
-          onChange={event =>
-            setRegion(event.target.value === 'East' ? 'East' : 'West')
-          }>
+          onChange={event => {
+            const next = event.target.value === 'East' ? 'East' : 'West';
+            setRegion(next);
+            announce(start, end, next);
+          }}>
           <option>West</option>
           <option>East</option>
         </select>
@@ -55,7 +62,10 @@ export default function OrderRange() {
           Start{' '}
           <select
             value={start}
-            onChange={event => setStart(Number(event.target.value))}>
+            onChange={event => {
+              setStart(Number(event.target.value));
+              announce(Number(event.target.value), end, region);
+            }}>
             {days
               .filter(day => day < end)
               .map(day => (
@@ -69,7 +79,10 @@ export default function OrderRange() {
           End{' '}
           <select
             value={end}
-            onChange={event => setEnd(Number(event.target.value))}>
+            onChange={event => {
+              setEnd(Number(event.target.value));
+              announce(start, Number(event.target.value), region);
+            }}>
             {days
               .filter(day => day > start)
               .map(day => (
@@ -86,10 +99,11 @@ export default function OrderRange() {
           onClick={() => {
             setStart(firstDay);
             setEnd(lastDay);
+            announce(firstDay, lastDay, region);
           }}
         />
       </HStack>
-      <div role="status">
+      <div>
         <Text as="div" type="supporting">
           Showing {dateLabel(start)}–{end} · {region}
         </Text>
@@ -97,6 +111,7 @@ export default function OrderRange() {
           Full week: {total} orders ({dateLabel(firstDay)}–{lastDay})
         </Text>
       </div>
+      <VisuallyHidden role="status">{announcement}</VisuallyHidden>
       <Chart
         title="Daily orders"
         subtitle="Sample order counts"

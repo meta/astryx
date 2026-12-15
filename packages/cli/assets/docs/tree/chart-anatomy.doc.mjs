@@ -126,7 +126,7 @@ export const docs = {
             ],
             [
               'Zero line',
-              'When the y-axis range spans zero, show a zero line so marks grow up and down from it. Its position follows the data, and its style is in Foundations › Axes and gridlines.',
+              'When the y-axis range spans zero, show a zero line so marks grow up and down from it. Its position follows the data, and its style is in Styling › Chart styling › Axes and gridlines.',
             ],
             [
               'Tick labels',
@@ -193,17 +193,17 @@ export const docs = {
             ],
             [
               'Annotations',
-              'Annotations do not need to be shown in the legend as they carry their own labels. When a key helps, add a reference key with the same line treatment. See Foundations › Reference for details.',
+              'Annotations do not need to be shown in the legend as they carry their own labels. When a key helps, add a reference key with the same line treatment. See the reference line in Styling › Chart styling › Chart marks for details.',
             ],
             [
               'Color ramps',
-              'Show a legend when using sequential ramps on a single series. See Foundations › Sequential.',
+              'Show a legend when using sequential ramps on a single series. See Styling › Color sets › Sequential.',
             ],
           ],
         },
         {
           type: 'prose',
-          text: 'See Foundations › Chart styling › Legends for more information on positioning, shape, and styling.',
+          text: 'See Styling › Chart styling › Legends for more information on positioning, shape, and styling.',
         },
         {
           type: 'heading',
@@ -235,7 +235,7 @@ export const docs = {
             'Grouped: Show one tooltip for every visible series at the hovered x value: the x value as its heading, then one row per series. With a single series, it shows the value alone.',
             'Nearest by x: Snap the tooltip to the x value nearest the pointer. The whole column above an x value is its hover area, so readers need not hit a thin line or a small dot.',
             'Hover indicator: On bars along a category axis, show a translucent band to highlight the hovered column. On lines and areas, use a vertical crosshair to mark the hovered x.',
-            "Hover dots: On lines and areas, a dot marks each series' value at the hovered x. Bars get no dots. See Foundations styling guidelines.",
+            "Hover dots: On lines and areas, a dot marks each series' value at the hovered x. Bars get no dots. See Styling › Chart styling.",
             "Placement: Snap and fix the tooltip to avoid unnecessary motion from following the pointer. Vertically align it to a point, crosshair or center of a bar and anchor it horizontally. Flip it near the chart's edge.",
             'Focus: The tooltip never takes focus. It is a description of the current position, not a control.',
           ],
@@ -303,7 +303,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: "In general, keep annotations out of the legend, the tooltip's series rows, and the series color order. Show a text label with its meaning and value inside the plot. Refer to Foundations for details on styling and labeling annotations.",
+          text: "In general, keep annotations out of the legend, the tooltip's series rows, and the series color order. Show a text label with its meaning and value inside the plot. Refer to Styling › Chart styling › Annotations for details on styling and labeling annotations.",
         },
         {
           type: 'heading',

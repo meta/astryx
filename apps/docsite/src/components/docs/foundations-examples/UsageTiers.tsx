@@ -14,7 +14,7 @@ import {
   YAxis,
 } from 'recharts';
 
-// Percentages are estimated from the widths in the reference illustration.
+// The percentages are illustrative sample data.
 const ageGroups = [
   {range: '18–24', percent: 5, color: dataVars['--color-data-blue-1']},
   {range: '25–34', percent: 21, color: dataVars['--color-data-blue-2']},

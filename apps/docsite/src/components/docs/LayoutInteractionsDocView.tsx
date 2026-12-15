@@ -83,22 +83,35 @@ function LayoutInteractionsTabs({
       richProse
       hasTabs
       navigation={
-        <TabList
-          value={tab}
-          onChange={selectTab}
-          role="tablist"
-          aria-label={title}
-          hasDivider>
-          {tabs.map(({id, label}) => (
-            <Tab
-              key={id}
-              id={`layout-interactions-tab-${id}`}
-              value={id}
-              label={label}
-              panelId={`layout-interactions-panel-${id}`}
-            />
-          ))}
-        </TabList>
+        <>
+          <TabList
+            value={tab}
+            onChange={selectTab}
+            role="tablist"
+            aria-label={title}
+            hasDivider>
+            {tabs.map(({id, label}) => (
+              <Tab
+                key={id}
+                id={`layout-interactions-tab-${id}`}
+                value={id}
+                label={label}
+                panelId={`layout-interactions-panel-${id}`}
+              />
+            ))}
+          </TabList>
+          {tabs
+            .filter(item => item.id !== tab)
+            .map(({id}) => (
+              <div
+                key={id}
+                hidden
+                role="tabpanel"
+                id={`layout-interactions-panel-${id}`}
+                aria-labelledby={`layout-interactions-tab-${id}`}
+              />
+            ))}
+        </>
       }
       panel={{
         id: `layout-interactions-panel-${tab}`,
