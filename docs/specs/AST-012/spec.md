@@ -282,9 +282,11 @@ ContextMenu and MoreMenu consumer docs describe it as "768px and below": a coars
 second the bottom sheet; the release note for that change names `presentation`
 as the way to keep a surface. `PortableTheme` carries no compact definition, and `@astryxdesign/native` has no compact resolver yet; it adopts FR9 when it gains one.
 
-FR2 gap: `when` accepts no `platform` field. FR9 gap: `PortableTheme` carries
-no platform rules, and no native platform applies an adaptation rule's
-`components` writes.
+FR2 gap: `defineTheme`'s `when` accepts no `platform` field. FR9 gap:
+`PortableTheme` carries no platform rules, and no native platform applies an
+adaptation rule's `components` writes. FR9 gap: on iOS and Android,
+`@astryxdesign/react-native` also applies a theme's rules that name no
+platform, such as Neutral's coarse-pointer rule below `lg` on a phone.
 
 ## Verification
 
