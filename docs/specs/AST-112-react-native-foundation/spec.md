@@ -291,11 +291,12 @@ shared icon names under FR17.
       other entry.
   - `./commands` is the Node-only entry of the React Native commands
     (`spec:AST-142`).
-  - `./declarations` and `./declarations/*` hold the host declarations, all
-    of them and per capability, that `astryx rn shell`, `astryx rn apply`, and
-    the Expo package's plugin write (FR4).
-  - `./host` holds the plumbing that the components and the capabilities
-    share, for host implementers.
+  - `./declarations` lists the core and every capability that has host
+    declarations, and `./declarations/*` holds each one's host declarations,
+    which `astryx rn shell`, `astryx rn apply`, and the Expo package's plugin
+    write (FR4).
+  - `./host` is an internal entry that holds the plumbing that the components
+    and the capabilities share, for host implementers.
   - The tooling entries serve an app's build rather than its code: `./babel`
     and `./babel/config` hold the import rewrite for the app's Babel
     configuration, `./shell` holds the font registry that the generated
