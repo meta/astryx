@@ -38,7 +38,6 @@
  *   CI workflow after it writes the API changes
  */
 
-import {realpathSync, existsSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -1536,8 +1535,8 @@ function main(argv) {
 
 if (
   process.argv[1] &&
-  existsSync(process.argv[1]) &&
-  realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   process.exitCode = main(process.argv.slice(2));
 }
