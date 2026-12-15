@@ -19,7 +19,7 @@
         <!-- The platform's process-start initializer (AstryxPlatformInitializer.kt): the app's live activities, and the
              plain-http rule for every React Native client before Application.onCreate, without app code (install hooks). On when linked; the app's
              meta-data org.astryx.platform.cleartextPolicy=disabled opts out. Not exported; the authority is per
-             app. initOrder 100: before the project host's initializer (50), whose image client needs the rule. -->
+             app. initOrder 100: before the embedder's initializer (50), whose image client needs the rule. -->
         <provider
             android:name="org.astryx.platform.AstryxPlatformInitializer"
             android:authorities="${applicationId}.astryx-platform-init"

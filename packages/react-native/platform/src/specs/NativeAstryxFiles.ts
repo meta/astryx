@@ -21,8 +21,8 @@
  * header outside the safe list, https → http is refused in every mode, at most 20 hops; the reasons `redirect`,
  * `timeout`, `cancelled` and `invalid-option`; `readBundledAsset`: a file the running bundle ships, read natively and
  * streamed (no size limit) as `utf8` or `base64`; the app's runtime reads only its package / packaged assets /
- * `res/raw` and the running file bundle's own folder, a hosted project only files it may read (its own cache; iOS
- * also its encrypted in-memory files), never the host app's (`not-allowed`). Every method is optional (R3), takes one
+ * `res/raw` and the running file bundle's own folder, a namespaced runtime only files it may read (its own cache; iOS
+ * also its encrypted in-memory files), never the app's (`not-allowed`). Every method is optional (R3), takes one
  * request object (R4) and resolves an object with `reason` and `message` (R5); methods new since version 3 resolve
  * `status: 'ok' | 'cancelled' | 'error'` (R11).
  *
@@ -89,7 +89,7 @@ export type ExportResult = {
    * before it; JavaScript reads an absent key as "cannot say" (`isCompleted: null`), never as a completion.
    */
   isCompleted?: boolean;
-  /** For `unavailable`: `missing-file`, `not-allowed` (a hosted project's source outside its cache), `invalid-mode`, `no-window`, `busy` or `error`. */
+  /** For `unavailable`: `missing-file`, `not-allowed` (a namespaced runtime's source outside its cache), `invalid-mode`, `no-window`, `busy` or `error`. */
   reason: string;
   message: string;
 };
@@ -197,7 +197,7 @@ export type BundledAssetRequest = {
   /**
    * The asset's URI as `Image.resolveAssetSource` gave it: iOS `file://…` (or a name in the app package), Android a bare
    * resource name (`res/raw`, else `drawable`), `file:///android_asset/…` or `asset://…`, `file://…` beside the running
-   * file bundle; in a hosted project `file://…` it may read, or iOS `astryx-sealed://project/<path>`.
+   * file bundle; in a namespaced runtime `file://…` it may read, or iOS `astryx-sealed://project/<path>`.
    */
   uri: string;
   /** `utf8` (default) or `base64`. */

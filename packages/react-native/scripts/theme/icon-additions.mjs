@@ -6,7 +6,7 @@
 //
 // Source: Lucide (lucide-react, ISC; the Feather-derived glyphs MIT), the same icon source every published Astryx theme
 // registry uses for core's names (`<name>IconRegistry` in each @astryxdesign/theme-* package imports lucide-react). Each
-// glyph is rendered by react-dom/server with the lucide-react version the doc app's lockfile resolves and the theme
+// glyph is rendered by react-dom/server with the lucide-react version the example app's lockfile resolves and the theme
 // registries' own element props (`size: '1em'`, `aria-hidden`), so it matches how core's names are drawn for those
 // themes. Notices: src/icons/generated/LICENSE.lucide-react beside the generated glyph table.
 //
@@ -75,7 +75,7 @@ export const ICON_ADDITIONS = [
   // source.
   {name: 'file', lucide: 'File'},
   {name: 'folder', lucide: 'Folder'},
-  // QR scanner (the host app's scan screen on the shared camera view): the torch toggle and the no-camera state.
+  // QR scanner (the app's scan screen on the shared camera view): the torch toggle and the no-camera state.
   {name: 'flashlight', lucide: 'Flashlight'},
   {name: 'flashlightOff', lucide: 'FlashlightOff'},
   {name: 'cameraOff', lucide: 'CameraOff'},

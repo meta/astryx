@@ -2,7 +2,7 @@
 
 // JVM unit tests of AstryxFiles' `readBundledAsset` routes (BundledAsset.kt, version 4): the app's runtime reads res/raw
 // by name, packaged assets (file:///android_asset/, asset://) and its file bundle's raw/ and drawable-*/ folders, and
-// nothing else on disk (`..` and symlinks resolved first); a hosted project reads only its own cache, never the host
+// nothing else on disk (`..` and symlinks resolved first); a namespaced runtime reads only its own cache, never the
 // app's resources, packaged assets or files; strict UTF-8, base64 and a large stream read whole. The iOS twin is
 // ios/Tests/AstryxBundledAssetTests.mm.
 package org.astryx.platform.storage
@@ -16,7 +16,7 @@ import org.junit.Test
 
 class BundledAssetRouteTest {
   private val app = StorageNamespace.APP
-  private val project = "project-0123456789abcdef"
+  private val project = "ns-0123456789abcdef"
 
   private fun folder(): File = Files.createTempDirectory("astryx-bundled-asset").toFile().canonicalFile
 
@@ -71,14 +71,14 @@ class BundledAssetRouteTest {
   }
 
   @Test
-  fun aProjectCannotReadTheHostAppsAssets() {
+  fun aNamespacedRuntimeCannotReadTheAppsAssets() {
     val cache = folder()
     val projectCache = File(cache, "AstryxFiles/$project").apply { mkdirs() }.canonicalPath
     assertEquals(refused("not-allowed"), BundledAsset.route(project, "src_assets_bundled_boundaryprobe", null, projectCache, cache.path))
     assertEquals(refused("not-allowed"), BundledAsset.route(project, "file:///android_asset/probe/data.json", null, projectCache, cache.path))
     assertEquals(refused("not-allowed"), BundledAsset.route(project, "asset:///probe/data.json", null, projectCache, cache.path))
     assertEquals(refused("not-allowed"), BundledAsset.route(project, "file://" + File(cache, "AstryxFiles/app/x.json").path, null, projectCache, cache.path))
-    assertEquals(refused("not-allowed"), BundledAsset.route(project, "file://" + File(cache, "AstryxFiles/project-other/x.json").path, null, projectCache, cache.path))
+    assertEquals(refused("not-allowed"), BundledAsset.route(project, "file://" + File(cache, "AstryxFiles/ns-other/x.json").path, null, projectCache, cache.path))
     // Its own cache only (a sibling folder with the same prefix is not inside it).
     val own = File(projectCache, "own.json")
     assertEquals(BundledAsset.Route.OnDisk(own.path), BundledAsset.route(project, "file://" + own.path, null, projectCache, cache.path))

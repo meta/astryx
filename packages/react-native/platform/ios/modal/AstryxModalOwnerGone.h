@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // Lab code: not a support claim. No modal window outlives its owner. The library's Modal hosts (the platform's
-// AstryxModalHostView and the project host's project host, subclasses of React Native's RCTModalHostViewComponentView) present
+// AstryxModalHostView and the embedder's embedder, subclasses of React Native's RCTModalHostViewComponentView) present
 // a controller that UIKit keeps on screen independently of the view tree. When the host unmounts while its window
 // is still up, React Native only starts a dismissal (with a snapshot of the content added to animate it) and its recycling
 // then forgets the controller; nothing makes sure the window actually leaves. A window that stays (a snapshot of the last

@@ -1,7 +1,7 @@
 # {{displayName}}
 
 An Astryx React Native app, created by `astryx-react-native create` (template `photo-feed`): the Photo feed showcase
-from the doc app — photo posts, stories and a profile grid on five native tabs, with a story viewer and comment and create sheets; the create sheet picks several of the person's photos with photo access (the `./photos` entry) — on the Astryx router, with the platform's app root around it. Its screens use the
+— photo posts, stories and a profile grid on five native tabs, with a story viewer and comment and create sheets; the create sheet picks several of the person's photos with photo access (the `./photos` entry) — on the Astryx router, with the platform's app root around it. Its screens use the
 package's public API only; read them as a worked example of `Avatar`, `Timestamp`, `PlaceholderArt`, `IconButton`, the `./photos` entry.
 
 ## Run

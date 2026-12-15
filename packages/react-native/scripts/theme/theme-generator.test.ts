@@ -3,7 +3,7 @@
 /**
  * Theme generator gates (rn-library.md section 2; proposal B §1.2): the committed generated files equal a
  * fresh run against the installed @astryxdesign packages (drift), the CSS converters behave, and the first
- * generated Neutral is compared against the doc app's frozen snapshot src/data/neutral-tokens.json
+ * generated Neutral is compared against the example app's frozen snapshot src/data/neutral-tokens.json
  * (core 0.7.3, headless CSS resolution). The snapshot is a regression fixture: every member differs from it
  * only where KNOWN_SNAPSHOT_DRIFT says, so a new difference fails here.
  */
@@ -19,7 +19,7 @@ import type {Tokens} from '../../src/theme/generated/Tokens';
 
 const packageRoot = path.resolve(__dirname, '../..');
 const repoRoot = path.resolve(packageRoot, '../..');
-// The repository's doc app (the folder its root `.doc-app` file names), when the checkout has one.
+// The repository's example app (the folder its root `.doc-app` file names), when the checkout has one.
 const docAppFile = path.join(repoRoot, '.doc-app');
 const docApp = fs.existsSync(docAppFile)
   ? path.join(
@@ -27,8 +27,8 @@ const docApp = fs.existsSync(docAppFile)
       fs.readFileSync(docAppFile, 'utf8').split('\n')[0]?.trim() ?? '',
     )
   : null;
-// The theme packages are build-time devDependencies of the doc app (or of the open repository's workspace). They
-// resolve as the theme generator resolves them (generate-rn-theme.mjs: Node's require resolution from the doc app, else
+// The theme packages are build-time devDependencies of the example app (or of the open repository's workspace). They
+// resolve as the theme generator resolves them (generate-rn-theme.mjs: Node's require resolution from the example app, else
 // from this package), in a Node process, and the checks that read a theme import the resolved file. Where one does not
 // resolve (not installed, or installed but not built), the checks that run the theme generator or read the themes skip
 // and their names give the reason.

@@ -41,7 +41,7 @@ export const PACKAGE_ROOT = path.resolve(here, '../..');
 /** A copyright line (and the blank line after it) at the top of a file. */
 const COPYRIGHT_LINE = /^\/\/ Copyright \(c\) [^\n]*\n\n/;
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
-// The build-time packages are the doc app's devDependencies; without a doc app, the package's own.
+// The build-time packages are the example app's devDependencies; without an example app, the package's own.
 const APP_ROOT = docAppFolder(REPO_ROOT) ? path.join(REPO_ROOT, docAppFolder(REPO_ROOT)) : PACKAGE_ROOT;
 const appRequire = createRequire(path.join(APP_ROOT, 'package.json'));
 const MODES = ['light', 'dark'];
@@ -389,7 +389,7 @@ export function serialize(value, indent = '') {
 function header(inputs, extra = '') {
   return [
     '// The library\'s theme data (scripts/theme/themes.config.mjs names the themes).',
-    `// Source: ${inputs.versions.map(([name, version]) => `${name} ${version}`).join(', ')} (build-time devDependencies of the repository's doc app).`,
+    `// Source: ${inputs.versions.map(([name, version]) => `${name} ${version}`).join(', ')} (build-time devDependencies).`,
     ...(extra ? [extra] : []),
   ].join('\n');
 }
@@ -584,7 +584,7 @@ const ROLE_STYLES = {
 };
 
 /**
- * The font faces a theme's tokens name, for the doc app's font bundling (its scripts/sync-fonts.mjs):
+ * The font faces a theme's tokens name, for the example app's font bundling (its scripts/sync-fonts.mjs):
  * per role, the stack's first family (a system or generic name means none) and the weights that role can draw —
  * its type styles' weights plus every `font.weight` token, across both modes and every adaptation layer — and, as role
  * `override:<Target>`, the first family of each component-override font stack (DECISIONS I13).

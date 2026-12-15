@@ -1192,7 +1192,7 @@ fun org.astryx.platform.gestures.AstryxZoomPagerManager.setViewportWidth  # `@Re
 fun org.astryx.platform.gestures.AstryxZoomPagerManager.setZoomMax  # `@ReactProp` setter React Native finds by reflection on `AstryxZoomPagerManager`
 fun org.astryx.platform.gestures.AstryxZoomPagerManager.setZoomMs  # `@ReactProp` setter React Native finds by reflection on `AstryxZoomPagerManager`
 fun org.astryx.platform.images.AstryxImagePipeline.config  # host install hook: the Fresco configuration with the project guard
-fun org.astryx.platform.images.AstryxImagePipeline.setUp  # host install hook: sets the pipeline up once per process (AstryxReactApplication.onCreate; the project host's initializer)
+fun org.astryx.platform.images.AstryxImagePipeline.setUp  # host install hook: sets the pipeline up once per process (AstryxReactApplication.onCreate; the embedder's initializer)
 fun org.astryx.platform.images.AstryxImagePipeline.setsUp  # host install hook: the manifest meta-data opt-out rule (tests, the initializer)
 fun org.astryx.platform.keyboard.AstryxKeyboardDockManager.setBottomInset  # `@ReactProp` setter React Native finds by reflection on `AstryxKeyboardDockManager`
 fun org.astryx.platform.keyboard.AstryxKeyboardDockManager.setFollowsKeyboard  # `@ReactProp` setter React Native finds by reflection on `AstryxKeyboardDockManager`

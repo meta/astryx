@@ -17,7 +17,7 @@
 #import "AstryxWebView.h"
 #import <react/renderer/components/AstryxPlatformSpec/Props.h>
 
-static NSString *const kLinkMenuProject = @"project-project-a";
+static NSString *const kLinkMenuProject = @"ns-project-a";
 
 @interface AstryxWebLinkMenuTests : XCTestCase
 @end
@@ -148,7 +148,7 @@ static NSString *const kLinkMenuProject = @"project-project-a";
   XCTAssertFalse(AstryxViewBelongsToProject(plain));
   AstryxPlatformRegistry.shared.namespaceForView = ^NSString *_Nullable(UIView *view) { return kLinkMenuProject; };
   XCTAssertTrue(AstryxViewBelongsToProject(plain));
-  // The resolver has no answer: the window, the boundary or a project host decides.
+  // The resolver has no answer: the window, the boundary or an embedder decides.
   AstryxPlatformRegistry.shared.namespaceForView = ^NSString *_Nullable(UIView *view) { return nil; };
   AstryxProjectWindow *projectWindow = [[AstryxProjectWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
   UIView *inProject = [UIView new];

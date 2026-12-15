@@ -4,8 +4,8 @@
  * `AstryxStorage` (a string key-value store) over its TurboModule.
  * Lab code, not a support claim; no third-party dependency.
  *
- * - Namespaced natively: the app's runtime sees the `app` namespace; a hosted project sees
- *   only its own (`project-<hash>`), so projects never read each other's data or the app's. JavaScript cannot choose it.
+ * - Namespaced natively: the app's runtime sees the `app` namespace; a namespaced runtime sees
+ *   only its own (`ns-<hash>`), so projects never read each other's data or the app's. JavaScript cannot choose it.
  * - Storage: iOS keeps one file per key in Application Support, Android in the app's internal files directory (both
  *   kept across launches and in the device backup). No size cap of its own: a value is bounded by free space
  *   (`info().availableBytes`) and memory.
@@ -54,7 +54,7 @@ export type StorageJSONResult<
 export type StorageInfoResult = AstryxResult<StorageInfo, StorageReason>;
 
 export interface StorageInfo {
-  /** `app`, or `project-<hash>` inside a hosted project. */
+  /** `app`, or `ns-<hash>` inside a namespaced runtime. */
   namespace: string;
   /** How many keys the namespace holds. */
   keyCount: number;

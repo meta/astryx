@@ -31,7 +31,7 @@
  *   A blurhash fills the view; a thumbhash keeps its own aspect ratio under `fit` and `position`. '' (or malformed): none.
  * Events: `onImageLoad {width, height, isAnimated, cacheType}` (the picture's own pixels; `memory`, `disk` or
  * `network`), once per picture; `onImageError {reason, message}`: `network` (the request failed or answered an HTTP
- * error), `unreadable` (not a picture the platform decodes), `unsupported-source`, `not-allowed` (a hosted project's
+ * error), `unreadable` (not a picture the platform decodes), `unsupported-source`, `not-allowed` (a namespaced runtime's
  * runtime: the view loads nothing there; the library's Image uses React Native's Image, under the project's own image
  * loader, instead).
  *

@@ -2,7 +2,7 @@
 
 // readBundledAsset over a mocked AstryxFiles module, script URL and fetch: one test per route (an asset number, an
 // Android Release resource name, file://, asset://, http(s) from the runtime's own server), the refusals, the project
-// boundary (a project's runtime: another server's http is refused here; the host app's assets are refused natively and
+// boundary (a namespaced runtime: another server's http is refused here; the app's assets are refused natively and
 // the native refusal surfaces as `not-allowed`), encodings, and older binaries. The native halves are
 // ios/Tests/AstryxBundledAssetTests.mm and android/…/storage/BundledAssetRouteTest.kt.
 import {Image} from 'react-native';
@@ -170,7 +170,7 @@ test('http(s) from any other server is refused (a Release app has a file script;
     (await rejection(readBundledAsset({uri: 'https://example.com/a.json'})))
       .code,
   ).toBe('not-allowed');
-  // A hosted project served from its own server: its assets yes, the app's Metro or another host no.
+  // A namespaced runtime served from its own server: its assets yes, the app's Metro or another host no.
   setBundledAssetScriptURLForTesting(
     'https://project.example:8443/index.bundle?platform=android',
   );
@@ -198,8 +198,8 @@ test('http(s) from any other server is refused (a Release app has a file script;
   expect(httpOrigin('http://a.example:80/x')).toBe('http://a.example');
 });
 
-test("a hosted project's read of the host app's asset is refused natively and surfaces as not-allowed", async () => {
-  // The project's runtime has the project's own namespace natively; the host package's file and a res/raw name come back refused.
+test("a namespaced runtime's read of the app's asset is refused natively and surfaces as not-allowed", async () => {
+  // The namespaced runtime has the project's own namespace natively; the host package's file and a res/raw name come back refused.
   setBundledAssetScriptURLForTesting(
     'file:///Caches/AstryxFiles/app/astryx-bundled-boundary-probe.jsbundle',
   );

@@ -2,7 +2,7 @@
 
 // Who answers the status bar for a presentation host's controller (revision 3: `statusBarHidden`, `statusBarStyle`).
 // UIKit asks a full-screen presentation (or one that captures the status bar) instead of the controllers under it, so
-// a full-screen route's own request must be answered there. The same inside a hosted project: its presentations are in
+// a full-screen route's own request must be answered there. The same inside a namespaced runtime: its presentations are in
 // the project's own window, whose status bar is the project's. Pure C (the XCTest checks the rule).
 #ifndef AstryxPresentationStatusBar_h
 #define AstryxPresentationStatusBar_h

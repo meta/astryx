@@ -3,7 +3,7 @@
 // Lab code: not a support claim. Icons for the navigation hosts' native bars: the stack's app
 // bar items and the tabs host's items share this one loader. An icon is the router's `{sf?, glyph?, image?, scene?}`:
 // Android draws `image` (an app's image URI, or an app-registered icon's mask resolved in JavaScript by
-// chrome/symbols.ts) through core's icon cache, with core's project boundary (AstryxIconSource: a hosted project's
+// chrome/symbols.ts) through core's icon cache, with core's project boundary (AstryxIconSource: a namespaced runtime's
 // runtime draws local masks only — no remote mask, no file outside the project's); else `scene` — a built-in icon's glyph
 // as a `VectorScene` (wire version 1, JSON), which the router sends for a glyph the theme draws as paths (vector icons:
 // no PNG masks) — drawn at the bar's size through core's vector drawer (AstryxVectorBitmap: the same reader and drawing
@@ -115,7 +115,7 @@ internal object NavigationIcons {
     when (val source = sources[index]) {
       is NavigationIcon.Source.Image -> {
         if (!mayLoad(context, source.uri)) {
-          if (refusalLogged.compareAndSet(false, true)) Log.e(TAG, "a hosted project's bar icon draws only masks it may read; a remote or outside file mask draws nothing")
+          if (refusalLogged.compareAndSet(false, true)) Log.e(TAG, "a namespaced runtime's bar icon draws only masks it may read; a remote or outside file mask draws nothing")
           return next()
         }
         AstryxIconCache.load(context, source.uri, 1f) { entry ->

@@ -57,7 +57,7 @@ void AstryxStatusBarSetNeedsUpdate(UIView *view)
   // The vertical bar's owner is asked from the root too (AstryxVerticalBar.h: the screens' answers flow up this way).
   if (@available(iOS 27.1, *)) [root setNeedsUpdateOfVerticalBarConfiguration];
 #endif
-  // While the host's chrome window shows (a hosted project, its exit control), UIKit asks its root: ask it again too.
+  // While the host's chrome window shows (a namespaced runtime, its exit control), UIKit asks its root: ask it again too.
   AstryxChromeSetNeedsSystemBarsUpdate(view.window.windowScene);
 }
 

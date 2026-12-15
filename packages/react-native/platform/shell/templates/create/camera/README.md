@@ -1,7 +1,7 @@
 # {{displayName}}
 
 An Astryx React Native app, created by `astryx-react-native create` (template `camera`): the Camera showcase
-from the doc app — a phone camera: the platform's camera viewfinder (simulated where there is no camera), modes, pinch zoom and tap to focus, a timer, video with sound and review — on the Astryx router, with the platform's app root around it. Its screens use the
+— a phone camera: the platform's camera viewfinder (simulated where there is no camera), modes, pinch zoom and tap to focus, a timer, video with sound and review — on the Astryx router, with the platform's app root around it. Its screens use the
 package's public API only; read them as a worked example of `MediaTheme`, `Toolbar`, `Timer`, `Badge`, the `./camera` entry.
 
 ## Run

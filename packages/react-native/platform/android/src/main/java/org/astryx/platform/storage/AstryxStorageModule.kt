@@ -3,7 +3,7 @@
 // Lab code: not a support claim. AstryxStorage on Android: an async string key-value store kept as files in the app's
 // internal storage (`<filesDir>/AstryxStorage/<namespace>/<sha256(key)>.value` and `….key`), each write atomic
 // (AtomicFile). Internal storage is private to the app, kept across launches and included in Auto Backup like other app
-// data. The namespace is the calling runtime's: `app`, or a hosted project's own `project-<hash>`
+// data. The namespace is the calling runtime's: `app`, or a namespaced runtime's own `ns-<hash>`
 // (StorageNamespace.kt).
 //
 // Limits: none of the module's own. A value is bounded by the free space of the data partition

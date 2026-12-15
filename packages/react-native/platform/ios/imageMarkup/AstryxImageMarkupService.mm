@@ -6,8 +6,8 @@
 // The UIKit work is AstryxImageMarkupPresenter.swift (PencilKit over the image, the tool picker, the flatten and the
 // encode), reached by name through AstryxImageMarkupPresenting.h; this file is the module's work around it.
 // All on the main queue: one flow at a time (`busy`), presented from the calling surface's controller (`no-window`
-// without one; a hosted project's request never falls back to the key window's top-most controller). The source must
-// be a `file://` URL (`invalid-option`); a hosted project marks up only files it may read (AstryxNamespaceMayReadFile
+// without one; a namespaced runtime's request never falls back to the key window's top-most controller). The source must
+// be a `file://` URL (`invalid-option`); a namespaced runtime marks up only files it may read (AstryxNamespaceMayReadFile
 // on the symlink-resolved path, as AstryxPdfModule; `not-allowed`, also under the app's `block` override for `files`).
 // Save's bytes are written into the calling runtime's AstryxFiles cache as `markup-<uuid>.png|jpg` through a hidden
 // temporary file committed only if the namespace's cache was not cleared since the flow opened (AstryxFilesCache.h).
@@ -81,7 +81,7 @@ static const double kModuleVersion = 1;
   NSURL *resolved = url.URLByResolvingSymlinksInPath;
   if (![ns isEqualToString:@"app"]) {
     if (AstryxCapabilityBlocked(@"files", ns)) {
-      resolve(AstryxImageMarkupFailure(@"not-allowed", @"Files are not allowed for this hosted project"));
+      resolve(AstryxImageMarkupFailure(@"not-allowed", @"Files are not allowed for this runtime"));
       return;
     }
     if (!AstryxNamespaceMayReadFile(ns, resolved)) {

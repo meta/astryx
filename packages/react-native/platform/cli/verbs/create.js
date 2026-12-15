@@ -2,7 +2,7 @@
 
 // `astryx-react-native create <name> [--template …]`: a new app folder from a template (platform/shell/templates/create/
 // common plus the template's folder), its dependencies installed, its ios/ and android/ shells written by `shell`. The
-// core templates (starter, tabs, artifacts-lite) and the showcase templates (the doc app's showcase apps, listed in
+// core templates (starter, tabs, artifacts-lite) and the showcase templates (the showcase apps, listed in
 // the generated create-showcase.json) all ship in this package, so `create --template <name>` needs no other package
 // and no network for the template (resolveTemplate). Template files are plain text with `{{placeholder}}` substitutions (PLACEHOLDERS
 // below); a file stored under another name (RENAMES: `_package.json`, `_gitignore`, which npm or a nested package.json
@@ -92,7 +92,7 @@ const usage = once(() => {
                     com.example.<name>: set yours in package.json (astryx.shell.ios / .android) before a store build.
   --template        ${list(TEMPLATES)} (default ${DEFAULT_TEMPLATE}): starter is a two-screen native stack,
                     artifacts-lite tabs inside a stack opening Markdown, tabs two drawn tabs and no stack (starter and tabs
-                    run on iOS and Android); the doc app's showcase apps, on the package's public API:
+                    run on iOS and Android); the showcase apps, on the package's public API:
                     ${SHOWCASE_TEMPLATES.join(', ')}
   --package-manager npm (default), pnpm or yarn — the install, and the commands the app's README names (each one runs
                     in the release tests). pnpm: create writes pnpm-workspace.yaml with minimumReleaseAgeExclude for

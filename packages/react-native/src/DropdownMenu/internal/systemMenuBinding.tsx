@@ -67,7 +67,7 @@ export function useSystemMenuBinding({
   const Host = useSystemMenuHost();
   const mode = useAstryx().mode;
   // Spread, not typed props: a platform package older than revision 2 has no `preview` on its host and ignores it. The
-  // preview card is the app's only: a hosted project's runtime hands neither key (a project must not draw host-level UI
+  // preview card is the app's only: a namespaced runtime hands neither key (a namespaced runtime draws no app-level UI
   // above the chrome; the native view ignores `hasPreview` there too).
   const previewProps =
     preview !== undefined &&

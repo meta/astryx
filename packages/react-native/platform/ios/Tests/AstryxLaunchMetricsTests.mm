@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // XCTest of the launch and daily metrics (platform info version 5, AstryxDailyMetrics): the process start, memory and
-// bundle size the app runtime reads and a hosted project's runtime is refused, and the daily record's rules — the
+// bundle size the app runtime reads and a namespaced runtime is refused, and the daily record's rules — the
 // histogram median a native reference app uses, the latest day wins whatever order MetricKit delivers in, an unreadable
 // record is told apart from none. Runs in the platform pod's XCTest target (AstryxPlatform-Unit-Tests;
 // scripts/ios-unit-tests.sh). MetricKit itself delivers nothing to a test process (nor on the Simulator): the payload
@@ -78,10 +78,10 @@
   XCTAssertGreaterThan([size[@"bytes"] doubleValue], 0.0);
 }
 
-- (void)testAHostedProjectsRuntimeIsRefusedTheHostsNumbers
+- (void)testANamespacedRuntimeIsRefusedTheAppsNumbers
 {
   AstryxPlatformInfo *module = [AstryxPlatformInfo new];
-  AstryxSetStorageNamespaceForModule(module, @"project-0123456789abcdef");
+  AstryxSetStorageNamespaceForModule(module, @"ns-0123456789abcdef");
   NSDictionary *constants = (NSDictionary *)[module getConstants];
   XCTAssertNil(constants[@"launch"]);
   for (NSNumber *bundle in @[ @NO, @YES ]) {

@@ -502,7 +502,7 @@ describe('NativeSystemMenu', () => {
       expect(previewRoots(none)).toHaveLength(0);
     });
 
-    it('a hosted project runtime never gets the card: no keys, no off-screen root', () => {
+    it('a namespaced runtime never gets the card: no keys, no off-screen root', () => {
       registerNative();
       setPlatformInfoModuleForTesting(info(2));
       setHostPreludeForTesting({});

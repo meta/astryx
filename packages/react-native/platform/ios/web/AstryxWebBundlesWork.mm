@@ -16,7 +16,7 @@
 //   WebKit stopped is never spoken to again. A request not answered within the time bound (30 s) is served 504 with
 //   `X-Astryx-Error: timeout`, and a stream with no `write` or `end` for as long fails the task (an app that forgets
 //   `end` cannot pin a task forever); an answer from another runtime, to an unknown, answered or stopped id, is
-//   `no-request`. Only the app's own runtime registers folders of the host's bundle (a hosted project gets
+//   `no-request`. Only the app's own runtime registers folders of the host's bundle (a namespaced runtime gets
 //   `invalid-config`: it would otherwise serve the host's own files into its page).
 //   Nothing is buffered beyond one chunk: there is no size cap of the platform's own.
 // Main thread throughout (the module work's methods hop to it; WebKit calls the handler there). The work adopts the
@@ -480,7 +480,7 @@ static AstryxWebBundlesSeamWebBundleRegisterResult *AstryxRegisterResult(NSStrin
       return;
     }
     if (![ns isEqualToString:@"app"]) {
-      // A hosted project never serves the host app's bundle folders (a later folder kind may serve its own data).
+      // A namespaced runtime never serves the app's bundle folders (a later folder kind may serve its own data).
       resolve(AstryxRegisterResult(@"error", @"", NO, @"invalid-config", @"Only the app's own runtime registers folders of the app bundle."));
       return;
     }

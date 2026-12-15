@@ -22,7 +22,7 @@ internal class AstryxBackWork(private val host: AstryxModuleHost) : BackSeam {
   override fun constants(): AstryxBackSeamConstants = AstryxBackSeamConstants(version = MODULE_VERSION.toDouble())
 
   override fun setRootBackEnabled(request: AstryxBackSeamRootBackRequest) {
-    // A hosted project's runtime: nothing (the activity's back is the app's).
+    // A namespaced runtime: nothing (the activity's back is the app's).
     if (!host.isApp) return
     val enabled = request.enabled
     AstryxMainThread.post {

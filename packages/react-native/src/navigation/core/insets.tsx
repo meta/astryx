@@ -347,7 +347,7 @@ export function ScreenInsetsProvider({
   // The window band a native bar covers above content that starts below it (an opaque bar): the host's `topBarBottom`,
   // else the estimate (`base` or the window, plus `extra`). Null when neither applies. The band is a WINDOW band (from the
   // window's top edge, as the layer frame's bands are): the LayerProvider measures its host in the window
-  // (measureInWindow) and clips the bands against that rect, so a root offset in the window (a hosted project's
+  // (measureInWindow) and clips the bands against that rect, so a root offset in the window (a namespaced runtime's
   // surface) is accounted there — nothing is subtracted here, which would count the offset twice. Content-relative
   // insets alone miss that offset, which is why the host's window value wins when it is larger.
   const coveredTop = useMemo<number | null>(() => {

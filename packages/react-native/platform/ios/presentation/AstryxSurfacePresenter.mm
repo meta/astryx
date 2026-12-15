@@ -118,7 +118,7 @@ UIViewController *AstryxPresentationOwnerForView(UIView *view, BOOL *refuse)
   NSString *ns = view != nil && namespaceForView != nil ? namespaceForView(view) : nil;
   if (ns != nil && !AstryxIsProjectNamespace(ns)) return nil;
   // No answer from the resolver (a view its runtime's registry does not hold): failing closed, a view in a project's
-  // window, under its boundary or inside a project host view is the project's; a lookup miss never makes a project's
+  // window, under its boundary or inside an embedder view is the project's; a lookup miss never makes a project's
   // presentation the app's.
   if (ns == nil && (view == nil || !AstryxViewBelongsToProject(view))) return nil;
   UIViewController *boundary = AstryxBoundaryForView(view);

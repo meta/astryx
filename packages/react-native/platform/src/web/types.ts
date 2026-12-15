@@ -290,7 +290,7 @@ export interface NativeWebViewProps {
    * and does not claim the feature): the actions whose `match` fits the link, in order, titled with the link (`title:
    * 'href'`, the default) or untitled (`'none'`); choosing one calls `onLinkMenuAction({id, href})` and the view opens
    * nothing. Only http, https, mailto, tel and sms links get a menu, whatever a matcher allows; in a view with `linkMenu`, a
-   * link no action fits (or an image) is lifted with no menu — never WebKit's own menu; a view without it lifts every long-pressed link with no menu. No link preview is shown or loaded. A hosted project's view ignores
+   * link no action fits (or an image) is lifted with no menu — never WebKit's own menu; a view without it lifts every long-pressed link with no menu. No link preview is shown or loaded. A namespaced runtime's view ignores
    * it. The matching rules: src/web/linkMenu.ts. An older binary ignores it (check `AstryxWebViewInfo.supports('linkMenu')`).
    */
   readonly linkMenu?: LinkMenu;
@@ -387,7 +387,7 @@ export type WebNavigationBlockedReason =
  * Where a bundle's files are: `resource` is a relative path to a folder inside the app bundle's resources (iOS: a folder
  * reference, as the shell generator's `resources` key places it; Android: `assets/<resource>/`) — no empty, `.` or `..`
  * segment, resolved strictly inside the resources folder. Only the app's own runtime may register one: a hosted
- * project's runtime gets `invalid-config` (a project never serves the host app's files into its page).
+ * namespaced runtime gets `invalid-config` (a project never serves the app's files into its page).
  */
 export type WebBundleFolder = {readonly resource: string};
 
@@ -475,7 +475,7 @@ export interface WebBundleResponse {
  * The shape of `AstryxWebBundles` (what apps program against; `/testing` ships `mockWebBundles()` for it): bundled web
  * folders a web view shows from a private origin (`source={{bundle: {name, path}}}`), and the byte route the page reads
  * the app's own data over (docs/architecture/web-bundled-origin.md). Every call resolves an `AstryxResult`, never
- * rejects. Bundles and requests belong to the runtime that registered them (a hosted project reaches only its own).
+ * rejects. Bundles and requests belong to the runtime that registered them (a namespaced runtime reaches only its own).
  */
 export interface AstryxWebBundlesApi extends AstryxCapability {
   /** Declares a bundle: resolves its folder once and answers its origin; re-registering a name replaces it for views mounted afterwards. */
@@ -501,7 +501,7 @@ export interface AstryxWebBundlesApi extends AstryxCapability {
    * dropped on a memory warning or when the app goes to the background (and warmed again on its return). The returned
    * function releases the pool. A bad name, path or count, an unregistered bundle, or a binary without warm pages
    * (`AstryxWebViewInfo.supports('warmBundle')` false: Android today, older binaries) keeps nothing: every mount
-   * then loads its own page, as without `warm`. The app's runtime only (a hosted project keeps none). A runtime's pools
+   * then loads its own page, as without `warm`. The app's runtime only (a namespaced runtime keeps none). A runtime's pools
    * go when it does (a reload). AstryxWebBundles version 3 (iOS).
    */
   prewarm(options: WebBundlePrewarmOptions): () => void;
@@ -579,7 +579,7 @@ export interface WebDataPolicy {
  * downloads too; Android React Native's OkHttp cache) holds nothing afterwards, memory and disk; `isImageCacheCleared` —
  * the image caches (iOS React Native's decoded-image memory cache; Android Fresco's memory caches and its disk caches).
  * `false`: a step failed or was still running at the clear's bound (5 s) — call again. `null`: this clear does not cover
- * them here (a hosted project's runtime, whose caches go with its data; or a binary before version 3).
+ * them here (a namespaced runtime, whose caches go with its data; or a binary before version 3).
  * docs/architecture/http-cache-policy.md has what each cache consumer does.
  */
 export type WebDataClearResult = AstryxResult<
@@ -594,7 +594,7 @@ export type WebDataPolicyResult = AstryxResult<
 /**
  * The shape of `AstryxWebData` (what apps program against; `/testing` ships `mockWebData()` for it): the calling
  * runtime's page store — what its shared-store web views keep (the app's page store, apart from its network cookie
- * jar; a hosted project's own store) — and how long it lives (docs/architecture/web-storage-policy.md).
+ * jar; a namespaced runtime's own store) — and how long it lives (docs/architecture/web-storage-policy.md).
  */
 export interface AstryxWebDataApi extends AstryxCapability {
   /**
@@ -606,7 +606,7 @@ export interface AstryxWebDataApi extends AstryxCapability {
    * `AstryxCookies` keep their cookies — so a page view no longer sees them either; a page that needs a cookie gets it
    * through an ephemeral session (`AstryxWebSessions.create({cookies, isEphemeral: true})`). Where this device cannot
    * keep the stores apart (`pageProfile` false) the pages run in the default store with no page storage and the clear
-   * spares its cookies. A hosted project's clear is the project's own store, which its `fetch` shares by design.
+   * spares its cookies. A namespaced runtime's clear is the project's own store, which its `fetch` shares by design.
    * `AstryxStorage`, `AstryxSecureStorage` and `AstryxFiles` have their own clears.
    */
   clear(): Promise<WebDataClearResult>;

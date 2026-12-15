@@ -4,7 +4,7 @@
 // simulator's app host: one second of a tone and of silence written as AAC in .m4a and read back, pause and resume
 // (paused buffers leave no time in the file), cancel deleting the file, the meter's numbers. The input itself (the
 // microphone) is the system's: a live test records from it only where the host already holds the record permission and
-// an input exists (else skipped: the host app declares no NSMicrophoneUsageDescription, so it never asks).
+// an input exists (else skipped: the test host declares no NSMicrophoneUsageDescription, so it never asks).
 #import <XCTest/XCTest.h>
 
 #import <AVFoundation/AVFoundation.h>

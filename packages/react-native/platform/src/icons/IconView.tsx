@@ -16,7 +16,7 @@
  * mask (aspect fit, tinted, mirrored, no fade-in), so the icon still draws — asynchronously, as Image loads.
  * `isNativeIconViewAvailable()` is the probe.
  *
- * Project boundary: in a hosted project's runtime the native view draws no remote http(s) mask and only files the
+ * Project boundary: in a namespaced runtime the native view draws no remote http(s) mask and only files the
  * project may read (README § project boundary). A project's own masks are remote (its bundled images come from its own
  * server), so a remote mask takes the native view only where the runtime is known to be the app's
  * (`AstryxPlatformInfo.get()`'s namespace, asked once): anywhere else it renders React Native's `Image`, whose loads go

@@ -236,18 +236,18 @@ follows the system.
 React Native's root view controller decides neither for its child controllers, so the stack's top screen
 (`statusBarStyle`, `statusBarHidden`, `statusBarAnimation`, `autoHideHomeIndicator`) reaches UIKit only when the app's
 window root is core's `AstryxRootViewController` (ios/AstryxStatusBarForwarding.h): the app's React Native factory
-delegate returns it from `createRootViewController` (the doc app's SceneDelegate does). Forwarding is opportunistic:
+delegate returns it from `createRootViewController` (the example app's SceneDelegate does). Forwarding is opportunistic:
 without it the stack works and the status bar stays the app's. Writing it from the config plugin's generated
 AppDelegate is a follow-up for the config plugin. The forwarding never picks a controller inside a view-controller
-boundary (`ios/AstryxViewControllerBoundary.h`; the project host's container), so a hosted project never steers the
+boundary (`ios/AstryxViewControllerBoundary.h`; the embedder's container), so a namespaced runtime never steers the
 app's status bar or home indicator.
 
 ## Gaps
 
 - Modal routes (`modal`, `fullScreenModal`, `transparentModal`) present as a large-detent sheet through the presentation
   host until it gains page-sheet, full-screen and over-full-screen kinds.
-- Hosted projects: the stack and tabs hosts are served on iOS behind the project host's view-controller boundary (README
-  § project boundary) and on Android behind the project host's fragment host (a host-owned child FragmentManager the
+- Namespaced runtimes: the stack and tabs hosts are served on iOS behind the embedder's view-controller boundary (README
+  § project boundary) and on Android behind the embedder's fragment host (a host-owned child FragmentManager the
   project's stacks attach under, removed with the project and never restored; back reaches the app only at the project's
   root); their icons load through the navigation icon loader with the project's namespace.
 - Tabs: a stack that arrives while its tab is selected and already installed (a lazy tab's first visit, also
@@ -270,7 +270,7 @@ app's status bar or home indicator.
   every tab, a title nudge). UI tests target tabs by their accessibility label. The scroll target uses this capability's own finder until
   core's AstryxScrollTargetResolver is available to it.
 - Android: emulator evidence and the remaining gaps are in docs/navigation/android-status.md; like iOS, the hosts are
-  not served to hosted projects until the project host's boundary lands.
+  not served to namespaced runtimes until the embedder's boundary lands.
 
 Host declarations and the footprint row: the package README's "Host declarations" and "One package, opt-in
 capabilities" tables (generated from `declarations/`). Simulator evidence only; not a device, accessibility or support

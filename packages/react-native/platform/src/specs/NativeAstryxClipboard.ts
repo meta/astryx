@@ -20,7 +20,7 @@ export type ClipboardWriteResult = {
   /** `ok` or `error`. */
   status: string;
   /**
-   * For `error`: `not-allowed` (a hosted project whose `clipboard-write` the app blocked: nothing was copied, and the
+   * For `error`: `not-allowed` (a namespaced runtime whose `clipboard-write` the app blocked: nothing was copied, and the
    * host's capability-denied event carries the refusal), `unavailable` (no pasteboard on this device) or `error`.
    */
   reason: string;
@@ -39,7 +39,7 @@ export type ClipboardDetectPatternsRequest = {
 export type ClipboardDetectPatternsResult = {
   /** `ok` or `error`. */
   status: string;
-  /** For `error`: `not-allowed` (a hosted project whose `clipboard-read` was refused), `unavailable` or `error`. */
+  /** For `error`: `not-allowed` (a namespaced runtime whose `clipboard-read` was refused), `unavailable` or `error`. */
   reason: string;
   message: string;
   /** For `ok`, one key per requested pattern the platform could tell (left out when it cannot). */

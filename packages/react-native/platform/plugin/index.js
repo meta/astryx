@@ -26,7 +26,7 @@
 // `astryxCapabilities` (`applyGradleProperties`); (2) the host declarations they need, from declarations/<capability>.json
 // (core's always): iOS usage strings (a default each, overridable through `permissions`), background modes, the web
 // capability's keys (`applyInfoPlist`), each capability's required-reason API lines into the app's
-// privacy manifest (`applyPrivacyManifest`); Android `uses-permission`, the main activity's `configChanges`, the project host capability's cleartext network config (`applyAndroidManifest`);
+// privacy manifest (`applyPrivacyManifest`); Android `uses-permission`, the main activity's `configChanges`, the embedder capability's cleartext network config (`applyAndroidManifest`);
 // (3) `normalize` fails when a listed capability needs a purpose string that has neither a default nor an override; (4)
 // nothing for capabilities not listed. They merge and never replace: arrays are deduplicated, and a scalar the app
 // already sets wins over the default (an override in `permissions` wins over both). Running them again changes nothing.
@@ -38,7 +38,7 @@
 // same path as a capability's: `ios.usageStrings` (a default each, `permissions.<option>` overrides, an app value wins, no
 // default and no override fails) and `android.permissions`. Nothing else is written for an extension — React Native
 // autolinking links its code, so the Podfile helper call and the Gradle property stay capability-only — and one notice per
-// extension names the keys it declares (`extensionNotices`). A hosted project is never served an extension and never
+// extension names the keys it declares (`extensionNotices`). A namespaced runtime is never served an extension and never
 // granted its permissions: a declaration carrying a capability-only key or an unknown key is refused.
 //
 // `camera.videoAudio` (optional boolean): video records sound. A declaration entry carrying `when: "camera.videoAudio"`
@@ -50,7 +50,7 @@
 // hooks' `<application>` meta-data opt-outs (README "Install hooks") — `false` writes `disabled`, `true` writes `on`, unset
 // leaves the app's own entry.
 //
-// The options' shape is options.schema.json (keys, types, the scheme's grammar, the project hosts' shape): normalize()
+// The options' shape is options.schema.json (keys, types, the scheme's grammar, the embedders' shape): normalize()
 // validates against it first (schema.js, no dependency) and fails on the first problem, an unknown key listing the allowed
 // ones, then checks what a schema cannot know — the capability names and the permission option names come from
 // declarations/ (and the listed extensions'), the authorize prefixes must be https endpoints, each extension must resolve
@@ -76,11 +76,11 @@ const CAPABILITIES = fs.readdirSync(DECLARATIONS).filter(name => name.endsWith('
 // A declaration with `status: "reserved"` (a name held for a later release): accepted in `capabilities`, declares nothing,
 // and is left out of the native opt-in (the Podfile helper call and the Gradle property) — there is nothing to link.
 const RESERVED = CAPABILITIES.filter(name => JSON.parse(fs.readFileSync(path.join(DECLARATIONS, `${name}.json`), 'utf8')).status === 'reserved');
-/** The capabilities' names as the plugin lists them to an app: an internal one (the project host) says it is host-only. */
-const CAPABILITY_LISTING = CAPABILITIES.map(name => (JSON.parse(fs.readFileSync(path.join(DECLARATIONS, `${name}.json`), 'utf8')).internal ? `${name} (host-only: the host app)` : name)).join(', ');
+/** The capabilities' names as the plugin lists them to an app: an internal one (the embedder) says it is host-only. */
+const CAPABILITY_LISTING = CAPABILITIES.map(name => (JSON.parse(fs.readFileSync(path.join(DECLARATIONS, `${name}.json`), 'utf8')).internal ? `${name} (host-only: the app)` : name)).join(', ');
 const PODFILE_MARK = '# @astryxdesign/react-native capabilities';
 const NETWORK_CONFIG = 'astryx_network_security_config';
-// The install hooks' `<application>` meta-data (core's plain-http rule; the project host capability's image pipeline).
+// The install hooks' `<application>` meta-data (core's plain-http rule; the embedder capability's image pipeline).
 const CLEARTEXT_POLICY_META = 'org.astryx.platform.cleartextPolicy';
 /** The launch link's appearance opt-in (AstryxAppearance; core's AstryxLaunchLinkAppearance.kt / AstryxAppearance.mm). */
 const APPEARANCE_LAUNCH_LINK_META = 'org.astryx.platform.appearance.launchLinkParameter';
@@ -97,7 +97,7 @@ function declarations(name) {
   return decl;
 }
 
-/** The options' shape: keys, types, the scheme's grammar and the project hosts' shape (its TypeScript view is index.d.ts). */
+/** The options' shape: keys, types, the scheme's grammar and the embedders' shape (its TypeScript view is index.d.ts). */
 const OPTIONS_SCHEMA = require('./options.schema.json');
 
 /** What a declaration is called in a message: `the camera capability`, `extension "barometer"`. */
@@ -107,7 +107,7 @@ const ownerOf = decl => (decl.extension !== undefined ? `ext:${decl.extension}` 
 
 /**
  * The plugin's options, checked: the shape against options.schema.json (an unknown key fails naming the allowed ones; a
- * wrong type, a malformed scheme or a malformed project host fails too), then the capability list (sorted, known names
+ * wrong type, a malformed scheme or a malformed embedder fails too), then the capability list (sorted, known names
  * only), the extension list (each entry resolved to its declaration from `context.projectRoot` and validated) and the
  * per-capability permission strings against declarations/. Options for a capability the app did not list are reported
  * in `warnings` (the caller prints them once).
@@ -478,14 +478,14 @@ function applyAndroidManifest(manifestRoot, rawOptions, context) {
   }
   // The main activity's configChanges, merged into the app's: the declarations' and, with `android.fontScaleInPlace`,
   // `fontScale` (the app then relayouts on a font-scale change itself instead of Android recreating the activity: only
-  // an app whose activity does that, such as the doc app's FontScaleRefresh, sets the option).
+  // an app whose activity does that, such as the example app's FontScaleRefresh, sets the option).
   const changes = [...decls.flatMap(decl => decl.android.mainActivityConfigChanges ?? []), ...(options.android.fontScaleInPlace ? ['fontScale'] : [])];
   const main = (application.activity ?? []).find(activity => /\.MainActivity$/.test(attr(activity, 'android:name') ?? ''));
   if (main && changes.length) {
     const current = (attr(main, 'android:configChanges') ?? '').split('|').filter(Boolean);
     main.$['android:configChanges'] = [...new Set([...current, ...changes])].join('|');
   }
-  // The project host capability: cleartext to development servers (the plain-http rule narrows it in code).
+  // The embedder capability: cleartext to development servers (the plain-http rule narrows it in code).
   if (decls.some(decl => decl.android.cleartextNetworkConfig) && !attr(application, 'android:networkSecurityConfig')) {
     application.$['android:networkSecurityConfig'] = `@xml/${NETWORK_CONFIG}`;
   }
@@ -540,7 +540,7 @@ function extensionNotices(rawOptions, context) {
 }
 
 const NETWORK_CONFIG_XML = `<?xml version="1.0" encoding="utf-8"?>
-<!-- Written by @astryxdesign/react-native's config plugin for the project host capability: cleartext is
+<!-- Written by @astryxdesign/react-native's config plugin for the embedder capability: cleartext is
      permitted because Android's network security config cannot name the local network (a development server on the
      LAN); the package's plain-http rule (AstryxCleartextPolicy) narrows it in code to this device and the local network. -->
 <network-security-config>

@@ -53,7 +53,7 @@ function sources(dir: string, out: string[] = []): string[] {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       // The legacy React Navigation adapter is its own project and draws nothing over the app; testing/ is test-only
-      // (the behaviour cases' fixture hosted project presents React Native's Modal on purpose, inside its project).
+      // (the behaviour cases' fixture namespaced runtime presents React Native's Modal on purpose, inside its project).
       if (
         entry.name === 'navigation-legacy' ||
         entry.name === '__tests__' ||

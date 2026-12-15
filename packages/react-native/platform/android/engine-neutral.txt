@@ -13,12 +13,12 @@
 #   AstryxStorageWork: AstryxPlatformRegistry (clearNamespace)
 #   AstryxBackWork: AstryxRootBack (app/AstryxShellHooks.kt, beside the React Native activity hooks)
 #   AstryxSafeAreaWork: SafeAreaSnapshot (React Native's DisplayMetricsHolder)
-#   the project host module's work: the project host's React Native module tables
+#   the embedder module's work: the embedder's React Native module tables
 
 # Logging
 src/main/java/org/astryx/platform/LogRedaction.kt
 
-# Icon: the view (AstryxIconView), its mask cache and the project host's source rule
+# Icon: the view (AstryxIconView), its mask cache and the embedder's source rule
 src/main/java/org/astryx/platform/icons/AstryxIconView.kt
 src/main/java/org/astryx/platform/icons/AstryxIconCache.kt
 src/main/java/org/astryx/platform/icons/AstryxIconSource.kt

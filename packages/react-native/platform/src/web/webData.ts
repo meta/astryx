@@ -2,7 +2,7 @@
 
 /**
  * `AstryxWebData`: the calling runtime's shared web data — what its web views keep in the shared store (the app's
- * default store; a hosted project's own) — and how long it lives (docs/architecture/web-storage-policy.md).
+ * default store; a namespaced runtime's own) — and how long it lives (docs/architecture/web-storage-policy.md).
  * `clear()` empties it now (cookies, web storage, the HTTP cache, form and HTTP-auth data; live views keep running over
  * the emptied store; ephemeral views are not touched). `setPolicy({clearsWhenLastViewCloses: true})` has the platform
  * clear it on its own when the runtime's last shared-store web view closes, and at the next start if the process ended
@@ -59,7 +59,7 @@ export const AstryxWebData: AstryxWebDataApi = {
     if (str(raw?.status) !== 'ok') {
       return failureFrom<WebDataReason>(raw, REASONS);
     }
-    // Version 3 (the app's runtime): what of the network caches was emptied; absent (a project's runtime, an older binary) is null.
+    // Version 3 (the app's runtime): what of the network caches was emptied; absent (a namespaced runtime, an older binary) is null.
     return {
       ok: true,
       isHttpCacheCleared: flag(raw?.isHttpCacheCleared),

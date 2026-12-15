@@ -639,7 +639,7 @@ static void AstryxApplyBadgeColors(UITabBarItem *item, AstryxTabScreenSurfaceVie
 
 #pragma mark Containment (the stack host's)
 
-/** The nearest view controller above the host; in a hosted project, its container (the walk never goes further). */
+/** The nearest view controller above the host; in a namespaced runtime, its container (the walk never goes further). */
 - (UIViewController *)parentController
 {
   return AstryxEnclosingViewController(self);
@@ -664,7 +664,7 @@ static void AstryxApplyBadgeColors(UITabBarItem *item, AstryxTabScreenSurfaceVie
     _tabBar.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [self addSubview:_tabBar.view];
     [_tabBar didMoveToParentViewController:parent];
-    // Inside a hosted project the tabs never decide the app's status bar (the forwarding skips them anyway).
+    // Inside a namespaced runtime the tabs never decide the app's status bar (the forwarding skips them anyway).
     if (AstryxBoundaryForController(_tabBar) == nil) {
       AstryxStatusBarRegisterController(_tabBar);
       AstryxStatusBarSetNeedsUpdate(self);

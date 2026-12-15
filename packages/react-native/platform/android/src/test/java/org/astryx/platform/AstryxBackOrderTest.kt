@@ -7,7 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * AstryxBackOrder: a running hosted project's host (an inner owner) re-adds its back callback after any callback of
+ * AstryxBackOrder: a running namespaced runtime's host (an inner owner) re-adds its back callback after any callback of
  * another runtime re-adds itself (the app's stack host, its project route on top, took back before the project's
  * BackHandler, as reported), and not after one of its own runtime (a project's stack stays in front of it); when
  * the host re-adds itself on its own (a resume), the project's stacks re-add after it, in registration order.
@@ -29,10 +29,10 @@ class AstryxBackOrderTest {
     AstryxBackOrder.registerInner(host, { (it as Host).runtime }) { (it as Host).reasserted++ }
     AstryxBackOrder.outerReinstalled(app)
     assertEquals(1, host.reasserted)
-    // The project's own stack re-adding itself: the project host stays behind it.
+    // The project's own stack re-adding itself: the embedder stays behind it.
     AstryxBackOrder.outerReinstalled(project)
     assertEquals(1, host.reasserted)
-    // Before the project's runtime exists every re-add counts as outer.
+    // Before the namespaced runtime exists every re-add counts as outer.
     val starting = Host(null)
     AstryxBackOrder.registerInner(starting, { (it as Host).runtime }) { (it as Host).reasserted++ }
     AstryxBackOrder.outerReinstalled(project)
@@ -55,8 +55,8 @@ class AstryxBackOrderTest {
   }
 
   // An app stack re-adding itself while a project runs (its gate flipped by a sheet over the doc stack) must end
-  // with the dispatcher order app stack < project host < the project's stacks, or back on a project page reaches the
-  // Project host instead of the project's native stack.
+  // with the dispatcher order app stack < embedder < the project's stacks, or back on a project page reaches the
+  // Embedder instead of the project's native stack.
   @Test
   fun anAppStackReaddEndsAppThenTheHostThenTheProjectsStacks() {
     val app = Any()
@@ -83,7 +83,7 @@ class AstryxBackOrderTest {
     assertEquals(listOf("app-stack", "project-host", "project-stack"), dispatcher)
   }
 
-  // Two project hosts of different runtimes, each re-asserting with its stacks re-adding after it (as a resume
+  // Two embedders of different runtimes, each re-asserting with its stacks re-adding after it (as a resume
   // does), would answer each other without end; a pass never re-enters, so each re-adds once.
   @Test
   fun twoInnerOwnersOfDifferentRuntimesNeverPingPong() {

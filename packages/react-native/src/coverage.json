@@ -2703,7 +2703,7 @@
         "narrow"
       ],
       "gaps": [
-        "The default draws the Astryx field and calendar (library default `adaptive-bottom-sheet`; core’s is `adaptive-native`). The OS picker shows only where a theme (`native.presentation`, iOS Default) or the provider’s `nativePresentation` opts in, or `presentation` asks; it comes from the native platform (the controls capability: iOS UIDatePicker’s compact pill, Android’s Material date picker), and without it (Jest, the web, a host app without the native code) `native` and `adaptive-native` open the Astryx bottom-sheet calendar, the popover on a fine pointer.",
+        "The default draws the Astryx field and calendar (library default `adaptive-bottom-sheet`; core’s is `adaptive-native`). The OS picker shows only where a theme (`native.presentation`, iOS Default) or the provider’s `nativePresentation` opts in, or `presentation` asks; it comes from the native platform (the controls capability: iOS UIDatePicker’s compact pill, Android’s Material date picker), and without it (Jest, the web, an app without the native code) `native` and `adaptive-native` open the Astryx bottom-sheet calendar, the popover on a fine pointer.",
         "iOS native: the system pill shows the system’s date style, not `format`; an empty field shows a pill drawn like it that opens the full picker in the native sheet (UIDatePicker cannot be empty); `pickerStyle` (a library prop) picks compact, inline or wheels. Android native: Material 3 colours, not the Astryx accent.",
         "`calendar` (core main) decides the presentation only: a non-Gregorian calendar never uses the native picker, but the Astryx calendar still draws Gregorian months. Inside an InputGroup the field is always the Astryx field.",
         "dateConstraints and changeAction are web-only (a predicate and a promise-returning action are not portable callbacks); format keeps its named values (the formatter function arm is not offered).",
@@ -9051,7 +9051,7 @@
         "No progressive loading, `srcSet` or density selection.",
         "The loading placeholder is a static skeleton fill (no pulse); a blurhash or thumbhash placeholder needs the platform’s image view (elsewhere the skeleton).",
         "fit=\"fill\" stretches the picture; AspectRatio’s `center` is `none` here (CSS object-fit).",
-        "Where React Native’s Image draws instead of the platform’s image view (the web, a hosted project), `position` is not applied, `scale-down` fits like `contain`, and nothing is cached on disk beyond React Native’s own loader.",
+        "Where React Native’s Image draws instead of the platform’s image view (the web, a namespaced runtime), `position` is not applied, `scale-down` fits like `contain`, and nothing is cached on disk beyond React Native’s own loader.",
         "Android plays animated pictures from Android 9; earlier versions show the first frame.",
         "Without `ratio` the frame fills its parent, which must give it a size; the picture’s own aspect ratio is not read.",
         "A source that fails is not retried."

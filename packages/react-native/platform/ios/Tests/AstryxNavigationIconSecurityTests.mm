@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // XCTest of the navigation hosts' icon loader (navigation/AstryxNavigationIcon.mm), the one path the stack's bar items
-// and the tabs' buttons take: every image source, for a hosted project's runtime namespace and for the app's. A project
+// and the tabs' buttons take: every image source, for a namespaced runtime namespace and for the app's. A project
 // draws a data: image and files its namespace may read — never an app file, never a remote image (no request is made);
 // the app draws every source, and its remote images load through the icon cache's own ephemeral session (not the
 // shared session, so no app cookies).
@@ -16,7 +16,7 @@
 #import "AstryxVectorImage.h"
 #import "AstryxPlatformRegistry.h"
 
-static NSString *const kProject = @"project-0123456789abcdef";
+static NSString *const kProject = @"ns-0123456789abcdef";
 
 /** A 40×40 PNG (larger than the 28 pt bar side, so fitting shows). */
 static NSData *AstryxTestPNG(void)

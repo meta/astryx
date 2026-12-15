@@ -17,7 +17,7 @@ public interface AstryxNavigationEngine {
   /** The runtime the host belongs to (one object per engine runtime): the back order compares it (AstryxBackOrder). */
   public val runtime: Any?
 
-  /** The storage namespace of that runtime (StorageNamespace): a hosted project's own fragment host is found by it. */
+  /** The storage namespace of that runtime (StorageNamespace): a namespaced runtime's own fragment host is found by it. */
   public fun storageNamespace(): String
 
   /**

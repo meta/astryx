@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// AstryxRuntime: which React Native host a context belongs to. Two hosts share one process when a host app runs a
-// Hosted project (its own runtime beside the app's), so a table one module or view of every runtime reads — players by
+// AstryxRuntime: which React Native host a context belongs to. Two hosts share one process when an app runs a
+// Namespaced runtime (its own runtime beside the app's), so a table one module or view of every runtime reads — players by
 // id, views by player, sessions by id — is keyed by host, never by a JavaScript-chosen id alone. The host of a
 // ThemedReactContext (a view's) is its ReactApplicationContext; a ReactApplicationContext is its own host. Identity,
 // not equality: one host, one context object.

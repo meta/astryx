@@ -529,7 +529,7 @@ static BOOL AstryxTabSameString(NSString *_Nullable a, NSString *_Nullable b)
   });
 }
 
-/** The tab's runtime namespace (a hosted project's), or nil for the app's — as the stack screen's bar chrome. The
+/** The tab's runtime namespace (a namespaced runtime's), or nil for the app's — as the stack screen's bar chrome. The
  *  tabs host is the view in the surface tree (a tab screen not shown yet lives in a container outside it). */
 - (NSString *)runtimeNamespace
 {
@@ -538,7 +538,7 @@ static BOOL AstryxTabSameString(NSString *_Nullable a, NSString *_Nullable b)
 }
 
 /** The namespace the current icon was loaded for (re-loaded when the tab learns a different one: mounted into its host,
- *  or moved into a window inside a project host view). */
+ *  or moved into a window inside an embedder view). */
 - (void)reloadImageIfNamespaceChanged
 {
   NSString *ns = [self runtimeNamespace];

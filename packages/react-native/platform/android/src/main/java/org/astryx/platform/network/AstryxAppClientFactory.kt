@@ -13,7 +13,7 @@
 // cache (AstryxAppCaches) — React Native's builder makes a new OkHttp cache over `<cacheDir>/http-cache` for every
 // client (the networking module's, the image pipeline's), and two caches over one directory is OkHttp's documented
 // misuse, so every client gets the ONE shared cache instead, the one AstryxWebData's clear evicts; under the memory
-// policy (`enableHttpCachePolicy`, from process start) none. A hosted project's clients are built by
+// policy (`enableHttpCachePolicy`, from process start) none. A namespaced runtime's clients are built by
 // AstryxProjectNetworking.client and never come from this factory; a project WebSocket on a thread not recorded as the
 // project's presents no certificate (AstryxProjectNetworking.registerRuntimeThreads resets the socket factory).
 package org.astryx.platform.network

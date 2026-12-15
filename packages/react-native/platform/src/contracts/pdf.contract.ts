@@ -4,7 +4,7 @@
  * The `./pdf` contract: the PDF view's probe is a boolean and the view is a component (its behaviour is a view test's);
  * `AstryxPdfModule` has the capability shape, `canRenderPage()` is a boolean, a bad option is `invalid-option` before
  * anything crosses, an aborted signal is `cancelled`, and a document that is not there is `missing-file` (`not-allowed`
- * in a hosted project, which may not read that path) — each a result, never a rejection.
+ * in a namespaced runtime, which may not read that path) — each a result, never a rejection.
  */
 import type {PdfCapabilityModule} from '../capabilities';
 import {jestHarness} from './types';
@@ -15,7 +15,7 @@ import {
   expectComponent,
 } from './shared';
 
-/** A document no runtime has: outside every app container and hosted project folder. */
+/** A document no runtime has: outside every app container and namespaced runtime folder. */
 const MISSING_DOCUMENT = 'file:///astryx-contract-missing/none.pdf';
 
 export function describeContract(
@@ -68,7 +68,7 @@ export function describeContract(
     expect(cancelled.ok ? '' : cancelled.reason).toBe('cancelled');
   });
 
-  test('pdf module: a document that is not there is missing-file (not-allowed in a hosted project), never a rejection', async () => {
+  test('pdf module: a document that is not there is missing-file (not-allowed in a namespaced runtime), never a rejection', async () => {
     const result = await AstryxPdfModule.renderPage(
       {uri: MISSING_DOCUMENT},
       {maxPixels: 64},

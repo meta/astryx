@@ -54,7 +54,7 @@
  *   claims on its first moves (a map's pan and pinch) gets them. A sheet presentation stays the drawn sheet.
  * - Drawn sheets on iOS: where the platform's modal host provides sibling windows (`modalWindowView()`), each drawn
  *   modal route's sheet draws its own window at its own place, so two stacks' modal routes up at once (one tab's, then
- *   another tab's) each keep their own providers. Known gap only without it (an older binary; a hosted project until the
+ *   another tab's) each keep their own providers. Known gap only without it (an older binary; a namespaced runtime until the
  *   host is served there): the drawn sheets of one window scope share one window at the first presenter's place (React
  *   Native's iOS Modal refuses a sibling), so the second renders inside the FIRST route's providers. Development warns
  *   once when that happens between modal routes; an app's own drawn BottomSheet in one tab plus a modal route from

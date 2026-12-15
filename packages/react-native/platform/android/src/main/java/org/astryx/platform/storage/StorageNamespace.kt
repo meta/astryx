@@ -8,8 +8,8 @@
 // The namespace is decided natively from the runtime that created the module, never from a JavaScript argument
 // (the same rule as ios/storage/AstryxStorageNamespace.mm):
 //
-// - A runtime the project host started: registered with `register` when its
-//   TurboModule manager delegate is built — before any of its modules exists and before its bundle runs — as `project-`
+// - A runtime the embedder started: registered with `register` when its
+//   TurboModule manager delegate is built — before any of its modules exists and before its bundle runs — as `ns-`
 //   and the first 16 hex digits of SHA-256 over the bundle URL's scheme, host, port and path (lower-cased; query,
 //   fragment and user info left out: the host rewrites the query and it names no project). A project served from the
 //   same address and path is the same project on iOS and Android.
@@ -39,7 +39,7 @@ internal object StorageNamespace {
 
   fun projectKey(bundleUrl: String): String = StorageSpace.projectKey(bundleUrl)
 
-  /** The namespace of a project bundle URL (`project-<16 hex>`). */
+  /** The namespace of a project bundle URL (`ns-<16 hex>`). */
   fun forBundleUrl(bundleUrl: String): String = StorageSpace.forBundleUrl(bundleUrl)
 
   /** An unbound runtime's namespace (not the app's, not registered): nothing is stored under it. */
@@ -48,7 +48,7 @@ internal object StorageNamespace {
   /** `namespace`, or StorageSpace.NoNamespaceException when it is unbound (a storage location is about to be used). */
   fun bound(namespace: String): String = StorageSpace.bound(namespace)
 
-  /** Called by the project host for its runtime's context before any module is created. */
+  /** Called by the embedder for its runtime's context before any module is created. */
   fun register(context: ReactContext, namespace: String) {
     synchronized(registered) { registered[context] = namespace }
   }

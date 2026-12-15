@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * The font table a host published in this runtime before the bundle ran: the host app's project host prelude
+ * The font table a host published in this runtime before the bundle ran: the app's embedder prelude
  * (internal to the theme, not a public export) leaves `fonts` on its mark (platform/src/hostPrelude.ts) — the project's
- * own table when the host has it, else the families the host app bundles — so a hosted project that mounts
+ * own table when the host has it, else the families the app bundles — so a namespaced runtime that mounts
  * `AstryxProvider` with no `fonts` prop resolves those faces instead of the system's, with no host code of its own. An explicit `fonts` prop
  * wins everywhere, and outside a prelude host there is no table (the standalone app passes its own, `SHELL_FONTS`).
  *

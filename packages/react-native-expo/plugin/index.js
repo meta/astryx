@@ -21,7 +21,7 @@
 // and the Gradle property `astryxCapabilities`; (2) writes the host declarations they need: iOS usage strings,
 // background modes, the web capability's keys, the required-reason API lines into Expo's privacy
 // manifest; Android `uses-permission`, the main activity's
-// `configChanges`, the project host capability's cleartext network config; (3) fails when a listed capability needs a purpose
+// `configChanges`, the embedder capability's cleartext network config; (3) fails when a listed capability needs a purpose
 // string that has neither a default nor an override; (4) writes nothing for capabilities not listed. It merges and never
 // replaces, and running it again changes nothing. Every write is one of the library's pure functions (its
 // platform/plugin/index.js, reached through its internal `internal/config-plugin` seam: core.js finds the installed library and checks
@@ -84,7 +84,7 @@ function withAstryxExpo(config, options) {
   const plugins = configPlugins(context.projectRoot);
   const {withInfoPlist, withAndroidManifest, withGradleProperties, withDangerousMod, WarningAggregator} = plugins;
   // What the app should read at prebuild, for both platforms: options the listing makes dead (`warnings`), an internal
-  // capability (declarations' `internal`: the project host) listed by an app it is not meant for, and a reserved
+  // capability (declarations' `internal`: the embedder) listed by an app it is not meant for, and a reserved
   // capability (accepted, nothing linked or declared). Expo's WarningAggregator is per platform (`addWarningIOS` /
   // `addWarningAndroid`; it has no platform-less call), and Expo evaluates the config several times before the mods,
   // so each list is added inside a mod of its platform — once per prebuild, and under `--platform ios` or `android` alone.

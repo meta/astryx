@@ -7,7 +7,7 @@
 // - Each update writes the props that changed through the generated AstryxIconViewHost, in spec order, then calls
 //   didUpdateProps once; the colour goes through the surface's UIColor setter, so a dynamic colour still follows light
 //   and dark.
-// - The surface asks about this view (its `ownerView`) for the runtime the icon belongs to: the project host's
+// - The surface asks about this view (its `ownerView`) for the runtime the icon belongs to: the embedder's
 //   resolver knows React Native's component views, not their subviews.
 // - Recycling (Fabric reuses views): prepareForRecycle clears the surface's image and URI.
 #import "AstryxIconView.h"

@@ -31,10 +31,10 @@
 // - Hardening (AstryxWebHardening.kt, src/web/hardening.ts): a document-start script in every frame removes
 //   RTCPeerConnection and its family and turns DNS prefetching off; every permission request (camera, microphone,
 //   protected media) is denied. Android's WebView has no setting that turns WebRTC off, so the script is the layer. A
-//   Hosted project's web view on a WebView without document-start scripts runs with JavaScript off (the page loads;
+//   Namespaced runtime's web view on a WebView without document-start scripts runs with JavaScript off (the page loads;
 //   onError and the log say why).
 // - Navigation: a main-frame navigation with a user gesture to an origin that is not allowed, and any non-web scheme,
-//   open outside the view (onWebOpenExternal). In the app's runtime: ACTION_VIEW. In a hosted project's runtime: the
+//   open outside the view (onWebOpenExternal). In the app's runtime: ACTION_VIEW. In a namespaced runtime: the
 //   project's Linking gate (AstryxProjectModules.kt `openLink`) — http(s) in a browser, mailto:, tel:, sms:,
 //   each after the person confirms; any other scheme (another app's, this app's own deep links) is dropped, and
 //   onWebOpenExternal fires only for a link that opened.
@@ -61,13 +61,13 @@
 // - Data (cookies, local storage, IndexedDB, cache): since revision 9 (AstryxWebStoreRule.kt) the app's runtime's
 //   shared-store views use the page profile `astryx-app-pages`, apart from WebView's default profile, whose
 //   CookieManager is React Native's cookie jar (fetch, AstryxCookies): AstryxWebData's clear and policy reach the page
-//   profile and never that jar. A hosted project's web view (its runtime's namespace, storage/StorageNamespace.kt)
+//   profile and never that jar. A namespaced runtime's web view (its runtime's namespace, storage/StorageNamespace.kt)
 //   gets the project's own AndroidX WebKit profile `astryx-<namespace>` (WebViewCompat.setProfile, set before anything
 //   else touches the view) — the same cookie store as the project's fetch (network/AstryxProjectNetworking.kt), by
 //   design. WebView's data directory itself is process-wide (setDataDirectorySuffix applies to the whole process before
 //   the first WebView), so profiles are the unit of separation. Without MULTI_PROFILE the app's view falls back to the
 //   default profile with no page storage (logged once; `AstryxWebViewInfo.pageProfile` is false) and a project's web
-//   view loads nothing and reports an error (the project host does not start a project on such a device anyway).
+//   view loads nothing and reports an error (the embedder does not start a project on such a device anyway).
 //   A shared-store view with no page storage drops its profile's HTTP cache when it goes (scrubPageCache).
 // - Revision 13 (content process end): the view React Native mounts (AstryxWebView) is a frame holding the page's engine
 //   view (AstryxWebEngine, the android.webkit.WebView), so a WebView whose renderer is gone can be dropped and a fresh one
@@ -127,7 +127,7 @@ import org.json.JSONObject
 
 private const val TAG = "AstryxWebView"
 
-/** The Linking module a hosted project's runtime registers (AstryxProjectPackage.kt). */
+/** The Linking module a namespaced runtime registers (AstryxProjectPackage.kt). */
 
 /** Non-web schemes a link may open by default (revision 4: allowedExternalSchemes absent). */
 private val DEFAULT_EXTERNAL_SCHEMES = setOf("mailto", "tel", "sms")
@@ -146,7 +146,7 @@ private fun originOf(uri: Uri?): String? {
  * renderer is gone is replaced by a fresh one with the same props (see the header).
  *
  * Another engine creates it with its own Context and drives it through [seamHost]: such a view belongs to the app's
- * runtime (a hosted project's runtime is React Native's), sends its events only to the sink the engine sets, and ends
+ * runtime (a namespaced runtime is React Native's), sends its events only to the sink the engine sets, and ends
  * with [drop].
  */
 @SuppressLint("ViewConstructor")
@@ -363,7 +363,7 @@ public class AstryxWebView(context: Context) : FrameLayout(context) {
     override fun didUpdateProps() = this@AstryxWebView.apply()
   }
 
-  /** Whether this is a hosted project's web view (fixed at creation: its runtime's namespace). */
+  /** Whether this is a namespaced runtime's web view (fixed at creation: its runtime's namespace). */
   internal val isProjectView: Boolean
     get() = namespace != StorageNamespace.APP
 
@@ -511,7 +511,7 @@ internal class AstryxWebEngine(context: Context, private val host: AstryxWebView
   private val namespace: String
     get() = host.namespace
 
-  /** Whether this is a hosted project's web view (fixed at creation: its runtime's namespace). */
+  /** Whether this is a namespaced runtime's web view (fixed at creation: its runtime's namespace). */
   internal val isProjectView: Boolean
     get() = namespace != StorageNamespace.APP
 
@@ -597,7 +597,7 @@ internal class AstryxWebEngine(context: Context, private val host: AstryxWebView
    */
   private var loadWaitsForSize = false
 
-  /** A hosted project's web view on a WebView without document-start scripts runs with JavaScript off (AstryxWebHardening). */
+  /** A namespaced runtime's web view on a WebView without document-start scripts runs with JavaScript off (AstryxWebHardening). */
   private val scriptsOff: Boolean =
       !AstryxWebHardening.scriptsAllowed(
           namespace != StorageNamespace.APP,
@@ -617,7 +617,7 @@ internal class AstryxWebEngine(context: Context, private val host: AstryxWebView
   /**
    * First, before any other WebView call: an ephemeral view gets a throwaway profile of its own; otherwise a shared-store
    * view uses its runtime's profile — the app's page profile `astryx-app-pages` (revision 9, AstryxWebStoreRule: apart
-   * from the default profile, whose cookies are React Native's jar) or a hosted project's `astryx-<namespace>`.
+   * from the default profile, whose cookies are React Native's jar) or a namespaced runtime's `astryx-<namespace>`.
    * Without MULTI_PROFILE the app's view falls back to the default profile with no page storage (logged once); a
    * project's loads nothing.
    */
@@ -1171,7 +1171,7 @@ internal class AstryxWebEngine(context: Context, private val host: AstryxWebView
       "block" -> return
     }
     if (namespace != StorageNamespace.APP) {
-      // A hosted project's page: the project's Linking gate (scheme allow-list, then the person confirms); anything
+      // A namespaced runtime's page: the project's Linking gate (scheme allow-list, then the person confirms); anything
       // else is dropped. No project Linking module (should not happen) fails closed.
       val linking = AstryxPlatformRegistry.externalLinkHandler()
       val runtime = reactContext?.reactApplicationContext
@@ -1386,7 +1386,7 @@ internal class AstryxWebEngine(context: Context, private val host: AstryxWebView
     }
 
     /**
-     * A server's client-certificate request (AstryxWebNavigation.identityNamespace, as iOS): a hosted project's web view
+     * A server's client-certificate request (AstryxWebNavigation.identityNamespace, as iOS): a namespaced runtime's web view
      * answers with the project's certificate bound to that host (the registered client certificate provider's; the same
      * key and chain its OkHttp clients present); the app's own web view with the `app` certificate only when the app
      * opted in to its runtime's certificates and only for the view's pinned origin; otherwise (or with no provider

@@ -3,7 +3,7 @@
 /**
  * `AstryxClipboard`: the system pasteboard. `write({text})` puts text on it and says whether it landed; `getString`
  * reads the current text (`value: null` for an empty or non-text pasteboard). Both answer `not-allowed` (a common
- * reason) in a hosted project the policy refused: a read the person declined, or a write the app's block override
+ * reason) in a namespaced runtime the policy refused: a read the person declined, or a write the app's block override
  * dropped — on a Clipboard 1 binary a dropped write still reads `ok` (its native write is void; the host alone learns
  * of it through its capability-denied event), which Clipboard 2's `write` fixes. Reading shows the system's paste notice
  * on iOS 16+ and Android 12+; apps read only on a person's action (the library's copy buttons never read). Without the
@@ -23,14 +23,14 @@ import {fail, ok, type AstryxResult} from '../result';
 /** The reason `AstryxClipboard` answers besides the common ones: the module is linked but this device has no pasteboard. */
 export type ClipboardReason = 'unavailable';
 /**
- * `write`'s result: `ok` once the text is on the pasteboard; `not-allowed` (a common reason) when the app's project host
+ * `write`'s result: `ok` once the text is on the pasteboard; `not-allowed` (a common reason) when the app's embedder
  * block override dropped it (Clipboard 2; a Clipboard 1 binary cannot tell and answers `ok`).
  */
 export type WriteTextResult = AstryxResult<
   Record<never, never>,
   ClipboardReason
 >;
-/** `not-allowed` (a common reason): a hosted project whose read the person declined, or the app blocked (README § project boundary). */
+/** `not-allowed` (a common reason): a namespaced runtime whose read the person declined, or the app blocked (README § project boundary). */
 export type GetStringResult = AstryxResult<
   {readonly value: string | null},
   ClipboardReason
@@ -41,7 +41,7 @@ export type ClipboardPattern = 'webURL' | 'webSearch' | 'number';
 /**
  * `detectPatterns`' answer: one key per requested pattern the platform could tell — `true` probably there, `false`
  * not — and the key left out when it cannot tell (Android: `webSearch` and `number` always, every key below Android 12;
- * a Clipboard 2 binary answers `unsupported`). `not-allowed` (a common reason): a hosted project's refused
+ * a Clipboard 2 binary answers `unsupported`). `not-allowed` (a common reason): a namespaced runtime's refused
  * `clipboard-read`.
  */
 export type DetectPatternsResult = AstryxResult<
@@ -60,12 +60,12 @@ export interface WriteTextRequest {
 
 export interface AstryxClipboardApi extends AstryxCapability {
   /**
-   * Replaces the pasteboard's contents with `text`. `ok` means it is there; `not-allowed` means the app's project host block
+   * Replaces the pasteboard's contents with `text`. `ok` means it is there; `not-allowed` means the app's embedder block
    * override dropped it (Clipboard 2 — a Clipboard 1 binary answers `ok` for a dropped write too); `unavailable`, no
    * pasteboard on this device.
    */
   write(request: WriteTextRequest): Promise<WriteTextResult>;
-  /** The pasteboard's text (`value: null` when empty or not text); `not-allowed` when a hosted project's read was refused. */
+  /** The pasteboard's text (`value: null` when empty or not text); `not-allowed` when a namespaced runtime's read was refused. */
   getString(): Promise<GetStringResult>;
   /**
    * Which of `patterns` the pasteboard probably holds, without reading its content or showing a paste notice (iOS 14+
@@ -150,7 +150,7 @@ export const AstryxClipboard: AstryxClipboardApi = {
         value: typeof value === 'string' && value.length > 0 ? value : null,
       });
     } catch (error) {
-      // A hosted project's refused read rejects natively with code `not-allowed` (the spec's type stays a string).
+      // A namespaced runtime's refused read rejects natively with code `not-allowed` (the spec's type stays a string).
       if (
         typeof error === 'object' &&
         error !== null &&

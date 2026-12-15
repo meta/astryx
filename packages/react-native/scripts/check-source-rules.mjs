@@ -570,8 +570,8 @@ export function checkSeamImports(repoRoot, roots, names) {
 export const SEAM_CONSUMERS = ['apps', 'packages/react-native/platform/src', 'samples'];
 
 // ---------------------------------------------------------------------------------------------------------------
-// Shims (there is no `./polyfills` entry): our own sources — the library (its hosted project runtime, which
-// installs them, included), the platform, the project host's wrapper package and the doc app — never rely
+// Shims (there is no `./polyfills` entry): our own sources — the library (its namespaced runtime, which
+// installs them, included), the platform, the embedder's wrapper package and the example app — never rely
 // on the runtime shims an app may or may not install: no `globalThis.crypto`
 // (or a bare `crypto.getRandomValues` / `crypto.randomUUID` / `crypto.subtle`) and no fetch `redirect: 'error' |
 // 'manual'`. Call AstryxCrypto, or check the response yourself. The installers themselves (platform/src/crypto/crypto.ts,
@@ -586,7 +586,7 @@ const SHIM_INSTALLERS = /(^|\/)platform\/src\/(?:crypto\/crypto\.ts|network\/fet
 /**
  * Our sources the shim rule reads (repository-relative), plus the roots a
  * repository lists for it in `scripts/source-rule-roots.json` (`shimSources`), where that file exists: other packages
- * of the repository that run in a project's runtime.
+ * of the repository that run in a namespaced runtime.
  */
 export const SHIM_SOURCES = ['packages/react-native/src', 'packages/react-native/platform/src', ...repositoryRoots('shimSources'), ...docAppPaths('src')];
 

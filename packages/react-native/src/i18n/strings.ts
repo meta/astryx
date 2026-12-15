@@ -300,7 +300,7 @@ export interface Strings {
   readonly copy: string;
   readonly copyCode: string;
   readonly copied: string;
-  /** PasteButton's words where the system's paste control is not used (Android, iOS before 16, a hosted project). */
+  /** PasteButton's words where the system's paste control is not used (Android, iOS before 16, a namespaced runtime). */
   readonly paste: string;
   /** ChatMessageActions (library addition): the row's name and its preset actions (Good/Bad are feedback toggles). */
   readonly messageActions: string;

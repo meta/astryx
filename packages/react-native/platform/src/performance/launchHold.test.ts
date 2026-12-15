@@ -3,7 +3,7 @@
 /**
  * The launch hold's JavaScript side (launchHold.ts): reportFirstContent tells the Android shell once per runtime (the
  * router's first focused layout or markFirstFrame, whichever is first), platformInitialURL reads the launch URL
- * synchronously; both are no-ops without the module (iOS, an older binary) and in a hosted project's runtime.
+ * synchronously; both are no-ops without the module (iOS, an older binary) and in a namespaced runtime.
  */
 import {
   claimFirstContentReport,
@@ -76,7 +76,7 @@ describe('reportFirstContent', () => {
     expect(() => reportFirstContent()).not.toThrow();
   });
 
-  it("does nothing in a hosted project's runtime (the launch window is the app's)", () => {
+  it("does nothing in a namespaced runtime (the launch window is the app's)", () => {
     setHostPreludeForTesting({version: 1});
     reportFirstContent();
     expect(launch.module!.firstContent).not.toHaveBeenCalled();
@@ -132,7 +132,7 @@ describe('claimFirstContentReport', () => {
     expect(() => claimFirstContentReport()).not.toThrow();
   });
 
-  it("does nothing in a hosted project's runtime", () => {
+  it('does nothing in a namespaced runtime', () => {
     setHostPreludeForTesting({version: 1});
     claimFirstContentReport();
     expect(launch.module!.holdUntilFirstContent).not.toHaveBeenCalled();

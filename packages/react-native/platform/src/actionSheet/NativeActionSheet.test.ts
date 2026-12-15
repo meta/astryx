@@ -75,7 +75,7 @@ describe('nativeActionSheet', () => {
       'utf8',
     );
     expect(module).toContain('@synthesize viewRegistry_DEPRECATED');
-    // The runtime's namespace decides (a hosted project never gets the key window's top-most controller, ).
+    // The runtime's namespace decides (a namespaced runtime never gets the key window's top-most controller, ).
     // The work sits in the seam service; the module hands it its namespace and a presenter over its view registry.
     expect(service).toContain(
       '_presenterProvider(request.rootTag, _namespaceProvider(), &owner)',
@@ -96,7 +96,7 @@ describe('nativeActionSheet', () => {
       'utf8',
     );
     expect(helper).toContain('viewForReactTag:rootTag');
-    // Over a shown hosted project the key window is the project's: the app runtime's fallback is the chrome window then.
+    // Over a shown namespaced runtime the key window is the project's: the app runtime's fallback is the chrome window then.
     expect(helper).toContain(
       'return AstryxAppPresenterOverProject(RCTKeyWindow()) ?: RCTPresentedViewController();',
     );

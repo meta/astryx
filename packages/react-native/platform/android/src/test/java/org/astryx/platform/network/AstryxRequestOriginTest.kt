@@ -46,8 +46,8 @@ class AstryxRequestOriginTest {
     assertNull(withRecord.header(AstryxRequestOrigin.MODE_HEADER))
     val none = AstryxRequestOrigin.withOrigin(asked, null)
     assertNull(none.header("Origin"))
-    AstryxRequestOrigin.record("project-test", "http://127.0.0.1:8082/index.bundle?platform=android")
-    assertEquals("http://127.0.0.1:8082", AstryxRequestOrigin.recorded("project-test"))
+    AstryxRequestOrigin.record("ns-test", "http://127.0.0.1:8082/index.bundle?platform=android")
+    assertEquals("http://127.0.0.1:8082", AstryxRequestOrigin.recorded("ns-test"))
   }
 
   @Test

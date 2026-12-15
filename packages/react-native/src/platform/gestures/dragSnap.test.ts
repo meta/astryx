@@ -207,7 +207,7 @@ describe("dragSnapRelease: UIKit's sheet on iOS, one stop per fling (Material) o
 
   it("iOS: lands where UIKit's sheet lands over its measured releases (SheetProbe, four stop spacings)", () => {
     jest.replaceProperty(Platform, 'OS', 'ios');
-    // UIKit's non-modal sheet under the XCUITest finger (the doc app's UI test InlineSheetDragTests on iPhone 17 Pro,
+    // UIKit's non-modal sheet under the XCUITest finger (the example app's UI test InlineSheetDragTests on iPhone 17 Pro,
     // iOS 26.2, cloud-Mac new-366b/f/g/h): per row the release position as the pan places it (its translation; offsets
     // from the top stop) and the stop the drag began at, the pan's release velocity (pt/ms, the probe's readout) and the
     // stop UIKit settled on.

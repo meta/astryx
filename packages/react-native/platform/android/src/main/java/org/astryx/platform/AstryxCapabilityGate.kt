@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // Lab code: not a support claim. The project boundary's seam in core (W2b): the gate every module calls before it does
-// something a hosted project may not be allowed to do. The capability tokens and what a consent request adds live in
+// something a namespaced runtime may not be allowed to do. The capability tokens and what a consent request adds live in
 // AstryxProjectCapability.kt, with no engine type. The policy itself (the table, the sheet, remembered answers) is
-// whatever AstryxPlatformRegistry holds as CAPABILITY_POLICY — the project host's when it is linked; none registered
+// whatever AstryxPlatformRegistry holds as CAPABILITY_POLICY — the embedder's when it is linked; none registered
 // means everything is allowed. The app's own runtime is never gated.
 package org.astryx.platform
 

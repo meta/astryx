@@ -1,6 +1,6 @@
 Export hermes::compileJS from hermesvm
 
-A project host's compile cache compiles accepted project source to
+An embedder's compile cache compiles accepted project source to
 bytecode with the app's own VM. hermesvm already contains the compiler (it compiles source lazily); this only links
 compileJS_obj into the VM library and marks compileJS (and its diagnostic interface) HERMES_EXPORT. No behaviour
 change for anything else; bytecode version, JSI ABI and every other export are unchanged.

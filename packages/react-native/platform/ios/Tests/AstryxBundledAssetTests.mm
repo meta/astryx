@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // AstryxFiles `readBundledAsset` (version 4; ios/files/AstryxBundledAsset.h): the app's runtime reads its package and
-// its file bundle's `assets/` folder and nothing else (a `..` or a symlink cannot leave them); a hosted project reads
+// its file bundle's `assets/` folder and nothing else (a `..` or a symlink cannot leave them); a namespaced runtime reads
 // only files it may read (its own cache) and its own sealed files, never the app package (refused before any existence
 // check); encodings, a missing file, and a large file read whole. The Android twin is
 // android/src/test/java/org/astryx/platform/storage/BundledAssetRouteTest.kt.
@@ -27,7 +27,7 @@
   [NSFileManager.defaultManager createDirectoryAtURL:[_package URLByAppendingPathComponent:@"assets/src" isDirectory:YES] withIntermediateDirectories:YES attributes:nil error:nil];
   [@"{\"probe\":1}" writeToURL:[_package URLByAppendingPathComponent:@"assets/src/data.json"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
   [@"secret" writeToURL:[_root URLByAppendingPathComponent:@"outside.txt"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
-  _project = [@"project-test" stringByAppendingString:[NSUUID.UUID.UUIDString substringToIndex:8]];
+  _project = [@"ns-test" stringByAppendingString:[NSUUID.UUID.UUIDString substringToIndex:8]];
 }
 
 - (void)tearDown
@@ -92,7 +92,7 @@
   XCTAssertEqualObjects([self read:@"app" uri:[update URLByAppendingPathComponent:@"assets/near.txt"].absoluteString encoding:nil bundle:[NSURL URLWithString:@"http://localhost:8081/index.bundle"]][@"reason"], @"not-allowed");
 }
 
-- (void)testAProjectCannotReadTheHostAppsAsset
+- (void)testANamespacedRuntimeCannotReadTheAppsAsset
 {
   NSString *uri = [_package URLByAppendingPathComponent:@"assets/src/data.json"].absoluteString;
   XCTAssertEqualObjects([self read:_project uri:uri encoding:nil bundle:nil][@"reason"], @"not-allowed");
@@ -101,7 +101,7 @@
   XCTAssertEqualObjects([self read:_project uri:[NSBundle.mainBundle.bundleURL URLByAppendingPathComponent:@"Info.plist"].absoluteString encoding:nil bundle:nil][@"reason"], @"not-allowed");
   XCTAssertEqualObjects([self read:_project uri:[_package URLByAppendingPathComponent:@"assets/none.json"].absoluteString encoding:nil bundle:nil][@"reason"], @"not-allowed");
   // Another project's cache is not its own.
-  NSURL *other = [AstryxFilesCacheDirectoryForNamespace(@"project-other") URLByAppendingPathComponent:@"x.json"];
+  NSURL *other = [AstryxFilesCacheDirectoryForNamespace(@"ns-other") URLByAppendingPathComponent:@"x.json"];
   XCTAssertEqualObjects([self read:_project uri:other.absoluteString encoding:nil bundle:nil][@"reason"], @"not-allowed");
 }
 
@@ -115,7 +115,7 @@
   XCTAssertEqualObjects([self read:_project uri:[directory URLByAppendingPathComponent:@"none.json"].absoluteString encoding:nil bundle:nil][@"reason"], @"missing-file");
   // Its sealed files from its own table; the app runtime and another project get none.
   XCTAssertEqualObjects([self read:_project uri:@"astryx-sealed://project/assets/sealed.json" encoding:nil bundle:nil][@"data"], @"sealed");
-  XCTAssertEqualObjects([self read:@"project-other" uri:@"astryx-sealed://project/assets/sealed.json" encoding:nil bundle:nil][@"reason"], @"missing-file");
+  XCTAssertEqualObjects([self read:@"ns-other" uri:@"astryx-sealed://project/assets/sealed.json" encoding:nil bundle:nil][@"reason"], @"missing-file");
   XCTAssertEqualObjects([self read:@"app" uri:@"astryx-sealed://project/assets/sealed.json" encoding:nil bundle:nil][@"reason"], @"not-allowed");
 }
 

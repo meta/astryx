@@ -96,7 +96,7 @@ export type RouterStateSource = {
   canOpenPath(path: string): boolean;
 };
 
-/** The host bridge host chrome (a project host, the doc app) reads: `globalThis[Symbol.for('astryx.routerState')]`. */
+/** The host bridge host chrome (an embedder, the example app) reads: `globalThis[Symbol.for('astryx.routerState')]`. */
 export type RouterStateBridge = Readonly<{
   revision: typeof RouterStateRevision;
   get: RouterStateSource['getRouterState'];
@@ -457,7 +457,7 @@ export type RouterStateHostOptions = {
 
 /**
  * Host seam: publishes the bridge at `globalThis[Symbol.for('astryx.routerState')]` and returns it. Only a host calls
- * this (host chrome, the doc app); an app's mount never publishes. A hosted project runs in its own
+ * this (host chrome, the example app); an app's mount never publishes. A namespaced runtime runs in its own
  * runtime and never reaches this runtime's bridge; within one runtime the bridge follows one root (`root`, else the
  * first outermost root), and roots mounted later never take it over.
  */

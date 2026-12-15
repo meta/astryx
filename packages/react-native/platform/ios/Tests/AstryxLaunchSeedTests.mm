@@ -90,7 +90,7 @@ static NSDictionary *_Nullable AstryxReadConstantsOffMain(id<AstryxConstantsRead
 
 - (void)testASecondReadAnswersFromTheRecordWithoutTheMainThread
 {
-  // The record stays once filled: every later read of either module, from any runtime (a hosted project's module
+  // The record stays once filled: every later read of either module, from any runtime (a namespaced runtime's module
   // instance too), answers from it.
   if (!AstryxSafeAreaHasRecord()) {
     AstryxSafeAreaSeedRecord();

@@ -39,7 +39,7 @@ internal enum class ProjectCapabilityDecision(val token: String) {
   }
 }
 
-/** Why a call was denied (the project host's denial event's `reason`). */
+/** Why a call was denied (the embedder's denial event's `reason`). */
 internal enum class ProjectDenial(val token: String) {
   BLOCKED("blocked"),
   CONSENT_REFUSED("consent-refused"),
@@ -75,4 +75,4 @@ public data class ConsentRequest internal constructor(
 
 /** The message a refused call carries (`reason: 'not-allowed'`): blocked by the policy, or refused by the person. */
 internal fun notAllowedMessage(capability: ProjectCapability, reason: ProjectDenial): String =
-    if (reason == ProjectDenial.BLOCKED) "This hosted project may not ${capability.action}." else "The person did not allow this hosted project to ${capability.action}."
+    if (reason == ProjectDenial.BLOCKED) "This runtime may not ${capability.action}." else "The person did not allow this runtime to ${capability.action}."

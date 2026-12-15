@@ -202,9 +202,9 @@ internal class AstryxAudioWork(private val host: AstryxModuleHost) : AudioSeam {
   override fun appendLevelsBytes(request: AstryxAudioSeamLevelsBytesRequest, promise: AstryxSeamPromise<AstryxAudioSeamLevelsBytesResult>) = stageLevelBytes(request, promise)
 
   override fun setAudioMode(request: AstryxAudioSeamModeRequest, promise: AstryxSeamPromise<AstryxAudioSeamModeResult>) {
-    // The policy is the process's: only the app's own runtime sets it (a hosted project plays inside the app's policy).
+    // The policy is the process's: only the app's own runtime sets it (a namespaced runtime plays inside the app's policy).
     if (host.namespace != "app") {
-      promise.resolve(AstryxAudioSeamModeResult("error", "not-allowed", "A hosted project may not change the app's audio mode"))
+      promise.resolve(AstryxAudioSeamModeResult("error", "not-allowed", "A namespaced runtime may not change the app's audio mode"))
       return
     }
     if (!AudioModes.isValid(request)) {
@@ -257,10 +257,10 @@ internal class AstryxAudioWork(private val host: AstryxModuleHost) : AudioSeam {
     main.post { entries[request.playerId]?.let { MediaTracks.setMaxBitrate(it.player, request.bitrate) } }
   }
 
-  // Feature `cache`: the app's media cache (MediaCache); a hosted project neither fills nor reads it.
+  // Feature `cache`: the app's media cache (MediaCache); a namespaced runtime neither fills nor reads it.
   override fun preload(request: AstryxAudioSeamPreloadRequest, promise: AstryxSeamPromise<AstryxAudioSeamCacheResult>) {
     val uri = Uri.parse(request.uri)
-    if (host.namespace != "app") return promise.resolve(AstryxAudioSeamCacheResult("error", "not-allowed", "The media cache is the app's; a hosted project does not fill it"))
+    if (host.namespace != "app") return promise.resolve(AstryxAudioSeamCacheResult("error", "not-allowed", "The media cache is the app's; a namespaced runtime does not fill it"))
     if (uri.scheme != "https" && uri.scheme != "http") return promise.resolve(AstryxAudioSeamCacheResult("error", "bad-source", "preload takes an http(s) URL"))
     cacheWork.execute {
       val failure = runCatching { MediaCache.preload(context, uri) }.exceptionOrNull()
@@ -380,7 +380,7 @@ internal class AstryxAudioWork(private val host: AstryxModuleHost) : AudioSeam {
     }
   }
 
-  /** The Now Playing words of a queue item as Media3 metadata (a hosted project's artwork only from files it may read). */
+  /** The Now Playing words of a queue item as Media3 metadata (a namespaced runtime's artwork only from files it may read). */
   private fun metadataOf(item: AstryxAudioSeamQueueItem): MediaMetadata {
     val metadata = MediaMetadata.Builder()
     item.title.takeIf { it.isNotEmpty() }?.let { metadata.setTitle(it) }
@@ -478,7 +478,7 @@ internal class AstryxAudioWork(private val host: AstryxModuleHost) : AudioSeam {
               .setSeekBackIncrementMs(skipMs)
               .setSeekForwardIncrementMs(skipMs)
               .setHandleAudioBecomingNoisy(true)
-      // Feature `cache`: the app's media cache (a hosted project's `cache` is ignored).
+      // Feature `cache`: the app's media cache (a namespaced runtime's `cache` is ignored).
       if (request.cache == true && host.namespace == "app") builder.setMediaSourceFactory(DefaultMediaSourceFactory(MediaCache.dataSourceFactory(context)))
       // Feature `forward-buffer`: the most buffered ahead (and no more than that kept before playback starts).
       request.forwardBuffer?.takeIf { it > 0 }?.let { seconds ->
@@ -841,7 +841,7 @@ internal class AstryxAudioWork(private val host: AstryxModuleHost) : AudioSeam {
     if (uri.isEmpty()) return null
     val parsed = Uri.parse(uri)
     if (!parsed.scheme.isNullOrEmpty()) {
-      // A hosted project plays only local files it may read (network/AstryxProjectFiles.kt).
+      // A namespaced runtime plays only local files it may read (network/AstryxProjectFiles.kt).
       return if (AstryxProjectFiles.isAllowedLocalUri(context, host.namespace, uri)) parsed else null
     }
     val context = context
@@ -879,7 +879,7 @@ internal class AstryxAudioWork(private val host: AstryxModuleHost) : AudioSeam {
 
     /**
      * The open player named `id` when the runtime that opened it is `runtime` (AstryxModuleHost.runtime, compared by
-     * identity), else null: a hosted project's video view naming the app's player id attaches nothing, and the app's view
+     * identity), else null: a namespaced runtime's video view naming the app's player id attaches nothing, and the app's view
      * never shows a project's player. Main thread.
      */
     fun playerFor(id: String, runtime: Any): ExoPlayer? = players.playerFor(id) { owner -> owner.runtime === runtime }

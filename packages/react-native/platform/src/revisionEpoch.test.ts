@@ -146,7 +146,7 @@ test('a missing feature warns once per feature and process', () => {
   }
 });
 
-test('the warning names the remedy for its host: rebuild an app, update the host app of a hosted project', () => {
+test('the warning names the remedy for its host: rebuild an app, update the app of a namespaced runtime', () => {
   const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
   try {
     resetContractFeatureWarningsForTesting();
@@ -166,7 +166,7 @@ test('the warning names the remedy for its host: rebuild an app, update the host
       'a popStart listener hears nothing',
     );
     expect(warn.mock.calls[1]![0]).toContain(
-      'Update the host app to its current version.',
+      'Update the app to its current version.',
     );
     expect(warn.mock.calls[1]![0]).not.toContain('Rebuild');
   } finally {

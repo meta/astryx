@@ -34,7 +34,7 @@ NS_ASSUME_NONNULL_BEGIN
 /**
  * The engine's view this view sits in, when the engine wraps it in a view of its own (React Native's component view);
  * nil when the engine hosts this view directly. The platform asks about it, not this view, which runtime the
- * presentation is for (a hosted project's presentations are the project's) and where it presents from.
+ * presentation is for (a namespaced runtime's presentations are the project's) and where it presents from.
  */
 @property (nonatomic, weak, nullable) UIView *ownerView;
 /** The engine placed the host in its page (NO: it left; a presented host then dismisses). */

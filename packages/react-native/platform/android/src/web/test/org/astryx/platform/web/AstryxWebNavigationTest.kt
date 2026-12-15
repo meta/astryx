@@ -71,9 +71,9 @@ class AstryxWebNavigationTest {
     assertNull(AstryxWebNavigation.identityNamespace("app", "app", true, "https://intranet.example.com", "https://api.intranet.example.com"))
     assertNull(AstryxWebNavigation.identityNamespace("app", "app", true, null, origin))
     assertNull(AstryxWebNavigation.identityNamespace("app", "app", false, "https://www.example.com", origin))
-    // A hosted project's view presents nothing on Android (WebView's answer table is process-wide; redirect hops pass no hook).
-    assertNull(AstryxWebNavigation.identityNamespace("project-ab12", "app", false, null, "https://other.example.com"))
-    assertNull(AstryxWebNavigation.identityNamespace("project-ab12", "app", true, "https://other.example.com", "https://other.example.com"))
+    // A namespaced runtime's view presents nothing on Android (WebView's answer table is process-wide; redirect hops pass no hook).
+    assertNull(AstryxWebNavigation.identityNamespace("ns-ab12", "app", false, null, "https://other.example.com"))
+    assertNull(AstryxWebNavigation.identityNamespace("ns-ab12", "app", true, "https://other.example.com", "https://other.example.com"))
   }
 
   @Test

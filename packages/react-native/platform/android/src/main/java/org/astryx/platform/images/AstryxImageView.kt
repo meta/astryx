@@ -17,7 +17,7 @@
 // - `blurhash` / `thumbhash` (AstryxImageHash.kt): decoded on the main thread (a 32-pixel picture) when set, and drawn
 //   while no picture is: before the first load, and from a new source's start until its picture arrives, which then
 //   cross-fades over it. A blurhash fills the view; a thumbhash keeps its aspect ratio under `fit` and `position`.
-// - A hosted project's runtime (StorageNamespace of the view's runtime): nothing loads, onImageError `not-allowed` (the
+// - A namespaced runtime (StorageNamespace of the view's runtime): nothing loads, onImageError `not-allowed` (the
 //   library's Image then renders React Native's Image under the project's own image pipeline).
 package org.astryx.platform.images
 
@@ -309,7 +309,7 @@ public class AstryxImageView(context: ThemedReactContext) : View(context) {
     val react = runtime()
     if (react != null && StorageNamespace.of(react) != StorageNamespace.APP) {
       show(null, fade = false)
-      eventSink?.onImageError("not-allowed", "A hosted project's images load through its own image pipeline")
+      eventSink?.onImageError("not-allowed", "A namespaced runtime's images load through its own image pipeline")
       return
     }
     val builder = builderFor(next)

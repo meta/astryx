@@ -78,7 +78,7 @@
           "type": "boolean"
         },
         "imagePipeline": {
-          "description": "The app's image pipeline with the project guard (core's install hook, set up by the generated shell's AstryxReactApplication or the project host's initializer; on when the package is linked). `false` writes the `<application>` meta-data org.astryx.platform.imagePipeline = disabled (the app then configures Fresco itself, AstryxImagePipeline.config in hand), `true` writes on; unset leaves the app's own entry.",
+          "description": "The app's image pipeline with the project guard (core's install hook, set up by the generated shell's AstryxReactApplication or the embedder's initializer; on when the package is linked). `false` writes the `<application>` meta-data org.astryx.platform.imagePipeline = disabled (the app then configures Fresco itself, AstryxImagePipeline.config in hand), `true` writes on; unset leaves the app's own entry.",
           "type": "boolean"
         }
       }

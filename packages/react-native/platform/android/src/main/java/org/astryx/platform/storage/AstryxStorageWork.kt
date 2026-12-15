@@ -3,8 +3,8 @@
 // Lab code: not a support claim. AstryxStorage's work behind its native seam (the generated AstryxStorageModule
 // interface), with no engine type: an async string key-value store kept as files in the app's internal storage
 // (`<filesDir>/AstryxStorage/<namespace>/<sha256(key)>.value` and `….key`), each write atomic (AtomicFile), on the one
-// storage thread (StorageSpace). The namespace is the calling runtime's (its AstryxModuleHost): `app`, or a hosted
-// project's own `project-<hash>`. No limits of the module's own: a value is bounded by the free space of the data
+// storage thread (StorageSpace). The namespace is the calling runtime's (its AstryxModuleHost): `app`, or a namespaced
+// runtime's own `ns-<hash>`. No limits of the module's own: a value is bounded by the free space of the data
 // partition and by memory.
 package org.astryx.platform.storage
 
@@ -103,7 +103,7 @@ internal class AstryxStorageWork(private val host: AstryxModuleHost) : StorageSe
         writeResult("ok")
       }
 
-  // Version 2 (the app's runtime only, as on iOS): removes what one hosted project stored — its AstryxStorage values,
+  // Version 2 (the app's runtime only, as on iOS): removes what one namespaced runtime stored — its AstryxStorage values,
   // AstryxSecureStorage secrets and Keystore keys, AstryxFiles cache, cookies, downloaded bundle and image cache, and
   // its web view profile (AstryxProjectData.kt).
   override fun clearProjectData(request: AstryxStorageSeamProjectDataRequest, promise: AstryxSeamPromise<AstryxStorageSeamProjectDataResult>) {
@@ -117,16 +117,16 @@ internal class AstryxStorageWork(private val host: AstryxModuleHost) : StorageSe
       return
     }
     val ns = StorageSpace.forBundleUrl(url)
-    // Off the storage thread: the project host's clearer waits (up to 5 s) for the web profile's deletion on the main
+    // Off the storage thread: the embedder's clearer waits (up to 5 s) for the web profile's deletion on the main
     // thread, and other runtimes' storage calls must not queue behind that wait; its file removals go back through
     // `StorageSpace.sync`, so they stay serialized with storage I/O and only the wait is detached. The promise
     // resolves once the web profile is gone too, as iOS's does.
     StorageSpace.runDetachedSeam(promise) {
-      // Every package's stores for that namespace, through core's registry (the project host's package registers its project
+      // Every package's stores for that namespace, through core's registry (the embedder's package registers its project
       // data clearer: the namespace's storage, secrets, files, caches, identities and web profile).
       StorageSpace.takeClearNote(ns)
       org.astryx.platform.AstryxPlatformRegistry.clearNamespace(context, ns)
-      // `isWebDataCleared` is false when the web profile's deletion failed or its wait timed out (the project host's clearer
+      // `isWebDataCleared` is false when the web profile's deletion failed or its wait timed out (the embedder's clearer
       // reports it): the typed partial outcome; `message` stays the failure field. A profile still in use counts as
       // cleared (its cookies and web storage were removed).
       val note = StorageSpace.takeClearNote(ns)

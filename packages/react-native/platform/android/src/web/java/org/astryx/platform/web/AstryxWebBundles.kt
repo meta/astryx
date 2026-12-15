@@ -11,7 +11,7 @@
 //   (`astryx-bundle://<name>/…`) in every event (`eventUrl`), so an app compares one origin on both platforms.
 // - The registry: `register({name, resource})` records a folder of the app's assets (`assets/<resource>/`, placed by
 //   the shell generator's `astryx.shell.resources`) under the calling runtime's namespace; only the `app` runtime may
-//   (a hosted project would otherwise serve the host app's own assets into its page). A view applies a bundle only
+//   (a namespaced runtime would otherwise serve the app's own assets into its page). A view applies a bundle only
 //   when its own runtime registered it. `remove` forgets it (mounted views keep their record).
 // - The byte route (step B, AstryxWebBundleRequests.kt): `/_app/<path>` → `onRequest` on the runtime's module →
 //   `respond`/`write`/`end`, answered on WebView's I/O thread through AstryxWebBundleRouter.

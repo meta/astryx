@@ -669,7 +669,7 @@ static char AstryxChromeTintedBarKey;
   }
 }
 
-/** The screen's runtime namespace (a hosted project's), or nil for the app's. */
+/** The screen's runtime namespace (a namespaced runtime's), or nil for the app's. */
 - (NSString *)runtimeNamespace
 {
   return AstryxNavigationRuntimeNamespace(_view);

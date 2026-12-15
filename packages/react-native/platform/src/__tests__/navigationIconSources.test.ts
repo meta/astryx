@@ -66,7 +66,7 @@ describe('navigation icon sources', () => {
     );
   });
 
-  it('both hosts resolve the namespace through the shared rule (a lookup miss inside a project host is a project)', () => {
+  it('both hosts resolve the namespace through the shared rule (a lookup miss inside an embedder is a project)', () => {
     for (const name of [
       'AstryxStackScreenChrome.mm',
       'AstryxTabScreenSurfaceView.mm',

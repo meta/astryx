@@ -17,7 +17,7 @@ BOOL AstryxViewBelongsToProject(UIView *view)
   NSString *ns = resolve != nil ? resolve(view) : nil;
   if (ns != nil) return ![ns isEqualToString:@"app"];
   // The resolver had no answer: a view in a project's own window (where a project draws since the project window), under
-  // a project's boundary controller, or inside a project host view (the embedded path) is a project's all the same.
+  // a project's boundary controller, or inside an embedder view (the embedded path) is a project's all the same.
   if ([view.window isKindOfClass:AstryxProjectWindow.class]) return YES;
   if (AstryxBoundaryForView(view) != nil) return YES;
   return NO;

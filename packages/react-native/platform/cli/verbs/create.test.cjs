@@ -98,7 +98,7 @@ test('parseCreate: the verb, the name, every option, and what is refused', () =>
   assert.equal(create.parseCreate(['a', '--dir', 'apps'], '/work').dir, path.resolve('/work/apps'), '--dir resolves against the io cwd');
 });
 
-/** The templates generated from the doc app's showcase apps (scripts/generate-create-templates.mjs): their App.tsx renders the showcase. */
+/** The templates generated from the example app's showcase apps (scripts/generate-create-templates.mjs): their App.tsx renders the showcase. */
 const SHOWCASE_TEMPLATES = create.SHOWCASE_TEMPLATES;
 
 test('the templates: starter first, then artifacts-lite, the showcase templates and tabs, each over common', () => {

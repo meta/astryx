@@ -6,7 +6,7 @@
 // (Astryx*Work) gets its runtime's namespace from its AstryxModuleHost and uses this object for the rest.
 //
 // Which runtime has which namespace is the engine's business. React Native's half is StorageNamespace.kt (the
-// namespace of a React context, the project host's registrations, and the forms of `run` that settle a React Native
+// namespace of a React context, the embedder's registrations, and the forms of `run` that settle a React Native
 // promise); another engine answers its own `AstryxModuleHost.namespace` (`app` for its app runtime).
 package org.astryx.platform.storage
 
@@ -47,10 +47,10 @@ internal object StorageSpace {
     return "$scheme://$host$port${uri.encodedPath ?: ""}".lowercase()
   }
 
-  /** The prefix of a hosted project's namespace: the prefix, then 16 hex characters of the project's key. */
-  const val PROJECT_PREFIX: String = "project-"
+  /** The prefix of a namespaced runtime's namespace: the prefix, then 16 hex characters of the project's key. */
+  const val PROJECT_PREFIX: String = "ns-"
 
-  /** The namespace of a project bundle URL (`project-<16 hex>`). */
+  /** The namespace of a project bundle URL (`ns-<16 hex>`). */
   fun forBundleUrl(bundleUrl: String): String = PROJECT_PREFIX + sha256(projectKey(bundleUrl)).take(16)
 
   /** The namespace of a runtime nobody registered (`unbound-<16 hex>` of `identity`): nothing is stored under it. */

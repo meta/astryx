@@ -10,7 +10,7 @@
 // is pending) leaves the window — the snapshot of a half-gone sheet — over the app, taking every tap, until something
 // else happens to dismiss it (16–25 s in the evidence).
 //
-// The rule here, for the library's own Modal hosts (the platform's modal host and the project host's project host, subclasses
+// The rule here, for the library's own Modal hosts (the platform's modal host and the embedder's embedder, subclasses
 // of React Native's class that call AstryxModalHostOwnerGone from their own didMoveToSuperview, prepareForRecycle and
 // invalidate; nothing changes React Native's class at runtime, and its own Modal keeps its behaviour, filed upstream):
 // when the host leaves its superview, or is recycled or invalidated, a window it still presents goes —
@@ -78,7 +78,7 @@ static void AstryxRemoveDismissalSnapshots(UIViewController *controller)
   }
 }
 
-/** A live window presented above `controller` (a sheet opened from it, another Modal, an alert, a hosted project's window). */
+/** A live window presented above `controller` (a sheet opened from it, another Modal, an alert, a namespaced runtime's window). */
 static BOOL AstryxHasLiveWindowAbove(UIViewController *controller)
 {
   UIViewController *above = controller.presentedViewController;
@@ -168,7 +168,7 @@ BOOL AstryxWindowOwnerGone(UIViewController *controller, BOOL dismissKeepsWindow
 BOOL AstryxModalHostOwnerGone(RCTModalHostViewComponentView *host)
 {
   __weak RCTModalHostViewComponentView *weakHost = host;
-  // The platform's modal host hands the windows above down; React Native's own (and the project host's) would take them along.
+  // The platform's modal host hands the windows above down; React Native's own (and the embedder's) would take them along.
   BOOL handsDown = [host isKindOfClass:NSClassFromString(@"AstryxModalHostView")];
   return AstryxWindowOwnerGone(AstryxModalHostController(host), handsDown, ^(UIViewController *controller) {
     // The host's own dismissal while it exists (the platform host's hand-down keeps the windows above it).

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // Lab code: not a support claim. The app's live activities, tracked from process start (AstryxPlatformInitializer, a
-// content provider in core's manifest): a hosted project's runtime has no current activity, so a view finds the window
+// content provider in core's manifest): a namespaced runtime has no current activity, so a view finds the window
 // it is shown in (the web view's preventsCapture) and a system dialog finds the activity in front (useSystemIdentity's
 // picker) here, and the safe-area module's live window metrics follow the activity in front
 // (safeArea/SafeAreaSnapshot.kt). Platform-internal (public for the capability source sets).
@@ -9,7 +9,7 @@ package org.astryx.platform
 
 
 /**
- * The app's live activities (weakly held), so a view can find the window it is shown in: a hosted project's runtime
+ * The app's live activities (weakly held), so a view can find the window it is shown in: a namespaced runtime
  * has no current activity, and its views' contexts are the application's.
  */
 internal object AstryxActivities {

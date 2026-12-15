@@ -21,7 +21,7 @@ AstryxPhotoLibrary (photo access, newest-first pages, export to files, change ev
 - `PhotoThumbnail assetId=…`: the asset's picture decoded natively at the view's size, off the main thread, through one process-wide memory cache keyed by asset and size (iOS also PhotoKit's caching image manager); a cell that leaves the screen cancels its request. No picture crosses JavaScript.
 - `exportAssets(ids, {format, maxPixels, quality, allowNetwork, signal, onProgress})`: each asset to a file in the runtime's AstryxFiles cache (`photo-<sha256 hex>.<ext>`; the cache's `clear` removes them). `jpeg` (default): images as upright JPEGs, longest side at most `maxPixels`; videos as MP4 (iOS re-encodes a QuickTime movie; Android copies the stored file and reports its own type when it is not MP4 — no transcoding on Android). `original`: the stored bytes. iOS downloads iCloud-only originals when `allowNetwork` (default true), with progress; ten minutes without progress fails that asset `download-failed`. The files are the caller's to remove (`AstryxFiles.remove(name)`). One asset's failure never fails the rest; aborting `signal` stops the export and keeps the files already written.
 - `addChangeListener`: the visible library or the access changed (PHPhotoLibraryChangeObserver; Android a MediaStore content observer), coalesced to about once a second.
-- A hosted project gets `not-allowed`: the person's photo library is the app's alone (neither the module nor the view is served to projects).
+- A namespaced runtime gets `not-allowed`: the person's photo library is the app's alone (neither the module nor the view is served to projects).
 
 ## Evidence
 

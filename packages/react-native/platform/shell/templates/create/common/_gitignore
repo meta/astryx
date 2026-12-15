@@ -8,7 +8,7 @@ vendor/bundle/
 ios/
 android/
 
-# Local Astryx state (project host and tooling caches), and the working files the CLI writes beside the project while
+# Local Astryx state (embedder and tooling caches), and the working files the CLI writes beside the project while
 # Metro runs (`run`); they are removed when the command ends.
 .astryx/
 .astryx-run-*

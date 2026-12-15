@@ -301,7 +301,7 @@ export type {
   PresentationKind,
   SheetOptions,
 } from './presentationHost';
-// The inspector's internals: the registry, measurement and the project host bridge.
+// The inspector's internals: the registry, measurement and the embedder bridge.
 export {
   carryInspect,
   createInspectRegistry,

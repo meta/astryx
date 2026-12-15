@@ -137,7 +137,7 @@ export function resolveIcon(
   if (!isIOS()) {
     // Off iOS (Android; react-native-web tolerates it too): `sf` is iOS's, so an icon given as `{sf, glyph}` (or `{sf}`
     // alone, one of the built-in glyphs' symbols) draws the glyph: what the theme draws for it, when an icon set is given.
-    // Before, an `sf` returned the icon untouched and Android drew nothing (the host app's address sheet: an invisible Cancel,
+    // Before, an `sf` returned the icon untouched and Android drew nothing (the app's address sheet: an invisible Cancel,
     // an "OPEN" text fallback).
     const glyph =
       icon.glyph ??

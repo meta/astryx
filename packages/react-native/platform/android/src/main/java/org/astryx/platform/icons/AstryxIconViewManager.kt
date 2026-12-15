@@ -2,7 +2,7 @@
 
 // Lab code: not a support claim. React Native's view manager of the native component `AstryxIconView`: it creates the
 // engine-neutral AstryxIconView (AstryxIconView.kt), lets the view's runtime decide its remote and file masks (a
-// Hosted project's runtime draws local masks only: AstryxIconSource), and writes each prop to the view's seam host.
+// Namespaced runtime draws local masks only: AstryxIconSource), and writes each prop to the view's seam host.
 package org.astryx.platform.icons
 
 import com.facebook.react.bridge.ReactContext

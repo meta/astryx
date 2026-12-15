@@ -19,7 +19,7 @@
 // - Decode: ImageIO off the main queue, at the size the view needs (CGImageSourceCreateThumbnailAtIndex: downsampled,
 //   EXIF orientation applied, decoded before it reaches the main queue). GIF, APNG, animated WebP and HEICS with more
 //   than one frame keep their bytes for playback; their first frame is the still picture.
-// - Only the app's runtime loads here: AstryxImageView refuses a hosted project's runtime before it asks.
+// - Only the app's runtime loads here: AstryxImageView refuses a namespaced runtime before it asks.
 #import "AstryxImagePipeline.h"
 
 #import "../AstryxLogRedaction.h"

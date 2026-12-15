@@ -1,7 +1,7 @@
 # {{displayName}}
 
 An Astryx React Native app, created by `astryx-react-native create` (template `notes-feed`): the Notes feed showcase
-from the doc app — a staggered two-column feed of notes on native tabs (Home and Me), with note pages and profiles pushed over the tabs — on the Astryx router, with the platform's app root around it. Its screens use the
+— a staggered two-column feed of notes on native tabs (Home and Me), with note pages and profiles pushed over the tabs — on the Astryx router, with the platform's app root around it. Its screens use the
 package's public API only; read them as a worked example of `TabList`, `Avatar`, `PlaceholderArt`, `Toast`, `Timestamp`.
 
 ## Run

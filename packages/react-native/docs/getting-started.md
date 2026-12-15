@@ -5,12 +5,12 @@ see it run as a **native build** of your own (Mac for iOS; Mac or Linux for Andr
 
 The package is pre-1.0 (0.x): names can change between 0.x releases; a renamed or removed name keeps working
 for one minor and is listed in its `CHANGELOG.md`. A passing build or test is not native-support,
-accessibility, performance or device qualification; each component's page in the doc app labels its approximations
+accessibility, performance or device qualification; each component's page in the example app labels its approximations
 and gaps.
 
 Contents: [1. Install](#1-install) · [2. Start an app](#2-start-an-app) · [3. Run it](#3-run-it) ·
-[5. The API surface](#5-the-api-surface) · [Inside an organisation](#inside-an-organisation) · [`Intl` on device](#runtime-intl-on-device) ·
-[6. Known issues and where to report](#6-known-issues-and-where-to-report) ·
+[4. The API surface](#4-the-api-surface) · [Inside an organisation](#inside-an-organisation) · [`Intl` on device](#runtime-intl-on-device) ·
+[5. Known issues and where to report](#5-known-issues-and-where-to-report) ·
 Astryx in an Expo app (the `@astryxdesign/react-native-expo` package: its `docs/expo.md`) · [Custom themes](custom-themes.md)
 
 ## 1. Install
@@ -107,7 +107,7 @@ refused; `--no-install` implies `--no-shell`. It writes the project below, runs 
 `yarn install`) and the installed package's `shell`, so `ios/` and `android/` exist when it returns. Every hint the
 CLI prints (`doctor`'s fixes, a missing package) names the app's own manager, read from its
 lockfile or its `packageManager` field.
-The showcase templates write one of the doc app's showcase apps as a working app, generated from the app's own
+The showcase templates write one of the example app's showcase apps as a working app, generated from the app's own
 source and on the package's public API only: `assistant` (an AI chat helper), `camera` (a phone camera on the `camera`
 capability, simulated where there is no camera), `calendar`, `chat`, `gallery` (a photo grid and a zoomable pager), `maps`
 (a stylised map with a search and directions sheet), `music`, `notes-feed` (a two-column feed on native tabs),
@@ -211,7 +211,7 @@ installed version has.
    ```
 
    The plugin is the package's import rewrite: without it every import from `@astryxdesign/react-native` bundles the
-   whole catalog (Metro has no tree shaking); with it an app bundles the modules it names ("Bundle size", section 5).
+   whole catalog (Metro has no tree shaking); with it an app bundles the modules it names ("Bundle size", section 4).
 
    ```js
    // metro.config.js
@@ -323,7 +323,7 @@ installed version has.
    (the same `navigation` capability; `render="system"` checked on an Android emulator); native presentation (form sheets, full-screen modals) and the scroll edge effect
    stay iOS-only, so on Android a modal route draws the library's modal. Without the capability linked, `createStack`
    and system tabs throw at first render on either platform, naming the config line. The router's quick start and API reference are in the package's
-   `src/navigation/README.md`; the exact props of every component are in the doc app's **Components** tab, with
+   `src/navigation/README.md`; the exact props of every component are in the example app's **Components** tab, with
    examples and code.
 
 5. **Generate the shells**, then run:
@@ -386,7 +386,7 @@ The package ships built JavaScript, so no `transformIgnorePatterns` entry is nee
 icon, or code that spreads or enumerates an icon table, still needs `@astryxdesign` in the transform allow list (the
 PNG masks): `transformIgnorePatterns: ['node_modules/(?!(@astryxdesign|(jest-)?react-native|@react-native(-community)?)/)']`.
 
-## 5. The API surface
+## 4. The API surface
 
 One package, one `exports` map. Import from the root first; the subpaths are what the components are built on and what
 you reach for a capability no component covers.
@@ -422,7 +422,7 @@ you reach for a capability no component covers.
 - `src/navigation/README.md` — the router.
 - `CHANGELOG.md` — every rename and removal with its replacement; `docs/accepted-gaps.md` — the gaps accepted against
   each component's OS counterpart.
-- The **doc app** itself is the live catalog: its Components tab shows every component with its examples and code.
+- The **example app** itself is the live catalog: its Components tab shows every component with its examples and code.
 
 ### Bundle size
 
@@ -450,7 +450,7 @@ to: an installed package carries compiled JavaScript under `lib/` and its `expor
 
 ### Host services
 
-`AstryxAppRoot`'s `hostServices` fills the services the host app owns; each one it leaves out keeps its default, and no
+`AstryxAppRoot`'s `hostServices` fills the services the app owns; each one it leaves out keeps its default, and no
 default sends data off the device or writes a file:
 
 | Service       | Default                                                                              | The library reads it                        |
@@ -516,7 +516,7 @@ such as `@formatjs/intl-pluralrules/polyfill`), else from a one/other split (rig
 like it; a development build warns once for any other language). On iOS, `DateTimeFormat.formatToParts` exists but its part types are unreliable in multi-literal
 patterns, so don't rely on `type` there.
 
-## 6. Known issues and where to report
+## 5. Known issues and where to report
 
 Known issues:
 
@@ -526,7 +526,7 @@ Known issues:
 - **Keyboard dock on iPad**: verified for tall and grown sheets and the no-keyboard case; the returning release is
   still being verified.
 - **A large title on an opaque coloured bar with a coloured title paints no glyphs** (the element tree has the title).
-  No product route of the doc app does that; a fix is in progress.
+  No product route of the example app does that; a fix is in progress.
 
 - **`shell --check --if-present`** reads a stale, ignored `ios/` or `android/` build folder as a present shell; the fix
   is in review. `shell --check` without the flag is unaffected.

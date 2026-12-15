@@ -9,7 +9,7 @@
 // `microphone` (named feature `AstryxPermissions.microphone`): android.permission.RECORD_AUDIO with the same states
 // (its own "asked before" flag), `hasHardware` PackageManager.FEATURE_MICROPHONE, `not-declared` without the entry (the
 // config plugin writes it for the camera capability's `camera.videoAudio`, and when the `microphone` capability is opted
-// in). A hosted project's runtime is answered
+// in). A namespaced runtime is answered
 // `not-allowed`: the microphone is the app's (no consent point, as the audio recorder).
 package org.astryx.platform.permissions
 
@@ -107,15 +107,15 @@ internal class AstryxPermissionsWork(private val host: AstryxModuleHost) : Permi
 
   /**
    * Runs `work` once the project boundary allows the camera for this runtime (core's AstryxCapabilityGate over the
-   * registry's capability policy, which the project host's package sets: the table, the project's overrides and trusted
+   * registry's capability policy, which the embedder's package sets: the table, the project's overrides and trusted
    * origins, a remembered answer, else its consent sheet), else resolves `not-allowed`; a refusal is reported to the
    * project's host (its capability-denied event). The app's own runtime, and every runtime in an app without a policy,
    * pass straight through (as iOS).
    */
   private fun whenAllowed(kind: AstryxPermissionKind, promise: AstryxSeamPromise<AstryxPermissionsSeamPermissionResult>, work: () -> Unit) {
     if (kind == AstryxPermissionKind.MICROPHONE) {
-      // The microphone is the app's: a hosted project's runtime has no consent point for it.
-      if (!host.isApp) return promise.resolve(error("not-allowed", "A hosted project may not use the microphone", hasHardware = hasHardware(kind)))
+      // The microphone is the app's: a namespaced runtime has no consent point for it.
+      if (!host.isApp) return promise.resolve(error("not-allowed", "A namespaced runtime may not use the microphone", hasHardware = hasHardware(kind)))
       return work()
     }
     host.checkCapability(

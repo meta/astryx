@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * The web view's TLS client-certificate answer (source check; real WebKit challenges are device evidence): a hosted
- * project's web view presents its project's certificate; in the app's own runtime the `app` certificate only when the
- * app runtime presents certificates and no project host is alive, and only for the view's pinned origin (never a
+ * The web view's TLS client-certificate answer (source check; real WebKit challenges are device evidence): a namespaced
+ * runtime's web view presents its project's certificate; in the app's own runtime the `app` certificate only when the
+ * app runtime presents certificates and no embedder is alive, and only for the view's pinned origin (never a
  * subresource or iframe on another host; a view with no pin presents nothing). The data store is untouched.
  */
 import fs from 'node:fs';
@@ -16,18 +16,18 @@ const ios = fs.readFileSync(
 );
 
 describe('AstryxWebView client certificate', () => {
-  it('chooses the namespace: the project, else app only when declared and no project host is alive, else none', () => {
+  it('chooses the namespace: the project, else app only when declared and no embedder is alive, else none', () => {
     expect(ios).toContain(
-      'static NSString *_Nullable AstryxWebViewIdentityNamespace(NSString *_Nullable projectNamespace, BOOL appRuntimeIdentity, BOOL projectHostsLive)\n{\n  if (projectNamespace != nil) return projectNamespace;\n  if (appRuntimeIdentity && !projectHostsLive) return @"app";\n  return nil;\n}',
+      'static NSString *_Nullable AstryxWebViewIdentityNamespace(NSString *_Nullable projectNamespace, BOOL appRuntimeIdentity, BOOL embeddersLive)\n{\n  if (projectNamespace != nil) return projectNamespace;\n  if (appRuntimeIdentity && !embeddersLive) return @"app";\n  return nil;\n}',
     );
     // Revision 8: a bundle view presents no identity to anyone; every other view asks the namespace rule.
     expect(ios).toContain(
-      'NSString *ns = _bundleName != nil ? nil : AstryxWebViewIdentityNamespace(_dataNamespace, appPresents, projectHostsLive);',
+      'NSString *ns = _bundleName != nil ? nil : AstryxWebViewIdentityNamespace(_dataNamespace, appPresents, embeddersLive);',
     );
     // The open package's app runtime presents nothing: `appPresents` is NO unless the internal flavour reads the seam.
     expect(ios).toContain('  BOOL appPresents = NO;\n');
-    // Without a project host no host is alive: `projectHostsLive` is NO unless the internal flavour asks the host.
-    expect(ios).toContain('  BOOL projectHostsLive = NO;\n');
+    // Without an embedder no host is alive: `embeddersLive` is NO unless the internal flavour asks the host.
+    expect(ios).toContain('  BOOL embeddersLive = NO;\n');
   });
 
   it('presents the app identity only to the pinned origin itself (scheme, host and port); no pin, nothing', () => {

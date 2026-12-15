@@ -6,7 +6,7 @@
  * and named by an opaque `sessionId` that AstryxWebView's `sessionId` prop carries (web view revision 4). The cookie
  * values never ride as view props (Fabric props are readable by every layer that diffs them), are never logged, and live
  * only in memory: a session ends with `remove`, or when the process ends. A session belongs to the runtime that created
- * it (the app's, or one hosted project's); a web view in another runtime that names it gets `invalid-config`. The
+ * it (the app's, or one namespaced runtime's); a web view in another runtime that names it gets `invalid-config`. The
  * wrapper is `AstryxWebSessions` in src/web/sessions.ts.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-09.

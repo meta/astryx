@@ -11,7 +11,7 @@
  * ```
  *
  * - **Names:** a closed set: `camera`, and `microphone` (named feature `AstryxPermissions.microphone`: the camera's
- *   video with sound needs it; a hosted project's runtime is answered `not-allowed`, the microphone being the app's).
+ *   video with sound needs it; a namespaced runtime is answered `not-allowed`, the microphone being the app's).
  * - **States:** `granted`; `undetermined` (never asked); `denied` (refused, may ask again: Android after one refusal);
  *   `blocked` (refused for good: iOS after the one prompt, or `restricted` by Screen Time / device management; Android
  *   after "don't ask again"; only Settings changes it — `Linking.openSettings()`).
@@ -28,7 +28,7 @@
  *   (`get` cannot tell `denied` from `undetermined` there: it answers `undetermined` until a `request` in this run learns of a refusal); on iOS it answers `no-module`
  *   (the camera view then keeps its older behaviour: the native view asks when it first has a camera).
  * - Reasons: `unknown-permission`, `busy` (a prompt is already up), `no-activity` (Android, no foreground activity to
- *   ask from), and the common ones (src/result.ts) — `not-allowed` is the common reason for a hosted project the app
+ *   ask from), and the common ones (src/result.ts) — `not-allowed` is the common reason for a namespaced runtime the app
  *   did not let use the camera (the host's camera consent was declined or the capability is blocked).
  */
 import {useCallback, useEffect, useRef, useState} from 'react';
@@ -256,7 +256,7 @@ export interface PermissionHook {
   status: 'loading' | 'ready' | 'unavailable';
   state: PermissionStatus | null;
   /**
-   * Why the last read or request failed (null after a success): `not-allowed` (a hosted project without the
+   * Why the last read or request failed (null after a success): `not-allowed` (a namespaced runtime without the
    * consent: `status: 'ready'`, `state: 'blocked'`), else the failure's reason with `status: 'unavailable'`.
    */
   reason: PermissionsReason | AstryxCommonReason | null;

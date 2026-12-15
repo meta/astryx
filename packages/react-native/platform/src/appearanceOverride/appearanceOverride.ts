@@ -24,7 +24,7 @@
  *   `Appearance` / `useColorScheme` then report the chosen scheme (they read the window's traits).
  * - Android: the platform's start step (AstryxPlatformInitializer, at process start) makes the saved choice AppCompat's
  *   default night mode before any activity builds its first configuration; a change applies at once.
- * - A hosted project's runtime: `setOverride` answers `not-allowed` and `getOverride()` reads 'system' (the host app's
+ * - A namespaced runtime: `setOverride` answers `not-allowed` and `getOverride()` reads 'system' (the app's
  *   appearance is not a project's to change).
  * - Without the module (an older binary, web, tests): `getOverride()` reads 'system' and `setOverride` answers
  *   `no-module`; apply the choice in JavaScript as usual.
@@ -38,7 +38,7 @@
  *
  *   const mode = AstryxAppearance.getRunOverride() ?? AstryxAppearance.getOverride();
  *
- * A binary without the method, a hosted project's runtime and no module read null. Never throws. The Android 12+
+ * A binary without the method, a namespaced runtime and no module read null. Never throws. The Android 12+
  * splash still follows the saved choice: the system draws it from the per-app night mode it persisted, before the app runs.
  */
 import type {AstryxCapability} from '../capability';
@@ -53,7 +53,7 @@ import {appearanceModule} from './module';
 /** The app's appearance choice: `system` (nothing saved; the app follows the system), `light` or `dark`. */
 export type AppearanceOverride = 'light' | 'dark' | 'system';
 
-/** Besides the common reasons (`not-allowed` for a hosted project's runtime): `invalid` — the value is not an `AppearanceOverride` (or this binary does not know it). */
+/** Besides the common reasons (`not-allowed` for a namespaced runtime): `invalid` — the value is not an `AppearanceOverride` (or this binary does not know it). */
 export type AppearanceOverrideReason = 'invalid';
 
 /** `override` is the choice in force after the call. */
@@ -64,11 +64,11 @@ export type AppearanceOverrideResult = AstryxResult<
 
 /** The shape of `AstryxAppearance` (what apps program against; `/testing` ships `mockAppearance()` for it). */
 export interface AstryxAppearanceApi extends AstryxCapability {
-  /** The saved choice: 'system' when none is saved, in a hosted project's runtime, or without the module. Synchronous. */
+  /** The saved choice: 'system' when none is saved, in a namespaced runtime, or without the module. Synchronous. */
   getOverride(): AppearanceOverride;
   /**
    * This run's own override (a `persist: false` change, or the opted-in launch link's), or null when the saved choice
-   * is in force — also on a binary without the method, in a hosted project's runtime and without the module.
+   * is in force — also on a binary without the method, in a namespaced runtime and without the module.
    * Synchronous; never throws.
    */
   getRunOverride(): AppearanceOverride | null;

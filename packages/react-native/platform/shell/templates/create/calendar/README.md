@@ -1,7 +1,7 @@
 # {{displayName}}
 
 An Astryx React Native app, created by `astryx-react-native create` (template `calendar`): the Calendar showcase
-from the doc app — month, week, day and list views with search, an event page and an event editor in a full-height sheet, with events kept in memory — on the Astryx router, with the platform's app root around it. Its screens use the
+— month, week, day and list views with search, an event page and an event editor in a full-height sheet, with events kept in memory — on the Astryx router, with the platform's app root around it. Its screens use the
 package's public API only; read them as a worked example of `Calendar`, `SegmentedControl`, `DateInput`, `TimeInput`, `ActionSheet`.
 
 ## Run

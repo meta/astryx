@@ -120,7 +120,7 @@ describe('every press target is controlled: source', () => {
  * belongs here, never a press target people use.
  */
 const RAW_PRESSABLE_ALLOWED: Readonly<Record<string, string>> = {
-  // The scheduling-order probe (a separate app, index.schedprobe.js; never in the doc app): it records React Native's
+  // The scheduling-order probe (a separate app, index.schedprobe.js; never in the example app): it records React Native's
   // own order for a tap (press handler, microtasks, timers, render, effects) on a device, the reference another
   // engine's scheduler is compared with line by line. The library's Pressable
   // would put the press controller between the device's events and the probe, and the recorded device order would no
@@ -129,7 +129,7 @@ const RAW_PRESSABLE_ALLOWED: Readonly<Record<string, string>> = {
     "measures React Native's raw press order (the engine's device-order probe)",
 };
 
-// The doc app's sources; a checkout of the package alone has no doc app.
+// The example app's sources; a checkout of the package alone has no example app.
 (fs.existsSync(APP_SRC) ? describe : describe.skip)(
   'every press target is controlled: the doc-site app’s sources',
   () => {

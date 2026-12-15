@@ -122,7 +122,7 @@ class EngineNeutralWorkTest {
   @Test
   fun aProjectRuntimeIsRefusedTheAppsBackAndIconsAndAppearance() {
     val project = PlainHost(PROJECT)
-    // AstryxBack: a project's runtime changes nothing (no main-thread post, so nothing to run).
+    // AstryxBack: a namespaced runtime changes nothing (no main-thread post, so nothing to run).
     AstryxBackWork(project).setRootBackEnabled(AstryxBackSeamRootBackRequest(enabled = true))
     // AstryxIcons: `not-allowed` at once, nothing fetched.
     var icons: AstryxIconsSeamPrefetchResult? = null
@@ -181,7 +181,7 @@ class EngineNeutralWorkTest {
   }
 
   private companion object {
-    /** A hosted project's namespace, as StorageSpace.forBundleUrl writes one (`project-` and 16 hex digits). */
-    const val PROJECT = "project-0123456789abcdef"
+    /** A namespaced runtime's namespace, as StorageSpace.forBundleUrl writes one (`ns-` and 16 hex digits). */
+    const val PROJECT = "ns-0123456789abcdef"
   }
 }

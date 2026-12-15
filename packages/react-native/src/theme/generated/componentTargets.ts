@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The library's theme data (scripts/theme/themes.config.mjs names the themes).
-// Source: @astryxdesign/core 0.7.7, @astryxdesign/theme-neutral 0.7.7, @astryxdesign/theme-stone 0.7.7, @astryxdesign/theme-matcha 0.7.7, @astryxdesign/theme-gothic 0.7.7, @astryxdesign/theme-chocolate 0.7.7, @astryxdesign/theme-butter 0.7.7, @astryxdesign/theme-y2k 0.7.7 (build-time devDependencies of the repository's doc app).
+// Source: @astryxdesign/core 0.7.7, @astryxdesign/theme-neutral 0.7.7, @astryxdesign/theme-stone 0.7.7, @astryxdesign/theme-matcha 0.7.7, @astryxdesign/theme-gothic 0.7.7, @astryxdesign/theme-chocolate 0.7.7, @astryxdesign/theme-butter 0.7.7, @astryxdesign/theme-y2k 0.7.7 (build-time devDependencies).
 // Component-override targets the runtime accepts: scripts/theme/component-overrides.mjs RN_TARGETS (upstream kebab target → PascalCase).
 export const COMPONENT_OVERRIDE_TARGETS = [
   'Badge', // Badge

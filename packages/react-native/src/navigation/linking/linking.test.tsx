@@ -1197,7 +1197,7 @@ describe('inspector', () => {
   });
 });
 
-describe("the project host's link prefixes (prelude revision 2)", () => {
+describe("the embedder's link prefixes (prelude revision 2)", () => {
   function hosted<T>(prefixes: readonly string[], run: () => T): T {
     setHostPreludeForTesting({version: 2, linkPrefixes: prefixes});
     try {
@@ -1213,7 +1213,7 @@ describe("the project host's link prefixes (prelude revision 2)", () => {
     subscribe: () => undefined,
   });
 
-  it('inside a hosted project, an astryx:// route opens that screen though the app names only its own scheme', () => {
+  it('inside a namespaced runtime, an astryx:// route opens that screen though the app names only its own scheme', () => {
     const warn = jest
       .spyOn(console, 'warn')
       .mockImplementation(() => undefined);
@@ -1263,7 +1263,7 @@ describe("the project host's link prefixes (prelude revision 2)", () => {
     }
   });
 
-  it("the host app's project host supplies no prefixes: an app-level astryx:// URL reaching the project's Linking routes nothing", () => {
+  it("the app's embedder supplies no prefixes: an app-level astryx:// URL reaching the project's Linking routes nothing", () => {
     hosted([], () => {
       let emit: ((url: string) => void) | undefined;
       const ref = createNavigationRef<Root>();
@@ -1355,7 +1355,7 @@ describe("development messages never print a link's fragment (a sealed project l
 });
 
 describe('a link to another tab keeps every other tab as it is', () => {
-  // The shape of a tabbed app (the doc app's): a root stack whose first route holds the tabs, each tab a stack, with
+  // The shape of a tabbed app (the example app's): a root stack whose first route holds the tabs, each tab a stack, with
   // `initialRouteName` at every level so a link builds the routes under the linked one. UITabBarController keeps each
   // tab's navigation controller (and its pushed view controllers) when another tab is selected; a link must too.
   type ListParams = {List: undefined; Item: {id: string}};

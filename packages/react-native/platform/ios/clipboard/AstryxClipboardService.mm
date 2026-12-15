@@ -26,7 +26,7 @@ static const double kModuleVersion = 1;
   return self;
 }
 
-/** The calling runtime's namespace: `app`, or a hosted project's (W2b: reading the clipboard asks the person there). */
+/** The calling runtime's namespace: `app`, or a namespaced runtime's (W2b: reading the clipboard asks the person there). */
 - (NSString *)ns
 {
   return _namespaceProvider();
@@ -52,11 +52,11 @@ static const double kModuleVersion = 1;
 
 - (void)write:(AstryxClipboardSeamWriteRequest *)request resolve:(void (^)(AstryxClipboardSeamWriteResult *value))resolve reject:(AstryxSeamReject)reject
 {
-  // Version 2: the write and its answer; `not-allowed` under a hosted project's `block` override or a declined consent.
+  // Version 2: the write and its answer; `not-allowed` under a namespaced runtime's `block` override or a declined consent.
   NSString *text = [request.text copy] ?: @"";
   AstryxCapabilityRequest(AstryxCapabilityClipboardWrite, [self ns], ^(BOOL allowed) {
     if (!allowed) {
-      resolve([[AstryxClipboardSeamWriteResult alloc] initWithStatus:@"error" reason:AstryxCapabilityNotAllowed message:@"Writing the clipboard was not allowed for this hosted project."]);
+      resolve([[AstryxClipboardSeamWriteResult alloc] initWithStatus:@"error" reason:AstryxCapabilityNotAllowed message:@"Writing the clipboard was not allowed for this runtime."]);
       return;
     }
     UIPasteboard.generalPasteboard.string = text;
@@ -67,11 +67,11 @@ static const double kModuleVersion = 1;
 
 - (void)getString:(void (^)(NSString *value))resolve reject:(AstryxSeamReject)reject
 {
-  // A hosted project's read passes the policy's `clipboard-read` consent first; a refusal rejects with code
+  // A namespaced runtime's read passes the policy's `clipboard-read` consent first; a refusal rejects with code
   // `not-allowed`, which the JS wrapper answers as `{ok: false, reason: 'not-allowed'}` (the spec's type stays a string).
   AstryxCapabilityRequest(AstryxCapabilityClipboardRead, [self ns], ^(BOOL allowed) {
     if (!allowed) {
-      reject(AstryxCapabilityNotAllowed, @"Reading the clipboard was not allowed for this hosted project.");
+      reject(AstryxCapabilityNotAllowed, @"Reading the clipboard was not allowed for this runtime.");
       return;
     }
     resolve(UIPasteboard.generalPasteboard.string ?: @"");
@@ -81,14 +81,14 @@ static const double kModuleVersion = 1;
 - (void)detectPatterns:(AstryxClipboardSeamDetectPatternsRequest *)request resolve:(void (^)(AstryxClipboardSeamDetectPatternsResult *value))resolve reject:(AstryxSeamReject)reject
 {
   // Version 3: UIPasteboard's pattern detection answers from the pasteboard's metadata without handing the app its
-  // content, so iOS shows no paste notice. A hosted project still passes `clipboard-read` first (what is on the
+  // content, so iOS shows no paste notice. A namespaced runtime still passes `clipboard-read` first (what is on the
   // pasteboard is the person's, even as a yes/no); the app runtime is never asked.
   const BOOL wantsURL = request.webURL.boolValue;
   const BOOL wantsSearch = request.webSearch.boolValue;
   const BOOL wantsNumber = request.number.boolValue;
   AstryxCapabilityRequest(AstryxCapabilityClipboardRead, [self ns], ^(BOOL allowed) {
     if (!allowed) {
-      resolve([[AstryxClipboardSeamDetectPatternsResult alloc] initWithStatus:@"error" reason:AstryxCapabilityNotAllowed message:@"Reading the clipboard was not allowed for this hosted project." webURL:nil webSearch:nil number:nil]);
+      resolve([[AstryxClipboardSeamDetectPatternsResult alloc] initWithStatus:@"error" reason:AstryxCapabilityNotAllowed message:@"Reading the clipboard was not allowed for this runtime." webURL:nil webSearch:nil number:nil]);
       return;
     }
     NSMutableSet<UIPasteboardDetectionPattern> *patterns = [NSMutableSet set];

@@ -30,8 +30,8 @@ FOUNDATION_EXTERN UIImage *_Nullable AstryxNavigationIconImage(NSString *_Nullab
                                                               void (^_Nullable remote)(UIImage *loaded));
 
 /**
- * The runtime namespace a navigation view loads its icons for: the registry's (a hosted project's, nil for the app's);
- * when the registry has none but the view sits inside a project host view, a project namespace no file belongs to
+ * The runtime namespace a navigation view loads its icons for: the registry's (a namespaced runtime's, nil for the app's);
+ * when the registry has none but the view sits inside an embedder view, a project namespace no file belongs to
  * (`AstryxNavigationUnresolvedProject`): a lookup miss never gives a project's view the app's access.
  */
 FOUNDATION_EXTERN NSString *_Nullable AstryxNavigationRuntimeNamespace(UIView *_Nullable view);

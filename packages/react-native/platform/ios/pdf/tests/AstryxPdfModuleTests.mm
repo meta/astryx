@@ -160,7 +160,7 @@
 
 - (void)testAProjectsSymlinkToAnAppFileIsRefused
 {
-  // The module gates a hosted project on the symlink-resolved path it opens (AstryxNamespaceMayReadFile resolves too):
+  // The module gates a namespaced runtime on the symlink-resolved path it opens (AstryxNamespaceMayReadFile resolves too):
   // a link inside the project's own cache folder that points at an app file (here: a file outside every folder the
   // project may read) is refused; the project's own real file is allowed.
   NSURL *appFile = [self letterPdfNamed:@"app-private.pdf" pages:1];

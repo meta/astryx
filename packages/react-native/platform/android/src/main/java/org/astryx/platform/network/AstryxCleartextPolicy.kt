@@ -10,8 +10,8 @@
 //   (AstryxAppClientFactory: React Native's own client configuration plus `interceptor`, and the app identity when
 //   declared), so the app's fetch and XMLHttpRequest, WebSocket handshakes and the app's Fresco
 //   image pipeline refuse a plain-http request to an internet host.
-// - A hosted project's client and the host's bundle download add `interceptor` themselves
-//   (AstryxProjectNetworking.kt, the project host view). Web views check a page's URL with `allows`
+// - A namespaced runtime's client and the host's bundle download add `interceptor` themselves
+//   (AstryxProjectNetworking.kt, the embedder view). Web views check a page's URL with `allows`
 //   (web/AstryxWebViewManager.kt).
 //
 // Local, as the doc site's project link policy (its `networkOf`): `localhost`, IPv4

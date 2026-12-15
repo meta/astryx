@@ -84,7 +84,7 @@ import {WindowWithoutClaim} from '../internal/modalWindow';
 import {useAstryx} from '../theme/useAstryx';
 import {AstryxProvider} from '../theme/AstryxProvider';
 import {gothicTheme, neutralTheme} from '../theme/generated/themes';
-import {setHostedProjectForTesting} from '../../platform/src/hostPrelude';
+import {setNamespacedRuntimeForTesting} from '../../platform/src/hostPrelude';
 
 // Under Jest the navigators name the Jest stand-ins; the cases that read an app build's messages step outside it.
 const JEST_WORKER = process.env.JEST_WORKER_ID;
@@ -198,7 +198,7 @@ describe('capability rule', () => {
     }
   });
 
-  it('in an Android hosted project without the native hosts, createStack and system tabs show an in-app message naming what is missing (and a development error), never a blank or a crash', () => {
+  it('in an Android namespaced runtime without the native hosts, createStack and system tabs show an in-app message naming what is missing (and a development error), never a blank or a crash', () => {
     hosts.restore();
     resetHostUnavailableLogForTesting();
     const os = Platform.OS;
@@ -206,7 +206,7 @@ describe('capability rule', () => {
       value: 'android',
       configurable: true,
     });
-    setHostedProjectForTesting(true);
+    setNamespacedRuntimeForTesting(true);
     const error = jest.spyOn(console, 'error').mockImplementation(() => {});
     try {
       let stack: ReactTestRenderer | undefined;
@@ -286,7 +286,7 @@ describe('capability rule', () => {
         unavailableHostMessage('tabs'),
       );
     } finally {
-      setHostedProjectForTesting(false);
+      setNamespacedRuntimeForTesting(false);
       Object.defineProperty(Platform, 'OS', {value: os, configurable: true});
       error.mockRestore();
     }
@@ -2444,7 +2444,7 @@ describe('native icons (platform-aware)', () => {
     });
   });
 
-  // Visual QA (Android, the host app's address sheet): `{sf: 'xmark', glyph: 'close'}` drew nothing (an invisible Cancel) and
+  // Visual QA (Android, the app's address sheet): `{sf: 'xmark', glyph: 'close'}` drew nothing (an invisible Cancel) and
   // `{sf: 'checkmark', glyph: 'check'}` fell back to its "OPEN" text: `sf` returned the icon untouched off iOS.
   it('Android: an icon given with an SF Symbol still draws its glyph; an SF Symbol alone maps to its built-in glyph', () => {
     const glyph = {shapes: [{path: [0, 4, 4, 1, 20, 20], stroke: true}]};

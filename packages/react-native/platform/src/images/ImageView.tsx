@@ -8,7 +8,7 @@
  * `Image` renders it; `isNativeImageViewAvailable()` and `nativeImageViewLoads(uri)` say when it can.
  *
  * Where it cannot (the web, Jest, a binary from before the view, a source scheme the view does not load, a hosted
- * project's runtime), the caller renders React Native's `Image`. A hosted project's runtime is known once the view
+ * namespaced runtime), the caller renders React Native's `Image`. A namespaced runtime is known once the view
  * reports `not-allowed` (or the platform info names a project namespace): every later `nativeImageViewLoads` answers
  * false in that runtime, so a project's pictures go through its own image loader and network rules.
  */
@@ -73,7 +73,7 @@ export interface NativeImageViewProps extends Omit<
   readonly style?: StyleProp<ViewStyle>;
 }
 
-/** The runtime is a hosted project's: learned from the view's `not-allowed`, or from the platform info's namespace. */
+/** The runtime is a namespaced runtime's: learned from the view's `not-allowed`, or from the platform info's namespace. */
 let projectRuntime = false;
 let askedNamespace = false;
 

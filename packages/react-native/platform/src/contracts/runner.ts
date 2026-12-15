@@ -6,7 +6,7 @@
  * registers and answers `expect` with Jest's semantics for the matcher subset (`Object.is`, recursive equality that
  * reads an `undefined` key as absent, subset matching, and messages that carry what was expected and received);
  * `runContracts(apis, options)` runs each entry's suite over one, a test at a time under a time limit, and collects
- * the report the gate reads (`scripts/check-contract-report.mjs`). The doc app's Labs → Contracts screen is its
+ * the report the gate reads (`scripts/check-contract-report.mjs`). The example app's Labs → Contracts screen is its
  * first caller; the same two functions run the suites over the doubles outside Jest (`runner: 'doubles'`).
  */
 import {CONTRACTS} from './index';

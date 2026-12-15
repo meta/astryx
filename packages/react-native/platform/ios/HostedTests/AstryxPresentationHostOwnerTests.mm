@@ -3,7 +3,7 @@
 // Who a presentation host's sheet is for, in a real window scene. The host's UIKit half
 // (AstryxPresentationHostSurfaceView) sits inside its engine's view (React Native's component view); the runtime's
 // registry knows only that view (by its tag), never the untagged view inside it. So the surface asks about its engine's
-// view (`ownerView`), and a lookup that still has no answer fails closed: a sheet presented from inside a hosted project's
+// view (`ownerView`), and a lookup that still has no answer fails closed: a sheet presented from inside a namespaced runtime's
 // window is the project's, never the app's. Asserted through the window walk the strict nub gate reads (0 crossings) and
 // the presented controller's owner. The app's own sheets stay the app's. Hosted (presenting needs an app window).
 #import <XCTest/XCTest.h>
@@ -13,7 +13,7 @@
 #import <AstryxPlatform/AstryxSceneWindows.h>
 #import <AstryxPlatform/AstryxViewControllerBoundary.h>
 
-/** A hosted project's container as the boundary walks see it: the root of the project's window. */
+/** A namespaced runtime's container as the boundary walks see it: the root of the project's window. */
 @interface AstryxOwnerTestBoundary : UIViewController <AstryxViewControllerBoundary>
 @end
 
@@ -72,7 +72,7 @@ static UIViewController *_Nullable AstryxOwnerPresentedOn(UIViewController *pres
   [super tearDown];
 }
 
-/** The project's window shown on the scene, as the project host view shows it (Normal + 1, under the chrome). */
+/** The project's window shown on the scene, as the embedder view shows it (Normal + 1, under the chrome). */
 - (void)showProjectWindow
 {
   AstryxChromeWindowForScene(_scene);
@@ -121,7 +121,7 @@ static UIViewController *_Nullable AstryxOwnerPresentedOn(UIViewController *pres
   XCTAssertTrue(AstryxOwnerSpinUntil(^BOOL { return presenter.presentedViewController == nil; }), @"the sheet leaves");
 }
 
-// The case: the registry answers for the engine's view only (as a project host's does, by tag), so a surface asking about
+// The case: the registry answers for the engine's view only (as an embedder's does, by tag), so a surface asking about
 // itself would read as the app's and mark its sheet app-owned inside the project's window (1 crossing).
 - (void)testAProjectSheetIsTheProjectsThroughItsEngineView
 {
@@ -129,7 +129,7 @@ static UIViewController *_Nullable AstryxOwnerPresentedOn(UIViewController *pres
   [self showProjectWindow];
   __block UIView *projectEngineView = nil;
   AstryxPlatformRegistry.shared.namespaceForView = ^NSString *_Nullable(UIView *view) {
-    return view != nil && view == projectEngineView ? @"project-0123456789abcdef" : nil;
+    return view != nil && view == projectEngineView ? @"ns-0123456789abcdef" : nil;
   };
   UIView *engine = nil;
   AstryxPresentationHostSurfaceView *surface = [self sheetHostIn:_boundary.view wrapped:YES engineView:&engine];
@@ -164,7 +164,7 @@ static UIViewController *_Nullable AstryxOwnerPresentedOn(UIViewController *pres
   [surface removeFromSuperview];
 }
 
-// The app's own sheet (no project anywhere, as in an app without a project host) stays the app's.
+// The app's own sheet (no project anywhere, as in an app without an embedder) stays the app's.
 - (void)testTheAppsSheetStaysTheApps
 {
   if (_scene == nil) XCTSkip(@"no window scene in this host");

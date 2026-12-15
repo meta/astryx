@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // Lab code: not a support claim. The players handed to AstryxAudioService's media session, in the order they last
-// started: the last is the session's. When it is detached (its player closes or its runtime — the app's or a hosted
-// project's — is invalidated) the session is re-pointed to the one that started last among those left, and stops only
+// started: the last is the session's. When it is detached (its player closes or its runtime — the app's or a namespaced
+// runtime's — is invalidated) the session is re-pointed to the one that started last among those left, and stops only
 // with none left, so one runtime's teardown never takes another runtime's media controls away (the iOS
 // twin is AstryxAudioRegistry's Now Playing claims). Pure logic, main thread only; JVM-tested (src/test).
 package org.astryx.platform.media

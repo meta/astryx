@@ -49,7 +49,7 @@ class AstryxWebBundleRequestsTest {
   @Test
   fun onlyTheRequestsOwnRuntimeAnswersIt() {
     val p = requests.begin("app", null)
-    assertEquals(noRequest, respond(p, ns = "project-0123456789abcdef", text = "x"))
+    assertEquals(noRequest, respond(p, ns = "ns-0123456789abcdef", text = "x"))
     assertEquals(noRequest, requests.respond("app", "nope", "text/plain", null, "x", null, null, false, null, null))
     assertEquals(noRequest, requests.respond("app", null, "text/plain", null, "x", null, null, false, null, null))
     assertEquals(ok, respond(p, text = "x"))
@@ -132,7 +132,7 @@ class AstryxWebBundleRequestsTest {
     assertEquals(ok, requests.write("app", p.requestId, enc.encodeToString("lo".toByteArray())))
     assertEquals(ok, requests.write("app", p.requestId, "")) // an empty chunk is fine
     assertEquals("invalid-config", requests.write("app", p.requestId, "***").second)
-    assertEquals(noRequest, requests.write("project-0123456789abcdef", p.requestId, "AA=="))
+    assertEquals(noRequest, requests.write("ns-0123456789abcdef", p.requestId, "AA=="))
     assertEquals(noRequest, respond(p, text = "x")) // no longer waiting: a second respond finds nothing
     assertEquals(ok, requests.end("app", p.requestId))
     assertEquals(noRequest, requests.end("app", p.requestId))

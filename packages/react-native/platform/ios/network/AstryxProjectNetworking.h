@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // Lab code: not a support claim. Per-namespace HTTP state: cookie jar, URL cache, sessions, and the request handler a
-// Hosted project's runtime uses for fetch, XMLHttpRequest and images. See AstryxProjectNetworking.mm.
+// Namespaced runtime uses for fetch, XMLHttpRequest and images. See AstryxProjectNetworking.mm.
 #import <Foundation/Foundation.h>
 
 NS_ASSUME_NONNULL_BEGIN
@@ -181,7 +181,7 @@ FOUNDATION_EXPORT void AstryxClearAppCaches(id _Nullable imageLoader, NSTimeInte
 FOUNDATION_EXPORT void AstryxProjectNetworkingIdentityChanged(NSString *ns);
 
 /**
- * Whether the runtime `ns` may read the local file `url`: the app's runtime any; a hosted project only its own
+ * Whether the runtime `ns` may read the local file `url`: the app's runtime any; a namespaced runtime only its own
  * AstryxFiles cache, a camera capture (`astryx-camera-<uuid>.jpg`) directly in the temporary directory and a file picker
  * result (`AstryxFilePicker/<uuid>/<name>`) — nothing else there and nothing from the app package, as on Android (symlinks resolved first). The one rule the project's file://
  * requests, AstryxBarcode.decodeImage and AstryxAudio share.
@@ -203,7 +203,7 @@ FOUNDATION_EXPORT NSUUID *AstryxPageDataStoreIdentifier(void);
 FOUNDATION_EXPORT BOOL AstryxPageDataStoreSupported(void);
 
 /**
- * React Native's HTTP request handler for one namespace (RCTURLRequestHandler): the project host gives a project's
+ * React Native's HTTP request handler for one namespace (RCTURLRequestHandler): the embedder gives a project's
  * RCTNetworking this instead of RCTHTTPRequestHandler, so the project's requests and redirects use its own jar.
  */
 @interface AstryxProjectHTTPRequestHandler : NSObject

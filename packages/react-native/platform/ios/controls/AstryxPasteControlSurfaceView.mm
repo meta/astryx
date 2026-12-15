@@ -16,7 +16,7 @@
 //   (≥ 0) or UIKit's capsule (< 0). The configuration is read-only once the control exists, so a change builds a new
 //   control (and measures it again). `appearance.colorScheme` → overrideUserInterfaceStyle. Colours may come as UIColors
 //   from an engine with dynamic colours (foregroundTintUIColor, backgroundTintUIColor).
-// - Project boundary: a view inside a hosted project's window delivers nothing (AstryxViewBelongsToProject, read at
+// - Project boundary: a view inside a namespaced runtime's window delivers nothing (AstryxViewBelongsToProject, read at
 //   paste time, fail-closed); the library renders its clipboard-reading fallback there, which asks for consent.
 // - Below iOS 16 (no UIPasteControl) the view draws nothing; the library never renders it there.
 // - Accessibility: the UIPasteControl is the element; its spoken name stays the system's ("Paste": the secure control's
@@ -217,7 +217,7 @@ static BOOL AstryxSameColor(UIColor *_Nullable a, UIColor *_Nullable b)
     });
     return;
   }
-  // Fail-closed: a hosted project's view never hands pasted content to its runtime (the library's fallback there asks).
+  // Fail-closed: a namespaced runtime's view never hands pasted content to its runtime (the library's fallback there asks).
   if (AstryxViewBelongsToProject(self) || !_control.enabled || providers.count == 0) return;
   NSItemProvider *provider = providers.firstObject;
   __weak __typeof(self) weakSelf = self;

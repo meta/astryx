@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The storage and secure storage TurboModules as the wrappers read them (`AstryxStorage`, `AstryxSecureStorage`,
-// a project host's `clearProjectData`): the platform's handles (module.ts) unless a test replaced them through
+// an embedder's `clearProjectData`): the platform's handles (module.ts) unless a test replaced them through
 // `/testing`. One place, so every object sees the same module.
 import type {Spec as StorageSpec} from '../specs/NativeAstryxStorage';
 import {storageModule} from './module';

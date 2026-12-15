@@ -20,7 +20,7 @@ const {staticFont, variableFont} = require('./fonts.fixtures.cjs');
 const {decodePng, encodePng} = require('./png');
 const manifestModule = require('./manifest');
 
-/** Whether this tree carries the project host capability (the open package's export leaves it out). */
+/** Whether this tree carries the embedder capability (the open package's export leaves it out). */
 
 const MANIFEST = {
   capabilities: ['camera', 'media', 'web'],
@@ -387,7 +387,7 @@ test('Android: the template project with the manifest, the launch meta-data, the
   assert.match(manifest, /<data android:scheme="artifactsrnastryx" \/>\n\s*<data android:host="open" \/>/);
   assert.match(manifest, /android:name="android.permission.CAMERA"/);
   assert.match(manifest, /android:configChanges="[^"]*\|fontScale"/);
-  assert.doesNotMatch(manifest, /networkSecurityConfig/); // no project host capability listed
+  assert.doesNotMatch(manifest, /networkSecurityConfig/); // no embedder capability listed
   // No android:defaultLocale (AST-082 FR5/FR5b: on the emulator it made results depend on the order screens ran in and
   // emptied the locale list, so plural calls threw); the generator never writes it and the manifest has no key for it.
   assert.doesNotMatch(manifest, /defaultLocale/);

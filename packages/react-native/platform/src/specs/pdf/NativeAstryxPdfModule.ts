@@ -11,7 +11,7 @@
  * transparent content): `maxPixels` bounds the picture's decode and memory, never what the document may hold. The file
  * is named `pdf-page-<sha256 hex>.png` after the document's resolved path, size and modification time, the page and
  * `maxPixels`: the same request lands on the same file (written to a hidden temporary file, then renamed into place).
- * A hosted project renders only files it may read (its cache, tmp and package) into its own cache; a project under the
+ * A namespaced runtime renders only files it may read (its cache, tmp and package) into its own cache; a project under the
  * app's `block` override gets `not-allowed`. Renders run one at a time per runtime, off the main thread.
  *
  * `cancel({requestId})` stops the render the caller named: queued, it never starts; in flight, its picture is discarded

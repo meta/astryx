@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // Lab code: not a support claim. Per-project HTTP state on Android: the cookie store, HTTP cache and request client a
-// Hosted project's runtime uses (fetch, XMLHttpRequest, WebSocket handshakes, remote images), and what local files it
+// Namespaced runtime uses (fetch, XMLHttpRequest, WebSocket handshakes, remote images), and what local files it
 // may upload or draw. The Android side of ios/network/AstryxProjectNetworking.mm.
 //
 // Cookies: a project's namespace gets its own AndroidX WebKit profile (`astryx-<namespace>`, ProfileStore; needs the
@@ -11,7 +11,7 @@
 // never reached: the project's NetworkingModule gets a client whose CookieJar is the profile's, and its own
 // ForwardingCookieHandler (used only by `Networking.clearCookies`) is pointed at the profile's CookieManager (a private
 // field set by reflection, lab-only, as the iOS host reaches RCTDevSettings' packager connection by KVC). Where
-// the WebView has no MULTI_PROFILE, or the field is not found, the project host does not start (fails closed).
+// the WebView has no MULTI_PROFILE, or the field is not found, the embedder does not start (fails closed).
 //
 // TLS client certificates (as iOS): a project's clients (fetch, XMLHttpRequest, images) and its WebSocket connections
 // present the project's certificate bound to the server's host (the registered client certificate provider's socket
@@ -174,7 +174,7 @@ internal object AstryxProjectNetworking {
     val boundary = org.astryx.platform.AstryxCapabilityGate
     if (!boundary.permitsWithoutAsking(namespace, capability)) {
       boundary.reportDenied(namespace, capability, org.astryx.platform.ProjectDenial.BLOCKED)
-      throw java.io.IOException("not-allowed: This hosted project may not use the network.")
+      throw java.io.IOException("not-allowed: This runtime may not use the network.")
     }
     chain.proceed(chain.request())
   }
@@ -361,6 +361,6 @@ internal object AstryxProjectNetworking {
   /** Whether a project in `namespace` may read `uri` from this device (AstryxProjectFiles, React-free). */
   fun isAllowedLocalUri(context: Context, namespace: String, uriString: String): Boolean = AstryxProjectFiles.isAllowedLocalUri(context, namespace, uriString)
 
-  /** Records a `content://` URI the system handed a project's runtime this session (AstryxProjectFiles). */
+  /** Records a `content://` URI the system handed a namespaced runtime this session (AstryxProjectFiles). */
   fun recordGrant(namespace: String, uri: Uri) = AstryxProjectFiles.recordGrant(namespace, uri)
 }

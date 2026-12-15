@@ -173,7 +173,7 @@ Native: each lives in a file that imports no React Native package and names no R
 reaches is listed there too or is the generated seam. React Native's view manager is a thin wrapper in its own file
 (`AstryxIconViewManager.kt`, `AstryxVectorViewManager.kt`, `AstryxPdfViewManager.kt`): it creates the view, writes props
 through its host, forwards events from an internal `eventSink`, and sets the view's runtime rules (which remote and
-file sources a hosted project's view may read). Another engine sets the same rules through the views' public engine
+file sources a namespaced runtime's view may read). Another engine sets the same rules through the views' public engine
 hooks: `AstryxIconView.mayLoadSource` and `AstryxIconView.httpClientFactory`, `AstryxPdfView.mayOpen` and
 `AstryxPdfView.documentLabel`. Unset, the icon view draws only bundled and `data:` masks (closed) and the PDF view opens
 what the app itself may read, so an engine that runs untrusted projects sets `mayOpen`. `scripts/check-repository.py` and `EngineNeutralSourcesTest`

@@ -30,7 +30,7 @@
 // - Change events: a ContentObserver on the external media collections once the app can read (after its first
 //   `getAccess`, `requestAccess` or `listAssets`), plus the access re-read when the app resumes; coalesced to one
 //   `onLibraryChange` a second.
-// - A hosted project's runtime gets `not-allowed` from every method (the photo library is the app's alone).
+// - A namespaced runtime gets `not-allowed` from every method (the photo library is the app's alone).
 package org.astryx.platform.photos
 
 import android.content.ContentResolver
@@ -160,7 +160,7 @@ internal class AstryxPhotoLibraryWork(private val host: AstryxModuleHost, privat
   private fun accessFailure(reason: String, message: String): AccessResult =
       AccessResult(status = "error", reason = reason, message = message, access = if (isProject()) "denied" else currentAccess().access, canAsk = false)
 
-  private fun notAllowed(): String = "A hosted project may not read the photo library"
+  private fun notAllowed(): String = "A namespaced runtime may not read the photo library"
 
   private fun notDeclared(): String = "The app's manifest does not declare ${PhotoPages.readPermissions(sdk).first()}: list `photos` in the config plugin's capabilities"
 

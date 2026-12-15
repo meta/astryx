@@ -410,7 +410,7 @@ describe('Image on the platform image view', () => {
     ).toBe(a.tokens.color.backgroundMuted);
   });
 
-  it("a hosted project's not-allowed moves the picture to React Native's Image, silently, and later Images skip the view", () => {
+  it("a namespaced runtime's not-allowed moves the picture to React Native's Image, silently, and later Images skip the view", () => {
     const onError = jest.fn();
     const {root} = renderImage(
       <Image

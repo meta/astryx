@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Lab code: not a support claim. Which local files a hosted project's runtime may read on this device, with no engine
+// Lab code: not a support claim. Which local files a namespaced runtime may read on this device, with no engine
 // type: its own AstryxFiles cache, a camera capture in the app's cache folder, the app's packaged assets and resources,
 // AstryxFiles' own FileProvider URIs for those files, and `content://` URIs the system handed it this session (a
 // picker's result, a document it created). The app's own runtime reads anything. Network URIs are not local (their
@@ -67,7 +67,7 @@ internal object AstryxProjectFiles {
   private val grants = HashMap<String, MutableSet<String>>()
 
   /**
-   * Records a `content://` URI the system handed a project's runtime this session (a picker's result, a document it
+   * Records a `content://` URI the system handed a namespaced runtime this session (a picker's result, a document it
    * created): the only other apps' content it may read. In memory: a relaunch starts with none.
    */
   fun recordGrant(namespace: String, uri: Uri) {

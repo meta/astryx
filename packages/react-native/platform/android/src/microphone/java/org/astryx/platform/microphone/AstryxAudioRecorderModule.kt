@@ -24,7 +24,7 @@
 //   (nearly) no room left, else `error`.
 // - One recording per process; a finished recording's result is kept for a later `stop` until `cancel` or the module goes
 //   away. Invalidation finishes the running recording and keeps its file.
-// - A hosted project's runtime: served and self-gated (the project host's self-gated modules, as the crash
+// - A namespaced runtime: served and self-gated (the embedder's self-gated modules, as the crash
 //   reports): its `permission` and `start` answer `not-allowed` (the microphone is the app's; no consent point in revision 1).
 // - The work is behind the engine-neutral seam (`seam`, the generated AstryxAudioRecorderModule interface;
 //   platform/seam/README.md): React Native's methods decode their request maps into the seam's records and encode the

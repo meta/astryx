@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * What a navigator shows when its native host is missing inside a hosted project (a project host may serve no native
+ * What a navigator shows when its native host is missing inside a namespaced runtime (an embedder may serve no native
  * stack or tab bar host): a plain in-app message naming what is missing, and a development error, never a blank screen.
- * Outside a hosted project a missing host is the app's configuration (the capability line), and the navigator throws
+ * Outside a namespaced runtime a missing host is the app's configuration (the capability line), and the navigator throws
  * instead.
  */
 import React from 'react';
@@ -11,22 +11,22 @@ import {StyleSheet, Text, View} from 'react-native';
 import {useAstryx} from '../../theme/useAstryx';
 import {textStyle} from '../../theme/typography';
 import {hex} from '../chrome/color';
-import {isHostedProject} from '../../../platform/src/hostPrelude';
+import {isNamespacedRuntime} from '../../../platform/src/hostPrelude';
 
 export type UnavailableNavigator = 'stack' | 'tabs';
 
-/** Whether this runtime is a hosted project, where a missing host gets the message instead of a throw. */
+/** Whether this runtime is a namespaced runtime, where a missing host gets the message instead of a throw. */
 export function showsUnavailableHost(): boolean {
-  return isHostedProject();
+  return isNamespacedRuntime();
 }
 
-/** The name of the project host in the message. */
+/** The name of the embedder in the message. */
 function hostName(): string {
   const names: string[] = [];
-  return names[0] ?? 'this project host';
+  return names[0] ?? 'this embedder';
 }
 
-/** The message, by navigator: "The Astryx router's stack isn't available in this project host yet." */
+/** The message, by navigator: "The Astryx router's stack isn't available in this embedder yet." */
 export function unavailableHostMessage(
   navigator: UnavailableNavigator,
 ): string {

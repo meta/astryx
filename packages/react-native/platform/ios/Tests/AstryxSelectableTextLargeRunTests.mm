@@ -4,7 +4,7 @@
 // text view's own height; the accessibility elements are made on demand, one per block with words, with frames from one
 // walk over the layout fragments (linear in the blocks); the mount of a 5,000-block document stays linear; Copy and
 // setSelection are unchanged. Documents are generated (a deterministic mix of headings, list items and styled
-// paragraphs, the doc app's Labs → Performance large document); no React Native host or JavaScript runs here.
+// paragraphs, the example app's Labs → Performance large document); no React Native host or JavaScript runs here.
 #import <XCTest/XCTest.h>
 #import <UIKit/UIKit.h>
 #import <mach/mach_time.h>

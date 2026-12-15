@@ -222,7 +222,7 @@ static NSString *AstryxStorageReason(NSError *error)
   NSDictionary *secrets = @{(__bridge id)kSecClass : (__bridge id)kSecClassGenericPassword, (__bridge id)kSecAttrService : AstryxStoreIdentifier([@"secure." stringByAppendingString:ns])};
   SecItemDelete((__bridge CFDictionaryRef)secrets);
   AstryxClientCertificatesRemoveAll(ns);
-  // Every other package's stores for the namespace (the project host's caches and remembered consent answers, …),
+  // Every other package's stores for the namespace (the embedder's caches and remembered consent answers, …),
   // through core's registry.
   [AstryxPlatformRegistry.shared clearNamespace:ns];
   // Everything synchronous is gone; the web view data store goes asynchronously (WebKit, main queue): the promise

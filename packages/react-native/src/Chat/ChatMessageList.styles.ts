@@ -23,7 +23,7 @@ export const CHAT_LIST_SCROLL_THROTTLE = 16;
  * The first render region: the newest rows, FlatList's own default batch (`initialNumToRender` 10) — the same first
  * frame the inverted list had, so a mount costs what it did; the rows above arrive in FlatList's usual batches right
  * after (each well under a frame budget), anchored by maintainVisibleContentPosition, and a thread shorter than this is
- * whole at once. Measured with the doc app's scaling runner (`run-scaling.sh ios --cases
+ * whole at once. Measured with the example app's scaling runner (`run-scaling.sh ios --cases
  * chat-message-list`): a window-sized tail (19–29 rows) cost +45–90 % on first render-complete against the inverted
  * list; one commit with this region is within its budget.
  */

@@ -1,16 +1,16 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * The marks a host leaves in a hosted project's runtime: a JavaScript runtime the host app starts beside its own for a
- * project it hosts (platform README, "Boundaries"). The host's prelude runs before the project's bundle and leaves an
- * object on the runtime's global (`version`, and the `linkPrefixes` and `fonts` the host publishes); the app's own
+ * The marks an embedder leaves in a namespaced runtime: a JavaScript runtime the app starts beside its own, with a
+ * storage namespace of its own (platform README, "Boundaries"). The embedder's prelude runs before that runtime's bundle
+ * and leaves an object on its global (`version`, and the `linkPrefixes` and `fonts` the embedder publishes); the app's own
  * runtime never carries one. Core reads the marks only through this module, with the readers below. A package with no
- * project host has none: every runtime is the app's own.
+ * embedder has none: every runtime is the app's own.
  */
 
 /** How this package reads the prelude's mark from a runtime's global. */
 const PRELUDE_READERS: Array<(scope: unknown) => unknown> = [];
-/** How this package reads the other marks of a hosted project (its own entry's flag, the host's inspector channel). */
+/** How this package reads the other marks of a namespaced runtime (its own entry's flag, the host's inspector channel). */
 const PROJECT_READERS: Array<(scope: unknown) => boolean> = [];
 
 /** Tests: the marks this runtime reads in place of its global's (`setHostPreludeForTesting`). */
@@ -24,8 +24,8 @@ export function setHostPreludeForTesting(mark: unknown): void {
   testing = {...testing, mark};
 }
 
-/** Tests: this runtime is (true) or is not (false, the default) marked as a hosted project by its own entry. */
-export function setHostedProjectForTesting(project: boolean): void {
+/** Tests: this runtime is (true) or is not (false, the default) marked as a namespaced runtime by its own entry. */
+export function setNamespacedRuntimeForTesting(project: boolean): void {
   testing = {...testing, project};
 }
 
@@ -50,10 +50,10 @@ export function hostPrelude(scope: unknown = globalThis): object | undefined {
 }
 
 /**
- * Whether this runtime is a hosted project: the host's prelude ran with a numeric `version`, or the project's own entry
+ * Whether this runtime is a namespaced runtime: the host's prelude ran with a numeric `version`, or the project's own entry
  * or the host's inspector channel marked it.
  */
-export function isHostedProject(scope: unknown = globalThis): boolean {
+export function isNamespacedRuntime(scope: unknown = globalThis): boolean {
   const prelude = hostPrelude(scope) as {version?: unknown} | undefined;
   return (
     typeof prelude?.version === 'number' ||

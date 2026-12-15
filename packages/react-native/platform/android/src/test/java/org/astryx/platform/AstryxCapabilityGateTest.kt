@@ -35,8 +35,8 @@ class AstryxCapabilityGateTest {
 
   @Test
   fun noPolicyAllowsEverythingAndTheAppIsNeverGated() {
-    assertEquals(true, AstryxCapabilityGate.permitsWithoutAsking("project-0123456789abcdef", ProjectCapability.CAMERA))
-    assertEquals("not-allowed", AstryxCapabilityGate.blockReason("project-0123456789abcdef", ProjectCapability.WEB_VIEW))
+    assertEquals(true, AstryxCapabilityGate.permitsWithoutAsking("ns-0123456789abcdef", ProjectCapability.CAMERA))
+    assertEquals("not-allowed", AstryxCapabilityGate.blockReason("ns-0123456789abcdef", ProjectCapability.WEB_VIEW))
     val policy = FakePolicy(CapabilityDecision.DENY)
     registration = AstryxPlatformRegistry.register(AstryxPlatformRegistry.Kind.CAPABILITY_POLICY, policy)
     assertEquals(true, AstryxCapabilityGate.permitsWithoutAsking("app", ProjectCapability.CAMERA))
@@ -46,7 +46,7 @@ class AstryxCapabilityGateTest {
 
   @Test
   fun aProjectAsksTheRegisteredPolicy() {
-    val ns = "project-0123456789abcdef"
+    val ns = "ns-0123456789abcdef"
     val policy = FakePolicy(CapabilityDecision.ASK)
     registration = AstryxPlatformRegistry.register(AstryxPlatformRegistry.Kind.CAPABILITY_POLICY, policy)
     // The default permitsWithoutAsking: only ALLOW passes without a sheet.

@@ -5,7 +5,7 @@
  * place a binary says what it has — each native component's behaviour revision, the per-platform differences as data
  * (`features`: what a capability does on this platform, so docs and an Android engine profile read one list), the
  * self-checks of the private React Native, UIKit and Android touchpoints the package leans on (`compat`), and the calling
- * runtime's namespace (`app`, or a hosted project's). The wrapper is `AstryxPlatformInfo` in src/platformInfo.ts;
+ * runtime's namespace (`app`, or a namespaced runtime's). The wrapper is `AstryxPlatformInfo` in src/platformInfo.ts;
  * AstryxWebViewInfo's revision is one of the components here (that module stays for older JavaScript).
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-09.
@@ -19,14 +19,14 @@
  * Android: `PackageInfo.lastUpdateTime`, which every install or update sets — not `firstInstallTime`, which survives
  * updates), for an update check that compares a build's publish time with its install time; a revision-3 binary
  * reports no installedAt (undefined); a revision-4 binary reports '' when it cannot read the date, and '' to a hosted
- * project's runtime (the host's install time is not a project's to read); `launch` in `getConstants()`
+ * namespaced runtime (the host's install time is not a project's to read); `launch` in `getConstants()`
  * (`processStartedAt`: when the kernel started this process, epoch milliseconds — iOS `kinfo_proc.p_starttime` from
  * `sysctl`, Android `Process.getStartElapsedRealtime()` on the wall clock; `isPrewarmed`: iOS ran the process ahead of
  * the person opening the app, `ActivePrewarm`, always false on Android), `getMemory` (the process's memory now in
  * bytes, each platform's own measure and not comparable across them: iOS `task_vm_info.phys_footprint`, Android
  * `Debug.MemoryInfo.getTotalPss()`), `getBundleSize` (the installed app's size on disk in bytes: iOS the allocated
  * size of the .app's files, Android the base and split APKs' lengths) and the `dailyMetrics.systemReport` feature row;
- * a hosted project's runtime gets no `launch`, and both methods answer it `not-allowed` (the host's process and
+ * a namespaced runtime gets no `launch`, and both methods answer it `not-allowed` (the host's process and
  * install are not a project's to read). Every method is optional (R3), takes one request object (R4) and resolves
  * `{status: 'ok' | 'error', reason, message}` (R5, R11).
  *
@@ -69,7 +69,7 @@ export type PlatformInfoResult = {
   status: string;
   /** `ios` or `android`. */
   platform: string;
-  /** The calling runtime's namespace: `app`, or a hosted project's (`project-…`). */
+  /** The calling runtime's namespace: `app`, or a namespaced runtime's (`ns-…`). */
   namespace: string;
   components: ReadonlyArray<PlatformComponent>;
   features: ReadonlyArray<PlatformFeature>;
@@ -94,18 +94,18 @@ export type PlatformMeasureResult = {
   bytes: number;
   /** What was measured: `phys-footprint` or `bundle-allocated` (iOS), `total-pss` or `apk-files` (Android). */
   measure: string;
-  /** '' when `ok`; `unavailable` (the system did not answer) or the common `not-allowed` (a hosted project's runtime). */
+  /** '' when `ok`; `unavailable` (the system did not answer) or the common `not-allowed` (a namespaced runtime). */
   reason: string;
   message: string;
 };
 
 export interface Spec extends TurboModule {
   /**
-   * Spec evolution rules (README): this module's behaviour revision (see the history above). `app`: the host app's own
+   * Spec evolution rules (README): this module's behaviour revision (see the history above). `app`: the app's own
    * version (iOS `CFBundleShortVersionString`, Android `versionName`), build (iOS `CFBundleVersion`, Android
    * `versionCode` as a string) and identifier (bundle identifier / package name), for an update check or an About screen;
    * version 4 adds `installedAt`, when this binary was installed (ISO 8601 in UTC; '' when the date cannot be read, and
-   * '' in a hosted project's runtime); version 5 adds `launch`, when this process started (absent in a hosted project's
+   * '' in a namespaced runtime); version 5 adds `launch`, when this process started (absent in a namespaced runtime's
    * runtime).
    */
   getConstants(): {
@@ -120,7 +120,7 @@ export interface Spec extends TurboModule {
     capabilities?: string;
     /** Version 3: each native component's behaviour revision (as `getInfo().components`). */
     components?: ReadonlyArray<PlatformComponent>;
-    /** Version 5: when this process started; absent in a hosted project's runtime. */
+    /** Version 5: when this process started; absent in a namespaced runtime. */
     launch?: PlatformLaunch;
     /**
      * The named contract features this binary has, `<Contract>.<feature>` (`AstryxStackHost.pop-start`), sorted:

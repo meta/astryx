@@ -79,7 +79,7 @@ export const additions: RNAdditions = {
       preview: {
         type: {kind: 'content'},
         optional: true,
-        doc: "The card the iOS system context menu lifts above its rows while it is open (UIKit's custom preview; the platform package's system menu, revision 2, `systemMenu.preview`), drawn in the theme's light or dark mode. Shown only when the system menu presents and only in the app's own runtime (a hosted project gets none); the drawn menu (Android, a menu the system cannot carry) has no preview. Width at most the window's less 32 pt, height at most 0.6 of it. Without it the system lifts the touched area itself.",
+        doc: "The card the iOS system context menu lifts above its rows while it is open (UIKit's custom preview; the platform package's system menu, revision 2, `systemMenu.preview`), drawn in the theme's light or dark mode. Shown only when the system menu presents and only in the app's own runtime (a namespaced runtime gets none); the drawn menu (Android, a menu the system cannot carry) has no preview. Width at most the window's less 32 pt, height at most 0.6 of it. Without it the system lifts the touched area itself.",
       },
     },
   },

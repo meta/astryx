@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // Lab code: not a support claim. AstryxClipboard's work behind its native seam (the generated AstryxClipboardModule
-// interface), with no engine type: plain-text copy and paste over ClipboardManager, behind the runtime's project host
+// interface), with no engine type: plain-text copy and paste over ClipboardManager, behind the runtime's embedder
 // capability check (its AstryxModuleHost): writing needs `clipboard-write`, reading and pattern detection
 // `clipboard-read`. `detectPatterns` reads only the clip's description (Android 12+ URL confidence), never the clip.
 package org.astryx.platform
@@ -36,7 +36,7 @@ internal class AstryxClipboardWork(private val host: AstryxModuleHost) : Clipboa
     host.checkCapability(ProjectCapability.CLIPBOARD_WRITE, proceed = { clipboard?.setPrimaryClip(ClipData.newPlainText(null, text)) }, deny = {})
   }
 
-  /** Version 2: copies `text` and says whether it did; `not-allowed` under a hosted project's block or a refusal. */
+  /** Version 2: copies `text` and says whether it did; `not-allowed` under a namespaced runtime's block or a refusal. */
   override fun write(request: AstryxClipboardSeamWriteRequest, promise: AstryxSeamPromise<AstryxClipboardSeamWriteResult>) {
     val text = request.text
     val manager = clipboard ?: return promise.resolve(writeResult("error", "unavailable", "No clipboard service on this device."))
@@ -59,7 +59,7 @@ internal class AstryxClipboardWork(private val host: AstryxModuleHost) : Clipboa
    * no "pasted from" notice). Android 12+ classifies a clip's text in the background: `webURL` is the description's
    * TYPE_URL confidence (≥ 0.5) once classification is complete, left out while it is not; `webSearch` and `number`
    * have no TextClassifier entity type, so they are always left out (unknown). Below Android 12 every key is left out.
-   * An empty or non-text clip holds none of them (every requested key false). A hosted project asks `clipboard-read`.
+   * An empty or non-text clip holds none of them (every requested key false). A namespaced runtime asks `clipboard-read`.
    */
   override fun detectPatterns(request: AstryxClipboardSeamDetectPatternsRequest, promise: AstryxSeamPromise<AstryxClipboardSeamDetectPatternsResult>) {
     val wantsURL = request.webURL == true

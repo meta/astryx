@@ -31,7 +31,7 @@ import {sameGenerated} from './same-code.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const PACKAGE_ROOT = path.resolve(here, '..');
 export const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
-/** The repository's doc app (its component manifest and demos), when the checkout has one. */
+/** The repository's example app (its component manifest and demos), when the checkout has one. */
 export const APP_ROOT = docAppFolder(REPO_ROOT) ? path.join(REPO_ROOT, docAppFolder(REPO_ROOT)) : null;
 const ts = createRequire(path.join(PACKAGE_ROOT, 'package.json'))('typescript');
 /** The deprecation reading (scripts/deprecation), or null in a tree without the deprecated API (the open package's export). */
@@ -127,7 +127,7 @@ export function parseArgs(argv) {
       i += 1;
     } else throw new Error(`Unknown argument ${arg}`);
   }
-  // The doc app's catalog manifest when the checkout has the app; otherwise the copy this package keeps of it
+  // The example app's catalog manifest when the checkout has the app; otherwise the copy this package keeps of it
   // (src/examples/manifest.generated.json, written from the app's manifest), so a checkout of the package alone checks too.
   options.packageAlone ??= !APP_ROOT && options.manifest === undefined;
   options.manifest ??= APP_ROOT ? path.join(APP_ROOT, 'src/data/component-manifest.json') : path.join(PACKAGE_ROOT, 'src/examples/manifest.generated.json');
@@ -708,7 +708,7 @@ export function computeOutputs(options) {
       ...gapFields(entry), platforms: entry.platforms, nativeAdditions: entry.nativeAdditions};
   }
   const coverage = {schema_version: 2, qualification: 'not-assessed', names: manifestNames.size, counts, components, additions};
-  // coverage.json records the doc app's demos and the batch plan, which a checkout of the package alone does not have:
+  // coverage.json records the example app's demos and the batch plan, which a checkout of the package alone does not have:
   // there it is read as shipped, not recomputed.
   if (!options.packageAlone) outputs.set(path.join(src, 'coverage.json'), `${JSON.stringify(coverage, null, 2)}\n`);
 

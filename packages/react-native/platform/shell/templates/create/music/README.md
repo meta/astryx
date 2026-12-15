@@ -1,7 +1,7 @@
 # {{displayName}}
 
 An Astryx React Native app, created by `astryx-react-native create` (template `music`): the Music showcase
-from the doc app — a music player on native tabs (Listen Now, Browse, Library, Search) with album and playlist pages, a mini player docked above the tab bar, a full-screen Now Playing panel and a queue sheet — on the Astryx router, with the platform's app root around it. Its screens use the
+— a music player on native tabs (Listen Now, Browse, Library, Search) with album and playlist pages, a mini player docked above the tab bar, a full-screen Now Playing panel and a queue sheet — on the Astryx router, with the platform's app root around it. Its screens use the
 package's public API only; read them as a worked example of `List`, `ListItem`, `EmptyState`, `PlaceholderArt`.
 
 ## Run

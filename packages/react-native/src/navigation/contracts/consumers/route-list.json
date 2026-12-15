@@ -1,7 +1,7 @@
 {
   "consumer": "route-list",
   "description": "host chrome's route list: every route of the host root as an indented list (navigator nesting), the focused chain marked, each row opening its deep link.",
-  "owner": "host app (host chrome)",
+  "owner": "app (host chrome)",
   "status": "planned",
   "revision": 1,
   "surface": "hook",

@@ -2,7 +2,7 @@
 
 // Lab code: not a support claim. AstryxPdfModule's work behind its native seam (the generated AstryxPdfModuleModule
 // interface), with no engine type: a PDF page as a picture file. The runtime's document (its AstryxModuleHost's
-// namespace decides what a hosted project may read) is opened by PdfRenderer on the PDF views' shared render pool, on
+// namespace decides what a namespaced runtime may read) is opened by PdfRenderer on the PDF views' shared render pool, on
 // this object's own lane
 // (one per runtime: PdfRenderer is not thread-safe, and renders run one at a time), rendered into a white bitmap whose
 // longest side is maxPixels, written as a PNG to the runtime's AstryxFiles cache and committed only if that cache was
@@ -67,7 +67,7 @@ internal class AstryxPdfModuleWork(private val host: AstryxModuleHost) : PdfSeam
           }
           Uri.fromFile(canonical)
         } else parsed
-    // A hosted project renders only files it may read (its cache, tmp and package), as the PDF view opens them.
+    // A namespaced runtime renders only files it may read (its cache, tmp and package), as the PDF view opens them.
     if (!AstryxProjectFiles.isAllowedLocalUri(context, namespace, target.toString())) return promise.resolve(failure("not-allowed", "This project may not read that file"))
     val job = jobs.start(requestId) { promise.resolve(it) } ?: return promise.resolve(failure("invalid-option", "A render of that requestId is still running"))
     // The clear generation is read on the storage thread, where AstryxFiles' clearCache bumps it: both calls arrive on the

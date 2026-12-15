@@ -32,7 +32,7 @@
  *   notify-others. Android holds transient exclusive audio focus while recording and gives it back when it ends.
  * - Background: no background recording in revision 1 (no background-audio entitlement or microphone foreground
  *   service is asked for): leaving the foreground finishes the file and keeps it.
- * - A hosted project's runtime: served and self-gated (as the crash reports): its `permission` and `start` answer
+ * - A namespaced runtime: served and self-gated (as the crash reports): its `permission` and `start` answer
  *   `not-allowed` (the microphone is the app's; no consent point in revision 1).
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-13.

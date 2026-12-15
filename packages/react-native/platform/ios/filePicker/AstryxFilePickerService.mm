@@ -104,7 +104,7 @@ static const double kModuleVersion = 1;
     return;
   }
   if (_presenter == nil) _presenter = [(Class)presenterClass new];
-  // Once per process (the project host's runtime has its own module instance but shares tmp): earlier launches' copies.
+  // Once per process (the embedder's runtime has its own module instance but shares tmp): earlier launches' copies.
   static dispatch_once_t cleaned;
   dispatch_once(&cleaned, ^{
     [presenterClass removeEarlierCopies];

@@ -1,7 +1,7 @@
 # {{displayName}}
 
 An Astryx React Native app, created by `astryx-react-native create` (template `assistant`): the AI assistant showcase
-from the doc app — a chat with an AI helper: a model picker in the header, suggestion chips, scripted streaming replies with Markdown and code blocks, message actions, attachments, a mode picker and a history panel with search — on the Astryx router, with the platform's app root around it. Its screens use the
+— a chat with an AI helper: a model picker in the header, suggestion chips, scripted streaming replies with Markdown and code blocks, message actions, attachments, a mode picker and a history panel with search — on the Astryx router, with the platform's app root around it. Its screens use the
 package's public API only; read them as a worked example of `ChatMessage`, `ChatMessageBubble`, `ContextMenu`, `Chip`, `BottomSheet`.
 
 ## Run

@@ -9,7 +9,7 @@
  *
  * One flow at a time (`busy`), presented full screen from the calling surface (`rootTag`), as the file picker presents
  * its system pickers. × with strokes on the canvas asks first (the system's confirmation); × with none closes at once.
- * A hosted project's runtime marks up only files it may read, and writes into its own cache.
+ * A namespaced runtime marks up only files it may read, and writes into its own cache.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS. Since: 2026-11-13. Stability: lab.
  *
@@ -30,7 +30,7 @@ export type ImageMarkupNativeResult = {
   status: string;
   /**
    * For `error`: `invalid-option` (not a `file://` URL), `unreadable` (no image there), `unsupported-format` (not a PNG
-   * or JPEG), `no-window`, `busy`, `not-allowed` (a hosted project and a file it may not read), `error`.
+   * or JPEG), `no-window`, `busy`, `not-allowed` (a namespaced runtime and a file it may not read), `error`.
    */
   reason: string;
   message: string;

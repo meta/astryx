@@ -27,14 +27,14 @@ class AstryxClientCertificatesTest {
   @Test
   fun withNoProviderNothingIsPresentedAndNothingCleared() {
     val seam = ClientCertificateSeam { null }
-    assertNull(seam.certificateFor(context, "project-0123456789abcdef", "api.example.com"))
+    assertNull(seam.certificateFor(context, "ns-0123456789abcdef", "api.example.com"))
     assertFalse(seam.mayPresentAt(context, "api.example.com"))
-    assertFalse(seam.servesNamespace(context, "project-0123456789abcdef"))
+    assertFalse(seam.servesNamespace(context, "ns-0123456789abcdef"))
     assertFalse(seam.servesNamespace(context, "app"))
-    assertNull(seam.socketFactory(context, "project-0123456789abcdef"))
+    assertNull(seam.socketFactory(context, "ns-0123456789abcdef"))
     // No-ops: nothing to invalidate, remove or listen to.
-    seam.invalidateSessions("project-0123456789abcdef")
-    seam.removeAll(context, "project-0123456789abcdef")
+    seam.invalidateSessions("ns-0123456789abcdef")
+    seam.removeAll(context, "ns-0123456789abcdef")
     var heard = false
     seam.addChangeListener { heard = true }
     assertFalse(heard)
@@ -44,8 +44,8 @@ class AstryxClientCertificatesTest {
   fun aProviderWithOnlyCertificateForKeepsTheOtherDefaults() {
     val seam = ClientCertificateSeam { ClientCertificateProvider { _, _, _ -> null } }
     assertTrue("the interface default: a web view still serialises there", seam.mayPresentAt(context, "api.example.com"))
-    assertFalse(seam.servesNamespace(context, "project-0123456789abcdef"))
-    assertNull(seam.socketFactory(context, "project-0123456789abcdef"))
+    assertFalse(seam.servesNamespace(context, "ns-0123456789abcdef"))
+    assertNull(seam.socketFactory(context, "ns-0123456789abcdef"))
   }
 
   @Test

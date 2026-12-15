@@ -6,7 +6,7 @@
  *
  * - `prefetch({uris, cachePolicy})`: loads each picture into the caches a NativeImageView reads (`memoryDisk`, default:
  *   also kept in memory; `disk`: the downloaded bytes only). Resolves `{loaded, failed}` once the last one has landed or
- *   failed (`fetch-failed` when none loaded); `not-allowed` in a hosted project's runtime.
+ *   failed (`fetch-failed` when none loaded); `not-allowed` in a namespaced runtime.
  * - `clearCache({memory, disk})`: empties the caches named.
  * Never rejects; `no-module` where the binary has no module (the web, Jest, an older binary).
  */

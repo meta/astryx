@@ -3,7 +3,7 @@
 // The Swift Package Manager linker (plugin/swiftpm.js): the capability products it puts on the app target, that it is
 // idempotent and replacing (the set becomes the list), that it reuses React Native's package reference to the same
 // path, and that a bare project without React Native's SwiftPM marker is refused. The pbxproj toolkit is React Native's
-// (scripts/spm/spm-pbxproj), resolved from the doc app's node_modules. Run: node --test platform/plugin/.
+// (scripts/spm/spm-pbxproj), resolved from the example app's node_modules. Run: node --test platform/plugin/.
 'use strict';
 
 const test = require('node:test');

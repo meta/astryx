@@ -1,7 +1,7 @@
 # {{displayName}}
 
 An Astryx React Native app, created by `astryx-react-native create` (template `text-feed`): the Text feed showcase
-from the doc app — short text posts with replies, quotes and reposts on five native tabs, each a native stack, with a photo viewer and a compose sheet — on the Astryx router, with the platform's app root around it. Its screens use the
+— short text posts with replies, quotes and reposts on five native tabs, each a native stack, with a photo viewer and a compose sheet — on the Astryx router, with the platform's app root around it. Its screens use the
 package's public API only; read them as a worked example of `Avatar`, `Timestamp`, `MoreMenu`, `Item`, `PlaceholderArt`.
 
 ## Run

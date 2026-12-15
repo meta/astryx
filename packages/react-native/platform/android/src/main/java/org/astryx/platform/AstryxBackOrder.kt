@@ -4,21 +4,21 @@
 //
 // The OnBackPressedDispatcher asks its newest enabled callback first. Callbacks owned by a lifecycle move to the end on
 // every ON_START, and the stack host re-adds its own as the newest whenever its back gate turns on (a nested stack must be
-// asked before the stack around it). A running hosted project's host registers its callback as an INNER owner: it must
-// be asked before every callback of the app's runtime (the doc site's stack, with the host app's project route on top, would
-// otherwise pop the host app's project route instead of letting the project's BackHandler and navigation take back), and after the
+// asked before the stack around it). A running namespaced runtime's host registers its callback as an INNER owner: it must
+// be asked before every callback of the app's runtime (the doc site's stack, with the app's route on top, would
+// otherwise pop the app's route instead of letting the project's BackHandler and navigation take back), and after the
 // project's own stacks (which pop their own pages natively, with the predictive gesture). So:
 // - when an OUTER owner (a stack host) re-adds its callback, each inner owner of another runtime re-adds itself after it,
 //   then that inner's own runtime's stacks after it (`outerReinstalled`);
-// - when an inner owner re-adds itself on its own (the project host after a resume), the outer owners of ITS runtime (the
+// - when an inner owner re-adds itself on its own (the embedder after a resume), the outer owners of ITS runtime (the
 //   project's stacks) re-add theirs after it, in the order they registered — outer stacks before the stacks nested in
 //   them (`innerReasserted`).
-// A pass never re-enters: a re-add it causes that reports back is ignored (two project hosts would otherwise ping-pong).
+// A pass never re-enters: a re-add it causes that reports back is ignored (two embedders would otherwise ping-pong).
 //
 // Owners are held weakly and their callbacks receive the owner (they capture nothing): a host torn down on a path that
 // never unregisters it (an error, a recreated activity) is neither kept alive nor re-added. Main thread only.
 //
-// Process-wide state: `inner`, `outer`, the registered owners (each project host while a project runs, each attached
+// Process-wide state: `inner`, `outer`, the registered owners (each embedder while a project runs, each attached
 // stack host) — platform/scripts/host-state.json.
 package org.astryx.platform
 
@@ -34,7 +34,7 @@ internal object AstryxBackOrder {
   private val outer = ArrayList<Owner>()
 
   /**
-   * True while a pass runs: a re-add it causes that reports back (two project hosts of different runtimes would answer
+   * True while a pass runs: a re-add it causes that reports back (two embedders of different runtimes would answer
    * each other's re-adds without end) is ignored; the outermost pass's order is final.
    */
   private var dispatching = false
@@ -64,7 +64,7 @@ internal object AstryxBackOrder {
     return list.mapNotNull { entry -> entry.ref.get()?.let { entry to it } }
   }
 
-  /** Registers (or replaces) an inner owner (a running hosted project's host). */
+  /** Registers (or replaces) an inner owner (a running namespaced runtime's host). */
   fun registerInner(owner: Any, runtime: (Any) -> Any?, reassert: (Any) -> Unit) = register(inner, owner, runtime, reassert)
 
   fun unregisterInner(owner: Any) = unregister(inner, owner)
@@ -83,8 +83,8 @@ internal object AstryxBackOrder {
       val own = entry.runtime(owner)
       if (own != null && own === runtime) continue
       entry.readd(owner)
-      // Then that inner's own runtime's stacks after it, in the same pass: the order always ends app stacks < the project
-      // host < the project's stacks (their re-adds report back into this pass and are ignored).
+      // Then that inner's own runtime's stacks after it, in the same pass: the order always ends app stacks < the embedder
+      // < the namespaced runtime's stacks (their re-adds report back into this pass and are ignored).
       readdOuter(own)
     }
   }
@@ -100,7 +100,7 @@ internal object AstryxBackOrder {
    */
   fun innerReasserted(runtime: Any?) = pass { readdOuter(runtime) }
 
-  /** When one of our back callbacks (a stack host's, a project host's) last took a press: uptime ms (AstryxDialogBack). */
+  /** When one of our back callbacks (a stack host's, an embedder's) last took a press: uptime ms (AstryxDialogBack). */
   private var lastHandled: Long? = null
 
   /** The uptime clock (a seam: JVM tests have no SystemClock). */

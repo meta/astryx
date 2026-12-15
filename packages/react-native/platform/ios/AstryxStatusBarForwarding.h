@@ -16,7 +16,7 @@ FOUNDATION_EXTERN void AstryxStatusBarRegisterController(UIViewController *contr
 FOUNDATION_EXTERN void AstryxStatusBarUnregisterController(UIViewController *controller);
 /**
  * The registered controller that decides for `window`: the most recently registered one on it, visible, and outside
- * every view-controller boundary (AstryxViewControllerBoundary.h: a hosted project's hosts never decide).
+ * every view-controller boundary (AstryxViewControllerBoundary.h: a namespaced runtime's hosts never decide).
  */
 FOUNDATION_EXTERN UIViewController *_Nullable AstryxStatusBarControllerForWindow(UIWindow *_Nullable window);
 /** Asks `view`'s window's root controller to read the status bar and home indicator again. */

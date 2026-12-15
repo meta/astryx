@@ -73,7 +73,7 @@ done
 [[ -n "$NAME" && -n "$APP_ID" && -n "$OUT" ]] || { usage >&2; die '--name, --application-id and --out are required'; }
 [[ -n "$APP_DIR" || -n "$REPO" ]] || { usage >&2; die 'one of --app-dir or --repo is required'; }
 [[ -z "$APP_DIR" || -z "$REPO" ]] || die '--app-dir and --repo are exclusive'
-# The default app folder is the repository's doc app, as its root `.doc-app` file names it.
+# The default app folder is the repository's example app, as its root `.doc-app` file names it.
 [[ -n "$APP_REL" ]] || APP_REL="$(head -n1 "$(dirname "$0")/../../../../.doc-app" 2>/dev/null || echo app)"
 [[ "$APP_REL" =~ ^[A-Za-z0-9_./-]+$ && "$APP_REL" != /* && "$APP_REL" != *..* ]] || die "invalid --app: $APP_REL"
 [[ "$NAME" =~ ^[A-Za-z0-9_]+$ ]] || die "--name must be letters, digits and underscores: $NAME"

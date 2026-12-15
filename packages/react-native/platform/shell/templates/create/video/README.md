@@ -1,7 +1,7 @@
 # {{displayName}}
 
 An Astryx React Native app, created by `astryx-react-native create` (template `video`): the Video showcase
-from the doc app — a video feed, a watch page with a simulated player, channels, a comments sheet, a full-screen player and a mini player docked over every page — on the Astryx router, with the platform's app root around it. Its screens use the
+— a video feed, a watch page with a simulated player, channels, a comments sheet, a full-screen player and a mini player docked over every page — on the Astryx router, with the platform's app root around it. Its screens use the
 package's public API only; read them as a worked example of `MediaTheme`, `PlaceholderArt`, `ToggleButton`, `Avatar`, `Divider`.
 
 ## Run

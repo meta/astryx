@@ -160,7 +160,7 @@
         },
         "host": {
           "type": "boolean",
-          "description": "A host view: one the library's navigators, presentation or a project host render through (the navigation capability's views, and every view whose name ends in `Host`). An emulator of the native side implements these first."
+          "description": "A host view: one the library's navigators, presentation or an embedder render through (the navigation capability's views, and every view whose name ends in `Host`). An emulator of the native side implements these first."
         },
         "capability": {
           "type": "string",
@@ -188,7 +188,7 @@
         "devOnly": {
           "type": "boolean",
           "const": true,
-          "description": "A test-only native piece (its spec header's `Stability: dev-only`): compiled into Debug builds only, never served to a hosted project, never reachable from a Release bundle. An emulator implements it for the behaviour cases that drive it; a release gate ignores it. Absent for every other contract."
+          "description": "A test-only native piece (its spec header's `Stability: dev-only`): compiled into Debug builds only, never served to a namespaced runtime, never reachable from a Release bundle. An emulator implements it for the behaviour cases that drive it; a release gate ignores it. Absent for every other contract."
         },
         "moduleVersion": {
           "type": "integer",

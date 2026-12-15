@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // AstryxUpdates over a scripted provider and the testing fakes: the provider's answers read gracefully, the https rule,
-// "Not now" kept in storage, install through the system opener, and the hosted project's refusal. Timing is
+// "Not now" kept in storage, install through the system opener, and the namespaced runtime's refusal. Timing is
 // useAppUpdate.test.tsx's.
 import {Linking} from 'react-native';
 import {CURRENT_MODULE_VERSIONS, mockPlatform} from '../testing';
@@ -389,7 +389,7 @@ test('install opens the https installUrl with the system opener and nothing else
   platform.restore();
 });
 
-test("a hosted project's runtime: not-allowed everywhere, no provider taken, nothing offered or opened", async () => {
+test('a namespaced runtime: not-allowed everywhere, no provider taken, nothing offered or opened', async () => {
   const platform = mockPlatform({platformInfo: 'current', storage: 'current'});
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true as never);
   setHostPreludeForTesting({version: 1});

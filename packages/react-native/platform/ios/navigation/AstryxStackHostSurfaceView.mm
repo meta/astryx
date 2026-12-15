@@ -9,7 +9,7 @@
 // leaves the window without being deleted the containment is undone, and redone at the controller then above it when it
 // comes back; when the engine deletes the host (-tearDown) it is torn down with every screen's controller. (The project
 // boundary is a view controller of its own, AstryxViewControllerBoundary.h: the walk stops at the first controller, so a
-// host in a hosted project attaches under the project's container controller, never the app's controller.)
+// host in a namespaced runtime attaches under the project's container controller, never the app's controller.)
 // Each screen is an AstryxStackScreenSurfaceView the engine hands over (-insertScreen:atIndex:); the host does not add
 // it as a subview: it keeps it in `_screens` (the router's order) and the stack holds the screen's controller.
 //
@@ -753,13 +753,13 @@ void AstryxStackHostDrainWarmControllers(void)
 #pragma mark Containment
 
 /**
- * The nearest view controller above the host (responder chain). Inside a hosted project that is the project's
+ * The nearest view controller above the host (responder chain). Inside a namespaced runtime that is the project's
  * container controller (the boundary) or a controller under it: the walk never goes past the first controller.
  */
 - (UIViewController *)parentController
 {
   for (UIResponder *responder = self.nextResponder; responder != nil; responder = responder.nextResponder) {
-    if (AstryxResponderIsViewControllerBoundary(responder)) return (UIViewController *)responder;  // a hosted project's container
+    if (AstryxResponderIsViewControllerBoundary(responder)) return (UIViewController *)responder;  // a namespaced runtime's container
     if (![responder isKindOfClass:UIViewController.class]) continue;
     UIViewController *controller = (UIViewController *)responder;
     // Never the stack's own navigation controller (or one inside its view): a host view that sits inside the navigation
@@ -799,7 +799,7 @@ void AstryxStackHostDrainWarmControllers(void)
     [self addSubview:_navigation.view];
     [_navigation didMoveToParentViewController:parent];
     [self prepareNavigationView];
-    // Inside a hosted project the stack never decides the app's status bar (the forwarding skips it anyway).
+    // Inside a namespaced runtime the stack never decides the app's status bar (the forwarding skips it anyway).
     if (AstryxBoundaryForController(_navigation) == nil) {
       AstryxStatusBarRegisterController(_navigation);
       AstryxStatusBarSetNeedsUpdate(self);

@@ -10,18 +10,18 @@
 //   namespace presents any, and clearing a namespace's certificates. Every certificate lookup of the platform (project
 //   networking, images, files, web views, WebSockets, storage clears) goes through it, by the functions below; nil: no
 //   certificate anywhere (no namespace presents one, nothing to clear).
-// - externalLinkHandler (one): opens a link a hosted project's page sends outside the app, behind the project's
-//   Linking gate; the project host's pod sets it, the web view reads it (nil: links from a project runtime are dropped).
-// - namespaceForView (one): the runtime namespace a component view belongs to (a hosted project's), found from its
-//   surface; the project host's pod sets it (nil: every view is the app's).
+// - externalLinkHandler (one): opens a link a namespaced runtime's page sends outside the app, behind the project's
+//   Linking gate; the embedder's pod sets it, the web view reads it (nil: links from a project runtime are dropped).
+// - namespaceForView (one): the runtime namespace a component view belongs to (a namespaced runtime's), found from its
+//   surface; the embedder's pod sets it (nil: every view is the app's).
 // - openURLClaimer (one): a registered claimant's claim on a URL the app is opened with (YES: swallow it — delivered or
 //   deliberately dropped); the capability that claims opened URLs sets it (nil: nothing claimed), the app's delegates
 //   call it through AstryxOpenURLClaim.h.
-// - sealedAssetData (one): a sealed hosted project's own in-memory file for an `astryx-sealed://` asset URL (contract
-//   e2); the project host's pod sets it, AstryxIconView reads it (nil: a sealed mask draws nothing).
+// - sealedAssetData (one): a sealed namespaced runtime's own in-memory file for an `astryx-sealed://` asset URL (contract
+//   e2); the embedder's pod sets it, AstryxIconView reads it (nil: a sealed mask draws nothing).
 // - component revisions (many): each pod's native components and their behaviour revisions (AstryxPlatformInfo).
 // - capabilityPolicy (one): the project boundary's decision and consent per capability (W2b); nil allows everything
-//   (the app runtime, an app without the project host's pod).
+//   (the app runtime, an app without the embedder's pod).
 //
 // Replacing a single handler (the properties below) with a different non-nil one logs a fault in Debug builds: last one
 // wins, but two pods claiming one seam is a setup mistake to see.
@@ -51,7 +51,7 @@ typedef NS_ENUM(NSInteger, AstryxCapabilityDecision) {
 @optional
 /**
  * A use the policy refused (W2b): `reason` is `blocked` (the decision is Deny) or `consent-refused` (the person said no,
- * now or earlier). The policy reports it to whoever owns `ns` (the project host's capability-denied event). Any
+ * now or earlier). The policy reports it to whoever owns `ns` (the embedder's capability-denied event). Any
  * thread. `origin` and `displayName` passed as '' to `requestConsent…` mean "the policy's own record for `ns`".
  */
 - (void)capabilityDenied:(NSString *)capability namespace:(NSString *)ns reason:(NSString *)reason;
@@ -96,7 +96,7 @@ typedef NSString *_Nullable (^AstryxNamespaceForView)(UIView *view);
  */
 typedef BOOL (^AstryxOpenURLClaimer)(NSURL *url, NSString *_Nullable sourceApplication);
 /**
- * A sealed hosted project's own file for `url` (an `astryx-sealed://project/<path>` asset URL, contract e2), from that
+ * A sealed namespaced runtime's own file for `url` (an `astryx-sealed://project/<path>` asset URL, contract e2), from that
  * project's in-memory files only, or nil. Never a fetch, never another project's or the app's files. A stateless
  * resolver: the slot holds no data, so a torn-down project resolves to nothing (there is nothing to clear here).
  */
@@ -118,7 +118,7 @@ typedef NSData *_Nullable (^AstryxSealedAssetData)(NSString *ns, NSURL *url);
  */
 @property (atomic, copy, nullable) NSString *forcedNamespaceForAppViews;
 @property (atomic, copy, nullable) AstryxOpenURLClaimer openURLClaimer;
-/** The project host pod's sealed-asset lookup (AstryxIconView draws a sealed project's masks through it); nil without the pod. */
+/** The embedder pod's sealed-asset lookup (AstryxIconView draws a sealed project's masks through it); nil without the pod. */
 @property (atomic, copy, nullable) AstryxSealedAssetData sealedAssetData;
 
 /**

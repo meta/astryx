@@ -11,7 +11,7 @@ NS_ASSUME_NONNULL_BEGIN
 /**
  * The module's work, behind the engine-neutral seam (AstryxPlatformInfoModule): the React Native module forwards each
  * method here, and another engine calls it directly. `namespaceProvider` answers the namespace of the runtime the calls
- * come from (`app` for the app's own); a hosted project's runtime reads no process or install facts. `compatChecks`
+ * come from (`app` for the app's own); a namespaced runtime reads no process or install facts. `compatChecks`
  * answers the engine's private touchpoints the package leans on, checked in this binary.
  */
 @interface AstryxPlatformInfoService : NSObject <AstryxPlatformInfoModule>

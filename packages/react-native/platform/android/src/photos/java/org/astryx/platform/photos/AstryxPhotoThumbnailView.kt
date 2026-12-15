@@ -11,7 +11,7 @@
 // thumbnail it shows (a size change) or draws the asset's last thumbnail at any size if one is held (a reused view given
 // another asset; ThumbnailStandIn.kt), never another asset's; the caches are released on memory trims. `contentMode`: `cover` (centre crop) or `contain` (fit). Events:
 // onThumbnailLoad {width, height}; onThumbnailError {reason, message}: `missing`, `denied`, `unreadable`, `not-allowed`
-// (a hosted project).
+// (a namespaced runtime).
 package org.astryx.platform.photos
 
 import android.content.ComponentCallbacks2
@@ -182,7 +182,7 @@ public class AstryxPhotoThumbnailView(context: ThemedReactContext) : ImageView(c
       return
     }
     val react = context as? ReactContext
-    if (react != null && StorageNamespace.of(react) != StorageNamespace.APP) return error("not-allowed", "A hosted project may not read the photo library")
+    if (react != null && StorageNamespace.of(react) != StorageNamespace.APP) return error("not-allowed", "A namespaced runtime may not read the photo library")
     val cached = AstryxPhotoThumbnailCache.get(key!!)
     val keeps = ThumbnailStandIn.keepsShown(if (drawable != null) shownAssetId else null, shownFill, id, fill)
     // A thumbnail this view lets go of stays findable for the view given its asset in the same mount.

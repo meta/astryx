@@ -11,9 +11,9 @@
 // - Metro in Debug: an http URL, fetched by JavaScript (src/storage/bundledAsset.ts);
 // - and an app's own `file:///android_asset/<path>` / `asset:///<path>` source (the APK's packaged assets).
 //
-// Project boundary: in a hosted project's runtime (its namespace decided natively, StorageNamespace.of) only files the
+// Project boundary: in a namespaced runtime (its namespace decided natively, StorageNamespace.of) only files the
 // project may read (AstryxProjectNetworking's canonical-path rule: its own AstryxFiles cache, its camera captures) —
-// never the host app's resources, packaged assets or files (`not-allowed`, decided before any existence check). Android
+// never the app's resources, packaged assets or files (`not-allowed`, decided before any existence check). Android
 // serves an encrypted (sealed) project no asset files (it carries a single-file bundle only), so `astryx-sealed://` has
 // nothing to read there (`missing-file`).
 package org.astryx.platform.storage

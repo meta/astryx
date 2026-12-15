@@ -144,7 +144,7 @@ export type StackScreenInsetsEvent = Readonly<{
   }>;
   /**
    * Revision 4: the navigation bar's bottom edge in WINDOW coordinates (0 with the bar hidden or off screen). Compared in
-   * window coordinates only; a consumer whose root sits inside a surface (a hosted project) subtracts that root's
+   * window coordinates only; a consumer whose root sits inside a surface (a namespaced runtime) subtracts that root's
    * window offset (measured with measureInWindow). On Android, the expanded bar's bottom while a large title collapses
    * (reported at layout, not per scrolled frame).
    */

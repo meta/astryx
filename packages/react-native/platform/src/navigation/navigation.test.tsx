@@ -232,7 +232,7 @@ test("bar item images keep the project boundary: loaded through core's icon cach
     'utf8',
   );
   expect(chrome).toContain('[self runtimeNamespace]');
-  // The namespace comes from the shared rule (the registry, and a project on a lookup miss inside a project host).
+  // The namespace comes from the shared rule (the registry, and a project on a lookup miss inside an embedder).
   expect(chrome).toContain('AstryxNavigationRuntimeNamespace(_view)');
   expect(source).toContain('AstryxPlatformRegistry.shared.namespaceForView');
 });

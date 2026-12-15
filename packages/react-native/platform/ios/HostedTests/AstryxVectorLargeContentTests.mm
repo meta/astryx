@@ -141,7 +141,7 @@ static NSString *const kPauseScene = @"{\"version\":1,\"viewBox\":[0,0,24,24],\"
   [self update:glyph scene:kPlayScene image:YES];
   [surfaceRoot addSubview:glyph];
   [_window.rootViewController.view addSubview:outer];
-  XCTAssertNil(outer.largeContentImage, @"never past the glyph's own surface (a hosted project's runtime cannot reach the app's views)");
+  XCTAssertNil(outer.largeContentImage, @"never past the glyph's own surface (a namespaced runtime cannot reach the app's views)");
 }
 
 - (void)testAPlainUIKitAncestorIsNeverWritten

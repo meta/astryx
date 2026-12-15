@@ -15,7 +15,7 @@
  * - `initialURL()`: the launch URL, synchronously — what `Linking.getInitialURL()` answers (the launch intent's data for
  *   a VIEW or NDEF_DISCOVERED action), or null when the app was launched without one. The router's default linking uses
  *   it to build the first state in its first render (a cold deep link shows its screen first, with no empty frame).
- * All act for the app's own runtime only: in a hosted project's runtime `holdUntilFirstContent` answers false,
+ * All act for the app's own runtime only: in a namespaced runtime `holdUntilFirstContent` answers false,
  * `firstContent` does nothing and `initialURL` answers null (the library does not read it there). iOS has no module (the launch screen stays until the first frame
  * there, and the asynchronous initial URL read is unchanged).
  *

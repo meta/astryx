@@ -3,7 +3,7 @@
 // Warm pages (AstryxWebBundles version 3, AstryxWebView revision 12; AstryxWebWarmPool.mm): a view with `warm` adopts a
 // loaded page and reports its load at once; a second mount with no page re-warmed yet builds its own; a memory warning
 // drops the pool; a taken page is never parked or handed out again. Real WKWebViews over a fixture bundle folder, in
-// the host app's window (the pool parks there).
+// the test host's window (the pool parks there).
 #import <XCTest/XCTest.h>
 #import <WebKit/WebKit.h>
 #import <react/renderer/components/AstryxPlatformSpec/Props.h>
@@ -191,11 +191,11 @@ static NSString *const kBundle = @"warm-test";
   XCTAssertEqualObjects(AstryxWebWarmPrewarm(@"no-such-bundle", @"/index.html", 1, @"app")[@"reason"], @"not-found");
   XCTAssertEqualObjects(AstryxWebWarmPrewarm(kBundle, @"/../x", 1, @"app")[@"reason"], @"invalid-config");
   XCTAssertEqualObjects(AstryxWebWarmPrewarm(kBundle, @"/index.html", 0, @"app")[@"reason"], @"invalid-config");
-  // A hosted project's runtime keeps no warm pages (its code would run hidden in the app's window): not-allowed, nothing held.
-  AstryxWebBundleRegister(kBundle, _root, @"project-0123456789abcdef");
-  XCTAssertEqualObjects(AstryxWebWarmPrewarm(kBundle, @"/index.html", 1, @"project-0123456789abcdef")[@"reason"], @"not-allowed");
+  // A namespaced runtime keeps no warm pages (its code would run hidden in the app's window): not-allowed, nothing held.
+  AstryxWebBundleRegister(kBundle, _root, @"ns-0123456789abcdef");
+  XCTAssertEqualObjects(AstryxWebWarmPrewarm(kBundle, @"/index.html", 1, @"ns-0123456789abcdef")[@"reason"], @"not-allowed");
   XCTAssertEqual(AstryxWebWarmHeldViewsForTesting().count, 0u);
-  AstryxWebBundleRemove(kBundle, @"project-0123456789abcdef");
+  AstryxWebBundleRemove(kBundle, @"ns-0123456789abcdef");
   // The runtime going releases its pools.
   AstryxWebWarmPrewarm(kBundle, @"/index.html", 1, @"app");
   XCTAssertEqual(AstryxWebWarmHeldViewsForTesting().count, 1u);

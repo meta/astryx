@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// The S1 file-read guard's path rule (AstryxProjectNetworking.isAllowedLocalUri): a hosted project reads its own
+// The S1 file-read guard's path rule (AstryxProjectNetworking.isAllowedLocalUri): a namespaced runtime reads its own
 // AstryxFiles cache, a camera capture in the app's cache folder and the app's packaged assets, nothing else.
 package org.astryx.platform.network
 
@@ -9,7 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AstryxLocalUriRuleTest {
-  private val project = "/data/user/0/app/cache/astryx-files/project-0123456789abcdef"
+  private val project = "/data/user/0/app/cache/astryx-files/ns-0123456789abcdef"
   private val appCache = "/data/user/0/app/cache"
   // A capture's name: astryx-camera-<a random UUID>.jpg (built here, so no literal UUID sits in the source).
   private val capture = "astryx-camera-${java.util.UUID(0L, 1L)}.jpg"
@@ -21,7 +21,7 @@ class AstryxLocalUriRuleTest {
     // The folder itself, a sibling sharing its prefix, another project's and the app's files are not its own.
     assertFalse(AstryxProjectNetworking.canonicalPathAllowed(project, project, appCache))
     assertFalse(AstryxProjectNetworking.canonicalPathAllowed("${project}x/a.pdf", project, appCache))
-    assertFalse(AstryxProjectNetworking.canonicalPathAllowed("/data/user/0/app/cache/astryx-files/project-ffffffffffffffff/a.pdf", project, appCache))
+    assertFalse(AstryxProjectNetworking.canonicalPathAllowed("/data/user/0/app/cache/astryx-files/ns-ffffffffffffffff/a.pdf", project, appCache))
     assertFalse(AstryxProjectNetworking.canonicalPathAllowed("/data/user/0/app/files/secret.db", project, appCache))
     // A camera capture directly in the app's cache folder; not in a subfolder, not another name.
     assertTrue(AstryxProjectNetworking.canonicalPathAllowed("$appCache/$capture", project, appCache))

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The icon view's project boundary rule (pure, JVM-tested in src/test/…/icons/AstryxIconSourceTest.kt; the iOS twin is
-// AstryxIconCache's mayLoadURI:inNamespace:): the app's runtime draws any mask; a hosted project's runtime draws a
+// AstryxIconCache's mayLoadURI:inNamespace:): the app's runtime draws any mask; a namespaced runtime draws a
 // drawable name, asset:/ and data:, and a file path or file: only where the project may read that file (the rule every
 // other local read takes, AstryxProjectNetworking.isAllowedLocalUri: its own cache, captures and grants). A remote
 // (http or https, any letter case) mask is neither fetched nor answered from the shared cache for a project, so a
@@ -17,7 +17,7 @@ internal object AstryxIconSource {
   fun isFile(uri: String): Boolean = uri.startsWith("/") || uri.startsWith("file:", ignoreCase = true)
 
   /**
-   * Whether a view of a runtime may draw `uri`: [isAppRuntime] any mask; a project's runtime no remote mask, and a file
+   * Whether a view of a runtime may draw `uri`: [isAppRuntime] any mask; a namespaced runtime no remote mask, and a file
    * only where [mayReadFile] (given a file: URI) allows it.
    */
   fun mayLoad(uri: String, isAppRuntime: Boolean, mayReadFile: (String) -> Boolean = { false }): Boolean =

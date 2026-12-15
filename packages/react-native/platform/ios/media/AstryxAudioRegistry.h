@@ -3,12 +3,12 @@
 // Lab code: not a support claim. AstryxAudioRegistry: the one process-wide owner of what every runtime's AstryxAudio
 // module shares. Main thread only.
 //
-// One AstryxAudio module exists per runtime (the app's, and one per project a project host runs), but the players'
+// One AstryxAudio module exists per runtime (the app's, and one per project an embedder runs), but the players'
 // index for AstryxVideoView, the Now Playing card and the remote-command targets are one per process. The registry
 // keeps them keyed by player and by the module (runtime) that owns the player:
 //
 // - Players by id, for AstryxVideoView (`playerForId:namespace:` — a view resolves only a player its own runtime's
-//   module opened, so a hosted project's view naming the app's player id attaches nothing); `playerCount` over every
+//   module opened, so a namespaced runtime's view naming the app's player id attaches nothing); `playerCount` over every
 //   runtime decides when the shared AVAudioSession may be deactivated (only when no runtime has an open player).
 // - Now Playing claims: a `nowPlaying` player that starts claims the card for its owner; the claim that started last is
 //   current. Remote commands (installed once per process by the module, see AstryxAudio.mm) are dispatched to the current
@@ -34,8 +34,8 @@ FOUNDATION_EXPORT NSNotificationName const AstryxAudioPlayersDidChangeNotificati
 FOUNDATION_EXPORT AVPlayer *_Nullable AstryxAudioPlayerForId(NSString *playerId);
 /**
  * The open player named `playerId` when the module that opened it serves the runtime namespace `ns` (`app`, or a
- * project's `project-…`; AstryxStorageNamespace), else nil: the one lookup a view uses, so another runtime's player
- * under that id (the app's, from a hosted project) is never attached.
+ * project's `ns-…`; AstryxStorageNamespace), else nil: the one lookup a view uses, so another runtime's player
+ * under that id (the app's, from a namespaced runtime) is never attached.
  */
 FOUNDATION_EXPORT AVPlayer *_Nullable AstryxAudioPlayerForIdInNamespace(NSString *playerId, NSString *ns);
 

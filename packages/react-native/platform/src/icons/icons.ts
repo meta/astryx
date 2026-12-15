@@ -8,7 +8,7 @@
  *
  * Resolves `{ok: true, loaded, failed}` — `failed` counts the masks that did not load when some did — and never rejects:
  * `no-module` (web, Jest), `unsupported` (a binary without `prefetch`), `unavailable` (linked, but `isSupported()` is
- * false), `fetch-failed` (none of the missing masks loaded), `not-allowed` (a hosted project's runtime: the module
+ * false), `fetch-failed` (none of the missing masks loaded), `not-allowed` (a namespaced runtime: the module
  * never fetches with the app's networking on a project's behalf, README § project boundary) and `error`.
  */
 import type {AstryxCapability} from '../capability';

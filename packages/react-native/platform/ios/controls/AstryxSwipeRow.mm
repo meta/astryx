@@ -361,12 +361,12 @@ static const NSInteger kClosed = 0, kLeading = 1, kTrailing = 2, kLeadingOut = 3
   return recognizer == _watcher || other == _watcher;
 }
 
-/** The nearest enclosing navigation controller (the stack whose leading edge strip is its back swipe's); inside a hosted
- *  project, never one above the project's boundary (the app's own stack). */
+/** The nearest enclosing navigation controller (the stack whose leading edge strip is its back swipe's); inside a namespaced
+ *  runtime, never one above the project's boundary (the app's own stack). */
 - (UINavigationController *)enclosingNavigation
 {
   for (UIResponder *responder = self.nextResponder; responder; responder = responder.nextResponder) {
-    if (AstryxResponderIsViewControllerBoundary(responder)) break; // a hosted project's edge
+    if (AstryxResponderIsViewControllerBoundary(responder)) break; // a namespaced runtime's edge
     if ([responder isKindOfClass:UINavigationController.class]) return (UINavigationController *)responder;
   }
   return nil;
@@ -379,7 +379,7 @@ static const NSInteger kClosed = 0, kLeading = 1, kTrailing = 2, kLeadingOut = 3
 #if defined(__IPHONE_26_0) && __IPHONE_OS_VERSION_MAX_ALLOWED >= __IPHONE_26_0
   if (@available(iOS 26.0, *)) {
     for (UIResponder *responder = self.nextResponder; responder; responder = responder.nextResponder) {
-      if (AstryxResponderIsViewControllerBoundary(responder)) break; // a hosted project's edge
+      if (AstryxResponderIsViewControllerBoundary(responder)) break; // a namespaced runtime's edge
       if (![responder isKindOfClass:UINavigationController.class]) continue;
       UINavigationController *navigation = (UINavigationController *)responder;
       if ([navigation respondsToSelector:@selector(interactiveContentPopGestureRecognizer)] && navigation.interactiveContentPopGestureRecognizer == other) return YES;

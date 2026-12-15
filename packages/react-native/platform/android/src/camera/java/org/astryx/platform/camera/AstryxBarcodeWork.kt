@@ -60,9 +60,9 @@ internal class AstryxBarcodeWork(private val host: AstryxModuleHost) : BarcodeSe
       promise.resolve(result("unavailable", reason = "no-types", message = "None of the requested code types is supported."))
       return
     }
-    // A hosted project decodes only images it may read (network/AstryxProjectFiles.kt).
+    // A namespaced runtime decodes only images it may read (network/AstryxProjectFiles.kt).
     if (!AstryxProjectFiles.isAllowedLocalUri(context, host.namespace, uri)) {
-      promise.resolve(result("failed", reason = "not-allowed", message = "A hosted project decodes only its own files (its cache or a picked photo)."))
+      promise.resolve(result("failed", reason = "not-allowed", message = "A namespaced runtime decodes only its own files (its cache or a picked photo)."))
       return
     }
     // The camera's consent (see the header): nothing is read before the person has allowed it.
@@ -71,7 +71,7 @@ internal class AstryxBarcodeWork(private val host: AstryxModuleHost) : BarcodeSe
         proceed = { decode(uri, formats, promise) },
         deny = { denial ->
           val action = ProjectCapability.CAMERA.action
-          promise.resolve(result("failed", reason = "not-allowed", message = if (denial == ProjectDenial.BLOCKED) "This hosted project may not $action." else "The person did not allow this hosted project to $action."))
+          promise.resolve(result("failed", reason = "not-allowed", message = if (denial == ProjectDenial.BLOCKED) "This runtime may not $action." else "The person did not allow this runtime to $action."))
         },
     )
   }

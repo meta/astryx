@@ -13,7 +13,7 @@ import type {ChromeScroll} from '../../platform/chromeScroll';
 import {RouteContext} from '../core/contexts';
 
 /**
- * The current screen's keyed chrome scroll source. Outside a screen (a modal's content tree, a hosted project's page, a test) it
+ * The current screen's keyed chrome scroll source. Outside a screen (a modal's content tree, a namespaced runtime's page, a test) it
  * is a source of the caller's own (no key).
  *
  * The keyed chrome scroll registry is module-global by route key: two NavigationRoots holding the same route keys at once (a nested

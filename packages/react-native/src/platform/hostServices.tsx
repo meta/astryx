@@ -2,7 +2,7 @@
 
 /**
  * Host services seam (proposal docs/architecture/proposals/platform-lessons-from-production-app.md §2.1): the services a
- * host app owns — logging, feature flags, analytics, opening links, sharing and performance marks — reached from
+ * app owns — logging, feature flags, analytics, opening links, sharing and performance marks — reached from
  * JavaScript through one provider, so a product that adopts Astryx inside an existing app can say "log through my
  * logger", "read this flag", "open this link through my router", "share through my sheet". Pure JavaScript: every
  * service has a React Native core default, and nothing requires a provider.

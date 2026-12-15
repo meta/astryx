@@ -19,7 +19,7 @@ typedef void (^AstryxIconLoadCompletion)(UIImage *_Nullable image);
 + (BOOL)isRemoteURI:(NSString *)uri;
 /**
  * Whether a view of the runtime namespace `ns` may draw `uri` (project boundary): the app's runtime (`ns` nil or `app`)
- * any mask; a hosted project's runtime a bundled name, `data:`, and a file path or `file:` only where the project may
+ * any mask; a namespaced runtime a bundled name, `data:`, and a file path or `file:` only where the project may
  * read that file (AstryxNamespaceMayReadFile: its own cache, captures and picker results). A remote (http or https, any
  * letter case) mask is neither fetched nor answered from the shared cache for a project, so a project under `network:
  * block` cannot make a request through an icon, never reads a mask the app fetched, and cannot draw (or probe) an app file.

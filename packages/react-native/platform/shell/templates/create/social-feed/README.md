@@ -1,7 +1,7 @@
 # {{displayName}}
 
 An Astryx React Native app, created by `astryx-react-native create` (template `social-feed`): the Social feed showcase
-from the doc app — posts, reactions and threaded comments on five native tabs, each a native stack, with stories, a create-post sheet, a share sheet and marketplace and group pages — on the Astryx router, with the platform's app root around it. Its screens use the
+— posts, reactions and threaded comments on five native tabs, each a native stack, with stories, a create-post sheet, a share sheet and marketplace and group pages — on the Astryx router, with the platform's app root around it. Its screens use the
 package's public API only; read them as a worked example of `Avatar`, `Item`, `MoreMenu`, `Timestamp`, `PlaceholderArt`.
 
 ## Run

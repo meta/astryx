@@ -10,7 +10,7 @@
 //   `flush()`) — plus, of WebView's DEFAULT profile, its web storage, HTTP cache and HTTP-auth entries
 //   (`WebViewDatabase.clearHttpAuthUsernamePassword()`; pages of a binary before revision 9 wrote there, as the fallback's
 //   pages still do) and NEVER its cookies: that CookieManager is React Native's cookie jar (fetch, AstryxCookies), which
-//   version 1 wiped — an app on cookie sessions was signed out by its last page's close. A hosted project's clear is its
+//   version 1 wiped — an app on cookie sessions was signed out by its last page's close. A namespaced runtime's clear is its
 //   `astryx-<namespace>` profile (its own cookie manager and web storage, and a throwaway view set to that profile for
 //   the cache), the same store as the project's fetch by design. The result follows the cookie removal's callback.
 //   Ephemeral views (a profile of their own, AstryxEmbedSession.kt) are not touched. WebView keeps no form data since

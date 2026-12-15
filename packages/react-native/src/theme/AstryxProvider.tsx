@@ -52,7 +52,7 @@ export interface AstryxProviderProps {
   mode?: ModePreference;
   /**
    * The faces the app registered, family → weight → PostScript name (`fonts.ts`). Default: the parent provider's, else the
-   * table a host published in this runtime before the bundle ran (the host app's host prelude: a hosted project
+   * table a host published in this runtime before the bundle ran (the app's host prelude: a namespaced runtime
    * needs no `fonts` prop), else none (system faces).
    */
   fonts?: FontRegistry;

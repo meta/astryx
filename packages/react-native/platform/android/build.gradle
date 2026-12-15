@@ -256,7 +256,7 @@ dependencies {
     // AstryxFiles' share path (storage/AstryxFileProvider.kt): androidx.core's FileProvider. Already on the classpath
     // through appcompat; named because the module subclasses it directly.
     implementation 'androidx.core:core:1.13.1'
-    // Per-namespace cookie stores (network/AstryxProjectNetworking.kt), and the web and project host capability's profiles:
+    // Per-namespace cookie stores (network/AstryxProjectNetworking.kt), and the web and embedder capability's profiles:
     // AndroidX WebKit's ProfileStore, where the installed WebView supports multiple profiles.
     implementation 'androidx.webkit:webkit:1.12.1'
     // Selectable text (selectableText/AstryxSelectableText.kt): ExploreByTouchHelper for its per-block accessibility nodes.

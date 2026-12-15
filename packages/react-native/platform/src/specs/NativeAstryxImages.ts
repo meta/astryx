@@ -9,11 +9,11 @@
  * later draws from them: `disk` downloads the bytes to the disk cache only; `memoryDisk` also decodes the picture at its
  * own size into the memory cache. Each URL is loaded once whatever the number of waiters. Resolves `{status: 'ok' |
  * 'partial' | 'unavailable' | 'not-allowed', loaded, failed, reason, message}`: `reason` is empty when every picture
- * loaded, `fetch-failed` when some or all did not (`partial` / `unavailable`), `not-allowed` in a hosted project's
+ * loaded, `fetch-failed` when some or all did not (`partial` / `unavailable`), `not-allowed` in a namespaced runtime's
  * runtime. `clearCache({memory, disk})` empties the image view's memory cache and/or disk cache and resolves
  * `{status: 'ok', reason, message}`. Neither rejects; the JavaScript object answers `no-module` when the module is absent.
  *
- * Project boundary: in a hosted project's runtime both answer `not-allowed` and touch nothing — the image view's caches
+ * Project boundary: in a namespaced runtime both answer `not-allowed` and touch nothing — the image view's caches
  * are the app's.
  *
  * Owner: @astryxdesign/react-native. Platforms: iOS, Android. Since: 2026-11-18.

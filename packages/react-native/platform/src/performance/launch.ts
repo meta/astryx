@@ -19,7 +19,7 @@
  * when the measure is made) with a flat `detail`, kept here with its detail for `AstryxPerformance.getLaunchEntries()`
  * and `dump()` (React Native 0.88 keeps `detail` out of `performance.getEntries()`). One measure per name per runtime:
  * a later call for a recorded name does nothing. Without `performance` (an engine without User Timing) the reads run
- * unmeasured and nothing is kept. The record is per JavaScript runtime (module state): a hosted project's runtime
+ * unmeasured and nothing is kept. The record is per JavaScript runtime (module state): a namespaced runtime
  * keeps its own, and the app's never contains a project's.
  */
 import {reportFirstContent} from './launchHold';

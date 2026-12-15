@@ -11,7 +11,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface AstryxAudioRecorderWork : NSObject <AstryxAudioRecorderModule>
 /**
- * `storageNamespace` answers the calling runtime's storage namespace (`app`, or a hosted project's), read at each call.
+ * `storageNamespace` answers the calling runtime's storage namespace (`app`, or a namespaced runtime's), read at each call.
  */
 - (instancetype)initWithStorageNamespace:(NSString * (^)(void))storageNamespace NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;

@@ -10,15 +10,15 @@ import org.junit.Test
 /**
  * A view's back callback goes on its own window's dispatcher (View.findViewTreeOnBackPressedDispatcherOwner), never
  * straight on the activity's: a React Native Modal is a ComponentDialog with its own dispatcher, and back in that window
- * never reaches the activity's (the R2 emulator run: back on a hosted project's pushed page — the doc site presents
- * project host in a modal window — closed the whole project host instead of reaching the project). The project host and the stack
+ * never reaches the activity's (the R2 emulator run: back on a namespaced runtime's pushed page — the doc site presents
+ * embedder in a modal window — closed the whole embedder instead of reaching the project). The embedder and the stack
  * host register through it; the activity's own callback (AstryxReactActivity) is the activity's by definition.
  */
 class BackDispatcherWindowRuleTest {
   private fun source(relative: String): String = File(ModuleSources.moduleDir, relative).readText()
 
   @Test
-  fun theProjectHostAndTheStackHostUseTheirWindowsDispatcher() {
+  fun theEmbedderAndTheStackHostUseTheirWindowsDispatcher() {
     val files =
         listOf(
             "src/navigation/java/org/astryx/platform/navigation/stack/AstryxStackHostView.kt",

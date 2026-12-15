@@ -19,7 +19,7 @@ import {
   useInsets,
   type Insets4,
 } from './insets';
-import {setHostedProjectForTesting} from '../../platform/src/hostPrelude';
+import {setNamespacedRuntimeForTesting} from '../../platform/src/hostPrelude';
 
 /** React Native's Dimensions.set (what the native side's dimension updates call), typed loosely for the test. */
 const setDimensions = (dims: object): void =>
@@ -77,11 +77,11 @@ describe('useInsets default', () => {
     expect(seen).toEqual({top: 0, right: 0, bottom: 0, left: 0});
   });
 
-  it("inside a hosted project: zero, never the host window's safe area", () => {
+  it("inside a namespaced runtime: zero, never the host window's safe area", () => {
     const platform = mockPlatform({safeArea: 'current'});
     restores.push(() => platform.restore());
-    setHostedProjectForTesting(true);
-    restores.push(() => setHostedProjectForTesting(false));
+    setNamespacedRuntimeForTesting(true);
+    restores.push(() => setNamespacedRuntimeForTesting(false));
     mount(<Probe />);
     expect(seen).toEqual({top: 0, right: 0, bottom: 0, left: 0});
   });

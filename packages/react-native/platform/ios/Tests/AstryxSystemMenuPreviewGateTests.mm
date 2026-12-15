@@ -1,14 +1,14 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The custom preview card's runtime gate (AstryxSystemMenu revision 2): only the app's own runtime shows a card of its
-// own drawing; a hosted project's menu lifts its own area (menu/AstryxSystemMenuPreviewGate.h).
+// own drawing; a namespaced runtime's menu lifts its own area (menu/AstryxSystemMenuPreviewGate.h).
 #import <XCTest/XCTest.h>
 
 #import "AstryxPlatformRegistry.h"
 #import "AstryxSceneWindows.h"
 #import "AstryxSystemMenuPreviewGate.h"
 
-static NSString *const kProject = @"project-project-a";
+static NSString *const kProject = @"ns-project-a";
 
 @interface AstryxSystemMenuPreviewGateTests : XCTestCase
 @end
@@ -54,7 +54,7 @@ static NSString *const kProject = @"project-project-a";
 
 - (void)testAnUnresolvedViewInAProjectWindowIsAProject
 {
-  // Projects draw in their own window (its root is the project host's container, not under the host view).
+  // Projects draw in their own window (its root is the embedder's container, not under the host view).
   AstryxPlatformRegistry.shared.namespaceForView = ^NSString *_Nullable(UIView *view) { return nil; };
   AstryxProjectWindow *window = [[AstryxProjectWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
   UIView *root = [UIView new];

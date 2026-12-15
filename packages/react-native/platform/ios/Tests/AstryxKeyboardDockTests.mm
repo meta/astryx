@@ -12,7 +12,7 @@
 #import "AstryxViewControllerBoundary.h"
 #import <React/RCTViewComponentView.h>
 
-/** A nested runtime's edge (the project host's container's part) for the transcript-lookup test. */
+/** A nested runtime's edge (the embedder's container's part) for the transcript-lookup test. */
 @interface AstryxKeyboardDockTestBoundaryController : UIViewController <AstryxViewControllerBoundary>
 @end
 @implementation AstryxKeyboardDockTestBoundaryController

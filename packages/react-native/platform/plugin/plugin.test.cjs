@@ -773,7 +773,7 @@ test('the Podfile helper follows a multi-line use_native_modules! call, skips a 
 
 test('android.cleartextPolicy and android.imagePipeline write the install hooksâ€™ meta-data exactly, and only when given', () => {
   const meta = root => Object.fromEntries((root.manifest.application[0]['meta-data'] ?? []).map(node => [node.$['android:name'], node.$['android:value']]));
-  // An app without the project host may turn both off (the pipeline off: it configures Fresco itself).
+  // An app without the embedder may turn both off (the pipeline off: it configures Fresco itself).
   const off = applyAndroidManifest(manifest(), {capabilities: ['camera'], android: {cleartextPolicy: false, imagePipeline: false}});
   assert.deepEqual(meta(off), {'org.astryx.platform.cleartextPolicy': 'disabled', 'org.astryx.platform.imagePipeline': 'disabled'});
   // Idempotent, and `true` sets the value back to `on` (what the initializers read as the default).
@@ -781,7 +781,7 @@ test('android.cleartextPolicy and android.imagePipeline write the install hooksâ
   const on = applyAndroidManifest(off, {capabilities: ['camera'], android: {cleartextPolicy: true, imagePipeline: true}});
   assert.deepEqual(meta(on), {'org.astryx.platform.cleartextPolicy': 'on', 'org.astryx.platform.imagePipeline': 'on'});
   assert.equal(on.manifest.application[0]['meta-data'].length, 2);
-  // Unset leaves the app's own entry; the project host's one is written only with the capability listed, and warns otherwise.
+  // Unset leaves the app's own entry; the embedder's one is written only with the capability listed, and warns otherwise.
   assert.deepEqual(meta(applyAndroidManifest(off, {capabilities: ['camera']})), meta(off));
   // The core hook's option writes the core key for every app.
   assert.deepEqual(meta(applyAndroidManifest(manifest(), {capabilities: [], android: {imagePipeline: false}})), {'org.astryx.platform.imagePipeline': 'disabled'});

@@ -29,7 +29,7 @@
 //   kept its theme's opaque bar is left alone, as React Native leaves it.
 // It is registered on every React context of the app's host (the shell hooks, at each activity's creation, through the
 // host's context-initialized event, so a reload's new context is covered) and on any context that loads AstryxAppearance
-// (a hosted project's own host). Main thread only.
+// (a namespaced runtime's own host). Main thread only.
 package org.astryx.platform.appearance
 
 import android.app.Activity

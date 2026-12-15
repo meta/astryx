@@ -21,7 +21,7 @@
  * The view's frame is the icon's box; the mask fills it with aspect fit, as `<Image resizeMode="contain">` did.
  * Masks are cached per (URI, scale); a scale change with the same URI reloads.
  *
- * Project boundary: a view a hosted project's runtime mounted draws a bundled name, Android `asset:/` and `data:`,
+ * Project boundary: a view a namespaced runtime mounted draws a bundled name, Android `asset:/` and `data:`,
  * and a file path or `file:` only where the project may read that file (the rule every other local read takes: its own
  * cache, captures and picker results); a remote http(s) mask, or any other file, draws nothing and is logged once per
  * process. So no request leaves through an icon (a project under `network: block` included), the app's cached masks

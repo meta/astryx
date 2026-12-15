@@ -56,7 +56,7 @@ NSData *AstryxTestProbesSnapshotContent(double request, NSString *snapshotJSON)
 
 static void AstryxInstallForcedNamespace(NSString *ns)
 {
-  // A project namespace only (`project-…`): the app's own namespace or another word would widen, not restrict.
+  // A project namespace only (`ns-…`): the app's own namespace or another word would widen, not restrict.
   if (![ns hasPrefix:AstryxProjectNamespacePrefix] || ns.length <= AstryxProjectNamespacePrefix.length) return;
   AstryxPlatformRegistry.shared.forcedNamespaceForAppViews = ns;
 }

@@ -182,7 +182,7 @@ export function reportLinkError(
 }
 
 /**
- * The host's own link prefixes when this runtime is a hosted project: the host puts them on the prelude
+ * The host's own link prefixes when this runtime is a namespaced runtime: the host puts them on the prelude
  * marker (its `linkPrefixes`, prelude revision 2; platform/src/hostPrelude.ts), so the routes it opens as `astryx://`
  * URLs reach a project whose own prefixes name only its scheme. Empty in a standalone app: no global default ever lets
  * another app's scheme drive it.

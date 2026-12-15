@@ -11,7 +11,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface AstryxPdfModuleWork : NSObject <AstryxPdfModuleModule>
 /**
- * `storageNamespace` answers the calling runtime's storage namespace (`app`, or a hosted project's), read at each
+ * `storageNamespace` answers the calling runtime's storage namespace (`app`, or a namespaced runtime's), read at each
  * call. Calls arrive on AstryxFiles' queue (AstryxFilesCacheQueue()), in the order the runtime made them.
  */
 - (instancetype)initWithStorageNamespace:(NSString * (^)(void))storageNamespace NS_DESIGNATED_INITIALIZER;

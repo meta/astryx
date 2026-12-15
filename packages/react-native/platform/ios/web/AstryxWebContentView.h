@@ -41,7 +41,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 /**
  * Revision 10 (unit-tested): the `linkMenu` actions a long press on `url` offers, in order; empty when the view offers no
- * link menu — none set, or the view is a hosted project's (AstryxViewBelongsToProject, fail closed) — or nothing fits.
+ * link menu — none set, or the view is a namespaced runtime's (AstryxViewBelongsToProject, fail closed) — or nothing fits.
  * Empty means the inert configuration: no menu, no preview.
  */
 - (NSArray<NSDictionary *> *)linkMenuActionsForURL:(nullable NSURL *)url;

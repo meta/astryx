@@ -12,7 +12,7 @@
 //     it needs (`ios.usageStrings`, `android.permissions`), which the plugin writes exactly as it writes a capability's.
 //     Nothing else is written for an extension: React Native autolinking links its code, and the keys the plugin writes
 //     only for the Astryx capability owning them (background modes, the web capability's keys, the cleartext network config,
-//     `configChanges`) are refused in an extension's file. A hosted project is never served an extension and can never
+//     `configChanges`) are refused in an extension's file. A namespaced runtime is never served an extension and can never
 //     use its permissions (the app's shell holds them for the app runtime; a project's calls stop at the module boundary),
 //     so any key the format does not list is refused.
 //
@@ -113,7 +113,7 @@ function validateContractFields(testing, where, {contractRequired = true, export
   return findings;
 }
 
-/** Key names refused with their own finding rather than as unknown keys (none in a package without a project host). */
+/** Key names refused with their own finding rather than as unknown keys (none in a package without an embedder). */
 const HOST_SLOT_KEYS = [];
 /** Whether `key` is one of those names. */
 function isHostSlotKey(key) {

@@ -12,7 +12,7 @@
  *   `AstryxIcons.prefetch` once per set; the cache loads only what it lacks. Resolves with the platform's result.
  * - `IconSetPrefetch`: rendered by AstryxProvider: prefetches the resolver's set when the theme (its icon set) changes.
  *   Nothing without the view or the module (Image's own caches are keyed by size and do not survive Metro), or with the
- *   platform off; a hosted project's runtime answers `not-allowed` and is ignored.
+ *   platform off; a namespaced runtime answers `not-allowed` and is ignored.
  */
 import React from 'react';
 import {Image, PixelRatio} from 'react-native';

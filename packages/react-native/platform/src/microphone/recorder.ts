@@ -35,7 +35,7 @@
  *   recording), and the app leaving the foreground — the file is finished and kept (`stopped`, reason `background`;
  *   `stop()` then answers that file). Revision 1 never records in the background.
  * - **Availability:** every call resolves an `AstryxResult`: `not-linked` without the microphone capability's native code,
- *   `no-module` elsewhere (web, Jest), `unsupported` on a binary whose module predates revision 1. In a hosted project
+ *   `no-module` elsewhere (web, Jest), `unsupported` on a binary whose module predates revision 1. In a namespaced runtime
  *   the permission read and `start` answer `not-allowed` (the microphone is the app's).
  */
 import {fail, ok} from '../result';

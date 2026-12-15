@@ -13,12 +13,12 @@
  * | iOS `file://…` inside the app package (or beside the running file bundle) | AstryxFiles 4, natively, streamed |
  * | Android bare resource name (`src_assets_data`, Release) | AstryxFiles 4: `res/raw` by name (`drawable` for images) |
  * | Android `file:///android_asset/…`, `asset://…` | AstryxFiles 4: the app's packaged assets |
- * | `http(s)://…` from the server that served this runtime's JavaScript (Metro in Debug; a hosted project's own server) | `fetch` |
+ * | `http(s)://…` from the server that served this runtime's JavaScript (Metro in Debug; a namespaced runtime's own server) | `fetch` |
  * | anything else | refused: `BundledAssetError` `not-allowed` |
  *
- * Project boundary: in a hosted project's runtime the native side decides the namespace (never this JavaScript) and
+ * Project boundary: in a namespaced runtime the native side decides the namespace (never this JavaScript) and
  * reads only what the project itself brought — files in its own cache (the same rule as its `file://` requests) and,
- * on iOS, an encrypted project's in-memory files — never the host app's package, `res/raw`, packaged assets or any other
+ * on iOS, an encrypted project's in-memory files — never the app's package, `res/raw`, packaged assets or any other
  * app file (`not-allowed`); an `http(s)` asset is fetched only from the project's own server (its script's origin).
  * Android does not serve an encrypted project's assets to anything yet (it carries no multi-file assets), so there is
  * nothing to read there.
@@ -35,7 +35,7 @@ import {filesModuleForCalls} from './files';
 
 /** Why `readBundledAsset` failed. */
 export type BundledAssetErrorCode =
-  /** Not the running bundle's own asset (a path outside it; the host app's asset from a hosted project; another server). */
+  /** Not the running bundle's own asset (a path outside it; the app's asset from a namespaced runtime; another server). */
   | 'not-allowed'
   /** The bundle has no such asset. */
   | 'missing'

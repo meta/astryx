@@ -1,7 +1,7 @@
 # {{displayName}}
 
 An Astryx React Native app, created by `astryx-react-native create` (template `chat`): the Chat showcase
-from the doc app — a conversation list with search and filters, a thread with the library's chat bubbles, reactions in the context menu, timestamps on a leftward drag, swipe a bubble to reply, a keyboard-docked composer, a details page and a New message sheet — on the Astryx router, with the platform's app root around it. Its screens use the
+— a conversation list with search and filters, a thread with the library's chat bubbles, reactions in the context menu, timestamps on a leftward drag, swipe a bubble to reply, a keyboard-docked composer, a details page and a New message sheet — on the Astryx router, with the platform's app root around it. Its screens use the
 package's public API only; read them as a worked example of `ChatLayout`, `ChatMessageList`, `ChatComposer`, `Tokenizer`, `ContextMenu`.
 
 ## Run

@@ -9,7 +9,7 @@
 //
 // - The rule (pure, JVM-tested in AstryxAppearanceRuleTest): the three values on the wire (`light`, `dark`, `system`;
 //   anything else `invalid`, never a crash), their AppCompat night modes, the saved text, and who may set it (the app's
-//   runtime only: a hosted project's runtime gets `not-allowed` and reads 'system').
+//   runtime only: a namespaced runtime gets `not-allowed` and reads 'system').
 // - The store: one short file, `<noBackupFilesDir>/AstryxAppearance/override`, holding `light` or `dark`; `system`
 //   deletes it. Platform-private and never carried by Auto Backup or device transfer (the storage rule: the app's
 //   choice is this device's). Read at process start (a few bytes, before any UI exists). A second file beside it,
@@ -87,10 +87,10 @@ internal object AstryxAppearanceRule {
   /** The override a saved text means (a missing, empty or unknown file reads as `system`). */
   fun fromSavedText(text: String?): String = when (text?.trim()) { LIGHT -> LIGHT; DARK -> DARK; else -> SYSTEM }
 
-  /** Only the app's own runtime sets the app's appearance; a hosted project's gets `not-allowed`. */
+  /** Only the app's own runtime sets the app's appearance; a namespaced runtime's gets `not-allowed`. */
   fun allowed(namespace: String): Boolean = namespace == StorageSpace.APP
 
-  const val NOT_ALLOWED_MESSAGE = "The app's appearance is the app's own to set: a project's runtime cannot change it."
+  const val NOT_ALLOWED_MESSAGE = "The app's appearance is the app's own to set: a namespaced runtime cannot change it."
   const val INVALID_MESSAGE = "override is 'light', 'dark' or 'system'."
 }
 

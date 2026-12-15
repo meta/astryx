@@ -51,7 +51,7 @@ NSString *_Nullable AstryxWebBundleCheckedPath(NSURL *_Nullable url);
 /**
  * The folder `resource` names inside the app bundle's resources (a relative path: no empty, `.` or `..` segment, no
  * backslash or control character; its real path strictly inside the resources folder's, never the folder itself; a
- * directory), or nil. Only the app's own runtime may serve bundle folders: a hosted project's namespace answers nil.
+ * directory), or nil. Only the app's own runtime may serve bundle folders: a namespaced runtime's namespace answers nil.
  */
 NSURL *_Nullable AstryxWebBundleResolveResource(NSString *_Nullable resource, NSString *ns, NSBundle *bundle);
 

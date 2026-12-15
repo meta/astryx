@@ -84,8 +84,8 @@ FOUNDATION_EXPORT void AstryxAppearanceResetRunOverrideForTesting(void);
 FOUNDATION_EXPORT UIUserInterfaceStyle AstryxAppearanceStyleForOverride(NSString *_Nullable override);
 
 /**
- * Whether the app's choice is written on `window`: the app's own windows at the normal level only. A hosted project's
- * window keeps the project's own appearance (and a later `system` must not wipe a style the project host set on it), the host's
+ * Whether the app's choice is written on `window`: the app's own windows at the normal level only. A namespaced runtime's
+ * window keeps the project's own appearance (and a later `system` must not wipe a style the embedder set on it), the host's
  * chrome window follows the app window under it, and windows at other levels (the keyboard's, an alert's) belong to
  * the system or another framework. Main thread.
  */

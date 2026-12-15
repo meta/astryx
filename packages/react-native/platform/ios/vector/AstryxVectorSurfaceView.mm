@@ -29,7 +29,7 @@
 //   scene box's long side, and sets it as `largeContentImage` with `scalesLargeContentImage = YES` on the control the
 //   engine's `largeContentTargetFinder` names — the control the glyph belongs to; the system HUD tints it. The engine
 //   decides which of its views may be written to and where the walk stops, so a view never writes past its own surface
-//   (a hosted project's runtime cannot reach the app's chrome); with no finder the image goes nowhere. A new scene (play to pause)
+//   (a namespaced runtime cannot reach the app's chrome); with no finder the image goes nowhere. A new scene (play to pause)
 //   replaces the image on the same control; a mirrored view (RTL) flips it; leaving the window, recycling or turning
 //   the prop off clears the image only where it is still this view's (another glyph may have taken the control). A new
 //   display scale or a mirroring applied later (the owner's layer transform: `ownerView`, else this view) draws it again. One image view per control: with two under the same

@@ -1,7 +1,7 @@
 # {{displayName}}
 
 An Astryx React Native app, created by `astryx-react-native create` (template `gallery`): the Gallery showcase
-from the doc app — a photo library grid and a zoomable full-screen pager over it, with a toolbar and photo details; with photo access, the person's own photos page in (the `./photos` entry) — on the Astryx router, with the platform's app root around it. Its screens use the
+— a photo library grid and a zoomable full-screen pager over it, with a toolbar and photo details; with photo access, the person's own photos page in (the `./photos` entry) — on the Astryx router, with the platform's app root around it. Its screens use the
 package's public API only; read them as a worked example of `Toolbar`, `BottomSheet`, `MetadataListItem`, `PlaceholderArt`, the `./photos` entry.
 
 ## Run

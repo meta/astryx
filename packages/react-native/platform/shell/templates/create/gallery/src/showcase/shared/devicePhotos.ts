@@ -4,7 +4,7 @@
  * The person's own photos for the Gallery and Photo feed demos, through the package's photos entry (`AstryxPhotoLibrary`,
  * `PhotoThumbnail`) and nothing else. The demos keep their generated library as the default and as the fallback: the
  * device library shows only with `full` or `limited` access and at least one photo. Everything else — never asked,
- * denied, restricted, a binary without the photos capability, a hosted project (`not-allowed`), an empty simulator —
+ * denied, restricted, a binary without the photos capability, a namespaced runtime (`not-allowed`), an empty simulator —
  * keeps the generated one.
  *
  * - `readAccess` never asks; `askAccess` shows the system prompt and is called only from a person's tap.
@@ -48,7 +48,7 @@ export interface PhotoFilesApi {
 /** Where a demo's pictures come from. */
 export type PhotoSource = 'demo' | 'device';
 
-/** The access as the demos read it: `unavailable` when the library cannot answer (no native code, a hosted project, an error). */
+/** The access as the demos read it: `unavailable` when the library cannot answer (no native code, a namespaced runtime, an error). */
 export interface DeviceAccess {
   readonly access: PhotoAccess | 'unavailable';
   /** A tap can show the system prompt (never asked yet). */

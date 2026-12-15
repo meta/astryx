@@ -13,7 +13,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface AstryxPhotoLibraryWork : NSObject <AstryxPhotoLibraryModule, PHPhotoLibraryChangeObserver>
 /**
- * `storageNamespace` answers the calling runtime's storage namespace (`app`, or a hosted project's, which is refused),
+ * `storageNamespace` answers the calling runtime's storage namespace (`app`, or a namespaced runtime's, which is refused),
  * read at each call: exports go to that runtime's AstryxFiles cache.
  */
 - (instancetype)initWithStorageNamespace:(NSString * (^)(void))storageNamespace NS_DESIGNATED_INITIALIZER;

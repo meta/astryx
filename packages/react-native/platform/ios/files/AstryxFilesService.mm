@@ -2,7 +2,7 @@
 
 // AstryxFiles: files in the app's cache, and a file saved or shared through the system.
 //
-// Cache: `<Caches>/AstryxFiles/<namespace>/<name>` (AstryxStorageNamespace: a hosted project writes only its own
+// Cache: `<Caches>/AstryxFiles/<namespace>/<name>` (AstryxStorageNamespace: a namespaced runtime writes only its own
 // folder). A name is one path component (no `/`, not starting with a dot); data is UTF-8 text or base64. iOS may remove cache
 // files when the device runs low on space, never while the app runs; keep data that must last in AstryxStorage.
 //
@@ -22,7 +22,7 @@
 // `listCache` lists most recently used first and `trimCache` removes the least recently used until the app's budget
 // (`maxBytes`) and age limit (`maxAgeMs`) hold. Every cache change runs on the module's serial queue.
 // Downloads use the calling runtime's namespace configuration (AstryxSessionConfigurationForNamespace): the app's shared
-// cookie store for the app, a hosted project's own jar for a project (AstryxProjectNetworking.mm).
+// cookie store for the app, a namespaced runtime's own jar for a project (AstryxProjectNetworking.mm).
 //
 // Bounded, cancellable downloads (version 3), on one delegate session per namespace (AstryxDownloadCenter below):
 // - Redirects follow AstryxCrossOriginRule (network/): built from the original request's headers, so a cross-origin
@@ -38,7 +38,7 @@
 //   networking handler does), else none.
 //
 // Bundled assets (version 4): `readBundledAsset` reads a file the running bundle ships (AstryxBundledAsset.mm: the app's
-// package and its file bundle's `assets/` folder for the app; for a hosted project only what it brought itself), off
+// package and its file bundle's `assets/` folder for the app; for a namespaced runtime only what it brought itself), off
 // the module's queue so a large asset does not hold the cache calls.
 //
 // The work is AstryxFilesService (AstryxFilesService.h): the engine-neutral AstryxFilesModule, with no React Native type,
@@ -746,13 +746,13 @@ static NSString *AstryxDownloadKey(NSString *ns, NSString *downloadId)
     resolve(AstryxExportResult(@"unavailable", @"", @"missing-file", @"The source must be an existing file:// URL"));
     return;
   }
-  // A hosted project exports only files under its own cache folder: any other path in the app's container (the app's
+  // A namespaced runtime exports only files under its own cache folder: any other path in the app's container (the app's
   // storage, another project's cache) would leave through the picker or share sheet.
   if ([[self storageNamespace] hasPrefix:AstryxProjectNamespacePrefix]) {
     NSString *root = [[self cacheDirectory].URLByResolvingSymlinksInPath.path stringByAppendingString:@"/"];
     NSString *path = source.URLByResolvingSymlinksInPath.URLByStandardizingPath.path;
     if (![path hasPrefix:root]) {
-      resolve(AstryxExportResult(@"unavailable", @"", @"not-allowed", @"A hosted project exports only files in its own cache"));
+      resolve(AstryxExportResult(@"unavailable", @"", @"not-allowed", @"A namespaced runtime exports only files in its own cache"));
       return;
     }
   }

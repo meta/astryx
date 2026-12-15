@@ -3,7 +3,7 @@
 /**
  * ContextMenu `preview` (iOS, library addition): handed to the system menu host with the theme's mode as
  * `previewColorScheme` (the platform package renders it off screen for UIKit's preview controller on a revision-2
- * binary); without `preview`, or in a hosted project's runtime, nothing is handed; the drawn menu has no preview.
+ * binary); without `preview`, or in a namespaced runtime, nothing is handed; the drawn menu has no preview.
  */
 import React from 'react';
 import {Text as RNText, View} from 'react-native';
@@ -81,7 +81,7 @@ describe('ContextMenu preview', () => {
     expect(host.props && 'preview' in host.props).toBe(false);
     expect(host.props && 'previewColorScheme' in host.props).toBe(false);
   });
-  it("in a hosted project runtime the host gets no preview (the card is the app runtime's only)", () => {
+  it("in a namespaced runtime the host gets no preview (the card is the app runtime's only)", () => {
     setHostPreludeForTesting({version: 1});
     try {
       render(

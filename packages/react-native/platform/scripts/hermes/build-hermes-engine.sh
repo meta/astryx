@@ -5,7 +5,7 @@
 # Release builds: the SAME Hermes tag React Native ships (same JSI ABI, same bytecode version) plus the patches in
 # patches/ next to this script, compiled with CMAKE_BUILD_TYPE=Release (-O3) + ThinLTO instead of React Native's
 # MinSizeRel (-Os). The one patch today, 0001-export-compilejs.patch, exports hermes::compileJS from hermesvm (the VM
-# already contains the compiler) for a project host's compile cache;
+# already contains the compiler) for an embedder's compile cache;
 # the checks below allow exactly those added exports and that one header difference. Everything else is
 # Hermes' own utils/build-apple-framework.sh recipe for React Native's Release flavour: debugger off, Intl on, Apple
 # framework, -gdwarf, the same platforms, architectures and deployment targets, the same tarball layout
@@ -261,7 +261,7 @@ exports_of() { nm -gU "$1" | awk '{print $3}' | sort -u; }
 HBC=$("$DEST/destroot/bin/hermesc" -version | sed -n 's/.*HBC bytecode version: *\([0-9]*\).*/\1/p')
 check "hermesc reports HBC bytecode version ($HBC)" '[[ -n $HBC ]]'
 check "no build machine paths in the binaries" '! grep -rl -e "$SRC" -e "$WORK" -e "$BUILD_SRC" "$DEST/destroot/Library" "$DEST/destroot/bin" > /dev/null'
-# The patched export every slice must carry (a project host's compile cache looks this exact overload up at run time:
+# The patched export every slice must carry (an embedder's compile cache looks this exact overload up at run time:
 # compileJS(source, sourceURL, bytecode, optimize, emitAsyncBreakCheck, diagHandler, sourceMapBuf, debug)).
 COMPILEJS_SYMBOL='__ZN6hermes9compileJSERKNSt3__112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEES8_RS6_bbPNS_17DiagnosticHandlerENS0_8optionalINS0_17basic_string_viewIcS3_EEEEb'
 # Exports the patches add (and nothing else may differ from the stock engine): compileJS and its diagnostic interface.
@@ -270,7 +270,7 @@ if [[ ${#PATCHES[@]} -gt 0 ]]; then
   for entry in "${SLICES[@]}"; do
     fw=${entry#*:}; bin=$(binary_of "$fw")
     for arch in $(lipo -archs "$bin"); do
-      check "${entry%%:*} [$arch]: exports hermes::compileJS (the overload a project host's compile cache uses)" \
+      check "${entry%%:*} [$arch]: exports hermes::compileJS (the overload an embedder's compile cache uses)" \
         'nm -gU -arch "$arch" "$bin" | awk "{print \$3}" | grep -qx "$COMPILEJS_SYMBOL"'
     done
   done

@@ -9,7 +9,7 @@
  * @position feeds, cards, galleries, pager pages, list rows
  * RN/system control: the platform's image view (AstryxImageView: memory and disk caches, a decode at the frame's pixel
  *   size, a cross-fade, request priority, animated GIF / APNG / WebP) on iOS and Android; React Native's `Image`
- *   elsewhere (the web, tests, a binary without the view, a source the view does not load, a hosted project), where
+ *   elsewhere (the web, tests, a binary without the view, a source the view does not load, a namespaced runtime), where
  *   `position` is not applied, `scale-down` fits like `contain` and `none` centres.
  * Composition: the frame View is the one accessible element (role image, named by `alt`); the picture, placeholder
  *   and fallback inside it are hidden. An empty `alt` hides the whole frame from screen readers (decorative).
@@ -101,7 +101,7 @@ export function Image({
   const s = useImageStyles();
   const strings = useStrings();
   // A new source starts over: loading again, or failed at once when it is empty. `native` is whether the platform's
-  // view draws it; a hosted project's runtime answers `not-allowed` once, and the source moves to React Native's Image.
+  // view draws it; a namespaced runtime answers `not-allowed` once, and the source moves to React Native's Image.
   const [state, setState] = React.useState<{
     src: string;
     phase: Phase;

@@ -1,7 +1,7 @@
 # {{displayName}}
 
 An Astryx React Native app, created by `astryx-react-native create` (template `$TEMPLATE$`): the $TITLE$ showcase
-from the doc app — $SUMMARY$ — on the Astryx router, with the platform's app root around it. Its screens use the
+— $SUMMARY$ — on the Astryx router, with the platform's app root around it. Its screens use the
 package's public API only; read them as a worked example of $COMPONENTS$.
 
 ## Run

@@ -12,7 +12,7 @@ NS_ASSUME_NONNULL_BEGIN
  * The module's work, behind the engine-neutral seam (AstryxStorageModule): the React Native module forwards each method
  * here, and another engine calls it directly. Call it on AstryxStorageQueue() (one serial queue for every
  * runtime, so two runtimes never race on a file). `namespaceProvider` answers the namespace of the runtime the calls
- * come from (`app` for the app's own, `project-<hash>` for a hosted project's).
+ * come from (`app` for the app's own, `ns-<hash>` for a namespaced runtime's).
  */
 @interface AstryxStorageService : NSObject <AstryxStorageModule>
 - (instancetype)initWithNamespaceProvider:(NSString * (^)(void))namespaceProvider NS_DESIGNATED_INITIALIZER;

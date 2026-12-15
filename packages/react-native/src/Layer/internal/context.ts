@@ -82,7 +82,7 @@ export interface LayerFrame {
   /**
    * The native part of `chrome` (a system navigation bar, a system tab bar; iOS). Absent when no native bar reported.
    * `top` is the part of the top native bar's window band that reaches into the host below `safe.y` (as `clear` is
-   * clipped), so a host offset in the window (a sheet's layers, a hosted project's surface) gets its own bar's band, not the
+   * clipped), so a host offset in the window (a sheet's layers, a namespaced runtime's surface) gets its own bar's band, not the
    * window's.
    */
   readonly nativeBars?: Insets4;

@@ -23,7 +23,7 @@
 // (`THEME_ICON_GLYPHS[theme][name]`): only the glyphs whose shapes differ from the base. Deterministic: names and keys
 // sorted, numbers rounded, no timestamps; `--check` fails on any drift (part of `npm run check:generated`). The licence
 // notices travel beside the table (src/icons/generated/LICENSE.lucide-react, LICENSE.astryx).
-// Build time only: lucide-react, react-dom and the theme packages are devDependencies of the doc app; the path
+// Build time only: lucide-react, react-dom and the theme packages are devDependencies of the example app; the path
 // parser is the library's own TypeScript, transpiled here with the app's TypeScript.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -41,8 +41,8 @@ import {sameGenerated} from '../same-code.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const PACKAGE_ROOT = path.resolve(here, '../..');
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
-// The build-time packages are the doc app's devDependencies; without a doc app, the package's own.
-// The doc app when the repository has one; otherwise this package (its own development dependencies).
+// The build-time packages are the example app's devDependencies; without an example app, the package's own.
+// The example app when the repository has one; otherwise this package (its own development dependencies).
 const APP_ROOT = docAppFolder(REPO_ROOT) ? path.join(REPO_ROOT, docAppFolder(REPO_ROOT)) : PACKAGE_ROOT;
 export const OUTPUT_DIR = path.join(PACKAGE_ROOT, 'src/icons/generated');
 export const TABLE_FILE = path.join(OUTPUT_DIR, 'iconPaths.ts');

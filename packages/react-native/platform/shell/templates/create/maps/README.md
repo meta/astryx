@@ -1,7 +1,7 @@
 # {{displayName}}
 
 An Astryx React Native app, created by `astryx-react-native create` (template `maps`): the Maps showcase
-from the doc app — a stylised full-bleed map (no map service) with one sheet over it for search, results, a place card and directions, floating map controls, pins that follow the sheet, a route preview and a navigating view — on the Astryx router, with the platform's app root around it. Its screens use the
+— a stylised full-bleed map (no map service) with one sheet over it for search, results, a place card and directions, floating map controls, pins that follow the sheet, a route preview and a navigating view — on the Astryx router, with the platform's app root around it. Its screens use the
 package's public API only; read them as a worked example of `RadioList`, `Popover`, `MaterialBackdrop`, `PlaceholderArt`.
 
 ## Run

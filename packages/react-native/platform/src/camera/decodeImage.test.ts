@@ -138,11 +138,11 @@ test('version 2: not-allowed (a project path outside its own files) passes throu
     imageDecodeResult({
       status: 'failed',
       reason: 'not-allowed',
-      message: 'A hosted project decodes only its own files',
+      message: 'A namespaced runtime decodes only its own files',
     }),
   ).toEqual({
     ok: false,
     reason: 'not-allowed',
-    message: 'A hosted project decodes only its own files',
+    message: 'A namespaced runtime decodes only its own files',
   });
 });

@@ -5,14 +5,14 @@
 # a stale file from an earlier build — capability registrations under another package name, which
 # name packages that do not exist — makes the task run even when nothing else changed, and the run removes it, so
 # javac never compiles it beside the current one; the current outputs are there, and a further run with nothing changed
-# is UP-TO-DATE. Runs the task through the doc app's Android shell as
+# is UP-TO-DATE. Runs the task through the example app's Android shell as
 # android-jvm-tests.sh does (the shell is generated when the app has none; ASTRYX_GRADLE_ARGS adds Gradle arguments,
 # `--offline` on a seeded worker). Exit 0 only when every check holds.
 set -u
 cd "$(dirname "$0")/../.." || exit 2
-# The repository's doc app (the folder the root `.doc-app` file names) is the app checked.
+# The repository's example app (the folder the root `.doc-app` file names) is the app checked.
 app=../../$(head -n1 ../../.doc-app 2>/dev/null)
-[ -f ../../.doc-app ] || { echo "android-generated-prune-check: no doc app in this checkout (.doc-app)"; exit 2; }
+[ -f ../../.doc-app ] || { echo "android-generated-prune-check: no example app in this checkout (.doc-app)"; exit 2; }
 if [ ! -x "$app/android/gradlew" ]; then
   node platform/shell/cli.js --platform android --app "$app" || { echo "android-generated-prune-check: FAIL (generating the Android shell failed)"; exit 1; }
 fi

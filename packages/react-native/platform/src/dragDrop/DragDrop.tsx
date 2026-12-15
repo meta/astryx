@@ -97,7 +97,7 @@ export function isNativeDragItemViewAvailable(): boolean {
   if (hosts.DragItem === null) {
     return false;
   }
-  // The probe names its view (the project host check reads this call: the view is optional, with a drawn fallback).
+  // The probe names its view (the embedder check reads this call: the view is optional, with a drawn fallback).
   if (itemRegistered === undefined) {
     itemRegistered =
       isMobileWithViewManagers() &&

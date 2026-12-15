@@ -38,8 +38,8 @@ internal interface AstryxModuleHost {
   val runtime: Any
 
   /**
-   * The storage namespace of that runtime (StorageSpace): `app` for the app's own runtime, `project-<hash>` for a
-   * Hosted project, `unbound-<hash>` for a runtime nobody registered (every storage call answers `no-namespace`).
+   * The storage namespace of that runtime (StorageSpace): `app` for the app's own runtime, `ns-<hash>` for a
+   * Namespaced runtime, `unbound-<hash>` for a runtime nobody registered (every storage call answers `no-namespace`).
    */
   val namespace: String
 
@@ -47,7 +47,7 @@ internal interface AstryxModuleHost {
   val bundleUrl: String?
     get() = null
 
-  /** The activity the runtime shows in now, or null (background, between activities, a hosted project's runtime). */
+  /** The activity the runtime shows in now, or null (background, between activities, a namespaced runtime). */
   val currentActivity: Activity?
 
   /**
@@ -65,7 +65,7 @@ internal interface AstryxModuleHost {
   /**
    * Before the work does something under `capability` for this runtime: exactly one of `proceed` or `deny` runs, once.
    * The app's own runtime always proceeds; another runtime is decided by the engine's project policy. With none, a
-   * runtime that is not the app's is refused (`blocked`): an engine that runs hosted projects answers for them.
+   * runtime that is not the app's is refused (`blocked`): an engine that runs namespaced runtimes answers for them.
    */
   fun checkCapability(capability: ProjectCapability, proceed: () -> Unit, deny: (ProjectDenial) -> Unit, request: ConsentRequest = ConsentRequest(), ask: Boolean = true) {
     if (isApp) proceed() else deny(ProjectDenial.BLOCKED)
@@ -86,7 +86,7 @@ internal interface AstryxModuleHost {
   val compatChecks: List<Triple<String, Boolean, String>>
     get() = emptyList()
 
-  /** Whether this runtime is the app's own (not a hosted project's, not an unregistered one). */
+  /** Whether this runtime is the app's own (not a namespaced runtime's, not an unregistered one). */
   val isApp: Boolean
     get() = namespace == StorageSpace.APP
 
