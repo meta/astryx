@@ -237,8 +237,8 @@ shared icon names under FR17.
     separate public view.
   - `./storage` (storage) and `./controls` (below) hold the rest of the core's app API; the navigation hosts are
     reached through the Astryx router.
-  - `./navigation` holds the Astryx router (DEC-9), and `./unstable/navigation`
-    holds the stack navigator's names (FR23).
+  - `./navigation` holds the Astryx router (DEC-9), the stack navigator
+    included (FR23).
   - `./theme`, `./styles`, `./i18n`, and `./markdown` hold the theme objects,
     the style helpers, the strings, and the Markdown parser.
   - `./camera`, `./media`, `./microphone`, `./pdf`, `./photos`, and `./web` are
@@ -259,15 +259,16 @@ shared icon names under FR17.
     `spec:AST-140/FR7`), and a Jest setup file
     (`./testing/jest-setup`), the package's only module with side effects. It
     is public and documented.
-  - The package has three API tiers, in lab and out of it. Public entries carry
-    the compatibility promise once the package leaves lab (FR14); while it is in
-    lab, no entry carries one. One `./unstable/*` namespace holds names that may
-    change in any release; each carries `@experimental` in its declaration and
-    `stability: 'experimental'` in its documentation (`spec:AST-017` FR21,
-    FR22), since the path alone conveys no status. Everything else is
-    package-internal: it is not exported, or it is exported only through an
-    internal entry, which carries no compatibility promise. Every public
-    addition is reviewed.
+  - While the package is in lab, it has two API tiers: public entries, which
+    carry no compatibility promise, and package-internal code, which is not
+    exported or is exported only through an internal entry. It has no
+    `./unstable/*` entry (DEC-24). Once it leaves lab, it has three tiers:
+    public entries carry the compatibility promise (FR14); one `./unstable/*`
+    namespace holds the names FR23 keeps unstable, each with `@experimental` in
+    its declaration and `stability: 'experimental'` in its documentation
+    (`spec:AST-017` FR21, FR22), since the path alone conveys no status; and
+    internal entries carry no compatibility promise. Every public addition is
+    reviewed.
     The documentation site's examples
     and coverage data are generated from the package's source when the site
     builds (FR15), so no entry exports them.
@@ -318,10 +319,6 @@ shared icon names under FR17.
 
   FR5 gap: the commands' Node-only entry is `./cli`, the bin's dispatcher,
   rather than `./commands` (`spec:AST-142` FR1).
-
-  FR5 gap: no documentation of the `./unstable/navigation` names carries
-  `stability: 'experimental'`; `src/navigation/README.md` marks them unstable
-  in prose only.
 
 - **FR7 — One capability shape.**
   - Every capability object has `isAvailable(): boolean` (synchronous, cheap,
@@ -438,9 +435,10 @@ shared icon names under FR17.
     (`spec:AST-017` FR46), and it releases with that group from then on. The
     following start then, with their details decided as part of leaving lab;
     none of them applies while the package is in lab:
-    - Public entries carry the compatibility promise (FR5); `./unstable/*`
-      names stay experimental and internal entries such as `./internal`
-      carry none, as in lab.
+    - Public entries carry the compatibility promise (FR5), and internal
+      entries such as `./internal` carry none, as in lab.
+    - The React Native counterpart of each component that is in web's Lab
+      moves to `./unstable/*` until its web counterpart leaves Lab (FR23).
     - A renamed or dropped public name follows `spec:AST-017` FR28 and FR31,
       as for every published package.
     - Each release's changelog comes from its release branch
@@ -516,20 +514,27 @@ shared icon names under FR17.
   FR20 gap: no Astryx component or `create` template uses the `microphone` or
   `pdf` capability.
 
-- **FR23 — NavigationStack starts in the lab.** The React Native
-  `NavigationStack`, with `Screen`, `useScreenScrollProps()`, and the stack
-  navigator, starts in the package's lab folder, `packages/react-native/lab/`,
-  exported only under `./unstable/*` (FR5), and moves to `./navigation` when
-  web's `NavigationStack` leaves Lab (DEC-20). It follows the web's Lab-to-Core
-  lifecycle (`spec:AST-017` FR27), as amended in Current-state impact. A pull
-  request that changes the lab folder is routed as any other change to the
-  package (`spec:AST-030` FR33).
+- **FR23 — React Native counterparts of web Lab components follow web's Lab
+  once the package leaves lab.** While the package is in lab, the whole package
+  is in lab, so it has neither a lab folder nor an `./unstable/*` entry
+  (DEC-24): the stack navigator, with `Screen` and `useScreenScrollProps()`, is
+  exported from `./navigation` with the rest of the router, and the React
+  Native counterpart of every component in web's Lab is exported from the
+  entry that holds its kind.
+  - Once the package leaves lab, the React Native counterpart of each
+    component that is still in web's Lab, `NavigationStack` and `TabBar` among
+    them, lives in the package's lab folder, `packages/react-native/lab/`, and
+    is exported only under `./unstable/*` (FR5) until its web counterpart
+    leaves Lab; it then moves to the entry that holds its kind. This follows
+    the web's Lab-to-Core lifecycle (`spec:AST-017` FR27), as amended in
+    Current-state impact.
+  - A pull request that changes the lab folder is routed as any other change
+    to the package (`spec:AST-030` FR33).
 
-  FR23 gap: the lab folder holds only the entry of `./unstable/navigation`,
-  `lab/navigation/index.ts`. The stack navigator (`createStack()`, which
-  returns its `Screen`), `useScreenScrollProps()`, and the other names that
-  entry exports are modules under `src/navigation/`, which the entry
-  re-exports.
+  FR23 gap: the package has a lab folder, `packages/react-native/lab/`, whose
+  entry `./unstable/navigation` exports the stack navigator (whose `Screen`
+  comes with it), `useScreenScrollProps()`, and the stack's other names;
+  `./navigation` does not export them.
 
 ### Platform support
 
@@ -551,10 +556,11 @@ shared icon names under FR17.
 
 - Two new packages under `packages/`: `@astryxdesign/react-native` and
   `@astryxdesign/react-native-expo`, canary-only (FR1, FR14).
-- `spec:AST-017` FR27 keeps the React Native `NavigationStack`, with `Screen`,
-  `useScreenScrollProps()`, and the stack navigator, in the lab folder of
-  `@astryxdesign/react-native` instead of the Lab package until web's
-  `NavigationStack` leaves Lab (FR23, DEC-20).
+- Once `@astryxdesign/react-native` leaves lab, `spec:AST-017` FR27 keeps the
+  React Native counterpart of each component in web's Lab in the package's lab
+  folder, under `./unstable/*`, instead of the Lab package until its web
+  counterpart leaves Lab (FR23, DEC-24). While the package is in lab, it has
+  no lab folder and no `./unstable/*` entry.
 - While canary-only, `@astryxdesign/react-native` and
   `@astryxdesign/react-native-expo` stay outside the fixed package group of
   `spec:AST-017` FR46, as other canary-only packages do: the repository's
@@ -568,8 +574,8 @@ shared icon names under FR17.
   conformance tests (FR7), which parts are engine-specific (FR8), and
   coexistence (FR9). This record's FR3 to FR5, FR7, FR15, FR20, and Platform
   support point there.
-- The package's `./unstable/*` names are experimental under `spec:AST-017`
-  FR21 and FR22 (FR5).
+- Once the package leaves lab, its `./unstable/*` names are experimental under
+  `spec:AST-017` FR21 and FR22 (FR5).
 - `spec:AST-082` DEC-2 gains one sentence, with **Decider:** cixzhang,
   2026-11-18 13:08:46 PT: `surface` on `Button` and `IconButton` is a situational,
   per-call-site appearance choice, and the look of that surface stays the
@@ -599,7 +605,7 @@ shared icon names under FR17.
 | FR2      | Package-boundary, source, and dependency check                                                                                                                                                                                                                                                                                                                                                     | the platform's source and tests; the library and platform layers; the core and each capability; the package's dependencies; `@astryxdesign/react-native-expo`                                                                                        | An import from the library in the platform, a capability import in the core outside its loader, an import between capabilities, a third-party native or navigation dependency in `@astryxdesign/react-native`, a third-party dependency of `@astryxdesign/react-native-expo` other than `expo`, a peer dependency outside Astryx other than React, React Native and, for `@astryxdesign/react-native-expo`, `expo`, or an import of Expo or of `@astryxdesign/react-native-expo` in `@astryxdesign/react-native`                                                                                                                                                |
 | FR3      | Built app with the core only, compared with one per opted-in capability: binary symbols and the merged manifest; unit tests of each capability's `isAvailable()` and a call's reason                                                                                                                                                                                                               | the native half of each library component; a capability's native module, frameworks, dependencies, permissions; an opted-out capability; a missing module of an opted-in one; a binary that records no list                                          | A core-only app that lacks a library component's native half, an app that did not opt a capability in links any of its native code or declarations, `isAvailable()` answers true for it, a call resolves a reason other than `not-linked`, or a missing module of an opted-in capability, or one on a binary that records no list, resolves a reason other than `no-module`                                                                                                                                                                                                                                                                                     |
 | FR4      | `npm pack` file list; a sample app's projects generated by `astryx rn shell` and by Expo's prebuild from configuration with a capability list; an existing app's own projects after `astryx rn apply` with the same list; the contracts drift check; a dependency check of every published package; a web page's bundle size; a source check of the core for framework-specific names and branches | the package's files; the sample's iOS and Android projects from each generator; an app's own projects before and after `astryx rn apply`; a default and an overridden usage description; the committed Swift and Kotlin against `packages/contracts` | Native code outside the platform layer, the package manifests declare a permission, the sample needs a manual native edit, `astryx rn shell`, Expo's prebuild, and `astryx rn apply` write different declarations or opt-ins, `astryx rn apply` writes Astryx native code into the app, the generated project lacks the core's declarations, it writes a usage description other than the default or the app's override, committed Swift or Kotlin that differs from what the contracts generate, a published package that depends on `packages/contracts`, a web page that gains bytes from it, or an Expo-named symbol or an Expo-specific branch in the core |
-| FR5      | `exports` map and public-entry name check; package-boundary check of `./unstable/*` imports; source check of global reads                                                                                                                                                                                                                                                                          | `.`, `./storage`, `./theme`, `./styles`, `./i18n`, each capability entry, `./testing`, `./testing/jest-setup`, `./unstable/*`, `./declarations/*`, the Expo package's `./app.plugin.js`, `./internal`, `./contract`                                  | A private name on `.`, a deep import resolving, an entry outside the three tiers, an `./unstable/*` name without `@experimental` in its declaration or `stability: 'experimental'` in its docs, a public addition without review, a router or optional capability exported from `.`, a deprecated alias of the package's own while it is in lab, a `./app.plugin.js` in `@astryxdesign/react-native`, a module with side effects other than the Jest setup, an import other than the Jest setup that installs a global, package code that reads the global `crypto`, package code that depends on `fetch`'s redirect modes, or an entry that changes `fetch`    |
+| FR5      | `exports` map and public-entry name check; package-boundary check of `./unstable/*` imports; source check of global reads                                                                                                                                                                                                                                                                          | `.`, `./storage`, `./theme`, `./styles`, `./i18n`, each capability entry, `./testing`, `./testing/jest-setup`, `./navigation`, `./declarations/*`, the Expo package's `./app.plugin.js`, `./internal`, `./contract`                                  | A private name on `.`, a deep import resolving, an entry outside the three tiers, an `./unstable/*` entry in lab, an `./unstable/*` name without `@experimental` or `stability: 'experimental'` out of lab, a public addition without review, a router or optional capability exported from `.`, a deprecated alias of the package's own while it is in lab, a `./app.plugin.js` in `@astryxdesign/react-native`, a module with side effects other than the Jest setup, an import other than the Jest setup that installs a global, package code that reads the global `crypto` or depends on `fetch`'s redirect modes, or an entry that changes `fetch`        |
 | FR7      | Unit tests of each capability's probes, permissions, and hook cleanup                                                                                                                                                                                                                                                                                                                              | an older binary; a view mounted without permission; unmount                                                                                                                                                                                          | A silent no-op, a prompt on mount, or work that outlives its component                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | FR9      | Source check of platform public types; library tests of the mappings and the default hosts                                                                                                                                                                                                                                                                                                         | an icon name; a feedback moment; a theme change                                                                                                                                                                                                      | Astryx vocabulary in a generic capability type, or the app root without hosts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | FR10     | Token comparison between the library and core's theme; a name check of each component against core; a type check of the native controls against the contracts' generated Swift and Kotlin; review of each component's record against its core contract                                                                                                                                             | every token; each component; each native control                                                                                                                                                                                                     | A token value that differs from core's, a component name that differs from core's, a native control whose types differ from the contracts', or a component that differs from its core contract with no gap line in its record                                                                                                                                                                                                                                                                                                                                                                                                                                   |
@@ -608,7 +614,7 @@ shared icon names under FR17.
 | FR15     | Review of each native change's evidence; documentation drift check                                                                                                                                                                                                                                                                                                                                 | a native behavior change; a renamed API                                                                                                                                                                                                              | A native claim backed only by a build or by anything other than the Simulator, the emulator, or a device, or documentation that no longer matches                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | FR19     | VoiceOver and TalkBack checks on devices; runs at the largest text size and with reduced motion; contrast tests of each theme's secondary text                                                                                                                                                                                                                                                     | each native host and control; each theme in light and dark; iOS Default with Increase Contrast                                                                                                                                                       | A missing name, role, state, or announcement, a wrong focus order, a target below the platform minimum, text that ignores the text-size setting, motion that ignores reduced motion, secondary text under 4.5:1 on the page, a surface, a card, a popover, a muted fill, or the grouped page in a theme other than iOS Default, or iOS Default secondary text other than iOS's own `secondaryLabel`                                                                                                                                                                                                                                                             |
 | FR20     | Dependency check of every Astryx component and `create` template; a generated app, an Expo app, and an app with its own native projects built with the core only; the build's size table                                                                                                                                                                                                           | each component and template; each of the three kinds of app; each capability                                                                                                                                                                         | A component or template that needs a third-party library, a native capability in the package that no Astryx component or template uses, app-shell pieces in an app with its own native projects or missing from a generated app, or a size table that lacks a capability                                                                                                                                                                                                                                                                                                                                                                                        |
-| FR23     | Review of where `NavigationStack`, `Screen`, `useScreenScrollProps()`, and the stack navigator are exported; the CI lane of a pull request that changes the lab folder                                                                                                                                                                                                                             | each of the four names; a pull request that changes only `packages/react-native/lab/`; web's `NavigationStack` leaving Lab                                                                                                                           | One of the four names in a stable entry while web's `NavigationStack` is in Lab, one outside `./unstable/*` while in the lab, or a lab pull request on the Lab-only lane                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| FR23     | Review of where the stack navigator, `Screen`, `useScreenScrollProps()`, and each counterpart of a web Lab component are exported, in lab and out of it; the CI lane of a pull request that changes the lab folder                                                                                                                                                                                 | the stack navigator's names and `TabBar`, in lab and out of it; a pull request that changes only `packages/react-native/lab/`; a web component leaving Lab                                                                                           | A lab folder or an `./unstable/*` entry while the package is in lab; once it leaves lab, a counterpart of a web Lab component outside `./unstable/*` while its web counterpart is in Lab, or still there after it leaves; or a lab pull request on the Lab-only lane                                                                                                                                                                                                                                                                                                                                                                                            |
 | DEC-10   | A source check that every `Intl` read has a fallback; Avatar initials rendered under a runtime without `Intl`                                                                                                                                                                                                                                                                                      | each `Intl` read in the package's own code; a name with combining marks and an emoji; a number and a plural formatted without `Intl`                                                                                                                 | An `Intl` read without a fallback, a component that does not render or work without `Intl`, initials without `Intl` that differ from `component:Avatar` FR3's, or a global `Intl` polyfill                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | FR11     | A development-warning test under an unsupported `Platform.OS`                                                                                                                                                                                                                                                                                                                                      | `Platform.OS` set to `macos` and to `windows`                                                                                                                                                                                                        | No warning, more than one warning, a warning that does not name the platform, or an icon or chart that draws empty without a warning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
@@ -842,6 +848,21 @@ Web's `NavigationStack` is still in Lab, so the React Native `NavigationStack`,
 with `Screen`, `useScreenScrollProps()`, and the stack navigator, starts in the
 React Native lab under `./unstable/*` and moves to `./navigation` when web's
 `NavigationStack` leaves Lab.
+
+### DEC-24 — No unstable entries while the package is in lab
+
+**Reference:** `spec:AST-112/DEC-24`
+**Decider:** imdreamrunner, 2026-12-14
+
+While the package is in lab, every entry already may change in any canary, so
+a separate unstable entry inside it says nothing more and treats like
+components differently: web's `TabBar` is in Lab too, and the React Native
+tabs sit in `./navigation` with the rest of the router. So while the package is
+in lab it has no lab folder and no `./unstable/*` entry, and the stack
+navigator is exported from `./navigation`. The web-parity rule applies once the
+package leaves lab, and then covers the React Native counterpart of every
+component in web's Lab alike (FR23). For the time the package is in lab, this
+decision supersedes DEC-20.
 
 ## Open questions
 
