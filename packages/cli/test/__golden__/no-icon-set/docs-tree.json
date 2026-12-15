@@ -1617,7 +1617,6 @@
       "guidelines-use-colors-across-themes",
       "guidelines-color-sets",
       "guidelines-chart-styling",
-      "implementation-use-astryx-data-colors-in-chart-renderers",
       "implementation-assign-colors-to-series",
       "implementation-use-your-own-colors",
       "implementation-assign-colors-to-numeric-ranges",
@@ -1666,7 +1665,6 @@
     "children": [
       "visualization/references/chart-categorical-colors",
       "visualization/references/chart-sequential-colors",
-      "visualization/references/chart-reference-colors",
       "visualization/references/chart-semantic-colors",
       "visualization/references/chart-diverging-colors"
     ],
@@ -1683,13 +1681,6 @@
     "type": "docs.detail",
     "sections": [
       "diverging"
-    ],
-    "mentions": []
-  },
-  "visualization/references/chart-reference-colors": {
-    "type": "docs.detail",
-    "sections": [
-      "reference"
     ],
     "mentions": []
   },

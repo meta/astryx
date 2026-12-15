@@ -23,10 +23,6 @@ export const docs = {
       title: 'Categorical',
       content: [
         {
-          type: 'prose',
-          text: 'Each token’s light and dark value is in {@link generic:tokens-data}.',
-        },
-        {
           type: 'table',
           headers: ['Token', 'Light', 'Dark'],
           rows: [
