@@ -16,20 +16,11 @@ export const docs = {
   keywords: [
     'chart title',
     'chart subtitle',
-    'accessible name',
-    'text alternative',
-    'data table',
     'axes',
     'grid lines',
-    'tick labels',
-    'zero line',
     'legend',
-    'tooltip',
     'annotations',
-    'reference line',
     'reference range',
-    'confidence band',
-    'error bars',
   ],
   sections: [
     {
