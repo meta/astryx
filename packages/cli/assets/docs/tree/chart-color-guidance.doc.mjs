@@ -362,7 +362,7 @@ export const docs = {
             ],
             [
               'Reference line',
-              'Use a dashed `--color-data-neutral` line for a target, threshold, or comparison value. Label it with its name and value. If it appears in a legend, match the line style. Light: {@swatch --color-data-neutral light}. Dark: {@swatch --color-data-neutral dark}.',
+              'Use a dashed line for a target, threshold, or comparison value. Default to `--color-data-neutral`, or choose another color from the active theme’s data palette. Make sure the line stands out against the chart background in light and dark mode and is distinct from the plotted series. Label it with its name and value. If it appears in a legend, match the line style. Default in light mode: {@swatch --color-data-neutral light}. Default in dark mode: {@swatch --color-data-neutral dark}.',
             ],
             [
               'Hover region on bar charts',
