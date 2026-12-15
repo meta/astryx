@@ -89,68 +89,68 @@ describe('component overrides extracted from each theme package', () => {
       neutral: {
         targets:
           'Badge Button Card ProgressBar Section SegmentedControl SegmentedControlItem Switch',
-        rules: 18,
-        declarations: 30,
-        unsupported: 3,
-        literals: 0,
+        rules: 27,
+        declarations: 39,
+        unsupported: 10,
+        literals: 9,
         equivalent: 57,
         approximations: 0,
       },
       stone: {
         targets:
           'Badge Banner Button Card ComplexSelector DateInput FieldStatus MultiSelector NumberInput ProgressBarFill ProgressBarMark ProgressBarTrack Section Selector Switch TextArea TextInput TimeInput Tokenizer Typeahead',
-        rules: 57,
-        declarations: 109,
-        unsupported: 4,
-        literals: 58,
+        rules: 67,
+        declarations: 119,
+        unsupported: 7,
+        literals: 66,
         equivalent: 57,
         approximations: 0,
       },
       matcha: {
         targets: 'Button Card Section',
-        rules: 3,
-        declarations: 4,
+        rules: 14,
+        declarations: 16,
         unsupported: 0,
-        literals: 0,
+        literals: 12,
         equivalent: 57,
         approximations: 0,
       },
       gothic: {
         targets:
           'Badge Banner Button Card ComplexSelector Field MultiSelector Section Selector Text',
-        rules: 32,
-        declarations: 66,
-        unsupported: 1,
-        literals: 0,
+        rules: 34,
+        declarations: 70,
+        unsupported: 146,
+        literals: 4,
         equivalent: 54,
         approximations: 0,
       },
       chocolate: {
         targets: 'Button Card ComplexSelector MultiSelector Section Selector',
-        rules: 7,
-        declarations: 15,
-        unsupported: 0,
-        literals: 0,
+        rules: 13,
+        declarations: 21,
+        unsupported: 6,
+        literals: 6,
         equivalent: 57,
         approximations: 0,
       },
       butter: {
         targets:
-          'Badge Banner Button Card ComplexSelector DateInput FieldStatus MultiSelector NumberInput ProgressBarFill ProgressBarTrack Section Selector Text TextArea TextInput TimeInput Tokenizer TopNavHeading TopNavItem Typeahead',
-        rules: 84,
-        declarations: 178,
-        unsupported: 5,
-        literals: 127,
+          'Badge Banner Button Card ComplexSelector DateInput FieldStatus MultiSelector NumberInput ProgressBarFill ProgressBarMark ProgressBarTrack Section Selector Text TextArea TextInput TimeInput Tokenizer TopNavHeading TopNavItem Typeahead',
+        rules: 88,
+        declarations: 182,
+        unsupported: 163,
+        literals: 126,
         equivalent: 54,
         approximations: 1,
       },
       y2k: {
         targets:
           'Badge Banner Button Card ComplexSelector Field MultiSelector Section Selector Text TopNavItem',
-        rules: 27,
-        declarations: 65,
-        unsupported: 5,
-        literals: 0,
+        rules: 39,
+        declarations: 89,
+        unsupported: 160,
+        literals: 24,
         equivalent: 54,
         approximations: 0,
       },
@@ -183,10 +183,15 @@ describe('component overrides extracted from each theme package', () => {
     expect(rule('stone', 'Switch', {})?.track).toEqual({
       backgroundColor: '$color.skeleton',
     });
+    // Stone's accent mark on the fill is a computed colour (reported, not emitted); its status marks restate the
+    // library's on-fill colours.
     expect(
-      rule('stone', 'ProgressBarMark', {placement: 'fill', variant: 'accent'})
+      rule('stone', 'ProgressBarMark', {placement: 'fill', variant: 'accent'}),
+    ).toBeUndefined();
+    expect(
+      rule('stone', 'ProgressBarMark', {placement: 'fill', variant: 'success'})
         ?.root,
-    ).toEqual({backgroundColor: '$color.onLight'});
+    ).toEqual({backgroundColor: '$color.onSuccess'});
     // A selector trigger outside an input group only (`:not(.astryx-input-group *)`).
     expect(
       rule('stone', 'Selector', {variant: 'secondary', inputGroup: 'false'})
@@ -311,10 +316,22 @@ describe('component overrides extracted from each theme package', () => {
     expect(reasons('stone')).toContain(
       'button variant:secondary :hover backgroundColor',
     );
+    expect(reasons('stone')).toContain(
+      'progress-bar-mark placement:fill+variant:accent backgroundColor',
+    );
+    // Neutral's contextual text colours (a secondary text colour inside a selected item, tree item, dropzone, number
+    // citation or segmented item) are selectors React Native has no state for.
     expect(reasons('neutral')).toEqual([
+      'item selected --color-text-secondary',
+      'tree-list-item selected --color-text-secondary',
+      'file-input mode:dropzone --color-text-secondary',
+      'citation variant:number --color-text-secondary',
+      'segmented-control-item base --color-text-secondary',
       'segmented-control-item size:sm height',
       'segmented-control-item size:md height',
       'segmented-control-item size:lg height',
+      'progress-bar-fill variant:neutral backgroundColor',
+      'progress-bar-fill variant:disabled backgroundColor',
     ]);
     expect(theme('neutral').componentReport?.equivalent).toContainEqual({
       target: 'heading',
@@ -328,20 +345,41 @@ describe('component overrides extracted from each theme package', () => {
   it('gives every unsupported entry a kind (round T1: hover / computed / unmapped, read by the doc site’s About)', () => {
     const kinds = (name: string) =>
       (theme(name).componentReport?.unsupported ?? []).map(item => item.kind);
-    expect(kinds('neutral')).toEqual(['computed', 'computed', 'computed']);
-    expect(kinds('stone')).toEqual(['hover', 'hover', 'hover', 'hover']);
-    expect(kinds('gothic')).toEqual(['hover']);
+    const tally = (name: string) =>
+      kinds(name).reduce<Record<string, number>>(
+        (out, kind) => ({...out, [kind]: (out[kind] ?? 0) + 1}),
+        {},
+      );
+    expect(kinds('neutral')).toEqual([
+      ...Array(5).fill('unmapped'),
+      ...Array(5).fill('computed'),
+    ]);
+    expect(kinds('stone')).toEqual([
+      'hover',
+      'computed',
+      'computed',
+      'computed',
+      'hover',
+      'hover',
+      'hover',
+    ]);
+    expect(tally('gothic')).toEqual({hover: 1, unmapped: 145});
     for (const entry of ASTRYX_THEMES) {
       for (const item of entry.theme.componentReport?.unsupported ?? []) {
         expect([entry.name, item.property, item.kind]).toEqual([
           entry.name,
           item.property,
+          // `computed` is a value the converter could not express (a calc()/color-mix()/var() expression); an entry
+          // with no React Native state, part or property is `unmapped` whatever its value.
           item.property.startsWith(':hover')
             ? 'hover'
-            : /calc\(|color-mix\(|var\(/.test(item.value)
+            : item.reason.startsWith('a computed ')
               ? 'computed'
               : 'unmapped',
         ]);
+        if (item.kind === 'computed') {
+          expect(item.value).toMatch(/calc\(|color-mix\(|var\(|light-dark\(/);
+        }
       }
     }
     const out = convert({

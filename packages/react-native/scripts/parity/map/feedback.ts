@@ -17,9 +17,9 @@ const SK = 'Skeleton/Skeleton.styles.ts#useSkeletonStyles';
 const DOT = 'StatusDot/StatusDot.styles.ts#useStatusDotStyles';
 /** The StatusDot properties whose derived 3:1 colour differs from core's token under the parity theme (nonTextContrast). */
 const DOT_DELIBERATE = {
-  success: {backgroundColor: 'nonTextContrast', color: 'nonTextContrast'},
-  warning: {backgroundColor: 'nonTextContrast', color: 'nonTextContrast'},
-  error: {backgroundColor: 'nonTextContrast', color: 'nonTextContrast'},
+  success: {backgroundColor: 'nonTextContrast'},
+  warning: {backgroundColor: 'nonTextContrast'},
+  error: {backgroundColor: 'nonTextContrast'},
   accent: {backgroundColor: 'nonTextContrast', color: 'nonTextContrast'},
   neutral: {backgroundColor: 'nonTextContrast'},
 } as const;

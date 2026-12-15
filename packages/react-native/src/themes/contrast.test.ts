@@ -6,8 +6,8 @@
  * `backgroundBody`. `textDisabled` is left out (disabled text has no WCAG minimum). This is token arithmetic, not what a
  * device's screen shows.
  *
- * The pairs under 4.5:1 are the themes' own upstream values (@astryxdesign/theme-* 0.7.7),
- * recorded here as upstream findings. They are not corrected in the generated themes (the generator copies upstream
+ * The pairs under 4.5:1 are the themes' own upstream values (@astryxdesign/theme-* 0.7.25; none since Matcha's dark
+ * textError reached 4.5:1 there), recorded here as upstream findings. They are not corrected in the generated themes (the generator copies upstream
  * tokens exactly), except `textSecondary`, which the generator steps to 4.5:1 on every background in the Astryx-designed themes (scripts/
  * theme/text-contrast.mjs; theme/textSecondaryContrast.test.tsx); iOS Default mirrors the system's own labels, so its
  * standard secondaryLabel stays recorded here (it reaches 4.5:1 under Increase Contrast). A new pair under 4.5:1, or a recorded one recovering, fails
@@ -60,10 +60,7 @@ const KNOWN_IOS_DEFAULT_BELOW_AA: Readonly<Record<string, string>> = {
   'iosDefault light textWarning on backgroundMuted': '4.08',
 };
 
-const KNOWN_UPSTREAM_BELOW_AA: Readonly<Record<string, string>> = {
-  'matcha dark textError on backgroundPopover': '3.87',
-  'matcha dark textError on backgroundMuted': '3.87',
-};
+const KNOWN_UPSTREAM_BELOW_AA: Readonly<Record<string, string>> = {};
 
 describe('text-on-surface token contrast, every generated theme', () => {
   it('is at least 4.5:1 except the recorded upstream findings', () => {

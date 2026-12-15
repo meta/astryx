@@ -3,7 +3,8 @@
 
 // Build-time theme generator (rn-library.md section 2; proposal B §1.2):
 //   node scripts/theme/generate-rn-theme.mjs           write the generated files
-//   node scripts/theme/generate-rn-theme.mjs --check   write nothing; fail on any difference
+//   node scripts/theme/generate-rn-theme.mjs --check   write nothing; fail on any content difference (the `// Source:`
+//                                                      version line is information and is not compared)
 //
 // Inputs are the installed build-time packages of the doc-site app (its devDependencies):
 // @astryxdesign/core and every theme package listed in ./themes.config.mjs, each pinned exactly. Each theme
@@ -731,12 +732,27 @@ export async function computeOutputs(root = PACKAGE_ROOT) {
   return outputs;
 }
 
+/** The header line naming the build-time package versions the files were generated from (see header()). */
+const SOURCE_LINE = /^\/\/ Source: [^\n]*$/m;
+
+/**
+ * Whether two generated texts carry the same content: equal once the `// Source:` version line is left out. The line is
+ * written as information; a tree whose workspace carries an unreleased version of the same theme packages generates
+ * the same content under another version, and it is current.
+ */
+export function sameGeneratedContent(a, b) {
+  if (a === b) return true;
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  return a.replace(SOURCE_LINE, '// Source:') === b.replace(SOURCE_LINE, '// Source:');
+}
+
 async function run(argv) {
   const check = argv.includes('--check');
   const unknown = argv.filter(arg => arg !== '--check');
   if (unknown.length) throw new Error(`Unknown argument(s): ${unknown.join(' ')}`);
   const outputs = await computeOutputs();
   const stale = [];
+  const sourceOnly = [];
   const entries = [...outputs].sort(([a], [b]) => (a < b ? -1 : 1)).map(([file, content]) => {
     const current = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
     // A repository that puts its copyright line at the top of every source file keeps it on the generated ones too: the
@@ -744,11 +760,16 @@ async function run(argv) {
     const notice = current !== null && COPYRIGHT_LINE.test(current) && !COPYRIGHT_LINE.test(content) ? current.match(COPYRIGHT_LINE)[0] : '';
     return {file, current, text: notice + content};
   });
-  // The generated files are written as the repository's Prettier formats them (one batch for the run), and a file is
-  // current when it is exactly that text.
+  // The generated files are written as the repository's Prettier formats them (one batch for the run). A write run
+  // writes every file whose text differs (the Source line included); --check compares the content and leaves out the
+  // Source line (sameGeneratedContent), so a file that differs only there is current and is listed as information.
   const formatted = formatSources(entries);
   entries.forEach(({file, current}, index) => {
     if (current === formatted[index]) return;
+    if (check && sameGeneratedContent(current, formatted[index])) {
+      sourceOnly.push(path.relative(PACKAGE_ROOT, file));
+      return;
+    }
     stale.push(path.relative(PACKAGE_ROOT, file));
     if (!check) {
       fs.mkdirSync(path.dirname(file), {recursive: true});
@@ -759,6 +780,10 @@ async function run(argv) {
     if (stale.length) {
       console.error(`theme:check: FAIL — out of date (run \`npm run theme\`):\n  ${stale.join('\n  ')}`);
       return 1;
+    }
+    if (sourceOnly.length) {
+      const inputs = formatted.map(text => text.match(SOURCE_LINE)?.[0]).find(Boolean)?.replace(/^\/\/ Source: /, '') ?? '';
+      console.log(`theme:check: ${sourceOnly.length} file(s) differ only in the Source line (content equal; this tree's inputs: ${inputs})`);
     }
     console.log(`theme:check: PASS (${outputs.size} generated theme files current)`);
     return 0;

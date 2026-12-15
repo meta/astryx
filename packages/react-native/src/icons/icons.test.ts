@@ -27,8 +27,8 @@ const paths = (name: string, themeName = 'neutral') =>
 const shapes = (name: string) => themeGlyph(name, 'neutral')!.shapes;
 
 describe('icons', () => {
-  it('generates core’s 29 semantic names, and Neutral covers each plus numberInput:stepperDown', () => {
-    expect(CORE_ICON_NAMES).toHaveLength(29);
+  it('generates core’s 30 semantic names, and Neutral covers each plus numberInput:stepperDown', () => {
+    expect(CORE_ICON_NAMES).toHaveLength(30);
     for (const name of BUILTIN_ICON_NAMES) {
       expect(ICON_GLYPHS[name]).toBeDefined();
     }

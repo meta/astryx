@@ -175,6 +175,10 @@ const AVATAR: readonly ParityEntry[] = [
     core: ['Avatar/Avatar.tsx#groupStyles.ring'],
     rn: [`${RAV}.grouped.md`],
     only: ['borderWidth', 'borderColor', 'backgroundColor'],
+    equivalent: {
+      borderWidth:
+        'Core reads its `avatarRing.width` constant (Avatar/avatarRing.stylex.ts: 2px); React Native draws 2.',
+    },
     fixed: {
       borderWidth: '— (outline 2 × $size.borderWidth)',
       borderColor: '— (outline $color.backgroundCard)',

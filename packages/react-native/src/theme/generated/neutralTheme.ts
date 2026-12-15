@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // The library's theme data (scripts/theme/themes.config.mjs names the themes).
-// Source: @astryxdesign/core 0.7.7, @astryxdesign/theme-neutral 0.7.7, @astryxdesign/theme-stone 0.7.7, @astryxdesign/theme-matcha 0.7.7, @astryxdesign/theme-gothic 0.7.7, @astryxdesign/theme-chocolate 0.7.7, @astryxdesign/theme-butter 0.7.7, @astryxdesign/theme-y2k 0.7.7 (build-time devDependencies of the repository's doc app).
+// Source: @astryxdesign/core 0.7.25, @astryxdesign/theme-neutral 0.7.25, @astryxdesign/theme-stone 0.7.25, @astryxdesign/theme-matcha 0.7.25, @astryxdesign/theme-gothic 0.7.25, @astryxdesign/theme-chocolate 0.7.25, @astryxdesign/theme-butter 0.7.25, @astryxdesign/theme-y2k 0.7.25 (build-time devDependencies of the repository's doc app).
 // Theme: neutral from @astryxdesign/theme-neutral.
 import type {ThemeDefinition} from './Tokens';
 
@@ -804,15 +804,138 @@ export const neutralTheme: ThemeDefinition = {
         value: 'var(--text-display-3-leading)',
       },
     ],
-    literals: [],
+    literals: [
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:blue',
+        target: 'card',
+        value: {
+          dark: '#b9b9b9ff',
+          light: '#474747ff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:cyan',
+        target: 'card',
+        value: {
+          dark: '#b9b9b9ff',
+          light: '#474747ff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:green',
+        target: 'card',
+        value: {
+          dark: '#b9b9b9ff',
+          light: '#474747ff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:orange',
+        target: 'card',
+        value: {
+          dark: '#b9b9b9ff',
+          light: '#474747ff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:pink',
+        target: 'card',
+        value: {
+          dark: '#b9b9b9ff',
+          light: '#474747ff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:purple',
+        target: 'card',
+        value: {
+          dark: '#b9b9b9ff',
+          light: '#474747ff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:red',
+        target: 'card',
+        value: {
+          dark: '#b9b9b9ff',
+          light: '#474747ff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:teal',
+        target: 'card',
+        value: {
+          dark: '#b9b9b9ff',
+          light: '#474747ff',
+        },
+      },
+      {
+        property: '--color-text-secondary',
+        rule: 'variant:yellow',
+        target: 'card',
+        value: {
+          dark: '#b9b9b9ff',
+          light: '#474747ff',
+        },
+      },
+    ],
     unsupported: [
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'selected',
+        target: 'item',
+        value: 'light-dark(#474747, #c6c6c6)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'selected',
+        target: 'tree-list-item',
+        value: 'light-dark(#474747, #c6c6c6)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'mode:dropzone',
+        target: 'file-input',
+        value: 'light-dark(#474747, #c6c6c6)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason: 'no React Native component draws this target',
+        rule: 'variant:number',
+        target: 'citation',
+        value: 'light-dark(#474747, #c6c6c6)',
+      },
+      {
+        kind: 'unmapped',
+        property: '--color-text-secondary',
+        reason:
+          'no React Native part of this component reads this custom property',
+        rule: 'base',
+        target: 'segmented-control-item',
+        value: 'light-dark(#474747, #c6c6c6)',
+      },
       {
         kind: 'computed',
         property: 'height',
         reason: 'a computed value React Native cannot express',
         rule: 'size:sm',
         target: 'segmented-control-item',
-        value: 'calc(var(--size-element-sm) - 8px)',
+        value: 'max(calc(var(--size-element-sm) - 8px), 1lh)',
       },
       {
         kind: 'computed',
@@ -820,7 +943,7 @@ export const neutralTheme: ThemeDefinition = {
         reason: 'a computed value React Native cannot express',
         rule: 'size:md',
         target: 'segmented-control-item',
-        value: 'calc(var(--size-element-md) - 8px)',
+        value: 'max(calc(var(--size-element-md) - 8px), 1lh)',
       },
       {
         kind: 'computed',
@@ -828,7 +951,23 @@ export const neutralTheme: ThemeDefinition = {
         reason: 'a computed value React Native cannot express',
         rule: 'size:lg',
         target: 'segmented-control-item',
-        value: 'calc(var(--size-element-lg) - 8px)',
+        value: 'max(calc(var(--size-element-lg) - 8px), 1lh)',
+      },
+      {
+        kind: 'computed',
+        property: 'backgroundColor',
+        reason: 'a computed colour React Native cannot express',
+        rule: 'variant:neutral',
+        target: 'progress-bar-fill',
+        value: 'light-dark(var(--color-text-secondary), #b9b9b9)',
+      },
+      {
+        kind: 'computed',
+        property: 'backgroundColor',
+        reason: 'a computed colour React Native cannot express',
+        rule: 'variant:disabled',
+        target: 'progress-bar-fill',
+        value: 'light-dark(var(--color-text-secondary), #b9b9b9)',
       },
     ],
   },
@@ -976,6 +1115,105 @@ export const neutralTheme: ThemeDefinition = {
         },
         when: {},
       },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#b9b9b9ff',
+            light: '#474747ff',
+          },
+        },
+        when: {
+          variant: 'blue',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#b9b9b9ff',
+            light: '#474747ff',
+          },
+        },
+        when: {
+          variant: 'cyan',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#b9b9b9ff',
+            light: '#474747ff',
+          },
+        },
+        when: {
+          variant: 'green',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#b9b9b9ff',
+            light: '#474747ff',
+          },
+        },
+        when: {
+          variant: 'orange',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#b9b9b9ff',
+            light: '#474747ff',
+          },
+        },
+        when: {
+          variant: 'pink',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#b9b9b9ff',
+            light: '#474747ff',
+          },
+        },
+        when: {
+          variant: 'purple',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#b9b9b9ff',
+            light: '#474747ff',
+          },
+        },
+        when: {
+          variant: 'red',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#b9b9b9ff',
+            light: '#474747ff',
+          },
+        },
+        when: {
+          variant: 'teal',
+        },
+      },
+      {
+        scope: {
+          'color.textSecondary': {
+            dark: '#b9b9b9ff',
+            light: '#474747ff',
+          },
+        },
+        when: {
+          variant: 'yellow',
+        },
+      },
     ],
     ProgressBar: [
       {
@@ -1023,7 +1261,7 @@ export const neutralTheme: ThemeDefinition = {
   dark: {
     color: {
       accent: '#f1f1f1ff',
-      accentMuted: '#262626ff',
+      accentMuted: '#474747ff',
       backgroundBlue: '#253c5aff',
       backgroundBody: '#1b1b1bff',
       backgroundCard: '#1b1b1bff',
@@ -1043,6 +1281,7 @@ export const neutralTheme: ThemeDefinition = {
       backgroundYellow: '#453a1cff',
       border: '#ffffff1a',
       borderBlue: '#5aa0f8ff',
+      borderControl: '#777777ff',
       borderCyan: '#49adc4ff',
       borderEmphasized: '#525252ff',
       borderError: '#ffaea7ff',
@@ -1155,20 +1394,20 @@ export const neutralTheme: ThemeDefinition = {
       success: '#64af4cff',
       successMuted: '#90ca903d',
       syntaxAdded: '#90ca900f',
-      syntaxAddedMarker: '#9e9e9eff',
+      syntaxAddedMarker: '#b9b9b9ff',
       syntaxAttribute: '#eec448ff',
       syntaxBackground: '#111111ff',
-      syntaxComment: '#9e9e9eff',
+      syntaxComment: '#b9b9b9ff',
       syntaxConstant: '#ffb37eff',
       syntaxDiffHeader: '#00000000',
       syntaxFunction: '#a1caffff',
       syntaxKeyword: '#efa8ffff',
       syntaxNumber: '#ffb37eff',
-      syntaxOperator: '#9e9e9eff',
+      syntaxOperator: '#b9b9b9ff',
       syntaxProperty: '#90d7c8ff',
-      syntaxPunctuation: '#9e9e9eff',
+      syntaxPunctuation: '#b9b9b9ff',
       syntaxRemoved: '#ff98900f',
-      syntaxRemovedMarker: '#9e9e9eff',
+      syntaxRemovedMarker: '#b9b9b9ff',
       syntaxString: '#a4d6a3ff',
       syntaxTag: '#ffaea7ff',
       syntaxType: '#efa8ffff',
@@ -1326,6 +1565,7 @@ export const neutralTheme: ThemeDefinition = {
     },
     motion: {
       easeStandard: [0.24, 1, 0.4, 1],
+      exit: 125,
       fast: 125,
       fastMax: 165,
       fastMin: 95,
@@ -1496,7 +1736,7 @@ export const neutralTheme: ThemeDefinition = {
   light: {
     color: {
       accent: '#1b1b1bff',
-      accentMuted: '#f1f1f1ff',
+      accentMuted: '#d4d4d4ff',
       backgroundBlue: '#b9d7ffff',
       backgroundBody: '#f1f1f1ff',
       backgroundCard: '#ffffffff',
@@ -1516,6 +1756,7 @@ export const neutralTheme: ThemeDefinition = {
       backgroundYellow: '#fae19eff',
       border: '#00000014',
       borderBlue: '#a1caffff',
+      borderControl: '#848484ff',
       borderCyan: '#85d5e9ff',
       borderEmphasized: '#d4d4d4ff',
       borderError: '#c0262cff',
@@ -1624,24 +1865,24 @@ export const neutralTheme: ThemeDefinition = {
       overlayHover: '#0000000d',
       overlayPressed: '#0000001a',
       shadow: '#0000001a',
-      skeleton: '#f1f1f1ff',
+      skeleton: '#d4d4d4ff',
       success: '#198100ff',
       successMuted: '#bce0bbff',
       syntaxAdded: '#bce0bb40',
-      syntaxAddedMarker: '#6a6a6aff',
+      syntaxAddedMarker: '#525252ff',
       syntaxAttribute: '#584400ff',
       syntaxBackground: '#ffffffff',
-      syntaxComment: '#6a6a6aff',
+      syntaxComment: '#525252ff',
       syntaxConstant: '#733100ff',
       syntaxDiffHeader: '#00000000',
       syntaxFunction: '#00458cff',
       syntaxKeyword: '#6b187cff',
       syntaxNumber: '#733100ff',
-      syntaxOperator: '#6a6a6aff',
+      syntaxOperator: '#525252ff',
       syntaxProperty: '#005348ff',
-      syntaxPunctuation: '#6a6a6aff',
+      syntaxPunctuation: '#525252ff',
       syntaxRemoved: '#ffc4be40',
-      syntaxRemovedMarker: '#6a6a6aff',
+      syntaxRemovedMarker: '#525252ff',
       syntaxString: '#0b5615ff',
       syntaxTag: '#8a0011ff',
       syntaxType: '#6b187cff',
@@ -1799,6 +2040,7 @@ export const neutralTheme: ThemeDefinition = {
     },
     motion: {
       easeStandard: [0.24, 1, 0.4, 1],
+      exit: 125,
       fast: 125,
       fastMax: 165,
       fastMin: 95,
