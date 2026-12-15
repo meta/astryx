@@ -331,6 +331,11 @@ shared icon names under FR17.
   carries native-only visual intent on top of the defined theme. `AstryxAppRoot` wires the platform's hosts by default and
   takes `nativeHosts` options; `NativeHostsProvider` composes the same hosts
   for an app that builds its own root.
+
+  FR9 gap: on iOS, the built-in icon names `checkDouble`, `drag`,
+  `fileTypeCorner`, and `moreVertical` map to no system symbol
+  (`spec:AST-082/FR17`), so iOS draws the theme's glyph for them.
+
 - **FR10 — The packages build on core and on the shared native code.**
   - Tokens, themes, and icon names come from `@astryxdesign/core`'s one theme
     definition (`spec:AST-082/FR10`), read under `spec:AST-082/FR16`. The React
