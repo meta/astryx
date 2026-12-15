@@ -494,10 +494,10 @@ shared icon names under FR17.
   - **In `@astryxdesign/react-native`**, when an Astryx component or template
     uses it: in the core, or as an opt-in capability when it carries a
     permission, a usage string, or a heavy dependency (FR3, DEC-13), as
-    `camera` and `photos` do. A UI capability, a native view or a device
-    feature that an app's interface uses, is an opt-in capability of the
-    package even when no Astryx component or template uses it, as `media`,
-    `microphone`, and `pdf` are (DEC-25).
+    `camera` and `photos` do. A UI capability that Astryx owns and that no
+    Astryx component or template uses, a native view or a device feature that
+    an app's interface uses, is an opt-in capability of the package, as
+    `media`, `microphone`, and `pdf` are (DEC-25).
   - **In a module package of its own**, when Astryx owns a native module that
     serves no interface and that no component uses but several apps share. It
     follows this record's platform-layer rules (FR2 to FR5, FR7, FR15, and
@@ -869,11 +869,12 @@ decision supersedes DEC-20.
 **Decider:** imdreamrunner, 2026-12-15
 
 The platform API is a complete native UI toolkit, so an app finds every native
-view and every device feature its interface uses in one package, and links each
-one only when it opts in. A UI capability therefore ships in the package as an
-opt-in capability even when no Astryx component or `create` template uses it.
-Only native code that serves no interface stays out of the package, in a module
-package of its own or outside Astryx (FR20). DEC-16 keeps its rule that the
+view and device feature Astryx owns in one package, and links each one only
+when it opts in. A UI capability that Astryx owns therefore ships in the
+package as an opt-in capability even when no Astryx component or `create`
+template uses it. Of the native code Astryx owns, only code that serves no
+interface stays out of the package, in a module package of its own (FR20);
+native code an app adds beside the package stays the app's (FR4). DEC-16 keeps its rule that the
 package ships every native piece Astryx's components and templates use.
 
 ## Open questions
