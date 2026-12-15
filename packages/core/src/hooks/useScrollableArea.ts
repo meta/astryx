@@ -39,6 +39,7 @@ import {
 } from '../utils/sharedResizeObserver';
 import {
   getLogicalAxisMapping,
+  isScrollCapableOverflow,
   measureLogicalOverflowGeometry,
   measureLogicalScrollAxis,
   measureLogicalScrollPosition,
@@ -280,7 +281,6 @@ const SCROLLBAR_VARS = ['--_scroll-bar-x', '--_scroll-bar-y'] as const;
 function writeScrollbarSizes(
   viewport: HTMLElement,
   computedStyle: CSSStyleDeclaration,
-  scrollsOnX: boolean,
 ): void {
   // jsdom and a hidden viewport report no geometry; NaN reads as 0.
   const border = (side: 'Top' | 'Right' | 'Bottom' | 'Left') =>
@@ -306,9 +306,10 @@ function writeScrollbarSizes(
       isRtl ? 'Right' : 'Left',
       isRtl ? 'Left' : 'Right',
     ),
-    // The hook owns the overflow, so a horizontal scrollbar shows only on an
-    // x axis that scrolls. Other viewports skip this read.
-    scrollsOnX
+    // A horizontal scrollbar shows only when the x overflow can scroll and
+    // the content is wider than the box. Other viewports skip the height read.
+    isScrollCapableOverflow(computedStyle.overflowX) &&
+    viewport.scrollWidth > viewport.clientWidth
       ? strip(viewport.offsetHeight, viewport.clientHeight, 'Top', 'Bottom')
       : 0,
   ];
@@ -500,11 +501,7 @@ export function useScrollableArea({
       setMapping(current =>
         mappingsEqual(current, nextMapping) ? current : nextMapping,
       );
-      writeScrollbarSizes(
-        viewport,
-        computedStyle,
-        (nextMapping.inline === 'x' ? inline : block).isScrollable,
-      );
+      writeScrollbarSizes(viewport, computedStyle);
     };
 
     const measure = () => {

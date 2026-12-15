@@ -414,6 +414,27 @@ describe('useScrollableArea', () => {
     stop();
   });
 
+  it('gives a viewport that always scrolls its horizontal scrollbar thickness when the content overflows by 1px', async () => {
+    render(<Fixture stickyContainment="always" />);
+    const viewport = screen.getByTestId('viewport');
+    makeMeasurable(viewport);
+    // A 1px inline overflow scrolls too little to count. The x axis keeps
+    // overflow auto, so the browser still draws a 15px classic scrollbar
+    // inside the fixture's 1px border.
+    setGeometry(viewport, {
+      offsetWidth: 102,
+      offsetHeight: 117,
+      scrollWidth: 101,
+    });
+    void act(() => window.dispatchEvent(new Event('resize')));
+    flushFrame();
+    await act(async () => {});
+    flushFrame();
+    await act(async () => {});
+
+    expect(viewport.getAttribute('style')).toMatch(/_scroll-bar-y:\s*16px/);
+  });
+
   it('measures a viewport style change that returns to the text of its own scrollbar write', async () => {
     render(<Fixture />);
     const viewport = screen.getByTestId('viewport');
