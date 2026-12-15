@@ -213,7 +213,7 @@ export const docs = {
       name: 'inlineHighlight',
       type: "'word' | 'char' | 'none'",
       description:
-        'Highlight the changed words (or characters) inside each removed line and the added line that replaced it, paired as in split view. Lines that share nothing but whitespace get no inline highlight.',
+        'Highlight the changed words (or characters) inside each removed line and the added line that replaced it, paired as in split view. Lines that share nothing but whitespace, share less than half of the shorter line (whitespace aside), or are too long to compare get no inline highlight.',
       default: "'word'",
     },
     {

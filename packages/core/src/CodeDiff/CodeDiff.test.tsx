@@ -839,7 +839,7 @@ describe('CodeDiff', () => {
     );
     // One per changed line, hidden until forced colors drop the tint.
     expect(forcedOnly(container)).toHaveLength(3);
-    // Without the tint, nothing marks the change on screen in any mode.
+    // Without the tint, forced colors still draw the bar on every change.
     rerender(
       <CodeDiff
         source={{patch: patchOf(FILE)}}
@@ -847,7 +847,7 @@ describe('CodeDiff', () => {
         hasChangeBackground={false}
       />,
     );
-    expect(forcedOnly(container)).toHaveLength(0);
+    expect(forcedOnly(container)).toHaveLength(3);
     rerender(
       <CodeDiff source={{patch: patchOf(FILE)}} changeIndicator="classic" />,
     );

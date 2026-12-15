@@ -115,14 +115,18 @@ for (const [changeIndicator, hasChangeBackground] of [
   });
 }
 
-test('with forced colors, a change neither marked nor tinted stays unmarked', async ({
+test('with forced colors, a change neither marked nor tinted still shows its bar', async ({
   page,
 }) => {
   await page.emulateMedia({forcedColors: 'active'});
   const markers = await readMarkers(page, 'none', false);
   expect(markers.length).toBeGreaterThan(0);
   for (const marker of markers) {
-    expect(marker.width, JSON.stringify(marker)).toBe(0);
+    expect(marker.width, JSON.stringify(marker)).toBeGreaterThan(0);
+    expect(marker.borderWidth, JSON.stringify(marker)).toBeGreaterThan(0);
+    expect(marker.borderStyle, JSON.stringify(marker)).toBe(
+      marker.kind === 'Added' ? 'solid' : 'dashed',
+    );
   }
 });
 

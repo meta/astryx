@@ -137,8 +137,8 @@ export type CodeDiffSource =
       /** Path before the change. One that differs from `path` marks the file renamed. */
       oldPath?: string;
       /**
-       * Unchanged lines kept around each change. Changes closer together
-       * than twice this share one hunk.
+       * Unchanged lines kept around each change. Changes at most twice
+       * this far apart share one hunk.
        * @default 3
        */
       contextLines?: number;
@@ -222,8 +222,9 @@ export interface CodeDiffProps extends BaseProps<HTMLDivElement> {
   changeIndicator?: CodeDiffChangeIndicator;
   /**
    * Highlight the changed words (or characters) inside each removed line and
-   * the added line that replaced it. Lines that share nothing but whitespace
-   * get no inline highlight; the row tint already marks them.
+   * the added line that replaced it. Lines that share nothing but whitespace,
+   * share less than half of the shorter line (whitespace aside), or are too
+   * long to compare get no inline highlight; the row still reads as changed.
    * @default 'word'
    */
   inlineHighlight?: CodeDiffInlineHighlight;
@@ -1649,7 +1650,9 @@ export function CodeDiff({
             )}
           />
         )}
-        {isChange && changeIndicator === 'none' && hasChangeBackground && (
+        {/* With no glyph or bar, forced colours still draw the bar, so a
+            change never reads through colour alone. */}
+        {isChange && changeIndicator === 'none' && (
           <span
             aria-hidden="true"
             {...stylex.props(
