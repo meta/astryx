@@ -154,7 +154,7 @@ export const NO_DISCOUNT = 0;
 };
 
 /**
- * Unwrapped split view with lines wider than their side: the split stays
+ * Unwrapped split view with lines wider than their side. The split stays
  * fixed, both sides scroll sideways together, and line numbers and change
  * bars stay pinned.
  */
@@ -226,7 +226,7 @@ export const Wrapped: Story = {
  * A right-to-left page with lines wider than the viewer. The hunk area stays
  * left-to-right like a code editor, so every line opens at its start. The file
  * header and comment text follow the page. Comment rows belong to the code
- * layout: each comment reads from its side's right edge and, like the code
+ * layout. Each comment reads from its side's right edge and, like the code
  * beside it, may need a horizontal scroll to bring into view.
  */
 export const RightToLeft: Story = {

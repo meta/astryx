@@ -177,7 +177,7 @@ function shortestEditScript(
   const newIds = toIds(b, endB);
 
   // Each copy of a line that one side has more often than the other is an
-  // edit, so this count is a lower bound on the edits. When it is past the
+  // edit. So this count is a lower bound on the edits. When it is past the
   // limit (a rewrite, for example), skip the search.
   const surplus = new Int32Array(ids.size);
   for (const id of oldIds) {

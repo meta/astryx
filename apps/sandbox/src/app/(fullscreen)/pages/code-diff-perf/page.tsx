@@ -7,9 +7,9 @@
  * @input Deterministic diff workloads (multi-file presets from typical to the
  *   upper bound, or one file), view mode, and syntax highlighting on or off
  * @output Interactive CodeDiff benchmark: first file on screen, total
- *   render (the line diff included), long tasks, DOM size, heap, scroll frames, and the
- *   cost of collapse, expand, and view switches; files mount on screen by
- *   default, or all at once
+ *   render (the line diff included), long tasks, DOM size, heap and scroll
+ *   frames. It also times collapse, expand, and view switches. Files mount
+ *   on screen by default, or all at once.
 
  * @position Fullscreen sandbox tool for evaluating CodeDiff on large change
  *   sets
@@ -61,7 +61,7 @@ type Scenario = 'multi' | 'single';
 type Syntax = 'on' | 'off';
 /**
  * `visible` mounts a file's CodeDiff only while it is near the viewport, so
- * a phone can hold any workload; `all` mounts the whole change set at once.
+ * a phone can hold any workload. `all` mounts the whole change set at once.
  */
 type Mount = 'visible' | 'all';
 
@@ -127,8 +127,9 @@ const DIFF_ROW_PX = 20;
 const FIRST_FILE_TIMEOUT_MS = 60_000;
 
 /**
- * Chrome's non-standard heap reading; absent in other browsers, and coarse in
- * some (it can stay flat across a run), so callers treat no change as no reading.
+ * Chrome's non-standard heap reading. It is absent in other browsers and
+ * coarse in some (it can stay flat across a run), so callers treat no change
+ * as no reading.
  */
 function usedHeapBytes(): number | null {
   const memory = (
@@ -186,7 +187,7 @@ const BenchmarkFile = memo(function BenchmarkFile({
 
 /**
  * A file's height before it has rendered: its header, plus a row for each
- * line of its longer side, an upper bound on its diff rows.
+ * line of its longer side. That is an upper bound on its diff rows.
  */
 function estimateFileHeight(
   file: DiffBenchmarkFile,
@@ -204,7 +205,7 @@ function estimateFileHeight(
 
 /**
  * Mounts its file only while it is within MOUNT_MARGIN_PX of the scroll
- * viewport, and keeps the file's last rendered height in its place otherwise,
+ * viewport. Otherwise it keeps the file's last rendered height in its place,
  * so the list's scroll height and position do not jump.
  */
 function OnScreenFile({
@@ -524,7 +525,7 @@ export default function CodeDiffPerfPage() {
   };
 
   const controlsDisabled = isBusy || isScrolling;
-  // The list keeps the mount mode its run was measured in, so switching Mount
+  // The list keeps the mount mode its run was measured in. Switching Mount
   // after a run changes the next run, not the readings on screen.
   const listMount = run.subject?.mount ?? mount;
   // Badges describe the measured run once there is one, else the selection.

@@ -193,7 +193,7 @@ describe('readUnifiedDiff', () => {
       );
       expect(performance.now() - start).toBeLessThan(500);
       // A line that ends in ` differ` has the binary-line shape, so it may
-      // read as a binary entry of its own; the real file is unaffected.
+      // read as a binary entry of its own. The real file is unaffected.
       expect(files.at(-1)).toMatchObject({
         newPath: 'x.ts',
         isBinary: false,

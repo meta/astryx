@@ -295,7 +295,8 @@ describe('diffTexts', () => {
 
   it('handles a very long text changed only at both ends', () => {
     // Every line in between is matched by the search, so the edit script
-    // holds one op per line: more than a call can take as spread arguments.
+    // holds one op per line. That is more than a call can take as spread
+    // arguments.
     const lineCount = 150_000;
     const base = Array.from({length: lineCount}, (_, i) => `line ${i}`);
     const next = [...base];

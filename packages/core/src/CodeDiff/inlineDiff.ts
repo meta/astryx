@@ -7,10 +7,10 @@
  *   ranges on each side, for word- or character-level highlighting
  * @position Core helper used by CodeDiff's inline change highlighting
  *
- * Compares the two lines' tokens (words, whitespace runs and single
- * punctuation characters, or single characters) with the same edit script
- * as the line diff, and reports what falls outside the common tokens on each
- * side. Pure and synchronous.
+ * Compares the two lines' tokens with the same edit script as the line diff.
+ * A token is a word, a whitespace run or one punctuation character, or one
+ * character in `char` mode. It reports what falls outside the common tokens
+ * on each side. Pure and synchronous.
  *
  * SYNC: When modified, update:
  * - /packages/core/src/CodeDiff/inlineDiff.test.ts
@@ -34,7 +34,7 @@ export interface InlineDiffResult {
 
 /**
  * Upper bound on tokens × tokens. Beyond it a pair is reported as having no
- * inline ranges, so a very long minified line cannot stall rendering; its row
+ * inline ranges, so a very long minified line cannot stall rendering. Its row
  * tint still marks it as changed.
  */
 const MAX_CELLS = 250_000;
@@ -72,9 +72,9 @@ function isBlank(text: string): boolean {
 }
 
 /**
- * Merge the changed pieces into ranges: adjacent pieces join, and in word
- * mode so do two changes separated only by whitespace, so `a b` → `c d`
- * reads as one change rather than two with a gap. Ranges of only whitespace
+ * Merge the changed pieces into ranges. Adjacent pieces join. In word mode,
+ * so do two changes that only whitespace separates. So `a b` → `c d` reads
+ * as one change rather than two with a gap. Ranges of only whitespace
  * (re-indentation) are dropped: a highlighted blank says little.
  */
 function toRanges(
@@ -122,7 +122,7 @@ function toRanges(
 
 /**
  * Below this share of the shorter line's non-whitespace characters in
- * common, two paired lines are treated as unrelated: highlighting most of
+ * common, two paired lines are treated as unrelated. Highlighting most of
  * both would say no more than the row tint.
  */
 const MIN_SHARED_RATIO = 0.5;
@@ -139,9 +139,10 @@ function contentLength(pieces: Piece[]): number {
 
 /**
  * The changed ranges of a removed line and the added line that replaced it.
- * Returns no ranges when the lines are mostly different (less than half of
- * the shorter line's non-whitespace text in common: the whole line changed,
- * which the row tint already says) or when they are too long to compare.
+ * Returns no ranges when the lines are mostly different: less than half of
+ * the shorter line's non-whitespace text in common. The whole line changed
+ * then, which the row tint already says. Also returns none when the lines
+ * are too long to compare.
  */
 export function diffInlineRanges(
   oldLine: string,

@@ -8,9 +8,9 @@
  * @position Internal to CodeDiff; reads a `patch` prop and serves
  *   splitUnifiedDiff
  *
- * Tolerant by design: unknown header lines are skipped, a hunk whose counts
- * run short ends where its lines end, and input with no recognizable file or
- * hunk returns an empty array. It never throws.
+ * Tolerant by design. Unknown header lines are skipped, and a hunk whose
+ * counts run short ends where its lines end. Input with no recognizable file
+ * or hunk returns an empty array. It never throws.
  *
  * SYNC: When modified, update:
  * - /packages/core/src/CodeDiff/readUnifiedDiff.test.ts
@@ -78,7 +78,7 @@ const utf8Encoder = new TextEncoder();
 
 /**
  * Read a git C-style quoted path starting at `start` (the opening quote).
- * Git quotes a path that holds non-ASCII bytes or special characters and
+ * Git quotes a path that holds non-ASCII bytes or special characters. It
  * writes those bytes as octal escapes (`"caf\303\251.md"`), so the escapes
  * are collected as bytes and decoded as UTF-8. Returns the path and the index
  * just past the closing quote, or null when the quote never closes.
@@ -135,10 +135,11 @@ function stripPrefix(path: string, prefix: 'a/' | 'b/'): string {
 /**
  * The two paths of a `diff --git` line. Git quotes a path that holds special
  * or non-ASCII characters; quoted paths are read whole and decoded. An
- * unquoted path may hold spaces, so a space can look like the separator: when
- * both sides name the same path (every change except a rename) the separator
- * is the middle space. A rename writes `rename from` / `rename to` lines,
- * which replace these paths, so the first-space split is only a fallback.
+ * unquoted path may hold spaces, so a space can look like the separator.
+ * When both sides name the same path (every change except a rename), the
+ * separator is the middle space. A rename writes `rename from` /
+ * `rename to` lines, which replace these paths, so the first-space split is
+ * only a fallback.
  */
 function parseGitHeader(
   line: string,
@@ -241,7 +242,7 @@ function finalize(file: MutableFile): DiffFile {
     } else {
       // Only git's rename lines say a file moved. Two different paths
       // without them (`diff -u a.orig a`, `diff -ruN old new`, a copy) are an
-      // edit between two files, so both paths are kept.
+      // edit between two files. So both paths are kept.
       status = 'modified';
     }
   }
@@ -267,11 +268,12 @@ function hasContent(file: MutableFile): boolean {
 /**
  * Read unified-diff text into one entry per file, in order.
  *
- * Accepts `git diff` output (with `diff --git`, mode, rename, copy, and
- * binary lines), classic `diff -u` output (`---`/`+++` pairs, with the
- * `diff -ru` command line before a pair as part of that file), several files
- * in one text, and a bare `@@` hunk with no file header (one file with null
- * paths). A line between files that belongs to none, such as `diff -r`'s
+ * Accepts `git diff` output, with `diff --git`, mode, rename, copy, and
+ * binary lines. Accepts classic `diff -u` output: `---`/`+++` pairs, with the
+ * `diff -ru` command line before a pair as part of that file. Also accepts
+ * several files in one text, and a bare `@@` hunk with no file header (one
+ * file with null paths). A line between files that belongs to none, such as
+ * `diff -r`'s
  * `Only in` report, is in no entry's span. Text it cannot read yields `[]`;
  * it never throws.
  */
@@ -423,9 +425,9 @@ export function readUnifiedDiff(text: string): UnifiedDiffEntry[] {
       continue;
     }
 
-    // GNU `diff -r` reports a binary file with this one line and no header,
-    // so unless it belongs to a `diff --git` header still being read (no
-    // hunks yet, not already binary), it is a file of its own.
+    // GNU `diff -r` reports a binary file with this one line and no header.
+    // So it is a file of its own, unless it belongs to a `diff --git` header
+    // still being read (no hunks yet, not already binary).
     const binary = parseBinaryLine(line);
     if (
       binary != null &&
@@ -460,7 +462,7 @@ export function readUnifiedDiff(text: string): UnifiedDiffEntry[] {
     }
     // Before its first hunk, every non-empty line of a text file is part of
     // its header (`index`, mode and similarity lines included). So is every
-    // line of a git binary patch (its `literal` and `delta` data); a GNU
+    // line of a git binary patch (its `literal` and `delta` data). A GNU
     // `diff -r` binary report is one line, and what follows is not its own.
     if (
       line !== '' &&
@@ -481,7 +483,7 @@ export function readUnifiedDiff(text: string): UnifiedDiffEntry[] {
       current.status = 'renamed';
     } else if (line.startsWith('copy from ')) {
       // A copy keeps its source, so it reads as an edit from the source path
-      // to the new one; these lines also fix paths the header split wrongly.
+      // to the new one. These lines also fix paths the header split wrongly.
       current.oldPath = unquotePath(line.slice('copy from '.length));
     } else if (line.startsWith('copy to ')) {
       current.newPath = unquotePath(line.slice('copy to '.length));

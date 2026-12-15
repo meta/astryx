@@ -9,9 +9,10 @@
  * @position Pure support utilities for the CodeDiff performance sandbox;
  *   no React and no DOM, so any harness can render the same fixtures
  *
- * Multi-file workloads mirror a real large change: many small files, some
- * medium ones, and a few very large generated or vendored files, with sparse
- * edits, a handful of new and deleted files, and a few full rewrites. Every
+ * Multi-file workloads mirror a real large change. They hold many small
+ * files, some medium ones, and a few very large generated or vendored files.
+ * Edits are sparse, with a handful of new and deleted files and a few full
+ * rewrites. Every
  * value comes from a seeded generator, so a workload is byte-identical on
  * every run and in every harness.
  *
@@ -41,7 +42,7 @@ export interface DiffBenchmarkWorkload {
 
 /**
  * Multi-file presets by file count and changed lines, from a typical change
- * set to the upper bound: large diffs up to 1,000 files and 100,000 changed
+ * set to the upper bound. The largest reach 1,000 files and 100,000 changed
  * lines.
  */
 export const MULTI_FILE_WORKLOADS = [
@@ -122,7 +123,7 @@ function baseSourceLine(
 }
 
 /**
- * A file never ends on a blank line: a diff reads a last blank line as the
+ * A file never ends on a blank line. A diff reads a last blank line as the
  * final newline and does not count it, so the changed-line totals would drift.
  */
 function fileLines(fileIndex: number, count: number, variant = ''): string[] {

@@ -6,9 +6,9 @@
  * @input The built Core/CodeDiff display-options story in real Chromium,
  *   with forced colors on and off
  * @output Evidence that every changed line keeps a visible change marker when
- *   forced colors drop the bars' fill and the row tint: a solid border for an
- *   added line and a dashed one for a removed line, and that nothing changes
- *   without forced colors
+ *   forced colors drop the bars' fill and the row tint. The marker is a solid
+ *   border for an added line and a dashed one for a removed line. It also
+ *   shows that nothing changes without forced colors.
  * @position Browser binding for the change markers under forced colors. jsdom
  *   resolves no media queries, so it cannot see the forced-colors styles.
  */

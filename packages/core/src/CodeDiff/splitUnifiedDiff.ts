@@ -5,9 +5,9 @@
  * @input Multi-file unified-diff text, such as the output of `git diff` or
  *   `diff -ru`
  * @output Exports splitUnifiedDiff(text) → UnifiedDiffFile[] and the
- *   UnifiedDiffFile type: one entry per file, with its own unified-diff text,
- *   its paths, its kind of change, and its added and removed line counts; each
- *   entry is a CodeDiff patch source
+ *   UnifiedDiffFile type. Each file gets one entry, with its own unified-diff
+ *   text, its paths, its kind of change, and its added and removed line
+ *   counts. Each entry is a CodeDiff patch source.
  * @position Core utility beside CodeDiff, in its own module so that a bundle
  *   that does not import it does not hold it
  *

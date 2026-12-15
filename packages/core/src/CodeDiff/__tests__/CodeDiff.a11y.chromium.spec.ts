@@ -5,8 +5,8 @@
  * @file CodeDiff.a11y.chromium.spec.ts
  * @input The built Core/CodeDiff review-comments story in real Chromium
  * @output Evidence that each line-number button takes a press across at least
- *   24px of width, and that its press area stays in its own row, in unified
- *   and split view, LTR and RTL
+ *   24px of width. It also shows the press area stays in its own row, in
+ *   unified and split view, LTR and RTL.
  * @position Browser binding for the line-number target size. jsdom has no
  *   layout, so it cannot hit-test.
  */

@@ -89,9 +89,10 @@ registerEnglishFallback(english);
 export type CodeDiffViewMode = 'unified' | 'split';
 
 /**
- * How a changed line is marked beside its code: `classic` `+`/`-` glyphs,
- * `bars` (a solid bar for added lines and a dashed one for removed lines), or
- * `none`. Screen readers hear "Added"/"Removed" in every mode.
+ * How a changed line is marked beside its code. `classic` shows `+`/`-`
+ * glyphs, `bars` shows a solid bar for added lines and a dashed one for
+ * removed lines, and `none` shows neither. Screen readers hear
+ * "Added"/"Removed" in every mode.
  */
 export type CodeDiffChangeIndicator = 'classic' | 'bars' | 'none';
 
@@ -106,9 +107,10 @@ type CodeDiffSide = 'old' | 'new';
 
 /**
  * Identifies one line of a rendered diff for annotations and line-number
- * clicks. Every line has exactly one ref, the same in unified and split view,
- * so `side` + `lineNumber` is a stable anchor (e.g. for a review comment): an
- * added line is `new`, a removed line is `old`, and a context line is `new`.
+ * clicks. Every line has exactly one ref, the same in unified and split view.
+ * So `side` + `lineNumber` is a stable anchor, for example for a review
+ * comment. An added line is `new`, a removed line is `old`, and a context
+ * line is `new`.
  */
 export interface CodeDiffLineRef {
   /** `old` is the original file (left in split view), `new` the changed one. */
@@ -176,20 +178,21 @@ export interface CodeDiffProps extends BaseProps<HTMLDivElement> {
    */
   source: CodeDiffSource;
   /**
-   * `unified` shows one column with removed lines above their replacements;
-   * `split` shows the old file on the left and the new file on the right,
-   * pairing each removed line with the added line that replaced it. The hunk
-   * area reads left-to-right in every page direction, like a code editor;
-   * the file header and annotation content follow the page, and annotation
+   * `unified` shows one column with removed lines above their replacements.
+   * `split` shows the old file on the left and the new file on the right. It
+   * pairs each removed line with the added line that replaced it. The hunk
+   * area reads left-to-right in every page direction, like a code editor.
+   * The file header and annotation content follow the page, and annotation
    * rows scroll with the code.
    * @default 'unified'
    */
   viewMode?: CodeDiffViewMode;
   /**
    * Syntax-highlighting language: a built-in identifier such as `'rust'`, or
-   * a language value — a module imported on its own, such as `graphql` from
-   * `@astryxdesign/core/CodeBlock/languages/graphql`, or one made with
-   * `createCodeLanguage`. Defaults to one inferred from the file's name or
+   * a language value. A language value is a module imported on its own, such
+   * as `graphql` from `@astryxdesign/core/CodeBlock/languages/graphql`, or one
+   * made with `createCodeLanguage`. Defaults to one inferred from the file's
+   * name or
    * extension among the built-ins and `codeLanguages`; an unmatched file
    * renders as plain text.
    */
@@ -207,7 +210,7 @@ export interface CodeDiffProps extends BaseProps<HTMLDivElement> {
   hasLineNumbers?: boolean;
   /**
    * Wrap long lines instead of scrolling them horizontally. Unwrapped, line
-   * numbers and change indicators stay pinned while the code scrolls; in
+   * numbers and change indicators stay pinned while the code scrolls. In
    * split view each side is its own scroller, the split stays fixed at half
    * and half, and the two sides scroll sideways in lockstep. While a split
    * pane's code overflows sideways, its sideways overscroll is contained: no
@@ -224,9 +227,9 @@ export interface CodeDiffProps extends BaseProps<HTMLDivElement> {
    * Highlight the changed words (or characters) inside each removed line and
    * the added line that replaced it. A changed run made only of whitespace
    * gets no inline mark. Lines that share nothing but whitespace or less than
-   * half of the shorter line (whitespace aside), and a pair too long to
-   * compare (more than 250,000 token pairs or 10,000 token edits) get no
-   * inline highlight; the row still reads as changed.
+   * half of the shorter line (whitespace aside) get no inline highlight.
+   * Neither does a pair too long to compare (more than 250,000 token pairs or
+   * 10,000 token edits). The row still reads as changed.
    * @default 'word'
    */
   inlineHighlight?: CodeDiffInlineHighlight;
@@ -468,8 +471,7 @@ function collectAnnotations(
 
 /**
  * Pair each run of removed lines with the run of added lines after it, line
- * by line (the same pairing split view shows), and mark what changed inside
- * each pair.
+ * by line, as split view pairs them. Then mark what changed inside each pair.
  */
 function addInlineEmphasis(
   cells: LineCell[],
@@ -540,8 +542,8 @@ function findAnnotatedHunks(
 
 /**
  * Tokenize a run of hunk lines with its old and new side each as continuous
- * text, so constructs that span lines (block comments, template strings) keep
- * their paint within the run, and give each line the tokens of the side it
+ * text. Constructs that span lines (block comments, template strings) then
+ * keep their paint within the run. Each line gets the tokens of the side it
  * renders from.
  */
 function tokenizeRun(
@@ -649,7 +651,7 @@ function buildUnifiedRows(file: DiffFile, cells: HunkCells[]): UnifiedRow[] {
 
 /**
  * Pair each run of removed lines with the run of added lines that follows it,
- * row by row; context lines appear on both sides of one row.
+ * row by row. Context lines appear on both sides of one row.
  */
 function buildSplitRows(file: DiffFile, cells: HunkCells[]): SplitRow[] {
   const rows: SplitRow[] = [];
@@ -922,7 +924,7 @@ const styles = stylex.create({
     flexShrink: 0,
   },
   // The hunk area reads left-to-right in every page direction, as code
-  // editors do: line numbers stay on the left and a line wider than the
+  // editors do. Line numbers stay on the left, and a line wider than the
   // viewer opens at its start. Under RTL a mirrored table would open scrolled
   // to the lines' ends, cutting off every line's start.
   viewport: {
@@ -1092,8 +1094,8 @@ const styles = stylex.create({
     backgroundImage:
       'linear-gradient(var(--color-syntax-removed), var(--color-syntax-removed))',
   },
-  // The changed words of a paired line: two more layers of the row tint, so
-  // a syntax theme's tint styles both and the words stand out with or
+  // The changed words of a paired line: two more layers of the row tint. So
+  // a syntax theme's tint styles both, and the words stand out with or
   // without the row tint under them.
   change: {
     borderRadius: radiusVars['--radius-inner'],
@@ -1150,8 +1152,8 @@ const styles = stylex.create({
     insetInlineStart: spacingVars['--spacing-3'],
   },
   // Split view: two panes in one grid. Each pane spans every row track and
-  // shares them through `subgrid`, so a row is as tall as its taller side
-  // (wrapped code, an annotation) while each pane scrolls sideways alone.
+  // shares them through `subgrid`. So a row is as tall as its taller side
+  // (wrapped code, an annotation), while each pane scrolls sideways alone.
   split: {
     display: 'grid',
     gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
@@ -1196,8 +1198,8 @@ const styles = stylex.create({
     visibility: 'hidden',
   },
   // Unwrapped split view: a zero-height, invisible row in both panes holding
-  // the widest line of either side, so both code columns (and so both
-  // scroll widths) match and the panes can scroll in lockstep.
+  // the widest line of either side. Both code columns, and so both scroll
+  // widths, then match, and the panes can scroll in lockstep.
   sizer: {
     gridColumn: '-2 / -1',
     height: 0,
@@ -1232,8 +1234,8 @@ const styles = stylex.create({
 // The caller's content (review comments) reads in the page's direction. Its
 // row stays in the left-to-right hunk area and scrolls with the code, as in a
 // code editor. Inline-size containment keeps the content out of the table's
-// max-content width, so a long comment wraps within the width the code sets
-// instead of widening the table; long unbroken words wrap too.
+// max-content width. So a long comment wraps within the width the code sets
+// instead of widening the table, and long unbroken words wrap too.
 const annotationStyles = stylex.create({
   content: {
     direction: {default: null, ':is([dir="rtl"] *)': 'rtl'},
@@ -1582,9 +1584,9 @@ export function CodeDiff({
           ? cell.line.oldLineNumber
           : cell.line.newLineNumber;
     const kind = cell?.line.kind;
-    // Only the gutter of the line's own anchor side is a button: a context
-    // line anchors to its new number, so its old number stays plain text
-    // rather than a second button whose label names a line it does not report.
+    // Only the gutter of the line's own anchor side is a button. A context
+    // line anchors to its new number, so its old number stays plain text. A
+    // second button there would name a line it does not report.
     const actionRef =
       number != null && cell != null && cell.ref.side === side
         ? cell.ref
@@ -1738,8 +1740,8 @@ export function CodeDiff({
   const annotationFor = (cell: LineCell | null): ReactNode =>
     cell == null ? null : (notes.get(refKey(cell.ref)) ?? null);
 
-  // Name every column so a screen reader moving across a row hears which
-  // number is which (and, in split view, which side's code it is in).
+  // Name every column, so a screen reader moving across a row hears which
+  // number is which. In split view it also hears which side's code it is in.
   const columnHeader = (tag: 'th' | 'div', key: string, label: string) => {
     const Header = tag;
     return (
@@ -1832,9 +1834,9 @@ export function CodeDiff({
   // --- split panes ---------------------------------------------------------
 
   // Unwrapped, the two panes scroll sideways in lockstep. Setting the other
-  // pane's scrollLeft fires a scroll event there too; the expected value it
-  // lands on marks that event as our own echo, so it is not mirrored back
-  // (which would fight momentum scrolling on the side the reader drives).
+  // pane's scrollLeft fires a scroll event there too. The expected value it
+  // lands on marks that event as our own echo, so it is not mirrored back.
+  // Mirroring it would fight momentum scrolling on the side the reader drives.
   const paneElementsRef = useRef<Record<CodeDiffSide, HTMLDivElement | null>>({
     old: null,
     new: null,
@@ -1950,8 +1952,8 @@ export function CodeDiff({
                   renderHunkText(row.header)
                 ) : (
                   <>
-                    {/* Takes the same width as the old side's header, so a
-                        header wider than the code widens both panes alike
+                    {/* Takes the same width as the old side's header. So a
+                        header wider than the code widens both panes alike,
                         and they still scroll in lockstep. */}
                     <span
                       aria-hidden="true"
