@@ -360,6 +360,62 @@ describe('Table column header groups', () => {
     });
   });
 
+  it('keeps a held column following the drag after the app saves its width mid-drag', () => {
+    const columns = quarterColumns.map(column => ({
+      ...column,
+      width: pixel(100),
+    }));
+    let saveWidths: (widths: Record<string, number>) => void = () => {};
+    function Controlled() {
+      const [columnWidths, setColumnWidths] = useState<Record<string, number>>({
+        region: 200,
+      });
+      saveWidths = setColumnWidths;
+      const resize = useTableColumnResize<Sale>({
+        columnWidths,
+        onColumnResizeEnd: updates =>
+          setColumnWidths(previous => ({...previous, ...updates})),
+        columns: columns as TableColumn<Record<string, unknown>>[],
+      });
+      return (
+        <GroupedTable
+          data={sales}
+          columns={columns}
+          aria-label="Sales"
+          plugins={{resize}}
+        />
+      );
+    }
+    render(<Controlled />);
+    const regionHeader = () => headerRows()[1].cells[0];
+    fireEvent.pointerDown(within(regionHeader()).getByRole('separator'), {
+      clientX: 200,
+      pointerId: 1,
+    });
+    window.dispatchEvent(
+      new PointerEvent('pointermove', {clientX: 230, pointerId: 1}),
+    );
+    act(() => {
+      saveWidths({region: 250});
+    });
+    // The saved width gives Region a new col.
+    expect(styledWidth(columnElements()[0])).toBe('250px');
+
+    window.dispatchEvent(
+      new PointerEvent('pointermove', {clientX: 260, pointerId: 1}),
+    );
+    expect(heldWidth(regionHeader())).toBe('260px');
+    expect(heldWidth(columnElements()[0])).toBe('260px');
+
+    act(() => {
+      window.dispatchEvent(new PointerEvent('pointercancel', {pointerId: 1}));
+    });
+    // A cancel keeps the saved width, as it does on the header cell.
+    expect(regionHeader().style.width).toBe('250px');
+    expect(columnElements()[0].style.width).toBe('');
+    expect(styledWidth(columnElements()[0])).toBe('250px');
+  });
+
   it('puts a filler above a column a plugin adds, and keeps controls in the column header row', () => {
     function Selectable() {
       const sort = useTableSortable<Sale>({

@@ -118,7 +118,8 @@ export type TableVerticalAlign = 'middle' | 'top' | 'bottom';
 
 /**
  * A group of columns, shown in a header row above their column headers.
- * Adjacent columns that list the same key share one group header cell.
+ * Adjacent columns that list the same key, under the same outer groups,
+ * share one group header cell.
  */
 export interface TableColumnHeaderGroup {
   /** Identifies the group within its header row. */

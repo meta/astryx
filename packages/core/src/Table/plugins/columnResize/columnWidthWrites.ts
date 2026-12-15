@@ -44,12 +44,14 @@ export function applyColumnWidth(th: HTMLTableCellElement, px: string): void {
 }
 
 /**
- * A column's `col` during a pointer drag, held as its header cell is: the
+ * A column's `col` during a pointer drag, held as its header cell is. The
  * drag writes `calc(<n>px)`, so another write during the drag of the same
- * pixels still differs from the drag's own write.
+ * pixels still differs from the drag's own write. Each write finds the `col`
+ * again, because a width the app saves during the drag gives the column a
+ * new `col`.
  */
 export interface HeldColumn {
-  col: HTMLTableColElement;
+  th: HTMLTableCellElement;
   /** The width before the drag, or the one another writer set during it. */
   restore: string;
   /** The drag's last write, or `null` before its first write. */
@@ -58,34 +60,37 @@ export interface HeldColumn {
 
 export function holdColumn(th: HTMLTableCellElement): HeldColumn | null {
   const col = columnOf(th);
-  return col == null ? null : {col, restore: col.style.width, written: null};
+  return col == null ? null : {th, restore: col.style.width, written: null};
 }
 
 /** The width to give back on a cancel; one another writer set stays. */
-function restoredWidth(held: HeldColumn): string {
-  const current = held.col.style.width;
+function restoredWidth(held: HeldColumn, col: HTMLTableColElement): string {
+  const current = col.style.width;
   return held.written != null && current !== held.written
     ? current
     : held.restore;
 }
 
 export function holdColumnWidth(held: HeldColumn | null, px: string): void {
-  if (held != null) {
-    held.restore = restoredWidth(held);
-    held.col.style.width = `calc(${px})`;
-    held.written = held.col.style.width;
+  const col = held == null ? null : columnOf(held.th);
+  if (held != null && col != null) {
+    held.restore = restoredWidth(held, col);
+    col.style.width = `calc(${px})`;
+    held.written = col.style.width;
   }
 }
 
 /** Leaves the drag's last width on the `col` as plain pixels. */
 export function releaseColumn(held: HeldColumn | null): void {
-  if (held?.written != null && held.col.style.width === held.written) {
-    held.col.style.width = held.written.replace(/^calc\((.*)\)$/, '$1');
+  const col = held == null ? null : columnOf(held.th);
+  if (held?.written != null && col?.style.width === held.written) {
+    col.style.width = held.written.replace(/^calc\((.*)\)$/, '$1');
   }
 }
 
 export function restoreColumn(held: HeldColumn | null): void {
-  if (held != null) {
-    held.col.style.width = restoredWidth(held);
+  const col = held == null ? null : columnOf(held.th);
+  if (held != null && col != null) {
+    col.style.width = restoredWidth(held, col);
   }
 }

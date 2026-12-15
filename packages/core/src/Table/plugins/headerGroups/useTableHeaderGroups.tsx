@@ -118,9 +118,8 @@ const renderer: TableHeaderGroupRenderer = {
   renderColumns: (columns, widths, columnLayout) => {
     // A resize drag writes a col's width inline. A commit that changes the
     // column's width gives the col a new key, so it replaces the col and its
-    // inline width. A column whose width the commit leaves as it was, such as
-    // the last column, which absorbs the drag, keeps the drag width on its
-    // col, as on its header cell.
+    // inline width. A column the commit leaves at its width, such as the last
+    // one, keeps the drag width, as its header cell does.
     const renderColumn = (columnIndex: number) => {
       const width = widths[columnIndex];
       return (
