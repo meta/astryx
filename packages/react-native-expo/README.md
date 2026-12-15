@@ -6,8 +6,10 @@ app-lifecycle calls into Expo's `AppDelegate` (Android needs none: the library a
 Expo code, so an app without Expo installs nothing of this.
 
 ```sh
-npm i @astryxdesign/react-native@<version> @astryxdesign/react-native-expo@<version>
+npm install @astryxdesign/react-native@canary @astryxdesign/react-native-expo@canary
 ```
+
+Install both from the `canary` tag: `latest` is a placeholder until the first stable release.
 
 ```json
 {

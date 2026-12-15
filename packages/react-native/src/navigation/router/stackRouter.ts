@@ -100,7 +100,6 @@ function popToIndex(
   return {...state, index: routes.length - 1, routes};
 }
 
-/** @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release. */
 export const stackRouter: Router = {
   type: 'stack',
 

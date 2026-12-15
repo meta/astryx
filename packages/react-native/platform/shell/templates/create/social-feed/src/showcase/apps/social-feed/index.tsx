@@ -4,8 +4,11 @@ import React, {useCallback} from 'react';
 import {Platform, StyleSheet, View} from 'react-native';
 import type {ColorValue} from 'react-native';
 import {AstryxProvider, useAstryx} from '@astryxdesign/react-native';
-import {createTabs, tabIcon} from '@astryxdesign/react-native/navigation';
-import {createStack} from '@astryxdesign/react-native/unstable/navigation';
+import {
+  createStack,
+  createTabs,
+  tabIcon,
+} from '@astryxdesign/react-native/navigation';
 import {pushedHeader} from '../../headers';
 import {reportingTab} from '../../shared/tabBarChrome';
 import {SocialChrome} from './chrome';

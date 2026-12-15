@@ -9,7 +9,9 @@ import type {ReactTestRenderer} from 'react-test-renderer';
 import {
   CommonActions,
   NavigationRoot,
+  StackActions,
   createNavigationRef,
+  createStack,
   createTabs,
   useFocusEffect,
   useIsFocused,
@@ -20,16 +22,14 @@ import {
   useRoute,
   useScrollToTop,
 } from './index';
-import {StackActions} from './router/actions';
-import {createStack} from './stack/createStack';
 import type {
   NavigatorScreenParams,
   ParamListBase,
   ScreenProps,
+  StackNavigationProp,
   TabBarProps,
   TabsNavigationProp,
 } from './index';
-import type {StackNavigationProp} from './core/types';
 
 /** Screens' navigation in these tests: every action (the runtime object carries them all). */
 type AnyNav = StackNavigationProp<ParamListBase> &

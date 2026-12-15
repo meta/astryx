@@ -535,11 +535,6 @@ shared icon names under FR17.
   - A pull request that changes the lab folder is routed as any other change
     to the package (`spec:AST-030` FR33).
 
-  FR23 gap: the package has a lab folder, `packages/react-native/lab/`, whose
-  entry `./unstable/navigation` exports the stack navigator (whose `Screen`
-  comes with it), `useScreenScrollProps()`, and the stack's other names;
-  `./navigation` does not export them.
-
 ### Platform support
 
 - Supported feature/engine floor: iOS at React Native's own minimum and Android
