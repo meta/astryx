@@ -195,6 +195,9 @@ accepts no `platform` field. The React Native library's generated Neutral theme
 adds rules 2 and 3 itself, and the Swift Neutral theme carries Neutral's root
 values only.
 
+FR4 gap: in the Swift library, a Button in a navigation bar or toolbar draws
+Neutral's root label, 14 / 20.
+
 ## Theme-local role definitions
 
 Neutral emits one theme-local role, kept as a compatibility contract for
