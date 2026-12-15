@@ -222,9 +222,11 @@ export interface CodeDiffProps extends BaseProps<HTMLDivElement> {
   changeIndicator?: CodeDiffChangeIndicator;
   /**
    * Highlight the changed words (or characters) inside each removed line and
-   * the added line that replaced it. Lines that share nothing but whitespace,
-   * share less than half of the shorter line (whitespace aside), or are too
-   * long to compare get no inline highlight; the row still reads as changed.
+   * the added line that replaced it. A change of only whitespace, lines that
+   * share nothing but whitespace or less than half of the shorter line
+   * (whitespace aside), and a pair too long to compare (more than 250,000
+   * token pairs or 10,000 token edits) get no inline highlight; the row still
+   * reads as changed.
    * @default 'word'
    */
   inlineHighlight?: CodeDiffInlineHighlight;
@@ -1039,8 +1041,8 @@ const styles = stylex.create({
       '@media (forced-colors: active)': 'dashed',
     },
   },
-  // With no indicator, the row tint alone marks a change. Forced colors drop
-  // the tint, so the bar shows there instead.
+  // With no indicator, only the row tint, if any, marks a change on screen.
+  // Forced colors drop the tint, so the bar shows there, tinted or not.
   barWhenForced: {
     display: {default: 'none', '@media (forced-colors: active)': 'block'},
   },
