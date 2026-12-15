@@ -32,13 +32,9 @@
  *   Enter / Space opens the flyout and focuses its first item; Left (Right in
  *   RTL) / Escape closes it and returns focus to the trigger row.
  *
- * Drill-in (the phone presentation): the root menu keeps a view stack
- * (useMenuDrillIn) and this row pushes its view onto it; the root shows the
- * view — a Back row named "Back to <parent>", then these rows — in place of
- * its own, portalled into the root's host so the row stays mounted and its
- * rows stay live. Back, Escape and ArrowLeft pop the view and return focus to
- * the row. The list keeps this level's own roving focus, typeahead and press
- * model, so nothing beside the row needs to know.
+ * Drill-in (the phone presentation): this row pushes its view onto the root
+ * menu's view stack (useMenuDrillIn). The root shows the view in place of its
+ * own rows. The row stays mounted, so its rows stay live.
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/DropdownMenu/DropdownMenuSubMenu.doc.mjs
@@ -92,12 +88,10 @@ import {
   typeScaleVars,
   focusVars,
 } from '../theme/tokens.stylex';
-import {
-  composeEventHandlers,
-  isImeKeyEvent,
-  isRenderable,
-  mergeProps,
-} from '../utils';
+import {composeEventHandlers} from '../utils/composeEventHandlers';
+import {isImeKeyEvent} from '../utils/ime';
+import {isRenderable} from '../utils/isRenderable';
+import {mergeProps} from '../utils/mergeProps';
 import {visibleText} from '../utils/accessibleName';
 import {
   cutTextDirection,
@@ -213,16 +207,6 @@ const flyoutStyles = stylex.create({
       MENU_MAX_BLOCK_SIZE_FALLBACK,
     ),
     '--_dropdown-menu-radius': radiusVars['--radius-container'],
-    // Theme corner variables inherit. Reset them, so a nested surface that the
-    // theme does not style hands out its own radius.
-    '--_dropdown-menu-radius-top-left': 'initial',
-    '--_dropdown-menu-radius-top-right': 'initial',
-    '--_dropdown-menu-radius-bottom-right': 'initial',
-    '--_dropdown-menu-radius-bottom-left': 'initial',
-    '--_dropdown-menu-radius-start-start': 'initial',
-    '--_dropdown-menu-radius-start-end': 'initial',
-    '--_dropdown-menu-radius-end-start': 'initial',
-    '--_dropdown-menu-radius-end-end': 'initial',
     '--_dropdown-menu-padding': spacingVars['--spacing-1'],
     padding: spacingVars['--spacing-1'],
     borderRadius: 'var(--_dropdown-menu-radius)',
@@ -315,16 +299,6 @@ const regionStyles = stylex.create({
       MENU_MAX_BLOCK_SIZE_FALLBACK,
     ),
     '--_dropdown-menu-radius': radiusVars['--radius-container'],
-    // Theme corner variables inherit. Reset them, so a nested surface that the
-    // theme does not style hands out its own radius.
-    '--_dropdown-menu-radius-top-left': 'initial',
-    '--_dropdown-menu-radius-top-right': 'initial',
-    '--_dropdown-menu-radius-bottom-right': 'initial',
-    '--_dropdown-menu-radius-bottom-left': 'initial',
-    '--_dropdown-menu-radius-start-start': 'initial',
-    '--_dropdown-menu-radius-start-end': 'initial',
-    '--_dropdown-menu-radius-end-start': 'initial',
-    '--_dropdown-menu-radius-end-end': 'initial',
     '--_dropdown-menu-padding': spacingVars['--spacing-1'],
     borderRadius: 'var(--_dropdown-menu-radius)',
   },
@@ -364,18 +338,10 @@ const regionStyles = stylex.create({
   hidden: {
     display: 'none',
   },
-  // A drilled-in view's frame carries the menu target, so a theme's corner
-  // variables reach it; its rows keep the default corners.
+  // A drilled-in view's frame carries the menu target, so a theme's menu
+  // radius and padding reach it; its rows keep the default corners.
   viewRowCorners: {
     '--_dropdown-menu-radius': radiusVars['--radius-container'],
-    '--_dropdown-menu-radius-top-left': 'initial',
-    '--_dropdown-menu-radius-top-right': 'initial',
-    '--_dropdown-menu-radius-bottom-right': 'initial',
-    '--_dropdown-menu-radius-bottom-left': 'initial',
-    '--_dropdown-menu-radius-start-start': 'initial',
-    '--_dropdown-menu-radius-start-end': 'initial',
-    '--_dropdown-menu-radius-end-start': 'initial',
-    '--_dropdown-menu-radius-end-end': 'initial',
     '--_dropdown-menu-padding': spacingVars['--spacing-1'],
   },
 });

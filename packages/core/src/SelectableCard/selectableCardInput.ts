@@ -4,31 +4,39 @@
 
 /**
  * @file selectableCardInput.ts
- * @input A card group's choice of native input for each card it renders
- * @output SelectableCardInputContext: the input type, name and value a group
- *   gives one SelectableCard
- * @position Internal: Lab's SelectableCardGroup provides it through
- *   `@astryxdesign/core/internal/selectable-card`. It is not public API, so
- *   SelectableCard's public props do not change.
+ * @input The selection, input and disabled state of a group of cards
+ * @output SelectableCardInputContext: the input, selection and disabled
+ *   default a group gives each SelectableCard that its `value` makes a member
+ * @position Private: SelectableCardGroup provides it to its cards. It is not
+ *   public API.
  */
 
-import {createSharedContext} from '../utils/sharedContext';
+import {createLayerScopedContext} from '../Layer/layerScopedContext';
 
-/** The native input a group gives one card. */
+/** What a group gives each card that it names by `value`. */
 export interface SelectableCardInput {
-  /** `radio` makes the card one choice of a single-choice set. */
-  readonly type: 'checkbox' | 'radio';
-  /** The input's `name`. Radios that share it form one native group. */
-  readonly name: string;
-  /** The input's `value`. A checkbox card submits it when it is selected. */
-  readonly value: string;
+  /** `radio` makes each member one choice of a single-choice set. */
+  readonly inputType: 'checkbox' | 'radio';
+  /** The members' input `name`. Radios that share it form one native group. */
+  readonly inputName: string;
+  /** The name that the chosen radio member submits its value under. */
+  readonly submitName: string;
+  /** Disables every member. A member can also disable itself. */
+  readonly isDisabled: boolean;
+  /** A radio member that is checked clears when it is activated again. */
+  readonly isClearable: boolean;
+  readonly isSelected: (value: string) => boolean;
+  readonly onMemberChange: (value: string, isSelected: boolean) => void;
 }
 
-/** Without a provider, a card renders its own checkbox. */
+/**
+ * Without a provider, a card with a `value` has no group. Membership stops at
+ * a layer boundary: a card in a layer opened inside the group is not a member.
+ */
 export const SelectableCardInputContext =
-  createSharedContext<SelectableCardInput | null>(
+  createLayerScopedContext<SelectableCardInput | null>(
     'SelectableCardInputContext',
-    1,
+    2,
     null,
   );
 SelectableCardInputContext.displayName = 'SelectableCardInputContext';

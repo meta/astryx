@@ -110,3 +110,117 @@ test('inherits RTL for keyboard, wheel, and scrollbar drag', async ({page}) => {
   ).toBeInViewport({ratio: 0.99});
   await expect(horizontal).toBeFocused();
 });
+
+test('sizes rows and columns by index or by a measured column, keeping the header aligned', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await openStory(page, storybook(), 'lab-infinitytable--sizes');
+  const viewport = page.getByRole('group', {name: 'Table viewport'});
+  // Each visible row's height must match its mode: 32 px, its index's size, or its measured copy.
+  const readLayout = (sizing = 'By index') =>
+    viewport.evaluate((node, mode) => {
+      const table = node.querySelector('table');
+      const head = table?.tHead?.rows[0];
+      if (!table || !head) {
+        return null;
+      }
+      const box = node.getBoundingClientRect();
+      const headBottom = head.getBoundingClientRect().bottom;
+      let alignment = 0;
+      let misfit = 0;
+      const heights: string[] = [];
+      // Rows with an empty or one-line note must be one line plus padding tall.
+      let lineMismatch = 0;
+      for (const row of table.tBodies[0].rows) {
+        const rect = row.getBoundingClientRect();
+        if (rect.bottom <= headBottom || rect.top >= box.bottom) {
+          continue;
+        }
+        const index = Number(row.getAttribute('aria-rowindex')) - 2;
+        heights.push(`${index + 2}:${Math.round(rect.height)}`);
+        const copy = row.cells[row.cells.length - 1];
+        if (mode === 'Measured') {
+          if (copy.getAttribute('aria-hidden') !== 'true') {
+            misfit++;
+          }
+          const note = copy.textContent ?? '';
+          if (note === '' || /(Short note|Two words)\.$/.test(note)) {
+            const style = getComputedStyle(copy);
+            const oneLine =
+              parseFloat(style.lineHeight) +
+              parseFloat(style.paddingTop) +
+              parseFloat(style.paddingBottom) +
+              parseFloat(style.borderTopWidth) +
+              parseFloat(style.borderBottomWidth);
+            if (Math.abs(rect.height - Math.max(16, oneLine)) > 1) {
+              lineMismatch++;
+            }
+          }
+        }
+        const expected =
+          mode === 'Fixed'
+            ? 32
+            : mode === 'By index'
+              ? [32, 48, 72][index % 3]
+              : Math.max(16, copy.getBoundingClientRect().height);
+        if (Math.abs(rect.height - expected) > 1) {
+          misfit++;
+        }
+        for (const cell of row.cells) {
+          const cellRect = cell.getBoundingClientRect();
+          if (
+            cell.getAttribute('aria-hidden') === 'true' ||
+            cellRect.right <= box.left ||
+            cellRect.left >= box.right
+          ) {
+            continue;
+          }
+          const heading = head.querySelector(
+            `[aria-colindex="${cell.getAttribute('aria-colindex')}"]`,
+          );
+          if (heading) {
+            const headingRect = heading.getBoundingClientRect();
+            alignment = Math.max(
+              alignment,
+              Math.abs(headingRect.left - cellRect.left),
+              Math.abs(headingRect.width - cellRect.width),
+            );
+          }
+        }
+      }
+      return {alignment, misfit: misfit + lineMismatch, heights};
+    }, sizing);
+
+  await page.getByRole('radio', {name: 'By index'}).click();
+  await expect
+    .poll(async () => (await readLayout())?.heights.slice(0, 3))
+    .toEqual(['2:32', '3:48', '4:72']);
+
+  for (const sizing of ['By index', 'Measured', 'Fixed']) {
+    await page.getByRole('radio', {name: sizing}).click();
+    await viewport.hover();
+    for (const [dx, dy] of [
+      [0, 137],
+      [233, 0],
+      [-40, -95],
+    ] as const) {
+      await page.mouse.wheel(dx, dy);
+    }
+    await expect
+      .poll(async () => {
+        const layout = await readLayout(sizing);
+        return layout && {alignment: layout.alignment, misfit: layout.misfit};
+      })
+      .toEqual({alignment: 0, misfit: 0});
+    await page.getByRole('button', {name: 'Middle'}).click();
+    await expect
+      .poll(async () => {
+        const layout = await readLayout(sizing);
+        return layout && {alignment: layout.alignment, misfit: layout.misfit};
+      })
+      .toEqual({alignment: 0, misfit: 0});
+  }
+  expect(errors).toEqual([]);
+});

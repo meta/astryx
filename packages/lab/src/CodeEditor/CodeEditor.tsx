@@ -346,7 +346,11 @@ export function CodeEditor({
     const abortController = new AbortController();
     let cleanup: (() => void) | undefined;
 
-    tokenizeAsync(value, language, abortController.signal).then(tokens => {
+    const pendingTokens = customTokenizer
+      ? Promise.resolve().then(() => customTokenizer(value, language))
+      : tokenizeAsync(value, language, abortController.signal);
+
+    pendingTokens.then(tokens => {
       if (abortController.signal.aborted) {
         return;
       }

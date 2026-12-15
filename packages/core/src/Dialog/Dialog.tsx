@@ -237,16 +237,6 @@ const styles = stylex.create({
     // that sets no color of its own (a selected nav row) needs this.
     color: colorVars['--color-text-primary'],
     '--_dialog-radius': radiusVars['--radius-container'],
-    // Theme corner variables inherit. Reset them, so a nested surface that the
-    // theme does not style hands out its own radius.
-    '--_dialog-radius-top-left': 'initial',
-    '--_dialog-radius-top-right': 'initial',
-    '--_dialog-radius-bottom-right': 'initial',
-    '--_dialog-radius-bottom-left': 'initial',
-    '--_dialog-radius-start-start': 'initial',
-    '--_dialog-radius-start-end': 'initial',
-    '--_dialog-radius-end-start': 'initial',
-    '--_dialog-radius-end-end': 'initial',
     borderRadius: 'var(--_dialog-radius)',
     boxShadow: shadowVars['--shadow-high'],
     display: 'none',
@@ -340,32 +330,13 @@ const styles = stylex.create({
   },
   // A full-bleed child takes the dialog's radius, each corner as drawn.
   innerCorners: {
-    '--_container-host-radius': 'var(--_dialog-radius)',
-    '--_container-host-radius-top-left': 'var(--_dialog-radius-top-left)',
-    '--_container-host-radius-top-right': 'var(--_dialog-radius-top-right)',
-    '--_container-host-radius-bottom-right':
-      'var(--_dialog-radius-bottom-right)',
-    '--_container-host-radius-bottom-left': 'var(--_dialog-radius-bottom-left)',
-    '--_container-host-radius-start-start': 'var(--_dialog-radius-start-start)',
-    '--_container-host-radius-start-end': 'var(--_dialog-radius-start-end)',
-    '--_container-host-radius-end-start': 'var(--_dialog-radius-end-start)',
-    '--_container-host-radius-end-end': 'var(--_dialog-radius-end-end)',
+    '--_container-radius': 'var(--_dialog-radius)',
   },
   // Inline wrapper mirrors the dialog's visual styles without <dialog> behavior
   inlineWrapper: {
     padding: 0,
     backgroundColor: colorVars['--color-background-surface'],
     '--_dialog-radius': radiusVars['--radius-container'],
-    // Theme corner variables inherit. Reset them, so a nested surface that the
-    // theme does not style hands out its own radius.
-    '--_dialog-radius-top-left': 'initial',
-    '--_dialog-radius-top-right': 'initial',
-    '--_dialog-radius-bottom-right': 'initial',
-    '--_dialog-radius-bottom-left': 'initial',
-    '--_dialog-radius-start-start': 'initial',
-    '--_dialog-radius-start-end': 'initial',
-    '--_dialog-radius-end-start': 'initial',
-    '--_dialog-radius-end-end': 'initial',
     borderRadius: 'var(--_dialog-radius)',
     boxShadow: shadowVars['--shadow-high'],
     // Forced colors removes box-shadow, which is this surface's only edge.
@@ -1046,6 +1017,7 @@ export function Dialog({
             layerTextReset.reset,
             layerStructureReset.reset,
             styles.inlineWrapper,
+            containerCornerStyles.ownRadius,
             overlayPaddingReset.reset,
             standardSizing &&
               dynamicStyles.sizing(
@@ -1096,6 +1068,7 @@ export function Dialog({
           layerTextReset.reset,
           layerStructureReset.reset,
           styles.dialog,
+          containerCornerStyles.ownRadius,
           overlayPaddingReset.reset,
           isOpen && styles.open,
           styles.backdrop,

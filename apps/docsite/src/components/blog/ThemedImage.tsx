@@ -47,6 +47,12 @@ export interface ThemedImageProps {
   /** Image shown in dark mode. Falls back to lightSrc if omitted. */
   darkSrc?: string;
   alt: string;
+  /**
+   * The image's CSS size, when the build read it from the file. With it the
+   * image reserves its box before it loads and loads only near the viewport;
+   * without it, a blog image sizes itself as before.
+   */
+  size?: {width: number; height: number};
 }
 
 /** `name@2x.png`, `name@2x.dark.png`: a screenshot taken at 2× pixel density. */
@@ -66,7 +72,7 @@ export function displayWidthFor(src: string): number | undefined {
   return size ? Math.round(size.width / 2) : undefined;
 }
 
-export function ThemedImage({lightSrc, darkSrc, alt}: ThemedImageProps) {
+export function ThemedImage({lightSrc, darkSrc, alt, size}: ThemedImageProps) {
   const {themeMode} = useThemeMode();
   const [failed, setFailed] = useState<string | null>(null);
 
@@ -74,13 +80,22 @@ export function ThemedImage({lightSrc, darkSrc, alt}: ThemedImageProps) {
   const dark = darkSrc ?? lightSrc;
   // `max-width: 100%` and `height: auto` stay in the style, so a wide
   // screenshot still fits the column and keeps its aspect ratio.
-  const width = displayWidthFor(light ?? dark ?? '');
+  const width = size?.width ?? displayWidthFor(light ?? dark ?? '');
+  const sized =
+    size == null
+      ? {width}
+      : {
+          width: size.width,
+          height: size.height,
+          loading: 'lazy' as const,
+          decoding: 'async' as const,
+        };
 
   // Only one variant available (or both point at the same asset): plain image.
   if (light == null || dark == null || light === dark) {
     const only = (light ?? dark) as string;
     return (
-      <img src={only} alt={alt} width={width} {...stylex.props(styles.image)} />
+      <img src={only} alt={alt} {...sized} {...stylex.props(styles.image)} />
     );
   }
 
@@ -93,7 +108,7 @@ export function ThemedImage({lightSrc, darkSrc, alt}: ThemedImageProps) {
       <img
         src={src}
         alt={alt}
-        width={width}
+        {...sized}
         onError={() => setFailed(wanted)}
         {...stylex.props(styles.image)}
       />
@@ -104,12 +119,7 @@ export function ThemedImage({lightSrc, darkSrc, alt}: ThemedImageProps) {
   return (
     <picture>
       <source srcSet={dark} media="(prefers-color-scheme: dark)" />
-      <img
-        src={light}
-        alt={alt}
-        width={width}
-        {...stylex.props(styles.image)}
-      />
+      <img src={light} alt={alt} {...sized} {...stylex.props(styles.image)} />
     </picture>
   );
 }
