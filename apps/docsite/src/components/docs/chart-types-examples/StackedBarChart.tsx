@@ -29,6 +29,19 @@ const data = [
   },
 ];
 
+// A theme text-color outline keeps the bar edges and stack divisions visible
+// without replacing the fill colors used to identify each series.
+function outlinedBar(...args: Parameters<typeof bar>) {
+  const mark = bar(...args);
+  const renderBar = mark.render;
+  mark.render = (points, context) => (
+    <g stroke="var(--color-text-primary)" strokeWidth={1.5}>
+      {renderBar(points, context)}
+    </g>
+  );
+  return mark;
+}
+
 export default function StackedBarChart() {
   const blues = useChartColors().sequential.blue(5);
   const online = blues[1];
@@ -50,8 +63,16 @@ export default function StackedBarChart() {
         }
         legend
         series={[
-          bar('online', {label: 'Online', stack: 'orders', color: online}),
-          bar('store', {label: 'In store', stack: 'orders', color: store}),
+          outlinedBar('online', {
+            label: 'Online',
+            stack: 'orders',
+            color: online,
+          }),
+          outlinedBar('store', {
+            label: 'In store',
+            stack: 'orders',
+            color: store,
+          }),
         ]}
       />
     </VStack>

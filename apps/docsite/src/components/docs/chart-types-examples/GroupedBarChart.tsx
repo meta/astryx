@@ -29,6 +29,19 @@ const data = [
   },
 ];
 
+// A theme text-color outline keeps the bar edges and stack divisions visible
+// without replacing the fill colors used to identify each series.
+function outlinedBar(...args: Parameters<typeof bar>) {
+  const mark = bar(...args);
+  const renderBar = mark.render;
+  mark.render = (points, context) => (
+    <g stroke="var(--color-text-primary)" strokeWidth={1.5}>
+      {renderBar(points, context)}
+    </g>
+  );
+  return mark;
+}
+
 export default function GroupedBarChart() {
   const blues = useChartColors().sequential.blue(5);
   const lastYear = blues[3];
@@ -50,12 +63,16 @@ export default function GroupedBarChart() {
         }
         legend
         series={[
-          bar('previous', {
+          outlinedBar('previous', {
             label: 'Last year',
             group: 'years',
             color: lastYear,
           }),
-          bar('current', {label: 'This year', group: 'years', color: thisYear}),
+          outlinedBar('current', {
+            label: 'This year',
+            group: 'years',
+            color: thisYear,
+          }),
         ]}
       />
     </VStack>

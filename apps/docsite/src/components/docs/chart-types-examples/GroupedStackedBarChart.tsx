@@ -35,6 +35,19 @@ const data = [
   },
 ];
 
+// A theme text-color outline keeps the bar edges and stack divisions visible
+// without replacing the fill colors used to identify each series.
+function outlinedBar(...args: Parameters<typeof bar>) {
+  const mark = bar(...args);
+  const renderBar = mark.render;
+  mark.render = (points, context) => (
+    <g stroke="var(--color-text-primary)" strokeWidth={1.5}>
+      {renderBar(points, context)}
+    </g>
+  );
+  return mark;
+}
+
 export default function GroupedStackedBarChart() {
   const colors = useChartColors();
   const channelColors = colors.categorical(5);
@@ -60,25 +73,25 @@ export default function GroupedStackedBarChart() {
         }
         legend
         series={[
-          bar('previousOnline', {
+          outlinedBar('previousOnline', {
             label: '2025 Online',
             group: 'years',
             stack: 'previous',
             color: previousOnline,
           }),
-          bar('previousStore', {
+          outlinedBar('previousStore', {
             label: '2025 In store',
             group: 'years',
             stack: 'previous',
             color: previousStore,
           }),
-          bar('online', {
+          outlinedBar('online', {
             label: '2026 Online',
             group: 'years',
             stack: 'current',
             color: online,
           }),
-          bar('store', {
+          outlinedBar('store', {
             label: '2026 In store',
             group: 'years',
             stack: 'current',
