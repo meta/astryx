@@ -1617,7 +1617,6 @@
       "guidelines-use-colors-across-themes",
       "guidelines-color-sets",
       "guidelines-chart-styling",
-      "implementation-use-astryx-data-colors-in-chart-renderers",
       "implementation-assign-colors-to-series",
       "implementation-use-your-own-colors",
       "implementation-assign-colors-to-numeric-ranges",

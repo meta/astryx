@@ -43,15 +43,6 @@ function sectionsByTab(sections: DocSection[]): Record<TabId, DocSection[]> {
     const tab = tabs.find(({id}) => section.id?.startsWith(`${id}-`));
     result[tab?.id ?? 'implementation'].push(section);
   }
-  const introduction = result.implementation.findIndex(
-    section =>
-      section.id === 'implementation-use-astryx-data-colors-in-chart-renderers',
-  );
-  if (introduction > 0) {
-    result.implementation.unshift(
-      ...result.implementation.splice(introduction, 1),
-    );
-  }
   return result;
 }
 
