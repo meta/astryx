@@ -13,16 +13,13 @@
 import type {ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 
-// The blocks of the right-to-left scripts, the right-to-left mark, and the
-// two supplementary right-to-left ranges. The blocks also hold 18 signs and
-// marks that are not right-to-left letters: the Arabic number signs, the
-// Arabic comma, the ornate parentheses and the Arabic vowel marks. They are
-// skipped. So on every assigned character this test agrees with the full
-// classifier (firstStrongDirection.ts).
+// The blocks of the right-to-left scripts and the two supplementary
+// right-to-left ranges. Only a letter decides a direction: digits, number
+// signs, punctuation and marks in these blocks are neither, so a label of
+// Arabic-Indic digits takes `ltr`. On every assigned letter this test agrees
+// with the full classifier (firstStrongDirection.ts).
 const RIGHT_TO_LEFT =
-  /[\u0590-\u08FF\u200F\uFB1D-\uFDFF\uFE70-\uFEFC\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}]/u;
-const NOT_RIGHT_TO_LEFT =
-  /[\u064B-\u0655\u0670\u0605\u060C\u06DD\u08E2\uFD3E\uFD3F]/;
+  /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}]/u;
 
 // Built at runtime: a source build may rewrite a regular expression literal
 // with a Unicode property escape.
@@ -44,9 +41,12 @@ export function cutTextDirection(content: ReactNode): {dir?: 'ltr' | 'rtl'} {
   let hasRightToLeft = false;
   let hasLeftToRight = false;
   for (const character of String(content)) {
-    if (RIGHT_TO_LEFT.test(character) && !NOT_RIGHT_TO_LEFT.test(character)) {
+    if (!LETTER.test(character)) {
+      continue;
+    }
+    if (RIGHT_TO_LEFT.test(character)) {
       hasRightToLeft = true;
-    } else if (LETTER.test(character)) {
+    } else {
       hasLeftToRight = true;
     }
   }
