@@ -81,6 +81,7 @@ const styles = stylex.create({
     },
   },
   cursor: {stroke: colorVars['--color-text-secondary'], strokeWidth: 1},
+  detailSpace: {minBlockSize: '100px'},
   overlay: {pointerEvents: 'none'},
   leader: {stroke: colorVars['--color-error'], strokeWidth: 2},
   badge: {fill: colorVars['--color-error']},
@@ -189,7 +190,7 @@ function WeekDetails({
     <HoverCard
       touchTrigger="none"
       focusTrigger="never"
-      placement="above"
+      placement="below"
       isOpen={active}
       onOpenChange={open => {
         if (active && !open) {
@@ -287,6 +288,7 @@ export default function ChartAnatomy() {
           ))}
         </div>
       </div>
+      <div aria-hidden="true" {...stylex.props(styles.detailSpace)} />
       <HStack gap={2} vAlign="center">
         <LabelMark number={5} />
         <ChartLegend

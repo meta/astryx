@@ -208,7 +208,7 @@ describe('route resolution', () => {
       'Axes',
       'Grid lines',
       'Legend',
-      'HoverCard',
+      'Tooltip',
       'Annotation',
       'Data marks',
     ]);

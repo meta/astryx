@@ -296,6 +296,69 @@ export function withoutResolvedTokens(sections) {
   }));
 }
 
+// Only the visualization overview has cross-links to tabbed sections and
+// subheadings that have no CLI guide of their own. Keep those destinations
+// here, while the authored docs use the typed CLI links.
+const OVERVIEW_GUIDE_HREFS = new Map(
+  Object.entries({
+    'Chart types': '/docs/visualization-chart-types',
+    'Layout & interactions': '/docs/visualization-layout-and-interactions',
+    Styling: '/docs/visualization-foundations',
+    Accessibility: '/docs/visualization-accessibility',
+    'Bar chart': '/docs/visualization-chart-types#bar-charts',
+    'Stacked bar chart':
+      '/docs/visualization-chart-types#bar-charts-stacked-bar-chart',
+    'Grouped bar chart':
+      '/docs/visualization-chart-types#bar-charts-grouped-bar-chart',
+    'Line chart': '/docs/visualization-chart-types#line-charts',
+    'Stacked area chart': '/docs/visualization-chart-types#area-charts',
+    'Scatter chart': '/docs/visualization-chart-types#scatter-charts',
+    'Scatter chart with points spread sideways':
+      '/docs/visualization-chart-types#scatter-charts',
+    'A confidence band around a line or error bars on bars or points':
+      '/docs/visualization-chart-types#combining-marks-annotations',
+    'A reference line or reference range':
+      '/docs/visualization-chart-types#combining-marks-annotations',
+    'Bars and a line on one y scale':
+      '/docs/visualization-chart-types#combining-marks-bars-and-lines-on-one-y-scale',
+    'Two aligned charts that share the x-axis':
+      '/docs/visualization-chart-types#combining-marks',
+    'Streaming line chart':
+      '/docs/visualization-layout-and-interactions?tab=guidelines#states-live-and-updating-data',
+    'assign colors that stay consistent':
+      '/docs/visualization-foundations?tab=implementation#assign-colors-to-series',
+    'how to provide a text alternative':
+      '/docs/visualization-layout-and-interactions?tab=guidelines#data-content-large-datasets-and-alternatives',
+    'axis and gridline styling guidance':
+      '/docs/visualization-foundations?tab=guidelines#chart-styling-axes-and-gridlines',
+    'make room for labels':
+      '/docs/visualization-layout-and-interactions?tab=guidelines#layout-responsiveness-labels-and-available-space',
+    'how to style reference marks':
+      '/docs/visualization-foundations?tab=guidelines#chart-styling-chart-marks',
+    'how to use sequential colors':
+      '/docs/visualization-foundations?tab=guidelines#color-sets-sequential',
+    'legend styling guidance':
+      '/docs/visualization-foundations?tab=guidelines#chart-styling-legends',
+    'hover styling guidance':
+      '/docs/visualization-foundations?tab=guidelines#chart-styling',
+    'how to style and label reference marks':
+      '/docs/visualization-foundations?tab=guidelines#chart-styling-chart-marks',
+  }),
+);
+
+/** Convert the overview’s resolved doc links into reader-facing page links.
+ * @param {string} text
+ */
+export function visualizationOverviewLinks(text) {
+  return text.replace(
+    /\*\*([^*]+)\*\* \(see `astryx docs visualization\/[\w/-]+`\)/g,
+    (full, label) => {
+      const href = OVERVIEW_GUIDE_HREFS.get(label);
+      return href ? `[${label}](${href})` : full;
+    },
+  );
+}
+
 /**
  * Doc text with its CLI commands shown the way a reader runs them. Docs write
  * commands as bare `astryx ...`; the CLI prefixes them when it prints a doc,
