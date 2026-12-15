@@ -468,7 +468,7 @@
     "reason": "TableHeader is the `<thead>` section wrapper: it renders its header rows as given and adds only the `table-header` theme target and caller styles. It draws no glyph, separator, inset, border or background of its own and positions, orders, scrolls or animates nothing on the inline axis; cell direction, sticky columns and sort or filter controls belong to TableHeaderCell, TableCell and the plugins, which carry their own RTL coverage.",
     "evidence": {
       "apps/storybook/stories/Table.stories.tsx": "sha256:0c27112a74983a805d61fb0b1e8d75db65eb80ea56c469cb380ed914b9dcb9a2",
-      "packages/core/src/Table/TableHeader.tsx": "sha256:f562c6be0214fda2df43b85a0ece9a4fbd8b507900a5cf33041c5869f3c81783",
+      "packages/core/src/Table/TableHeader.tsx": "sha256:b252e1cbb57f6cbc6889345b8709b8a88d1e4b1ca06e39470c09a18ecef65a29",
       "packages/core/src/Table/index.ts": "sha256:038238105c99dc5a60c349429954f172bd3b639798b20ac836a55b868dcd3824"
     }
   },
@@ -486,7 +486,7 @@
     "reason": "TableFooter is the `<tfoot>` section wrapper: it renders its rows as given and adds only the `table-footer` theme target and caller styles. It draws no glyph, separator, inset, border or background of its own and positions, orders, scrolls or animates nothing on the inline axis; footer cell direction belongs to TableCell, which carries its own RTL coverage.",
     "evidence": {
       "apps/storybook/stories/Table.stories.tsx": "sha256:0c27112a74983a805d61fb0b1e8d75db65eb80ea56c469cb380ed914b9dcb9a2",
-      "packages/core/src/Table/TableFooter.tsx": "sha256:0abc867b21322b2a85b998372977d6c1ac33d04595e5f8e9b7d3d3ca93b146b5",
+      "packages/core/src/Table/TableFooter.tsx": "sha256:2fcc319afb40170c71373102799f0399d576c75b8430415eb94ac8973ec6882e",
       "packages/core/src/Table/index.ts": "sha256:038238105c99dc5a60c349429954f172bd3b639798b20ac836a55b868dcd3824"
     }
   },
