@@ -37,7 +37,6 @@ export default function StackedBarChart() {
     <VStack width="min(540px, calc(100vw - 88px))">
       <Chart
         title="Orders by product and channel"
-        subtitle="Orders"
         data={data}
         xKey="product"
         height={220}

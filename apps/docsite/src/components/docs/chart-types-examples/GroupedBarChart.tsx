@@ -37,7 +37,6 @@ export default function GroupedBarChart() {
     <VStack width="min(540px, calc(100vw - 88px))">
       <Chart
         title="Orders this year and last year"
-        subtitle="Orders"
         data={data}
         xKey="product"
         height={220}

@@ -33,7 +33,6 @@ export default function LineChart() {
     <VStack width="min(540px, calc(100vw - 88px))">
       <Chart
         title="Weekly online orders"
-        subtitle="Orders per week"
         data={data}
         xKey="week"
         height={220}

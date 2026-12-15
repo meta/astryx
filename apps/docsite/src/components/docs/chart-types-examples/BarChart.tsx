@@ -25,7 +25,6 @@ export default function BarChart() {
     <VStack width="min(540px, calc(100vw - 88px))">
       <Chart
         title="Orders by product"
-        subtitle="Orders"
         data={data}
         xKey="product"
         height={220}

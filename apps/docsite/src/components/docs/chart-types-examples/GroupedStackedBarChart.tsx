@@ -36,14 +36,17 @@ const data = [
 ];
 
 export default function GroupedStackedBarChart() {
-  const blues = useChartColors().sequential.blue(5);
-  const online = blues[1];
-  const store = blues[3];
+  const colors = useChartColors();
+  const channelColors = colors.categorical(5);
+  const online = channelColors[0];
+  const store = channelColors[4];
+  const previousOnline = colors.sequential.blue(5)[3];
+  const previousStore = colors.sequential.pink(5)[3];
   return (
     <VStack width="min(540px, calc(100vw - 88px))">
       <Chart
         title="Orders by channel and year"
-        subtitle="Orders · Left: 2025 · Right: 2026"
+        subtitle="Left: 2025 · Right: 2026"
         data={data}
         xKey="product"
         height={220}
@@ -55,33 +58,28 @@ export default function GroupedStackedBarChart() {
             <ChartAxis position="bottom" />
           </>
         }
-        legend={{
-          items: [
-            {label: 'Online', color: online, type: 'bar'},
-            {label: 'In store', color: store, type: 'bar'},
-          ],
-        }}
+        legend
         series={[
           bar('previousOnline', {
-            label: 'Last year · Online',
+            label: '2025 Online',
             group: 'years',
             stack: 'previous',
-            color: online,
+            color: previousOnline,
           }),
           bar('previousStore', {
-            label: 'Last year · In store',
+            label: '2025 In store',
             group: 'years',
             stack: 'previous',
-            color: store,
+            color: previousStore,
           }),
           bar('online', {
-            label: 'This year · Online',
+            label: '2026 Online',
             group: 'years',
             stack: 'current',
             color: online,
           }),
           bar('store', {
-            label: 'This year · In store',
+            label: '2026 In store',
             group: 'years',
             stack: 'current',
             color: store,

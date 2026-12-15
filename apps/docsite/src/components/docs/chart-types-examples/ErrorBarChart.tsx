@@ -31,7 +31,7 @@ export default function ErrorBarChart() {
     <VStack width="min(540px, calc(100vw - 88px))">
       <Chart
         title="Average orders with error bars"
-        subtitle="Orders · 95% confidence intervals"
+        subtitle="95% confidence intervals"
         data={data}
         xKey="product"
         height={220}
