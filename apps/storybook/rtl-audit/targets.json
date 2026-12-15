@@ -388,6 +388,15 @@
     }
   },
   {
+    "component": "FieldLabel",
+    "storyId": "core-fieldlabel--states",
+    "dims": ["D2"],
+    "selectors": {
+      "prev": "label:has-text(\"Nickname\")",
+      "next": "button[aria-label=\"About Nickname\"]"
+    }
+  },
+  {
     "component": "FileInput",
     "storyId": "core-fileinput--with-error-status",
     "dims": ["D2"],
