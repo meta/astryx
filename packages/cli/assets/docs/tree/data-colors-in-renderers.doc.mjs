@@ -82,10 +82,10 @@ export const docs = {
         },
         {
           type: 'list',
-          style: 'unordered',
+          style: 'dont',
           items: [
-            "❌ Don't: Give a `dataVars` value or a `var()` string to an API that needs a concrete color. It does not paint the token color.",
-            "❌ Don't: Expect a theme stylesheet to define the data-color defaults. A theme emits only the data colors it sets, and every other data color comes from Core.",
+            'Give a `dataVars` value or a `var()` string to an API that needs a concrete color. It does not paint the token color.',
+            'Expect a theme stylesheet to define the data-color defaults. A theme emits only the data colors it sets, and every other data color comes from Core.',
           ],
         },
       ],
@@ -99,11 +99,8 @@ export const docs = {
           text: 'Import `dataVars` from `@astryxdesign/core/theme/dataTokens.stylex` and pass a key to the prop or attribute that sets an SVG or DOM color, such as `fill` on a Recharts `Bar`. Each value is the `var(--color-data-*)` reference for that token.',
         },
         {
-          type: 'prose',
-          text: '**Recharts bars that use dataVars**',
-        },
-        {
           type: 'code',
+          label: 'Recharts bars that use dataVars',
           lang: 'tsx',
           code: "import {Bar, BarChart, XAxis, YAxis} from 'recharts';\nimport {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';\n\nconst quarters = [\n  {quarter: 'Q1', revenue: 128, costs: 82, other: 40},\n  {quarter: 'Q2', revenue: 156, costs: 94, other: 52},\n  {quarter: 'Q3', revenue: 143, costs: 101, other: 47},\n  {quarter: 'Q4', revenue: 184, costs: 112, other: 61},\n];\n\nexport function QuarterlyRechartsChart() {\n  return (\n    <BarChart width={480} height={240} data={quarters}>\n      <XAxis dataKey=\"quarter\" />\n      <YAxis />\n      <Bar dataKey=\"revenue\" fill={dataVars['--color-data-categorical-blue']} />\n      <Bar dataKey=\"costs\" fill={dataVars['--color-data-categorical-orange']} />\n      <Bar dataKey=\"other\" fill={dataVars['--color-data-categorical-purple']} />\n    </BarChart>\n  );\n}",
         },
@@ -131,9 +128,9 @@ export const docs = {
         },
         {
           type: 'list',
-          style: 'unordered',
+          style: 'dont',
           items: [
-            "❌ Don't: Write a `var(--color-data-*)` string by hand in a graph-based source build. Without a `dataVars` import, that build does not define the variable.",
+            'Write a `var(--color-data-*)` string by hand in a graph-based source build. Without a `dataVars` import, that build does not define the variable.',
           ],
         },
       ],
@@ -147,20 +144,14 @@ export const docs = {
           text: 'When the app loads prebuilt `@astryxdesign/core/astryx.css`, CSS can read `var(--color-data-*)` with no fallback, because that stylesheet defines all 56 data colors. In any other setup, give each reference an explicit fallback.',
         },
         {
-          type: 'prose',
-          text: '**chart.css: series colors for D3 bars**',
-        },
-        {
           type: 'code',
+          label: 'chart.css: series colors for D3 bars',
           lang: 'css',
           code: '/* The app loads @astryxdesign/core/astryx.css. */\n.bar-revenue {\n  fill: var(--color-data-categorical-blue);\n}\n.bar-costs {\n  fill: var(--color-data-categorical-orange);\n}\n.bar-other {\n  fill: var(--color-data-categorical-purple);\n}',
         },
         {
-          type: 'prose',
-          text: '**A reference with a fallback, for apps without astryx.css**',
-        },
-        {
           type: 'code',
+          label: 'A reference with a fallback, for apps without astryx.css',
           lang: 'css',
           code: '.bar-revenue {\n  fill: var(--color-data-categorical-blue, <your fallback color>);\n}',
         },
@@ -169,11 +160,8 @@ export const docs = {
           text: 'Replace the placeholder with a color of your own, or with the current default from `tokens-data`.',
         },
         {
-          type: 'prose',
-          text: '**D3 bars that use the CSS classes**',
-        },
-        {
           type: 'code',
+          label: 'D3 bars that use the CSS classes',
           lang: 'ts',
           code: "import {select} from 'd3-selection';\nimport {scaleBand, scaleLinear} from 'd3-scale';\n\ntype Row = {\n  quarter: string;\n  series: 'revenue' | 'costs' | 'other';\n  value: number;\n};\n\nexport function drawQuarterlyBars(svg: SVGSVGElement, rows: Row[]) {\n  const width = 480;\n  const height = 240;\n  const x = scaleBand()\n    .domain(['Q1', 'Q2', 'Q3', 'Q4'])\n    .range([0, width])\n    .padding(0.2);\n  const series = scaleBand()\n    .domain(['revenue', 'costs', 'other'])\n    .range([0, x.bandwidth()]);\n  const y = scaleLinear().domain([0, 200]).range([height, 0]);\n\n  select(svg)\n    .attr('viewBox', `0 0 ${width} ${height}`)\n    .attr('role', 'img')\n    .attr('aria-label', 'Revenue, costs, and other spending by quarter')\n    .selectAll('rect')\n    .data(rows)\n    .join('rect')\n    .attr('class', row => `bar-${row.series}`)\n    .attr('x', row => (x(row.quarter) ?? 0) + (series(row.series) ?? 0))\n    .attr('width', series.bandwidth())\n    .attr('y', row => y(row.value))\n    .attr('height', row => height - y(row.value));\n}",
         },
@@ -196,11 +184,8 @@ export const docs = {
           text: 'In a React component, call `useTheme()` and read each data color with `token()`. It returns the concrete value for the nearest `Theme` and its color mode. Draw again when that value changes.',
         },
         {
-          type: 'prose',
-          text: '**Canvas bars that use resolved colors**',
-        },
-        {
           type: 'code',
+          label: 'Canvas bars that use resolved colors',
           lang: 'tsx',
           code: "'use client';\n\nimport {useEffect, useRef} from 'react';\nimport {useTheme} from '@astryxdesign/core/theme';\n\nconst revenue = [128, 156, 143, 184];\nconst target = 150;\n\nexport function QuarterlyCanvasChart() {\n  const canvasRef = useRef<HTMLCanvasElement>(null);\n  const {token} = useTheme();\n  const barColor = token('--color-data-categorical-blue');\n  const targetColor = token('--color-data-neutral');\n\n  // Synchronize the canvas bitmap with the resolved colors.\n  useEffect(() => {\n    const context = canvasRef.current?.getContext('2d');\n    if (!context) {\n      return;\n    }\n    context.clearRect(0, 0, 480, 240);\n    context.fillStyle = barColor;\n    revenue.forEach((value, index) => {\n      context.fillRect(40 + index * 110, 240 - value, 60, value);\n    });\n    context.strokeStyle = targetColor;\n    context.lineWidth = 2;\n    context.setLineDash([6, 4]);\n    context.beginPath();\n    context.moveTo(0, 240 - target);\n    context.lineTo(480, 240 - target);\n    context.stroke();\n  }, [barColor, targetColor]);\n\n  return (\n    <canvas\n      ref={canvasRef}\n      width={480}\n      height={240}\n      role=\"img\"\n      aria-label=\"Revenue by quarter: Q1 128, Q2 156, Q3 143, Q4 184. Target 150.\"\n    />\n  );\n}",
         },
@@ -227,11 +212,8 @@ export const docs = {
           text: 'How a renderer applies changed colors depends on the library. Vega-Lite reads `config` when it compiles a spec, so the example compiles again and creates a new Vega `View` when the colors change.',
         },
         {
-          type: 'prose',
-          text: '**Vega-Lite bars that use resolved colors**',
-        },
-        {
           type: 'code',
+          label: 'Vega-Lite bars that use resolved colors',
           lang: 'tsx',
           code: "'use client';\n\nimport {useEffect, useMemo, useRef} from 'react';\nimport {parse, View} from 'vega';\nimport {compile, type TopLevelSpec} from 'vega-lite';\nimport {useTheme} from '@astryxdesign/core/theme';\n\nconst spec: TopLevelSpec = {\n  $schema: 'https://vega.github.io/schema/vega-lite/v6.json',\n  description: 'Revenue, costs, and other spending for Q1 and Q2',\n  width: 400,\n  height: 200,\n  data: {\n    values: [\n      {quarter: 'Q1', series: 'revenue', value: 128},\n      {quarter: 'Q1', series: 'costs', value: 82},\n      {quarter: 'Q1', series: 'other', value: 40},\n      {quarter: 'Q2', series: 'revenue', value: 156},\n      {quarter: 'Q2', series: 'costs', value: 94},\n      {quarter: 'Q2', series: 'other', value: 52},\n    ],\n  },\n  mark: 'bar',\n  encoding: {\n    x: {field: 'quarter', type: 'nominal'},\n    xOffset: {field: 'series', sort: ['revenue', 'costs', 'other']},\n    y: {field: 'value', type: 'quantitative'},\n    color: {\n      field: 'series',\n      type: 'nominal',\n      sort: ['revenue', 'costs', 'other'],\n    },\n  },\n};\n\nexport function QuarterlyVegaChart() {\n  const containerRef = useRef<HTMLDivElement>(null);\n  const {token} = useTheme();\n  const config = useMemo(\n    () => ({\n      range: {\n        category: [\n          token('--color-data-categorical-blue'),\n          token('--color-data-categorical-orange'),\n          token('--color-data-categorical-purple'),\n        ],\n      },\n    }),\n    [token],\n  );\n\n  // Synchronize the Vega view with the compiled spec and its colors.\n  useEffect(() => {\n    if (!containerRef.current) {\n      return;\n    }\n    const view = new View(parse(compile(spec, {config}).spec), {\n      container: containerRef.current,\n      renderer: 'canvas',\n    });\n    view.runAsync();\n    return () => {\n      view.finalize();\n    };\n  }, [config]);\n\n  return <div ref={containerRef} />;\n}",
         },
