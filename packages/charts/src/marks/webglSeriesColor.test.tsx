@@ -20,7 +20,7 @@ import type {TooltipSeriesValue} from '../tooltip';
 import {deriveLegendItems} from '../legend';
 import {dotGL} from './dotGL';
 import {dotGLInteractive} from './dotGLInteractive';
-import {streamGL} from './streamGL';
+import {streamGL, type StreamGLHandle} from './streamGL';
 import {line} from './line';
 import {dot} from './dot';
 import {referenceLine} from './referenceLine';
@@ -502,4 +502,31 @@ describe('the color passed to WebGL', () => {
       expect(record.opacity).toBe(0.5);
     }
   });
+
+  // Each channel of the color, hand-converted from hex to 0..1.
+  it.each([
+    ['#3b82f6', [0x3b, 0x82, 0xf6]],
+    ['#abc', [0xaa, 0xbb, 0xcc]],
+  ] as const)(
+    'streamGL draws its series color %s, and its opacity',
+    async (color, channels) => {
+      const handle: {current: StreamGLHandle | null} = {current: null};
+      const series = streamGL({color, opacity: 0.5, handleRef: handle});
+      expect(series.color).toBe(color);
+      renderChart([series], {legend: false});
+      await act(async () => {
+        handle.current?.push(1, 20);
+        handle.current?.push(2, 40);
+      });
+      await act(async () => {});
+      const drawn = glRecords.filter(r => r.color != null);
+      expect(drawn.length).toBeGreaterThan(0);
+      for (const record of drawn) {
+        record.color!.forEach((c, i) =>
+          expect(c).toBeCloseTo(channels[i] / 255, 6),
+        );
+        expect(record.opacity).toBe(0.5);
+      }
+    },
+  );
 });
