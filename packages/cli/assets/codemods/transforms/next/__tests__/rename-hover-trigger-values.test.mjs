@@ -1,7 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import jscodeshift from 'jscodeshift';
 import {describe, expect, it} from 'vitest';
-import transform from '../rename-hover-trigger-values.mjs';
+import {runCodeCodemod} from '../../../run-codemod.mjs';
+import transform, {meta} from '../rename-hover-trigger-values.mjs';
 
 async function applyTransform(source) {
   const jscodeshift = (await import('jscodeshift')).default;
@@ -110,6 +115,43 @@ const e = useTooltip({...rest, focusTrigger: 'auto', touchTrigger: 'auto'});`;
     expect(once.match(/TODO\(astryx upgrade\)/g)).toHaveLength(3);
     expect(once).toContain('{...props}');
     expect(await applyTransform(once)).toBe(once);
+  });
+
+  it('marks a spread through the upgrade runner in a file that names neither prop', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hover-trigger-'));
+    try {
+      const file = path.join(dir, 'Wrapper.tsx');
+      fs.writeFileSync(
+        file,
+        `import {Tooltip} from '@astryxdesign/core';\nexport const W = (p) => <Tooltip content="x" {...p} />;\n`,
+      );
+      const log = {
+        step() {},
+        info() {},
+        success() {},
+        warn() {},
+        error() {},
+        message() {},
+      };
+      const result = runCodeCodemod(
+        {
+          id: 'rename-hover-trigger-values',
+          type: 'code',
+          package: 'core',
+          codemod: {
+            title: meta.title,
+            transform,
+            mentions: meta.mentions,
+          },
+        },
+        [file],
+        {apply: true, log, jscodeshift, root: dir},
+      );
+      expect(result.filesChanged).toBe(1);
+      expect(fs.readFileSync(file, 'utf8')).toContain('TODO(astryx upgrade)');
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
   });
 
   it('changes nothing on a second run', async () => {

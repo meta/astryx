@@ -39,9 +39,16 @@ export const meta = {
     'HoverCard, and in an object literal passed to useTooltip, ' +
     'useHoverCard or useTouchTrigger. Leaves a TODO on a computed value; ' +
     'the old values still work there.',
-  // A file can change only through one of these two props, so a file whose
-  // text says neither is left as it is (assets/codemods/run-codemod.mjs).
-  mentions: ['focusTrigger', 'touchTrigger'],
+  // A file changes only where it imports one of these components or hooks,
+  // which writes its name (assets/codemods/run-codemod.mjs). A spread onto
+  // one needs its TODO even where the file never names either prop.
+  mentions: [
+    'Tooltip',
+    'HoverCard',
+    'useTooltip',
+    'useHoverCard',
+    'useTouchTrigger',
+  ],
 };
 
 /** @type {Record<string, Record<string, string>>} */
