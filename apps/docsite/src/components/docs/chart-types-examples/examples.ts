@@ -34,8 +34,6 @@ export const chartTypeExamples: Partial<Record<string, ChartTypeExample>> = {
   'Orders by channel and year': {
     section: 'bar-charts',
     anchorId: 'example-grouped-stacked-bar-chart',
-    description:
-      'Jacket orders stayed at 80 in both years, but online orders rose from 34 to 54 while in-store orders fell. Online orders sit at the bottom of each stack.',
     load: () => import('./GroupedStackedBarChart'),
   },
   'Weekly online orders': {
