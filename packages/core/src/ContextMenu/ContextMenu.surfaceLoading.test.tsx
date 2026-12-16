@@ -5,9 +5,9 @@
  * @output Tests that ContextMenu loads its menu at the trigger's first intent:
  *   an open request made before the menu's module arrives opens the menu once
  *   when it does, at the request's point, from a pointer or the keyboard; a
- *   mouse that enters the trigger starts the load and a finger's does not; a
- *   failed load hands the next right-click to the browser, and the one after
- *   it loads the menu again
+ *   mouse that enters the trigger starts the load and a finger's does not;
+ *   after a failed load every right-click is the browser's and asks for the
+ *   menu again, until a load succeeds
  * @position Validates ContextMenu's on-demand menu surface
  *   (lazyContextMenuSurface.ts). Each test starts from a fresh module
  *   registry and holds the surface module's load until it releases it.
@@ -161,7 +161,70 @@ describe('ContextMenu surface loading', () => {
     ).toBeTruthy();
   });
 
-  it('hands the next right-click to the browser after a failed load, and loads the menu again on the one after', async () => {
+  it('starts the load at focus and at a press from any pointer, a finger included', async () => {
+    const trigger = await renderMenu();
+    fireEvent.focusIn(trigger);
+    await loadsReach(1);
+    await releaseLoad();
+  });
+
+  it('starts the load at a finger press', async () => {
+    const trigger = await renderMenu();
+    fireEvent.pointerDown(trigger, {pointerType: 'touch'});
+    await loadsReach(1);
+    await releaseLoad();
+  });
+
+  it('starts no load during server render or the render that hydrates it', async () => {
+    const {ContextMenu} = await import('./ContextMenu');
+    const {renderToString} = await import('react-dom/server');
+    const {hydrateRoot} = await import('react-dom/client');
+    const element = (
+      <ContextMenu items={[{label: 'Edit'}]}>
+        <div>Right-click me</div>
+      </ContextMenu>
+    );
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(element);
+    document.body.append(container);
+    const root = await act(async () => hydrateRoot(container, element));
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 50));
+    });
+    expect(loads).toBe(0);
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  it('focuses the first row of the first mouse-opened menu without the keyboard ring', async () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    try {
+      const trigger = await renderMenu();
+      fireEvent.pointerEnter(trigger, {pointerType: 'mouse'});
+      await loadsReach(1);
+      await releaseLoad();
+      const {contextMenuSurface} = await import('./lazyContextMenuSurface');
+      await vi.waitFor(
+        () => expect(contextMenuSurface.loaded()).not.toBeNull(),
+        {
+          timeout: 15000,
+        },
+      );
+
+      fireEvent.pointerDown(trigger, {pointerType: 'mouse', button: 2});
+      fireEvent.contextMenu(trigger, {clientX: 40, clientY: 20});
+      await vi.waitFor(() =>
+        expect(focus.mock.contexts.at(-1)).toHaveTextContent('Edit'),
+      );
+      expect(focus.mock.calls.at(-1)?.[0]).toEqual(
+        expect.objectContaining({focusVisible: false}),
+      );
+    } finally {
+      focus.mockRestore();
+    }
+  });
+
+  it('hands every right-click to the browser after a failed load, each asking for the menu again, until a load succeeds', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       failNext = true;
@@ -174,18 +237,34 @@ describe('ContextMenu surface loading', () => {
       await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
       expect(screen.queryByRole('menu', {hidden: true})).toBeNull();
 
-      // The browser shows its own menu for this one.
+      // The load fails again: this press and the next are the browser's.
+      failNext = true;
       expect(fireEvent.contextMenu(trigger, {clientX: 40, clientY: 20})).toBe(
         true,
       );
-      expect(loads).toBe(1);
+      await loadsReach(2);
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+      expect(fireEvent.contextMenu(trigger, {clientX: 40, clientY: 20})).toBe(
+        true,
+      );
+      // That press asked again, and this load succeeds.
+      await loadsReach(3);
+      await releaseLoad();
+      const {contextMenuSurface} = await import('./lazyContextMenuSurface');
+      await vi.waitFor(
+        () => expect(contextMenuSurface.loaded()).not.toBeNull(),
+        {
+          timeout: 15000,
+        },
+      );
+      expect(screen.queryByRole('menu', {hidden: true})).toBeNull();
 
-      // The next one asks the loader again, and opens the menu.
+      // The next press opens the menu.
       expect(fireEvent.contextMenu(trigger, {clientX: 40, clientY: 20})).toBe(
         false,
       );
-      await loadsReach(2);
-      await releaseLoad();
       expect(
         await screen.findByRole(
           'menuitem',

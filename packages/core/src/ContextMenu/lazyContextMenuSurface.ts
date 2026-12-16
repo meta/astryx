@@ -9,8 +9,8 @@
  * @position Internal to ContextMenu
  *
  * ContextMenu's menu is a layer that is not visible until the menu opens, so
- * its module loads at the trigger's first intent: a pointer that enters it, a
- * press, focus, or an open request. ContextMenu renders the loaded module
+ * its module loads at the trigger's first intent: a mouse or pen that enters
+ * it, a press, focus, or an open request. ContextMenu renders the loaded module
  * directly, with no suspended render, and holds an open request made before
  * the module arrives until it does.
  */

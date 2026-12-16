@@ -9,29 +9,23 @@
  * @output Exports ContextMenuSurface: the menu a ContextMenu shows, as the
  *   cursor popover's content or as the touch sheet's content
  * @position Internal to ContextMenu. ContextMenu loads this module at the
- *   trigger's first intent through lazyContextMenuSurface.ts, so a page whose
- *   context menus never open carries none of it
+ *   trigger's first intent through lazyContextMenuSurface.ts, not with the
+ *   page
  *
- * The trigger, its cursor anchor, the layer and the open state stay in
- * ContextMenu.tsx. This module owns everything inside the menu: its rows, its
- * keyboard and pointer handling, and its dismissal while it is open.
+ * The trigger, its cursor anchor, the layer, the open state and the
+ * press-outside dismissal stay in ContextMenu.tsx. This module owns
+ * everything inside the menu: its rows, its keyboard and pointer handling,
+ * and its Escape dismissal while it is open.
  */
 
-import React, {
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useMemo,
-} from 'react';
-import type {ReactNode, Ref, RefObject} from 'react';
+import React, {useCallback, useImperativeHandle, useMemo} from 'react';
+import type {ReactNode, Ref} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {Button} from '../Button/Button';
 import {Heading} from '../Heading/Heading';
 import {Icon} from '../Icon/Icon';
 import {LayerDepthProvider} from '../Layer/LayerDepthContext';
 import {useLayerDismissal} from '../Layer/useLayerDismissal';
-import {currentGesture} from '../Layer/gestureCounter';
-import {noteOutsideDismissal} from '../Layer/outsidePress';
 import {MenuBottomSheetActionList} from '../DropdownMenu/lazyMenuBottomSheet';
 import {menuBottomSheetStyles} from '../DropdownMenu/menuBottomSheet.stylex';
 import {renderDropdownItems} from '../DropdownMenu/renderDropdownItems';
@@ -153,6 +147,8 @@ const styles = stylex.create({
 export interface ContextMenuSurfaceHandle {
   /** Focuses the menu's first row. */
   focusFirst: () => void;
+  /** The menu element, for ContextMenu's press-outside dismissal. */
+  getMenu: () => HTMLDivElement | null;
 }
 
 export interface ContextMenuSurfaceProps {
@@ -183,11 +179,6 @@ export interface ContextMenuSurfaceProps {
   ) => void;
   /** Goes back one sub-menu level in the sheet. */
   onCloseSubmenu: () => void;
-  /**
-   * The gesture of the finger press that opened the menu (`Layer/
-   * gestureCounter`), null when a mouse or the keyboard opened it.
-   */
-  openingGestureRef: RefObject<number | null>;
   /** Receives the menu's focus call: ContextMenu focuses the first row as the menu shows. */
   handle: Ref<ContextMenuSurfaceHandle>;
   xstyle?: StyleXStyles;
@@ -208,7 +199,6 @@ export function ContextMenuSurface({
   submenuPath,
   onOpenSubmenu,
   onCloseSubmenu,
-  openingGestureRef,
   handle,
   xstyle,
   className,
@@ -259,7 +249,11 @@ export function ContextMenuSurface({
     // ring; the context-menu key or Shift+F10 shows it.
     focusFollowsLastInput: true,
   });
-  useImperativeHandle(handle, () => ({focusFirst}), [focusFirst]);
+  useImperativeHandle(
+    handle,
+    () => ({focusFirst, getMenu: () => listRef.current}),
+    [focusFirst, listRef],
+  );
 
   // Join the shared stack so an Escape press dismisses exactly one top-most
   // surface. BottomSheet owns its own dismissal path.
@@ -282,45 +276,6 @@ export function ContextMenuSurface({
           el === document.activeElement || el.contains(document.activeElement),
       ),
   });
-
-  // Dismiss on any click outside the menu. We use popover="manual" (not
-  // "auto") because the native light-dismiss treats the mouseup from the
-  // opening right-click as a dismiss event. Handling it ourselves via
-  // mousedown avoids that race. A touch's compatibility mousedown for the
-  // press that opened the menu (sent mid-hold by iOS, or as a long press
-  // lifts by Chromium) belongs to that press's gesture, so it is not read as
-  // a press outside; any later press is a new gesture and closes as before.
-  useEffect(() => {
-    if (!isOpen || usesBottomSheet) {
-      return;
-    }
-    // Inside a shadow root, even a closed or nested one, the document sees a
-    // press on the menu as a press on an outer shadow host, so the menu's own
-    // tree judges its presses first and the document skips those.
-    const tree = listRef.current?.getRootNode();
-    const shadow = tree instanceof ShadowRoot ? tree : null;
-    const judged = new WeakSet<Event>();
-    const handleClickOutside = (e: Event) => {
-      const menu = listRef.current;
-      if (judged.has(e)) {
-        return;
-      }
-      judged.add(e);
-      if (currentGesture() === openingGestureRef.current) {
-        return;
-      }
-      if (menu && !menu.contains(e.target as Node)) {
-        noteOutsideDismissal(menu.ownerDocument);
-        closeMenu();
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    shadow?.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      shadow?.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [isOpen, closeMenu, listRef, usesBottomSheet, openingGestureRef]);
 
   const listKeyDown = useCallback(
     (e: React.KeyboardEvent) => {

@@ -18,8 +18,9 @@
  * The menu itself, with DropdownMenu's item rendering and keyboard navigation,
  * is ContextMenuSurface.tsx. It loads at the trigger's first intent: a mouse
  * or pen that enters the trigger, a press, focus, or an open request. An open
- * request made before it arrives opens the menu once it does. A failed load
- * hands the next right-click or long press to the browser.
+ * request made before it arrives opens the menu once it does. After a failed
+ * load, each right-click or long press is the browser's and asks for the menu
+ * again, until a load succeeds.
  *
  * Supports two content modes with a single keyboard/focus path:
  * - **Data-driven**: pass `items` array (converted to components internally)
@@ -50,6 +51,9 @@ import type {ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {useLayerInternal} from '../Layer/useLayer';
 import {currentGesture} from '../Layer/gestureCounter';
+import {noteOutsideDismissal} from '../Layer/outsidePress';
+import {useCommittedRef} from '../hooks/useCommittedRef';
+import {useInteractionModalityTracking} from '../utils/interactionModality';
 import {
   MenuBottomSheet,
   MenuBottomSheetWithoutActionList,
@@ -283,6 +287,9 @@ export function ContextMenu({
   }, [usesSheetActionList]);
 
   const menuId = useId();
+  // The trigger carries the document's input-modality tracking, so the
+  // first row a pointer open focuses shows no keyboard ring.
+  const modality = useInteractionModalityTracking();
   // Cursor point in the trigger's local coordinate space (offset from the
   // trigger's top-left, in-flow). Stored here and written to the cursor
   // anchor element so the menu is positioned relative to the trigger context
@@ -300,9 +307,11 @@ export function ContextMenu({
   const openingGestureRef = useRef<number | null>(null);
 
   const [isOpen, setIsOpen] = useState(false);
-  // The menu or its sheet did not load. The next right-click or long press is
-  // the browser's own: its menu, or the iOS callout. The one after it asks
-  // for the menu again.
+  // The menu or its sheet did not load. Each right-click or long press is the
+  // browser's own (its menu, or the iOS callout) and asks for the menu again;
+  // a load that succeeds hands the next one back to the menu. A browser's
+  // native `import()` keeps a failed module, so recovery takes a loader that
+  // fetches again.
   const [isMenuUnavailable, setIsMenuUnavailable] = useState(false);
   // A long press the browser took. Its lift ends the hand-off.
   const isHandedPressHeldRef = useRef(false);
@@ -385,8 +394,7 @@ export function ContextMenu({
   }, [layer, updateOpenState, usesBottomSheet]);
   // The held open runs when the module arrives, with the presentation of
   // that moment.
-  const showMenuRef = useRef(showMenu);
-  showMenuRef.current = showMenu;
+  const showMenuRef = useCommittedRef(showMenu);
 
   // Shows the menu now if its module is here; otherwise holds the request and
   // shows the menu once when the module arrives. A failed load drops the
@@ -410,7 +418,56 @@ export function ContextMenu({
         showMenuRef.current();
       }
     });
-  }, [showMenu]);
+  }, [showMenu, showMenuRef]);
+
+  // Dismiss on any click outside the menu. We use popover="manual" (not
+  // "auto") because the native light-dismiss treats the mouseup from the
+  // opening right-click as a dismiss event. Handling it ourselves via
+  // mousedown avoids that race. A touch's compatibility mousedown for the
+  // press that opened the menu (sent mid-hold by iOS, or as a long press
+  // lifts by Chromium) belongs to that press's gesture, so it is not read as
+  // a press outside; any later press is a new gesture and closes as before.
+  useEffect(() => {
+    if (!isOpen || usesBottomSheet) {
+      return;
+    }
+    // Inside a shadow root, even a closed or nested one, the document sees a
+    // press on the menu as a press on an outer shadow host, so the menu's own
+    // tree judges its presses first and the document skips those.
+    const tree = surfaceRef.current?.getMenu()?.getRootNode();
+    const shadow = tree instanceof ShadowRoot ? tree : null;
+    const judged = new WeakSet<Event>();
+    const handleClickOutside = (e: Event) => {
+      const menu = surfaceRef.current?.getMenu();
+      if (judged.has(e)) {
+        return;
+      }
+      judged.add(e);
+      if (currentGesture() === openingGestureRef.current) {
+        return;
+      }
+      if (menu && !menu.contains(e.target as Node)) {
+        noteOutsideDismissal(menu.ownerDocument);
+        closeMenu();
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    shadow?.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      shadow?.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [isOpen, closeMenu, usesBottomSheet]);
+
+  // Asks for the menu after a failed load. Only a load that succeeds hands
+  // the next press back to the menu.
+  const retryMenu = useCallback(() => {
+    void contextMenuSurface.tryLoad().then(isLoaded => {
+      if (isLoaded) {
+        setIsMenuUnavailable(false);
+      }
+    });
+  }, []);
 
   // The trigger's first intent starts the menu's load, so a later open
   // request usually finds it here.
@@ -504,8 +561,8 @@ export function ContextMenu({
       // The browser takes this press. A long press still pending on the same
       // touch must not open the menu beside the browser's menu.
       if (isMenuUnavailable) {
-        setIsMenuUnavailable(false);
         cancelLongPress();
+        retryMenu();
         return;
       }
       e.preventDefault();
@@ -542,6 +599,7 @@ export function ContextMenu({
       isDisabled,
       isMenuUnavailable,
       cancelLongPress,
+      retryMenu,
       openAtLocalPoint,
       getAnchorBaseRect,
     ],
@@ -576,7 +634,7 @@ export function ContextMenu({
     // The detector reports a press stamped past its hold at the lift.
     if (isHandedPressHeldRef.current && event.touches.length === 0) {
       isHandedPressHeldRef.current = false;
-      setIsMenuUnavailable(false);
+      retryMenu();
     }
   };
   const handleTriggerTouchEnd = (event: React.TouchEvent<HTMLElement>) => {
@@ -631,7 +689,6 @@ export function ContextMenu({
         setSubmenuPath(path => path.slice(0, -1));
         setSubmenuTitles(titles => titles.slice(0, -1));
       }}
-      openingGestureRef={openingGestureRef}
       handle={surfaceRef}
       xstyle={xstyle}
       className={className}
@@ -649,7 +706,7 @@ export function ContextMenu({
   return (
     <>
       <TriggerElement
-        ref={useMergedRefs(ref, triggerRef)}
+        ref={useMergedRefs(ref, triggerRef, modality.ref)}
         {...triggerProps}
         onContextMenu={handleTriggerContextMenu}
         onTouchStart={handleTriggerTouchStart}

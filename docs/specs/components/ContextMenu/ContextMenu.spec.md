@@ -158,8 +158,11 @@ Consumer props, content modes, and presentation policy remain documented in
   focus, or an open request (`architecture:component-import-boundaries`
   INV1, INV2). The trigger's long press and `contextmenu` handling load with
   the trigger. An open request made before the code arrives opens the menu
-  once, at the same point, when it does (INV4); a failed load hands the next
-  right-click or long press to the browser (INV6). The touch sheet's code
+  once, at the same point, when it does (INV4). After a failed load, each
+  right-click or long press is the browser's own and asks for the code again,
+  and the press after a load that succeeds opens the menu (INV6). A browser's
+  own `import()` keeps a module that failed to load, so the menu comes back
+  only where the app's module loader fetches it again. The touch sheet's code
   (its frame and its data-driven action list) loads after mount, and only
   while the menu resolves to the sheet presentation, so a pointer menu
   carries none of it.
