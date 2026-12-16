@@ -923,6 +923,72 @@ describe('value formats with the provider locale and calendar', () => {
     });
   });
 
+  describe('a blank or boolean value under a number built-in', () => {
+    const ROWS = [
+      {month: 'Jan', revenue: 1200, active: 0.5},
+      {month: 'Feb', revenue: '', active: true},
+      {month: 'Mar', revenue: ' ', active: false},
+    ];
+
+    it('reads the catalog phrase in the card and the table', () => {
+      render(
+        <Chart
+          data={ROWS}
+          xKey="month"
+          series={[
+            bar('revenue', {label: 'Revenue', formatValue: currency('$')}),
+            line('active', {label: 'Active', formatValue: percent}),
+          ]}
+          tooltip>
+          <CaptureContext />
+        </Chart>,
+      );
+      reportWidth(600);
+      expect(tableBody()).toEqual([
+        ['Jan', '$1.2K', '50%'],
+        ['Feb', NO_DATA, NO_DATA],
+        ['Mar', NO_DATA, NO_DATA],
+      ]);
+      const drawnY = Array.from(chartContext!.resolved.values(), points =>
+        points.map(p => Number.isFinite(p.py)),
+      );
+      expect(drawnY).toEqual([
+        [true, false, false],
+        [true, false, false],
+      ]);
+      hover(1);
+      expect(cardLeaves()).toEqual([
+        'Feb',
+        'Revenue',
+        NO_DATA,
+        'Active',
+        NO_DATA,
+      ]);
+    });
+
+    it('shows a blank band category as its category on the axis', () => {
+      render(
+        <Chart
+          data={[
+            {bucket: '', v: 1},
+            {bucket: '1000', v: 2},
+          ]}
+          xKey="bucket"
+          series={[bar('v')]}
+          axes={<ChartAxis position="bottom" formatTick={compactNumber} />}
+        />,
+      );
+      reportWidth(600);
+      const labels = Array.from(
+        screen
+          .getByRole('group', {name: 'bottom axis'})
+          .querySelectorAll('text'),
+        t => t.textContent ?? '',
+      );
+      expect(labels).toEqual(['', '1K']);
+    });
+  });
+
   describe('a value that reads as zero on every surface', () => {
     const ROWS = [
       {step: 1, change: -0.0004},

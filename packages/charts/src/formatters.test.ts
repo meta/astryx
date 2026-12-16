@@ -559,3 +559,65 @@ describe('currency() with compact: false', () => {
     expect(typeof typeOnly).toBe('function');
   });
 });
+
+describe('a blank string or a boolean in the number built-ins', () => {
+  const numberBuiltIns: ReadonlyArray<[string, ChartValueFormat]> = [
+    ['compactNumber', compactNumber],
+    ['percent', percent],
+    ["currency('$')", currency('$')],
+    ["currency('$', {compact: false})", currency('$', {compact: false})],
+    ['fullNumber()', fullNumber()],
+    [
+      'fullNumber({minimumFractionDigits: 2})',
+      fullNumber({minimumFractionDigits: 2}),
+    ],
+  ];
+  const missing = ['', ' ', '\t', '\u00a0', true, false] as const;
+
+  it.each(numberBuiltIns)(
+    '%s returns undefined for each one',
+    (_name, format) => {
+      for (const value of missing) {
+        expect(format(value, 'en-US', 'gregory')).toBeUndefined();
+      }
+    },
+  );
+
+  it('keeps formatting zero, numeric text, boxed values and arrays', () => {
+    expect(compactNumber(0, 'en-US')).toBe('0');
+    expect(compactNumber('0', 'en-US')).toBe('0');
+    expect(compactNumber('1234', 'en-US')).toBe('1.2K');
+    expect(percent('0.5', 'en-US')).toBe('50%');
+    expect(currency('$')('12', 'en-US')).toBe('$12');
+    expect(fullNumber()(new Boolean(true), 'en-US')).toBe('1');
+    expect(fullNumber()([5], 'en-US')).toBe('5');
+    expect(compactNumber('n/a', 'en-US')).toBe('n/a');
+  });
+
+  it('converts a BigInt with Number(), so digits past the safe range round', () => {
+    expect(fullNumber()(12345678901234567890n, 'en-US')).toBe(
+      '12,345,678,901,234,567,000',
+    );
+    expect(fullNumber()(1234n, 'en-US')).toBe('1,234');
+  });
+
+  it('leaves the date built-ins unchanged', () => {
+    expect(shortDate('', 'en-US')).toBe('');
+    expect(monthYear('', 'en-US')).toBe('');
+    expect(shortDate(true, 'en-US')).toBe('true');
+    expect(monthYear(false, 'en-US')).toBe('false');
+  });
+
+  it('types a boolean as undefined and text as string or undefined', () => {
+    const text: string = '';
+    expectTypeOf(compactNumber(true, 'en')).toEqualTypeOf<undefined>();
+    expectTypeOf(percent(false, 'en')).toEqualTypeOf<undefined>();
+    expectTypeOf(currency('$')(true)).toEqualTypeOf<undefined>();
+    expectTypeOf(fullNumber()(false, 'en')).toEqualTypeOf<undefined>();
+    expectTypeOf(compactNumber(text, 'en')).toEqualTypeOf<string | undefined>();
+    expectTypeOf(fullNumber()(text, 'en')).toEqualTypeOf<string | undefined>();
+    expectTypeOf(compactNumber(1n, 'en')).toEqualTypeOf<string>();
+    expectTypeOf(compactNumber(new Date(), 'en')).toEqualTypeOf<string>();
+    expectTypeOf(shortDate(text, 'en')).toEqualTypeOf<string>();
+  });
+});

@@ -14,8 +14,8 @@ export function isBandScale(scale: ChartScale): scale is ScaleBand<string> {
   return typeof scale === 'function' && 'bandwidth' in scale;
 }
 
-/** Whether a raw x is missing: null, undefined, a boolean or a blank string. */
-export function isMissingX(raw: unknown): boolean {
+/** Whether a raw value is missing: null, undefined, a boolean or a blank string. */
+export function isMissingValue(raw: unknown): boolean {
   return (
     raw == null ||
     typeof raw === 'boolean' ||
@@ -25,7 +25,7 @@ export function isMissingX(raw: unknown): boolean {
 
 /** The number a continuous x scale places for a raw x, or NaN for none. */
 export function continuousXValue(raw: unknown): number {
-  if (isMissingX(raw)) {
+  if (isMissingValue(raw)) {
     return NaN;
   }
   const value = typeof raw === 'number' ? raw : Number(raw);
