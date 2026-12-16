@@ -25,7 +25,7 @@ export default function FoundationsRevenueExample() {
           <ChartAxis position="left" />
         </>
       }
-      legend
+      legend={{position: 'top'}}
       tooltip
       series={[
         bar('revenue', {group: 'finances', label: 'Revenue'}),

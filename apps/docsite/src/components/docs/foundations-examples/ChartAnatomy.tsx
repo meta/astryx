@@ -67,7 +67,7 @@ export default function ChartAnatomy() {
           <ChartAxis position="bottom" />
         </>
       }
-      legend
+      legend={{position: 'top'}}
       tooltip
       series={series}>
       <AnatomyAnnotations

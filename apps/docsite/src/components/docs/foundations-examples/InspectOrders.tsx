@@ -32,7 +32,7 @@ export default function InspectOrders() {
         </>
       }
       series={series}
-      legend
+      legend={{position: 'top'}}
       tooltip
     />
   );

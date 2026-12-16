@@ -46,7 +46,7 @@ export default function ProductSeries() {
           <ChartAxis position="bottom" />
         </>
       }
-      legend
+      legend={{position: 'top'}}
       tooltip
       series={series}
     />

@@ -32,7 +32,7 @@ export default function StackedAreaChart() {
           <ChartAxis position="bottom" />
         </>
       }
-      legend
+      legend={{position: 'top'}}
       tooltip
       series={series}
     />

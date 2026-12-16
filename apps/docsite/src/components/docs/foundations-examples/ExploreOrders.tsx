@@ -62,7 +62,7 @@ function OrdersChart({
         </>
       }
       series={series}
-      legend={legend}
+      legend={legend ? {position: 'top'} : false}
       tooltip
     />
   );

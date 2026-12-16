@@ -13,6 +13,7 @@ import {
   within,
 } from '@testing-library/react';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
+import LineChart from '../components/docs/chart-types-examples/LineChart';
 import ChartAnatomy from '../components/docs/foundations-examples/ChartAnatomy';
 import ExploreOrders from '../components/docs/foundations-examples/ExploreOrders';
 import OrderStates from '../components/docs/foundations-examples/OrderStates';
@@ -64,6 +65,10 @@ it('keeps the product chart to the three leaders and the Other total', () => {
   });
 
   const legend = screen.getByRole('list', {name: /legend/i});
+  const chart = screen.getByRole('img', {name: 'Monthly product sales'});
+  expect(
+    legend.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).not.toBe(0);
   expect(
     within(legend)
       .getAllByRole('listitem')
@@ -82,6 +87,19 @@ it('keeps the product chart to the three leaders and the Other total', () => {
   ).toBeInTheDocument();
   expect(
     within(table).getByRole('row', {name: 'Jun 510 370 310 210'}),
+  ).toBeInTheDocument();
+});
+
+it('plots fifteen weeks of online orders and keeps the missing report in the table', () => {
+  render(<LineChart />);
+  act(() => observedSizes.forEach(notify => notify()));
+
+  const chart = screen.getByRole('img', {name: 'Weekly online orders'});
+  expect(chart.querySelectorAll('circle')).toHaveLength(15);
+  const table = screen.getByRole('table', {name: /weekly online orders/i});
+  expect(within(table).getAllByRole('row')).toHaveLength(17);
+  expect(
+    within(table).getByRole('row', {name: 'Jun 15 No data'}),
   ).toBeInTheDocument();
 });
 
