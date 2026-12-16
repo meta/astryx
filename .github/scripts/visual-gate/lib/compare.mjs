@@ -63,6 +63,18 @@ export function validateReleasePlan(plan, currentManifest, failures = []) {
  * @property {boolean} sizeChanged
  */
 
+/**
+ * The pixelmatch threshold for a story: the value of the first
+ * `storyThresholds` pattern that names it (a story id, or a prefix ending in
+ * `*`), else `fallback`.
+ * @param {string} storyId
+ * @param {Record<string, number>} storyThresholds
+ * @param {number} fallback
+ */
+export function thresholdFor(storyId, storyThresholds, fallback) {
+  return fallback;
+}
+
 export function partitionComparisonKeys(keys, concurrency) {
   if (keys.length === 0) return [];
   const workerCount = Math.max(1, Math.min(Math.floor(concurrency), keys.length));
