@@ -5,16 +5,16 @@
 import {Chart, ChartAxis, ChartGrid, area} from '@astryxdesign/charts';
 
 const data = [
-  {week: 'Jun 1', online: 42, store: 25},
-  {week: 'Jun 8', online: 51, store: 29},
-  {week: 'Jun 15', online: 47, store: 36},
-  {week: 'Jun 22', online: 61, store: 37},
-  {week: 'Jun 29', online: 72, store: 42},
-  {week: 'Jul 6', online: 70, store: 39},
-  {week: 'Jul 13', online: 83, store: 41},
-  {week: 'Jul 20', online: 79, store: 35},
-  {week: 'Jul 27', online: 60, store: 47},
-  {week: 'Aug 3', online: 64, store: 46},
+  {week: 'Jun 1', online: 53, store: 28},
+  {week: 'Jun 8', online: 56, store: 38},
+  {week: 'Jun 15', online: 54, store: 30},
+  {week: 'Jun 22', online: 39, store: 31},
+  {week: 'Jun 29', online: 46, store: 49},
+  {week: 'Jul 6', online: 76, store: 24},
+  {week: 'Jul 13', online: 83, store: 38},
+  {week: 'Jul 20', online: 80, store: 29},
+  {week: 'Jul 27', online: 64, store: 52},
+  {week: 'Aug 3', online: 67, store: 36},
 ];
 
 export default function StackedAreaChart() {

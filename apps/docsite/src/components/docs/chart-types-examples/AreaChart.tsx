@@ -5,16 +5,16 @@
 import {Chart, ChartAxis, ChartGrid, area} from '@astryxdesign/charts';
 
 const data = [
-  {week: 'Jun 1', online: 42},
-  {week: 'Jun 8', online: 51},
-  {week: 'Jun 15', online: 47},
-  {week: 'Jun 22', online: 61},
-  {week: 'Jun 29', online: 72},
-  {week: 'Jul 6', online: 70},
+  {week: 'Jun 1', online: 53},
+  {week: 'Jun 8', online: 56},
+  {week: 'Jun 15', online: 54},
+  {week: 'Jun 22', online: 39},
+  {week: 'Jun 29', online: 46},
+  {week: 'Jul 6', online: 76},
   {week: 'Jul 13', online: 83},
-  {week: 'Jul 20', online: 79},
-  {week: 'Jul 27', online: 60},
-  {week: 'Aug 3', online: 64},
+  {week: 'Jul 20', online: 80},
+  {week: 'Jul 27', online: 64},
+  {week: 'Aug 3', online: 67},
 ];
 
 export default function AreaChart() {
