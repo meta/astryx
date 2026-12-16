@@ -39,6 +39,9 @@ export const CONSUMER_ENTRY = [
 
 const STABLE_TAG = /^v(\d+)\.(\d+)\.(\d+)$/;
 
+/** How long the comparison may run before the report says it did not, ms. */
+export const MEASURE_TIMEOUT_MS = 20 * 60_000;
+
 function versionParts(version) {
   const match = STABLE_TAG.exec(`v${version}`);
   return match == null ? null : match.slice(1).map(Number);
@@ -156,7 +159,12 @@ function measureAgainst(baseTag) {
       `consumer=${CONSUMER_ENTRY.join(',')}`,
       '--json',
     ],
-    {cwd: REPO, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024},
+    {
+      cwd: REPO,
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      timeout: MEASURE_TIMEOUT_MS,
+    },
   );
   return JSON.parse(output);
 }
@@ -167,7 +175,7 @@ function parseArgs(argv) {
     if (argv[index] === '--release-version') {
       args.releaseVersion = argv[++index] ?? '';
     } else if (argv[index] === '--out') {
-      args.out = argv[++index];
+      args.out = argv[++index] || args.out;
     }
   }
   return args;

@@ -149,6 +149,17 @@ describe('main', () => {
       }),
     ).toBe(0);
     expect(fs.readFileSync(out, 'utf8')).toContain('out of memory');
+    // A missing --out value keeps the default file and still exits 0.
+    const cwd = process.cwd();
+    process.chdir(dir);
+    try {
+      expect(main(['--out'], {tags: ['v0.7.26'], measure: () => GROWN})).toBe(
+        0,
+      );
+      expect(fs.existsSync(path.join(dir, 'first-load-report.md'))).toBe(true);
+    } finally {
+      process.chdir(cwd);
+    }
     vi.unstubAllEnvs();
     fs.rmSync(dir, {recursive: true, force: true});
   });
@@ -175,6 +186,24 @@ describe('the release-check workflow', () => {
       step.uses?.startsWith('actions/upload-artifact'),
     );
     expect(upload.with.name).toBe('first-load-report-${{ github.sha }}');
+  });
+
+  it('leaves a report when the job stops before or during its measurement', () => {
+    const names = report.steps.map(step => step.name ?? step.uses);
+    const fallback = report.steps.find(
+      step =>
+        step.name === 'Write a report when the measurement did not finish',
+    );
+    expect(fallback.if).toBe('always()');
+    expect(fallback.run).toContain('[ ! -s first-load-report.md ]');
+    expect(fallback.run).toContain('Not measured');
+    expect(names.indexOf(fallback.name)).toBeLessThan(
+      names.indexOf('Upload the first-load report'),
+    );
+    const measure = report.steps.find(step =>
+      step.run?.includes('first-load-report.mjs'),
+    );
+    expect(measure['timeout-minutes']).toBeLessThan(report['timeout-minutes']);
   });
 
   it('keeps the report off the release-check path: no job waits for it', () => {
