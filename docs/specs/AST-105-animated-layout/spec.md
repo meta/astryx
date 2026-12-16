@@ -51,6 +51,15 @@ const animatedLayout = useAnimatedLayout({containerRef: scrollRef});
   <TreeList items={items} animatedLayout={animatedLayout} />
   <p>Notes</p>
 </ScrollableArea>;
+
+// An app element whose own size changes (FR10); `Placeholder` stands for
+// the component's name, still to be chosen
+<ScrollableArea ref={scrollRef} label="Answers">
+  <Placeholder animatedLayout={animatedLayout} value={isFolded}>
+    <SummaryCard isFolded={isFolded} />
+  </Placeholder>
+  <p>Notes</p>
+</ScrollableArea>;
 ```
 
 ## Requirements
@@ -179,6 +188,24 @@ const animatedLayout = useAnimatedLayout({containerRef: scrollRef});
   row expansion keep their records' behavior. The edge reveal is internal: `useAnimatedLayout`'s public
   contract is unchanged, and no prop or option is added.
 
+- **FR10 — An app element reports its own size change.** `<placeholder>` is a
+  public component that takes the area's `animatedLayout` handle and a `value`,
+  and renders one element around its children: a block box with no style of
+  its own. When `value` changes, it measures the layout in the commit, before
+  the DOM changes, and reports the change to the handle's area, so its element
+  and the content its change shifts move as FR3 and FR4 state, on the theme's
+  move curve over `--duration-medium`. It is the adopting component for an app
+  element, so an app's own element whose size changes, such as a card that
+  folds to one row, glides as a Core component's change does. A change that
+  `value` does not mark is not measured and lands at once. Without a handle,
+  the change lands at once (FR2). Under Reduce Motion it follows FR4, including
+  FR4's fine-pointer gap. It takes no duration, curve, edge or on/off option
+  (`architecture:public-component-api` INV33), and it reports through the
+  internal function every adopting component uses, so the handle stays
+  member-free (`architecture:react-component-runtime` INV12). It is its own
+  entry, so a page that does not render it loads none of it
+  (`architecture:component-import-boundaries` INV10). (DEC-4)
+
 ## Coverage
 
 What moves inside an area, each case with its test:
@@ -230,6 +257,9 @@ Out of coverage, each taking its final place at once:
   Table's row expansion (`component:Table` FR15) are the first adopters, and
   their docs gain the `animatedLayout` handle.
 - Core gains the `useAnimatedLayout` export and its documentation (FR7).
+- FR10 gap: Core exports no component that reports an app element's change,
+  so an app element whose own size changes jumps to its new size, and the
+  content after it jumps with it, unless the app animates both itself.
 - `architecture:react-component-runtime` INV12 produces the glide.
 - A change made while none of INV12's motions runs holds each of its motions
   at its first keyframe until the first frame drawn after the change's task.
@@ -278,6 +308,7 @@ Out of coverage, each taking its final place at once:
 | FR5           | Fine-pointer before-and-after evidence on each adopting pull request, from the component's Storybook story | a mouse on each adopting component                                                                                                                                                                                                                                                                  | a glide missing under a mouse, or an adopting pull request without that evidence, fails                                                                                                                                                                                                                                                              |
 | FR8           | Unit tests of the swap and real-browser proofs of its adopters                                             | a fast load, a slow load, a forward and a back page change, Reduce Motion                                                                                                                                                                                                                           | an empty area during a swap, a placeholder flashed for a fast load, travel under Reduce Motion, a layer exit played by it, or a public export fails                                                                                                                                                                                                  |
 | FR9           | Unit tests of the reveal's measurement and real-browser frame capture of each adopter                      | Collapsible opening; the SideNav rail collapsing and expanding; a start and an end LayoutPanel collapsing and opening by toggle, Enter, the grow arrow, a controlled change and a lift past the threshold; a drag reopening a pane; a hook-only pane; focus inside a collapsing pane; Reduce Motion | a gap opening beside a moving edge, two motions for one rail collapse, a reveal during a drag that reopens a pane, a reveal on a hook-only pane, focus left inside a concealed pane, a concealed pane reachable by Tab, or a public export fails                                                                                                     |
+| FR10          | Unit tests of the measured change; real-browser frames of an app element folding, throttled CPU            | a card that folds to one row and unfolds; a re-render with the same `value`; no handle; Reduce Motion under a coarse and a fine pointer                                                                                                                                                             | the card or the content after it jumps; a re-render with the same `value` moves anything; motion without a handle; or the handle gains a public member                                                                                                                                                                                               |
 
 ## Decision log
 
@@ -323,6 +354,29 @@ by `tempo`. Collapsible, TreeList, Table's row expansion, AppShell's content
 area and List share it, as one motion.
 
 Rejected: `--duration-medium-min`.
+
+### DEC-4 — An app element reports its change through a component that takes the handle
+
+**Reference:** `spec:AST-105/DEC-4`
+**Decider:** `<owner>`, `<date>`
+
+An app's own element whose size changes jumps, and the content after it
+jumps with it, because only a Core component can report a change to the
+area's handle. A product's answered card folding to one row and a product's
+step history folding its earlier lines both hand-roll the glide today, one
+on CSS height transitions and one off the theme's curve. The handle already
+means "pass me to a component whose size changes" (FR1), so one more
+component that takes it serves an app element without giving the handle a
+member: it measures in the commit, as every adopting component does, and
+reports through the same internal function
+(`architecture:react-component-runtime` INV12). No other public API does this
+job (FR6).
+
+Rejected: a public hook that returns a report call, which adds a second
+public way to report a change and gives the caller the before-commit timing;
+and exporting the internal report function with a recipe, which gives the
+handle a member's job outside FR1 and leaves each app to measure before React
+changes the DOM.
 
 ## Open questions
 
