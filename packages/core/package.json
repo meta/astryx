@@ -934,6 +934,11 @@
       "types": "./dist/internal/committed-ref.d.ts",
       "default": "./dist/internal/committed-ref.js"
     },
+    "./internal/text-direction": {
+      "source": "./src/internal/text-direction.ts",
+      "types": "./dist/internal/text-direction.d.ts",
+      "default": "./dist/internal/text-direction.js"
+    },
     "./internal/clipboard-copy": {
       "source": "./src/internal/clipboard-copy.ts",
       "types": "./dist/internal/clipboard-copy.d.ts",
