@@ -98,6 +98,11 @@ On a light media surface, accent text and accent icons use the surface's
 accent, `--color-on-light` (`neutral.dark[10]`, `#101314`), at 18.7:1 against a
 white surface. On a dark media surface they keep `neutral.dark[95]`.
 
+`architecture:theme-tokens` INV15 gap: every hue text colour but gray is ink for
+Gothic's pale plates, so it reads at 1.37:1 (blue) to 1.99:1 (orange) on the
+page body, and hue text painted on the page there is unreadable; gray reads at
+16.3:1.
+
 ## Build and artifact contract
 
 The package and CLI template carry identical palette requests, generated
