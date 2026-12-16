@@ -177,6 +177,15 @@ export const inputRowStepperSizeStyles = stylex.create({
   },
 });
 
+/** Keyboard focus can take over the edge only when the field still shows status. */
+const focusWithStatusCue =
+  ':is(:focus-visible, :has(:focus-visible)):where(:not(:disabled, [aria-disabled="true"], :has(> :disabled, > [aria-disabled="true"]))):has(> .astryx-input-status-icon, > button > .astryx-input-status-icon, + .astryx-field-status)';
+const focusVisibleInField = ':is(:focus-visible, :has(:focus-visible))';
+const focusEdgeColor = {
+  default: focusVars['--focus-outline-color'],
+  '@media (forced-colors: active)': 'Highlight',
+} as const;
+
 /**
  * Status border colors for input wrappers.
  * Keyed by InputStatusType. Under forced colors a focused field's border is
@@ -191,6 +200,7 @@ export const inputStatusBorderStyles = stylex.create({
         default: colorVars['--color-border-warning'],
         '@media (forced-colors: active)': 'Highlight',
       },
+      [focusWithStatusCue]: focusEdgeColor,
     },
   },
   error: {
@@ -200,6 +210,7 @@ export const inputStatusBorderStyles = stylex.create({
         default: colorVars['--color-border-error'],
         '@media (forced-colors: active)': 'Highlight',
       },
+      [focusWithStatusCue]: focusEdgeColor,
     },
   },
   success: {
@@ -209,21 +220,25 @@ export const inputStatusBorderStyles = stylex.create({
         default: colorVars['--color-border-success'],
         '@media (forced-colors: active)': 'Highlight',
       },
+      [focusWithStatusCue]: focusEdgeColor,
     },
   },
 });
 
-// A status border stays in place on focus. Draw the keyboard ring outside it
-// so the field fill cannot hide the only focus cue.
+// Draw one stroke at the edge when a status icon or message remains visible.
+// Otherwise move the stroke outside so it cannot obscure the status border.
 const statusFocus = {
   outline: {
     default: 'none',
-    ':is(:focus-visible, :has(:focus-visible))': `${focusVars['--focus-outline-width']} ${focusVars['--focus-outline-style']} ${focusVars['--focus-outline-color']}`,
+    [focusVisibleInField]: {
+      default: `${focusVars['--focus-outline-width']} ${focusVars['--focus-outline-style']} ${focusVars['--focus-outline-color']}`,
+      '@media (forced-colors: active)': `${focusVars['--focus-outline-width']} ${focusVars['--focus-outline-style']} Highlight`,
+    },
   },
   outlineOffset: {
     default: null,
-    ':is(:focus-visible, :has(:focus-visible))':
-      focusVars['--focus-outline-offset'],
+    [focusVisibleInField]: focusVars['--focus-outline-offset'],
+    [focusWithStatusCue]: `calc(-1 * ${focusVars['--focus-outline-width']})`,
   },
 } as const;
 
@@ -275,6 +290,7 @@ export const inputStatusFocusWithinStyles = stylex.create({
         default: colorVars['--color-border-warning'],
         '@media (forced-colors: active)': 'Highlight',
       },
+      [focusWithStatusCue]: focusEdgeColor,
     },
   },
   error: {
@@ -284,6 +300,7 @@ export const inputStatusFocusWithinStyles = stylex.create({
         default: colorVars['--color-border-error'],
         '@media (forced-colors: active)': 'Highlight',
       },
+      [focusWithStatusCue]: focusEdgeColor,
     },
   },
   success: {
@@ -293,6 +310,7 @@ export const inputStatusFocusWithinStyles = stylex.create({
         default: colorVars['--color-border-success'],
         '@media (forced-colors: active)': 'Highlight',
       },
+      [focusWithStatusCue]: focusEdgeColor,
     },
   },
 });

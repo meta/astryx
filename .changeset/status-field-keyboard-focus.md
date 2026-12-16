@@ -2,5 +2,5 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] Fields with an error, warning, or success status draw the keyboard focus outline outside the status border. A theme's muted accent can match the field background without hiding keyboard focus. The status border still shows the field's state.
+[fix] Keyboard focus replaces a field's status border when an icon or message still shows the status. Fields without a separate status cue keep their status border and show an outside focus outline. Neither treatment uses the muted accent.
 @rubyycheung
