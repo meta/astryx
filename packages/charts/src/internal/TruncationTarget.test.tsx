@@ -23,8 +23,8 @@ import {SvgTruncationTarget, TruncationTarget} from './TruncationTarget';
 const TEXT = 'Monthly recurring revenue per active customer';
 
 // The target loads Core's Tooltip module when it mounts. Load that module
-// once here, so the target's own load settles at once and a tap reaches a
-// loaded tooltip, as a person's tap does.
+// once here, so these tests check the tap wiring apart from how long the
+// module takes to load. They do not check a tap that comes before the load.
 beforeAll(async () => {
   await import('@astryxdesign/core/Tooltip');
 });
