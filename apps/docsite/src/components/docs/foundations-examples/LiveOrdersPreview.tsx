@@ -26,7 +26,7 @@ const snapshots = [
     status:
       'A 9:25 reading arrived. 9:00 is outside the time window, so the selection cleared.',
   },
-] as const;
+];
 
 export type LiveOrdersStep = 0 | 1 | 2;
 

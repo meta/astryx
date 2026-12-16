@@ -62,7 +62,7 @@ test('filtering updates the chart and its built-in data table', async ({
   await expect(table.getByRole('row', {name: 'Jun 1–7 106 68'})).toBeAttached();
 });
 
-test('series checkboxes show and hide bars without losing keyboard focus', async ({
+test('series toggles show and hide bars without losing keyboard focus', async ({
   page,
 }) => {
   await page.goto(`${guide}#explore-orders`);
@@ -70,18 +70,18 @@ test('series checkboxes show and hide bars without losing keyboard focus', async
   await card.getByRole('combobox', {name: 'Example'}).click();
   await page.getByRole('option', {name: 'Legend toggle'}).click();
   const table = card.getByRole('table', {name: /Weekly orders/});
-  const online = card.getByRole('checkbox', {name: 'Online'});
+  const online = card.getByRole('button', {name: 'Online'});
   const marks = card
     .getByRole('img', {name: 'Weekly orders'})
     .locator('g[clip-path] path[fill]');
-  await expect(online).toBeChecked();
+  await expect(online).toHaveAttribute('aria-pressed', 'true');
   await expect(marks).toHaveCount(6);
   await online.press('Space');
   await expect(online).toBeFocused();
-  await expect(online).not.toBeChecked();
+  await expect(online).toHaveAttribute('aria-pressed', 'false');
   await expect(marks).toHaveCount(3);
   await expect(table.getByRole('row', {name: 'Jun 1–7 98'})).toBeAttached();
   await online.press('Space');
-  await expect(online).toBeChecked();
+  await expect(online).toHaveAttribute('aria-pressed', 'true');
   await expect(marks).toHaveCount(6);
 });

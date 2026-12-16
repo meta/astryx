@@ -292,7 +292,8 @@ export function ReferenceDocView({
                     componentName="Chart"
                     entry={entry}
                     previewWidth={
-                      'previewWidth' in example
+                      'previewWidth' in example &&
+                      typeof example.previewWidth === 'string'
                         ? example.previewWidth
                         : undefined
                     }

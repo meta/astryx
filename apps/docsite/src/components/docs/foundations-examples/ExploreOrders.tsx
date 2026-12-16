@@ -4,6 +4,7 @@
 
 import {useState, type ReactNode} from 'react';
 import {SlidersHorizontal} from 'lucide-react';
+import {create} from '@stylexjs/stylex';
 import {
   bar,
   Chart,
@@ -13,13 +14,15 @@ import {
   useChartColors,
   type SeriesDef,
 } from '@astryxdesign/charts';
-import {CheckboxInput} from '@astryxdesign/core/CheckboxInput';
 import {Icon} from '@astryxdesign/core/Icon';
 import {IconButton} from '@astryxdesign/core/IconButton';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {Popover} from '@astryxdesign/core/Popover';
 import {Selector} from '@astryxdesign/core/Selector';
 import {Text} from '@astryxdesign/core/Text';
+import {ToggleButton} from '@astryxdesign/core/ToggleButton';
+import {VisuallyHidden} from '@astryxdesign/core/VisuallyHidden';
+import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 
 // Shared chart
 
@@ -217,6 +220,10 @@ function DrillIntoOrders() {
 
 // Legend toggle
 
+const styles = create({
+  legendButton: {gap: 0, paddingInline: spacingVars['--spacing-1']},
+});
+
 function ToggleOrderSeries() {
   const [online, setOnline] = useState(true);
   const [store, setStore] = useState(true);
@@ -250,21 +257,28 @@ function ToggleOrderSeries() {
         series={series}
         legend={false}
       />
-      <HStack gap={3} wrap="wrap" role="group" aria-label="Sales channels">
+      <HStack
+        gap={1}
+        wrap="wrap"
+        vAlign="center"
+        role="group"
+        aria-label="Sales channels">
         {channels.map(({key, label, color, shown, setShown}) => (
-          <CheckboxInput
+          <ToggleButton
             key={key}
             label={label}
-            labelIcon={<ChartSwatch color={color} />}
+            icon={<ChartSwatch color={color} />}
             size="sm"
-            value={shown}
-            onChange={setShown}
-          />
+            isPressed={shown}
+            onPressedChange={setShown}
+            xstyle={styles.legendButton}>
+            <Text type="supporting">{shown ? label : <s>{label}</s>}</Text>
+          </ToggleButton>
         ))}
       </HStack>
-      <Text as="div" role="status" type="supporting">
+      <VisuallyHidden role="status">
         {series.length === 0 ? 'No sales channels are shown.' : ''}
-      </Text>
+      </VisuallyHidden>
     </VStack>
   );
 }

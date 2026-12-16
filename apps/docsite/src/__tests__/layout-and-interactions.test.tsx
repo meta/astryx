@@ -209,7 +209,7 @@ it.each(['selection', 'filter', 'drill'] as const)(
   },
 );
 
-it('keeps unchecked channels operable and updates the built-in data table', () => {
+it('keeps hidden channels operable and updates the built-in data table', () => {
   render(<ExploreOrders lesson="legend" />);
   act(() => observedSizes.forEach(notify => notify()));
   const table = screen.getByRole('table', {name: /Weekly orders/});
@@ -220,16 +220,17 @@ it('keeps unchecked channels operable and updates the built-in data table', () =
     within(table).getByRole('row', {name: 'Jun 1–7 148 98'}),
   ).toBeInTheDocument();
 
-  const online = screen.getByRole('checkbox', {name: 'Online'});
-  expect(online).toBeChecked();
+  const online = screen.getByRole('button', {name: 'Online'});
+  expect(online).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(online);
-  expect(online).not.toBeChecked();
+  expect(online).toHaveAttribute('aria-pressed', 'false');
+  expect(online.querySelector('s')).toHaveTextContent('Online');
   expect(online).toBeEnabled();
   expect(
     within(table).getByRole('row', {name: 'Jun 1–7 98'}),
   ).toBeInTheDocument();
   fireEvent.click(online);
-  expect(online).toBeChecked();
+  expect(online).toHaveAttribute('aria-pressed', 'true');
   expect(
     within(table).getByRole('row', {name: 'Jun 1–7 148 98'}),
   ).toBeInTheDocument();
