@@ -9,14 +9,14 @@ import {
   useChartColors,
 } from '@astryxdesign/charts';
 
-const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
-const windows = [
+export const responseTimeDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+export const responseTimeWindows = [
   {time: 'Morning', medians: [148, 172, 154, 181, 143]},
   {time: 'Afternoon', medians: [215, 268, 242, 304, 225]},
   {time: 'Evening', medians: [126, 155, 169, 207, 131]},
 ];
-const data = windows.flatMap(({time, medians}) =>
-  medians.map((ms, index) => ({day: days[index], time, ms})),
+const data = responseTimeWindows.flatMap(({time, medians}) =>
+  medians.map((ms, index) => ({day: responseTimeDays[index], time, ms})),
 );
 
 export const responseTimeDomain: [number, number] = [100, 350];

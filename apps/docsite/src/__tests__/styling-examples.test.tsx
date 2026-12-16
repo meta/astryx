@@ -121,26 +121,42 @@ it('uses the built-in heatmap and labels weekdays and time windows', () => {
   }
 });
 
-it('labels each time window in the exact-count table', () => {
-  measureChart(520);
-  render(<HeatmapPreview />);
-  const trigger = screen.getByRole('button', {name: 'View exact order counts'});
-  expect(trigger).toHaveAttribute('aria-expanded', 'false');
-  fireEvent.click(trigger);
-  expect(trigger).toHaveAttribute('aria-expanded', 'true');
-  const table = screen.getByRole('table', {
-    name: 'Sample online orders by day and time of day',
-  });
-  expect(within(table).getAllByRole('columnheader')).toHaveLength(6);
-  expect(
-    within(table)
-      .getAllByRole('rowheader')
-      .map(cell => cell.textContent),
-  ).toEqual(['Morning', 'Afternoon', 'Evening']);
-  expect(
-    within(table).getByRole('row', {name: 'Evening 31 38 44 59 96'}),
-  ).toBeInTheDocument();
-});
+it.each([
+  [
+    HeatmapPreview,
+    'View exact order counts',
+    'Sample online orders by day and time of day',
+    'Evening 31 38 44 59 96',
+  ],
+  [
+    ResponseTimeHeatmapPreview,
+    'View exact response times',
+    'Sample median response times in milliseconds by day and time of day',
+    'Evening 126 155 169 207 131',
+  ],
+] as const)(
+  'renders accessible heatmap values for %s',
+  (Preview, label, tableLabel, eveningRow) => {
+    measureChart(520);
+    render(<Preview />);
+    const trigger = screen.getByRole('button', {name: label});
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    const table = screen.getByRole('table', {
+      name: tableLabel,
+    });
+    expect(within(table).getAllByRole('columnheader')).toHaveLength(6);
+    expect(
+      within(table)
+        .getAllByRole('rowheader')
+        .map(cell => cell.textContent),
+    ).toEqual(['Morning', 'Afternoon', 'Evening']);
+    expect(
+      within(table).getByRole('row', {name: eveningRow}),
+    ).toBeInTheDocument();
+  },
+);
 
 it.each([
   ['Daily share prices', 'foundations-examples/SharePriceCandlestick'],
