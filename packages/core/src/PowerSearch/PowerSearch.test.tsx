@@ -289,7 +289,10 @@ describe('PowerSearch', () => {
       it.each([
         [{type: 'integer', units: 'ms'}, 1234567],
         [{type: 'float', units: 'kg'}, 0.12345],
+        [{type: 'float'}, 2.3456],
         [{type: 'float'}, 1e21],
+        [{type: 'float'}, 1e-7],
+        [{type: 'float'}, -0],
       ] as const)('%o %s', async (opValue, number) => {
         const sizeConfig: PowerSearchConfig = {
           name: 'Numbers',

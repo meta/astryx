@@ -506,8 +506,8 @@ presentation's typeahead, and FR30 the same rows in the sheet's content search. 
   `tokenRemoved` with the filter's item label, "{field}: {operator} {value}",
   its value from `formatFilterValue`, or the token's own text for a number:
   "Removed Size: over 1500" — and the sheet's is the
-  Filters row's text, so the two readings differ wherever FR12's row and
-  `formatFilterValue` differ), the result count of FR19, the Add filter sheet's
+  Filters row's text, so for a value other than a number the two readings
+  differ wherever FR12's row and `formatFilterValue` differ), the result count of FR19, the Add filter sheet's
   empty-result messages ("No results found", "No filters match your search"),
   each a compact EmptyState (FR13), and the value step's "This filter is no
   longer available" (FR14), plain rendered text, each read from its rendered
