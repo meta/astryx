@@ -16,10 +16,10 @@ const examples = {
     load: () => import('./FoundationsRevenueExample'),
     Preview: dynamic(() => import('./FoundationsRevenueExample')),
   },
-  'Sequential colors by response time': {
+  'Single-hue heatmap': {
     load: () => import('./foundations-examples/ResponseTimeHeatmap'),
     Preview: dynamic(
-      () => import('./foundations-examples/ResponseTimeHeatmap'),
+      () => import('./foundations-examples/ResponseTimeHeatmapPreview'),
     ),
   },
   'Daily share prices': {
@@ -28,7 +28,7 @@ const examples = {
       () => import('./foundations-examples/SharePriceCandlestick'),
     ),
   },
-  'Online orders by day and time of day': {
+  'Multi-hue heatmap': {
     load: () => import('./foundations-examples/Heatmap'),
     Preview: dynamic(() => import('./foundations-examples/HeatmapPreview')),
   },
@@ -40,9 +40,9 @@ const examples = {
 // The guide owns preview sizing; copied examples fit their own containers.
 const previewWidths: Record<string, string> = {
   'Compare revenue and costs': 'min(400px, calc(100vw - 64px))',
-  'Sequential colors by response time': 'min(640px, calc(100vw - 72px))',
+  'Single-hue heatmap': 'min(640px, calc(100vw - 72px))',
   'Daily share prices': 'min(640px, calc(100vw - 72px))',
-  'Online orders by day and time of day': 'min(560px, calc(100vw - 72px))',
+  'Multi-hue heatmap': 'min(560px, calc(100vw - 72px))',
 };
 
 function isExampleTitle(

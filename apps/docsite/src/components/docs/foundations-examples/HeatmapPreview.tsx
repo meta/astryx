@@ -9,7 +9,7 @@
  */
 
 import {Collapsible} from '@astryxdesign/core/Collapsible';
-import {HStack, VStack} from '@astryxdesign/core/Layout';
+import {VStack} from '@astryxdesign/core/Layout';
 import {
   Table,
   TableBody,
@@ -19,32 +19,23 @@ import {
   TableRow,
 } from '@astryxdesign/core/Table';
 import {Text} from '@astryxdesign/core/Text';
+import {HeatmapScale} from './HeatmapScale';
 import OrdersHeatmap, {days, domain, rows, useOrderColorRamp} from './Heatmap';
 
 export default function HeatmapPreview() {
   const colorRange = useOrderColorRamp();
-  const [min, max] = domain;
 
   return (
     <VStack gap={3}>
       <OrdersHeatmap />
-      <VStack gap={1}>
-        <div
-          aria-hidden="true"
-          style={{
-            height: 12,
-            background: `linear-gradient(90deg in srgb, ${colorRange.join(', ')})`,
-          }}
-        />
-        <HStack justify="between">
-          {[min, (min + max) / 2, max].map(count => (
-            <Text key={count} type="supporting">
-              {count} orders
-            </Text>
-          ))}
-        </HStack>
-      </VStack>
-      <Collapsible trigger="View exact order counts" defaultIsOpen={false}>
+      <HeatmapScale colors={colorRange} domain={domain} unit="orders" />
+      <Collapsible
+        trigger={
+          <Text as="span" type="supporting">
+            View exact order counts
+          </Text>
+        }
+        defaultIsOpen={false}>
         <Table
           aria-label="Sample online orders by day and time of day"
           density="compact">

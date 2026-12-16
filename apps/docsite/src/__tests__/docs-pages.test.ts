@@ -644,7 +644,7 @@ describe('visualization guide links', () => {
         block => block.type === 'heading' && block.text === text,
       );
     const ramp = heading('Multi-hue ramps');
-    const example = heading('Online orders by day and time of day');
+    const example = heading('Multi-hue heatmap');
     expect(ramp).toBeGreaterThan(heading('Sequential'));
     expect(example).toBeGreaterThan(ramp);
     expect(example).toBeLessThan(heading('Diverging'));

@@ -22,7 +22,7 @@ import {
 import {afterEach, expect, it, vi} from 'vitest';
 import HeatmapPreview from '../components/docs/foundations-examples/HeatmapPreview';
 import SharePriceCandlestick from '../components/docs/foundations-examples/SharePriceCandlestick';
-import ResponseTimeHeatmap from '../components/docs/foundations-examples/ResponseTimeHeatmap';
+import ResponseTimeHeatmapPreview from '../components/docs/foundations-examples/ResponseTimeHeatmapPreview';
 import {Theme} from '@astryxdesign/core/theme';
 import {neutralTheme} from '@astryxdesign/theme-neutral/built';
 import {docs as guidance} from '../../../../packages/cli/assets/docs/tree/chart-color-guidance.doc.mjs';
@@ -93,7 +93,7 @@ it('uses the built-in heatmap and labels weekdays and time windows', () => {
     const measure = measureChart(520);
     const {container} = render(
       <Theme theme={neutralTheme} mode="light">
-        <ResponseTimeHeatmap />
+        <ResponseTimeHeatmapPreview />
       </Theme>,
     );
     measure();
@@ -108,6 +108,10 @@ it('uses the built-in heatmap and labels weekdays and time windows', () => {
     expect(chart).toHaveTextContent('Morning');
     expect(chart).toHaveTextContent('Evening');
     expect(container.querySelector('canvas')).toBeInTheDocument();
+    const scale = screen.getByRole('group', {name: 'Heatmap color scale'});
+    for (const label of ['100 ms', '225 ms', '350 ms']) {
+      expect(within(scale).getByText(label)).toBeInTheDocument();
+    }
   } finally {
     if (screenMatrix) {
       Object.defineProperty(SVGElement.prototype, 'getScreenCTM', screenMatrix);
@@ -140,12 +144,9 @@ it('labels each time window in the exact-count table', () => {
 
 it.each([
   ['Daily share prices', 'foundations-examples/SharePriceCandlestick'],
-  ['Online orders by day and time of day', 'foundations-examples/Heatmap'],
+  ['Multi-hue heatmap', 'foundations-examples/Heatmap'],
   ['Compare revenue and costs', 'FoundationsRevenueExample'],
-  [
-    'Sequential colors by response time',
-    'foundations-examples/ResponseTimeHeatmap',
-  ],
+  ['Single-hue heatmap', 'foundations-examples/ResponseTimeHeatmap'],
 ] as const)('shows the live source in the Code tab for %s', (label, file) => {
   const code = guidance.sections
     .flatMap(section => section.content)

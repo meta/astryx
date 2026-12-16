@@ -105,13 +105,13 @@ export const docs = {
         {
           type: 'heading',
           level: 5,
-          text: 'Sequential colors by response time',
+          text: 'Single-hue heatmap',
         },
         {
           type: 'code',
           lang: 'tsx',
-          label: 'Sequential colors by response time',
-          code: "'use client';\n\nimport {\n  Chart,\n  ChartAxis,\n  heatmapGL,\n  useChartColors,\n} from '@astryxdesign/charts';\n\nconst days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];\nconst windows = [\n  {time: 'Morning', medians: [148, 172, 154, 181, 143]},\n  {time: 'Afternoon', medians: [215, 268, 242, 304, 225]},\n  {time: 'Evening', medians: [126, 155, 169, 207, 131]},\n];\nconst data = windows.flatMap(({time, medians}) =>\n  medians.map((ms, index) => ({day: days[index], time, ms})),\n);\n\nexport default function ResponseTimeHeatmap() {\n  const colorRange = useChartColors().sequential.blue(5).reverse();\n\n  return (\n    <Chart\n      title=\"Median response time by day and time of day\"\n      subtitle=\"Darker blue means slower responses.\"\n      data={data}\n      xKey=\"day\"\n      height={230}\n      margin={{left: 92}}\n      axes={\n        <>\n          <ChartAxis position=\"bottom\" />\n          <ChartAxis position=\"left\" />\n        </>\n      }\n      series={[\n        heatmapGL({\n          xKey: 'day',\n          yKey: 'time',\n          valueKey: 'ms',\n          colorRange,\n          domain: [100, 350],\n        }),\n      ]}\n    />\n  );\n}",
+          label: 'Single-hue heatmap',
+          code: "'use client';\n\nimport {\n  Chart,\n  ChartAxis,\n  heatmapGL,\n  useChartColors,\n} from '@astryxdesign/charts';\n\nconst days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];\nconst windows = [\n  {time: 'Morning', medians: [148, 172, 154, 181, 143]},\n  {time: 'Afternoon', medians: [215, 268, 242, 304, 225]},\n  {time: 'Evening', medians: [126, 155, 169, 207, 131]},\n];\nconst data = windows.flatMap(({time, medians}) =>\n  medians.map((ms, index) => ({day: days[index], time, ms})),\n);\n\nexport const responseTimeDomain: [number, number] = [100, 350];\n\nexport function useResponseTimeRamp() {\n  return useChartColors().sequential.blue(5).reverse();\n}\n\nexport default function ResponseTimeHeatmap() {\n  const colorRange = useResponseTimeRamp();\n\n  return (\n    <Chart\n      title=\"Median response time by day and time of day\"\n      subtitle=\"Darker blue means slower responses.\"\n      data={data}\n      xKey=\"day\"\n      height={230}\n      margin={{left: 92}}\n      axes={\n        <>\n          <ChartAxis position=\"bottom\" />\n          <ChartAxis position=\"left\" />\n        </>\n      }\n      series={[\n        heatmapGL({\n          xKey: 'day',\n          yKey: 'time',\n          valueKey: 'ms',\n          colorRange,\n          domain: responseTimeDomain,\n        }),\n      ]}\n    />\n  );\n}",
         },
         {
           type: 'prose',
@@ -137,12 +137,12 @@ export const docs = {
         {
           type: 'heading',
           level: 5,
-          text: 'Online orders by day and time of day',
+          text: 'Multi-hue heatmap',
         },
         {
           type: 'code',
           lang: 'tsx',
-          label: 'Online orders by day and time of day',
+          label: 'Multi-hue heatmap',
           code: "'use client';\n\nimport {Chart, ChartAxis, heatmapGL} from '@astryxdesign/charts';\nimport {useTheme} from '@astryxdesign/core/theme';\n\nexport const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];\nexport const rows = [\n  {window: 'Morning', orders: [24, 32, 29, 39, 52]},\n  {window: 'Afternoon', orders: [48, 57, 51, 65, 84]},\n  {window: 'Evening', orders: [31, 38, 44, 59, 96]},\n];\nconst data = rows.flatMap(({window, orders}) =>\n  orders.map((count, index) => ({day: days[index], window, count})),\n);\nexport const domain: [number, number] = [0, 100];\n\nexport function useOrderColorRamp() {\n  const {token} = useTheme();\n  return [\n    token('--color-data-yellow-1'),\n    token('--color-data-yellow-2'),\n    token('--color-data-orange-2'),\n    token('--color-data-orange-3'),\n    token('--color-data-categorical-orange'),\n    token('--color-data-orange-4'),\n    token('--color-data-red-4'),\n    token('--color-data-red-5'),\n  ];\n}\n\nexport default function OrdersHeatmap() {\n  const colorRange = useOrderColorRamp();\n\n  return (\n    <Chart\n      title=\"Online orders by day and time of day\"\n      data={data}\n      xKey=\"day\"\n      height={230}\n      margin={{left: 92}}\n      axes={\n        <>\n          <ChartAxis position=\"bottom\" />\n          <ChartAxis position=\"left\" />\n        </>\n      }\n      series={[\n        heatmapGL({\n          xKey: 'day',\n          yKey: 'window',\n          valueKey: 'count',\n          colorRange,\n          domain,\n        }),\n      ]}\n    />\n  );\n}",
         },
         {

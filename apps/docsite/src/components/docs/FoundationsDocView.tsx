@@ -80,12 +80,15 @@ function FoundationsTabs({
     ? 'chart-styling-chart-marks'
     : savedHash === 'color-sets-spectrum'
       ? 'color-sets-multi-hue-ramps'
-      : savedHash === 'color-sets-heatmap'
-        ? 'color-sets-online-orders-by-day-and-time-of-day'
-        : savedHash === 'chart-styling-daily-share-prices' ||
-            savedHash === 'color-sets-compare-spending-with-budget'
-          ? 'color-sets-daily-share-prices'
-          : undefined;
+      : savedHash === 'color-sets-sequential-colors-by-response-time'
+        ? 'color-sets-single-hue-heatmap'
+        : savedHash === 'color-sets-heatmap' ||
+            savedHash === 'color-sets-online-orders-by-day-and-time-of-day'
+          ? 'color-sets-multi-hue-heatmap'
+          : savedHash === 'chart-styling-daily-share-prices' ||
+              savedHash === 'color-sets-compare-spending-with-budget'
+            ? 'color-sets-daily-share-prices'
+            : undefined;
   const stylingHash = legacyHash ?? `chart-styling-${savedHash}`;
   const hash =
     requested === 'tokens' &&

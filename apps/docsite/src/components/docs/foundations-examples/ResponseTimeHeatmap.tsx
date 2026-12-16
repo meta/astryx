@@ -19,8 +19,14 @@ const data = windows.flatMap(({time, medians}) =>
   medians.map((ms, index) => ({day: days[index], time, ms})),
 );
 
+export const responseTimeDomain: [number, number] = [100, 350];
+
+export function useResponseTimeRamp() {
+  return useChartColors().sequential.blue(5).reverse();
+}
+
 export default function ResponseTimeHeatmap() {
-  const colorRange = useChartColors().sequential.blue(5).reverse();
+  const colorRange = useResponseTimeRamp();
 
   return (
     <Chart
@@ -42,7 +48,7 @@ export default function ResponseTimeHeatmap() {
           yKey: 'time',
           valueKey: 'ms',
           colorRange,
-          domain: [100, 350],
+          domain: responseTimeDomain,
         }),
       ]}
     />
