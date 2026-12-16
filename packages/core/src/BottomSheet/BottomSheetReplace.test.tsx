@@ -897,6 +897,34 @@ describe('BottomSheet replace: focus and dismissal', () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it('a flow reopened as its exit ends, before React commits the end, is shown again, and Escape right after a step change returns focus to the opener', () => {
+    render(<Flow />);
+    const opener = openFlow();
+    const one = getDialog('One');
+    act(() => {
+      pressEscape();
+    });
+    // The exit ends and closes the dialog; the opener is pressed again in the
+    // same batch, so the sheet reopens while it is still registered.
+    act(() => {
+      endMotion(one, 'transform');
+      fireEvent.click(opener);
+    });
+    expect(one.open).toBe(true);
+    expect(calls()).toEqual(['showModal:One', 'close:One', 'showModal:One']);
+    expect(summary()).toEqual(['One:top:0']);
+    const next = screen.getByRole('button', {name: 'Continue to two'});
+    next.focus();
+    fireEvent.click(next);
+    expect(summary()).toEqual(['One:replaced-covered:0', 'Two:replacing:0']);
+    act(() => {
+      pressEscape();
+    });
+    endMotion(getDialog('Two'), 'transform');
+    expect(openDialogs()).toEqual([]);
+    expect(document.activeElement).toBe(opener);
+  });
+
   it('a third step mid-handoff drops the first step at once', () => {
     render(<Flow />);
     openFlow();
