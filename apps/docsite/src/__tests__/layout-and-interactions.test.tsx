@@ -184,7 +184,7 @@ it.each(['selection', 'filter', 'drill'] as const)(
       observedSizes.forEach(notify => notify());
     });
 
-    const chart = screen.getByRole('img', {name: /Online.*In-store/});
+    const chart = screen.getByRole('img', {name: 'Weekly orders'});
     const bars = chart.querySelectorAll('g[clip-path] > g');
     expect(bars).toHaveLength(2);
     const online = bars[0].querySelectorAll('path');
@@ -208,29 +208,27 @@ it.each(['selection', 'filter', 'drill'] as const)(
   },
 );
 
-it('exposes exact counts on demand and drops only the toggled channel', () => {
+it('keeps unchecked channels operable and updates the built-in data table', () => {
   render(<ExploreOrders lesson="legend" />);
-  const disclose = screen.getByRole('button', {name: 'View order counts'});
-  expect(disclose).toHaveAttribute('aria-expanded', 'false');
-  fireEvent.click(disclose);
-  expect(disclose).toHaveAttribute('aria-expanded', 'true');
-  const table = screen.getByRole('table', {name: 'Order counts · West'});
+  act(() => observedSizes.forEach(notify => notify()));
+  const table = screen.getByRole('table', {name: /Weekly orders/});
+  expect(
+    screen.queryByRole('button', {name: 'View order counts'}),
+  ).not.toBeInTheDocument();
   expect(
     within(table).getByRole('row', {name: 'Jun 1–7 148 98'}),
   ).toBeInTheDocument();
 
-  const online = screen.getByRole('button', {name: 'Online', pressed: true});
+  const online = screen.getByRole('checkbox', {name: 'Online'});
+  expect(online).toBeChecked();
   fireEvent.click(online);
-  expect(online).toHaveAttribute('aria-pressed', 'false');
+  expect(online).not.toBeChecked();
   expect(online).toBeEnabled();
-  expect(
-    within(table).queryByRole('columnheader', {name: 'Online'}),
-  ).not.toBeInTheDocument();
   expect(
     within(table).getByRole('row', {name: 'Jun 1–7 98'}),
   ).toBeInTheDocument();
   fireEvent.click(online);
-  expect(online).toHaveAttribute('aria-pressed', 'true');
+  expect(online).toBeChecked();
   expect(
     within(table).getByRole('row', {name: 'Jun 1–7 148 98'}),
   ).toBeInTheDocument();

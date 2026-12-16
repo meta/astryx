@@ -22,6 +22,7 @@ import type {ExampleEntry} from '../../generated/exampleRegistry';
 import {ExampleBlock} from '../component-detail/ExampleBlock';
 import type {LiveOrdersStep} from './foundations-examples/LiveOrdersPreview';
 import type {OrderChartState} from './foundations-examples/OrderStates';
+import {exploreOrdersSource} from './exploreOrdersSource';
 import {orderStateSource} from './orderStateSource';
 
 const ExploreOrders = lazy(
@@ -39,10 +40,7 @@ type Lesson = (typeof lessons)[number]['value'];
 
 export function LayoutDemoBlock({entry}: {entry: ExampleEntry}) {
   const [lesson, setLesson] = useState<Lesson>('selection');
-  const source = entry.source.replace(
-    "lesson = 'selection'",
-    `lesson = '${lesson}'`,
-  );
+  const source = exploreOrdersSource(entry.source, lesson);
 
   return (
     <ExampleBlock
