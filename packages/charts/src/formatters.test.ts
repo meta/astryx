@@ -371,3 +371,94 @@ describe('fullNumber()', () => {
     expect(typeof typeOnly).toBe('function');
   });
 });
+
+// The ES2022 lib types lack `signDisplay: 'negative'` (ES2023).
+const negativeSignOnly = {
+  signDisplay: 'negative',
+} as unknown as Intl.NumberFormatOptions;
+
+function intlWithoutNegativeZero(
+  locale: Locale,
+  value: number,
+  options?: Intl.NumberFormatOptions,
+): string {
+  return new Intl.NumberFormat(locale, {
+    ...options,
+    ...negativeSignOnly,
+  }).format(value);
+}
+
+const compactOptions = {notation: 'compact', maximumFractionDigits: 1} as const;
+const percentOptions = {style: 'percent', maximumFractionDigits: 1} as const;
+
+describe('a value that reads as zero', () => {
+  it.each([
+    ['compactNumber', -0.04, '0', '-0.1'],
+    ['percent', -0.00004, '0%', '-0.1%'],
+    ['fullNumber()', -0.0004, '0', '-0.001'],
+  ] as const)(
+    '%s writes %d as %s and keeps the sign once a digit shows',
+    (name, roundsToZero, zeroText, signedText) => {
+      const format = {
+        compactNumber: (v: number) => compactNumber(v, 'en-US'),
+        percent: (v: number) => percent(v, 'en-US'),
+        'fullNumber()': (v: number) => fullNumber()(v, 'en-US'),
+      }[name];
+      const nearestSigned = {
+        compactNumber: -0.05,
+        percent: -0.0005,
+        'fullNumber()': -0.0005,
+      }[name];
+      expect(format(roundsToZero)).toBe(zeroText);
+      expect(format(-0)).toBe(zeroText);
+      expect(format(nearestSigned)).toBe(signedText);
+      expect(format(0)).toBe(zeroText);
+    },
+  );
+
+  it.each(['en-US', 'de-DE', 'ar-EG'] as const)(
+    'matches Intl signDisplay negative in %s',
+    locale => {
+      for (const value of [-0, -0.0004, -0.04, -0.05, -1234.5, 0, 1234.5]) {
+        expect(compactNumber(value, locale)).toBe(
+          intlWithoutNegativeZero(locale, value, compactOptions),
+        );
+        expect(percent(value / 100, locale)).toBe(
+          intlWithoutNegativeZero(locale, value / 100, percentOptions),
+        );
+        expect(fullNumber()(value, locale)).toBe(
+          intlWithoutNegativeZero(locale, value),
+        );
+        expect(fullNumber({minimumFractionDigits: 2})(value, locale)).toBe(
+          intlWithoutNegativeZero(locale, value, {minimumFractionDigits: 2}),
+        );
+      }
+      expect(compactNumber(-0.04, locale)).not.toMatch(/[-\u2212]/);
+      expect(fullNumber()(-0.0004, locale)).not.toMatch(/[-\u2212]/);
+    },
+  );
+
+  it('keeps the minimum fraction digits of fullNumber()', () => {
+    const format = fullNumber({minimumFractionDigits: 2});
+    expect(format(-0.0004, 'en-US')).toBe('0.00');
+    expect(format(-0.0005, 'en-US')).toBe('-0.001');
+  });
+
+  it('puts no sign before the currency symbol', () => {
+    expect(currency('$', 'en-US')(-0.0001)).toBe('$0');
+    expect(currency('$')(-0.0001, 'en-US')).toBe('$0');
+    expect(currency('$', 'en-US')(-0)).toBe('$0');
+    expect(currency('€', 'de-DE')(-0.0004)).toBe(
+      `€${new Intl.NumberFormat('de-DE').format(0)}`,
+    );
+    expect(currency('$', 'ar-EG')(-0.0001)).toBe(
+      `$${new Intl.NumberFormat('ar-EG').format(0)}`,
+    );
+    expect(currency('$', 'en-US')(-0.001)).toBe('-$0.001');
+    expect(currency('$', 'en-US')(-0.0005)).toBe('-$0.001');
+    expect(currency('$', 'en-US')(0)).toBe('$0');
+    expect(currency('$', 'en-US')(-6200)).toBe(
+      `-$${compactIntl('en-US', 6200)}`,
+    );
+  });
+});

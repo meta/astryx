@@ -78,7 +78,9 @@ The package also exports these helpers:
 The formatters are `ChartValueFormat` functions, so you can pass them to a
 series `formatValue`, `Chart`'s `formatXValue` or `ChartAxis`'s `formatTick`.
 Each returns `undefined` for a `null` or `undefined` value, which reads "No
-data", and returns any other value it cannot format as text unchanged.
+data", and returns any other value it cannot format as text unchanged. The
+number formatters write a negative value that rounds to zero without a minus
+sign, so `-0.0004` reads `0`, not `-0`.
 
 `ChartColorsAPI` has `categorical(n)`; `sequential[hue](n)` for `blue`,
 `shamrock`, `orange`, `pink`, `purple`, `red`, `teal`, `yellow` and `gray`;
