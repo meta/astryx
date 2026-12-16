@@ -20,6 +20,7 @@ import {cleanup, render} from '@testing-library/react';
 import {createElement, type ReactElement} from 'react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import DocPage from '../app/(docs)/docs/[topic]/page';
+import {buildOutline} from '../components/docs/docOutline';
 import {components} from '../generated/componentRegistry';
 import {docTopics, type DocSection} from '../generated/docsRegistry';
 
@@ -38,7 +39,8 @@ vi.mock('@stylexjs/stylex', () => ({
   when: {ancestor: () => ':hover', descendant: () => ':hover'},
 }));
 vi.mock('../components/component-detail/ExampleBlock', () => ({
-  ExampleBlock: () => null,
+  ExampleBlock: ({entry}: {entry: {anchorId?: string}}) =>
+    createElement('div', {id: entry.anchorId}),
 }));
 vi.mock('../components/docs/LayoutDemoBlock', () => ({
   LayoutDemoBlock: () => null,
@@ -70,9 +72,9 @@ describe('a docs page', () => {
 });
 
 const TABBED_PAGES = [
-  {topic: 'visualization-styling', tabs: ['guidelines', 'implementation']},
+  {topic: 'data-visualization-styling', tabs: ['guidelines', 'implementation']},
   {
-    topic: 'visualization-layout-and-interactions',
+    topic: 'data-visualization-layout-and-interactions',
     tabs: ['guidelines', 'implementation'],
   },
 ] as const;
@@ -160,6 +162,91 @@ describe('a tabbed docs page', () => {
       });
     }
   }
+
+  it('keeps every internal link on the Data visualization pages and tabs valid', async () => {
+    const root = 'data-visualization';
+    const pages = docTopics.filter(
+      topic => topic.topic === root || topic.parent === root,
+    );
+    expect(pages).toHaveLength(5);
+    const views = new Map<
+      string,
+      {tab: string; ids: Set<string>; hrefs: string[]}[]
+    >();
+    for (const {topic} of pages) {
+      const tabs = TABBED_PAGES.find(page => page.topic === topic)?.tabs;
+      const viewTabs: string[] = tabs ? [...tabs] : [''];
+      if (topic === `${root}-styling`) {
+        viewTabs.push('tokens');
+      }
+      const page = (await DocPage({
+        params: Promise.resolve({topic}),
+      })) as ReactElement;
+      const results = [];
+      for (const tab of viewTabs) {
+        navigation.tab = tab;
+        const {container, unmount} = render(createElement('div', null, page));
+        results.push({
+          tab,
+          ids: new Set(
+            [...container.querySelectorAll('[id]')].map(element => element.id),
+          ),
+          hrefs: [...container.querySelectorAll('a[href]')].map(
+            link => link.getAttribute('href') ?? '',
+          ),
+        });
+        unmount();
+      }
+      views.set(`/docs/${topic}`, results);
+    }
+
+    for (const [path, pageViews] of views) {
+      for (const {tab, hrefs} of pageViews) {
+        for (const href of new Set(hrefs)) {
+          const context = `${path} (${tab || 'overview'}) → ${href}`;
+          if (href.startsWith('/components/')) {
+            expect(
+              COMPONENT_NAMES.has(href.slice('/components/'.length)),
+              context,
+            ).toBe(true);
+            continue;
+          }
+          if (!href.startsWith('/docs/') && !href.startsWith('#')) {
+            continue;
+          }
+          const url = new URL(href, `https://example.com${path}`);
+          const anchor = decodeURIComponent(url.hash.slice(1));
+          const targetTab =
+            url.searchParams.get('tab') ?? (href.startsWith('#') ? tab : null);
+          expect(url.pathname, context).not.toMatch(
+            /^\/docs\/visualization(?:-|$)/,
+          );
+          const targets = views.get(url.pathname);
+          if (targets) {
+            expect(
+              targets.some(
+                target =>
+                  (targetTab == null || target.tab === targetTab) &&
+                  (!anchor || target.ids.has(anchor)),
+              ),
+              context,
+            ).toBe(true);
+          } else {
+            const page = docTopics.find(
+              each => `/docs/${each.topic}` === url.pathname,
+            );
+            expect(page, context).toBeDefined();
+            if (anchor) {
+              expect(
+                buildOutline(page?.sections ?? []).outline.map(item => item.id),
+                context,
+              ).toContain(anchor);
+            }
+          }
+        }
+      }
+    }
+  });
 
   it('finds component code spans to check on the tabbed pages', () => {
     const total = TABBED_PAGES.flatMap(({topic: slug, tabs}) =>

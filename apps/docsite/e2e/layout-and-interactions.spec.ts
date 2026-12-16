@@ -2,7 +2,7 @@
 
 import {expect, test} from '@playwright/test';
 
-const guide = '/docs/visualization-layout-and-interactions';
+const guide = '/docs/data-visualization-layout-and-interactions';
 
 test('zero and missing values are visible without interacting with the chart', async ({
   page,
