@@ -10,7 +10,7 @@
  */
 
 import {readFileSync} from 'node:fs';
-import {createRef, type ComponentPropsWithRef} from 'react';
+import {createRef, useRef, type ComponentPropsWithRef} from 'react';
 import {describe, it, expect, onTestFinished, vi} from 'vitest';
 import {
   render,
@@ -39,6 +39,7 @@ import {
 } from '../utils/clickGuard';
 import {Badge} from '../Badge/Badge';
 import {useLongPress} from '../hooks/useLongPress';
+import {Item} from '../Item/Item';
 import {ButtonGroup} from '../ButtonGroup';
 import {InputGroup} from '../InputGroup';
 import {TextInput} from '../TextInput';
@@ -1617,6 +1618,43 @@ describe('Button long press under a finger', () => {
     advance(600);
     expect(holdMenu(document.body, 'mouse').defaultPrevented).toBe(false);
     expect(holdMenu(button, 'mouse').defaultPrevented).toBe(false);
+    pointer(button, 'pointerup');
+    advance(BROWSER_CLICK_WAIT_MS);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('prevents the long-press menu and clicks a Button once that an Item row delegates its press to, as on Android', () => {
+    runOnFakeClock();
+    makePointerCoarse();
+    const onClick = vi.fn();
+    function DelegatingRow() {
+      const ref = useRef<HTMLButtonElement>(null);
+      return (
+        <Item
+          label={<Button ref={ref} label="Open" onClick={onClick} />}
+          interactiveRef={ref}
+        />
+      );
+    }
+    render(<DelegatingRow />);
+    const label = screen.getByText('Open');
+    expect(longPress(label).defaultPrevented).toBe(true);
+    pointer(label, 'pointerup');
+    expect(onClick).toHaveBeenCalledTimes(1);
+    advance(BROWSER_CLICK_WAIT_MS);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a keyboard's menu on the focused Button during a finger's hold, and runs nothing at the lift", () => {
+    runOnFakeClock();
+    makePointerCoarse();
+    const onClick = vi.fn();
+    render(<Button label="Archive" onClick={onClick} />);
+    const button = screen.getByRole('button', {name: 'Archive'});
+    pointer(button, 'pointerdown');
+    advance(600);
+    // A keyboard's contextmenu (Shift+F10, the Menu key) has no pointer type.
+    expect(holdMenu(button, '').defaultPrevented).toBe(false);
     pointer(button, 'pointerup');
     advance(BROWSER_CLICK_WAIT_MS);
     expect(onClick).not.toHaveBeenCalled();
