@@ -10,7 +10,9 @@
  */
 
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
-import {createRef, Profiler, StrictMode} from 'react';
+import {act, createRef, Profiler, StrictMode} from 'react';
+import {hydrateRoot} from 'react-dom/client';
+import {renderToString} from 'react-dom/server';
 import {render, screen} from '@testing-library/react';
 import {SPINNER_ARC_FRACTION} from './spinnerRotor';
 import {Spinner} from './Spinner';
@@ -274,6 +276,60 @@ describe('Spinner', () => {
         '.astryx-spinner[data-size="xl"] {\n    --spinner-arc-fraction: 0.75;',
       );
     });
+
+    // The theme rule above lands on the element with the `spinner` target. The
+    // arc reads the fraction through inheritance, so the target must declare
+    // the default and no element between it and the arc may declare it again.
+    it.each([
+      ['without a label', undefined],
+      ['with a label', 'Saving'],
+    ])('draws the arc from a themed fraction %s', (_case, label) => {
+      const {container} = render(
+        <Spinner size="xl" label={label} data-testid="spinner" />,
+      );
+      const target = container.querySelector('.astryx-spinner');
+      expect(target).not.toBeNull();
+      expect(target?.getAttribute('data-size')).toBe('xl');
+      expect(Number(declaredValue(target!, '--spinner-arc-fraction'))).toBe(
+        SPINNER_ARC_FRACTION,
+      );
+      for (const inner of target!.querySelectorAll('*')) {
+        expect(declaredValue(inner, '--spinner-arc-fraction')).toBeNull();
+      }
+      const dash = declaredValue(circles().arc, 'stroke-dasharray') ?? '';
+      expect(dash.match(/var\(--spinner-arc-fraction\)/g)).toHaveLength(2);
+    });
+  });
+});
+
+describe('Spinner hydration', () => {
+  it.each([
+    ['without a label', undefined],
+    ['with a label', 'Saving'],
+  ])('hydrates %s and keeps the server markup', async (_case, label) => {
+    const app = <Spinner size="lg" label={label} />;
+    const host = document.createElement('div');
+    host.innerHTML = renderToString(app);
+    document.body.appendChild(host);
+    const serverArc = host.querySelectorAll('circle')[1];
+    const serverMarkup = host.innerHTML;
+    const consoleError = vi.spyOn(console, 'error');
+    let root: ReturnType<typeof hydrateRoot> | undefined;
+    try {
+      await act(async () => {
+        root = hydrateRoot(host, app, {
+          onRecoverableError: error => {
+            throw error;
+          },
+        });
+      });
+      expect(host.querySelectorAll('circle')[1]).toBe(serverArc);
+      expect(host.innerHTML).toBe(serverMarkup);
+      expect(consoleError).not.toHaveBeenCalled();
+    } finally {
+      act(() => root?.unmount());
+      host.remove();
+    }
   });
 });
 
