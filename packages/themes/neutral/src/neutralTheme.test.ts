@@ -660,6 +660,21 @@ describe('neutral Banner and destructive Button', () => {
 });
 
 describe('neutral theme component overrides', () => {
+  it('uses the semibold token for the selected row text', () => {
+    const css = generateThemeCSS(neutralTheme).component;
+    for (const component of [
+      'item',
+      'tree-list-item-label',
+      'command-palette-item',
+    ]) {
+      expect(neutralTheme.components?.[component]?.selected).toMatchObject({
+        fontWeight: 'var(--font-weight-semibold)',
+      });
+      expect(css).toContain(`.astryx-${component}[data-selected="selected"]`);
+    }
+    expect(css).toContain('font-weight: var(--font-weight-semibold)');
+  });
+
   it('keeps the roomier segmented-control inset height-neutral', () => {
     expect(neutralTheme.components?.['segmented-control']).toEqual({
       base: {padding: 'var(--spacing-1)'},

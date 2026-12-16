@@ -374,7 +374,14 @@ export const neutralTheme = defineTheme({
     item: {
       selected: {
         '--color-text-secondary': `light-dark(${neutral.light[30]}, ${neutral.dark[80]})`,
+        fontWeight: 'var(--font-weight-semibold)',
       },
+    },
+    'command-palette-item': {
+      selected: {fontWeight: 'var(--font-weight-semibold)'},
+    },
+    'tree-list-item-label': {
+      selected: {fontWeight: 'var(--font-weight-semibold)'},
     },
     'tree-list-item': {
       selected: {
