@@ -964,6 +964,14 @@ describe('value formats with the provider locale and calendar', () => {
         'Active',
         NO_DATA,
       ]);
+      hover(2);
+      expect(cardLeaves()).toEqual([
+        'Mar',
+        'Revenue',
+        NO_DATA,
+        'Active',
+        NO_DATA,
+      ]);
     });
 
     it('shows a blank band category as its category on the axis', () => {

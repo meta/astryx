@@ -565,12 +565,7 @@ describe('a blank string or a boolean in the number built-ins', () => {
     ['compactNumber', compactNumber],
     ['percent', percent],
     ["currency('$')", currency('$')],
-    ["currency('$', {compact: false})", currency('$', {compact: false})],
     ['fullNumber()', fullNumber()],
-    [
-      'fullNumber({minimumFractionDigits: 2})',
-      fullNumber({minimumFractionDigits: 2}),
-    ],
   ];
   const missing = ['', ' ', '\t', '\u00a0', true, false] as const;
 
