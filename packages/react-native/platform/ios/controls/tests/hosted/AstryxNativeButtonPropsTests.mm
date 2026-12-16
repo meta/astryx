@@ -10,6 +10,7 @@
 #import <UIKit/UIKit.h>
 
 #import "AstryxNativeButton.h"
+#import "AstryxPixelRounding.h"
 #import <react/renderer/components/AstryxPlatformSpec/Props.h>
 
 using namespace facebook::react;
@@ -153,7 +154,13 @@ static ButtonProps Clone(const ButtonProps &props)
   XCTAssertEqual([self measuresOf:two], 0, @"the second button with equal content measures nothing");
   XCTAssertTrue(CGSizeEqualToSize(first, second));
   CGSize fresh = [[self buttonOf:two] sizeThatFits:CGSizeMake(CGFLOAT_MAX, CGFLOAT_MAX)];
-  XCTAssertTrue(CGSizeEqualToSize(second, CGSizeMake(ceil(fresh.width), ceil(fresh.height))), @"the cached size is the measured size");
+  // Rounded up to the device pixel, not to whole points (AstryxPixelRounding.h): the same scale the view reads.
+  UIView *host = [self buttonOf:two];
+  CGFloat scale = host.traitCollection.displayScale > 0 ? host.traitCollection.displayScale : host.window.windowScene.screen.scale;
+  if (scale <= 0) scale = 1;
+  XCTAssertTrue(CGSizeEqualToSize(second, CGSizeMake(AstryxCeilToPixel(fresh.width, scale), AstryxCeilToPixel(fresh.height, scale))),
+                @"the cached size is the measured size, on the device pixel");
+  XCTAssertEqualWithAccuracy(second.height * scale, round(second.height * scale), 1e-6, @"a whole number of pixels");
 
   // Different content (a symbol, loading, another size) is its own entry.
   ButtonProps withIcon = Clone(previousTwo);

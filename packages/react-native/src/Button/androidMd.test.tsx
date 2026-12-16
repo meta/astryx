@@ -1,8 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Android Button md: Material 3's 40 dp common button, so two
- * md buttons stacked 8 dp apart (the Preview confirm's Open and Cancel) pad to the 48 dp touch floor by 4 dp each side and
+ * Android Button md, for a theme that sets no Button md height of its own (`size.buttonMd`): Material 3's 40 dp common
+ * button, so two
+ * md buttons stacked 8 dp apart (the embedder's confirm Open and Cancel) pad to the 48 dp touch floor by 4 dp each side and
  * their touch targets tile the 8 dp gap exactly: no overlap, a touch in the gap goes to the nearer one. At 32 dp
  * each would pad 8 dp and they would overlap by 8.
  */
@@ -19,14 +20,20 @@ import {hitSlopFor} from '../platform/hitTarget';
 const ANDROID_FLOOR = 48;
 
 describe('Android Button md', () => {
-  it('is 40 dp (Material 3); iOS keeps its token (under 40)', () => {
+  it("is 40 dp (Material 3) when the theme sets no Button md; iOS keeps its token (under 40); Neutral's is 34.333 on both", () => {
     const original = Platform.OS;
-    const heightOf = (os: 'ios' | 'android') => {
+    const heightOf = (
+      os: 'ios' | 'android',
+      theme: 'stone' | 'neutral' = 'stone',
+    ) => {
       Object.defineProperty(Platform, 'OS', {value: os, configurable: true});
       let t: ReactTestRenderer | undefined;
       act(() => {
         t = renderer.create(
-          themedElement(<Button id="b" label="Go" onClick={() => undefined} />),
+          themedElement(
+            <Button id="b" label="Go" onClick={() => undefined} />,
+            {theme},
+          ),
         );
       });
       const host = findByTestID(t!.root, 'b');
@@ -41,6 +48,8 @@ describe('Android Button md', () => {
     try {
       expect(heightOf('android')).toBe(ANDROID_MD_BUTTON_HEIGHT);
       expect(heightOf('ios')).toBeLessThan(ANDROID_MD_BUTTON_HEIGHT);
+      expect(heightOf('android', 'neutral')).toBe(34.33);
+      expect(heightOf('ios', 'neutral')).toBe(34.33);
     } finally {
       Object.defineProperty(Platform, 'OS', {
         value: original,

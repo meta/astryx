@@ -149,6 +149,13 @@ export function tidy(n) {
 /** A CSS length → dp/pt (`px` × 1, `rem`/`em` × 16, unitless 0). */
 export function toPoints(value) {
   const text = String(value).trim();
+  // `calc(<length> / <number>)`: an exact fraction of a length (Neutral's phone Button md, `calc(103px / 3)`).
+  const fraction = text.match(/^calc\(\s*(-?\d*\.?\d+(?:px|rem|em))\s*\/\s*(\d*\.?\d+)\s*\)$/);
+  if (fraction) {
+    const divisor = Number(fraction[2]);
+    if (divisor === 0) throw new Error(`not a length: ${value}`);
+    return tidy(toPoints(fraction[1]) / divisor);
+  }
   const match = text.match(/^(-?\d*\.?\d+)(px|rem|em)?$/);
   if (!match) throw new Error(`not a length: ${value}`);
   const n = Number(match[1]);

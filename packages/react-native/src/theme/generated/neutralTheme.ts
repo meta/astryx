@@ -155,11 +155,11 @@ export const neutralTheme: ThemeDefinition = {
       dark: {
         font: {
           body: {
-            leading: 1.2941,
-            size: 17,
+            leading: 1.5,
+            size: 16,
           },
           code: {
-            leading: 1.3125,
+            leading: 1.5,
             size: 16,
           },
           display2: {
@@ -171,36 +171,36 @@ export const neutralTheme: ThemeDefinition = {
             size: 30,
           },
           heading1: {
-            leading: 1.2143,
-            size: 28,
+            leading: 1.3846,
+            size: 26,
           },
           heading2: {
-            leading: 1.2727,
+            leading: 1.4545,
             size: 22,
           },
           heading3: {
-            leading: 1.25,
-            size: 20,
+            leading: 1.4737,
+            size: 19,
           },
           heading4: {
-            leading: 1.2941,
-            size: 17,
+            leading: 1.5,
+            size: 16,
           },
           heading5: {
-            leading: 1.3333,
-            size: 15,
+            leading: 1.4286,
+            size: 14,
           },
           heading6: {
-            leading: 1.3846,
-            size: 13,
+            leading: 1.6667,
+            size: 12,
           },
           label: {
-            leading: 1.2941,
-            size: 17,
+            leading: 1.5,
+            size: 16,
           },
           large: {
-            leading: 1.25,
-            size: 20,
+            leading: 1.4737,
+            size: 19,
           },
           size: {
             base: 16,
@@ -216,11 +216,12 @@ export const neutralTheme: ThemeDefinition = {
             xs: 12,
           },
           supporting: {
-            leading: 1.3333,
-            size: 15,
+            leading: 1.4286,
+            size: 14,
           },
         },
         size: {
+          buttonMd: 34.3333,
           elementLg: 44,
           elementMd: 36,
           elementSm: 28,
@@ -229,11 +230,11 @@ export const neutralTheme: ThemeDefinition = {
       light: {
         font: {
           body: {
-            leading: 1.2941,
-            size: 17,
+            leading: 1.5,
+            size: 16,
           },
           code: {
-            leading: 1.3125,
+            leading: 1.5,
             size: 16,
           },
           display2: {
@@ -245,36 +246,36 @@ export const neutralTheme: ThemeDefinition = {
             size: 30,
           },
           heading1: {
-            leading: 1.2143,
-            size: 28,
+            leading: 1.3846,
+            size: 26,
           },
           heading2: {
-            leading: 1.2727,
+            leading: 1.4545,
             size: 22,
           },
           heading3: {
-            leading: 1.25,
-            size: 20,
+            leading: 1.4737,
+            size: 19,
           },
           heading4: {
-            leading: 1.2941,
-            size: 17,
+            leading: 1.5,
+            size: 16,
           },
           heading5: {
-            leading: 1.3333,
-            size: 15,
+            leading: 1.4286,
+            size: 14,
           },
           heading6: {
-            leading: 1.3846,
-            size: 13,
+            leading: 1.6667,
+            size: 12,
           },
           label: {
-            leading: 1.2941,
-            size: 17,
+            leading: 1.5,
+            size: 16,
           },
           large: {
-            leading: 1.25,
-            size: 20,
+            leading: 1.4737,
+            size: 19,
           },
           size: {
             base: 16,
@@ -290,11 +291,12 @@ export const neutralTheme: ThemeDefinition = {
             xs: 12,
           },
           supporting: {
-            leading: 1.3333,
-            size: 15,
+            leading: 1.4286,
+            size: 14,
           },
         },
         size: {
+          buttonMd: 34.3333,
           elementLg: 44,
           elementMd: 36,
           elementSm: 28,
@@ -324,16 +326,16 @@ export const neutralTheme: ThemeDefinition = {
             size: 30,
           },
           heading1: {
-            leading: 1.2857,
-            size: 28,
+            leading: 1.3846,
+            size: 26,
           },
           heading2: {
-            leading: 1.3333,
-            size: 24,
+            leading: 1.4545,
+            size: 22,
           },
           heading3: {
-            leading: 1.2727,
-            size: 22,
+            leading: 1.4737,
+            size: 19,
           },
           heading4: {
             leading: 1.5,
@@ -344,16 +346,16 @@ export const neutralTheme: ThemeDefinition = {
             size: 14,
           },
           heading6: {
-            leading: 1.3333,
+            leading: 1.6667,
             size: 12,
           },
           label: {
-            leading: 1.4286,
-            size: 14,
+            leading: 1.5,
+            size: 16,
           },
           large: {
-            leading: 1.2727,
-            size: 22,
+            leading: 1.4737,
+            size: 19,
           },
           size: {
             base: 16,
@@ -374,9 +376,10 @@ export const neutralTheme: ThemeDefinition = {
           },
         },
         size: {
-          elementLg: 48,
-          elementMd: 40,
-          elementSm: 32,
+          buttonMd: 34.3333,
+          elementLg: 44,
+          elementMd: 36,
+          elementSm: 28,
         },
       },
       light: {
@@ -398,16 +401,16 @@ export const neutralTheme: ThemeDefinition = {
             size: 30,
           },
           heading1: {
-            leading: 1.2857,
-            size: 28,
+            leading: 1.3846,
+            size: 26,
           },
           heading2: {
-            leading: 1.3333,
-            size: 24,
+            leading: 1.4545,
+            size: 22,
           },
           heading3: {
-            leading: 1.2727,
-            size: 22,
+            leading: 1.4737,
+            size: 19,
           },
           heading4: {
             leading: 1.5,
@@ -418,16 +421,16 @@ export const neutralTheme: ThemeDefinition = {
             size: 14,
           },
           heading6: {
-            leading: 1.3333,
+            leading: 1.6667,
             size: 12,
           },
           label: {
-            leading: 1.4286,
-            size: 14,
+            leading: 1.5,
+            size: 16,
           },
           large: {
-            leading: 1.2727,
-            size: 22,
+            leading: 1.4737,
+            size: 19,
           },
           size: {
             base: 16,
@@ -448,9 +451,10 @@ export const neutralTheme: ThemeDefinition = {
           },
         },
         size: {
-          elementLg: 48,
-          elementMd: 40,
-          elementSm: 32,
+          buttonMd: 34.3333,
+          elementLg: 44,
+          elementMd: 36,
+          elementSm: 28,
         },
       },
       when: {

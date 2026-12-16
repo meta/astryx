@@ -1,9 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 // Neutral's platform rules (docs/architecture/proposals/neutral-mobile-sizing.md; resolved by the generator from
-// scripts/theme/platform-rules.mjs): on iOS and Android the control heights and text roles follow the platform at every
-// width, nothing else in the theme moves, the web keeps core's sizes and type, and the header and tab bar draw with the
-// theme's shared phone values (CoreSizeScope), at every width.
+// scripts/theme/platform-rules.mjs): on iOS and Android the control heights are sm/md/lg 28/36/44, Button's md is 34.333
+// and the text roles take the theme's touch values, at every width; nothing else in the theme moves, the web keeps
+// core's sizes and type, and the header and tab bar draw with the theme's shared phone values (CoreSizeScope), at every
+// width.
 import React from 'react';
 import {Platform, StyleSheet} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
@@ -14,6 +15,10 @@ import type {
 } from 'react-test-renderer';
 import {mockNavigationHosts} from '../../platform/src/testing';
 import {Button} from '../Button/Button';
+import {IconButton} from '../IconButton/IconButton';
+import {SegmentedControl} from '../SegmentedControl/SegmentedControl';
+import {SegmentedControlItem} from '../SegmentedControl/SegmentedControlItem';
+import {Selector} from '../Selector/Selector';
 import {CoreSizeScope as RootCoreSizeScope} from '../index';
 import {CoreSizeScope as ThemeCoreSizeScope} from '../theme';
 import {NavigationRoot, createStack, createTabs} from '../navigation/index';
@@ -189,29 +194,42 @@ describe('Neutral platform layers', () => {
       rules.findIndex(rule => rule.when.platform === 'ios'),
     ).toBeGreaterThan(rules.findIndex(rule => rule.when.pointer === 'coarse'));
     withOS('ios', () => {
-      // The coarse-pointer rule alone gives body 16/24; the iOS rule after it gives 17/22.
-      expect(line(tokensFor(CORE, 'light', null, 390).font.body)).toBe('16/24');
-      expect(line(tokensFor(neutralTheme, 'light', null, 390).font.body)).toBe(
-        '17/22',
-      );
-    });
-    // A rule listed later wins on the leaves both set (the order the generator emits, the order the runtime folds).
-    const reordered: ThemeDefinition = {
-      ...neutralTheme,
-      adaptations: [rules[1]!, rules[0]!, rules[2]!],
-    };
-    withOS('ios', () =>
-      expect(line(tokensFor(reordered, 'light', null, 390).font.body)).toBe(
+      // The coarse-pointer rule leaves core's md (32); the iOS rule after it gives 36, and restates the touch body 16/24.
+      expect(tokensFor(CORE, 'light', null, 390).size.elementMd).toBe(32);
+      const phone = tokensFor(neutralTheme, 'light', null, 390);
+      expect([phone.size.elementMd, line(phone.font.body)]).toEqual([
+        36,
         '16/24',
-      ),
-    );
+      ]);
+    });
+    // A rule listed later wins on the leaves both set (the order the generator emits, the order the runtime folds): a
+    // coarse-pointer layer with another body, listed after the iOS rule, wins; listed before it, the iOS rule's wins.
+    const coarse = rules[0]!;
+    const otherBody: typeof coarse = {
+      ...coarse,
+      light: {...coarse.light, font: {...coarse.light.font, body: {size: 99}}},
+    };
+    const after: ThemeDefinition = {
+      ...neutralTheme,
+      adaptations: [rules[1]!, otherBody, rules[2]!],
+    };
+    const before: ThemeDefinition = {
+      ...neutralTheme,
+      adaptations: [otherBody, rules[1]!, rules[2]!],
+    };
+    withOS('ios', () => {
+      expect(tokensFor(after, 'light', null, 390).font.body.size).toBe(99);
+      expect(tokensFor(before, 'light', null, 390).font.body.size).toBe(16);
+    });
   });
 
   const SIZES: Record<OS | 'web', {sm: number; md: number; lg: number}> = {
     ios: {sm: 28, md: 36, lg: 44},
-    android: {sm: 32, md: 40, lg: 48},
+    android: {sm: 28, md: 36, lg: 44},
     web: {sm: 28, md: 32, lg: 36},
   };
+  /** Button's own md height (`size.buttonMd`): 103/3, the generator's four decimals. */
+  const BUTTON_MD = 34.3333;
   // Size / line height per role: heading 1–6, large, body, label, supporting, code.
   const ROLES = [
     'heading1',
@@ -226,47 +244,24 @@ describe('Neutral platform layers', () => {
     'supporting',
     'code',
   ] as const;
+  // The theme's touch type (its coarse-pointer rule), on iOS, Android and a phone-width browser alike.
+  const TOUCH_TYPE: readonly string[] = [
+    '26/36',
+    '22/32',
+    '19/28',
+    '16/24',
+    '14/20',
+    '12/20',
+    '19/28',
+    '16/24',
+    '16/24',
+    '14/20',
+    '16/24',
+  ];
   const TYPE: Record<OS | 'web', readonly string[]> = {
-    ios: [
-      '28/34',
-      '22/28',
-      '20/25',
-      '17/22',
-      '15/20',
-      '13/18',
-      '20/25',
-      '17/22',
-      '17/22',
-      '15/20',
-      '16/21',
-    ],
-    android: [
-      '28/36',
-      '24/32',
-      '22/28',
-      '16/24',
-      '14/20',
-      '12/16',
-      '22/28',
-      '16/24',
-      '14/20',
-      '14/20',
-      '16/24',
-    ],
-    // No platform layer: core's coarse-pointer phone type.
-    web: [
-      '26/36',
-      '22/32',
-      '19/28',
-      '16/24',
-      '14/20',
-      '12/20',
-      '19/28',
-      '16/24',
-      '16/24',
-      '14/20',
-      '16/24',
-    ],
+    ios: TOUCH_TYPE,
+    android: TOUCH_TYPE,
+    web: TOUCH_TYPE,
   };
 
   // The phone values every platform rule carries beyond what it names: the display roles and the type scale.
@@ -290,9 +285,17 @@ describe('Neutral platform layers', () => {
               md: tokens.size.elementMd,
               lg: tokens.size.elementLg,
             }).toEqual(SIZES[os]);
+            expect(tokens.size.buttonMd).toBe(BUTTON_MD);
             expect(ROLES.map(role => line(tokens.font[role]))).toEqual(
               TYPE[os],
             );
+            // Exactly the coarse-pointer rule's values, size and line height, where that rule no longer holds.
+            for (const role of ROLES) {
+              expect([role, tokens.font[role]]).toEqual([
+                role,
+                phone.font[role],
+              ]);
+            }
             // The large title (display-2) and the other display roles stay at the phone's, not the desktop's 35/44.
             expect(phoneExtras(tokens)).toEqual(phoneExtras(phone));
             expect(line(tokens.font.display2)).toBe('36/44');
@@ -338,26 +341,27 @@ describe('Neutral platform layers', () => {
   );
 
   it.each(['ios', 'android'] as const)(
-    "moves only the element heights and the text roles' size and line height (%s)",
+    "moves only the element heights and Button's md height; on a phone every text role is the theme's touch value (%s)",
     os => {
       withOS(os, () => {
         for (const mode of ['light', 'dark'] as const) {
           const after = tokensFor(neutralTheme, mode, null, 390);
           const before = tokensFor(CORE, mode, null, 390);
+          expect(before.size.buttonMd).toBeUndefined();
           const untouched = (t: typeof before) => ({
             ...t,
-            size: {...t.size, elementSm: 0, elementMd: 0, elementLg: 0},
-            font: {
-              ...t.font,
-              ...Object.fromEntries(
-                ROLES.map(role => [
-                  role,
-                  {...t.font[role], size: 0, leading: 0},
-                ]),
-              ),
+            size: {
+              ...t.size,
+              elementSm: 0,
+              elementMd: 0,
+              elementLg: 0,
+              buttonMd: 0,
             },
           });
           expect(untouched(after)).toEqual(untouched(before));
+          for (const role of ROLES) {
+            expect([role, after.font[role]]).toEqual([role, before.font[role]]);
+          }
           // Weights and the display roles are the theme's.
           for (const role of ROLES) {
             expect(after.font[role].weight).toBe(before.font[role].weight);
@@ -383,11 +387,15 @@ describe('Neutral platform layers', () => {
       after: Record<'sm' | 'md' | 'lg', number>;
     }
   > = {
-    // Before: core's 28/32/36; Android's md was already Material's 40 (ANDROID_MD_BUTTON_HEIGHT).
-    ios: {before: {sm: 28, md: 32, lg: 36}, after: {sm: 28, md: 36, lg: 44}},
+    // Before: core's 28/32/36; Android's md was Material's 40 (ANDROID_MD_BUTTON_HEIGHT, kept by a theme that sets no
+    // Button md). After: Button md is the theme's 34.333 (a.scaled keeps two decimals), sm and lg the element heights.
+    ios: {
+      before: {sm: 28, md: 32, lg: 36},
+      after: {sm: 28, md: 34.33, lg: 44},
+    },
     android: {
       before: {sm: 28, md: 40, lg: 36},
-      after: {sm: 32, md: 40, lg: 48},
+      after: {sm: 28, md: 34.33, lg: 44},
     },
   };
 
@@ -412,12 +420,49 @@ describe('Neutral platform layers', () => {
             after.unmount();
           });
         }
-        const field = render(
-          neutralTheme,
-          <TextInput label="Name" value="" onChange={noop} />,
-        );
-        expect(controlHeight(field)).toBeGreaterThanOrEqual(SIZES[os].md);
-        act(() => field.unmount());
+      });
+    },
+  );
+
+  it.each(['ios', 'android'] as const)(
+    'keeps every other md control at the md element height, 36, beside the 34.333 Button (%s)',
+    os => {
+      withOS(os, () => {
+        const controls: Record<string, React.ReactElement> = {
+          TextInput: <TextInput label="Name" value="" onChange={noop} />,
+          IconButton: (
+            <IconButton label="Add" icon="plus" size="md" onClick={noop} />
+          ),
+          Selector: (
+            <Selector
+              label="Fruit"
+              options={[
+                {value: 'apple', label: 'Apple'},
+                {value: 'pear', label: 'Pear'},
+              ]}
+              value="apple"
+              onChange={noop}
+            />
+          ),
+          SegmentedControl: (
+            <SegmentedControl label="View" value="a" onChange={noop}>
+              <SegmentedControlItem value="a" label="A" />
+              <SegmentedControlItem value="b" label="B" />
+            </SegmentedControl>
+          ),
+        };
+        const heights: Record<string, number> = {};
+        for (const [name, node] of Object.entries(controls)) {
+          const tree = render(neutralTheme, node);
+          heights[name] = controlHeight(tree);
+          act(() => tree.unmount());
+        }
+        expect(heights).toEqual({
+          TextInput: 36,
+          IconButton: 36,
+          Selector: 36,
+          SegmentedControl: 36,
+        });
       });
     },
   );
@@ -447,7 +492,7 @@ describe('Neutral platform layers', () => {
           </CoreSizeScope>
         </>,
       );
-      expect(seen.outside).toEqual({md: 36, body: 17, radius: 3});
+      expect(seen.outside).toEqual({md: 36, body: 16, radius: 3});
       expect(seen.inside).toEqual({md: 32, body: 16, radius: 3});
       act(() => tree.unmount());
     });
@@ -507,7 +552,7 @@ describe('Neutral platform layers', () => {
             tokens.font.body.size,
           ]).toEqual([28, 32, 36, 15]);
           // What the override leaves alone keeps the layer's value.
-          expect(tokens.font.label.size).toBe(os === 'ios' ? 17 : 14);
+          expect(tokens.font.label.size).toBe(16);
           // On a wide tablet too, where the platform rule holds alone; and over the phone values the rule carries.
           const wide = tokensFor(overridden, mode, null, 1366);
           expect([wide.size.elementMd, wide.font.body.size]).toEqual([32, 15]);

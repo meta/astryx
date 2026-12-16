@@ -235,6 +235,8 @@ export interface SizeTokens {
   readonly elementLg: number;
   readonly elementMd: number;
   readonly elementSm: number;
+  /** Button's own md height (`--size-button-md`), set by a platform rule (Neutral on iOS and Android); unset, Button md is `elementMd` (40 on Android). */
+  readonly buttonMd?: number;
 }
 
 /** Shadows: React Native `boxShadow` layers (New Architecture). */

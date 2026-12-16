@@ -293,7 +293,8 @@ export function OutlinedCards(): React.JSX.Element {
   is narrower) and `platform` (`'ios'`, `'android'` or `'web'`: the Astryx surface the bundle runs on; Safari on an
   iPhone is `'web'`). A later layer wins on the tokens both set, so put a platform layer after a width layer it refines.
   A platform layer holds at every width: give it every value the platform needs, including any a width-bound layer sets
-  that should stay on a wide tablet (Neutral's iOS and Android layers carry its phone display roles and type scale).
+  that should stay on a wide tablet (Neutral's iOS and Android layers carry its phone display roles, type scale and text
+  roles, its control heights sm/md/lg 28/36/44 and Button's md height `size.buttonMd`, 34.333).
   The library's header and tab bar draw without platform layers (`CoreSizeScope`), at the phone values, at every width.
   A rule may also carry `components` (the theme's `components` shape); React Native accepts it but does not apply it
   yet, and in development the provider warns once per theme and rule while such a rule holds.
