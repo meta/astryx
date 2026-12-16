@@ -201,17 +201,43 @@ export function ChartAxis({
     const roomCap = labelRoom ? labelRoom.caps[position] : margin[position];
     // The planner clamps the line limit to the lines the room cap holds.
     const maxLines = resolveMaxLabelLines(maxLabelLines);
-    const plan = planCategoryLabels({
-      edge: position,
-      labels,
-      length: isHorizontal ? width : height,
-      insetStart: isHorizontal ? margin.left : margin.top,
-      insetEnd: isHorizontal ? margin.right : margin.bottom,
-      roomCap,
-      maxLines,
-      maxTicks,
-      locale,
-    });
+    const plan = isHorizontal
+      ? planCategoryLabels({
+          edge: position,
+          labels,
+          length: width,
+          insetStart: margin.left,
+          insetEnd: margin.right,
+          roomCap,
+          maxLines,
+          maxTicks,
+          locale,
+        })
+      : planSideLabels();
+    function planSideLabels() {
+      // A side axis plans its bands at the plot height Chart gives it, which
+      // the top and bottom rooms do not change, so the rooms settle. Band
+      // offsets scale with the plot height; rounding keeps the plan the same
+      // across heights.
+      const planHeight = labelRoom
+        ? Math.min(height, labelRoom.sidePlotHeight)
+        : height;
+      const scale = height > 0 ? planHeight / height : 0;
+      return planCategoryLabels({
+        edge: position,
+        labels: labels.map(label => ({
+          ...label,
+          offset: Math.round(label.offset * scale * 1e6) / 1e6,
+        })),
+        length: planHeight,
+        insetStart: 0,
+        insetEnd: 0,
+        roomCap,
+        maxLines,
+        maxTicks,
+        locale,
+      });
+    }
     return {values, labels, plan};
   }, [
     scale,

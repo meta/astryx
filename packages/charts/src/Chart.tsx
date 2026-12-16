@@ -79,6 +79,7 @@ import {
   getNoRooms,
   getNoTargets,
   labelRoomCaps,
+  sideAxisPlotHeight,
   type ChartLabelRoomValue,
   type LabelRoomStore,
 } from './labelRoom';
@@ -390,14 +391,28 @@ export function Chart({
     () => labelRoomCaps(baseMargin, safeHeight, plotAreaWidth),
     [baseMargin, safeHeight, plotAreaWidth],
   );
+  const labelMargin = useMemo(
+    () => applyLabelRooms(baseMargin, labelRooms, labelCaps),
+    [baseMargin, labelRooms, labelCaps],
+  );
   const margin = useMemo(
     () =>
-      addTitleAllowance(applyLabelRooms(baseMargin, labelRooms, labelCaps), {
+      addTitleAllowance(labelMargin, {
         bottom: bottomAxisTitle,
         left: leftAxisTitle,
       }),
-    [baseMargin, labelRooms, labelCaps, bottomAxisTitle, leftAxisTitle],
+    [labelMargin, bottomAxisTitle, leftAxisTitle],
   );
+  const sidePlotHeight = sideAxisPlotHeight({
+    height: safeHeight,
+    base: baseMargin,
+    caps: labelCaps,
+    rooms: labelRooms,
+    allowance: {
+      top: margin.top - labelMargin.top,
+      bottom: margin.bottom - labelMargin.bottom,
+    },
+  });
   const rawInnerWidth = plotAreaWidth - margin.left - margin.right;
   const rawInnerHeight = safeHeight - margin.top - margin.bottom;
   const innerWidth = Number.isFinite(rawInnerWidth)
@@ -583,8 +598,13 @@ export function Chart({
   const hasCategoryScale =
     isBandScale(layout.xScale) || layout.yBandScale != null;
   const labelRoomValue = useMemo<ChartLabelRoomValue>(
-    () => ({store: labelStore, caps: labelCaps, anchorName: plotAnchorName}),
-    [labelStore, labelCaps, plotAnchorName],
+    () => ({
+      store: labelStore,
+      caps: labelCaps,
+      sidePlotHeight,
+      anchorName: plotAnchorName,
+    }),
+    [labelStore, labelCaps, sidePlotHeight, plotAnchorName],
   );
   const axisTitleFit = fitAxisTitles(axisTitles, innerWidth, innerHeight);
   const titleEntries = axisTitleEntries(axisTitles, (edge, axisTitle) =>

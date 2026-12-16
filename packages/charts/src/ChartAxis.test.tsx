@@ -48,6 +48,7 @@ import {
 } from './formatters';
 import {bar} from './marks/bar';
 import {line} from './marks/line';
+import {heatmapGL} from './marks/heatmapGL';
 import type {
   ChartContext,
   ChartPointerEvent,
@@ -1243,6 +1244,115 @@ describe('ChartAxis category label fit', () => {
     // A render with the same props reports the same rooms: no extra pass.
     rerender(makeChart());
     expect(commits - settled).toBe(1);
+  });
+
+  describe('two category axes (FR5, FR9, PR1)', () => {
+    // The heatmap draws on a canvas and places it from the svg's screen
+    // matrix; jsdom has neither.
+    const canvasProto = HTMLCanvasElement.prototype;
+    let originalGetContext: typeof canvasProto.getContext;
+    const svgProto = SVGElement.prototype as unknown as {
+      getScreenCTM?: () => unknown;
+    };
+    let hadGetScreenCTM: boolean;
+    beforeEach(() => {
+      originalGetContext = canvasProto.getContext;
+      canvasProto.getContext = vi.fn(
+        () => null,
+      ) as unknown as typeof canvasProto.getContext;
+      hadGetScreenCTM = 'getScreenCTM' in svgProto;
+      if (!hadGetScreenCTM) {
+        svgProto.getScreenCTM = () => null;
+      }
+    });
+    afterEach(() => {
+      canvasProto.getContext = originalGetContext;
+      if (!hadGetScreenCTM) {
+        delete svgProto.getScreenCTM;
+      }
+    });
+
+    const COLUMNS = ['Warehouse Data Storage 0', 'Center 1', 'Support 2'];
+    const ROWS = [
+      'Portal North 0',
+      'Customer Support Desk 1',
+      'Data Warehouse West 2',
+      'Mobile Device Fleet 3',
+      'Security Operations 4',
+      'Marketing Automation Hub 5',
+      'Developer Tools Bundle 6',
+      'Field Sales Region 7',
+      'Mon 8',
+    ];
+    const cells = ROWS.flatMap((row, r) =>
+      COLUMNS.map((column, c) => ({column, row, value: (r * 3 + c) % 7})),
+    );
+
+    function renderGrid(
+      edges: readonly ['top' | 'bottom', 'left' | 'right'],
+      height: number,
+      width: number,
+    ) {
+      // Each committed plot geometry: the plot origin and the axis offsets.
+      const geometries: string[] = [];
+      const recordCommit = () => {
+        const svg = document.querySelector('svg[role="img"]');
+        const geometry = [
+          svg?.querySelector(':scope > g')?.getAttribute('transform'),
+          ...Array.from(svg?.querySelectorAll('g[role="group"]') ?? [], group =>
+            group.getAttribute('transform'),
+          ),
+        ].join(' ');
+        if (geometries.at(-1) !== geometry) {
+          geometries.push(geometry);
+        }
+      };
+      const utils = render(
+        <Profiler id="grid" onRender={recordCommit}>
+          <Chart
+            data={cells}
+            xKey="column"
+            height={height}
+            series={[
+              heatmapGL({
+                xKey: 'column',
+                yKey: 'row',
+                valueKey: 'value',
+                colorRange: ['#ffffff', '#000000'],
+              }),
+            ]}
+            axes={
+              <>
+                <ChartAxis position={edges[0]} animated={false} />
+                <ChartAxis position={edges[1]} animated={false} />
+              </>
+            }
+          />
+        </Profiler>,
+      );
+      const before = geometries.length;
+      reportWidth(width);
+      return {...utils, passes: () => geometries.length - before};
+    }
+
+    it.each([
+      [['bottom', 'left'] as const, 183, 721],
+      [['top', 'left'] as const, 183, 721],
+      [['bottom', 'right'] as const, 183, 721],
+      [['bottom', 'left'] as const, 240, 390],
+      [['top', 'right'] as const, 160, 520],
+    ])(
+      'settles %j at %ipx tall and %ipx wide in a bounded number of passes',
+      (edges, height, width) => {
+        const {passes} = renderGrid(edges, height, width);
+        // The plot at its base insets, then at most three room changes: the
+        // side room with no top or bottom axis known, the side room with
+        // them known, and the top or bottom room for the new plot width.
+        expect(passes()).toBeLessThanOrEqual(4);
+        const side = screen.getByRole('group', {name: `${edges[1]} axis`});
+        expect(side.querySelectorAll('text').length).toBeGreaterThan(0);
+      },
+    );
   });
 
   it('keeps the data table row headers in the table text (AR1)', () => {

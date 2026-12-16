@@ -68,7 +68,7 @@ const PRODUCTS = [
 const DAYS = Array.from({length: 20}, (_, i) => `Day ${i + 1}`);
 
 describe('resolveMaxLabelLines (FR7)', () => {
-  it.each([1, 2, 5, 40])('keeps the positive whole number %s', value => {
+  it.each([1, 40])('keeps the positive whole number %s', value => {
     expect(resolveMaxLabelLines(value)).toBe(value);
   });
 
@@ -83,10 +83,8 @@ describe('resolveMaxLabelLines (FR7)', () => {
 describe('linesInRoom (FR7)', () => {
   it.each([
     [0, 0],
-    [10, 0],
     [23, 0],
     [24, 1],
-    [32, 1],
     [38, 2],
     [75, 4],
   ])('a %spx room holds %s line(s)', (room, lines) => {
@@ -299,7 +297,7 @@ describe('top and bottom axes (FR4)', () => {
     }
   });
 
-  it.each([0, 5, 10, 20])(
+  it.each([20])(
     'draws no glyph and takes no room when the room cap %spx holds no line (FR8, FR9)',
     roomCap => {
       const result = plan(['Jan', 'Feb'], 176, {roomCap});

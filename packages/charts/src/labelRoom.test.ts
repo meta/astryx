@@ -15,6 +15,7 @@ import {
   applyLabelRooms,
   createLabelRoomStore,
   labelRoomCaps,
+  sideAxisPlotHeight,
   type AxisLabelReport,
 } from './labelRoom';
 
@@ -125,5 +126,51 @@ describe('labelRoomCaps and applyLabelRooms (FR9, DEC-7)', () => {
       bottom: 32,
       left: 180,
     });
+  });
+});
+
+describe('sideAxisPlotHeight (FR5, PR1)', () => {
+  const caps = labelRoomCaps(BASE, 300, 600);
+  const allowance = {top: 0, bottom: 0};
+
+  it('keeps the base inset of a top or bottom edge without a category axis', () => {
+    expect(
+      sideAxisPlotHeight({height: 300, base: BASE, caps, rooms: {}, allowance}),
+    ).toBe(300 - 24 - 32);
+  });
+
+  it('takes the cap of a top or bottom edge with a category axis, whatever its room', () => {
+    for (const room of [0, 40, 75]) {
+      expect(
+        sideAxisPlotHeight({
+          height: 300,
+          base: BASE,
+          caps,
+          rooms: {bottom: room, left: 90},
+          allowance,
+        }),
+      ).toBe(300 - 24 - 75);
+    }
+  });
+
+  it('subtracts the title allowance and never goes below zero', () => {
+    expect(
+      sideAxisPlotHeight({
+        height: 300,
+        base: BASE,
+        caps,
+        rooms: {top: 10, bottom: 10},
+        allowance: {top: 0, bottom: 24},
+      }),
+    ).toBe(300 - 75 - 75 - 24);
+    expect(
+      sideAxisPlotHeight({
+        height: 40,
+        base: BASE,
+        caps,
+        rooms: {bottom: 10},
+        allowance,
+      }),
+    ).toBe(0);
   });
 });

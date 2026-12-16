@@ -209,10 +209,39 @@ export function applyLabelRooms(
   };
 }
 
+/**
+ * The plot height that a left or right category axis plans its bands with:
+ * the height left when each top or bottom edge with a category axis takes
+ * its room cap. The real plot is never shorter, and the value does not
+ * depend on the top and bottom rooms, so a side axis's room cannot feed back
+ * into itself through them.
+ */
+export function sideAxisPlotHeight({
+  height,
+  base,
+  caps,
+  rooms,
+  allowance,
+}: {
+  /** The chart's outer height. */
+  height: number;
+  base: ChartMargin;
+  caps: ChartMargin;
+  rooms: EdgeRooms;
+  /** The title allowance outside each edge's label room. */
+  allowance: {readonly top: number; readonly bottom: number};
+}): number {
+  const top = rooms.top == null ? base.top : caps.top;
+  const bottom = rooms.bottom == null ? base.bottom : caps.bottom;
+  return Math.max(0, height - top - bottom - allowance.top - allowance.bottom);
+}
+
 export interface ChartLabelRoomValue {
   readonly store: LabelRoomStore;
   /** Each edge's room cap. */
   readonly caps: ChartMargin;
+  /** The plot height that left and right category axes plan with. */
+  readonly sidePlotHeight: number;
   /** The svg's CSS anchor name, which label targets position from. */
   readonly anchorName: string;
 }
