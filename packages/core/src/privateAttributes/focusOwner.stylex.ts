@@ -30,6 +30,11 @@ export const focusOwnerGroupProps = {
 const OWNER_FOCUSED =
   ':has(> [data-astryx-focus-owner]:focus-visible, > [data-astryx-focus-owner="group"] > [data-astryx-focus-owner]:focus-visible)';
 
+const statusFocusColor = {
+  default: focusVars['--focus-outline-color'],
+  '@media (forced-colors: active)': 'Highlight',
+} as const;
+
 // Rings only for the wrapper's own marked control: a direct child, or a child of
 // a marked cell. Every other control rings itself, and a nested component's
 // owner never rings this wrapper. Every condition of each
@@ -53,6 +58,19 @@ const styles = stylex.create({
     outlineOffset: {
       default: '0',
       [OWNER_FOCUSED]: focusVars['--focus-outline-offset'],
+    },
+  },
+  statusOutlineColor: {
+    outlineColor: {default: null, [OWNER_FOCUSED]: statusFocusColor},
+  },
+  statusEdge: {
+    borderColor: {
+      default: 'var(--_status-text-entry-border)',
+      [OWNER_FOCUSED]: statusFocusColor,
+    },
+    outlineOffset: {
+      default: '0',
+      [OWNER_FOCUSED]: `calc(-1 * ${focusVars['--focus-outline-width']})`,
     },
   },
   // The same ring, drawn as an overlay pseudo-element above the wrapper's
@@ -92,6 +110,15 @@ const styles = stylex.create({
 
 /** The wrapper's focus ring. */
 export const focusWithinOwner = styles.focusWithinOwner;
+
+/** A status field uses the same owner's outline, with system Highlight. */
+export const focusWithinOwnerStatus = [
+  styles.focusWithinOwner,
+  styles.statusOutlineColor,
+] as const;
+
+/** Move that outline to the border when another visible status cue stays. */
+export const focusWithinOwnerStatusEdge = styles.statusEdge;
 
 /** The wrapper's focus ring, drawn above the wrapper's content. */
 export const focusWithinOwnerOverlay = styles.focusWithinOwnerOverlay;

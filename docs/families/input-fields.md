@@ -13,6 +13,8 @@ review_triggers: [behavior, layout, theming, accessibility]
 verified_by:
   [
     packages/core/src/Field/Field.test.tsx,
+    packages/core/src/Field/__tests__/StatusFieldFocus.test.tsx,
+    packages/core/src/Field/__tests__/StatusFieldFocus.a11y.chromium.spec.ts,
     packages/core/src/InputGroup/InputGroup.test.tsx,
     packages/core/src/TextInput/TextInput.test.tsx,
     packages/core/src/Selector/Selector.test.tsx,
@@ -230,6 +232,16 @@ another implementation helper.
   `detached` or a component-owned placement. Direct FieldStatus continues to
   support only `attached` and `detached`; Field consumes `tooltip` before
   rendering it.
+- **FR8a — Text entry keeps focus and status distinguishable.** In standalone,
+  enabled TextInput and TextArea, and in the standalone, enabled, non-busy
+  pointer DateInput, the text editor owns its keyboard focus indicator. Clear,
+  status, and calendar buttons keep their own indicators and do not light the
+  field. If an on-field status icon or visible status message remains, the focus
+  color replaces the status-colored edge. Otherwise the status edge remains
+  and the shared outline sits outside it. The focus cue uses system Highlight
+  in forced colors. Disabled, grouped, and status-free fields keep their own
+  focus treatments. Other input components and DateInput presentations are
+  outside this rule.
 - **FR9 — The focus-zoom floor is iOS-specific.** A text-entry control that uses
   the family focus-zoom guard MUST resolve its editable text to at least 16 CSS
   px on the supported iOS touch path. Android, desktop touch, and other non-iOS

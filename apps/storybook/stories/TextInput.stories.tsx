@@ -441,6 +441,17 @@ export const StatusWithoutMessage: Story = {
   },
 };
 
+export const DetachedStatusWithoutMessage: Story = {
+  render: () => (
+    <TextInput
+      label="Field"
+      value=""
+      statusVariant="detached"
+      status={{type: 'warning'}}
+    />
+  ),
+};
+
 export const StatusVariations: Story = {
   render: () => {
     const [error, setError] = useState('invalid@');

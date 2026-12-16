@@ -24,7 +24,6 @@ import {
   durationVars,
   easeVars,
   borderVars,
-  focusVars,
   sizeVars,
   typeScaleVars,
 } from '../theme/tokens.stylex';
@@ -177,15 +176,6 @@ export const inputRowStepperSizeStyles = stylex.create({
   },
 });
 
-/** Keyboard focus can take over the edge only when the field still shows status. */
-const focusWithStatusCue =
-  ':is(:focus-visible, :has(:focus-visible)):where(:not(:disabled, [aria-disabled="true"], :has(> :disabled, > [aria-disabled="true"]))):has(> .astryx-input-status-icon, > button > .astryx-input-status-icon, + .astryx-field-status)';
-const focusVisibleInField = ':is(:focus-visible, :has(:focus-visible))';
-const focusEdgeColor = {
-  default: focusVars['--focus-outline-color'],
-  '@media (forced-colors: active)': 'Highlight',
-} as const;
-
 /**
  * Status border colors for input wrappers.
  * Keyed by InputStatusType. Under forced colors a focused field's border is
@@ -200,7 +190,6 @@ export const inputStatusBorderStyles = stylex.create({
         default: colorVars['--color-border-warning'],
         '@media (forced-colors: active)': 'Highlight',
       },
-      [focusWithStatusCue]: focusEdgeColor,
     },
   },
   error: {
@@ -210,7 +199,6 @@ export const inputStatusBorderStyles = stylex.create({
         default: colorVars['--color-border-error'],
         '@media (forced-colors: active)': 'Highlight',
       },
-      [focusWithStatusCue]: focusEdgeColor,
     },
   },
   success: {
@@ -220,58 +208,53 @@ export const inputStatusBorderStyles = stylex.create({
         default: colorVars['--color-border-success'],
         '@media (forced-colors: active)': 'Highlight',
       },
-      [focusWithStatusCue]: focusEdgeColor,
     },
   },
 });
 
-// Draw one stroke at the edge when a status icon or message remains visible.
-// Otherwise move the stroke outside so it cannot obscure the status border.
-const statusFocus = {
-  outline: {
-    default: 'none',
-    [focusVisibleInField]: {
-      default: `${focusVars['--focus-outline-width']} ${focusVars['--focus-outline-style']} ${focusVars['--focus-outline-color']}`,
-      '@media (forced-colors: active)': `${focusVars['--focus-outline-width']} ${focusVars['--focus-outline-style']} Highlight`,
-    },
-  },
-  outlineOffset: {
-    default: null,
-    [focusVisibleInField]: focusVars['--focus-outline-offset'],
-    [focusWithStatusCue]: `calc(-1 * ${focusVars['--focus-outline-width']})`,
-  },
-} as const;
-
-/** Status hover shadows and keyboard outline for enabled field wrappers. */
+/**
+ * Status hover shadow styles for input wrappers. Each keeps the base focus
+ * ring.
+ * Keyed by InputStatusType.
+ */
 export const inputStatusHoverShadowStyles = stylex.create({
   warning: {
-    ...statusFocus,
     boxShadow: {
       default: 'none',
       ':hover:not(:focus-within):where(:not(:disabled,[aria-disabled="true"]))':
         {
           '@media (hover: hover)': shadowVars['--shadow-inset-warning'],
         },
+      // This boxShadow replaces the base one whole, so it keeps the base
+      // focus ring: the status border does not change on focus, and the ring
+      // is the only sign of keyboard focus.
+      ':focus-within': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
     },
   },
   error: {
-    ...statusFocus,
     boxShadow: {
       default: 'none',
       ':hover:not(:focus-within):where(:not(:disabled,[aria-disabled="true"]))':
         {
           '@media (hover: hover)': shadowVars['--shadow-inset-error'],
         },
+      // This boxShadow replaces the base one whole, so it keeps the base
+      // focus ring: the status border does not change on focus, and the ring
+      // is the only sign of keyboard focus.
+      ':focus-within': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
     },
   },
   success: {
-    ...statusFocus,
     boxShadow: {
       default: 'none',
       ':hover:not(:focus-within):where(:not(:disabled,[aria-disabled="true"]))':
         {
           '@media (hover: hover)': shadowVars['--shadow-inset-success'],
         },
+      // This boxShadow replaces the base one whole, so it keeps the base
+      // focus ring: the status border does not change on focus, and the ring
+      // is the only sign of keyboard focus.
+      ':focus-within': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
     },
   },
 });
@@ -290,7 +273,6 @@ export const inputStatusFocusWithinStyles = stylex.create({
         default: colorVars['--color-border-warning'],
         '@media (forced-colors: active)': 'Highlight',
       },
-      [focusWithStatusCue]: focusEdgeColor,
     },
   },
   error: {
@@ -300,7 +282,6 @@ export const inputStatusFocusWithinStyles = stylex.create({
         default: colorVars['--color-border-error'],
         '@media (forced-colors: active)': 'Highlight',
       },
-      [focusWithStatusCue]: focusEdgeColor,
     },
   },
   success: {
@@ -310,7 +291,6 @@ export const inputStatusFocusWithinStyles = stylex.create({
         default: colorVars['--color-border-success'],
         '@media (forced-colors: active)': 'Highlight',
       },
-      [focusWithStatusCue]: focusEdgeColor,
     },
   },
 });
