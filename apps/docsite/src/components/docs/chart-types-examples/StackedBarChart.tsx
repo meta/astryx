@@ -3,7 +3,6 @@
 'use client';
 
 import {Chart, ChartAxis, ChartGrid, bar} from '@astryxdesign/charts';
-import {useTheme} from '@astryxdesign/core/theme';
 
 const data = [
   {product: 'Sneakers', online: 64, store: 30},
@@ -12,13 +11,9 @@ const data = [
 ];
 
 export default function StackedBarChart() {
-  const {mode, token} = useTheme();
-  const isDark = mode === 'dark';
-  const online = token(isDark ? '--color-data-blue-3' : '--color-data-blue-4');
-  const store = token(isDark ? '--color-data-blue-1' : '--color-data-blue-3');
   const series = [
-    bar('online', {label: 'Online', stack: 'orders', color: online}),
-    bar('store', {label: 'In-store', stack: 'orders', color: store}),
+    bar('online', {label: 'Online', stack: 'orders'}),
+    bar('store', {label: 'In-store', stack: 'orders'}),
   ];
 
   return (
