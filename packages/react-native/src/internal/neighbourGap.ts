@@ -3,38 +3,27 @@
 /**
  * @file src/internal/neighbourGap.ts
  * @input The gap a container leaves between its children (Stack, HStack, VStack publish it)
- * @output NeighbourGapContext and `useNeighbourGap`, the gap around a control per axis
+ * @output NeighbourGapContext and `useNeighbourGap`, the gap to a control's known neighbours per axis
  * @position Read by Button and IconButton so their touch padding (platform/hitTarget.ts) stays within half the gap to
  *   their neighbours.
  */
 import React from 'react';
 
-/** The space between a control and its neighbours, per axis, in dp. */
-export interface NeighbourGap {
-  readonly horizontal: number;
-  readonly vertical: number;
-}
-
 /**
- * The gap a container leaves between its children, per axis. An axis without a value has no known neighbour spacing;
- * the reader takes its own default there.
+ * The gap a container leaves between its children, per axis, in dp. An axis without a value has no known neighbour on
+ * that axis.
  */
-export interface PublishedNeighbourGap {
+export interface NeighbourGap {
   readonly horizontal?: number | undefined;
   readonly vertical?: number | undefined;
 }
 
-export const NeighbourGapContext =
-  React.createContext<PublishedNeighbourGap | null>(null);
+export const NeighbourGapContext = React.createContext<NeighbourGap | null>(
+  null,
+);
 NeighbourGapContext.displayName = 'AstryxNeighbourGapContext';
 
-/**
- * The gap around a control: what the nearest container publishes, and `fallback` on every axis it leaves open (the
- * container is then unknown, for example a plain View with margins).
- */
-export function useNeighbourGap(fallback: number): NeighbourGap {
-  const published = React.useContext(NeighbourGapContext);
-  const horizontal = published?.horizontal ?? fallback;
-  const vertical = published?.vertical ?? fallback;
-  return React.useMemo(() => ({horizontal, vertical}), [horizontal, vertical]);
+/** The gap the nearest container publishes around a control; undefined outside one (no known neighbours). */
+export function useNeighbourGap(): NeighbourGap | undefined {
+  return React.useContext(NeighbourGapContext) ?? undefined;
 }

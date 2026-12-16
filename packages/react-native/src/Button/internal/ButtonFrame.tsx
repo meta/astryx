@@ -219,8 +219,7 @@ export function ButtonFrame(props: ButtonFrameProps): React.JSX.Element {
 
   // One ref serves the hit floor, the audit and the tooltip anchor (rn-library.md section 3.2).
   const ref = React.useRef<HostInstance>(null);
-  // Outside a container that publishes its gap, the neighbours are assumed the theme's standard gap (space.s2) away.
-  const neighbourGap = useNeighbourGap(a.tokens.space.s2);
+  const neighbourGap = useNeighbourGap();
   const hitSlop = useHitSlop(ref, neighbourGap);
   useTargetAudit(ref, {component, hitSlop});
   // An owner that wants screen-reader focus here (AlertDialog's Cancel) learns the view through context.

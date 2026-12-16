@@ -4,8 +4,8 @@
  * Hit-target padding (rn-library.md section 3.4; proposal B §5.3). `hitSlopFor` pads a frame to
  * MIN_TOUCH_TARGET on each axis, split evenly (the `(44 - side) / 2` arithmetic of the Swift HitArea).
  * `useHitSlop(ref)` measures the pressable after layout; `useHitSlopLayout()` does the same from `onLayout`
- * and also follows later size changes. With a gap (internal/neighbourGap.ts), the padding on an axis stays within half the gap to the
- * neighbours on that axis, so two padded controls never share touch area.
+ * and also follows later size changes. Given the gap to known neighbours (internal/neighbourGap.ts), the padding on an
+ * axis stays within half that gap, so two padded controls never share touch area.
  */
 import {useCallback, useLayoutEffect, useState} from 'react';
 import type React from 'react';

@@ -19,7 +19,7 @@ import type {RNBaseProps} from '../../contract/base';
 import {baseTargetProps} from '../../internal/base';
 import {
   NeighbourGapContext,
-  type PublishedNeighbourGap,
+  type NeighbourGap,
 } from '../../internal/neighbourGap';
 import {useAstryx} from '../../theme/useAstryx';
 import {spaceValue, useStackStyles, type SpaceStep} from '../Stack.styles';
@@ -156,7 +156,7 @@ export function StackFrame({
   const crossGap = hasSiblings && wrap !== 'nowrap' ? between : undefined;
   const horizontalGap = flow === 'row' ? mainGap : crossGap;
   const verticalGap = flow === 'row' ? crossGap : mainGap;
-  const neighbourGap = React.useMemo<PublishedNeighbourGap>(
+  const neighbourGap = React.useMemo<NeighbourGap>(
     () => ({horizontal: horizontalGap, vertical: verticalGap}),
     [horizontalGap, verticalGap],
   );

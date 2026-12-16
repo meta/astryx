@@ -1,8 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * A Button's touch padding between neighbours: each side pads at most half the gap to the next control, so stacked
- * Buttons never share touch area at any gap, and each pads as far toward the floor as the gap allows.
+ * A Button's touch padding between neighbours in a stack: each side pads at most half the gap to the next control, so
+ * stacked Buttons never share touch area at any gap, and each pads as far toward the floor as the gap allows. Without a
+ * known neighbour the padding meets the floor as before.
  */
 import React from 'react';
 import {Platform, Text} from 'react-native';
@@ -77,14 +78,10 @@ describe('Button touch padding between stacked neighbours', () => {
 });
 
 describe('the gap a stack publishes to its children', () => {
-  type Seen = {gap: NeighbourGap; s2: number; s4: number};
+  type Seen = {gap: NeighbourGap | undefined; s4: number};
   function Probe({onValue}: {onValue: (seen: Seen) => void}) {
     const a = useAstryx();
-    onValue({
-      gap: useNeighbourGap(a.tokens.space.s2),
-      s2: a.tokens.space.s2,
-      s4: a.tokens.space.s4,
-    });
+    onValue({gap: useNeighbourGap(), s4: a.tokens.space.s4});
     return null;
   }
   const seenIn = (node: (probe: React.ReactElement) => React.ReactElement) => {
@@ -99,14 +96,14 @@ describe('the gap a stack publishes to its children', () => {
     return seen!;
   };
 
-  it('a VStack gives its children its gap vertically; the other axis takes the standard gap', () => {
+  it('a VStack gives its children its gap vertically; the other axis has no known neighbour', () => {
     const seen = seenIn(probe => (
       <VStack gap={4}>
         {probe}
         <Text>next</Text>
       </VStack>
     ));
-    expect(seen.gap).toEqual({horizontal: seen.s2, vertical: seen.s4});
+    expect(seen.gap).toEqual({horizontal: undefined, vertical: seen.s4});
   });
 
   it('an HStack gives its children its gap horizontally', () => {
@@ -116,7 +113,7 @@ describe('the gap a stack publishes to its children', () => {
         <Text>next</Text>
       </HStack>
     ));
-    expect(seen.gap).toEqual({horizontal: seen.s4, vertical: seen.s2});
+    expect(seen.gap).toEqual({horizontal: seen.s4, vertical: undefined});
   });
 
   it('a stack without a gap gives 0 (its children touch); a wrapping stack gives its gap on both axes', () => {
@@ -126,7 +123,7 @@ describe('the gap a stack publishes to its children', () => {
         <Text>next</Text>
       </VStack>
     ));
-    expect(touching.gap.vertical).toBe(0);
+    expect(touching.gap?.vertical).toBe(0);
     const wrapping = seenIn(probe => (
       <Stack direction="horizontal" wrap="wrap" gap={4}>
         {probe}
@@ -139,11 +136,10 @@ describe('the gap a stack publishes to its children', () => {
     });
   });
 
-  it('a lone child and a control outside any stack take the standard gap', () => {
+  it('a lone child has no known neighbour; outside any stack there is no gap at all', () => {
     const lone = seenIn(probe => <VStack gap={0}>{probe}</VStack>);
-    expect(lone.gap).toEqual({horizontal: lone.s2, vertical: lone.s2});
-    const outside = seenIn(probe => probe);
-    expect(outside.gap).toEqual({horizontal: outside.s2, vertical: outside.s2});
+    expect(lone.gap).toEqual({horizontal: undefined, vertical: undefined});
+    expect(seenIn(probe => probe).gap).toBeUndefined();
   });
 });
 
@@ -166,14 +162,18 @@ describe('Button hitSlop in place', () => {
     }
     return Object.getPrototypeOf(view!.instance) as {measure: Measure};
   };
-  const slopsOf = (os: 'ios' | 'android', node: React.ReactElement) => {
+  const slopsOf = (
+    os: 'ios' | 'android',
+    node: React.ReactElement,
+    ids: readonly string[] = ['open', 'cancel'],
+  ) => {
     const original = Platform.OS;
     Object.defineProperty(Platform, 'OS', {value: os, configurable: true});
     let t: ReactTestRenderer | undefined;
     act(() => {
       t = renderer.create(themedElement(node));
     });
-    const viewClass = viewClassOf(t!, 'open');
+    const viewClass = viewClassOf(t!, ids[0]!);
     act(() => t!.unmount());
     const own = Object.getOwnPropertyDescriptor(viewClass, 'measure');
     viewClass.measure = callback => callback(0, 0, 200, NEUTRAL_MD);
@@ -189,7 +189,7 @@ describe('Button hitSlop in place', () => {
         }
         return (found?.props.hitSlop as {bottom: number} | undefined)?.bottom;
       };
-      const result = [slop('open'), slop('cancel')];
+      const result = ids.map(slop);
       act(() => t!.unmount());
       return result;
     } finally {
@@ -216,8 +216,22 @@ describe('Button hitSlop in place', () => {
     expect(slopsOf('android', pair(2))).toEqual([4, 4]);
   });
 
-  // The floor is read when the module loads (44 under the test runner); the cases above cover Android's 48.
+  // The floor is read when the module loads (44 under the test runner); the tiling cases above cover Android's 48.
   it('a VStack with a wide gap (step 5) lets them pad to the floor', () => {
     expect(slopsOf('ios', pair(5))).toEqual([5, 5]);
+  });
+
+  it('a Button outside a stack, or alone in one, pads to the floor as before', () => {
+    const alone = <Button id="open" label="Open" onClick={() => undefined} />;
+    expect(slopsOf('ios', alone, ['open'])).toEqual([5]);
+    expect(
+      slopsOf(
+        'ios',
+        <VStack gap={0}>
+          <Button id="open" label="Open" onClick={() => undefined} />
+        </VStack>,
+        ['open'],
+      ),
+    ).toEqual([5]);
   });
 });
