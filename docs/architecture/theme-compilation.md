@@ -217,9 +217,6 @@ Platform-specific details stay inside that compiler.
   surface re-declares or the scheme-dependent tokens the surface declares itself
   that they refer to.
 
-  The INV12 parity row below describes acceptance for the parity sentence, not
-  an existing check.
-
 - **INV13 — A declaration stays inside its boundary.** The web compiler rejects
   only an authored property name or value that would escape or invalidate its CSS
   declaration/rule boundary. It drops that declaration and continues generating the
