@@ -21,6 +21,7 @@ import {
 import {
   borderVars,
   colorVars,
+  fontWeightVars,
   radiusVars,
   spacingVars,
   typeScaleVars,
@@ -67,7 +68,7 @@ const styles = stylex.create({
     paddingBlockEnd: spacingVars['--spacing-3'],
   },
   presetButton: {
-    display: 'block',
+    display: 'grid',
     width: '100%',
     padding: `${spacingVars['--spacing-1']} ${spacingVars['--spacing-2']}`,
     margin: 0,
@@ -89,6 +90,17 @@ const styles = stylex.create({
       ':is(:disabled,[aria-disabled="true"])': 'default',
     },
     textAlign: 'start',
+  },
+  presetLabel: {
+    gridArea: '1 / 1',
+  },
+  // Reserve the semibold label's width before hover or selection. Both labels
+  // occupy the same cell so only the visible text paints.
+  presetLabelSizer: {
+    gridArea: '1 / 1',
+    visibility: 'hidden',
+    fontWeight: fontWeightVars['--font-weight-semibold'],
+    userSelect: 'none',
   },
   presetButtonActive: {
     backgroundColor: colorVars['--color-accent-muted'],
@@ -227,7 +239,10 @@ export function DateRangePresetList({
                 isPresetDisabled && styles.presetButtonDisabled,
               ),
             )}>
-            {preset.label}
+            <span aria-hidden="true" {...stylex.props(styles.presetLabelSizer)}>
+              {preset.label}
+            </span>
+            <span {...stylex.props(styles.presetLabel)}>{preset.label}</span>
           </button>
         );
       })}

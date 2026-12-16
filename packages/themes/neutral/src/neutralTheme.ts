@@ -161,6 +161,29 @@ export const neutralTheme = defineTheme({
         when: {pointer: 'coarse', width: {below: 'lg'}},
         value: {typography: {scale: {base: 16, ratio: 1.1736}}},
       },
+      {
+        when: {pointer: 'fine'},
+        value: {
+          components: {
+            'calendar-day': {
+              base: {
+                ':hover:where(:not([data-selected="selected"]))': {
+                  fontWeight: 'var(--font-weight-semibold)',
+                  color: 'var(--color-text-primary)',
+                },
+              },
+            },
+            'date-range-input-preset': {
+              base: {
+                ':hover': {
+                  fontWeight: 'var(--font-weight-semibold)',
+                  color: 'var(--color-text-primary)',
+                },
+              },
+            },
+          },
+        },
+      },
     ],
   },
 
@@ -369,6 +392,18 @@ export const neutralTheme = defineTheme({
   },
 
   components: {
+    'calendar-day': {
+      base: {
+        ':where(:not([data-in-range="in-range"], [data-selected="selected"], [aria-disabled="true"]))':
+          {color: 'var(--color-text-secondary)'},
+      },
+      'in-range': {fontWeight: 'var(--font-weight-semibold)'},
+      selected: {fontWeight: 'var(--font-weight-semibold)'},
+    },
+    'date-range-input-preset': {
+      selected: {fontWeight: 'var(--font-weight-semibold)'},
+    },
+
     // In dark mode, secondary text falls under 4.5:1 on the selected fill
     // and under its hover. Selected rows use the next stop that clears both.
     item: {
