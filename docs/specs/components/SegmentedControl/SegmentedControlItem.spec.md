@@ -154,7 +154,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Anatomy or state | Design requirement                                | Representation authority | Hierarchy role | Component contract |
 | ---------------- | ------------------------------------------------- | ------------------------ | -------------- | ------------------ |
 | Segment          | Transparent button; raised surface when selected. | Current source           | Prominent      | FR1, FR5, FR6      |
-| Label            | Medium text; semibold when selected; truncates.   | Current source           | Prominent      | FR3, FR5           |
+| Label            | Regular text; semibold when selected; truncates.  | Current source           | Prominent      | FR3, FR5           |
 | Icon             | Caller artwork sized to the segment.              | Current source           | Supporting     | FR3                |
 
 The target mapping for these parts lives in `component:SegmentedControl`'s

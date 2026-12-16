@@ -56,7 +56,7 @@ const styles = stylex.create({
     borderRadius: radiusVars['--radius-element'],
     fontSize: typeScaleVars['--text-label-size'],
     lineHeight: typeScaleVars['--text-label-leading'],
-    fontWeight: fontWeightVars['--font-weight-medium'],
+    fontWeight: fontWeightVars['--font-weight-normal'],
     color: colorVars['--color-text-secondary'],
     textDecoration: 'none',
     cursor: {
@@ -71,16 +71,16 @@ const styles = stylex.create({
     color: colorVars['--color-text-primary'],
     fontWeight: fontWeightVars['--font-weight-semibold'],
     backgroundColor: {
-      default: colorVars['--color-neutral'],
+      default: colorVars['--color-accent-muted'],
       ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
-        '@media (hover: hover)': colorVars['--color-neutral'],
+        '@media (hover: hover)': colorVars['--color-accent-muted'],
       },
-      ':active': colorVars['--color-neutral'],
+      ':active': colorVars['--color-accent-muted'],
       // The touch press model writes these instead of `:active`; the selected
       // item keeps its fill under a finger the way it does under a mouse, and
       // paints no overlay at any phase of the press.
-      '[data-astryx-press="on"]': colorVars['--color-neutral'],
-      '[data-astryx-press="fading"]': colorVars['--color-neutral'],
+      '[data-astryx-press="on"]': colorVars['--color-accent-muted'],
+      '[data-astryx-press="fading"]': colorVars['--color-accent-muted'],
     },
     backgroundImage: {
       default: null,

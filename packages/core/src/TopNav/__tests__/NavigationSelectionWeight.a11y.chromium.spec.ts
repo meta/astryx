@@ -1,0 +1,94 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+// @pr-a11y scope core/SideNav core/TopNav core/SegmentedControl ^packages/core/src/NavItem/navItemStyles ^apps/storybook/stories/(SideNav|TopNav|SegmentedControl)\.stories
+
+/**
+ * @file NavigationSelectionWeight.a11y.chromium.spec.ts
+ * @input Stock navigation and segmented-control examples in both color modes
+ * @output Weight and muted accent assertions for the rendered states
+ * @position Regression test for shared selection weights and fills
+ */
+
+import {expect, test} from '@astryxdesign/a11y-spec/playwright';
+import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
+import {
+  DEFAULT_STORYBOOK_DIR,
+  serveStorybook,
+  type StaticServer,
+} from '@astryxdesign/a11y-spec/storybook';
+import {contrastRatio} from '../../theme/contrast';
+
+const examples = [
+  {
+    story: 'core-sidenav--default',
+    role: 'link',
+    selected: 'Dashboard',
+    unselected: 'Analytics',
+  },
+  {
+    story: 'core-topnav--default',
+    role: 'link',
+    selected: 'Home',
+    unselected: 'Products',
+  },
+  {
+    story: 'core-segmentedcontrol--default',
+    role: 'radio',
+    selected: 'Grid',
+    unselected: 'List',
+  },
+] as const;
+
+let storybook: StaticServer;
+test.beforeAll(async () => {
+  storybook = await serveStorybook(
+    process.env.ASTRYX_STORYBOOK_DIR ?? DEFAULT_STORYBOOK_DIR,
+  );
+});
+test.afterAll(async () => storybook?.close());
+
+test.use({viewport: {width: 1280, height: 800}});
+
+for (const mode of ['light', 'dark'] as const) {
+  for (const {story, role, selected, unselected} of examples) {
+    test(`${story} uses regular and semibold selection weights in ${mode}`, async ({
+      page,
+    }) => {
+      await page.goto(
+        `${storybook.origin}/iframe.html?id=${story}&viewMode=story&globals=colorMode:${mode};astryxTheme:neutral`,
+      );
+      await holdMotionStill(page);
+      await expect(page.locator('html')).toHaveCSS('color-scheme', mode);
+      const current = page.getByRole(role, {name: selected, exact: true});
+      const other = page.getByRole(role, {name: unselected, exact: true});
+      await expect(current).toBeVisible();
+      await expect(other).toBeVisible();
+      if (role === 'radio') {
+        await expect(current).toBeChecked();
+        await expect(other).not.toBeChecked();
+      } else {
+        await expect(current).toHaveAttribute('aria-current', 'page');
+        await expect(other).not.toHaveAttribute('aria-current', 'page');
+        const {mutedAccent, ink} = await current.evaluate(element => {
+          const swatch = document.createElement('span');
+          swatch.hidden = true;
+          swatch.style.backgroundColor = 'var(--color-accent-muted)';
+          element.append(swatch);
+          const mutedAccent = getComputedStyle(swatch).backgroundColor;
+          swatch.remove();
+          return {mutedAccent, ink: getComputedStyle(element).color};
+        });
+        expect(contrastRatio(ink, mutedAccent)).toBeGreaterThanOrEqual(4.5);
+        await expect(current).toHaveCSS('background-color', mutedAccent);
+        await expect(other).not.toHaveCSS('background-color', mutedAccent);
+        await current.hover();
+        await expect(current).toHaveCSS('background-color', mutedAccent);
+      }
+      await expect(current).toHaveCSS('font-weight', '600');
+      await expect(other).toHaveCSS('font-weight', '400');
+      await test.info().attach(`${story} in ${mode}`, {
+        body: await page.locator('#storybook-root').screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
+}

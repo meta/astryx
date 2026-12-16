@@ -79,26 +79,26 @@ export const navItemStyles = stylex.create({
     boxSizing: 'border-box',
   },
 
-  /** Selected/active page indicator — deemphasized background, medium weight */
+  /** Selected/active page indicator — deemphasized background, semibold weight */
   selected: {
-    // Forced colors flatten `--color-neutral` away, leaving the current page
+    // Forced colors flatten `--color-accent-muted` away, leaving the current page
     // unmarked; Highlight/HighlightText is the platform convention, as in
     // ToggleButton and SegmentedControlItem. No `forced-color-adjust: none`
     // here — a nav row is not a native control, so the keywords land without
     // it, and it would inherit into `endContent` and pin a Badge's own fill.
     backgroundColor: {
-      default: colorVars['--color-neutral'],
+      default: colorVars['--color-accent-muted'],
       '@media (forced-colors: active)': 'Highlight',
     },
     color: {
       default: null,
       '@media (forced-colors: active)': 'HighlightText',
     },
-    fontWeight: fontWeightVars['--font-weight-medium'],
+    fontWeight: fontWeightVars['--font-weight-semibold'],
     ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
       '@media (hover: hover)': {
         backgroundColor: {
-          default: colorVars['--color-neutral'],
+          default: colorVars['--color-accent-muted'],
           // Nested, not a sibling `(hover: hover) and (forced-colors:
           // active)` block: as siblings `item`'s hover overlay ties on
           // specificity and wins on source order, erasing the fill.
@@ -108,7 +108,7 @@ export const navItemStyles = stylex.create({
     },
     ':active': {
       backgroundColor: {
-        default: colorVars['--color-neutral'],
+        default: colorVars['--color-accent-muted'],
         '@media (forced-colors: active)': 'Highlight',
       },
     },
@@ -117,14 +117,14 @@ export const navItemStyles = stylex.create({
     // paints no overlay at any phase of the press.
     '[data-astryx-press="on"]': {
       backgroundColor: {
-        default: colorVars['--color-neutral'],
+        default: colorVars['--color-accent-muted'],
         '@media (forced-colors: active)': 'Highlight',
       },
       backgroundImage: 'none',
     },
     '[data-astryx-press="fading"]': {
       backgroundColor: {
-        default: colorVars['--color-neutral'],
+        default: colorVars['--color-accent-muted'],
         '@media (forced-colors: active)': 'Highlight',
       },
       backgroundImage: 'none',
