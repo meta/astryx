@@ -547,8 +547,10 @@ UIDatePicker never does.
 - **OQ — A caller value that is not a date.** A `value` that is not a date
   that exists (`2026-02-30`, `2026-13-01`) shows as no value, the same as
   `undefined`, in every presentation, and the field does not throw; such a
-  `min` or `max` is no bound. Open: whether Astryx also exports a validating
-  constructor for `ISODateString`, or this reading is the whole answer.
+  `min` or `max` string is no bound. A string that is not `YYYY-MM-DD`, such
+  as a five-digit year, reads the same way. Open: whether Astryx also exports
+  a validating constructor for `ISODateString`, or this reading is the whole
+  answer.
 
 ## Content boundary
 
