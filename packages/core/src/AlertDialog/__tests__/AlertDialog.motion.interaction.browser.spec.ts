@@ -29,9 +29,11 @@ import {
   countBetween,
   frames,
   freezeTimers,
+  holdAnimations,
   installTimerGate,
   openStory,
   releaseAnimations,
+  seekAnimations,
   startBusyControl,
   startScreencast,
   thawTimers,
@@ -319,6 +321,12 @@ const channel = (
  */
 async function closeMidPresentation(page: Page) {
   const {trigger} = await openPage(page);
+  // A long entrance, so a close that a loaded engine runs late still lands
+  // inside it. A long exit, so the fade spans several frames even where a
+  // loaded renderer paints only a few a second. Where the fade starts, and
+  // that it only falls, do not depend on either length.
+  await setToken(page, '--duration-medium-max', '2000ms');
+  await setToken(page, '--duration-exit', '1200ms');
   await trigger.evaluate(opener => (opener as HTMLElement).click());
   return page.evaluate(async () => {
     const element = document.querySelector('dialog') as HTMLElement;
@@ -1301,7 +1309,132 @@ test.describe('under a finger', () => {
       expect(Number(last?.opacity)).toBeLessThan(0.01);
     },
   );
+
+  test('a tap on Cancel once a held entrance rests closes the alert', async ({
+    page,
+  }) => {
+    const {driver, trigger, dialog} = await openPage(page);
+    const entrance = await themeTiming(page, ENTRANCE);
+    await installTimerGate(page);
+    await driver.tap(await centerOf(trigger));
+    await waitForAnimation(dialog);
+    // A storyboard holds the entrance and seeks it while the page's timers
+    // wait. Here it stops 1 ms before the end of its curve, and the timers
+    // wait past that end.
+    await freezeTimers(page);
+    await holdAnimations(page, dialog, {
+      judges: {target: dialog, property: 'opacity'},
+    });
+    await seekAnimations(page, entrance.ms - 1);
+    await page.waitForTimeout(entrance.ms);
+    // The timers that end the entrance's input hold run while the entrance is
+    // still held, so they look again later. The entrance then rests before
+    // the hold ends.
+    await thawTimers(page);
+    await releaseAnimations(page);
+    await waitForRest(dialog);
+    await driver.tap(
+      await centerOf(dialog.getByRole('button', {name: 'Cancel'})),
+    );
+    await expect(dialog).toBeHidden();
+  });
+
+  test("with a spinner in the alert, a tap on Cancel once the entrance is drawn closes it while the page's timers run late (spec:AST-094 FR35)", async ({
+    page,
+  }) => {
+    // A spinner: an animation that never ends.
+    await expectCancelOnceDrawn(page, {
+      keyframes: [{transform: 'rotate(0deg)'}, {transform: 'rotate(360deg)'}],
+      options: {duration: 1000, iterations: Infinity},
+    });
+  });
+
+  test("with a longer animation in the alert's content, a tap on Cancel once the entrance is drawn closes it while the page's timers run late (spec:AST-094 FR35)", async ({
+    page,
+  }) => {
+    // Content that animates for 5 s: longer than the entrance, and no part
+    // of it.
+    await expectCancelOnceDrawn(page, {
+      keyframes: [{opacity: 1}, {opacity: 0.5}],
+      options: {duration: 5000},
+    });
+  });
+
+  test("with a scroll-driven animation on the alert, a tap on Cancel once the entrance is drawn closes it while the page's timers run late (spec:AST-094 FR35)", async ({
+    page,
+  }) => {
+    test.skip(
+      !(await page.evaluate(() => 'ScrollTimeline' in window)),
+      'this engine has no scroll-driven animations',
+    );
+    // It ends only where a scroll of the page ends.
+    await expectCancelOnceDrawn(page, {
+      keyframes: [{outlineColor: 'transparent'}, {outlineColor: 'transparent'}],
+      options: {duration: 1000},
+      isScrollDrivenOnAlert: true,
+    });
+  });
 });
+
+/**
+ * Under a finger, while the page's timers and frame callbacks wait as on a
+ * busy main thread: opens the alert, gives its content an animation (or the
+ * alert itself a scroll-driven one), and taps Cancel once the entrance is
+ * drawn. The tap reaches Cancel while the timers still wait, and the alert
+ * closes once they run.
+ */
+async function expectCancelOnceDrawn(
+  page: Page,
+  animation: {
+    keyframes: Keyframe[];
+    options: KeyframeAnimationOptions;
+    isScrollDrivenOnAlert?: boolean;
+  },
+) {
+  const {driver, trigger, dialog} = await openPage(page);
+  const entrance = await themeTiming(page, ENTRANCE);
+  await installTimerGate(page);
+  await driver.tap(await centerOf(trigger));
+  await waitForAnimation(dialog);
+  await freezeTimers(page);
+  await dialog.evaluate(
+    (element, {keyframes, options, isScrollDrivenOnAlert}) => {
+      if (isScrollDrivenOnAlert === true) {
+        const {ScrollTimeline} = window as unknown as {
+          ScrollTimeline: new (init: {source: Element}) => AnimationTimeline;
+        };
+        new Animation(
+          new KeyframeEffect(element, keyframes, options),
+          new ScrollTimeline({source: element.ownerDocument.documentElement}),
+        ).play();
+        return;
+      }
+      const animated = element.ownerDocument.createElement('span');
+      element.append(animated);
+      animated.animate(keyframes, options);
+    },
+    animation,
+  );
+  await page.waitForTimeout(entrance.ms + 200);
+  const cancel = dialog.getByRole('button', {name: 'Cancel'});
+  await cancel.evaluate(button => {
+    const counts = window as unknown as {cancelClicks: number};
+    counts.cancelClicks = 0;
+    button.addEventListener('click', () => {
+      counts.cancelClicks++;
+    });
+  });
+  await driver.tap(await centerOf(cancel));
+  await expect
+    .poll(async () =>
+      page.evaluate(
+        () => (window as unknown as {cancelClicks: number}).cancelClicks,
+      ),
+    )
+    .toBe(1);
+  await thawTimers(page);
+  await expect(dialog).toBeHidden();
+}
 
 /**
  * Whether the dialog is still open on the next frame. Takes the element

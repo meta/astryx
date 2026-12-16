@@ -83,22 +83,6 @@ function isReplaceableThemeFile(file) {
  * @returns {import('../theme.type.mjs').ThemeTemplateResponse}
  */
 export function themeTemplate(options = {}) {
-  return writeThemeTemplate(options, false);
-}
-
-/**
- * The template write behind `themeTemplate`, with the experimental editor's
- * one difference: with `editorFilesOnly`, in a folder the theme editor made
- * only the editor's own files (`<folder>.*`) are protected, so an earlier
- * template there is the person's. Internal: the experimental `template`
- * command reaches it through `editorThemeTemplate` (api/theme-edit), and it
- * is not part of the public API.
- * @internal
- * @param {{targetPath?: string, overwrite?: boolean, cwd?: string}} options
- * @param {boolean} editorFilesOnly
- * @returns {import('../theme.type.mjs').ThemeTemplateResponse}
- */
-export function writeThemeTemplate(options, editorFilesOnly) {
   const {
     targetPath = THEME_TEMPLATE_DEFAULT_PATH,
     overwrite = false,
@@ -204,32 +188,7 @@ export function writeThemeTemplate(options, editorFilesOnly) {
     ? fs.realpathSync(path.dirname(resolved))
     : path.dirname(resolved);
   const record = fs.existsSync(resolved) ? editorThemeRecord(realDir) : null;
-  // The editor's own files are `<folder>.*` beside its settings; with
-  // editorFilesOnly any other file there (an earlier template) is the
-  // person's.
-  // On a case-insensitive disk `T.theme.ts` is `t.theme.ts`: names are
-  // compared in any case, and an existing file by what it is on disk.
-  const folder = path.basename(realDir).toLowerCase();
-  const sameFile = (/** @type {string} */ other) => {
-    try {
-      const a = fs.statSync(resolved);
-      const b = fs.statSync(other);
-      return a.ino === b.ino && a.dev === b.dev;
-    } catch {
-      return false;
-    }
-  };
-  const editorFile =
-    record != null &&
-    (!editorFilesOnly ||
-      path.basename(resolved).toLowerCase().startsWith(`${folder}.`) ||
-      fs
-        .readdirSync(realDir)
-        .some(
-          f =>
-            f.toLowerCase().startsWith(`${folder}.`) &&
-            sameFile(path.join(realDir, f)),
-        ));
+  const editorFile = record != null;
   const editorRecord = overwrite && editorFile ? record : null;
   if (editorRecord) {
     throw new AstryxError(

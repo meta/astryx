@@ -30,7 +30,7 @@ const step = (job, name) =>
   job.steps.find(candidate => candidate.name === name);
 // A Lab-only change skips the docsite work too (spec:AST-030 FR26).
 const ACTIVE =
-  "steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true'";
+  "steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'";
 const BROWSER_PATHS = new RegExp(
   build.steps.find(s => s.id === 'scope').with.paths,
 );
@@ -159,6 +159,7 @@ describe('docsite-build', () => {
       'apps/docsite/public/monaco/',
       'apps/docsite/public/vendor/',
       'apps/docsite/public/shadcn/',
+      'apps/docsite/public/docs-images/docs-images-fixture/',
     ]);
     expect(upload.with['if-no-files-found']).toBe('error');
     expect(upload.with.overwrite).toBe(true);
@@ -315,7 +316,7 @@ describe('docsite-test, the required join', () => {
     );
     expect(
       withoutCheckoutRetries(join.steps)
-        .slice(0, 6)
+        .slice(0, 7)
         .map(s => s.name),
     ).toEqual([
       'Require a branch in this repository or the ci:run label',
@@ -323,9 +324,12 @@ describe('docsite-test, the required join', () => {
       'Check out the superseded-runs action',
       "Check the pull request's head",
       'Stop for a superseded head',
+      'Not affected: no package or docsite changes',
       'Heavy CI deferred',
     ]);
-    expect(join['runs-on']).toBe('ubuntu-slim');
+    expect(join['runs-on']).toBe(
+      "${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}",
+    );
   });
 
   const decide = step(

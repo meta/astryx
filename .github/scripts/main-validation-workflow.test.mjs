@@ -30,28 +30,16 @@ describe('main validation legs', () => {
     expect(job['runs-on']).toBe('ubuntu-latest');
   };
 
-  it("test-node draws the theme editor's pages as a pull request does", () => {
-    const job = workflow.jobs['test-node'];
-    const run = job.steps.find(step =>
-      /pnpm test:node --shard=/.test(step.run ?? ''),
-    );
-    // The legs are planned from times measured without real drawing
-    // everywhere, so they run that way too.
-    expect(run.env ?? {}).not.toHaveProperty('THEME_EDIT_REAL_RENDERS');
-    expect(job.env ?? {}).not.toHaveProperty('THEME_EDIT_REAL_RENDERS');
-    expect(workflow.env ?? {}).not.toHaveProperty('THEME_EDIT_REAL_RENDERS');
-  });
-
   it('test-ui runs 6 legs at once, each inside the job budget', () => {
     const job = workflow.jobs['test-ui'];
     expect(job.strategy.matrix.shard).toEqual([1, 2, 3, 4, 5, 6]);
     expectUnheld(job);
   });
 
-  it('test-node runs the legs main-commit plans from the recorded times, at most twelve, each inside the job budget', () => {
+  it('test-node runs the legs main-commit plans from the recorded times, at most fifteen, each inside the job budget', () => {
     const job = workflow.jobs['test-node'];
     expect(job.strategy.matrix.shard).toBe(
-      "${{ fromJSON(needs.main-commit.outputs.node-shards || '[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]') }}",
+      "${{ fromJSON(needs.main-commit.outputs.node-shards || '[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]') }}",
     );
     expectUnheld(job);
     const commit = workflow.jobs['main-commit'];

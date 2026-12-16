@@ -46,7 +46,7 @@ import {
   tabularNumbersStyle,
   truncationTooltipStyles,
 } from './text.stylex';
-import {useTruncation} from './useTruncation';
+import {useTruncationMeasure} from './useTruncation';
 import {TextFocusOwnerContext} from './TextFocusOwnerContext';
 import {
   TruncationTooltip,
@@ -58,7 +58,10 @@ import {mergeProps} from '../utils/mergeProps';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
-import {TextClampContext} from './textClampContext';
+import {
+  TextClampContext,
+  TextMeasureOnInterestContext,
+} from './textClampContext';
 
 export type {TextType, TextSize};
 
@@ -118,7 +121,7 @@ export interface TextProps extends Omit<BaseProps, 'children'> {
 
   /**
    * Word break behavior for truncated text.
-   * @default 'break-all' for maxLines=1, 'break-word' otherwise
+   * @default 'break-word'
    */
   wordBreak?: WordBreak;
 
@@ -289,19 +292,30 @@ export function Text({
   // class (see themeProps below).
   const styleColor = resolveStyleColor(resolvedColor);
 
-  // Resolve wordBreak with smart default
-  const resolvedWordBreak =
-    wordBreak ?? (maxLines === 1 ? 'break-all' : 'break-word');
+  // A single-line clamp does not wrap. If a caller restores wrapping,
+  // lines break where a multi-line clamp breaks them.
+  const resolvedWordBreak = wordBreak ?? 'break-word';
 
   // Resolve display - force block when maxLines > 0 or hasCapsize
   const resolvedDisplay = maxLines > 0 || hasCapsize ? 'block' : display;
 
+  // A Table's default cells mount many texts at once. Text in them measures at
+  // each hover, tap or focus, not at mount.
+  const measuresOnInterest =
+    use(TextMeasureOnInterestContext) &&
+    maxLines > 0 &&
+    hasTruncateTooltip !== false;
+
   // Truncation detection. Only the tooltip reads the measured overflow, so
   // with the tooltip off the text is clipped by CSS alone and nothing is
   // measured or observed.
-  const truncation = useTruncation({
+  const truncation = useTruncationMeasure({
     maxLines: hasTruncateTooltip === false ? 0 : maxLines,
+    measuresOnInterest,
   });
+
+  // Ref for the text element (used as tooltip anchor)
+  const textRef = useRef<HTMLElement>(null);
 
   // Tooltip for truncated text
   const tooltipPlacement: LayerPlacement =
@@ -309,10 +323,11 @@ export function Text({
   const tooltipEnabled =
     maxLines > 0 && hasTruncateTooltip !== false && truncation.isTruncated;
   // The tooltip mounts on the first hover, tap or focus, not with the text.
-  const tooltipInterest = useTruncationTooltipInterest(tooltipEnabled);
-
-  // Ref for the text element (used as tooltip anchor)
-  const textRef = useRef<HTMLElement>(null);
+  const tooltipInterest = useTruncationTooltipInterest(
+    tooltipEnabled,
+    truncation.measure,
+    textRef,
+  );
 
   // A truncated Text is a tab stop, so its tooltip opens from the keyboard.
   // It takes no stop when a control already takes the focus: one that wraps
@@ -414,9 +429,9 @@ export function Text({
         )}
         tabIndex={isTabStop ? 0 : undefined}
         {...props}
-        onPointerEnter={composeEventHandlers(
-          tooltipInterest.onPointerEnter,
-          props.onPointerEnter,
+        onPointerMove={composeEventHandlers(
+          tooltipInterest.onPointerMove,
+          props.onPointerMove,
         )}
         onPointerLeave={composeEventHandlers(
           tooltipInterest.onPointerLeave,

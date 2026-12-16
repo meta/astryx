@@ -92,7 +92,7 @@ the requirement it misses and the person it affects.
 - **Zoom announcement (AR4).** A zoom change announces "zoomed in" or "zoomed
   out" without the zoom level.
 - **Fine-pointer gestures (FR11).** FR11's drag paging (FR7) and drag to
-  close (FR8) are not built for a mouse, a pen or a trackpad: a drag on a
+  close (FR8) do not respond to a mouse, a pen or a trackpad: a drag on a
   fitted photo does nothing.
   On a desktop, a click in the viewer outside the photo and a band holding a caption closes it.
   With zoom, a double-click on a caption zooms the photo, and a mouse does not select the caption's text, for one photo or a gallery.
@@ -253,13 +253,7 @@ under `spec:AST-020` FR1; reduced motion cites `design:reduced-motion`.
   accessibility tree. Focus reaching a control, from the keyboard or from
   assistive technology, and any key press inside the viewer bring them back. A
   zoom from the keyboard never hides them.
-- **AR6 — Reduced motion (`design:reduced-motion` DR1–DR3).** Under reduced
-  motion, the thumbnail transition, the touch exit, the page settle, the dismiss
-  and pinch-close settles, and the controls fade change opacity only and finish
-  within 200 ms when the primary pointer is coarse or when the release of a
-  touch drag starts them (DR2), including a mouse, pen, or trackpad release
-  where the primary pointer is coarse (`spec:AST-094` FR43). Otherwise they
-  complete at once (DR3). The momentum coast of a thrown zoomed photo is direct
+- **AR6 — Reduced motion (`design:reduced-motion` DR1, DR2).** Under reduced motion, the thumbnail transition, the touch exit, the page settle, the dismiss and pinch-close settles, and the controls fade change opacity only and finish within 200 ms under every pointer (DR2). AR6 gap: under a fine primary pointer, except after a touch drag's release, they complete at once. The momentum coast of a thrown zoomed photo is direct
   movement and continues (DR2). These motions read the named motion roles (FR5), which carry the
   reduced-motion path.
 - **AR7 — Focus visible and not obscured (WCAG 2.2 2.4.7, 2.4.11).** Every
@@ -288,7 +282,7 @@ under `spec:AST-020` FR1; reduced motion cites `design:reduced-motion`.
 | Next button      | Moves gallery presentation to the following item.                    | `component:Button`             | Supporting        | FR1, FR3, AR1      |
 | Caption          | Presents caller-provided context below the active Media.             | Current source and public docs | Context-dependent | FR1, FR2           |
 | Counter          | Presents current gallery position and total.                         | Current source and tests       | Supporting        | FR1, FR2           |
-| Reduced motion   | `design:reduced-motion/DR1`–`DR3`                                    | prescribed                     | Supporting        | AR6                |
+| Reduced motion   | `design:reduced-motion/DR1`, `DR2`                                   | prescribed                     | Supporting        | AR6                |
 
 Media, Caption, and Counter are stable visible parts, but no current public
 target reaches them. Their `none` dispositions record factual reachability, not
@@ -361,7 +355,7 @@ a decision that they must remain unthemeable.
 | FR3                 | Source inspection plus Button and IconButton public composition                                                                                                         | Close and gallery navigation controls                                                                                                                   | Re-owning a control surface requires the delegated owner and this map to change.                                                                                                                                                                      | `audit:Lightbox/theming`       |
 | FR4, AR3            | Browser keyboard test: Tab and Shift+Tab at both ends, Escape, arrows in LTR and RTL, `+`, `-`, `0`, close focus                                                        | Single image, gallery, zoomed image, removed opener                                                                                                     | Focus leaving the viewer, a key without its action, or focus not returning to a connected opener fails.                                                                                                                                               | `audit:Lightbox/accessibility` |
 | AR3                 | `Lightbox.test.tsx` "Lightbox unmounting while open" suite                                                                                                              | Viewer rendered only while open and removed by the page, with the opener still on the page; a page control that removes it keeps its focus; StrictMode  | Focus left on the page body after an open viewer unmounts fails.                                                                                                                                                                                      | `audit:Lightbox/accessibility` |
-| FR5–FR10            | Interaction tests on synthetic touch streams with explicit timestamps; Reduce Motion; a busy main thread                                                                | Below and past each commit point; a release moving back; a drag on a video's frame and on its scrubber; a tap beside the photo with the controls hidden | A literal timing, a second decision during a settle, a gesture that pages while pinching, a drag on a video's frame that does not page, a drag on its controls that pages, or a tap beside the photo that closes while the controls are hidden fails. | `audit:Lightbox/touch`         |
+| FR5–FR10            | Interaction tests on synthetic touch streams with explicit timestamps; Reduce Motion; a busy main thread (WebKit: up to 3 sub-step frames listed)                       | Below and past each commit point; a release moving back; a drag on a video's frame and on its scrubber; a tap beside the photo with the controls hidden | A literal timing, a second decision during a settle, a gesture that pages while pinching, a drag on a video's frame that does not page, a drag on its controls that pages, or a tap beside the photo that closes while the controls are hidden fails. | `audit:Lightbox/touch`         |
 | Motion              | `zoomStage.test.ts` case listing the dismissal's springs in this record; `selfRegistration.test.ts` zoom case; interaction case at tempo 2                              | The dismissal's position spring, and its size and opacity spring, at tempo 1 and tempo 2                                                                | A spring the dismissal plays that the Motion section does not list with its value fails. An exit that takes as long at tempo 2 as at tempo 1 fails.                                                                                                   | `audit:Lightbox/touch`         |
 | FR11                | Fine-pointer browser tests                                                                                                                                              | Double-click, click on the photo, drag, ctrl-wheel, trackpad scroll, mouse wheel notch                                                                  | A double-click that does not zoom 2× about the point, a click that hides the controls, a fine-pointer close that animates, or a mouse wheel's notch that pans a zoomed photo fails.                                                                   | `audit:Lightbox/touch`         |
 | FR6, AR1            | Touch test double-tapping a photo shaped like the screen and a landscape photo                                                                                          | 9:16 photo on a phone viewport, 3:2 photo                                                                                                               | A double tap that zooms less than 2×, or not about the tapped point, fails.                                                                                                                                                                           | `audit:Lightbox/touch`         |

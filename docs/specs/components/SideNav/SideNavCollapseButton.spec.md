@@ -13,13 +13,15 @@ review_triggers: [public-api, behavior, accessibility]
 verified_by:
   [
     packages/core/src/SideNav/SideNav.test.tsx,
+    packages/core/src/SideNav/SideNavCollapseButton.test.tsx,
     apps/storybook/stories/SideNavCollapseOwnership.stories.tsx,
     apps/storybook/rtl-audit/targets.json,
   ]
 modules: []
 families: []
 design_specs: [design:bidirectionality, design:reduced-motion]
-architecture: [architecture:public-component-api]
+architecture:
+  [architecture:public-component-api, architecture:react-component-runtime]
 contributing: []
 system_specs: []
 ---
@@ -28,15 +30,15 @@ system_specs: []
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                                                                  |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public contract         | `SideNavCollapseButton` with `collapsible` (`{isCollapsed, onCollapsedChange}`), `handleRef` (deprecated), `label`, `size`, and `children` (replacement icon).                                                            |
-| Behavior                | An icon-only ghost Button that toggles the SideNav rail between expanded and collapsed, inside SideNav or anywhere else on the page. It renders nothing when collapse is unavailable or AppShell is in its mobile layout. |
-| End-user impact         | Users collapse and expand the side rail with one named button whose chevron points the right way in either writing direction.                                                                                             |
-| Builder impact          | None.                                                                                                                                                                                                                     |
-| Compatibility/readiness | Records shipped behavior; no public change. One implementation gap (see Current-state impact).                                                                                                                            |
-| Review checks           | Reject a caller `onClick` that replaces the toggle, a button rendered in AppShell's mobile layout, or a chevron that does not mirror in right-to-left.                                                                    |
-| Governing rules         | `architecture:public-component-api` INV7; `design:bidirectionality` DR4; `component:Button`.                                                                                                                              |
+| Area                    | Contract                                                                                                                                                                                                                                                                   |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | `SideNavCollapseButton` with `collapsible` (`{isCollapsed, onCollapsedChange}`), `handleRef` (deprecated), `label`, `size`, and `children` (replacement icon).                                                                                                             |
+| Behavior                | An icon-only ghost Button that toggles the SideNav rail between expanded and collapsed, inside SideNav or anywhere else on the page, and reports the rail state with `aria-expanded`. It renders nothing when collapse is unavailable or AppShell is in its mobile layout. |
+| End-user impact         | Users collapse and expand the side rail with one named button whose chevron points the right way in either writing direction.                                                                                                                                              |
+| Builder impact          | None.                                                                                                                                                                                                                                                                      |
+| Compatibility/readiness | Adds `aria-expanded` and `aria-controls` to the button; no prop change. One implementation gap (see Current-state impact).                                                                                                                                                 |
+| Review checks           | Reject a caller `onClick` that replaces the toggle, a button rendered in AppShell's mobile layout, or a chevron that does not mirror in right-to-left.                                                                                                                     |
+| Governing rules         | `architecture:public-component-api` INV7; `architecture:react-component-runtime` INV4, INV17; `design:bidirectionality` DR4; `component:Button`.                                                                                                                           |
 
 This table is a review projection; the body below is authoritative.
 
@@ -49,7 +51,7 @@ Consumer usage lives in `SideNavCollapseButton.doc.mjs`.
 ## Compatibility and migration
 
 - Released default preserved: `yes`
-- Compatibility class: records shipped behavior; no public change
+- Compatibility class: additive accessibility attributes; no prop change
 - Controlled/uncontrolled behavior: reads state from `collapsible`, else the
   deprecated `handleRef`, else the enclosing SideNav (FR1)
 - Migration decision: none
@@ -58,9 +60,9 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Current-state impact
 
-- **Reduced motion on touch changes at once.** Under reduced motion the
-  chevron's rotation changes at once on every pointer; `design:reduced-motion`
-  DR2 has a touch-screen change cross-fade within 200 ms.
+- **Reduced motion changes at once.** Under reduced motion the chevron's
+  rotation changes at once on every pointer; `design:reduced-motion` DR2 has it
+  cross-fade within 200 ms.
 
 ## Ownership boundary
 
@@ -81,13 +83,13 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Behavioral and layout contract
 
-| ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                           | Basis                    |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| FR1 | State comes from `collapsible` when given (always collapsible; toggling calls `onCollapsedChange` with the opposite of `isCollapsed`), else from the SideNav that the deprecated `handleRef` points at, else from the enclosing SideNav.                                                                                                                                                                                                            | Current source and tests |
-| FR2 | It renders nothing when the state source is not collapsible or AppShell reports its mobile layout.                                                                                                                                                                                                                                                                                                                                                  | Current source and tests |
-| FR3 | It renders an icon-only ghost Button named by `label`, else by the translated `@astryx.sideNavCollapseButton.collapseSidebar` or `.expandSidebar` for the current state, at `size`, with the forwarded `ref` and other props.                                                                                                                                                                                                                       | Current source and tests |
-| FR4 | A caller `onClick` runs, then the toggle; a caller `onClick` that calls `preventDefault()` cancels the toggle for that click.                                                                                                                                                                                                                                                                                                                       | Current source and tests |
-| FR5 | The default icon is a chevron pointing toward the inline start while expanded and turned while collapsed; it mirrors in right-to-left; its rotation animates only without a reduced-motion preference; under reduced motion it changes at once for a fine pointer, and on a touch screen it MUST cross-fade within 200 ms (`design:reduced-motion` DR2, DR3). Implementation gap: on a touch screen it also changes at once. `children` replace it. | Current source           |
+| ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                          | Basis                    |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| FR1 | State comes from `collapsible` when given (always collapsible; toggling calls `onCollapsedChange` with the opposite of `isCollapsed`), else from the SideNav that the deprecated `handleRef` points at, else from the enclosing SideNav. Through `handleRef` it follows each state that SideNav commits, controlled or uncontrolled, and never reads the ref while rendering (`architecture:react-component-runtime` INV4, INV17). | Current source and tests |
+| FR2 | It renders nothing when the state source is not collapsible or AppShell reports its mobile layout.                                                                                                                                                                                                                                                                                                                                 | Current source and tests |
+| FR3 | It renders an icon-only ghost Button named by `label`, else by the translated `@astryx.sideNavCollapseButton.collapseSidebar` or `.expandSidebar` for the current state, at `size`, with the forwarded `ref` and other props.                                                                                                                                                                                                      | Current source and tests |
+| FR4 | A caller `onClick` runs, then the toggle; a caller `onClick` that calls `preventDefault()` cancels the toggle for that click.                                                                                                                                                                                                                                                                                                      | Current source and tests |
+| FR5 | The default icon is a chevron pointing toward the inline start while expanded and turned while collapsed; it mirrors in right-to-left; its rotation animates only without a reduced-motion preference; under reduced motion it MUST cross-fade within 200 ms under every pointer (`design:reduced-motion` DR2). Implementation gap: it changes at once on every pointer. `children` replace it.                                    | Current source           |
 
 ### Allowed variation
 
@@ -95,12 +97,12 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ### Representative states
 
-| State                  | Required invariant                                 | Allowed variation |
-| ---------------------- | -------------------------------------------------- | ----------------- |
-| Inside SideNav         | Toggles that SideNav.                              | —                 |
-| Outside with handleRef | Toggles the referenced SideNav.                    | —                 |
-| Controlled             | Calls `onCollapsedChange`; state follows the prop. | —                 |
-| Mobile layout          | Not rendered.                                      | —                 |
+| State                  | Required invariant                                                                          | Allowed variation |
+| ---------------------- | ------------------------------------------------------------------------------------------- | ----------------- |
+| Inside SideNav         | Toggles that SideNav.                                                                       | —                 |
+| Outside with handleRef | Toggles the referenced SideNav and follows its committed state, controlled or uncontrolled. | —                 |
+| Controlled             | Calls `onCollapsedChange`; state follows the prop.                                          | —                 |
+| Mobile layout          | Not rendered.                                                                               | —                 |
 
 ### Transformation and precedence order
 
@@ -115,6 +117,13 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 - **AR1 — Named control.** The button always has a name describing its action
   (FR3).
+- **AR2 — Disclosure state.** The button carries `aria-expanded`, true while
+  the rail is expanded, in every state source and with or without `label`.
+  Inside its SideNav or through `handleRef` it also carries `aria-controls`
+  with the rail's id. Under its own `collapsible` config it cannot know the
+  rail, so it names no controlled element. The state-dependent default names
+  stay (ORD2). Basis: the WAI-ARIA Authoring Practices disclosure pattern and
+  WCAG 2.2 success criterion 4.1.2 (Name, Role, Value).
 
 ## Design relationships
 
@@ -132,22 +141,21 @@ anatomy-theming map is recorded.
 
 ## Verification map
 
-| Contract       | Verification                                                                                                                       | Representative states                                                     | Mutation or failure expectation                                          | Audit section                               |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------- |
-| FR1, FR2       | `SideNav.test.tsx` handleRef, outside-button, and collapse-ownership tests                                                         | Inside, handleRef, controlled                                             | A stale or wrong state source fails.                                     | `audit:SideNavCollapseButton/behavior`      |
-| FR1, FR3, ORD2 | `SideNav.test.tsx` outside-button and controlled-collapsible tests                                                                 | Own `collapsible`; `label` override; expanded and collapsed default names | A wrong state source, an ignored `label`, or a stale default name fails. | `audit:SideNavCollapseButton/accessibility` |
-| FR4            | `SideNav.test.tsx` consumer onClick test                                                                                           | Outside with handleRef                                                    | A replaced toggle fails.                                                 | `audit:SideNavCollapseButton/behavior`      |
-| FR3            | `SideNav.test.tsx` footer icon row sizing tests                                                                                    | Built-in button; explicit `size` outside the nav                          | A Button-default size or an ignored explicit size fails.                 | `audit:SideNavCollapseButton/behavior`      |
-| RTL relation   | RTL audit automatic D1 on `SideNav / Collapsible sidebar`, routed by a route-only entry in `apps/storybook/rtl-audit/targets.json` | The collapse button's chevron; LTR and RTL                                | A chevron that does not mirror fails D1.                                 | `audit:SideNavCollapseButton/i18n-rtl`      |
+| Contract       | Verification                                                                                                                       | Representative states                                                                               | Mutation or failure expectation                                                                                              | Audit section                               |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| FR1, FR2       | `SideNav.test.tsx` handleRef, outside-button, and collapse-ownership tests                                                         | Inside, handleRef, controlled                                                                       | A stale or wrong state source fails.                                                                                         | `audit:SideNavCollapseButton/behavior`      |
+| FR1, FR3, ORD2 | `SideNav.test.tsx` outside-button and controlled-collapsible tests                                                                 | Own `collapsible`; `label` override; expanded and collapsed default names                           | A wrong state source, an ignored `label`, or a stale default name fails.                                                     | `audit:SideNavCollapseButton/accessibility` |
+| FR4            | `SideNav.test.tsx` consumer onClick test                                                                                           | Outside with handleRef                                                                              | A replaced toggle fails.                                                                                                     | `audit:SideNavCollapseButton/behavior`      |
+| FR1, FR5       | `SideNavCollapseButton.test.tsx` handleRef state-source tests                                                                      | Uncontrolled SideNav through `handleRef`, toggled twice; a SideNav that starts collapsed            | A name or chevron that keeps the old state after a toggle, or ignores a collapsed start, fails.                              | `audit:SideNavCollapseButton/behavior`      |
+| FR2, FR3, FR4  | `SideNavCollapseButton.test.tsx` visibility, name and props, and click order tests                                                 | Outside a SideNav; a SideNav that cannot collapse; mobile layout; forwarded `ref`; caller `onClick` | Rendering where FR2 forbids it, a dropped `ref`, or a caller `onClick` that runs after the toggle or cannot cancel it fails. | `audit:SideNavCollapseButton/behavior`      |
+| AR2            | `SideNavCollapseButton.test.tsx` disclosure state tests                                                                            | Inside a SideNav, through `handleRef`, own `collapsible` config with `label`                        | A missing or inverted `aria-expanded`, an `aria-controls` that does not name the rail, or one under its own config fails.    | `audit:SideNavCollapseButton/accessibility` |
+| FR3            | `SideNav.test.tsx` footer icon row sizing tests                                                                                    | Built-in button; explicit `size` outside the nav                                                    | A Button-default size or an ignored explicit size fails.                                                                     | `audit:SideNavCollapseButton/behavior`      |
+| RTL relation   | RTL audit automatic D1 on `SideNav / Collapsible sidebar`, routed by a route-only entry in `apps/storybook/rtl-audit/targets.json` | The collapse button's chevron; LTR and RTL                                                          | A chevron that does not mirror fails D1.                                                                                     | `audit:SideNavCollapseButton/i18n-rtl`      |
 
 Read from source, with no focused test yet:
 
-- FR2: rendering nothing when the state source is not collapsible or AppShell
-  is in its mobile layout.
-- FR3: the ghost variant and the forwarded `ref`.
-- FR4: that the caller `onClick` runs before the toggle, and its
-  `preventDefault()` cancellation.
-- FR5.
+- FR3: the ghost variant.
+- FR5: the mirroring and the rotation timing.
 
 ## Decision log
 

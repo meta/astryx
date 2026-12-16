@@ -903,6 +903,20 @@ describe('public dispatcher', () => {
     expect(fs.existsSync(path.join(tmpDir, 'components'))).toBe(false);
   });
 
+  it('names --type when refusing templateType on another kind', async () => {
+    setup();
+    await expect(
+      integrationAdd('doc', 'guide', {
+        cwd: tmpDir,
+        templateType: 'block',
+      }),
+    ).rejects.toMatchObject({
+      code: 'ERR_INVALID_ARGUMENT',
+      message: 'Option "--type" does not apply to integration kind "doc".',
+    });
+    expect(fs.existsSync(path.join(tmpDir, 'docs'))).toBe(false);
+  });
+
   it('names every supported kind when the kind is unknown', async () => {
     setup();
     await expect(

@@ -56,6 +56,8 @@ const NESTED_CONTROL_ACTIVE =
   'input:not([type="radio"],[aria-readonly="true"]):active,' +
   'select:not([aria-readonly="true"]):active,' +
   'textarea:not([aria-readonly="true"]):active,' +
+  'summary:not([aria-readonly="true"]):active,' +
+  '[contenteditable]:not([contenteditable="false"]):not([aria-readonly="true"]):active,' +
   '[role="button"]:not([aria-readonly="true"]):active,' +
   '[role="link"]:not([aria-readonly="true"]):active,' +
   '[role="checkbox"]:not([aria-readonly="true"]):active,' +
@@ -63,6 +65,8 @@ const NESTED_CONTROL_ACTIVE =
   '[role="switch"]:not([aria-readonly="true"]):active,' +
   '[role="tab"]:not([aria-readonly="true"]):active,' +
   '[role="menuitem"]:not([aria-readonly="true"]):active,' +
+  '[role="menuitemcheckbox"]:not([aria-readonly="true"]):active,' +
+  '[role="menuitemradio"]:not([aria-readonly="true"]):active,' +
   '[role="option"]:not([aria-readonly="true"]):active,' +
   '[role="combobox"]:not([aria-readonly="true"]):active,' +
   '[role="listbox"]:not([aria-readonly="true"]):active,' +
@@ -73,7 +77,14 @@ const NESTED_CONTROL_ACTIVE =
 const PRESS_ALPHA = pressVars['--astryx-press-alpha'];
 
 const hoverImage = `linear-gradient(${colorVars['--color-overlay-hover']}, ${colorVars['--color-overlay-hover']})`;
-const pressedImage = `linear-gradient(${colorVars['--color-overlay-pressed']}, ${colorVars['--color-overlay-pressed']})`;
+/**
+ * The pressed overlay a mouse or a pen paints at `:active`, which a container
+ * turns off for a press on a nested control (hooks/useClickableContainer.ts).
+ * Each style below that reads it resets it on its own element and declares
+ * its own rest paint.
+ */
+const mousePressed = `var(--_nested-press-paint, ${colorVars['--color-overlay-pressed']})`;
+const pressedImage = `linear-gradient(${mousePressed}, ${mousePressed})`;
 /** The overlay's paint, read back off the element (its gradient layer). */
 const pressedOverlayImage = 'var(--_press-paint-image)';
 
@@ -117,10 +128,13 @@ const TRAVELLING_SURFACE = 'var(--_travelling-surface, none)';
 const TRAVELLING_SURFACE_LAYER = 'var(--_travelling-surface, 0 0 transparent)';
 /**
  * A tint one divider tall, just above the row: over the row before's divider.
- * A travelling row keeps its surface under the tint.
+ * A travelling row keeps its surface under the tint. Each tint is a plain
+ * constant. An app's own Babel preset can turn an arrow helper into a function
+ * expression. StyleX cannot evaluate that expression.
  */
-const tintAbove = (tint: string) =>
-  `0 ${PAST_DIVIDER} 0 0 ${tint}, ${TRAVELLING_SURFACE_LAYER}`;
+const TINT_ABOVE_PRESSED = `0 ${PAST_DIVIDER} 0 0 ${mousePressed}, ${TRAVELLING_SURFACE_LAYER}`;
+const TINT_ABOVE_HOVER = `0 ${PAST_DIVIDER} 0 0 ${colorVars['--color-overlay-hover']}, ${TRAVELLING_SURFACE_LAYER}`;
+const TINT_ABOVE_PRESS_PAINT = `0 ${PAST_DIVIDER} 0 0 var(--_press-paint), ${TRAVELLING_SURFACE_LAYER}`;
 
 export const rowPressLayerStyles = stylex.create({
   /**
@@ -255,6 +269,17 @@ export const rowPressLayerStyles = stylex.create({
    * travelling row's surface, which this shadow replaces otherwise.
    */
   overDividers: {
+    '--_nested-press-paint': 'initial',
+    '--_nested-press-rest': {
+      default: 'transparent',
+      [ENABLED]: {
+        default: null,
+        [HOVER_HOVER]: {
+          default: null,
+          ':hover': colorVars['--color-overlay-hover'],
+        },
+      },
+    },
     boxShadow: {
       default: TRAVELLING_SURFACE,
       [ENABLED]: {
@@ -262,23 +287,23 @@ export const rowPressLayerStyles = stylex.create({
         ':not(:first-child)': {
           default: null,
           ':active': {
-            default: tintAbove(colorVars['--color-overlay-pressed']),
+            default: TINT_ABOVE_PRESSED,
             [COARSE]: TRAVELLING_SURFACE,
           },
           [HOVER_HOVER]: {
             default: null,
-            ':hover': tintAbove(colorVars['--color-overlay-hover']),
-            ':active': tintAbove(colorVars['--color-overlay-pressed']),
+            ':hover': TINT_ABOVE_HOVER,
+            ':active': TINT_ABOVE_PRESSED,
           },
           // A press the controller paints. Under a coarse pointer, the press
           // layer covers the divider above. Elsewhere the strip takes the
           // row's own press paint, which follows the release's strength.
           [PRESSED_ON]: {
-            default: tintAbove('var(--_press-paint)'),
+            default: TINT_ABOVE_PRESS_PAINT,
             [COARSE]: TRAVELLING_SURFACE,
           },
           [PRESSED_FADING]: {
-            default: tintAbove('var(--_press-paint)'),
+            default: TINT_ABOVE_PRESS_PAINT,
             [COARSE]: TRAVELLING_SURFACE,
           },
         },
@@ -332,6 +357,17 @@ export const rowPressLayerStyles = stylex.create({
    * touch press paint yielding to the layer under a coarse primary pointer.
    */
   cellOnImage: {
+    '--_nested-press-paint': 'initial',
+    '--_nested-press-rest': {
+      default: 'transparent',
+      [ENABLED]: {
+        default: null,
+        [HOVER_HOVER]: {
+          default: null,
+          ':hover': colorVars['--color-overlay-hover'],
+        },
+      },
+    },
     backgroundImage: {
       default: null,
       [ENABLED]: {
@@ -356,6 +392,8 @@ export const rowPressLayerStyles = stylex.create({
    * pressed row, so the row shows only its press.
    */
   cellOnImagePressOnly: {
+    '--_nested-press-paint': 'initial',
+    '--_nested-press-rest': 'transparent',
     backgroundImage: {
       default: null,
       [ENABLED]: {

@@ -11,14 +11,24 @@ import {
   ChartGrid,
   ChartAxis,
   currency,
+  type ChartTooltipProps,
+  type TooltipSeriesValue,
 } from '@astryxdesign/charts';
-import {defineTheme, MediaTheme, Theme, useLocale} from '@astryxdesign/core';
+import {
+  defineTheme,
+  MediaTheme,
+  Text,
+  Theme,
+  useLocale,
+  VStack,
+} from '@astryxdesign/core';
 import {
   colorVars,
   radiusVars,
   spacingVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
-import {monthlyData} from './_data';
+import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
+import {monthlyData, monthlyRevenueData} from './_data';
 
 const styles = stylex.create({
   modal: {
@@ -38,33 +48,61 @@ const modalLayeringTheme = defineTheme({
   tokens: {'--color-accent': '#7c3aed'},
 });
 
+/**
+ * These examples show the chart's grouped tooltip, which lists the values at
+ * the x position nearest the pointer: the default card, a custom card body, and
+ * the hover indicator and hover dot options. Turn it on with the `tooltip` prop
+ * of `Chart`. See the bare-value card for one primary series and grouped rows
+ * for comparison.
+ */
 const meta: Meta<typeof Chart> = {
   title: 'Charts/Chrome/Tooltip',
   component: Chart,
+  tags: ['autodocs'],
+  parameters: {controls: {disable: true}},
 };
 export default meta;
 
-function TooltipChart({showLineDots = false}: {showLineDots?: boolean}) {
+type TooltipOptions = Pick<
+  ChartTooltipProps,
+  'placement' | 'hoverIndicator' | 'showHoverDots'
+>;
+
+function TooltipChart({
+  showLineDots = false,
+  tooltip = true,
+}: {
+  showLineDots?: boolean;
+  tooltip?: true | TooltipOptions;
+}) {
   const locale = useLocale();
   return (
     <Chart
       data={monthlyData}
       xKey="month"
       series={[
-        bar('revenue', {color: '#3b82f6', label: 'Revenue', stack: 'x'}),
-        bar('costs', {color: '#ef4444', label: 'Costs', stack: 'x'}),
+        bar('revenue', {
+          color: dataVars['--color-data-categorical-blue'],
+          label: 'Revenue',
+          stack: 'x',
+        }),
+        bar('costs', {
+          color: dataVars['--color-data-categorical-red'],
+          label: 'Costs',
+          stack: 'x',
+        }),
         line('trend', {
-          color: '#f59e0b',
+          color: dataVars['--color-data-categorical-orange'],
           label: 'Trend',
           dots: showLineDots,
         }),
       ]}
-      tooltip
+      tooltip={tooltip}
       grid={<ChartGrid />}
       axes={
         <>
           <ChartAxis position="bottom" />
-          <ChartAxis position="left" tickFormat={currency('$', locale)} />
+          <ChartAxis position="left" formatTick={currency('$', locale)} />
         </>
       }
       height={320}
@@ -73,9 +111,31 @@ function TooltipChart({showLineDots = false}: {showLineDots?: boolean}) {
 }
 
 /** Hover the chart: a grouped tooltip shows every series value at that x, with a
- *  column highlight for bars and hover dots on lines. */
-export const Default: StoryObj = {
-  render: () => <TooltipChart />,
+ *  column highlight for bars and hover dots on lines. Today `placement`
+ *  defaults to `'auto'`, which prefers the right of the hovered x and flips
+ *  left at the viewport edge; `'right'` and `'left'` prefer that side, and
+ *  `'top'` centers the card on the hovered x above the plot's top edge. Every
+ *  placement uses the plot's top edge as its vertical origin before the card
+ *  is clamped to the viewport, so a preferred side is not guaranteed after
+ *  clamping, and a card larger than the viewport is not kept inside it. What
+ *  placement should mean is ChartTooltip open question OQ1. */
+export const Default: StoryObj<Required<TooltipOptions>> = {
+  args: {placement: 'auto', hoverIndicator: true, showHoverDots: true},
+  argTypes: {
+    placement: {
+      control: 'inline-radio',
+      options: ['auto', 'right', 'left', 'top'],
+    },
+    hoverIndicator: {control: 'boolean'},
+    showHoverDots: {control: 'boolean'},
+  },
+  parameters: {
+    controls: {
+      disable: false,
+      include: ['placement', 'hoverIndicator', 'showHoverDots'],
+    },
+  },
+  render: args => <TooltipChart tooltip={args} />,
   play: async ({canvasElement}) => {
     const hoveredMonth = 'Apr';
     const datum = monthlyData.find(row => row.month === hoveredMonth);
@@ -164,6 +224,119 @@ export const Default: StoryObj = {
   },
 };
 
+/** Support tickets a help desk opened and resolved on each day of one week. */
+const SUPPORT_TICKETS_BY_DAY = [
+  {day: 'Mon', opened: 142, resolved: 128},
+  {day: 'Tue', opened: 156, resolved: 149},
+  {day: 'Wed', opened: 131, resolved: 140},
+  {day: 'Thu', opened: 148, resolved: 151},
+  {day: 'Fri', opened: 119, resolved: 133},
+  {day: 'Sat', opened: 54, resolved: 61},
+  {day: 'Sun', opened: 47, resolved: 50},
+];
+
+function SupportTicketsChart({
+  tooltip,
+}: {
+  tooltip: Omit<ChartTooltipProps, 'series'>;
+}) {
+  return (
+    <Chart
+      data={SUPPORT_TICKETS_BY_DAY}
+      xKey="day"
+      series={[
+        bar('opened', {label: 'Opened'}),
+        line('resolved', {label: 'Resolved'}),
+      ]}
+      title="Support tickets per day"
+      subtitle="Tickets opened and resolved, one week"
+      legend
+      tooltip={tooltip}
+      grid={<ChartGrid />}
+      axes={
+        <>
+          <ChartAxis position="bottom" />
+          <ChartAxis position="left" />
+        </>
+      }
+      height={320}
+    />
+  );
+}
+
+function BacklogTooltip({
+  day,
+  rows,
+}: {
+  day: unknown;
+  rows: TooltipSeriesValue[];
+}) {
+  const valueOf = (key: string) =>
+    Number(rows.find(row => row.key === key)?.value);
+  const opened = valueOf('opened');
+  const resolved = valueOf('resolved');
+  const change = opened - resolved;
+  return (
+    <VStack gap={1}>
+      <Text type="body" weight="semibold">
+        {String(day)}
+      </Text>
+      <Text type="supporting">Opened: {opened}</Text>
+      <Text type="supporting">Resolved: {resolved}</Text>
+      <Text type="supporting" weight="semibold">
+        Backlog change: {change > 0 ? `+${change}` : change}
+      </Text>
+    </VStack>
+  );
+}
+
+/**
+ * `tooltip.render` replaces the card body. It gets the hovered x value and one
+ * row per visible series, so the card can show a value the default card
+ * cannot. Here it adds the backlog change: tickets opened minus tickets
+ * resolved.
+ *
+ * To check: hover Wed. The card reads "Wed", "Opened: 131", "Resolved: 140" and
+ * "Backlog change: -9", with no color swatches.
+ */
+export const CustomRender: StoryObj = {
+  render: () => (
+    <SupportTicketsChart
+      tooltip={{
+        render: (day, rows) => <BacklogTooltip day={day} rows={rows} />,
+      }}
+    />
+  ),
+  parameters: {controls: {disable: true}},
+};
+
+/**
+ * `tooltip.hoverIndicator: false` removes the mark at the hovered x. A chart
+ * with bars draws a soft column highlight there; a chart without bars draws a
+ * vertical line. The card and the hover dots stay.
+ *
+ * To check: hover any day. The card and the ring on the Resolved line appear,
+ * but the column behind the bar is not shaded.
+ */
+export const HoverIndicatorOff: StoryObj = {
+  render: () => <SupportTicketsChart tooltip={{hoverIndicator: false}} />,
+  parameters: {controls: {disable: true}},
+};
+
+/**
+ * `tooltip.showHoverDots: false` removes the ring that marks the hovered point.
+ * Eligible points on line, area, dot and candlestick marks get a ring; bars,
+ * annotation marks and a missing value never do. The card and the column
+ * highlight stay.
+ *
+ * To check: hover any day. The card and the shaded column appear, but the
+ * Resolved line has no ring at that day.
+ */
+export const HoverDotsOff: StoryObj = {
+  render: () => <SupportTicketsChart tooltip={{showHoverDots: false}} />,
+  parameters: {controls: {disable: true}},
+};
+
 function ModalLayeringFixture() {
   const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -201,6 +374,9 @@ function ModalLayeringFixture() {
  * portal hidden behind the dialog.
  */
 export const ModalLayering: StoryObj = {
+  // The fixture opens a native modal on mount. On the Docs page that modal
+  // would cover the page and make the other stories inert.
+  tags: ['!autodocs'],
   render: () => <ModalLayeringFixture />,
   play: async ({canvasElement}) => {
     const dialog = canvasElement.querySelector('dialog');
@@ -282,4 +458,45 @@ export const ModalLayering: StoryObj = {
     expect(layerRect.height).toBeGreaterThan(0);
     layer.removeEventListener('beforetoggle', recordToggle);
   },
+};
+
+/**
+ * In the default card, one resolved row on a chart with a single primary
+ * series shows the x value as its heading and a bare value below it, with no
+ * series label and no color swatch. There is only one value to read, so there
+ * are no rows to tell apart. A chart with two or more primary series labels
+ * every row, as in Default, even when only one of its rows resolves at the
+ * hovered x. Utility marks, such as a reference line, do not count as primary
+ * series. The series still sets the value format, here `currency('$')`. This
+ * is a fixed example, so its controls are off.
+ *
+ * To check: hover Apr. The card reads "Apr" and "$95.8K", with no "Revenue"
+ * label and no swatch.
+ */
+export const SingleSeries: StoryObj = {
+  name: 'Single series',
+  render: () => (
+    <Chart
+      data={monthlyRevenueData}
+      xKey="month"
+      series={[
+        line('revenue', {
+          label: 'Revenue',
+          formatValue: currency('$'),
+        }),
+      ]}
+      title="Monthly revenue"
+      subtitle="US dollars, January to December"
+      tooltip
+      grid={<ChartGrid />}
+      axes={
+        <>
+          <ChartAxis position="bottom" />
+          <ChartAxis position="left" formatTick={currency('$')} />
+        </>
+      }
+      height={320}
+    />
+  ),
+  parameters: {controls: {disable: true}},
 };

@@ -33,6 +33,7 @@ import {
   definitionFile,
   findLocalIconSet,
   generatedModulePath,
+  ownModuleOf,
   generatedModuleText,
   generatedOrigins,
   sameIconModule,
@@ -553,9 +554,15 @@ export async function addIconSet(name, options) {
     const typescript = resolveProjectTypeScript([packageDir]);
     /** @type {Record<string, any>} */
     const packageAfter = pkgUpdate ? JSON.parse(pkgUpdate.contents) : pkg;
+    // npm refuses to publish a package whose package.json sets
+    // `"private": true`, such as an app that holds its own set. Peers, the
+    // strict check, and the public description are publishing steps, so its
+    // receipt leaves them out, and its notes end with the step that turns
+    // the set on.
+    const isPrivate = packageAfter.private === true;
     result.data.notes = [
       // First, so a long receipt never hides it: the strict check needs it.
-      ...(typescript?.ts
+      ...(typescript?.ts || isPrivate
         ? []
         : [
             typescript
@@ -566,10 +573,10 @@ export async function addIconSet(name, options) {
       // (architecture:cli-surface INV16), each as the exact change to make.
       ...[
         entryWiringNote(packageDir, packageAfter, generated),
-        peerNote(packageAfter),
-        typecheckNote(packageAfter),
+        isPrivate ? null : peerNote(packageAfter),
+        isPrivate ? null : typecheckNote(packageAfter),
       ].filter(note => note != null),
-      ...(options.description?.trim()
+      ...(options.description?.trim() || isPrivate
         ? []
         : [
             `The set's description is a placeholder ("${displayName} icons."): apps and discover show it. Pass --description when you create a set, or edit ${projectPath(path.relative(packageDir, docFile))}.`,
@@ -588,7 +595,12 @@ export async function addIconSet(name, options) {
       ...(missingNotice ? [missingNotice.note] : []),
       ...mappedNotes(map, name),
       ...suggestionNotes(suggestions, name),
-      'Run `astryx integration check` to see the icon definitions still to map.',
+      'Run `astryx integration check` to see the icon meanings still to map.',
+      ...(isPrivate
+        ? [
+            `When \`integration check\` passes, turn the set on in the app: \`astryx experimental icon use ${name}\`. Run it in the app's folder; when this package is not the app, install it in the app first.`,
+          ]
+        : []),
     ];
     if (missingNotice) {
       result.data.licenseNoticeMissing = missingNotice.receipt;
@@ -689,7 +701,12 @@ async function redeclareIconSet(
     const drawn =
       given && set.data.icons.length > 0
         ? drawnLooks(set, packageDir, module =>
-            libraryPositions(module, where, Boolean(set.data.adapter)),
+            libraryPositions(
+              module,
+              where,
+              Boolean(set.data.adapter),
+              ownModuleOf(set, packageDir),
+            ),
           )
         : null;
     const {looks} = resolveDefaultLook({
@@ -889,7 +906,7 @@ function suggestionNotes(suggestions, name) {
   if (suggestions.length === 0) return [];
   const count = new Set(suggestions.map(each => each.definition)).size;
   return [
-    `${count} unmapped icon definitions have possible icons (listed under Suggestions; nothing was written for them). Check each meaning, then map the ones that fit: \`astryx experimental icon map <definition> <icon> --set ${name}\`.`,
+    `${count} unmapped icon meanings have possible icons (listed under Suggestions; nothing was written for them). Check each meaning, then map the ones that fit: \`astryx experimental icon map <definition> <icon> --set ${name}\`.`,
   ];
 }
 
@@ -902,7 +919,7 @@ function mappedNotes(map, name) {
   const count = Object.keys(map).length;
   if (count === 0) return [];
   return [
-    `${count} icon definitions were mapped because an icon has their exact name (listed under Mapped by name). A library can draw another meaning under the same name, such as a backspace key named delete: check each, and remap with \`astryx experimental icon map <definition> <icon> --set ${name}\`.`,
+    `${count} icon meanings were mapped because an icon has their exact name (listed under Mapped by name). A library can draw another meaning under the same name, such as a backspace key named delete: check each, and remap with \`astryx experimental icon map <definition> <icon> --set ${name}\`.`,
   ];
 }
 
@@ -970,13 +987,15 @@ function variantOptions(options) {
  * @param {string} module
  * @param {{packageDir: string, pkg: Record<string, any>}} where
  * @param {boolean} adapter
+ * @param {string} own the set's generated module, never read as the library's
  * @returns {Array<Set<string>> | null}
  */
-function libraryPositions(module, where, adapter) {
+function libraryPositions(module, where, adapter, own) {
   try {
     const source = resolveIconSource(module, where);
     return moduleNaming(source.file, {
       adapter,
+      own,
       module,
       progress: line => logger.warn(line),
     }).positions;
@@ -1119,6 +1138,7 @@ async function refreshIconSet(
     const everyIcon = everyLibraryIcon(source.file, {
       adapter: Boolean(set.data.adapter),
       exclude: excluded,
+      own: ownModuleOf(set, packageDir),
       module: source.module,
       progress: line => logger.warn(line),
     });
@@ -1429,13 +1449,16 @@ async function refreshIconSet(
         generated,
         next,
         rewritten,
-        // The icons the library no longer exports leave the module too; a
-        // renamed icon keeps its export. An icon moved to the new default
+        // The icons the library no longer exports leave the module too, in
+        // every look they drew; a renamed icon keeps its export. An icon moved to the new default
         // look keeps its export, which now names that look. An export moved
         // to the root is written again with the root import. Every other
         // export stays as it is, because the data file still lists it.
         [
-          ...gone.map(icon => icon.export),
+          ...gone.flatMap(icon => [
+            icon.export,
+            ...(icon.variants ?? []).map(variant => variant.export),
+          ]),
           ...repicked,
           ...[...rootMoves.keys()].filter(name => rewrittenNames.has(name)),
         ],
@@ -1548,8 +1571,8 @@ async function refreshIconSet(
           ]
         : []),
       astryxIconDefinitions().definitions.every(({doc}) => map[doc.name])
-        ? 'Every Astryx icon definition is mapped.'
-        : 'Run `astryx integration check` to see the icon definitions still to map.',
+        ? 'Every Astryx icon meaning is mapped.'
+        : 'Run `astryx integration check` to see the icon meanings still to map.',
     ];
     return result;
   });

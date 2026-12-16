@@ -4,8 +4,8 @@
  * @file Taking back the empty folders a write made, never a folder with a
  * file in it.
  *
- * @position foundation/fs — used by the theme editor (a copy and the themes
- *   root it made) and `theme add`/`theme remove` of a shared theme
+ * @position foundation/fs — used by `theme add`/`theme remove` of a shared
+ *   theme
  */
 
 import * as fs from 'node:fs';

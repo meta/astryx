@@ -10,7 +10,6 @@
 
 import * as path from 'node:path';
 import {findRelatedBlocks, pkgOf} from '../../../template/template.mjs';
-import {renderTokens} from '../../../../foundation/doc-compiler/links.mjs';
 
 /**
  * Project a component's related blocks into the `component.detail.blocks`
@@ -27,22 +26,36 @@ export async function componentDetailBlocks(componentName, cwd, ownerPackage) {
     name: b.dirName,
     package: pkgOf(b),
     displayName: b.name,
-    description: renderTokens(b.description),
+    description: b.description,
     isShowcase: b.isShowcase ?? false,
     category: b.category,
     isReady: b.isReady !== false,
   });
 
   // Examples: blocks in the component's own directory, or
-  // componentsUsed match for sub-components without a directory.
-  const ownDir = allBlocks.filter((/** @type {any} */ b) => path.basename(b.category) === componentName);
-  const examples = ownDir.length > 0
-    ? ownDir
-    : allBlocks.filter(b => b.componentsUsed?.some(c => c === componentName));
+  // componentsUsed match for sub-components without a directory, plus the
+  // blocks that name the component in alsoExampleFor or alsoShowcaseFor.
+  const ownDir = allBlocks.filter(
+    (/** @type {any} */ b) => path.basename(b.category) === componentName,
+  );
+  const primary =
+    ownDir.length > 0
+      ? ownDir
+      : allBlocks.filter(b => b.componentsUsed?.some(c => c === componentName));
+  const alsoShowcase = allBlocks.filter(b =>
+    b.alsoShowcaseFor?.includes(componentName),
+  );
+  const alsoExample = allBlocks.filter(b =>
+    b.alsoExampleFor?.includes(componentName),
+  );
+  const examples = [...new Set([...primary, ...alsoExample, ...alsoShowcase])];
   const exampleSet = new Set(examples.map(b => b.dirName));
 
-  // Showcase: the single hero example from the examples list.
-  const showcaseBlock = examples.find(b => b.isShowcase) || null;
+  // Showcase: the component's own hero example, else a block that names the
+  // component in alsoShowcaseFor. A block that names it only in
+  // alsoExampleFor never takes the hero slot.
+  const showcaseBlock =
+    primary.find(b => b.isShowcase) || alsoShowcase[0] || null;
 
   // Related: everything else that uses this component but isn't
   // primarily about it (e.g. a Dialog block that has a Button).

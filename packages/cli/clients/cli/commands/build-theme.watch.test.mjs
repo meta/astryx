@@ -705,47 +705,4 @@ describe('theme build --watch', () => {
     },
     60_000,
   );
-
-  it('prints the editor-theme warning once per session, not on every rebuild', async () => {
-    fs.writeFileSync(path.join(tmpDir, 'package.json'), '{"name":"app"}\n');
-    const editor = path.join(tmpDir, 'themes', 'g');
-    fs.mkdirSync(editor, {recursive: true});
-    fs.writeFileSync(
-      path.join(editor, 'g.settings.json'),
-      JSON.stringify({like: 'neutral', settings: []}),
-    );
-    const source = path.join(editor, 'g.theme.ts');
-    const version = (/** @type {string} */ color) =>
-      `export default { name: 'g', tokens: { '--color-bg': '${color}' } };\n`;
-    fs.writeFileSync(source, version('#ffffff'));
-    const child = spawn(
-      process.execPath,
-      [CLI_BIN, 'theme', 'build', 'themes/g/g.theme.ts', '--watch'],
-      {cwd: tmpDir, env: {...process.env, FORCE_COLOR: '0'}},
-    );
-    onTestFinished(() => {
-      child.kill('SIGKILL');
-    });
-    let out = '';
-    let stderr = '';
-    child.stdout.on('data', d => (out += d.toString()));
-    child.stderr.on('data', d => {
-      stderr += d.toString();
-      out += d.toString();
-    });
-    try {
-      await waitForOutput(child, () => out, 'Watching');
-      for (const color of ['#010203', '#040506']) {
-        await saveAndWaitForColor(child, () => out, {
-          file: path.join(editor, 'g.css'),
-          source,
-          content: version(color),
-          color,
-        });
-      }
-      expect(stderr.match(/is a theme the theme editor made/g)).toHaveLength(1);
-    } finally {
-      child.kill('SIGINT');
-    }
-  }, 60_000);
 });
