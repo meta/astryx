@@ -7,10 +7,14 @@
  * A free-text query always answers with a list, so its response type depends
  * on the form of the query and never on what the project has:
  *   1. any matches                       -> discover.search
- *   2. fuzzy hits on installed component names (distance <= 3)
- *                                        -> throw ERR_NOT_FOUND with
+ *   2. matches that only --type, --installed or --available rule out
+ *                                        -> throw ERR_NOT_FOUND naming the
+ *                                           filter (or both), with the
+ *                                           search without it
+ *   3. fuzzy hits on installed component names (distance <= 3) the filters
+ *      allow                             -> throw ERR_NOT_FOUND with
  *                                           suggestions
- *   3. otherwise                         -> throw ERR_NOT_FOUND
+ *   4. otherwise                         -> throw ERR_NOT_FOUND
  * Matches are installed components, the project's other installed items,
  * packages, and every item a source lists for a package the project could add.
  * Each item is scored with search's word scorer (api/search/_score.mjs), so a
@@ -354,8 +358,10 @@ function installedComponentsOf(packages) {
  * Search all packages for `query` (a free-text term that never starts with
  * `@`). Resolves to a search response when anything matches, even a single
  * item, an exact component name or a near-miss name long enough to be a
- * typo, or throws AstryxError (ERR_NOT_FOUND) — with fuzzy suggestions when
- * any exist.
+ * typo, or throws AstryxError (ERR_NOT_FOUND). When the query matches only
+ * items the filters rule out, the error names the filter (or both, when
+ * only removing both brings a match back) and suggests the search without
+ * it; otherwise it carries fuzzy suggestions when any exist.
  *
  * @param {ScannedPackage[]} packages installed packages
  * @param {string} query
@@ -412,9 +418,8 @@ export async function search(packages, query, opts) {
     };
   }
 
-  // The query matches, but only items that --type or --installed/--available
-  // rule out: name the filters that do, not a miss in every package, and
-  // suggest the search without them, keeping any filter that does not.
+  // A filter can rule out every match. Name that filter, not a miss in every
+  // package, and suggest the search without it.
   const ruling = rulingFilters([...installedComponents, ...items], words, {
     type,
     only,
