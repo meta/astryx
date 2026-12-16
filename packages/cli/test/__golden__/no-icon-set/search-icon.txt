@@ -1,4 +1,4 @@
-Results for "icon" (20 of 246)
+Results for "icon" (20 of 248)
 name:        Icon
 domain:      component
 package:     @astryxdesign/core
