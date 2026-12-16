@@ -490,6 +490,7 @@ export const CommitOnBlur: Story = {
     const [value, setValue] = useState<SearchableItem[]>([]);
     return (
       <>
+        <Button label="Review filters" />
         <Tokenizer
           label="Members"
           searchSource={userSource}

@@ -34,7 +34,9 @@ for (const width of [1440, 390]) {
       await expect(
         page.getByRole('option', {name: /New member/}),
       ).toBeVisible();
-      const next = page.getByRole('button', {name: 'Apply filters'});
+      const next = page.getByRole('button', {
+        name: method === 'Tab' ? 'Apply filters' : 'Review filters',
+      });
       if (method === 'Tab') {
         await input.press('Tab');
       } else {
