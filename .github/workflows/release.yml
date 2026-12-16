@@ -145,7 +145,7 @@ jobs:
       # A stable publish runs only for the release identity that main's
       # .github/RELEASE_OWNERS names, as both the actor and the triggering
       # actor (a re-run). The list is read from main, never from the tag being
-      # published, so a release branch cannot name its own publisher. A dry run
+      # published, so a release branch cannot add itself to it. A dry run
       # publishes nothing, so anyone may run one.
       - name: Require the release identity for a stable publish
         env:

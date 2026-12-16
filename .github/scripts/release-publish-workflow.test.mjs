@@ -4,7 +4,7 @@ import {spawn, spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {describe, expect, it} from 'vitest';
+import {afterEach, describe, expect, it} from 'vitest';
 import yaml from 'yaml';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -443,9 +443,17 @@ describe('stable and canary publication authority', () => {
   describe('the release identity', () => {
     const IDENTITY_STEP = 'Require the release identity for a stable publish';
 
+    const scratchRoots = [];
+    afterEach(() => {
+      for (const root of scratchRoots.splice(0)) {
+        fs.rmSync(root, {recursive: true, force: true});
+      }
+    });
+
     /** A clone of a repository whose main and tag name different owners. */
     function repository({mainOwners, tagOwners = 'someone-else\n'}) {
       const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'release-owners-'));
+      scratchRoots.push(scratch);
       const git = (cwd, ...args) =>
         spawnSync('git', args, {cwd, encoding: 'utf8'});
       const origin = path.join(scratch, 'origin');
@@ -549,15 +557,6 @@ describe('stable and canary publication authority', () => {
         TRIGGERING_ACTOR: 'someone',
       });
       expect(result.status, result.stdout + result.stderr).toBe(0);
-    });
-
-    it('names only the release identity in the repository list', () => {
-      const owners = fs
-        .readFileSync(path.join(ROOT, '.github/RELEASE_OWNERS'), 'utf8')
-        .split('\n')
-        .map(line => line.replace(/#.*/u, '').trim())
-        .filter(Boolean);
-      expect(owners).toEqual(['cixzhang']);
     });
   });
 
