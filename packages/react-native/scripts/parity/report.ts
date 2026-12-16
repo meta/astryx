@@ -19,6 +19,7 @@ import {coreSourceRoot, coreVersion, readCoreStyles} from './coreStyles';
 import {PARITY_ENTRIES, UNAUDITED} from './map';
 import type {RnStyleIndex} from './rnStyles';
 import {nativePresentationSection} from './nativePresentation';
+import {PENDING_DRIFT} from './pending';
 
 export const DOC_PATH = path.resolve(
   __dirname,
@@ -28,7 +29,7 @@ export const DOC_PATH = path.resolve(
 export interface ParityReport {
   readonly rows: readonly ParityRow[];
   readonly counts: Readonly<
-    Record<'match' | 'deliberate' | 'mismatch' | 'fixed', number>
+    Record<'match' | 'deliberate' | 'pending' | 'mismatch' | 'fixed', number>
   >;
   /** Core component folders that draw resting visuals and have no entry nor an UNAUDITED reason. */
   readonly uncovered: readonly string[];
@@ -73,12 +74,22 @@ export function buildReport(
   );
   const count = (status: ParityRow['status']) =>
     rows.filter(row => row.status === status).length;
+  // A pending rule that covers no row is stale: the library caught up, or core moved again.
+  const stale = PENDING_DRIFT.filter(
+    rule => !rows.some(row => row.pending === rule.id),
+  );
+  if (entries === PARITY_ENTRIES && stale.length) {
+    throw new Error(
+      `parity: pending rule(s) ${stale.map(rule => rule.id).join(', ')} cover no row; drop them from pending.ts`,
+    );
+  }
   return {
     rows,
     uncovered,
     counts: {
       match: count('match'),
       deliberate: count('deliberate'),
+      pending: count('pending'),
       mismatch: count('mismatch'),
       fixed: rows.filter(row => row.fixedFrom !== undefined).length,
     },
@@ -102,7 +113,7 @@ export function renderDoc(
   );
   lines.push('');
   lines.push(
-    'Each row compares one property of one component part in one variant, size or state: the core token its stylex style names and the token the React Native style names. Core styles are parsed from the installed core source; React Native styles are read by rendering every `use…Styles` hook under a fingerprint theme in which every token holds a unique value, so a row is a token comparison, never a colour that happens to match. `match` means the same token or literal; `deliberate` is a reviewed platform divergence (reasons below); `mismatch` fails `npm run parity:check`. Padding and border sides are logical (start/end); `height` compares a core height with a React Native height or minHeight; a type role is compared by size, leading and weight.',
+    'Each row compares one property of one component part in one variant, size or state: the core token its stylex style names and the token the React Native style names. Core styles are parsed from the installed core source; React Native styles are read by rendering every `use…Styles` hook under a fingerprint theme in which every token holds a unique value, so a row is a token comparison, never a colour that happens to match. `match` means the same token or literal; `deliberate` is a reviewed platform divergence (reasons below); `pending` is drift the library owes core, recorded under its brief (below), not a decision; `mismatch` fails `npm run parity:check`. Padding and border sides are logical (start/end); `height` compares a core height with a React Native height or minHeight; a type role is compared by size, leading and weight.',
   );
   lines.push('');
   lines.push('## Summary');
@@ -111,6 +122,7 @@ export function renderDoc(
   lines.push('|---|---|');
   lines.push(`| match | ${report.counts.match} |`);
   lines.push(`| deliberate | ${report.counts.deliberate} |`);
+  lines.push(`| pending (owed to core) | ${report.counts.pending} |`);
   lines.push(`| mismatch | ${report.counts.mismatch} |`);
   lines.push(`| fixed by this audit (now match) | ${report.counts.fixed} |`);
   lines.push('');
@@ -125,6 +137,15 @@ export function renderDoc(
     if (used > 0) {
       lines.push(`| \`${key}\` | ${reason} | ${used} |`);
     }
+  }
+  lines.push('');
+  lines.push('## Pending: owed to core');
+  lines.push('');
+  lines.push('| Rule | What core changed | Brief | Properties |');
+  lines.push('|---|---|---|---|');
+  for (const rule of PENDING_DRIFT) {
+    const used = report.rows.filter(row => row.pending === rule.id).length;
+    lines.push(`| \`${rule.id}\` | ${rule.what} | ${rule.brief} | ${used} |`);
   }
   lines.push('');
   lines.push('## Not audited by token');
@@ -162,11 +183,13 @@ export function renderDoc(
         const status =
           row.status === 'deliberate'
             ? `deliberate (\`${row.reason}\`)`
-            : row.status === 'mismatch'
-              ? '**mismatch**'
-              : row.equivalence !== undefined
-                ? `match, computed: ${row.equivalence}${fixedNote}`
-                : `match${fixedNote}`;
+            : row.status === 'pending'
+              ? `pending (\`${row.pending}\`)`
+              : row.status === 'mismatch'
+                ? '**mismatch**'
+                : row.equivalence !== undefined
+                  ? `match, computed: ${row.equivalence}${fixedNote}`
+                  : `match${fixedNote}`;
         lines.push(
           `| ${entry.part} · ${entry.variant} | ${row.property} | ${cell(row.core)} | ${cell(row.rn)} | ${status} |`,
         );

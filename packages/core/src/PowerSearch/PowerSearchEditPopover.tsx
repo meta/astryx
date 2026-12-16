@@ -13,13 +13,14 @@
  * - /packages/core/src/PowerSearch/index.ts
  */
 
-import React, {useState, useCallback, useEffect, useMemo, useRef} from 'react';
+import React, {useState, useCallback, useMemo, useRef} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {Button} from '../Button';
 import {Selector} from '../Selector';
 import {HStack, VStack} from '../Stack';
 import {Icon} from '../Icon';
 import {TreeList, type TreeListItemData} from '../TreeList';
+import {FOCUSABLE_SELECTOR} from '../hooks/focusableSelector';
 import {isImeKeyEvent} from '../utils/ime';
 import {spacingVars, typeScaleVars} from '../theme/tokens.stylex';
 import {
@@ -677,31 +678,23 @@ function valueEditorKey(filter: {field: string; operator?: string}): string {
   return `${filter.field}\u0000${filter.operator ?? ''}`;
 }
 
+// Focus waits one frame, so the value editor's controls are laid out first.
+function focusFirstControl(container: HTMLDivElement) {
+  const frame = requestAnimationFrame(() => {
+    container.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)?.focus();
+  });
+  return () => cancelAnimationFrame(frame);
+}
+
 // Keyed on field + operator, so this also mounts on a field switch, not just
-// when the popover opens; the focus handoff below runs for both.
+// when the popover opens; the focus handoff runs for both.
 function ValueEditorCell({
   isFullWidth = false,
   ...props
 }: PowerSearchValueEditorProps & {isFullWidth?: boolean}) {
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      const container = ref.current;
-      if (!container) {
-        return;
-      }
-      const focusable = container.querySelector<HTMLElement>(
-        'input:not([disabled]), button:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      );
-      focusable?.focus();
-    });
-    return () => cancelAnimationFrame(frame);
-  }, []);
-
   return (
     <div
-      ref={ref}
+      ref={focusFirstControl}
       {...stylex.props(
         styles.valueEditor,
         isFullWidth && styles.valueEditorFullWidth,

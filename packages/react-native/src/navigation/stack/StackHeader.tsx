@@ -24,14 +24,10 @@ import type {
   StackOptions,
 } from './options';
 
-/** @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release. */
 export interface StackHeaderTitleProps {
   title: string;
 }
-/**
- * A button names itself: a label, or an icon with an accessibility label (the router's BarItemNaming).
- * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
- */
+/** A button names itself: a label, or an icon with an accessibility label (the router's BarItemNaming). */
 export type StackHeaderButtonProps = BarItemNaming & {
   id?: string;
   accessibilityHint?: string;
@@ -42,7 +38,6 @@ export type StackHeaderButtonProps = BarItemNaming & {
   onClick?: () => void;
   onPress?: () => void;
 };
-/** @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release. */
 export type StackHeaderSearchProps = Omit<SearchBarOptions, 'placement'>;
 
 const part = <P,>(
@@ -57,32 +52,19 @@ const part = <P,>(
   return Part;
 };
 
-/**
- * A small title in the bar row (no large title).
- * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
- */
+/** A small title in the bar row (no large title). */
 export const StackHeaderTitle = part<StackHeaderTitleProps>('StackHeaderTitle');
-/**
- * A large title: in the bar row when it is the header's `heading`, under the row (collapsing) when it is its `title`.
- * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
- */
+/** A large title: in the bar row when it is the header's `heading`, under the row (collapsing) when it is its `title`. */
 export const StackHeaderLargeTitle = part<StackHeaderTitleProps>(
   'StackHeaderLargeTitle',
 );
-/**
- * A button in the bar row (`startContent` / `endContent`).
- * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
- */
+/** A button in the bar row (`startContent` / `endContent`). */
 export const StackHeaderButton =
   part<StackHeaderButtonProps>('StackHeaderButton');
-/**
- * The search field: under the title in the header's `search` slot, in the bar row in `endContent`.
- * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
- */
+/** The search field: under the title in the header's `search` slot, in the bar row in `endContent`. */
 export const StackHeaderSearch =
   part<StackHeaderSearchProps>('StackHeaderSearch');
 
-/** @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release. */
 export interface StackHeaderProps {
   /** The bar row's title: `StackHeaderTitle` (small) or `StackHeaderLargeTitle` (large, in the row beside the buttons). */
   heading?: React.ReactElement;
@@ -124,10 +106,7 @@ function barItems(node: React.ReactNode): BarItem[] {
     });
 }
 
-/**
- * The stack options a composed header declares (only the keys it decides; the rest stay the screen's).
- * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
- */
+/** The stack options a composed header declares (only the keys it decides; the rest stay the screen's). */
 export function stackHeaderOptions({
   heading,
   title,
@@ -183,7 +162,6 @@ const STATIC_SLOT = {wrappers: 'reject'} as const;
 /**
  * The screen's header, composed from parts. Renders nothing in the content; sets its navigator's options for this
  * screen whenever the parts change.
- * @experimental In `./unstable/navigation` until the web's `NavigationStack` leaves Lab; may change in any release.
  */
 export function StackHeader(props: StackHeaderProps): null {
   const navigation = useOptionalNavigation();

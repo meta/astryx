@@ -4,23 +4,21 @@ import React from 'react';
 import {Button, Markdown, Text} from '@astryxdesign/react-native';
 import {
   NavigationRoot,
-  createTabs,
-  tabIcon,
-  useNavigationOptions,
-} from '@astryxdesign/react-native/navigation';
-import {
   ScreenScroll,
   StackHeader,
   StackHeaderLargeTitle,
   createStack,
-} from '@astryxdesign/react-native/unstable/navigation';
+  createTabs,
+  tabIcon,
+  useNavigationOptions,
+} from '@astryxdesign/react-native/navigation';
 import {createStyles} from '@astryxdesign/react-native/styles';
 import type {
   CompositeScreenProps,
   NavigatorScreenParams,
+  StackScreenProps,
   TabScreenProps,
 } from '@astryxdesign/react-native/navigation';
-import type {StackScreenProps} from '@astryxdesign/react-native/unstable/navigation';
 
 // A small artifacts app: tabs (the list and a settings screen) inside a stack that opens one artifact.
 type HomeTabs = {Artifacts: undefined; Settings: undefined};

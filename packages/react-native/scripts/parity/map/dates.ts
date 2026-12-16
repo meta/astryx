@@ -23,6 +23,7 @@ const DC = 'Calendar/styles.ts#dayCellStyles';
 const DT = 'Calendar/styles.ts#dayCellTheme';
 const DRI = 'DateRangeInput/DateRangeInput.styles.ts#useDateRangeInputStyles';
 const DRC = 'DateRangeInput/DateRangeInput.tsx#styles';
+const DRP = 'DateRangeInput/DateRangePresetList.tsx#styles';
 const TS = 'Timestamp/Timestamp.styles.ts#useTimestampStyles';
 const TSC = 'Timestamp/TimestampHoverCard.tsx#styles';
 const SIZES = ['sm', 'md', 'lg'] as const;
@@ -60,7 +61,7 @@ function typedField(component: string, file: string): ParityEntry[] {
       component,
       part: 'control height',
       variant: `size=${size}`,
-      core: [`${file}#sizeStyles.${size}`],
+      core: [`Field/inputStyles.stylex.ts#inputRowSizeStyles.${size}`],
       rn: [`${F}.boxSize.${size}`],
       only: ['height'],
     })),
@@ -166,7 +167,7 @@ export const DATES_ENTRIES: readonly ParityEntry[] = [
     component: 'DateRangeInput',
     part: 'control height',
     variant: `size=${size}`,
-    core: [`DateRangeInput/DateRangeInput.tsx#sizeStyles.${size}`],
+    core: [`Field/inputStyles.stylex.ts#inputRowSizeStyles.${size}`],
     rn: [`${F}.boxSize.${size}`],
     only: ['height'],
   })),
@@ -174,7 +175,7 @@ export const DATES_ENTRIES: readonly ParityEntry[] = [
     component: 'DateRangeInput',
     part: 'preset list',
     variant: 'rest (stacked above the calendar)',
-    core: [`${DRC}.presetSidebar`],
+    core: [`${DRP}.presetSidebar`],
     rn: [`${DRI}.presets`],
     // The sheet's own content padding insets the list; the list sits above the calendar, so only the block-end rule shows.
     deliberate: {
@@ -195,7 +196,7 @@ export const DATES_ENTRIES: readonly ParityEntry[] = [
     component: 'DateRangeInput',
     part: 'preset button',
     variant: 'rest',
-    core: [`${DRC}.presetButton`],
+    core: [`${DRP}.presetButton`],
     rn: [`${DRI}.preset`, `${DRI}.presetWords`],
     deliberate: {height: 'touchHeight'},
     fixed: {
@@ -211,7 +212,7 @@ export const DATES_ENTRIES: readonly ParityEntry[] = [
     component: 'DateRangeInput',
     part: 'preset button',
     variant: 'selected',
-    core: [`${DRC}.presetButton`, `${DRC}.presetButtonActive`],
+    core: [`${DRP}.presetButton`, `${DRP}.presetButtonActive`],
     rn: [
       `${DRI}.preset`,
       `${DRI}.presetSelected`,
@@ -229,7 +230,7 @@ export const DATES_ENTRIES: readonly ParityEntry[] = [
     component: 'DateRangeInput',
     part: 'preset button',
     variant: 'disabled',
-    core: [`${DRC}.presetButton`, `${DRC}.presetButtonDisabled`],
+    core: [`${DRP}.presetButton`, `${DRP}.presetButtonDisabled`],
     rn: [
       `${DRI}.preset`,
       `${DRI}.presetDisabled`,

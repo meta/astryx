@@ -25,7 +25,7 @@ const STEPS = [
 ] as const;
 const CAROUSEL_GAPS = ['0', '0.5', '1', '1.5', '2', '3', '4'] as const;
 const STACK = 'Stack/Stack.styles.ts#useStackStyles';
-const PAD = 'Layout/padding.stylex.ts';
+const PAD = 'Layout';
 const DIV = 'Divider/Divider.tsx';
 const RDIV = 'Divider/Divider.styles.ts#useDividerStyles';
 const RH = 'Resizable/ResizeHandle.tsx#styles';
@@ -33,15 +33,15 @@ const RRH = 'Resizable/ResizeHandle.styles.ts#useResizeHandleStyles';
 const FL = 'FormLayout/FormLayout.tsx#styles';
 const RFL = 'FormLayout/FormLayout.styles.ts#useFormLayoutStyles';
 
-/** Core padding table (Layout/padding.stylex.ts) → the React Native stack table that draws the same prop. */
+/** Core padding table (Layout/padding.stylex.ts; `paddingStyles` in its own module) → the React Native stack table that draws the same prop. */
 const PADDING_TABLES: ReadonlyArray<readonly [core: string, rn: string]> = [
-  ['paddingStyles', 'padding'],
-  ['paddingInlineStyles', 'paddingInline'],
-  ['paddingInlineStartStyles', 'paddingInlineStart'],
-  ['paddingInlineEndStyles', 'paddingInlineEnd'],
-  ['paddingBlockStyles', 'paddingBlock'],
-  ['paddingBlockStartStyles', 'paddingBlockStart'],
-  ['paddingBlockEndStyles', 'paddingBlockEnd'],
+  ['paddingStyles.stylex.ts#paddingStyles', 'padding'],
+  ['padding.stylex.ts#paddingInlineStyles', 'paddingInline'],
+  ['padding.stylex.ts#paddingInlineStartStyles', 'paddingInlineStart'],
+  ['padding.stylex.ts#paddingInlineEndStyles', 'paddingInlineEnd'],
+  ['padding.stylex.ts#paddingBlockStyles', 'paddingBlock'],
+  ['padding.stylex.ts#paddingBlockStartStyles', 'paddingBlockStart'],
+  ['padding.stylex.ts#paddingBlockEndStyles', 'paddingBlockEnd'],
 ];
 
 const stackGap = (component: string, hook: string): ParityEntry[] =>
@@ -68,7 +68,7 @@ export const LAYOUT_ENTRIES: readonly ParityEntry[] = [
         'Layout (container padding: Stack, Center, Section, ScrollableArea, Layout regions)',
       part: 'padding',
       variant: `${rn}=${step}`,
-      core: [`${PAD}#${core}.${step}`],
+      core: [`${PAD}/${core}.${step}`],
       rn: [`${STACK}.${rn}.${step}`],
       only: ['padding'],
     })),

@@ -18,8 +18,7 @@ import {
   resetLaunchHoldForTesting,
   setLaunchModuleForTesting,
 } from '../../../platform/src/performance/launchHold';
-import {NavigationRoot, createNavigationRef} from '../index';
-import {createStack} from '../stack/createStack';
+import {NavigationRoot, createNavigationRef, createStack} from '../index';
 import type {LinkingConfig, LinkingOptions, PersistenceStorage} from '../index';
 import type {NavigatorState} from '../router/types';
 
