@@ -225,7 +225,7 @@ it('announces retry loading through the spinner without a second live status', a
 });
 
 it.each([false, true])(
-  'keeps the ten-week legend above the plot (RTL: %s)',
+  'keeps the ten-week legend above the plot and shows horizontal gridlines (RTL: %s)',
   rtl => {
     render(<LegendDirection rtl={rtl} />);
     act(() => observedSizes.forEach(notify => notify()));
@@ -233,6 +233,16 @@ it.each([false, true])(
       name: 'Weekly orders by sales channel',
     });
     expect(chart.closest('[dir]')).toHaveAttribute('dir', rtl ? 'rtl' : 'ltr');
+    const horizontalPlotLines = Array.from(
+      chart.querySelectorAll('line'),
+    ).filter(
+      line =>
+        line.getAttribute('x1') === '0' &&
+        line.getAttribute('y1') !== null &&
+        line.getAttribute('y1') === line.getAttribute('y2') &&
+        Number(line.getAttribute('x2')) > 100,
+    );
+    expect(horizontalPlotLines.length).toBeGreaterThan(1);
     const legend = screen.getByRole('list', {name: /legend/i});
     expect(
       legend.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING,

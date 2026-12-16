@@ -108,6 +108,10 @@ export const docs = {
           text: 'Red shows losses, the light neutral shows no change, and shamrock shows gains.',
         },
         {
+          type: 'prose',
+          text: 'Use red and green when the chart shows the sign without color, such as bars on either side of zero with + and − labels.',
+        },
+        {
           type: 'table',
           headers: ['Token', 'Light', 'Dark'],
           rows: [

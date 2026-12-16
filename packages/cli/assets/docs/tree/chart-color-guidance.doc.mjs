@@ -115,7 +115,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Each cell shows the sample median response time for one day and time window. The blue scale runs from 100 to 350 milliseconds, with darker blue for slower responses. Open “View exact response times” to see the values in milliseconds.',
+          text: 'Each cell shows the sample median response time for one day and time window. The blue scale runs from 100 to 350 milliseconds, with darker blue for slower responses. The website preview adds a color scale and an exact-values table; the code example shows the heatmap only.',
         },
         {
           type: 'heading',
@@ -124,7 +124,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Use several hues when readers need to spot high and low regions quickly across a wide range. Keep the colors progressing from light to dark so they read as one scale, not separate categories. Avoid red if it could make high values look like warnings when they are not.',
+          text: 'Use several hues when readers need to spot high and low regions quickly across a wide range. Keep the colors progressing from light to dark so they read as one scale, not separate categories. Red can mark the high end of a continuous scale, as it does in the orders example below. If red already signals an alert in your product, choose another ramp to avoid confusing high values with warnings.',
         },
         {
           type: 'prose',
@@ -147,7 +147,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Each cell shows online orders for a day and time window. Pale yellow marks fewer orders, and deep red marks more. The legend uses the same scale as the heatmap, and the table shows the exact sample counts.',
+          text: 'Each cell shows online orders for a day and time window. Pale yellow marks fewer orders, and deep red marks more. The website preview adds a matching color scale and an exact-count table; the code example shows the heatmap only.',
         },
         {
           type: 'heading',
@@ -172,7 +172,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Use red and green when the chart shows the sign without color, such as bars on either side of zero with + and − labels. Each candle shows the opening, closing, high, and low share price on one trading day. Astryx uses the theme’s success color when the price closes at or above its open, and its error color when it closes below.',
+          text: 'Each candle shows the opening, closing, high, and low share price on one trading day. Astryx uses the theme’s success color when the price closes at or above its open, and its error color when it closes below.',
         },
         {
           type: 'heading',

@@ -2,7 +2,7 @@
 
 'use client';
 
-import {Chart, ChartAxis, line} from '@astryxdesign/charts';
+import {Chart, ChartAxis, ChartGrid, line} from '@astryxdesign/charts';
 
 const data = [
   {week: 'Jun 1', online: 42, store: 31},
@@ -31,6 +31,7 @@ export default function LegendDirection({rtl = false}: {rtl?: boolean} = {}) {
         xKey="week"
         height={180}
         yDomain={[0, 80]}
+        grid={<ChartGrid horizontal />}
         axes={
           <>
             <ChartAxis position="left" />

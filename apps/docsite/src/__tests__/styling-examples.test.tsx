@@ -26,7 +26,6 @@ import ResponseTimeHeatmapPreview from '../components/docs/foundations-examples/
 import {Theme} from '@astryxdesign/core/theme';
 import {neutralTheme} from '@astryxdesign/theme-neutral/built';
 import {docs as guidance} from '../../../../packages/cli/assets/docs/tree/chart-color-guidance.doc.mjs';
-import {docs as diverging} from '../../../../packages/cli/assets/docs/tree/chart-diverging-colors.doc.mjs';
 import {docs as sequential} from '../../../../packages/cli/assets/docs/tree/chart-sequential-colors.doc.mjs';
 
 vi.mock('@stylexjs/stylex', () => ({
@@ -197,29 +196,6 @@ it('shows the candlestick once, under Diverging in Color sets', () => {
   );
   expect(labels).not.toContain('Compare spending with budget');
   expect(labels).not.toContain('Chart styling in practice');
-});
-
-it('keeps the sign guidance and candlestick description together above the example', () => {
-  const blocks =
-    guidance.sections.find(({title}) => title === 'Color sets')?.content ?? [];
-  const chart = blocks.findIndex(
-    block => block.type === 'heading' && block.text === 'Daily share prices',
-  );
-  expect(chart).toBeGreaterThan(0);
-  expect(blocks[chart - 1]).toMatchObject({
-    type: 'prose',
-    text: expect.stringContaining('shows the sign without color'),
-  });
-  expect(blocks[chart - 1]).toMatchObject({
-    text: expect.stringContaining('Each candle shows the opening'),
-  });
-  expect(
-    diverging.sections.flatMap(section => section.content),
-  ).not.toContainEqual(
-    expect.objectContaining({
-      text: expect.stringContaining('shows the sign without color'),
-    }),
-  );
 });
 
 it('keeps the eight token-backed Yellow–orange–red swatches and no Yellow–green–blue table', () => {
