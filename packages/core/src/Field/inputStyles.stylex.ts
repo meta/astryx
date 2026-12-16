@@ -24,6 +24,7 @@ import {
   durationVars,
   easeVars,
   borderVars,
+  focusVars,
   sizeVars,
   typeScaleVars,
 } from '../theme/tokens.stylex';
@@ -212,49 +213,50 @@ export const inputStatusBorderStyles = stylex.create({
   },
 });
 
-/**
- * Status hover shadow styles for input wrappers. Each keeps the base focus
- * ring.
- * Keyed by InputStatusType.
- */
+// A status border stays in place on focus. Draw the keyboard ring outside it
+// so the field fill cannot hide the only focus cue.
+const statusFocus = {
+  outline: {
+    default: 'none',
+    ':is(:focus-visible, :has(:focus-visible))': `${focusVars['--focus-outline-width']} ${focusVars['--focus-outline-style']} ${focusVars['--focus-outline-color']}`,
+  },
+  outlineOffset: {
+    default: null,
+    ':is(:focus-visible, :has(:focus-visible))':
+      focusVars['--focus-outline-offset'],
+  },
+} as const;
+
+/** Status hover shadows and keyboard outline for enabled field wrappers. */
 export const inputStatusHoverShadowStyles = stylex.create({
   warning: {
+    ...statusFocus,
     boxShadow: {
       default: 'none',
       ':hover:not(:focus-within):where(:not(:disabled,[aria-disabled="true"]))':
         {
           '@media (hover: hover)': shadowVars['--shadow-inset-warning'],
         },
-      // This boxShadow replaces the base one whole, so it keeps the base
-      // focus ring: the status border does not change on focus, and the ring
-      // is the only sign of keyboard focus.
-      ':focus-within': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
     },
   },
   error: {
+    ...statusFocus,
     boxShadow: {
       default: 'none',
       ':hover:not(:focus-within):where(:not(:disabled,[aria-disabled="true"]))':
         {
           '@media (hover: hover)': shadowVars['--shadow-inset-error'],
         },
-      // This boxShadow replaces the base one whole, so it keeps the base
-      // focus ring: the status border does not change on focus, and the ring
-      // is the only sign of keyboard focus.
-      ':focus-within': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
     },
   },
   success: {
+    ...statusFocus,
     boxShadow: {
       default: 'none',
       ':hover:not(:focus-within):where(:not(:disabled,[aria-disabled="true"]))':
         {
           '@media (hover: hover)': shadowVars['--shadow-inset-success'],
         },
-      // This boxShadow replaces the base one whole, so it keeps the base
-      // focus ring: the status border does not change on focus, and the ring
-      // is the only sign of keyboard focus.
-      ':focus-within': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
     },
   },
 });
