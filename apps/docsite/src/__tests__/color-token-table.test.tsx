@@ -37,7 +37,13 @@ vi.mock('@stylexjs/stylex', () => ({
 function renderTable(): string {
   return renderToStaticMarkup(
     <Theme theme={neutralTheme} mode="light">
-      <ColorTokenTable theme={{tokens: {}} as unknown as UseThemeReturn} />
+      <ColorTokenTable
+        theme={
+          {
+            tokens: {'--color-brand': '#227DFF'},
+          } as unknown as UseThemeReturn
+        }
+      />
     </Theme>,
   );
 }
@@ -118,6 +124,11 @@ describe('the color token table', () => {
     const [, light, dark] = rowCells(html, '--color-accent');
     expect(visibleText(light ?? '')).toBe('#0064E0');
     expect(visibleText(dark ?? '')).toBe('#0171E3');
+  });
+
+  it('omits a site-skin color that the reference theme does not define', () => {
+    const html = renderTable();
+    expect(rowCells(html, '--color-brand')).toEqual([]);
   });
 
   it("shows each mode's swatch and value in that mode's column", () => {

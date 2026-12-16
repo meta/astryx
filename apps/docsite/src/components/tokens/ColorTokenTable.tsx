@@ -5,6 +5,7 @@
 import * as stylex from '@stylexjs/stylex';
 import {HStack} from '@astryxdesign/core/Layout';
 import {Table, pixel, proportional} from '@astryxdesign/core/Table';
+import {useTheme} from '@astryxdesign/core/theme';
 import type {TokenTableProps} from './types';
 import {
   coreTokenForMode,
@@ -64,7 +65,8 @@ export function ColorTokenTable({
   prefix = '--color-',
   source = 'theme',
 }: TokenTableProps & {prefix?: string; source?: 'theme' | 'core'}) {
-  const tokens = getTokensByPrefix(theme, prefix);
+  const tableTheme = useTheme();
+  const tokens = getTokensByPrefix(tableTheme, prefix);
   const isDual = hasDualMode(theme);
   const resolveInTheme = useResolveTokenForMode();
   const resolveForMode = source === 'core' ? coreTokenForMode : resolveInTheme;
