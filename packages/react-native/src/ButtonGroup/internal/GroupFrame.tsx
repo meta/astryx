@@ -11,8 +11,7 @@
  *   not heard: the leading text stays the reachable name. Android keeps the root unlabelled. Members get
  *   their position through withPositions (never cloneElement), the default size through SlotSizeContext, a row or
  *   column StackContext (so B03's Button shrinks in a narrow row) and, when the group owns elevation,
- *   ButtonElevationOwnerContext (B03: buttons drop their own shadow inside a ButtonGroup). Connected members touch, so
- *   each gets a 0 gap toward its neighbours (withNeighbourGaps) and pads no touch area into them.
+ *   ButtonElevationOwnerContext (B03: buttons drop their own shadow inside a ButtonGroup).
  * Members: `connected` (ButtonGroup) joins them in one clipped surface with seams; each later member draws its seam
  *   as its own leading border from the group context (`connectedSeamStyle`, core's `borderInlineStart`), so a seam is
  *   as tall as its member, not the row; before a primary or destructive member it is `color.onAccent` (core
@@ -31,9 +30,7 @@ import {
   ConnectedGroupReset,
   type ConnectedGroupValue,
 } from '../../internal/connectedGroup';
-import {withNeighbourGaps} from '../../internal/neighbourGap';
 import {SlotSizeContext, type SlotSize} from '../../internal/size';
-import {useAstryx} from '../../theme/useAstryx';
 import {
   StackContext,
   type StackContextValue,
@@ -84,7 +81,6 @@ export function GroupFrame({
   children,
 }: GroupFrameProps): React.JSX.Element {
   const s = useButtonGroupStyles();
-  const a = useAstryx();
   // Core draws the seam as each later member's leading border; the members draw it from these values
   // (connectedSeamStyle), so a seam is as tall as its member, not the row (a shorter icon button beside a taller one).
   const seamWidth = Number(s.divider.horizontal.borderStartWidth);
@@ -122,18 +118,7 @@ export function GroupFrame({
       <ButtonElevationOwnerContext.Provider value={ownsElevation}>
         <StackContext.Provider
           value={orientation === 'horizontal' ? ROW : COLUMN}>
-          {isConnected
-            ? withNeighbourGaps(
-                members,
-                {
-                  flow: orientation === 'horizontal' ? 'row' : 'column',
-                  gap: 0,
-                  wraps: false,
-                  isRTL: a.isRTL,
-                },
-                true,
-              )
-            : members}
+          {members}
         </StackContext.Provider>
       </ButtonElevationOwnerContext.Provider>
     </SlotSizeContext.Provider>

@@ -56,7 +56,6 @@ import {isAcceptedHref} from '../../internal/href';
 import {useOpenURL} from '../../internal/link';
 import {IconFrameContext} from '../../internal/iconFrame';
 import {toggleButtonAccessibility} from '../../internal/platformRoles';
-import {useNeighbourGap} from '../../internal/neighbourGap';
 import {SlotSizeContext} from '../../internal/size';
 import {
   pressHint,
@@ -219,8 +218,7 @@ export function ButtonFrame(props: ButtonFrameProps): React.JSX.Element {
 
   // One ref serves the hit floor, the audit and the tooltip anchor (rn-library.md section 3.2).
   const ref = React.useRef<HostInstance>(null);
-  const neighbourGap = useNeighbourGap();
-  const hitSlop = useHitSlop(ref, neighbourGap);
+  const hitSlop = useHitSlop(ref);
   useTargetAudit(ref, {component, hitSlop});
   // An owner that wants screen-reader focus here (AlertDialog's Cancel) learns the view through context.
   useAccessibilityFocusTarget(ref);

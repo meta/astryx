@@ -6,9 +6,7 @@
  * @output The stack's View (or ScrollView) plus StackContext for the parts inside it
  * @position The one layout engine behind Stack, HStack and VStack. Each public component maps its own props
  *   (hAlign/vAlign/justify/align) onto main/cross here, so the three stay consistent. StackContext lets a child
- *   follow its stack the way CSS lets it: StackItem, Divider (`isFullBleed`) and Button (`width`) read it. Adjacent
- *   Button and IconButton children also get the gap between them (withNeighbourGaps), so their touch padding stops at
- *   half of it.
+ *   follow its stack the way CSS lets it: StackItem, Divider (`isFullBleed`) and Button (`width`) read it.
  */
 import React from 'react';
 import {View} from 'react-native';
@@ -18,7 +16,6 @@ import type {ViewStyle} from 'react-native';
 type FlexAlignType = NonNullable<ViewStyle['alignItems']>;
 import type {RNBaseProps} from '../../contract/base';
 import {baseTargetProps} from '../../internal/base';
-import {withNeighbourGaps} from '../../internal/neighbourGap';
 import {useAstryx} from '../../theme/useAstryx';
 import {spaceValue, useStackStyles, type SpaceStep} from '../Stack.styles';
 
@@ -160,14 +157,7 @@ export function StackFrame({
   ];
   const baseProps = baseTargetProps(base);
   const content = (
-    <StackContext.Provider value={context}>
-      {withNeighbourGaps(children, {
-        flow,
-        gap: gap === undefined ? 0 : spaceValue(a, gap),
-        wraps: wrap !== 'nowrap',
-        isRTL: a.isRTL,
-      })}
-    </StackContext.Provider>
+    <StackContext.Provider value={context}>{children}</StackContext.Provider>
   );
   if (isScrollable) {
     return (

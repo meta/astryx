@@ -48,7 +48,6 @@ import {
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {pressHandler} from '../internal/pressProps';
 import {ICON_SIZE_DP} from '../Icon/Icon.styles';
-import {markTapNeighbour} from '../internal/neighbourGap';
 
 export type IconButtonProps = IconButtonCoreProps & RNBaseProps;
 
@@ -190,5 +189,3 @@ function IconButtonBody({
     />
   );
 }
-// Pads its touch area only up to half the gap to an adjacent tap target in a stack.
-markTapNeighbour(IconButton);
